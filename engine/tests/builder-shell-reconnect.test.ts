@@ -6,7 +6,10 @@ import type { DatumBuilderFormFieldsElement } from "../form-engine/builder/web-c
 import type { BuilderModeFormFields } from "../form-engine/builder/web-component/builder-modes.js";
 import type { DatumBuilderOutlineElement } from "../form-engine/builder/web-component/builder-outline.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -37,10 +40,14 @@ function mount(): DatumBuilderElement {
   return element;
 }
 
-const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement => element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
-const outlineOf = (element: DatumBuilderElement): DatumBuilderOutlineElement => element.shadowRoot!.querySelector(".outline") as DatumBuilderOutlineElement;
-const fieldsOf = (element: DatumBuilderElement): DatumBuilderFormFieldsElement => element.shadowRoot!.querySelector(".fields") as DatumBuilderFormFieldsElement;
-const undoOf = (element: DatumBuilderElement): HTMLButtonElement => element.shadowRoot!.querySelector("[data-undo]") as HTMLButtonElement;
+const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
+  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const outlineOf = (element: DatumBuilderElement): DatumBuilderOutlineElement =>
+  element.shadowRoot!.querySelector(".outline") as DatumBuilderOutlineElement;
+const fieldsOf = (element: DatumBuilderElement): DatumBuilderFormFieldsElement =>
+  element.shadowRoot!.querySelector(".fields") as DatumBuilderFormFieldsElement;
+const undoOf = (element: DatumBuilderElement): HTMLButtonElement =>
+  element.shadowRoot!.querySelector("[data-undo]") as HTMLButtonElement;
 
 describe("a builder reconnected", () => {
   it("points the rebuilt panels at the controller, and its bar hears the controller again", () => {
@@ -68,7 +75,12 @@ describe("a builder reconnected", () => {
       drag: () => undefined,
       subscribe: () => () => undefined
     };
-    element.addMode({ id: "steps", label: "Steps", controller: new BuilderController({ initialRoot: formRoot() }), formFields: fields });
+    element.addMode({
+      id: "steps",
+      label: "Steps",
+      controller: new BuilderController({ initialRoot: formRoot() }),
+      formFields: fields
+    });
     expect(element.setMode("steps")).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(element.mode).toBe("steps");

@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 import { kernelTextCall } from "../form-engine/rules/evaluator/functions-text.js";
 import { kernelExprDispatch } from "../form-engine/rules/evaluator/evaluator.js";
-import { collectFieldConstraints, createFieldConstraintsStage, validationCodesRaisedBy } from "../form-engine/validation/core/field-constraints.js";
+import {
+  collectFieldConstraints,
+  createFieldConstraintsStage,
+  validationCodesRaisedBy
+} from "../form-engine/validation/core/field-constraints.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { DATA_GRID_ROWS_CAP, normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
 
@@ -12,7 +16,8 @@ import { DATA_GRID_ROWS_CAP, normalizeDataGrids } from "../form-engine/core/sche
 // names the field inside the row at the cell's path, and a choice in a row is reported as a
 // section's field is (one error per question, index-free path, every refused key listed).
 
-const formOf = (...kids: unknown[]) => ({ id: "root", type: "form", children: { default: kids } }) as unknown as ComponentNode;
+const formOf = (...kids: unknown[]) =>
+  ({ id: "root", type: "form", children: { default: kids } }) as unknown as ComponentNode;
 const run = (form: ComponentNode, values: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   runKernel({ formId: "f", values, locale: "en", form, ...extra } as never, []);
 const codes = (outcome: { errors: Array<{ code: string }> }) => outcome.errors.map((error) => error.code);
@@ -39,7 +44,11 @@ describe("a choice sharing its data key with another component", () => {
 describe("an author's answersFree flag stays honoured by the engine", () => {
   // The engine reads the flag as written; hosts own it (a host strips an author's flag and sets it from its own config).
   const form = (free: boolean) =>
-    formOf({ id: "s", type: "select", configuration: { data: { sourceId: "restricted", ...(free ? { answersFree: true } : {}) } } });
+    formOf({
+      id: "s",
+      type: "select",
+      configuration: { data: { sourceId: "restricted", ...(free ? { answersFree: true } : {}) } }
+    });
   const snapshot = { restricted: [] };
   it("refuses a value outside the snapshot unless the definition says the answers are free", () => {
     expect(codes(run(form(false), { s: "secret-term" }, { optionSnapshot: snapshot }))).toEqual(["option.notAllowed"]);
@@ -50,10 +59,16 @@ describe("an author's answersFree flag stays honoured by the engine", () => {
 describe("a plugin type's answer must have the shape of a choice", () => {
   const form = formOf({ id: "r", type: "rating", configuration: { data: { sourceId: "s" } } });
   const snapshot = { s: [{ value: "1" }, { value: "2" }] };
-  const go = (answer: unknown, extra: Record<string, unknown> = {}) => run(form, { r: answer }, { optionSnapshot: snapshot, ...extra });
+  const go = (answer: unknown, extra: Record<string, unknown> = {}) =>
+    run(form, { r: answer }, { optionSnapshot: snapshot, ...extra });
 
   it("refuses a nested object, a list holding one, a null item and a record entry that is not a boolean", () => {
-    for (const answer of [["1", { evil: { deeper: [1, 2, 3] } }], { a: { x: 1 } }, ["1", null], { "1": true, junk: "yes" }]) {
+    for (const answer of [
+      ["1", { evil: { deeper: [1, 2, 3] } }],
+      { a: { x: 1 } },
+      ["1", null],
+      { "1": true, junk: "yes" }
+    ]) {
       const outcome = go(answer, { unknownFields: "keep" });
       expect(codes(outcome), JSON.stringify(answer)).toEqual(["option.notAllowed"]);
     }
@@ -104,7 +119,9 @@ describe("a data grid's column constraints are enforced per cell", () => {
 
   it("enforces a pattern, and holds a clean row", () => {
     expect(codes(run(form, { "orders[0].name": "AB" }))).toEqual(["pattern"]);
-    expect(run(form, { "orders[0].name": "ab", "orders[0].qty": 3, "orders[0].doc": file("a.pdf", 10) }).errors).toEqual([]);
+    expect(
+      run(form, { "orders[0].name": "ab", "orders[0].qty": 3, "orders[0].doc": file("a.pdf", 10) }).errors
+    ).toEqual([]);
   });
 
   it("is read the same way by the browser's stage and reported by validationCodesRaisedBy", () => {
@@ -118,12 +135,19 @@ describe("a data grid's column constraints are enforced per cell", () => {
       ["c2", "qty", { collection: "orders", suffix: ".qty" }],
       ["c3", "doc", { collection: "orders", suffix: ".doc" }]
     ]);
-    expect(validationCodesRaisedBy(compiled)).toEqual(expect.arrayContaining(["required", "maxLength", "pattern", "number.max", "fileType", "maxFileSize"]));
+    expect(validationCodesRaisedBy(compiled)).toEqual(
+      expect.arrayContaining(["required", "maxLength", "pattern", "number.max", "fileType", "maxFileSize"])
+    );
     const stage = createFieldConstraintsStage(compiled);
     const result = stage.validate({
       formId: "f",
       locale: "en",
-      values: { "orders[0].name": "far-too-long", "orders[0].qty": 9, "orders[1].doc": file("a.exe", 100), "orders[2].name": "AB" }
+      values: {
+        "orders[0].name": "far-too-long",
+        "orders[0].qty": 9,
+        "orders[1].doc": file("a.exe", 100),
+        "orders[2].name": "AB"
+      }
     } as never) as { errors: Array<{ code: string; componentId: string; path?: string }> };
     expect(result.errors.map((error) => [error.code, error.path])).toEqual([
       ["maxLength", "orders[0].name"],
@@ -146,12 +170,23 @@ describe("data grid empty rows, select cells and the error cap", () => {
     children: {
       content: [
         { id: "c1", type: "text", configuration: { required: true, dataKey: "name" } },
-        { id: "c2", type: "select", configuration: { options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], dataKey: "pick" } }
+        {
+          id: "c2",
+          type: "select",
+          configuration: {
+            options: [
+              { value: "a", label: "A" },
+              { value: "b", label: "B" }
+            ],
+            dataKey: "pick"
+          }
+        }
       ]
     }
   };
   const form = formOf(grid);
-  const where = (outcome: { errors: Array<{ code: string }> }) => outcome.errors.map((error) => [error.code, (error as { path?: string }).path]);
+  const where = (outcome: { errors: Array<{ code: string }> }) =>
+    outcome.errors.map((error) => [error.code, (error as { path?: string }).path]);
 
   it("counts a row posted as {} as a present row: its required cells apply", () => {
     expect(where(run(form, { orders: [{ name: "x" }, {}, { name: "y" }] }))).toEqual([["required", "orders[1].name"]]);
@@ -162,15 +197,33 @@ describe("data grid empty rows, select cells and the error cap", () => {
   });
 
   it("counts an empty entry of a repeating section too", () => {
-    const section = formOf({ id: "items", type: "repeatingSection", configuration: {}, collection: { collectionPath: "items" }, children: { default: [{ id: "sku", type: "text", configuration: { required: true } }] } });
+    const section = formOf({
+      id: "items",
+      type: "repeatingSection",
+      configuration: {},
+      collection: { collectionPath: "items" },
+      children: { default: [{ id: "sku", type: "text", configuration: { required: true } }] }
+    });
     expect(where(run(section, { items: [{}, { sku: "a" }] }))).toEqual([["required", "items[0].sku"]]);
   });
 
   it("names every refused cell of a select in a row, in one error for the field as a section's", () => {
-    const outcome = run(form, { orders: [{ name: "x", pick: "zzz" }, { name: "y", pick: "a" }, { name: "z", pick: "nope" }] });
-    expect(outcome.errors.filter((error) => error.code === "option.notAllowed").map((error) => [(error as { path?: string }).path, (error as { parameters?: unknown }).parameters, (error as { componentId?: string }).componentId])).toEqual([
-      ["orders.pick", { keys: ["orders[0].pick", "orders[2].pick"] }, "c2"]
-    ]);
+    const outcome = run(form, {
+      orders: [
+        { name: "x", pick: "zzz" },
+        { name: "y", pick: "a" },
+        { name: "z", pick: "nope" }
+      ]
+    });
+    expect(
+      outcome.errors
+        .filter((error) => error.code === "option.notAllowed")
+        .map((error) => [
+          (error as { path?: string }).path,
+          (error as { parameters?: unknown }).parameters,
+          (error as { componentId?: string }).componentId
+        ])
+    ).toEqual([["orders.pick", { keys: ["orders[0].pick", "orders[2].pick"] }, "c2"]]);
   });
 
   it("keeps a standalone select's option error index-free", () => {
@@ -182,13 +235,24 @@ describe("data grid empty rows, select cells and the error cap", () => {
     // Rows past the cap are refused as a whole, so the 10,000 come from a wide grid at the cap.
     const wide = formOf({
       ...grid,
-      children: { content: Array.from({ length: 25 }, (_, at) => ({ id: `c${at}`, type: "text", configuration: { required: true, dataKey: `name${at}` } })) }
+      children: {
+        content: Array.from({ length: 25 }, (_, at) => ({
+          id: `c${at}`,
+          type: "text",
+          configuration: { required: true, dataKey: `name${at}` }
+        }))
+      }
     });
     const rows = Array.from({ length: DATA_GRID_ROWS_CAP }, () => ({}));
     const outcome = run(wide, { orders: rows });
     expect(outcome.errors).toHaveLength(10001);
     expect(outcome.errors[9999]).toMatchObject({ code: "required" });
-    expect(outcome.errors[10000]).toMatchObject({ code: "errors.truncated", stage: "validation", source: "wasm", parameters: { reported: expect.any(Number), shown: 10000 } });
+    expect(outcome.errors[10000]).toMatchObject({
+      code: "errors.truncated",
+      stage: "validation",
+      source: "wasm",
+      parameters: { reported: expect.any(Number), shown: 10000 }
+    });
     expect((outcome as { values?: unknown }).values).toBeUndefined();
     expect(run(form, { orders: Array.from({ length: 50 }, () => ({ name: "x" })) }).errors).toEqual([]);
   });
@@ -215,7 +279,10 @@ describe("every whole-text formula function reads a text over 10,000 characters 
     ];
     for (const [name, args, expected] of cases) {
       const warnings: string[] = [];
-      expect(kernelTextCall(name, args, (message) => warnings.push(message)), name).toEqual(expected);
+      expect(
+        kernelTextCall(name, args, (message) => warnings.push(message)),
+        name
+      ).toEqual(expected);
       expect(warnings, name).toEqual([name + cut]);
     }
     expect(kernelTextCall("trim", [ok])).toBe(ok);
@@ -237,6 +304,8 @@ describe("every whole-text formula function reads a text over 10,000 characters 
     expect(kernelExprDispatch("len", [long], context([]))).toBe(10001);
     const joined: string[] = [];
     expect(kernelExprDispatch("concat", [long, "tail"], context(joined))).toBe(ok);
-    expect(joined).toEqual(["concat: the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)"]);
+    expect(joined).toEqual([
+      "concat: the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)"
+    ]);
   });
 });

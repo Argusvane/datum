@@ -178,7 +178,8 @@ export const FONT_AWESOME_GLYPHS: Readonly<Record<DatumIconName, IconDefinition>
 
 export const FONT_AWESOME_ICONS: IconSet = svgIconSet(
   FONT_AWESOME_ICONS_ID,
-  Object.fromEntries(
-    Object.entries(FONT_AWESOME_GLYPHS).map(([name, def]) => [name, fontAwesomeGlyph(def)])
-  ) as Record<DatumIconName, SvgGlyph>
+  Object.fromEntries(Object.entries(FONT_AWESOME_GLYPHS).map(([name, def]) => [name, fontAwesomeGlyph(def)])) as Record<
+    DatumIconName,
+    SvgGlyph
+  >
 );

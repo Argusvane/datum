@@ -35,16 +35,36 @@ const WEB_COMPONENTS = ["packages/datum/", "scripts/with-lock.mjs", ...PDF_KERNE
 const HOST_SHARED = ["integrations/shared/", "package.json", "package-lock.json", "scripts/"];
 // What the npm release reads and checks: the pack and smoke scripts, the notices library and licence texts the prepack and the bundle licence step
 // import (scripts/npm/prepack.mjs, bundle-licence.mjs), and the release workflow.
-const NPM_RELEASE = ["scripts/npm/", "packages/datum/scripts/notices-lib.mjs", "packages/datum/notices/texts/", ".github/workflows/release-npm.yml"];
+const NPM_RELEASE = [
+  "scripts/npm/",
+  "packages/datum/scripts/notices-lib.mjs",
+  "packages/datum/notices/texts/",
+  ".github/workflows/release-npm.yml"
+];
 const WEB_COMPONENT_ACTIONS = [".github/actions/build-datum/", ".github/actions/install-datum/"];
 
 export const AREAS = {
   // The FastAPI job: the uv workspace (its .python-version and uv.lock live inside it), the shared host tree, the
   // bundles and the conformance-suite commands its build runs.
-  fastapi: [...SELF, "integrations/fastapi/", ...HOST_SHARED, ...WEB_COMPONENTS, ...SUBMISSIONS, "packages/conformance-suite/", ...WEB_COMPONENT_ACTIONS],
+  fastapi: [
+    ...SELF,
+    "integrations/fastapi/",
+    ...HOST_SHARED,
+    ...WEB_COMPONENTS,
+    ...SUBMISSIONS,
+    "packages/conformance-suite/",
+    ...WEB_COMPONENT_ACTIONS
+  ],
   // Every `binding <id>` row and the Firefox and WebKit rows: the bindings, the kit in
   // packages/datum, the engine and the conformance suite's binding-check.
-  bindings: [...SELF, "bindings/", "packages/datum/", "scripts/with-lock.mjs", "packages/conformance-suite/", ...ENGINE],
+  bindings: [
+    ...SELF,
+    "bindings/",
+    "packages/datum/",
+    "scripts/with-lock.mjs",
+    "packages/conformance-suite/",
+    ...ENGINE
+  ],
   // feature-coverage installs the engine and nothing else.
   featureCoverage: [...SELF, ...ENGINE],
   // datum-visual-browser and datum-a11y-browser: the built renderer, its
@@ -57,14 +77,45 @@ export const AREAS = {
   // The suite's tests read the shared endpoint catalogue and fixtures, the JVM host-test-kit
   // sources, the generated agent-tools reference and the writer of the program banner the banner test reads.
   // The qjs-wasi runner's tests read the FastAPI host's engine pin, the script that fetches the module and its run script.
-  conformanceSuite: [...SELF, "packages/conformance-suite/", ...NPM_RELEASE, ...SUBMISSIONS, "integrations/shared/", "integrations/jvm/libs/", "integrations/jvm/tck/", "docs/reference/agent-tools.md", "packages/datum/scripts/write-sandbox-program.ts", "integrations/fastapi/packages/argusvane-datum-qjs-wasm/src/datum_qjs_wasm/runtime.json", "integrations/fastapi/scripts/fetch-runtime.mjs", "integrations/fastapi/packages/argusvane-datum-sandbox/src/datum_sandbox/protocol/_run_script.py"],
+  conformanceSuite: [
+    ...SELF,
+    "packages/conformance-suite/",
+    ...NPM_RELEASE,
+    ...SUBMISSIONS,
+    "integrations/shared/",
+    "integrations/jvm/libs/",
+    "integrations/jvm/tck/",
+    "docs/reference/agent-tools.md",
+    "packages/datum/scripts/write-sandbox-program.ts",
+    "integrations/fastapi/packages/argusvane-datum-qjs-wasm/src/datum_qjs_wasm/runtime.json",
+    "integrations/fastapi/scripts/fetch-runtime.mjs",
+    "integrations/fastapi/packages/argusvane-datum-sandbox/src/datum_sandbox/protocol/_run_script.py"
+  ],
   formTest: [...SELF, "packages/form-test/", ...NPM_RELEASE, ...QUICKJS],
   // The host build scripts' own tests and the offline scripts' (node:test, Node built-ins only). The offline
   // libraries read the site's asset spec and the binding-check routing.
-  hostScripts: [...SELF, "integrations/fastapi/", "integrations/jvm/", ...HOST_SHARED, "site/scripts/", "packages/conformance-suite/binding-check/"],
+  hostScripts: [
+    ...SELF,
+    "integrations/fastapi/",
+    "integrations/jvm/",
+    ...HOST_SHARED,
+    "site/scripts/",
+    "packages/conformance-suite/binding-check/"
+  ],
   // The offline job: the binding packs and the browser bundles drawn with nothing else in reach
   // (scripts/offline). It builds the bundles, the plugins and every reference binding.
-  offline: [...SELF, "scripts/offline/", "site/scripts/", "bindings/", "plugins/", "integrations/shared/assets-lib.mjs", "packages/conformance-suite/", ...WEB_COMPONENTS, ...WEB_COMPONENT_ACTIONS, ".github/actions/build-plugin-packages/"],
+  offline: [
+    ...SELF,
+    "scripts/offline/",
+    "site/scripts/",
+    "bindings/",
+    "plugins/",
+    "integrations/shared/assets-lib.mjs",
+    "packages/conformance-suite/",
+    ...WEB_COMPONENTS,
+    ...WEB_COMPONENT_ACTIONS,
+    ".github/actions/build-plugin-packages/"
+  ],
   // The PIV agent (4 Python versions) is a standalone tool with its own pyproject.
   pivAgent: [...SELF, "tools/piv-agent/"],
   // The single jobs below ran on every push until 2026-11; each list is drawn wide on purpose.
@@ -91,19 +142,41 @@ export const AREAS = {
   ],
   // site: the marketing site and its docs, the bundles, plugin bundles and reference bindings its
   // live demos load, and the root scripts and composite actions that build them.
-  site: [...SELF, "site/", "docs/", "README.md", ...WEB_COMPONENTS, "plugins/", "bindings/", "scripts/", "packages/conformance-suite/", ...WEB_COMPONENT_ACTIONS, ".github/actions/build-plugin-packages/"],
+  site: [
+    ...SELF,
+    "site/",
+    "docs/",
+    "README.md",
+    ...WEB_COMPONENTS,
+    "plugins/",
+    "bindings/",
+    "scripts/",
+    "packages/conformance-suite/",
+    ...WEB_COMPONENT_ACTIONS,
+    ".github/actions/build-plugin-packages/"
+  ],
   // conformance-suite-artifacts: the suite's command over the built sandbox program.
   conformanceSuiteArtifacts: [...SELF, "packages/conformance-suite/", ...WEB_COMPONENTS, ...WEB_COMPONENT_ACTIONS],
   // packages and plugin <package>: the plugin packages over the installed web components.
-  plugins: [...SELF, "plugins/", ...WEB_COMPONENTS, ".github/actions/install-datum/", ".github/actions/install-package/"],
+  plugins: [
+    ...SELF,
+    "plugins/",
+    ...WEB_COMPONENTS,
+    ".github/actions/install-datum/",
+    ".github/actions/install-package/"
+  ]
 };
 
 export const outputName = (area) => area.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-export const matches = (file, list) => list.some((entry) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry));
+export const matches = (file, list) =>
+  list.some((entry) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry));
 
 /** The areas a changed-file list touches, or every area when `files` is null (a doubt). */
-export const compute = (files) => Object.fromEntries(Object.entries(AREAS).map(([area, list]) => [area, files === null ? true : files.some((f) => matches(f, list))]));
+export const compute = (files) =>
+  Object.fromEntries(
+    Object.entries(AREAS).map(([area, list]) => [area, files === null ? true : files.some((f) => matches(f, list))])
+  );
 
 const ZERO = /^0+$/;
 
@@ -114,7 +187,10 @@ const changedFiles = (env) => {
   if (event !== "push" && event !== "pull_request") return null;
   if (!from || ZERO.test(from) || !env.HEAD_SHA) return null;
   try {
-    const out = execFileSync("git", ["diff", "--name-only", from, env.HEAD_SHA], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const out = execFileSync("git", ["diff", "--name-only", from, env.HEAD_SHA], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024
+    });
     return out.split("\n").filter(Boolean);
   } catch {
     return null;
@@ -126,9 +202,19 @@ const main = (env) => {
   // A manual run is never filtered, even when a file list is supplied.
   const files = event === "push" || event === "pull_request" ? changedFiles(env) : null;
   const result = compute(files);
-  console.log(files === null ? "No usable file list (manual run, new branch, force push or a failed diff): every area runs." : `${files.length} changed file(s).`);
+  console.log(
+    files === null
+      ? "No usable file list (manual run, new branch, force push or a failed diff): every area runs."
+      : `${files.length} changed file(s).`
+  );
   for (const [area, on] of Object.entries(result)) console.log(`${on ? "run " : "skip"}  ${outputName(area)}`);
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, Object.entries(result).map(([area, on]) => `${outputName(area)}=${on}\n`).join(""));
+  if (env.GITHUB_OUTPUT)
+    appendFileSync(
+      env.GITHUB_OUTPUT,
+      Object.entries(result)
+        .map(([area, on]) => `${outputName(area)}=${on}\n`)
+        .join("")
+    );
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.env);

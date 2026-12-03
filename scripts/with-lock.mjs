@@ -83,7 +83,13 @@ function tryAcquire() {
     if (error.code === "EEXIST") return false;
     throw error;
   }
-  const owner = { pid: process.pid, host: hostname(), command: command.join(" "), cwd: process.cwd(), started: new Date().toISOString() };
+  const owner = {
+    pid: process.pid,
+    host: hostname(),
+    command: command.join(" "),
+    cwd: process.cwd(),
+    started: new Date().toISOString()
+  };
   writeFileSync(ownerFile, `${JSON.stringify(owner, null, 2)}\n`);
   return true;
 }
@@ -119,7 +125,9 @@ while (!tryAcquire()) {
     }
   } else emptySince = undefined;
   if (!announced && owner) {
-    console.error(`with-lock: waiting for "${name}", held by pid ${owner.pid} since ${owner.started}: ${owner.command}`);
+    console.error(
+      `with-lock: waiting for "${name}", held by pid ${owner.pid} since ${owner.started}: ${owner.command}`
+    );
     announced = true;
   }
   if (Date.now() > deadline) {

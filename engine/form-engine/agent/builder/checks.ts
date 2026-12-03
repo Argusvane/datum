@@ -62,7 +62,18 @@ export interface CheckRun {
 }
 
 /** The order `ran` lists the areas in. */
-const AREA_ORDER: readonly Area[] = ["id", "dataKey", "formula", "lint", "structure", "content", "rows", "pdf", "journey", "tests"];
+const AREA_ORDER: readonly Area[] = [
+  "id",
+  "dataKey",
+  "formula",
+  "lint",
+  "structure",
+  "content",
+  "rows",
+  "pdf",
+  "journey",
+  "tests"
+];
 
 /** A finding's message is cut here. */
 const MESSAGE_CAP = 500;
@@ -165,7 +176,14 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
   const findings: Finding[] = [];
   const ran: Area[] = [];
   const skipped: CheckFormResult["skipped"] = [];
-  const run: CheckRun = { revision: scope.ctx.revision(), ran, skipped, lint: false, lintTried: false, journeyWaiting: false };
+  const run: CheckRun = {
+    revision: scope.ctx.revision(),
+    ran,
+    skipped,
+    lint: false,
+    lintTried: false,
+    journeyWaiting: false
+  };
   const labelOf = (id: string): string => labels.get(id) ?? id;
   // An area's findings land in its own buffer and join the list only when the area finishes: an
   // area that throws part way is skipped whole, so it never reports findings while listed as not run.
@@ -280,7 +298,12 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
         if (parsed.blank || parsed.formula === "") {
           continue;
         }
-        for (const problem of shared.formulas.unknownFields(scope, { componentId: node.id, key, formula: parsed.formula, paths: parsed.paths })) {
+        for (const problem of shared.formulas.unknownFields(scope, {
+          componentId: node.id,
+          key,
+          formula: parsed.formula,
+          paths: parsed.paths
+        })) {
           push({
             severity: "warning",
             area: "formula",
@@ -290,12 +313,19 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
             propertyPath: problem.propertyPath,
             message: problem.message,
             span: { start: problem.start, end: problem.end, text: problem.formula.slice(problem.start, problem.end) },
-            fix: setFix(node.id, problem.propertyPath) + (problem.suggestion !== undefined ? ` (did you mean ${problem.suggestion}?)` : "")
+            fix:
+              setFix(node.id, problem.propertyPath) +
+              (problem.suggestion !== undefined ? ` (did you mean ${problem.suggestion}?)` : "")
           });
         }
         if (editorLoaded && !lintFailed) {
           try {
-            for (const problem of shared.formulas.lintRule(scope, { componentId: node.id, key, formula: parsed.formula, parsed: parsed.parsed }) ?? []) {
+            for (const problem of shared.formulas.lintRule(scope, {
+              componentId: node.id,
+              key,
+              formula: parsed.formula,
+              parsed: parsed.parsed
+            }) ?? []) {
               lintFindings.push({
                 severity: "warning",
                 area: "lint",
@@ -304,7 +334,11 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
                 label: labelOf(node.id),
                 propertyPath: problem.propertyPath,
                 message: cutString(problem.message, MESSAGE_CAP),
-                span: { start: problem.start, end: problem.end, text: problem.formula.slice(problem.start, problem.end) },
+                span: {
+                  start: problem.start,
+                  end: problem.end,
+                  text: problem.formula.slice(problem.start, problem.end)
+                },
                 fix: setFix(node.id, problem.propertyPath)
               });
             }
@@ -524,7 +558,10 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
           message: `minRows (${min}) of ${quoted(labelOf(node.id))} is more than maxRows (${max}): no submission could pass.`,
           fix: setFix(node.id, "minRows")
         });
-      } else if (initial !== undefined && ((min !== undefined && initial < min) || (max !== undefined && initial > max))) {
+      } else if (
+        initial !== undefined &&
+        ((min !== undefined && initial < min) || (max !== undefined && initial > max))
+      ) {
         push({
           severity: "warning",
           area: "rows",
@@ -592,7 +629,9 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
           code: diagnostic.code,
           journeyId: diagnostic.journeyId,
           ...(diagnostic.pageId !== undefined ? { pageId: diagnostic.pageId } : {}),
-          ...(diagnostic.componentId !== undefined ? { componentId: diagnostic.componentId, label: labelOf(diagnostic.componentId) } : {}),
+          ...(diagnostic.componentId !== undefined
+            ? { componentId: diagnostic.componentId, label: labelOf(diagnostic.componentId) }
+            : {}),
           message: diagnostic.message,
           fix: "Open the journey with documents { action: 'open', kind: 'journey', id } to show the person, or tell them; journey pages are edited in the Journeys designer."
         });
@@ -627,7 +666,12 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
       }
       const second = parsed.scenarios[1];
       if (second !== undefined) {
-        problems.push({ code: "stepOutsideTest", line: second.line, start: second.span.start, end: second.nameSpan.end });
+        problems.push({
+          code: "stepOutsideTest",
+          line: second.line,
+          start: second.span.start,
+          end: second.nameSpan.end
+        });
       }
       for (const problem of problems) {
         push({
@@ -678,7 +722,10 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
         let ok = true;
         let what = "";
         if (ref.kind === "path" || ref.kind === "collection" || ref.kind === "rowKey") {
-          const written = ref.kind === "rowKey" && ref.collection !== undefined && ref.collection !== "" ? `${ref.collection}[].${ref.text}` : ref.text;
+          const written =
+            ref.kind === "rowKey" && ref.collection !== undefined && ref.collection !== ""
+              ? `${ref.collection}[].${ref.text}`
+              : ref.text;
           what = written;
           ok = known.has(written.replace(/\[\d+\]/g, "[]"));
         } else if (ref.kind === "page") {
@@ -721,7 +768,8 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
     if (severity !== 0) {
       return severity;
     }
-    const place = (finding: Finding): number => (finding.componentId !== undefined ? (order.get(finding.componentId) ?? nodes.length) : nodes.length + 1);
+    const place = (finding: Finding): number =>
+      finding.componentId !== undefined ? (order.get(finding.componentId) ?? nodes.length) : nodes.length + 1;
     return place(a.finding) - place(b.finding) || a.at - b.at;
   });
   ran.sort((a, b) => AREA_ORDER.indexOf(a) - AREA_ORDER.indexOf(b));
@@ -742,7 +790,12 @@ export function checkTools(shared: BuilderToolsShared): Tool[] {
         componentId: { type: "string", description: "Limit component-level findings to this subtree." },
         severity: { type: "string", enum: ["error", "warning", "all"], description: "Minimum severity (default all)." },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many findings (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging: at most this many findings (default 200)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging: at most this many findings (default 200)."
+        }
       }
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -756,8 +809,10 @@ export function checkTools(shared: BuilderToolsShared): Tool[] {
       // change of the form, so the revision did not move).
       // A lint that threw (lintTried, not lint) is not retried at the same revision, and a probe
       // that throws answers "not arrived": neither fails the call.
-      const lintArrived = run !== undefined && !run.lintTried && probe(() => host.formulaEditorLoaded?.()) !== undefined;
-      const journeyArrived = run !== undefined && run.journeyWaiting && probe(() => host.ui?.journeyDiagnostics?.()) !== undefined;
+      const lintArrived =
+        run !== undefined && !run.lintTried && probe(() => host.formulaEditorLoaded?.()) !== undefined;
+      const journeyArrived =
+        run !== undefined && run.journeyWaiting && probe(() => host.ui?.journeyDiagnostics?.()) !== undefined;
       if (run === undefined || run.revision !== ctx.revision() || lintArrived || journeyArrived) {
         ctx.state.delete(STATE_KEYS.findings);
         findings = shared.findings(scope);
@@ -784,7 +839,10 @@ export function checkTools(shared: BuilderToolsShared): Tool[] {
       }
       const skipped = (run?.skipped ?? []).map((entry) => ({ ...entry }));
       // The journey area waits for its chunk: the workspace's own badge still counts what it found.
-      if (skipped.some((entry) => entry.area === "journey" && entry.reason === "chunk-unavailable") && byArea.journey === undefined) {
+      if (
+        skipped.some((entry) => entry.area === "journey" && entry.reason === "chunk-unavailable") &&
+        byArea.journey === undefined
+      ) {
         const counted = probe(() => host.ui?.workspaceProblems().journeys);
         if (typeof counted === "number" && counted > 0) {
           byArea.journey = counted;
@@ -794,7 +852,12 @@ export function checkTools(shared: BuilderToolsShared): Tool[] {
       const shown = severity === "error" ? inScope.filter((finding) => finding.severity === "error") : inScope;
       const page = pageOf(shown, intOf(input.offset, 0), intOf(input.limit, DEFAULT_LIMIT));
       const draftsExcluded = shared.ids(scope).filter((id) => controller.hasPendingChanges(id));
-      const result: ToolFields<CheckFormResult> & { truncated?: true; nextOffset?: number; note?: string[]; warnings?: string[] } = {
+      const result: ToolFields<CheckFormResult> & {
+        truncated?: true;
+        nextOffset?: number;
+        note?: string[];
+        warnings?: string[];
+      } = {
         clean: errors === 0,
         counts: { errors, warnings, byArea },
         findings: page.items.map((finding) => structuredClone(finding)),
@@ -815,7 +878,9 @@ export function checkTools(shared: BuilderToolsShared): Tool[] {
         result.note = [`${warnings} warning${warnings === 1 ? "" : "s"} hidden by severity: error.`];
       }
       if (draftsExcluded.length > 0) {
-        result.warnings = [`drafts-excluded: the person's unsaved edits on ${draftsExcluded.join(", ")} were not part of this check.`];
+        result.warnings = [
+          `drafts-excluded: the person's unsaved edits on ${draftsExcluded.join(", ")} were not part of this check.`
+        ];
       }
       return result as unknown as Record<string, unknown>;
     }

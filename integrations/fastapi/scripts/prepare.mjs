@@ -25,15 +25,37 @@ const repo = resolve(here, "..", "..", "..");
 const fastapiRoot = join(here, "..");
 
 /** The units npm ci installs: the datum bundles' file: dependencies, the package itself and the conformance suite's. */
-export const UNITS = ["engine", "packages/quickjs-wasm-host", "packages/pdf-kernel", "packages/submissions", "packages/conformance-suite", "packages/datum"];
+export const UNITS = [
+  "engine",
+  "packages/quickjs-wasm-host",
+  "packages/pdf-kernel",
+  "packages/submissions",
+  "packages/conformance-suite",
+  "packages/datum"
+];
 
 /** The steps as data: a label, a command, its arguments and its folder. */
 export const steps = ({ node = process.execPath } = {}) => [
-  { label: "install the JavaScript units", command: node, args: [join(repo, "scripts", "setup.mjs"), ...UNITS], cwd: repo },
+  {
+    label: "install the JavaScript units",
+    command: node,
+    args: [join(repo, "scripts", "setup.mjs"), ...UNITS],
+    cwd: repo
+  },
   { label: "build the datum bundles", command: "npm", args: ["run", "datum:build"], cwd: repo },
-  { label: "build the conformance suite commands", command: node, args: [join(repo, "packages", "conformance-suite", "scripts", "build-cli.mjs")], cwd: join(repo, "packages", "conformance-suite") },
+  {
+    label: "build the conformance suite commands",
+    command: node,
+    args: [join(repo, "packages", "conformance-suite", "scripts", "build-cli.mjs")],
+    cwd: join(repo, "packages", "conformance-suite")
+  },
   { label: "build the generated resources", command: "npm", args: ["run", "fastapi:assets"], cwd: repo },
-  { label: "sync the Python workspace", command: "uv", args: ["sync", "--all-packages", "--all-extras", "--frozen"], cwd: fastapiRoot },
+  {
+    label: "sync the Python workspace",
+    command: "uv",
+    args: ["sync", "--all-packages", "--all-extras", "--frozen"],
+    cwd: fastapiRoot
+  },
   { label: "write the settings schema", command: node, args: [join(here, "settings-schema.mjs")], cwd: repo }
 ];
 
@@ -48,7 +70,9 @@ export const main = ({ run = spawnSync, log = console.log, error = console.error
     log(`fastapi:prepare: ${index + 1}/${all.length} ${step.label}`);
     const result = run(step.command, step.args, { cwd: step.cwd, stdio: "inherit" });
     if (result.error || result.status !== 0) {
-      error(`fastapi:prepare: failed to ${step.label} (${step.command} ${step.args.join(" ")}${result.error ? `: ${result.error.message}` : `, exit ${result.status}`}).`);
+      error(
+        `fastapi:prepare: failed to ${step.label} (${step.command} ${step.args.join(" ")}${result.error ? `: ${result.error.message}` : `, exit ${result.status}`}).`
+      );
       return result.status || 1;
     }
   }

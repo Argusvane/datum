@@ -7,14 +7,45 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() },
-  { type: "widget", version: "1.0.0", fixed: true, createDefault: () => ({ id: "widget", type: "widget", configuration: {} }), capabilities: [] } as ComponentDefinition
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  },
+  {
+    type: "widget",
+    version: "1.0.0",
+    fixed: true,
+    createDefault: () => ({ id: "widget", type: "widget", configuration: {} }),
+    capabilities: []
+  } as ComponentDefinition
 ];
 const field = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-const root = (...content: ComponentNode[]): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content } });
-const make = (...content: ComponentNode[]) => new BuilderController({ initialRoot: root(...content), componentDefinitions: DEFS });
-const ids = (node: ComponentNode | undefined): string[] => (node ? [node.id, ...Object.values(node.children ?? {}).flat().flatMap(ids)] : []);
+const root = (...content: ComponentNode[]): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content }
+});
+const make = (...content: ComponentNode[]) =>
+  new BuilderController({ initialRoot: root(...content), componentDefinitions: DEFS });
+const ids = (node: ComponentNode | undefined): string[] =>
+  node
+    ? [
+        node.id,
+        ...Object.values(node.children ?? {})
+          .flat()
+          .flatMap(ids)
+      ]
+    : [];
 const drag = (payload: unknown) => {
   const store = new Map<string, string>([[BUILDER_DRAG_MIME_TYPE, JSON.stringify(payload)]]);
   return { setData: () => undefined, getData: (type: string) => store.get(type) ?? "" } as never;
@@ -75,7 +106,10 @@ describe("a drop that began in another builder", () => {
   });
   const transfer = () => {
     const store = new Map<string, string>();
-    return { setData: (type: string, value: string) => void store.set(type, value), getData: (type: string) => store.get(type) ?? "" };
+    return {
+      setData: (type: string, value: string) => void store.set(type, value),
+      getData: (type: string) => store.get(type) ?? ""
+    };
   };
 
   it("moves nothing, though this form holds a component of the same id", () => {

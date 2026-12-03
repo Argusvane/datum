@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createTestsRunner } from "../../form-engine/builder/form-tests/tests-runner.js";
 import type { TestsEntryModel, TestsRunner } from "../../form-engine/builder/form-tests/tests-model.js";
-import type { FormTestConfiguration, FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
+import type {
+  FormTestConfiguration,
+  FormTestScenarioResult
+} from "../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { defineDataSources } from "../../form-engine/data/host/data-source-set.js";
 import {
@@ -16,7 +19,10 @@ import {
 // into entries, running them on the browser's runtime one fresh runtime per scenario, cancelling,
 // and replaying a scenario up to a step for Show me.
 
-function runnerOver(definition: FormDefinition, extra: Partial<Parameters<typeof createTestsRunner>[0]> = {}): TestsRunner {
+function runnerOver(
+  definition: FormDefinition,
+  extra: Partial<Parameters<typeof createTestsRunner>[0]> = {}
+): TestsRunner {
   return createTestsRunner({ definition: () => definition, root: () => definition.root, ...extra });
 }
 
@@ -37,7 +43,9 @@ describe("parse", () => {
     const entries = mainEntries();
     const expected = FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === "main");
     expect(entries.map((entry) => entry.name)).toEqual(expected.map((entry) => entry.name));
-    expect(entries.every((entry) => entry.status === "unrun" && entry.scenario !== undefined && entry.problems.length === 0)).toBe(true);
+    expect(
+      entries.every((entry) => entry.status === "unrun" && entry.scenario !== undefined && entry.problems.length === 0)
+    ).toBe(true);
     expect(entries[0]!.id).toBe("main-1");
   });
 
@@ -98,7 +106,9 @@ describe("parse", () => {
     const source = block('test "plugin"', "  expect shout(applicant_name) = 1");
     const without = runnerOver(FORM_TESTS_FIXTURE).parse(blockOf([["p", source]]));
     expect(without[0]!.status).toBe("invalid");
-    const withIt = runnerOver(FORM_TESTS_FIXTURE, { signatures: () => [{ name: "shout", min: 1, max: 1 }] }).parse(blockOf([["p", source]]));
+    const withIt = runnerOver(FORM_TESTS_FIXTURE, { signatures: () => [{ name: "shout", min: 1, max: 1 }] }).parse(
+      blockOf([["p", source]])
+    );
     expect(withIt[0]!.status).toBe("unrun");
   });
 });
@@ -160,7 +170,14 @@ describe("run", () => {
       blockOf([
         [
           "j",
-          block('test "journey"', "  expect page = intro", '  set applicant_name = "Ada"', "  set age = 30", "  continue", "  expect page = contact")
+          block(
+            'test "journey"',
+            "  expect page = intro",
+            '  set applicant_name = "Ada"',
+            "  set age = 30",
+            "  continue",
+            "  expect page = contact"
+          )
         ],
         ["held", block('test "held"', "  continue", "  expect page = contact")]
       ])
@@ -175,9 +192,14 @@ describe("run", () => {
 
   it("reads the whole definition's tree from root(), not from the definition, and drops tests", async () => {
     const definition = fixtureWithTests("main");
-    const narrowed = { ...definition.root, children: { content: (definition.root.children?.content ?? []).filter((node) => node.id !== "age") } };
+    const narrowed = {
+      ...definition.root,
+      children: { content: (definition.root.children?.content ?? []).filter((node) => node.id !== "age") }
+    };
     const runner = createTestsRunner({ definition: () => definition, root: () => narrowed });
-    const entries = runner.parse(blockOf([["a", block('test "age gone"', "  given journey = none", "  expect age visible")]]));
+    const entries = runner.parse(
+      blockOf([["a", block('test "age gone"', "  given journey = none", "  expect age visible")]])
+    );
     const outcome = await runner.run(entries);
     // The committed tree has no `age`: the run is on that tree, so the expectation names nothing.
     expect(outcome.results.get("a")?.status).not.toBe("passed");
@@ -259,7 +281,19 @@ describe("run", () => {
       functions: () => ({ shout: (args: unknown[]) => String(args[0]).toUpperCase() }),
       signatures: () => [{ name: "shout", min: 1, max: 1 }]
     });
-    const entries = runner.parse(blockOf([["a", block('test "plugin"', "  given journey = none", '  set applicant_name = "ada"', '  expect shout(applicant_name) = "ADA"')]]));
+    const entries = runner.parse(
+      blockOf([
+        [
+          "a",
+          block(
+            'test "plugin"',
+            "  given journey = none",
+            '  set applicant_name = "ada"',
+            '  expect shout(applicant_name) = "ADA"'
+          )
+        ]
+      ])
+    );
     const outcome = await runner.run(entries);
     expect(outcome.results.get("a")?.status).toBe("passed");
   });
@@ -282,7 +316,18 @@ describe("run", () => {
           ]
         }
       },
-      journey: { journeys: [{ id: "main", validation: { continue: "page" }, pages: [{ id: "one", components: ["name", "shouted"] }, { id: "two", components: [] }] }] }
+      journey: {
+        journeys: [
+          {
+            id: "main",
+            validation: { continue: "page" },
+            pages: [
+              { id: "one", components: ["name", "shouted"] },
+              { id: "two", components: [] }
+            ]
+          }
+        ]
+      }
     };
     const runner = runnerOver(definition, {
       functions: () => ({ shout: (args: unknown[]) => String(args[0]).toUpperCase() }),
@@ -291,7 +336,17 @@ describe("run", () => {
     const entries = runner.parse(
       blockOf([
         ["continue", block('test "continue"', '  set name = "ada"', "  continue", "  expect page = two")],
-        ["submit", block('test "submit"', "  given journey = none", '  set name = "ada"', "  submit", "  expect accepted", '  expect shouted = "ADA"')]
+        [
+          "submit",
+          block(
+            'test "submit"',
+            "  given journey = none",
+            '  set name = "ada"',
+            "  submit",
+            "  expect accepted",
+            '  expect shouted = "ADA"'
+          )
+        ]
       ])
     );
     const outcome = await runner.run(entries);
@@ -328,7 +383,15 @@ describe("run", () => {
     const submitQc = blockOf([
       [
         "a",
-        block('test "builder list"', "  given journey = none", '  set applicant_name = "Ada"', "  set age = 30", '  set province = "QC"', "  submit", "  expect accepted")
+        block(
+          'test "builder list"',
+          "  given journey = none",
+          '  set applicant_name = "Ada"',
+          "  set age = 30",
+          '  set province = "QC"',
+          "  submit",
+          "  expect accepted"
+        )
       ],
       [
         "b",
@@ -360,7 +423,15 @@ describe("replay", () => {
   };
 
   it("gives the answers by component id after a set", async () => {
-    const scenario = scenarioOf(block('test "r"', "  given journey = none", '  set applicant_name = "Ada"', "  set age = 30", "  expect age_next_year = 31"));
+    const scenario = scenarioOf(
+      block(
+        'test "r"',
+        "  given journey = none",
+        '  set applicant_name = "Ada"',
+        "  set age = 30",
+        "  expect age_next_year = 31"
+      )
+    );
     const runner = runnerOver(FORM_TESTS_FIXTURE);
     // Statements count from 0 and the given is not one: set name, set age, expect.
     const afterName = await runner.replay(scenario, 0);
@@ -376,7 +447,9 @@ describe("replay", () => {
   });
 
   it("gives the page after a continue", async () => {
-    const scenario = scenarioOf(block('test "r"', '  set applicant_name = "Ada"', "  set age = 30", "  continue", "  expect page = contact"));
+    const scenario = scenarioOf(
+      block('test "r"', '  set applicant_name = "Ada"', "  set age = 30", "  continue", "  expect page = contact")
+    );
     const runner = runnerOver(FORM_TESTS_FIXTURE);
     expect((await runner.replay(scenario, 1)).page).toBe("intro");
     const moved = await runner.replay(scenario, 2);
@@ -397,7 +470,9 @@ describe("replay", () => {
   });
 
   it("gives the row counts, so a row added empty is drawn too", async () => {
-    const scenario = scenarioOf(block('test "r"', "  given journey = none", "  add row to items with qty = 2", "  add row to items"));
+    const scenario = scenarioOf(
+      block('test "r"', "  given journey = none", "  add row to items with qty = 2", "  add row to items")
+    );
     const replayed = await runnerOver(FORM_TESTS_FIXTURE).replay(scenario, 1);
     expect(replayed.values["items[0].qty"]).toBe(2);
     expect(Object.keys(replayed.values).some((key) => key.startsWith("items[1]"))).toBe(false);
@@ -406,7 +481,13 @@ describe("replay", () => {
 
   it("stops where a row action is refused: reached is the last step that ran", async () => {
     const scenario = scenarioOf(
-      block('test "r"', "  given journey = none", "  add row to items", "  remove row 3 of items", "  expect rows of items = 1")
+      block(
+        'test "r"',
+        "  given journey = none",
+        "  add row to items",
+        "  remove row 3 of items",
+        "  expect rows of items = 1"
+      )
     );
     const runner = runnerOver(FORM_TESTS_FIXTURE);
     const replayed = await runner.replay(scenario, 2);
@@ -439,7 +520,17 @@ describe("replay", () => {
   it("uses the builder's data sources and a given still wins", async () => {
     const sources = defineDataSources({ provinces: [{ value: "QC", label: "Quebec" }] });
     const runner = runnerOver(FORM_TESTS_FIXTURE, { dataSources: () => sources });
-    const scenario = scenarioOf(block('test "r"', "  given journey = none", '  set applicant_name = "Ada"', "  set age = 30", '  set province = "QC"', "  submit", "  expect accepted"));
+    const scenario = scenarioOf(
+      block(
+        'test "r"',
+        "  given journey = none",
+        '  set applicant_name = "Ada"',
+        "  set age = 30",
+        '  set province = "QC"',
+        "  submit",
+        "  expect accepted"
+      )
+    );
     const replayed = await runner.replay(scenario, 5);
     expect(replayed.reached).toBe(4);
     expect(replayed.values.province).toBe("QC");
@@ -448,8 +539,13 @@ describe("replay", () => {
 
   it("reads the clock fixture's required given as an error with the code", async () => {
     const definition = FORM_TESTS_CLOCK_FIXTURE;
-    const [entry] = createTestsRunner({ definition: () => definition, root: () => definition.root }).parse(blockOf([["c", block('test "c"', '  set event_date = "2026-04-01"')]]));
-    const replayed = await createTestsRunner({ definition: () => definition, root: () => definition.root }).replay(entry!.scenario!, 0);
+    const [entry] = createTestsRunner({ definition: () => definition, root: () => definition.root }).parse(
+      blockOf([["c", block('test "c"', '  set event_date = "2026-04-01"')]])
+    );
+    const replayed = await createTestsRunner({ definition: () => definition, root: () => definition.root }).replay(
+      entry!.scenario!,
+      0
+    );
     expect(replayed.error?.reason).toBe("scenario.clockUnset");
   });
 });

@@ -68,7 +68,9 @@ export function recordStep(event: TestsRecordEvent, naming?: TestsNaming): Tests
       if (typeof index !== "number" || !Number.isInteger(index) || index < 0) {
         return { refused: "removeRow" };
       }
-      return named(event.collection, naming) ? { line: `remove row ${String(index)} of ${event.collection}` } : { refused: "path" };
+      return named(event.collection, naming)
+        ? { line: `remove row ${String(index)} of ${event.collection}` }
+        : { refused: "path" };
     }
     case "continue":
       return { line: "continue" };
@@ -142,7 +144,11 @@ export function changedFields(snapshot: TestsAssertSnapshot, previous: TestsAsse
   const out: string[] = [];
   for (const field of snapshot.fields) {
     const was = before.get(field.path);
-    if (was === undefined ? field.visible : was.visible !== field.visible || was.required !== field.required || !sameErrors(was.errors, field.errors)) {
+    if (
+      was === undefined
+        ? field.visible
+        : was.visible !== field.visible || was.required !== field.required || !sameErrors(was.errors, field.errors)
+    ) {
       out.push(field.path);
     }
   }
@@ -183,7 +189,12 @@ function fieldLines(field: TestsAssertField, was: TestsAssertField | undefined, 
  * then the page, the errors on show, the verdict), each once. `previous` is the snapshot before
  * the last recorded event: a field it moved asserts only what moved (see {@link fieldLines}).
  */
-export function assertLines(snapshot: TestsAssertSnapshot, previous: TestsAssertSnapshot | undefined, picks: TestsAssertPicks, options: TestsAssertOptions = {}): string[] {
+export function assertLines(
+  snapshot: TestsAssertSnapshot,
+  previous: TestsAssertSnapshot | undefined,
+  picks: TestsAssertPicks,
+  options: TestsAssertOptions = {}
+): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   const add = (line: string): void => {
@@ -207,7 +218,9 @@ export function assertLines(snapshot: TestsAssertSnapshot, previous: TestsAssert
     add(`expect page = ${snapshot.page}`);
   }
   if (picks.errors === true) {
-    const shown = snapshot.fields.filter((field) => field.visible && field.errors.length > 0 && kernelFormTestIsPath(field.path));
+    const shown = snapshot.fields.filter(
+      (field) => field.visible && field.errors.length > 0 && kernelFormTestIsPath(field.path)
+    );
     if (shown.length === 0) {
       add("expect no errors");
     }

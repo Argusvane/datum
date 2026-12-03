@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { createPdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import { createAddPopover } from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
 import { embeddedTemplateProblem } from "../form-engine/builder/pdf-designer/pdf-template-source.js";
 import type { PdfConfiguration, PdfGeneratedLayout, PdfTemplateSource } from "../form-engine/core/schema/pdf-layout.js";
@@ -18,7 +21,12 @@ import type { RenderableRuntime } from "../form-engine/render/core/runtime-rende
 const FORM: ComponentNode = { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } };
 
 function generated(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
 function base64Of(bytes: number): string {
@@ -30,7 +38,13 @@ function upload(bytes: number, name = "intake.pdf"): PdfTemplateSource {
   return { storage: "base64", name, type: "application/pdf", size: bytes, data: base64Of(bytes) };
 }
 
-const HOST: PdfTemplateSource = { storage: "asset", name: "intake.pdf", type: "application/pdf", size: 20_000_000, ref: { id: "intake" } };
+const HOST: PdfTemplateSource = {
+  storage: "asset",
+  name: "intake.pdf",
+  type: "application/pdf",
+  size: 20_000_000,
+  ref: { id: "intake" }
+};
 
 /** What the wrapper measures: the UTF-8 bytes of the definition's JSON with `pdf` as its block. */
 function weigh(limit: number): NonNullable<PdfBuilderModeOptions["definitionBytes"]> {
@@ -51,7 +65,9 @@ describe("an uploaded template and the load limit", () => {
     const m = mode(1_000_000);
     const before = JSON.stringify(m.pdfConfiguration);
     // 600 000 bytes of PDF are 800 000 of base64, which fits; 800 000 are 1 066 668, which does not.
-    expect(() => m.addTemplateLayout(upload(800_000, "big.pdf"), "Big")).toThrowError(/"big\.pdf" \(782 KB\) would make this form 1\.02 MB\. A form opens only up to 976 KB/);
+    expect(() => m.addTemplateLayout(upload(800_000, "big.pdf"), "Big")).toThrowError(
+      /"big\.pdf" \(782 KB\) would make this form 1\.02 MB\. A form opens only up to 976 KB/
+    );
     expect(JSON.stringify(m.pdfConfiguration)).toBe(before);
     expect(m.layouts.map((layout) => layout.id)).toEqual(["a"]);
   });
@@ -64,7 +80,9 @@ describe("an uploaded template and the load limit", () => {
 
   it("holds the form to the limit in force: a raised one takes what a default one refuses", () => {
     const template = upload(1_600_000);
-    expect(() => mode(2 * 1024 * 1024).addTemplateLayout(template, "Paper")).toThrowError(/would make this form 2\.0\d MB/);
+    expect(() => mode(2 * 1024 * 1024).addTemplateLayout(template, "Paper")).toThrowError(
+      /would make this form 2\.0\d MB/
+    );
     expect(() => mode(4 * 1024 * 1024).addTemplateLayout(template, "Paper")).not.toThrow();
   });
 
@@ -79,18 +97,24 @@ describe("an uploaded template and the load limit", () => {
   });
 
   it("refuses a copy of an embedded template that would embed it twice, leaving the original", () => {
-    const m = mode(1_500_000, { layouts: [{ id: "paper", kind: "template", name: "Paper", template: upload(600_000), fields: [] }] });
+    const m = mode(1_500_000, {
+      layouts: [{ id: "paper", kind: "template", name: "Paper", template: upload(600_000), fields: [] }]
+    });
     expect(() => m.duplicateLayout("paper")).toThrowError(/would make this form/);
     expect(m.layouts.map((layout) => layout.id)).toEqual(["paper"]);
   });
 
   it("refuses a replacement template that is too heavy, and keeps a rename of the one it holds", () => {
-    const m = mode(1_500_000, { layouts: [{ id: "paper", kind: "template", name: "Paper", template: upload(600_000), fields: [] }] });
+    const m = mode(1_500_000, {
+      layouts: [{ id: "paper", kind: "template", name: "Paper", template: upload(600_000), fields: [] }]
+    });
     const current = m.layouts[0]!;
     if (current.kind !== "template") {
       throw new Error("expected a template layout");
     }
-    expect(() => m.replaceLayout("paper", { ...current, template: upload(1_400_000, "bigger.pdf") })).toThrowError(/"bigger\.pdf"/);
+    expect(() => m.replaceLayout("paper", { ...current, template: upload(1_400_000, "bigger.pdf") })).toThrowError(
+      /"bigger\.pdf"/
+    );
     expect((m.layouts[0] as typeof current).template.name).toBe("intake.pdf");
     // The same upload under another name is not counted a second time.
     expect(() => m.renameLayout("paper", "Renamed")).not.toThrow();
@@ -100,7 +124,9 @@ describe("an uploaded template and the load limit", () => {
 
   it("refuses an embedded template handed to addLayout", () => {
     const m = mode(1_000_000);
-    expect(() => m.addLayout({ id: "x", kind: "template", name: "X", template: upload(900_000), fields: [] })).toThrowError(/would make this form/);
+    expect(() =>
+      m.addLayout({ id: "x", kind: "template", name: "X", template: upload(900_000), fields: [] })
+    ).toThrowError(/would make this form/);
     expect(m.layouts).toHaveLength(1);
   });
 });
@@ -122,7 +148,10 @@ describe("the message", () => {
   });
 
   it("rounds so a weight over its limit never reads as equal to it", () => {
-    const message = embeddedTemplateProblem(upload(10), "a.pdf", { size: 2 * 1024 * 1024 + 1, limit: 2 * 1024 * 1024 })!;
+    const message = embeddedTemplateProblem(upload(10), "a.pdf", {
+      size: 2 * 1024 * 1024 + 1,
+      limit: 2 * 1024 * 1024
+    })!;
     expect(message).toContain("would make this form 2.01 MB");
     expect(message).toContain("only up to 2 MB");
   });
@@ -139,7 +168,8 @@ describe("the Add popover", () => {
       locale: () => "en",
       onCustom: () => undefined,
       onTemplate: (source) => taken.push(source.name),
-      templateProblem: (source) => embeddedTemplateProblem(source, source.name, { size: 3_000_000, limit: 2 * 1024 * 1024 })
+      templateProblem: (source) =>
+        embeddedTemplateProblem(source, source.name, { size: 3_000_000, limit: 2 * 1024 * 1024 })
     });
     pop.open(undefined);
     const bytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");

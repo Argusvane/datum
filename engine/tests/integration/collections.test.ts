@@ -110,7 +110,12 @@ describe("collections ↔ runtime bridge", () => {
       type: "fieldset",
       configuration: {},
       collection: { collectionPath: "people" },
-      children: { content: [{ id: "first", type: "text", configuration: {} }, { id: "age", type: "number", configuration: { dataKey: "years" } }] }
+      children: {
+        content: [
+          { id: "first", type: "text", configuration: {} },
+          { id: "age", type: "number", configuration: { dataKey: "years" } }
+        ]
+      }
     };
     const rt = runtime(section);
     rt.addRow("people");

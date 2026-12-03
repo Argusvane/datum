@@ -1,4 +1,9 @@
-import { verifyWithWebCrypto, type PdfAttachmentReport, type PdfSignatureReport, type PdfWarning } from "@argusvane/datum-engine";
+import {
+  verifyWithWebCrypto,
+  type PdfAttachmentReport,
+  type PdfSignatureReport,
+  type PdfWarning
+} from "@argusvane/datum-engine";
 import { parseCertificate } from "@argusvane/datum-pdf-kernel";
 
 import { base64ToHex } from "../digest.js";
@@ -15,7 +20,9 @@ import { summarize } from "./envelope.js";
  * folded into one boolean; `unverifiable` is kept apart from `invalid`.
  */
 export interface PdfVerifierDeps {
-  verify: (bytes: Uint8Array) => Promise<{ signatures: PdfSignatureReport[]; attachments: PdfAttachmentReport[]; warnings: PdfWarning[] }>;
+  verify: (
+    bytes: Uint8Array
+  ) => Promise<{ signatures: PdfSignatureReport[]; attachments: PdfAttachmentReport[]; warnings: PdfWarning[] }>;
   /** Certificates this verifier trusts outright, DER base64: the server's own first. */
   trusted?: readonly string[];
   /** The server's own certificate, DER base64, when the verifier is the server. */
@@ -47,17 +54,15 @@ export interface PdfSignatureVerdict {
     /** The timestamp token covers this signature value, when there is one. */
     timestampCoversSignature: boolean | undefined;
   };
-  signer:
-    | {
-        subject: string;
-        issuer: string;
-        serialNumber: string;
-        notBefore: string;
-        notAfter: string;
-        selfSigned: boolean;
-        certificate: string;
-      }
-    | null;
+  signer: {
+    subject: string;
+    issuer: string;
+    serialNumber: string;
+    notBefore: string;
+    notAfter: string;
+    selfSigned: boolean;
+    certificate: string;
+  } | null;
   trust: PdfTrust;
   chainLength: number;
   signatureAlgorithm: string;
@@ -98,7 +103,11 @@ export function algorithmWord(oid: string): string {
 }
 
 function profileOf(subFilter: string): string {
-  return subFilter === "ETSI.CAdES.detached" ? "PAdES (CAdES detached)" : subFilter === "adbe.pkcs7.detached" ? "PKCS#7 detached (Adobe)" : subFilter;
+  return subFilter === "ETSI.CAdES.detached"
+    ? "PAdES (CAdES detached)"
+    : subFilter === "adbe.pkcs7.detached"
+      ? "PKCS#7 detached (Adobe)"
+      : subFilter;
 }
 
 function trustOf(report: PdfSignatureReport, deps: PdfVerifierDeps): { trust: PdfTrust; selfSigned: boolean } {
@@ -145,8 +154,14 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       signatureValid = undefined;
     }
     const { trust, selfSigned } = trustOf(signature, deps);
-    const signingInstant = signature.timestamp?.time ?? signature.signingTimeAttribute ?? signature.signingTime ?? (deps.clock ?? (() => new Date()))().toISOString();
-    const validAtSigning = signature.signer ? within(signingInstant, signature.signer.notBefore, signature.signer.notAfter) : undefined;
+    const signingInstant =
+      signature.timestamp?.time ??
+      signature.signingTimeAttribute ??
+      signature.signingTime ??
+      (deps.clock ?? (() => new Date()))().toISOString();
+    const validAtSigning = signature.signer
+      ? within(signingInstant, signature.signer.notBefore, signature.signer.notAfter)
+      : undefined;
     const checks = {
       coversDocument: signature.coversDocument,
       digestMatches: signature.digestMatches,
@@ -183,7 +198,10 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       reason = "the signature carries no certificate";
     } else if (trust === "unknown" || trust === "self-signed") {
       status = "unverifiable";
-      reason = trust === "self-signed" ? "every check holds, but the certificate is self-signed by a party not trusted here" : "every check holds, but the certificate's issuer is not trusted here";
+      reason =
+        trust === "self-signed"
+          ? "every check holds, but the certificate is self-signed by a party not trusted here"
+          : "every check holds, but the certificate's issuer is not trusted here";
     }
     signatures.push({
       field: signature.field,
@@ -217,5 +235,10 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
         : {})
     };
   });
-  return { signatures, attachments, warnings: report.warnings, summary: summarize(signatures.map((entry) => entry.status)) };
+  return {
+    signatures,
+    attachments,
+    warnings: report.warnings,
+    summary: summarize(signatures.map((entry) => entry.status))
+  };
 }

@@ -4,11 +4,21 @@ import type { FormDefinition, ComponentNode } from "../form-engine/core/schema/t
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
-import { FormRuntime, FormulaError, compileFormDefinition, localCalendarDate, type FormRuntimeDependencies } from "../form-engine/runtime/browser/form-runtime.js";
+import {
+  FormRuntime,
+  FormulaError,
+  compileFormDefinition,
+  localCalendarDate,
+  type FormRuntimeDependencies
+} from "../form-engine/runtime/browser/form-runtime.js";
 import { JsonWasmAbi } from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { EventBus } from "../form-engine/core/events/event-bus.js";
 import type { Expression } from "../form-engine/core/expressions/expression.js";
-import { WasmValidationHost, type WasmSubmissionOutcome, type WasmValidationRequest } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  WasmValidationHost,
+  type WasmSubmissionOutcome,
+  type WasmValidationRequest
+} from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
 import type { Journey, JourneyPage } from "../form-engine/core/schema/journey.js";
 import type { ComponentPath } from "../form-engine/core/schema/types.js";
@@ -96,9 +106,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ])
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }])
     });
 
     runtime.setValue("firstName", "Ada");
@@ -202,7 +210,14 @@ describe("form runtime", () => {
             }
             return {
               errors: [
-                { code: "custom.bad", stage: "custom", source: "custom", severity: "error", componentId: "firstName", parameters: { message: `bad ${context.locale}` } }
+                {
+                  code: "custom.bad",
+                  stage: "custom",
+                  source: "custom",
+                  severity: "error",
+                  componentId: "firstName",
+                  parameters: { message: `bad ${context.locale}` }
+                }
               ]
             };
           }
@@ -307,8 +322,22 @@ describe("form runtime", () => {
               configuration: {},
               children: {
                 content: [
-                  { id: "about", type: "step", configuration: { label: "About" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } },
-                  { id: "where", type: "step", configuration: { label: "Where" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }] } }
+                  {
+                    id: "about",
+                    type: "step",
+                    configuration: { label: "About" },
+                    children: {
+                      content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }]
+                    }
+                  },
+                  {
+                    id: "where",
+                    type: "step",
+                    configuration: { label: "Where" },
+                    children: {
+                      content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }]
+                    }
+                  }
                 ]
               }
             }
@@ -326,7 +355,12 @@ describe("form runtime", () => {
           validate: (context) => ({
             errors: ["name", "city"]
               .filter((id) => !context.values[id])
-              .map((id) => ({ code: "validation.required", componentId: id, stage: "field" as const, source: "client" as const }))
+              .map((id) => ({
+                code: "validation.required",
+                componentId: id,
+                stage: "field" as const,
+                source: "client" as const
+              }))
           })
         }
       ])
@@ -356,13 +390,9 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       hooks: {
-        transformValues: [
-          async (values) => ({ ...values, submittedBy: "runtime-test" })
-        ]
+        transformValues: [async (values) => ({ ...values, submittedBy: "runtime-test" })]
       }
     });
 
@@ -388,9 +418,7 @@ describe("form runtime", () => {
     const observed: string[] = [];
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       hooks: {
         afterDraftLoad: [
           async ({ draftId }) => {
@@ -434,9 +462,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "deterministic",
         version: "1.0.0",
@@ -472,9 +498,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       serverValidationRunner: new ServerValidationRunner([
         {
           id: "eligibility",
@@ -587,9 +611,7 @@ describe("form runtime", () => {
       }
     );
 
-    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow(
-      /not configured/
-    );
+    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow(/not configured/);
   });
 
   it("returns undefined when component has no data source configuration", async () => {
@@ -636,9 +658,7 @@ describe("form runtime", () => {
       dataSources: new RegisteredClientDataSourceRuntime(defs, providers)
     });
 
-    await expect(runtime.resolveDataSource({ componentId: "missing" })).rejects.toThrow(
-      /Component not found/
-    );
+    await expect(runtime.resolveDataSource({ componentId: "missing" })).rejects.toThrow(/Component not found/);
   });
 
   const submitEnvelope = {
@@ -652,9 +672,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "custom",
         version: "1.0.0",
@@ -694,9 +712,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "clean",
         version: "1.0.0",
@@ -771,16 +787,22 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "gate",
         version: "1.0.0",
         validate: (ctx) => ({
           errors:
             ctx.values.firstName === "boom"
-              ? [{ code: "custom.boom", componentId: "firstName", path: "firstName", stage: "plugin", source: "custom" as const }]
+              ? [
+                  {
+                    code: "custom.boom",
+                    componentId: "firstName",
+                    path: "firstName",
+                    stage: "plugin",
+                    source: "custom" as const
+                  }
+                ]
               : []
         })
       })
@@ -810,9 +832,7 @@ describe("form runtime", () => {
     await runtime.submit("normal", submitEnvelope);
     const blocked = exchanges[1]!;
     expect(blocked.blocked).toBe(true);
-    expect((blocked.response as { errors: Array<{ code: string }> }).errors[0]?.code).toBe(
-      "custom.boom"
-    );
+    expect((blocked.response as { errors: Array<{ code: string }> }).errors[0]?.code).toBe("custom.boom");
   });
 
   it("carries the sandbox's run log out at the level the host asks for, per submit or as a default", async () => {
@@ -828,7 +848,11 @@ describe("form runtime", () => {
     });
     const pipeline = new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]);
 
-    const runtime = new FormRuntime(form(), { submissionModes: modes, validationPipeline: pipeline, wasmValidationHost: chatty });
+    const runtime = new FormRuntime(form(), {
+      submissionModes: modes,
+      validationPipeline: pipeline,
+      wasmValidationHost: chatty
+    });
     const exchanges: Array<Record<string, unknown>> = [];
     runtime.events().subscribe("WASM_VALIDATION_COMPLETED", (event) => {
       exchanges.push(event.data as Record<string, unknown>);
@@ -845,7 +869,11 @@ describe("form runtime", () => {
     expect(exchanges[1]!.logLevel).toBe("debug");
     const logs = (exchanges[1]!.response as { logs: Array<{ level: string; message: string; data?: unknown }> }).logs;
     expect(logs[0]?.message).toMatch(/^run: schema /);
-    expect(logs.find((entry) => entry.message === "looked at")).toEqual({ level: "debug", message: "looked at", data: { firstName: "Ada" } });
+    expect(logs.find((entry) => entry.message === "looked at")).toEqual({
+      level: "debug",
+      message: "looked at",
+      data: { firstName: "Ada" }
+    });
     expect(logs.at(-1)).toEqual({ level: "info", message: "accepted: 0 error(s), 1 value(s)" });
 
     // As a runtime default, applied to every submit.
@@ -862,7 +890,9 @@ describe("form runtime", () => {
     verbose.setValue("firstName", "Ada");
     await verbose.submit("normal", submitEnvelope);
     expect(seen[0]!.logLevel).toBe("info");
-    expect((seen[0]!.response as { logs: unknown }).logs).toEqual([{ level: "info", message: "accepted: 0 error(s), 1 value(s)" }]);
+    expect((seen[0]!.response as { logs: unknown }).logs).toEqual([
+      { level: "info", message: "accepted: 0 error(s), 1 value(s)" }
+    ]);
   });
 
   it("makes the unknown-fields policy configurable per submission (and as a runtime default)", async () => {
@@ -871,9 +901,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "clean",
         version: "1.0.0",
@@ -906,9 +934,7 @@ describe("form runtime", () => {
     // Runtime-level default, no per-call option needed.
     const lenientRuntime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "clean",
         version: "1.0.0",
@@ -931,9 +957,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "membership",
         version: "1.0.0",
@@ -977,9 +1001,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "clean",
         version: "1.0.0",
@@ -1003,9 +1025,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       wasmValidationHost: createInProcessWasmValidationHost({
         id: "broken",
         version: "1.0.0",
@@ -1031,9 +1051,7 @@ describe("form runtime", () => {
 
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ]),
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
       serverValidationRunner: new ServerValidationRunner([
         {
           id: "eligibility",
@@ -1065,9 +1083,7 @@ describe("form runtime", () => {
     modes.register({ id: "validate", validate: true, sign: false, serverValidation: false });
     const runtime = new FormRuntime(form(), {
       submissionModes: modes,
-      validationPipeline: new ValidationPipeline([
-        { id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }
-      ])
+      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }])
     });
     const announced: number[] = [];
     runtime.events().subscribe("ERRORS_CHANGED", (event) => {
@@ -1112,14 +1128,21 @@ describe("form runtime", () => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "validate", validate: true, sign: false, serverValidation: false });
     const deps = { submissionModes: modes, validationPipeline: new ValidationPipeline([]) };
-    const layoutA = { id: "a", kind: "generated" as const, root: { id: "document", type: "pdf-document", configuration: {} } };
+    const layoutA = {
+      id: "a",
+      kind: "generated" as const,
+      root: { id: "document", type: "pdf-document", configuration: {} }
+    };
     const layoutB = { ...layoutA, id: "b" };
 
     const fromDefinition = new FormRuntime({ ...form(), pdf: { layouts: [layoutA] } }, deps);
     expect(fromDefinition.pdfConfiguration()?.layouts?.map((layout) => layout.id)).toEqual(["a"]);
 
     let current = { layouts: [layoutA] };
-    const live = new FormRuntime({ ...form(), pdf: { layouts: [layoutB] } }, { ...deps, pdfConfiguration: () => current });
+    const live = new FormRuntime(
+      { ...form(), pdf: { layouts: [layoutB] } },
+      { ...deps, pdfConfiguration: () => current }
+    );
     expect(live.pdfConfiguration()?.layouts?.map((layout) => layout.id)).toEqual(["a"]);
     current = { layouts: [layoutA, layoutB] };
     expect(live.pdfConfiguration()?.layouts?.map((layout) => layout.id)).toEqual(["a", "b"]);
@@ -1185,7 +1208,12 @@ describe("form runtime: a hidden answer that is still submitted keeps its shape"
               configuration: { required: true, maxLength: 20, pattern: "[^@]+@[^@]+", ...behaviour },
               rules: byEmail
             },
-            { id: "upload", type: "file", configuration: { maxFileSizeMb: 1, accept: ".pdf", ...behaviour }, rules: byEmail }
+            {
+              id: "upload",
+              type: "file",
+              configuration: { maxFileSizeMb: 1, accept: ".pdf", ...behaviour },
+              rules: byEmail
+            }
           ]
         }
       }
@@ -1203,7 +1231,9 @@ describe("form runtime: a hidden answer that is still submitted keeps its shape"
         {
           id: "plugin",
           version: "1",
-          validate: () => ({ errors: [{ code: "plugin.flag", componentId: "email", stage: "plugin", source: "custom" }] })
+          validate: () => ({
+            errors: [{ code: "plugin.flag", componentId: "email", stage: "plugin", source: "custom" }]
+          })
         }
       ])
     });
@@ -1213,7 +1243,13 @@ describe("form runtime: a hidden answer that is still submitted keeps its shape"
     form: { id: "shapes", version: "1" },
     client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
   };
-  const executable = { storage: "base64", name: "evil.exe", type: "application/x-msdownload", size: 999999999, data: "" };
+  const executable = {
+    storage: "base64",
+    name: "evil.exe",
+    type: "application/x-msdownload",
+    size: 999999999,
+    data: ""
+  };
   const codes = (errors: ReadonlyArray<{ componentId?: string | undefined; code: string }>): string[] =>
     errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
 
@@ -1282,7 +1318,10 @@ describe("form runtime: component ids named like Object.prototype members", () =
       ]);
       runtime.setValue("other", "x");
       const result = await runtime.submit("submit", envelope);
-      expect(result.errors.map((error) => `${error.componentId}:${error.code}`), id).toEqual([`${id}:required`]);
+      expect(
+        result.errors.map((error) => `${error.componentId}:${error.code}`),
+        id
+      ).toEqual([`${id}:required`]);
     }
 
     // A rule reading the component's own value sees nothing there either: shown, and required.
@@ -1347,10 +1386,17 @@ describe("form runtime: a presentation's own answers and keys", () => {
     const runtime = presentationRuntime();
     const changes: Array<{ path: string; value: unknown }> = [];
     runtime.events().subscribe(FormEventType.COMPONENT_CHANGED, (event) =>
-      changes.push({ path: stringifyComponentPath(event.path as ComponentPath), value: (event.data as { value: unknown }).value })
+      changes.push({
+        path: stringifyComponentPath(event.path as ComponentPath),
+        value: (event.data as { value: unknown }).value
+      })
     );
     const committed: unknown[] = [];
-    runtime.events().subscribe(FormEventType.COMPONENT_COMMITTED, (event) => committed.push((event.data as { value: unknown }).value));
+    runtime
+      .events()
+      .subscribe(FormEventType.COMPONENT_COMMITTED, (event) =>
+        committed.push((event.data as { value: unknown }).value)
+      );
 
     expect(runtime.presentationValuePathOf("m1")).toBe("@apply.m1");
     runtime.setValue("@apply.m1", 12000);
@@ -1412,12 +1458,23 @@ describe("form runtime: a presentation's own answers and keys", () => {
     expect(drawn?.root.children?.content).toBe(runtime.formRoot().children?.content);
     const container = drawn?.root.children?.["@presentation"]?.[0] as ComponentNode;
     expect(container).toMatchObject({ id: "@apply", type: "container" });
-    expect(container.children?.content?.map((node) => `${node.id}:${node.type}`)).toEqual(["work_email:text", "m1:number", "m2:number", "m3:number", "income_total:number"]);
+    expect(container.children?.content?.map((node) => `${node.id}:${node.type}`)).toEqual([
+      "work_email:text",
+      "m1:number",
+      "m2:number",
+      "m3:number",
+      "income_total:number"
+    ]);
     // A worked-out value is a read-only copy of its target: the target's type and settings, its own label.
     expect(container.children?.content?.[4]).toEqual({
       id: "income_total",
       type: "number",
-      configuration: { label: "Annual income", max: 1_000_000, readOnly: true, presentation: { kind: "worked-out", to: "annual_income" } }
+      configuration: {
+        label: "Annual income",
+        max: 1_000_000,
+        readOnly: true,
+        presentation: { kind: "worked-out", to: "annual_income" }
+      }
     });
     // The tree's own path builder gives the own fields their keys.
     expect(buildValuePaths(drawn?.root as ComponentNode).get("m1")).toBe("@apply.m1");
@@ -1445,12 +1502,21 @@ describe("form runtime: a presentation's own answers and keys", () => {
         ]
       }
     });
-    expect(runtime.presentationIndex()?.referenceOf["@public/ref-2"]).toEqual({ id: "@public/ref-2", componentId: "name", pageId: "all" });
+    expect(runtime.presentationIndex()?.referenceOf["@public/ref-2"]).toEqual({
+      id: "@public/ref-2",
+      componentId: "name",
+      pageId: "all"
+    });
 
     // No journey, and a journey of component ids alone: the form's root is what is drawn.
     runtime.leaveJourney();
     expect(runtime.journeyRenderRoot()).toBeUndefined();
-    const idsOnly = presentationRuntime({ form: { ...presentationForm(), journey: { journeys: [{ id: "plain", pages: [{ id: "one", components: ["email", "name", "money"] }] }] } } });
+    const idsOnly = presentationRuntime({
+      form: {
+        ...presentationForm(),
+        journey: { journeys: [{ id: "plain", pages: [{ id: "one", components: ["email", "name", "money"] }] }] }
+      }
+    });
     expect(idsOnly.journeyView()?.journeyId).toBe("plain");
     expect(idsOnly.journeyRenderRoot()).toBeUndefined();
     expect(idsOnly.presentationIndex()).toBeUndefined();
@@ -1463,10 +1529,19 @@ describe("form runtime: a presentation's own answers and keys", () => {
     const providers = new DataSourceProviderRegistry();
     providers.register(new StaticDataSourceProvider("static", [{ value: "low", label: "Low" }]));
     const definition = presentationForm();
-    (definition.root.children?.content?.[2]?.children?.content?.[0] as ComponentNode).configuration = { label: "Annual income", required: true, data: { sourceId: "bands" } };
-    const runtime = presentationRuntime({ form: definition, dataSources: new RegisteredClientDataSourceRuntime(defs, providers) });
+    (definition.root.children?.content?.[2]?.children?.content?.[0] as ComponentNode).configuration = {
+      label: "Annual income",
+      required: true,
+      data: { sourceId: "bands" }
+    };
+    const runtime = presentationRuntime({
+      form: definition,
+      dataSources: new RegisteredClientDataSourceRuntime(defs, providers)
+    });
     expect(await runtime.resolveDataSource({ componentId: "m1" })).toBeUndefined();
-    expect((await runtime.resolveDataSource({ componentId: "income_total" }))?.items).toEqual([{ value: "low", label: "Low" }]);
+    expect((await runtime.resolveDataSource({ componentId: "income_total" }))?.items).toEqual([
+      { value: "low", label: "Low" }
+    ]);
     await expect(runtime.resolveDataSource({ componentId: "nobody" })).rejects.toThrow(/Component not found/);
   });
 });
@@ -1480,7 +1555,11 @@ describe("form runtime: no presentation key leaves the browser", () => {
 
     // The fixture, with a data-sourced field, a server check on `details` and one at the end.
     const definition = presentationForm();
-    definition.root.children?.content?.push({ id: "country", type: "select", configuration: { data: { sourceId: "countries" } } });
+    definition.root.children?.content?.push({
+      id: "country",
+      type: "select",
+      configuration: { data: { sourceId: "countries" } }
+    });
     const apply = definition.journey?.journeys?.[0] as Journey;
     apply.pages[0] = { ...(apply.pages[0] as JourneyPage), validation: { continue: "page", server: true } };
     apply.validation = { end: "server" };
@@ -1557,9 +1636,17 @@ describe("form runtime: no presentation key leaves the browser", () => {
       }
     });
     const wasmEvents: Array<Record<string, unknown>> = [];
-    runtime.events().subscribe(FormEventType.WASM_VALIDATION_COMPLETED, (event) => wasmEvents.push(event.data as Record<string, unknown>));
+    runtime
+      .events()
+      .subscribe(FormEventType.WASM_VALIDATION_COMPLETED, (event) =>
+        wasmEvents.push(event.data as Record<string, unknown>)
+      );
     const changed: string[] = [];
-    runtime.events().subscribe(FormEventType.COMPONENT_CHANGED, (event) => changed.push(stringifyComponentPath(event.path as ComponentPath)));
+    runtime
+      .events()
+      .subscribe(FormEventType.COMPONENT_CHANGED, (event) =>
+        changed.push(stringifyComponentPath(event.path as ComponentPath))
+      );
 
     // Answers: the alias's through the form field's path, the month figures as own answers, and
     // one a presentation the person is not in left behind.
@@ -1623,7 +1710,12 @@ describe("form runtime: no presentation key leaves the browser", () => {
     expect(ownKeysOf(runtime.state().values)).toEqual(OWN);
     expect(changed.filter((path) => path.startsWith("@"))).toEqual(OWN);
     expect(runtime.presentationValues()).toEqual({ m1: 12000, m2: 12000, m3: 12000 });
-    const reader = presentationRuntime({ form: definition, draftStore: store, versionContext: { formVersion: "1.0.0", schemaVersion: "1.0.0", rendererVersion: "1" }, hooks: { afterDraftLoad: [(context) => record("afterDraftLoad context", context.values)] } });
+    const reader = presentationRuntime({
+      form: definition,
+      draftStore: store,
+      versionContext: { formVersion: "1.0.0", schemaVersion: "1.0.0", rendererVersion: "1" },
+      hooks: { afterDraftLoad: [(context) => record("afterDraftLoad context", context.values)] }
+    });
     await reader.hydrateFromDraft(draft);
     expect(ownKeysOf(seen["afterDraftLoad context"])).toEqual(OWN);
     expect(reader.presentationValues()).toEqual({ m1: 12000, m2: 12000, m3: 12000 });
@@ -1638,9 +1730,15 @@ describe("form runtime: no presentation key leaves the browser", () => {
 describe("form runtime: formulas, the policy, the day and the run scopes", () => {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "normal", validate: true, sign: false, serverValidation: false });
-  const envelope = { form: { id: "f1", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+  const envelope = {
+    form: { id: "f1", version: "1" },
+    client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+  };
 
-  function definition(rules: Record<string, ComponentNode["rules"]>, configuration: Record<string, unknown> = {}): FormDefinition {
+  function definition(
+    rules: Record<string, ComponentNode["rules"]>,
+    configuration: Record<string, unknown> = {}
+  ): FormDefinition {
     return {
       id: "f1",
       version: "1",
@@ -1651,7 +1749,12 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
         configuration,
         children: {
           // `flag` is a checkbox group's answer, so a list is one it may hold (a text field refuses one).
-          content: Object.entries(rules).map(([id, own]) => ({ id, type: id === "dob" ? "date" : id === "flag" ? "checkboxes" : "text", configuration: {}, ...(own !== undefined ? { rules: own } : {}) }))
+          content: Object.entries(rules).map(([id, own]) => ({
+            id,
+            type: id === "dob" ? "date" : id === "flag" ? "checkboxes" : "text",
+            configuration: {},
+            ...(own !== undefined ? { rules: own } : {})
+          }))
         }
       }
     };
@@ -1674,7 +1777,12 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       locked: { readonlyWhen: "flag" },
       sized: { visibleWhen: "len(flag)" }
     });
-    for (const [answer, holds] of [["yes", false], [1, false], [[], false], [true, true]] as const) {
+    for (const [answer, holds] of [
+      ["yes", false],
+      [1, false],
+      [[], false],
+      [true, true]
+    ] as const) {
       const runtime = build(form);
       runtime.setValue("flag", answer);
       const label = JSON.stringify(answer);
@@ -1688,8 +1796,15 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
   });
 
   it("evaluates a string rule through its compiled tree, refuses a rule written as a tree, and defaults the policy to fail", () => {
-    const tree: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "name" }, right: { kind: "literal", value: "Ada" } };
-    const asText = build(definition({ name: undefined, greeting: { visibleWhen: 'name = "Ada"', value: 'concat("Hi ", name)' } }));
+    const tree: Expression = {
+      kind: "binary",
+      operator: "eq",
+      left: { kind: "path", path: "name" },
+      right: { kind: "literal", value: "Ada" }
+    };
+    const asText = build(
+      definition({ name: undefined, greeting: { visibleWhen: 'name = "Ada"', value: 'concat("Hi ", name)' } })
+    );
     expect(asText.formulaErrorPolicy()).toBe("fail");
     expect(asText.formulaProblems()).toEqual([]);
     expect(asText.effectiveState("greeting")?.visible).toBe(false);
@@ -1699,19 +1814,36 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     // The compiled root the runtime reads holds the trees; the author's definition is handed back as given.
     expect(asText.formRoot().children?.content?.[1]?.rules).toEqual({
       visibleWhen: tree,
-      value: { kind: "call", name: "concat", args: [{ kind: "literal", value: "Hi " }, { kind: "path", path: "name" }] }
+      value: {
+        kind: "call",
+        name: "concat",
+        args: [
+          { kind: "literal", value: "Hi " },
+          { kind: "path", path: "name" }
+        ]
+      }
     });
-    expect(asText.definition().root.children?.content?.[1]?.rules).toEqual({ visibleWhen: 'name = "Ada"', value: 'concat("Hi ", name)' });
+    expect(asText.definition().root.children?.content?.[1]?.rules).toEqual({
+      visibleWhen: 'name = "Ada"',
+      value: 'concat("Hi ", name)'
+    });
     // A tree is no authored rule: the default policy refuses it, the warn opt-in reports it and drops it.
     const asTree = definition({ name: undefined, greeting: { visibleWhen: tree as never } });
     expect(() => build(asTree)).toThrow(FormulaError);
     expect(build(asTree, { formulaErrors: "warn" }).formulaProblems()).toEqual([
-      expect.objectContaining({ where: "rules:greeting:visibleWhen", code: "invalidRule", params: { key: "visibleWhen", got: "tree" } })
+      expect.objectContaining({
+        where: "rules:greeting:visibleWhen",
+        code: "invalidRule",
+        params: { key: "visibleWhen", got: "tree" }
+      })
     ]);
   });
 
   it("leaves the author's definition byte-identical through construction and submit, hands that very object back from definition(), and reads a compiled copy of its own", async () => {
-    const form = definition({ name: undefined, greeting: { visibleWhen: 'name = "Ada"', value: { formula: 'concat("Hi ", name)', run: "both" } } });
+    const form = definition({
+      name: undefined,
+      greeting: { visibleWhen: 'name = "Ada"', value: { formula: 'concat("Hi ", name)', run: "both" } }
+    });
     const before = JSON.stringify(form);
     const runtime = build(form, { wasmValidationHost: createInProcessWasmValidationHost([]) });
     expect(JSON.stringify(form)).toBe(before);
@@ -1720,8 +1852,12 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     expect(runtime.definition().root).toBe(form.root);
     // The root the runtime reads is the compiled copy's: the tree's own nodes, every formula a tree.
     expect(runtime.formRoot()).not.toBe(form.root);
-    expect(runtime.formRoot().children?.content?.[1]?.rules?.visibleWhen).toEqual(expect.objectContaining({ kind: "binary" }));
-    expect(runtime.formRoot().children?.content?.[1]?.configuration).toBe(form.root.children?.content?.[1]?.configuration);
+    expect(runtime.formRoot().children?.content?.[1]?.rules?.visibleWhen).toEqual(
+      expect.objectContaining({ kind: "binary" })
+    );
+    expect(runtime.formRoot().children?.content?.[1]?.configuration).toBe(
+      form.root.children?.content?.[1]?.configuration
+    );
     runtime.setValue("name", "Ada");
     const result = await runtime.submit("normal", envelope);
     expect(result.accepted).toBe(true);
@@ -1783,9 +1919,15 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       const runtime = build(form, { formulaErrors: "warn" });
       const where = runtime.formulaProblems().map((problem) => problem.where);
       expect(where, label).toEqual(["journey:j:page:first:route:0", "journey:j:page:second:route:0"]);
-      expect(runtime.journeys().map((journey) => journey.id), label).toEqual(fate === "kept" ? ["j"] : []);
+      expect(
+        runtime.journeys().map((journey) => journey.id),
+        label
+      ).toEqual(fate === "kept" ? ["j"] : []);
       if (fate === "kept") {
-        expect(runtime.journeys()[0]?.pages.map((page) => page.routes?.[0]?.when), label).toEqual([
+        expect(
+          runtime.journeys()[0]?.pages.map((page) => page.routes?.[0]?.when),
+          label
+        ).toEqual([
           { kind: "literal", value: false },
           { kind: "literal", value: false }
         ]);
@@ -1794,16 +1936,33 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       expect(() => build(form, { formulaErrors: "fail" }), label).toThrow(FormulaError);
 
       // The kernel, over the author's root and journey as a server holds them, reports the same problems at the same places.
-      const context = { formId: "f1", values: {}, locale: "en", form: form.root, journey: form.journey?.journeys?.[0] as Journey };
+      const context = {
+        formId: "f1",
+        values: {},
+        locale: "en",
+        form: form.root,
+        journey: form.journey?.journeys?.[0] as Journey
+      };
       const warned = runKernel({ ...context, formulaErrors: "warn" }, [], undefined, formulaFunctionSignatures());
-      expect(warned.errors.some((error) => error.code === "journey.invalid"), label).toBe(fate === "refused");
       expect(
-        (warned.logs ?? []).filter((entry) => entry.message.startsWith("formula invalid: ")).map((entry) => entry.message.split(": ")[1]),
+        warned.errors.some((error) => error.code === "journey.invalid"),
+        label
+      ).toBe(fate === "refused");
+      expect(
+        (warned.logs ?? [])
+          .filter((entry) => entry.message.startsWith("formula invalid: "))
+          .map((entry) => entry.message.split(": ")[1]),
         label
       ).toEqual(where);
       const refused = runKernel({ ...context, formulaErrors: "fail" }, [], undefined, formulaFunctionSignatures());
-      expect(refused.errors.map((error) => error.code), label).toEqual(["formula.invalid", "formula.invalid"]);
-      expect(refused.errors.map((error) => error.parameters?.where), label).toEqual(where);
+      expect(
+        refused.errors.map((error) => error.code),
+        label
+      ).toEqual(["formula.invalid", "formula.invalid"]);
+      expect(
+        refused.errors.map((error) => error.parameters?.where),
+        label
+      ).toEqual(where);
       expect(JSON.stringify(form), label).toBe(before);
     }
   });
@@ -1818,7 +1977,9 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       // The default refuses; warn is the explicit opt-in.
       expect(() => build(form)).toThrow(FormulaError);
       const runtime = build(form, { eventBus: bus, formulaErrors: "warn" });
-      expect(runtime.formulaProblems()).toEqual([expect.objectContaining({ where: "rules:a:visibleWhen", code: "expectedValue", text: "a = " })]);
+      expect(runtime.formulaProblems()).toEqual([
+        expect.objectContaining({ where: "rules:a:visibleWhen", code: "expectedValue", text: "a = " })
+      ]);
       expect(runtime.formulaErrorPolicy()).toBe("warn");
       expect(published).toEqual([{ problems: runtime.formulaProblems() }]);
       expect(warn).toHaveBeenCalledTimes(1);
@@ -1835,8 +1996,12 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       // A word that is neither `warn` nor `fail` is no word: the default refuses.
-      expect(() => build(definition({ a: { visibleWhen: "a = " } }), { formulaErrors: "ignore" as never })).toThrow(FormulaError);
-      expect(() => build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "ignore" }))).toThrow(FormulaError);
+      expect(() => build(definition({ a: { visibleWhen: "a = " } }), { formulaErrors: "ignore" as never })).toThrow(
+        FormulaError
+      );
+      expect(() => build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "ignore" }))).toThrow(
+        FormulaError
+      );
 
       // The default (nothing said by the host or the form) refuses.
       expect(() => build(definition({ a: { visibleWhen: "a = " } }))).toThrow(FormulaError);
@@ -1854,7 +2019,11 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
 
       // The form's own setting, and the host's word over it.
       expect(() => build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }))).toThrow(FormulaError);
-      expect(build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }), { formulaErrors: "warn" }).formulaErrorPolicy()).toBe("warn");
+      expect(
+        build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }), {
+          formulaErrors: "warn"
+        }).formulaErrorPolicy()
+      ).toBe("warn");
     } finally {
       warn.mockRestore();
     }
@@ -1872,7 +2041,9 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       } catch (error) {
         thrown = error;
       }
-      expect((thrown as FormulaError).problems).toEqual([expect.objectContaining({ where: "rules:a:visibleWhen", code: "pattern.risky", params: { pattern: "(x+)+$" } })]);
+      expect((thrown as FormulaError).problems).toEqual([
+        expect.objectContaining({ where: "rules:a:visibleWhen", code: "pattern.risky", params: { pattern: "(x+)+$" } })
+      ]);
       const warned = build(risky(), { formulaErrors: "warn" });
       expect(warned.formulaProblems()).toEqual([expect.objectContaining({ code: "pattern.risky" })]);
       expect(warned.effectiveState("a")?.visible).toBe(true);
@@ -1906,7 +2077,13 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       const form = definition({ a: { defaultValue: { formula: '"start"', run: "server" } } });
       expect(() => build(form)).toThrow(FormulaError);
       const runtime = build(form, { formulaErrors: "warn" });
-      expect(runtime.formulaProblems()).toEqual([expect.objectContaining({ where: "rules:a:defaultValue", code: "runScope", params: { key: "defaultValue", run: "server" } })]);
+      expect(runtime.formulaProblems()).toEqual([
+        expect.objectContaining({
+          where: "rules:a:defaultValue",
+          code: "runScope",
+          params: { key: "defaultValue", run: "server" }
+        })
+      ]);
       expect(runtime.state().values.a).toBe("start");
     } finally {
       warn.mockRestore();
@@ -1916,7 +2093,10 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
   it("ignores a rule scoped to the server in the browser, and tells the sandbox the day and the policy at submit", async () => {
     const runtime = build(
       definition({
-        secret: { visibleWhen: { formula: "false", run: "server-secret" }, requiredWhen: { formula: "true", run: "server" } },
+        secret: {
+          visibleWhen: { formula: "false", run: "server-secret" },
+          requiredWhen: { formula: "true", run: "server" }
+        },
         mine: { visibleWhen: { formula: "false", run: "browser" } }
       }),
       { today: "2026-10-07", formulaErrors: "warn" }
@@ -1937,7 +2117,11 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
         }
       }
     });
-    const submitting = build(definition({ name: undefined }), { today: "2026-10-07", formulaErrors: "warn", wasmValidationHost: host });
+    const submitting = build(definition({ name: undefined }), {
+      today: "2026-10-07",
+      formulaErrors: "warn",
+      wasmValidationHost: host
+    });
     await submitting.submit("normal", envelope);
     expect(contexts[0]).toMatchObject({ today: "2026-10-07", formulaErrors: "warn" });
     await submitting.submit("normal", envelope, { formulaErrors: "fail" });
@@ -1968,7 +2152,9 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     };
     const rules = (configuration: Record<string, unknown> = {}) => {
       const form = definition({ name: undefined, b: { visibleWhen: "boom(name)" } }, configuration);
-      (form.root.children!.content![1]! as { configuration: Record<string, unknown> }).configuration = { required: true };
+      (form.root.children!.content![1]! as { configuration: Record<string, unknown> }).configuration = {
+        required: true
+      };
       return form;
     };
 
@@ -2015,11 +2201,22 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     const stage = (severity: string) => ({
       id: `s_${severity}`,
       version: "1.0.0",
-      validate: async () => ({ errors: [{ code: "x.bad", stage: "custom", source: "custom" as const, severity: severity as never }] })
+      validate: async () => ({
+        errors: [{ code: "x.bad", stage: "custom", source: "custom" as const, severity: severity as never }]
+      })
     });
-    for (const [severity, blocking] of [["Error", true], ["fatal", true], ["error", true], ["warning", false], ["info", false]] as const) {
+    for (const [severity, blocking] of [
+      ["Error", true],
+      ["fatal", true],
+      ["error", true],
+      ["warning", false],
+      ["info", false]
+    ] as const) {
       const form = definition({ name: undefined });
-      const runtime = new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([stage(severity)]) });
+      const runtime = new FormRuntime(form, {
+        submissionModes: modes,
+        validationPipeline: new ValidationPipeline([stage(severity)])
+      });
       const result = await runtime.submit("normal", envelope);
       expect(result.accepted, severity).toBe(!blocking);
     }
@@ -2061,14 +2258,34 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
   });
 
   it("compiles a definition for a host: a copy with every formula a tree and the problems, the plugins' functions known", () => {
-    const form = definition({ a: { visibleWhen: "shout(name) = \"ADA\"" }, b: { value: "b = " } });
+    const form = definition({ a: { visibleWhen: 'shout(name) = "ADA"' }, b: { value: "b = " } });
     const unknown = compileFormDefinition(form);
-    expect(unknown.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual(["rules:a:visibleWhen:unknownFunction", "rules:b:value:expectedValue"]);
+    expect(unknown.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual([
+      "rules:a:visibleWhen:unknownFunction",
+      "rules:b:value:expectedValue"
+    ]);
     const known = compileFormDefinition(form, {
-      plugins: [{ id: "p", version: "1.0.0", formulaFunctions: [{ name: "shout", params: ["text"], summary: "", example: "", evaluate: (args) => String(args[0]).toUpperCase() }] }]
+      plugins: [
+        {
+          id: "p",
+          version: "1.0.0",
+          formulaFunctions: [
+            {
+              name: "shout",
+              params: ["text"],
+              summary: "",
+              example: "",
+              evaluate: (args) => String(args[0]).toUpperCase()
+            }
+          ]
+        }
+      ]
     });
     expect(known.problems.map((problem) => problem.where)).toEqual(["rules:b:value"]);
-    expect(known.definition.root.children?.content?.[0]?.rules?.visibleWhen).toMatchObject({ kind: "binary", operator: "eq" });
+    expect(known.definition.root.children?.content?.[0]?.rules?.visibleWhen).toMatchObject({
+      kind: "binary",
+      operator: "eq"
+    });
     expect(known.definition).not.toBe(form);
     expect(form.root.children?.content?.[0]?.rules?.visibleWhen).toBe('shout(name) = "ADA"');
   });
@@ -2087,7 +2304,11 @@ describe("form runtime: the plugins a platform installed ride in the submission'
     });
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "validate", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(form(), { submissionModes: modes, validationPipeline: new ValidationPipeline([]), pluginPlatform });
+    const runtime = new FormRuntime(form(), {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([]),
+      pluginPlatform
+    });
     const result = await runtime.submit("validate", {
       form: { id: "f1", version: "1" },
       client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
@@ -2144,7 +2365,10 @@ describe("FormRuntime batched writes", () => {
     expect(recompute).toHaveBeenCalledTimes(1);
     expect(runtime.addRows("rows", [])).toEqual([]);
     runtime.removeRow("rows", 1);
-    expect(Object.keys(runtime.state().values).filter((key) => key.startsWith("rows["))).toEqual(["rows[0].rowText", "rows[1].rowText"]);
+    expect(Object.keys(runtime.state().values).filter((key) => key.startsWith("rows["))).toEqual([
+      "rows[0].rowText",
+      "rows[1].rowText"
+    ]);
     expect(runtime.state().values["rows[1].rowText"]).toBe("c");
   });
 });
@@ -2177,7 +2401,9 @@ describe("FormRuntime data source timeout", () => {
     });
     const failures: unknown[] = [];
     runtime.events().subscribe(FormEventType.DATA_SOURCE_RESOLVE_FAILED, (event) => failures.push(event.data));
-    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow(/"countries" did not answer within 40 ms/);
+    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow(
+      /"countries" did not answer within 40 ms/
+    );
     expect(failures).toEqual([expect.objectContaining({ componentId: "country", sourceId: "countries" })]);
   });
 
@@ -2187,7 +2413,9 @@ describe("FormRuntime data source timeout", () => {
       validationPipeline: new ValidationPipeline([]),
       dataSources: { load: async () => undefined as never }
     });
-    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow('The data source "countries" answered nothing');
+    await expect(runtime.resolveDataSource({ componentId: "country" })).rejects.toThrow(
+      'The data source "countries" answered nothing'
+    );
   });
 
   it("an answer inside the limit is returned and leaves no timer behind; 0 means no limit", async () => {
@@ -2226,7 +2454,11 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
       }
     }
   });
-  const runWith = async (dataSources: FormRuntimeDependencies["dataSources"], country: string, form: FormDefinition = selectForm()) => {
+  const runWith = async (
+    dataSources: FormRuntimeDependencies["dataSources"],
+    country: string,
+    form: FormDefinition = selectForm()
+  ) => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "normal", validate: true, sign: false, serverValidation: false });
     const contexts: Array<{ optionSnapshot?: unknown }> = [];
@@ -2244,7 +2476,10 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
       dataSourceTimeoutMs: 40
     });
     runtime.setValue("country", country);
-    const result = await runtime.submit("normal", { form: { id: "snap", version: "1.0.0" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } });
+    const result = await runtime.submit("normal", {
+      form: { id: "snap", version: "1.0.0" },
+      client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+    });
     return { result, contexts };
   };
   const countries = { load: async () => ({ items: [{ value: "CA", label: "Canada" }] }) };
@@ -2258,11 +2493,19 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
   it("sends localized labels as plain strings, the answer judged by value", async () => {
     const localized = {
       load: async () => ({
-        items: [{ value: "CA", label: { default: "Canada", locales: { en: "Canada (en)" } }, description: { default: "North" } }]
+        items: [
+          {
+            value: "CA",
+            label: { default: "Canada", locales: { en: "Canada (en)" } },
+            description: { default: "North" }
+          }
+        ]
       })
     };
     const { result, contexts } = await runWith(localized, "CA");
-    expect(contexts[0]!.optionSnapshot).toEqual({ countries: [{ value: "CA", label: "Canada (en)", description: "North" }] });
+    expect(contexts[0]!.optionSnapshot).toEqual({
+      countries: [{ value: "CA", label: "Canada (en)", description: "North" }]
+    });
     expect(result.accepted).toBe(true);
   });
 
@@ -2273,13 +2516,22 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
   });
 
   it.each<[string, FormRuntimeDependencies["dataSources"]]>([
-    ["throws", { load: async () => { throw new Error("down"); } }],
+    [
+      "throws",
+      {
+        load: async () => {
+          throw new Error("down");
+        }
+      }
+    ],
     ["never answers", { load: () => new Promise<never>(() => undefined) }],
     ["answers something that is not a list", { load: async () => ({ items: "CA" }) as never }],
     ["is not wired at all", undefined]
   ])("leaves a source that %s out of the snapshot, so the answer is refused (fail closed)", async (_name, source) => {
     const { result, contexts } = await runWith(source, "CA");
-    expect(contexts[0]!.optionSnapshot === undefined || !("countries" in (contexts[0]!.optionSnapshot as object))).toBe(true);
+    expect(contexts[0]!.optionSnapshot === undefined || !("countries" in (contexts[0]!.optionSnapshot as object))).toBe(
+      true
+    );
     expect(result.accepted).toBe(false);
     expect(result.errors).toMatchObject([{ code: "option.sourceUnavailable", componentId: "country" }]);
   });
@@ -2288,7 +2540,16 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
     const load = vi.fn(async () => ({ items: [{ value: "CA", label: "Canada" }] }));
     const free: FormDefinition = {
       ...selectForm(),
-      root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "country", type: "select", configuration: { data: { sourceId: "countries", answersFree: true } } }] } }
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            { id: "country", type: "select", configuration: { data: { sourceId: "countries", answersFree: true } } }
+          ]
+        }
+      }
     };
     const { result, contexts } = await runWith({ load }, "Atlantis", free);
     expect(contexts[0]!.optionSnapshot).toBeUndefined();
@@ -2300,7 +2561,14 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
     const load = vi.fn(async () => ({ items: [] }));
     const inline: FormDefinition = {
       ...selectForm(),
-      root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "country", type: "select", configuration: { options: [{ value: "CA", label: "Canada" }] } }] } }
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [{ id: "country", type: "select", configuration: { options: [{ value: "CA", label: "Canada" }] } }]
+        }
+      }
     };
     const { result, contexts } = await runWith({ load }, "CA", inline);
     expect(contexts[0]!.optionSnapshot).toBeUndefined();
@@ -2311,14 +2579,22 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
 
 describe("recompute reads the live store without copying", () => {
   it("leaves a deep-frozen store untouched", () => {
-    const runtime = new FormRuntime(form(), { validationPipeline: new ValidationPipeline([]), submissionModes: new SubmissionModeRegistry() });
+    const runtime = new FormRuntime(form(), {
+      validationPipeline: new ValidationPipeline([]),
+      submissionModes: new SubmissionModeRegistry()
+    });
     runtime.setValue("firstName", "Ada");
     const store = (runtime as unknown as { stateStore: { readView(): any } }).stateStore;
     const live = store.readView();
     const trap = (): never => {
       throw new Error("recompute wrote the store");
     };
-    for (const set of [live.touched, live.dirty, live.navigation.visitedSteps, live.navigation.completedSteps] as Set<string>[]) {
+    for (const set of [
+      live.touched,
+      live.dirty,
+      live.navigation.visitedSteps,
+      live.navigation.completedSteps
+    ] as Set<string>[]) {
       set.add = trap;
       set.delete = trap;
       set.clear = trap;
@@ -2333,7 +2609,10 @@ describe("recompute reads the live store without copying", () => {
   });
 
   it("hands out an independent snapshot", () => {
-    const runtime = new FormRuntime(form(), { validationPipeline: new ValidationPipeline([]), submissionModes: new SubmissionModeRegistry() });
+    const runtime = new FormRuntime(form(), {
+      validationPipeline: new ValidationPipeline([]),
+      submissionModes: new SubmissionModeRegistry()
+    });
     runtime.setValue("firstName", "Ada");
     const taken = runtime.state();
     runtime.setValue("firstName", "Grace");
@@ -2356,13 +2635,28 @@ describe("the host's translation catalog words a pattern's message in both stage
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "postcode", type: "text", configuration: { pattern: "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d", patternMessage: "Use the form A1A 1A1" } }] }
+      children: {
+        content: [
+          {
+            id: "postcode",
+            type: "text",
+            configuration: { pattern: "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d", patternMessage: "Use the form A1A 1A1" }
+          }
+        ]
+      }
     },
-    translations: { "fr-CA": { components: { postcode: { patternMessage: { text: "Format A1A 1A1 (carte)", source: "x" } } } } }
+    translations: {
+      "fr-CA": { components: { postcode: { patternMessage: { text: "Format A1A 1A1 (carte)", source: "x" } } } }
+    }
   };
   const catalog = { "fr-CA": { components: { postcode: { patternMessage: "Format A1A 1A1 (catalogue)" } } } };
 
-  async function patternMessage(options: { browser: boolean; wasm: boolean; catalog?: typeof catalog | undefined; host?: WasmValidationHost }): Promise<unknown> {
+  async function patternMessage(options: {
+    browser: boolean;
+    wasm: boolean;
+    catalog?: typeof catalog | undefined;
+    host?: WasmValidationHost;
+  }): Promise<unknown> {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
     const runtime = new FormRuntime(shape, {
@@ -2385,7 +2679,9 @@ describe("the host's translation catalog words a pattern's message in both stage
   it("the sandbox run carries the catalog and words it the same way", async () => {
     expect(await patternMessage({ browser: false, wasm: true, catalog })).toBe("Format A1A 1A1 (catalogue)");
     expect(await patternMessage({ browser: false, wasm: true })).toBe("Format A1A 1A1 (carte)");
-    expect(await patternMessage({ browser: false, wasm: true, catalog: {} as typeof catalog })).toBe("Format A1A 1A1 (carte)");
+    expect(await patternMessage({ browser: false, wasm: true, catalog: {} as typeof catalog })).toBe(
+      "Format A1A 1A1 (carte)"
+    );
   });
 
   it("an empty catalog is left out of what the sandbox receives, a non-empty one is carried", async () => {

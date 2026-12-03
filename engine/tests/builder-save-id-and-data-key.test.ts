@@ -19,7 +19,10 @@ function root(): ComponentNode {
   return form;
 }
 
-const clashes = (form: ComponentNode): string[] => findDataKeyProblems(form).filter((problem) => problem.code !== "invalid-key").map((problem) => problem.path);
+const clashes = (form: ComponentNode): string[] =>
+  findDataKeyProblems(form)
+    .filter((problem) => problem.code !== "invalid-key")
+    .map((problem) => problem.path);
 
 describe("an inspector Save of a new id and a new data key", () => {
   it("is refused when the cleared key leaves the answer under a new id another component stores at", () => {
@@ -29,7 +32,12 @@ describe("an inspector Save of a new id and a new data key", () => {
     expect(ctrl.idError).toBeUndefined();
     ctrl.setDraftProperty("other", "dataKey", "");
     expect(ctrl.dataKeyError).toMatch(/one place/);
-    expect(ctrl.problemsOf("other").map((problem) => problem.target).sort()).toEqual(["dataKey", "id"]);
+    expect(
+      ctrl
+        .problemsOf("other")
+        .map((problem) => problem.target)
+        .sort()
+    ).toEqual(["dataKey", "id"]);
     expect(ctrl.commitDraft("other")).toBe(false);
     expect(ctrl.idError).toMatch(/one place/);
     expect(clashes(ctrl.snapshot())).toEqual([]);
@@ -68,26 +76,46 @@ describe("an inspector Save of a new id and a new data key", () => {
 
   it("leaves the committed tree alone while the id is checked: a repeating section's collection path stays", () => {
     const form = contactRequestRoot();
-    form.children!.content!.push({ id: "items", type: "repeatingSection", collection: { collectionPath: "items" }, configuration: { label: "Items" }, children: { content: [] } } as ComponentNode);
+    form.children!.content!.push({
+      id: "items",
+      type: "repeatingSection",
+      collection: { collectionPath: "items" },
+      configuration: { label: "Items" },
+      children: { content: [] }
+    } as ComponentNode);
     const ctrl = contactRequestController({ root: form, tests: null });
     ctrl.select("items");
     ctrl.setDraftId("items", "things");
     ctrl.discardDraft("items");
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({ collectionPath: "items" });
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({
+      collectionPath: "items"
+    });
   });
   it("leaves the committed tree alone when a Save renames a repeating section: Undo puts its collection path back", () => {
     const form = contactRequestRoot();
-    form.children!.content!.push({ id: "items", type: "repeatingSection", collection: { collectionPath: "items" }, configuration: { label: "Items" }, children: { content: [] } } as ComponentNode);
+    form.children!.content!.push({
+      id: "items",
+      type: "repeatingSection",
+      collection: { collectionPath: "items" },
+      configuration: { label: "Items" },
+      children: { content: [] }
+    } as ComponentNode);
     const ctrl = contactRequestController({ root: form, tests: null });
     ctrl.select("items");
     ctrl.setDraftProperty("items", "label", "Things");
     ctrl.setDraftId("items", "things");
     expect(ctrl.commitDraft("items")).toBe(true);
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({ collectionPath: "things" });
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({
+      collectionPath: "things"
+    });
     ctrl.undo();
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({ collectionPath: "items" });
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection).toEqual({
+      collectionPath: "items"
+    });
     ctrl.redo();
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({ collectionPath: "things" });
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "things")!.collection).toEqual({
+      collectionPath: "things"
+    });
   });
 
   it("leaves the committed tree alone when a Save renames a row field: Undo puts the section's row fields back", () => {
@@ -104,8 +132,12 @@ describe("an inspector Save of a new id and a new data key", () => {
     ctrl.setDraftProperty("sku", "label", "Code");
     ctrl.setDraftId("sku", "code");
     expect(ctrl.commitDraft("sku")).toBe(true);
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual(["code"]);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual([
+      "code"
+    ]);
     ctrl.undo();
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual(["sku"]);
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "items")!.collection!.itemFields).toEqual([
+      "sku"
+    ]);
   });
 });

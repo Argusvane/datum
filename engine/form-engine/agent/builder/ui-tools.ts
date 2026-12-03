@@ -30,7 +30,18 @@ type Tool = AgentTool<Input, BuilderToolHost>;
 type Ctx = ToolContext<BuilderToolHost>;
 
 const WORKSPACES: readonly BuilderWorkspace[] = ["form", "logic", "data", "languages", "journeys", "pdf"];
-const PANELS: readonly string[] = ["components", "fields", "outline", "variables", "tests", "settings", "form", "chrome", "view", "none"];
+const PANELS: readonly string[] = [
+  "components",
+  "fields",
+  "outline",
+  "variables",
+  "tests",
+  "settings",
+  "form",
+  "chrome",
+  "view",
+  "none"
+];
 
 type NotDone = NonNullable<OpenResult["notDone"]>[number];
 
@@ -51,17 +62,28 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       properties: {
         builder: builderHandleProperty(),
         componentId: { type: "string", description: "Select this component and scroll it into view." },
-        workspace: { type: "string", enum: [...WORKSPACES], description: "'form' also brings the form back from a designer." },
-        panel: { type: "string", enum: [...PANELS], description: "A side panel; the builder moves to a workspace that has it when needed. 'none' closes the side column." },
+        workspace: {
+          type: "string",
+          enum: [...WORKSPACES],
+          description: "'form' also brings the form back from a designer."
+        },
+        panel: {
+          type: "string",
+          enum: [...PANELS],
+          description:
+            "A side panel; the builder moves to a workspace that has it when needed. 'none' closes the side column."
+        },
         tryIt: { type: "boolean", description: "true: show the live form (Try it). false: back to editing." },
         binding: {
           type: "string",
           maxLength: 128,
-          description: "Preview the form in this design-system binding: an id from describe_builder bindings, or '' for the default look. Only the builder's preview changes, not the form."
+          description:
+            "Preview the form in this design-system binding: an id from describe_builder bindings, or '' for the default look. Only the builder's preview changes, not the form."
         },
         discardTriedAnswers: {
           type: "boolean",
-          description: "Needed with tryIt: false, or a workspace change while Try it is on, only when the person typed some tried answers themselves; they are cleared. Tell the person first."
+          description:
+            "Needed with tryIt: false, or a workspace change while Try it is on, only when the person typed some tried answers themselves; they are cleared. Tell the person first."
         }
       }
     },
@@ -77,14 +99,30 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       const tryIt = typeof input.tryIt === "boolean" ? input.tryIt : undefined;
       const binding = stringOf(input.binding);
       const discard = input.discardTriedAnswers === true;
-      if (componentId === undefined && workspace === undefined && panel === undefined && tryIt === undefined && binding === undefined) {
-        throw new ToolRefusal("bad-input", "open was given nothing to show.", "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", {
-          problems: [{ key: "", expected: "at least one of componentId, workspace, panel, tryIt, binding" }]
-        });
+      if (
+        componentId === undefined &&
+        workspace === undefined &&
+        panel === undefined &&
+        tryIt === undefined &&
+        binding === undefined
+      ) {
+        throw new ToolRefusal(
+          "bad-input",
+          "open was given nothing to show.",
+          "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+          {
+            problems: [{ key: "", expected: "at least one of componentId, workspace, panel, tryIt, binding" }]
+          }
+        );
       }
       const ui = host.ui;
       if (ui === undefined) {
-        throw new ToolRefusal("no-ui", "This builder has no page to show anything on.", "This builder runs without its page; nothing can be shown.", {});
+        throw new ToolRefusal(
+          "no-ui",
+          "This builder has no page to show anything on.",
+          "This builder runs without its page; nothing can be shown.",
+          {}
+        );
       }
       if (componentId !== undefined && !shared.ids(scope).includes(componentId)) {
         throw shared.unknownComponent(scope, componentId);
@@ -97,14 +135,21 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         throw promptRefusal(prompt);
       }
       const selected = controller.selectedComponentId();
-      if (componentId !== undefined && selected !== undefined && componentId !== selected && controller.hasPendingChanges(selected)) {
+      if (
+        componentId !== undefined &&
+        selected !== undefined &&
+        componentId !== selected &&
+        controller.hasPendingChanges(selected)
+      ) {
         throw draftRefusal(selected);
       }
       const changesWorkspace = workspace !== undefined && workspace !== ui.workspace();
       const startsTrying = tryIt === true && !ui.trying();
       if (changesWorkspace || startsTrying) {
         if (controller.hasPendingChanges()) {
-          throw draftRefusal(selected !== undefined && controller.hasPendingChanges(selected) ? selected : controller.rootId());
+          throw draftRefusal(
+            selected !== undefined && controller.hasPendingChanges(selected) ? selected : controller.rootId()
+          );
         }
         if (changesWorkspace && controller.hasPendingLeaveGuard()) {
           throw draftRefusal("tests-panel");
@@ -114,13 +159,27 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       // A panel the workspace on the page does not own moves the workspace, behind the same
       // guard: refused before anything is raised, so the person's prompt never goes up for the
       // assistant (a raised dialog takes focus from the cell being typed in).
-      if (panel !== undefined && panel !== "none" && ui.panelMovesWorkspace?.(panel) === true && !ui.panelOff(panel) && (controller.hasPendingChanges() || controller.hasPendingLeaveGuard())) {
-        throw draftRefusal(controller.hasPendingChanges() ? (selected !== undefined && controller.hasPendingChanges(selected) ? selected : controller.rootId()) : (controller.leaveGuardSubject() ?? "tests-panel"));
+      if (
+        panel !== undefined &&
+        panel !== "none" &&
+        ui.panelMovesWorkspace?.(panel) === true &&
+        !ui.panelOff(panel) &&
+        (controller.hasPendingChanges() || controller.hasPendingLeaveGuard())
+      ) {
+        throw draftRefusal(
+          controller.hasPendingChanges()
+            ? selected !== undefined && controller.hasPendingChanges(selected)
+              ? selected
+              : controller.rootId()
+            : (controller.leaveGuardSubject() ?? "tests-panel")
+        );
       }
 
       const notDone: NotDone[] = [];
       const note: string[] = [];
-      const result: ToolFields<OpenResult> = { shown: { workspace: ui.workspace(), panel: ui.panel() ?? null, trying: ui.trying() } };
+      const result: ToolFields<OpenResult> = {
+        shown: { workspace: ui.workspace(), panel: ui.panel() ?? null, trying: ui.trying() }
+      };
       const raceRefusal = (): never => {
         const pending = controller.unsavedChangesPrompt();
         if (pending !== undefined) {
@@ -144,15 +203,28 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         // Only what the person typed holds the workspace back: the assistant's own answers need no flag.
         const tried = triedSplit(shared);
         if (feature !== undefined && !host.featureOn(feature)) {
-          notDone.push({ what: "workspace", reason: "feature-off", message: `The ${workspace} feature is off in this host.` });
+          notDone.push({
+            what: "workspace",
+            reason: "feature-off",
+            message: `The ${workspace} feature is off in this host.`
+          });
         } else if (!ui.availableWorkspaces().includes(workspace)) {
           notDone.push(
             workspace === "journeys" || workspace === "pdf"
-              ? { what: "workspace", reason: "not-available", message: `The ${workspace} workspace is not available in this builder.` }
+              ? {
+                  what: "workspace",
+                  reason: "not-available",
+                  message: `The ${workspace} workspace is not available in this builder.`
+                }
               : { what: "workspace", reason: "hidden", message: `The host hides the ${workspace} workspace.` }
           );
         } else if (tried.byPerson > 0 && !discard) {
-          notDone.push({ what: "workspace", reason: "tried-answers", message: `The person typed ${tried.byPerson} answers in Try it; leaving clears them.`, triedPaths: tried.byPerson });
+          notDone.push({
+            what: "workspace",
+            reason: "tried-answers",
+            message: `The person typed ${tried.byPerson} answers in Try it; leaving clears them.`,
+            triedPaths: tried.byPerson
+          });
         } else {
           if (tried.total > 0) {
             ui.clearTriedAnswers();
@@ -162,7 +234,11 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
             if (controller.unsavedChangesPrompt() !== undefined) {
               raceRefusal();
             }
-            notDone.push({ what: "workspace", reason: "not-available", message: `The ${workspace} workspace is not available in this builder.` });
+            notDone.push({
+              what: "workspace",
+              reason: "not-available",
+              message: `The ${workspace} workspace is not available in this builder.`
+            });
           } else if (ui.workspace() !== workspace) {
             // A designer's chunk is still loading: the workspace opens when it lands.
             result.queued = ["workspace"];
@@ -205,7 +281,12 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       } else if (tryIt === false && ui.trying()) {
         const tried = triedSplit(shared);
         if (tried.byPerson > 0 && !discard) {
-          notDone.push({ what: "tryIt", reason: "tried-answers", message: `The person typed ${tried.byPerson} answers in Try it; leaving clears them.`, triedPaths: tried.byPerson });
+          notDone.push({
+            what: "tryIt",
+            reason: "tried-answers",
+            message: `The person typed ${tried.byPerson} answers in Try it; leaving clears them.`,
+            triedPaths: tried.byPerson
+          });
         } else {
           if (tried.total > 0) {
             ui.clearTriedAnswers();
@@ -223,9 +304,17 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       if (binding !== undefined) {
         const ids = controller.availableBindings().map((offered) => offered.id);
         if (shared.memory.stopped) {
-          notDone.push({ what: "binding", reason: "stopped", message: "The person stopped you; a binding change waits until they allow you again." });
+          notDone.push({
+            what: "binding",
+            reason: "stopped",
+            message: "The person stopped you; a binding change waits until they allow you again."
+          });
         } else if (!host.featureOn("binding-picker")) {
-          notDone.push({ what: "binding", reason: "feature-off", message: "The binding-picker feature is off in this host." });
+          notDone.push({
+            what: "binding",
+            reason: "feature-off",
+            message: "The binding-picker feature is off in this host."
+          });
         } else if (ui.setBinding === undefined || ids.length === 0 || (binding !== "" && !ids.includes(binding))) {
           notDone.push({
             what: "binding",
@@ -233,7 +322,11 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
             message: `The builder offers no binding ${cutString(binding, 128)}; it offers ${ids.length > 0 ? ids.slice(0, 25).join(", ") : "none"}.`
           });
         } else if (!ui.setBinding(binding === "" ? undefined : binding)) {
-          notDone.push({ what: "binding", reason: "not-available", message: `The builder offers no binding ${cutString(binding, 128)}; it offers ${ids.slice(0, 25).join(", ")}.` });
+          notDone.push({
+            what: "binding",
+            reason: "not-available",
+            message: `The builder offers no binding ${cutString(binding, 128)}; it offers ${ids.slice(0, 25).join(", ")}.`
+          });
         } else {
           bindingShown = binding;
         }
@@ -241,7 +334,9 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
 
       const triedNote = notDone.find((entry) => entry.reason === "tried-answers");
       if (triedNote !== undefined) {
-        note.push(`Pass discardTriedAnswers: true to leave Try it after telling the person their ${triedNote.triedPaths ?? 0} answers will be cleared.`);
+        note.push(
+          `Pass discardTriedAnswers: true to leave Try it after telling the person their ${triedNote.triedPaths ?? 0} answers will be cleared.`
+        );
       }
       const now = controller.selectedComponentId();
       result.shown = {
@@ -271,11 +366,15 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         expectedRevision: {
           type: "integer",
           minimum: 1,
-          description: "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
+          description:
+            "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
         },
         action: { type: "string", enum: ["undo", "redo"], description: "'undo' or 'redo'." },
         steps: { type: "integer", minimum: 1, maximum: 50, description: "How many steps (default 1)." },
-        beyondOwn: { type: "boolean", description: "Allow undoing past the assistant's own steps into the person's (default false)." }
+        beyondOwn: {
+          type: "boolean",
+          description: "Allow undoing past the assistant's own steps into the person's (default false)."
+        }
       }
     },
     annotations: {},
@@ -371,7 +470,9 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
           shared.show(scope, {
             ...(select !== undefined ? { select } : {}),
             ids: touched,
-            announce: scope.words.plural(action === "undo" ? "agent.did.undo" : "agent.did.redo", done, { count: done }),
+            announce: scope.words.plural(action === "undo" ? "agent.did.undo" : "agent.did.redo", done, {
+              count: done
+            }),
             undoSteps: done,
             redo: action === "undo"
           });
@@ -384,10 +485,15 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         );
       }
       if (failure !== undefined && done === 0) {
-        throw new ToolRefusal("undo-failed", `The first step could not be ${action === "undo" ? "undone" : "redone"}; nothing ran.`, "Call get_form before continuing; the steps beyond that one are gone.", {
-          done: 0,
-          message: failure
-        });
+        throw new ToolRefusal(
+          "undo-failed",
+          `The first step could not be ${action === "undo" ? "undone" : "redone"}; nothing ran.`,
+          "Call get_form before continuing; the steps beyond that one are gone.",
+          {
+            done: 0,
+            message: failure
+          }
+        );
       }
       const select = controller.selectedComponentId();
       const shown = shared.show(scope, {

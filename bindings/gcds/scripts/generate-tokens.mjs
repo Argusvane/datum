@@ -16,10 +16,19 @@ import { declarationsOf, varsUsed } from "../../../packages/datum/binding-kit/to
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const GENERATED_FROM = { package: "@gcds-core/tokens", version: "1.6.0" };
-const alias = Object.keys(manifest.devDependencies).find((name) => manifest.devDependencies[name] === `npm:${GENERATED_FROM.package}@${GENERATED_FROM.version}`);
+const alias = Object.keys(manifest.devDependencies).find(
+  (name) => manifest.devDependencies[name] === `npm:${GENERATED_FROM.package}@${GENERATED_FROM.version}`
+);
 if (!alias) throw new Error("package.json pins no alias for the tokens release");
 
-const css = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? css(join(dir, name)) : name.endsWith(".css") ? [readFileSync(join(dir, name), "utf8")] : []));
+const css = (dir) =>
+  readdirSync(dir).flatMap((name) =>
+    statSync(join(dir, name)).isDirectory()
+      ? css(join(dir, name))
+      : name.endsWith(".css")
+        ? [readFileSync(join(dir, name), "utf8")]
+        : []
+  );
 const declared = {};
 for (const text of css(join(root, "node_modules", alias))) Object.assign(declared, declarationsOf(text));
 
@@ -34,23 +43,31 @@ const clean = (value) => value.replace(/\/\*.*$/, "").trim();
 const files = (folder) => {
   const dir = join(root, folder);
   try {
-    return readdirSync(dir).filter((name) => /\.(ts|mjs|js)$/.test(name) && !name.endsWith(".generated.ts")).map((name) => join(dir, name));
+    return readdirSync(dir)
+      .filter((name) => /\.(ts|mjs|js)$/.test(name) && !name.endsWith(".generated.ts"))
+      .map((name) => join(dir, name));
   } catch {
     return [];
   }
 };
 const used = new Set();
-for (const file of ["src", "print", "pdf"].flatMap(files)) for (const name of varsUsed(readFileSync(file, "utf8"))) if (declared[name] !== undefined) used.add(name);
+for (const file of ["src", "print", "pdf"].flatMap(files))
+  for (const name of varsUsed(readFileSync(file, "utf8"))) if (declared[name] !== undefined) used.add(name);
 
 const previous = JSON.parse(readFileSync(join(root, "tokens.json"), "utf8"));
 const tokens = [...used].sort().map((name) => {
   const unit = unitOf(clean(resolve(declared[name])));
   return { name, unit: unit === "other" ? "any" : unit };
 });
-writeFileSync(join(root, "tokens.json"), `${JSON.stringify({ generatedFrom: GENERATED_FROM, tokens, inferred: previous.inferred ?? [] }, null, 2)}\n`);
+writeFileSync(
+  join(root, "tokens.json"),
+  `${JSON.stringify({ generatedFrom: GENERATED_FROM, tokens, inferred: previous.inferred ?? [] }, null, 2)}\n`
+);
 
 // The template type that spells `var(--gcds-${string})` in theme.ts is not a token (it ends in a hyphen).
-const pdfUsed = [...varsUsed(readFileSync(join(root, "pdf", "theme.ts"), "utf8"))].filter((name) => !name.endsWith("-"));
+const pdfUsed = [...varsUsed(readFileSync(join(root, "pdf", "theme.ts"), "utf8"))].filter(
+  (name) => !name.endsWith("-")
+);
 const lines = pdfUsed.sort().map((name) => {
   if (declared[name] === undefined) throw new Error(`${name} is read by pdf/theme.ts and not declared by the release`);
   return `  ${JSON.stringify(name)}: ${JSON.stringify(clean(resolve(declared[name])))},`;

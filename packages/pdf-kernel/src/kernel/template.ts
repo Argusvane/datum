@@ -50,7 +50,10 @@ import type {
   PdfTemplateFieldInfo,
   PdfTemplateInfo,
   PdfTemplatePermissions,
-  PdfWarning, PdfThemeColors, PdfTypography } from "@argusvane/datum-engine/render";
+  PdfWarning,
+  PdfThemeColors,
+  PdfTypography
+} from "@argusvane/datum-engine/render";
 import { drawAreas } from "./areas.js";
 import { pageSpace, userRectToDisplay } from "./page-space.js";
 import { embedAttachments } from "./attachments.js";
@@ -152,7 +155,12 @@ function rectOf(dict: PDFDict): WidgetRect | undefined {
 }
 
 function sameRect(a: WidgetRect, b: WidgetRect): boolean {
-  return Math.abs(a.x - b.x) <= RECT_EPSILON && Math.abs(a.y - b.y) <= RECT_EPSILON && Math.abs(a.width - b.width) <= RECT_EPSILON && Math.abs(a.height - b.height) <= RECT_EPSILON;
+  return (
+    Math.abs(a.x - b.x) <= RECT_EPSILON &&
+    Math.abs(a.y - b.y) <= RECT_EPSILON &&
+    Math.abs(a.width - b.width) <= RECT_EPSILON &&
+    Math.abs(a.height - b.height) <= RECT_EPSILON
+  );
 }
 
 function textOf(dict: PDFDict, key: string): string | undefined {
@@ -252,7 +260,11 @@ class WidgetPlacer {
         if (!entry.rect || !sameRect(entry.rect, rect) || (entry.ref && this.owned.has(entry.ref.toString()))) {
           continue;
         }
-        const named = entry.parent ? entry.parent.toString() === fieldRef : entry.name !== undefined ? entry.name === name : true;
+        const named = entry.parent
+          ? entry.parent.toString() === fieldRef
+          : entry.name !== undefined
+            ? entry.name === name
+            : true;
         if (named) {
           return { page, entry };
         }
@@ -269,7 +281,13 @@ class WidgetPlacer {
       entry.ref = ref;
     } else {
       page.node.addAnnot(ref);
-      page.entries.push({ position: page.node.Annots()!.size() - 1, ref, rect: undefined, name: undefined, parent: undefined });
+      page.entries.push({
+        position: page.node.Annots()!.size() - 1,
+        ref,
+        rect: undefined,
+        name: undefined,
+        parent: undefined
+      });
     }
     this.byRef.set(ref.toString(), placement);
     this.owned.add(ref.toString());
@@ -360,10 +378,16 @@ function javaScriptWarnings(pdf: PDFDocument): PdfWarning[] {
   for (let at = 0; fields && at < fields.size(); at += 1) {
     walk(fields.lookupMaybe(at, PDFDict), 0);
   }
-  const names = nameTreeSize(catalog.lookupMaybe(PDFName.of("Names"), PDFDict)?.lookupMaybe(PDFName.of("JavaScript"), PDFDict));
+  const names = nameTreeSize(
+    catalog.lookupMaybe(PDFName.of("Names"), PDFDict)?.lookupMaybe(PDFName.of("JavaScript"), PDFDict)
+  );
   const found: Array<[string, string, number]> = [
     ["template.javascript_open_action", "a JavaScript action that runs when the document opens", openAction],
-    ["template.javascript_additional_actions", "JavaScript additional actions on the document, its pages or its fields", additional],
+    [
+      "template.javascript_additional_actions",
+      "JavaScript additional actions on the document, its pages or its fields",
+      additional
+    ],
     ["template.javascript_names", "document-level JavaScript in its name tree", names]
   ];
   return found
@@ -405,7 +429,8 @@ function reattachWidgets(pdf: PDFDocument, form: PDFForm, warnings: PdfWarning[]
       reattached += 1;
     }
   }
-  const count = (n: number): string => `${n} of the template's field widget${n === 1 ? "" : "s"} ${n === 1 ? "was" : "were"} on no page`;
+  const count = (n: number): string =>
+    `${n} of the template's field widget${n === 1 ? "" : "s"} ${n === 1 ? "was" : "were"} on no page`;
   if (reattached > 0) {
     const tail = stranded > 0 ? ` ${stranded} could not be placed and will not show.` : "";
     warnings.push({
@@ -432,7 +457,10 @@ function needsEmbeddedFont(texts: Iterable<string>): boolean {
 
 /** The text every field's appearance may have to show: the mapped values and the fillable areas' values. */
 function appearanceTexts(values: Record<string, PdfFillValue>, areas: readonly PdfFillArea[]): string[] {
-  return [...Object.values(values).map(asText), ...areas.filter((area) => area.field).map((area) => asText(area.value))];
+  return [
+    ...Object.values(values).map(asText),
+    ...areas.filter((area) => area.field).map((area) => asText(area.value))
+  ];
 }
 
 async function embedResource(pdf: PDFDocument, resource: PdfFontResource, customName: string): Promise<PDFFont> {
@@ -444,25 +472,43 @@ async function embedResource(pdf: PDFDocument, resource: PdfFontResource, custom
  * The face the appearances are drawn with: the first resource when a value needs one, else
  * Helvetica — or, under PDF/A, always the resource, since a standard font is not embedded.
  */
-async function appearanceFont(pdf: PDFDocument, fonts: PdfFontResource[], texts: readonly string[], strict: boolean): Promise<PDFFont> {
+async function appearanceFont(
+  pdf: PDFDocument,
+  fonts: PdfFontResource[],
+  texts: readonly string[],
+  strict: boolean
+): Promise<PDFFont> {
   const first = fonts[0];
   if (first && (strict || needsEmbeddedFont(texts))) {
     return embedResource(pdf, first, "DatumFillFont");
   }
   if (strict) {
-    throw new PdfKernelError("font", "PDF/A needs every font embedded, and the fill request carries no font resource for the field appearances; supply one.");
+    throw new PdfKernelError(
+      "font",
+      "PDF/A needs every font embedded, and the fill request carries no font resource for the field appearances; supply one."
+    );
   }
   return pdf.embedFont(StandardFonts.Helvetica);
 }
 
 /** The bold face for a fillable area that asks for one: the first bold resource, else Helvetica-Bold (under PDF/A: the regular resource). */
-async function boldAppearanceFont(pdf: PDFDocument, fonts: PdfFontResource[], texts: readonly string[], strict: boolean, warnings: PdfWarning[]): Promise<PDFFont> {
+async function boldAppearanceFont(
+  pdf: PDFDocument,
+  fonts: PdfFontResource[],
+  texts: readonly string[],
+  strict: boolean,
+  warnings: PdfWarning[]
+): Promise<PDFFont> {
   const bold = fonts.find((resource) => (resource.weight ?? 400) >= 600 && resource.style !== "italic");
   if (bold && (strict || needsEmbeddedFont(texts))) {
     return embedResource(pdf, bold, "DatumFillFontBold");
   }
   if (strict) {
-    warnings.push({ code: "pdfa.boldFallback", message: "No bold font resource was supplied; bold areas use the regular face, since PDF/A allows no standard font." });
+    warnings.push({
+      code: "pdfa.boldFallback",
+      message:
+        "No bold font resource was supplied; bold areas use the regular face, since PDF/A allows no standard font."
+    });
     return appearanceFont(pdf, fonts, texts, strict);
   }
   return pdf.embedFont(StandardFonts.HelveticaBold);
@@ -475,12 +521,19 @@ async function boldAppearanceFont(pdf: PDFDocument, fonts: PdfFontResource[], te
  * template already has. A template that declares nothing is filled as any PDF: the kernel
  * cannot vouch for what it did not draw.
  */
-export function fillClaim(own: PdfAConformance | undefined, asked: PdfAConformance | undefined, warnings: PdfWarning[]): PdfAConformance | undefined {
+export function fillClaim(
+  own: PdfAConformance | undefined,
+  asked: PdfAConformance | undefined,
+  warnings: PdfWarning[]
+): PdfAConformance | undefined {
   if (!asked) {
     return undefined;
   }
   if (!own) {
-    warnings.push({ code: "pdfa.template", message: `The template declares no PDF/A level, so the filled document cannot claim PDF/A-${asked}; supply a PDF/A template.` });
+    warnings.push({
+      code: "pdfa.template",
+      message: `The template declares no PDF/A level, so the filled document cannot claim PDF/A-${asked}; supply a PDF/A template.`
+    });
     return undefined;
   }
   const ownPart = pdfAPartOf(own);
@@ -500,7 +553,10 @@ export function fillClaim(own: PdfAConformance | undefined, asked: PdfAConforman
 /** Level "a" given up for "u" — what the file then is by construction — with the reason on record. */
 function withoutAccessibleLevel(claim: PdfAConformance, reason: string, warnings: PdfWarning[]): PdfAConformance {
   const level = pdfAWithLevel(claim, "u");
-  warnings.push({ code: "pdfa.level", message: `The template declares PDF/A-${claim}, but ${reason}; the filled document declares PDF/A-${level}.` });
+  warnings.push({
+    code: "pdfa.level",
+    message: `The template declares PDF/A-${claim}, but ${reason}; the filled document declares PDF/A-${level}.`
+  });
   return level;
 }
 
@@ -598,7 +654,10 @@ function restoreClearStreams(decrypted: PDFDocument, asSupplied: PDFDocument, en
     // A named crypt filter says how the stream is encrypted, whatever it is; otherwise metadata is in the clear.
     const clear = crypt ? crypt.identity : metadata;
     const original = asSupplied.context.lookup(ref);
-    restore.push([ref, PDFRawStream.of(object.dict, clear && original instanceof PDFRawStream ? original.contents : object.contents)]);
+    restore.push([
+      ref,
+      PDFRawStream.of(object.dict, clear && original instanceof PDFRawStream ? original.contents : object.contents)
+    ]);
     if (crypt) {
       crypt.strip();
     }
@@ -652,13 +711,19 @@ const WRONG_PASSWORD = ["NEEDS PASSWORD", "Password incorrect"];
  */
 async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
   if (template.length > MAX_PDF_TEMPLATE_BYTES) {
-    throw new PdfKernelError("template", `The template is ${template.length} bytes, over the ${MAX_PDF_TEMPLATE_BYTES} byte (25 MiB) cap a layout fills.`);
+    throw new PdfKernelError(
+      "template",
+      `The template is ${template.length} bytes, over the ${MAX_PDF_TEMPLATE_BYTES} byte (25 MiB) cap a layout fills.`
+    );
   }
   let asSupplied: PDFDocument;
   try {
     asSupplied = await loadPdfDocument(template, { updateMetadata: false, ignoreEncryption: true });
   } catch (error) {
-    throw new PdfKernelError("template", `The template is not a readable PDF: ${error instanceof Error ? error.message : String(error)}`);
+    throw new PdfKernelError(
+      "template",
+      `The template is not a readable PDF: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   if (!asSupplied.isEncrypted) {
     return { pdf: asSupplied };
@@ -666,7 +731,10 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
   const dict = asSupplied.context.lookup(asSupplied.context.trailerInfo.Encrypt, PDFDict);
   const filter = dict?.get(PDFName.of("Filter"));
   if (!dict || !(filter instanceof PDFName) || filter.asString() !== "/Standard") {
-    throw new PdfKernelError("template", "The template is encrypted with a security handler the kernel does not support; supply an unencrypted copy of the template.");
+    throw new PdfKernelError(
+      "template",
+      "The template is encrypted with a security handler the kernel does not support; supply an unencrypted copy of the template."
+    );
   }
   let pdf: PDFDocument;
   try {
@@ -676,7 +744,10 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
     // Only the reader's own wrong-password failures say the template needs a password; a
     // missing /ID, a truncated file or a parse failure after a correct decrypt do not.
     if (WRONG_PASSWORD.includes(cause)) {
-      throw new PdfKernelError("template", "The template is encrypted with a password; supply an unencrypted copy of the template.");
+      throw new PdfKernelError(
+        "template",
+        "The template is encrypted with a password; supply an unencrypted copy of the template."
+      );
     }
     throw new PdfKernelError("template", `The template is encrypted and could not be read: ${cause}`);
   }
@@ -685,7 +756,10 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
   const flags = numberEntry(dict, "P");
   const revision = numberEntry(dict, "R");
   if (flags === undefined || revision === undefined) {
-    throw new PdfKernelError("template", "The template is encrypted and its permissions could not be read; supply an unencrypted copy of the template.");
+    throw new PdfKernelError(
+      "template",
+      "The template is encrypted and its permissions could not be read; supply an unencrypted copy of the template."
+    );
   }
   return { pdf, encryption: { permissions: decodePermissions(flags, revision) } };
 }
@@ -696,18 +770,27 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
  * (flattening, drawn areas) is done and said so, since the output is the host's own document
  * and not the owner's. The output is written unencrypted in every case.
  */
-function decryptedTemplateTerms(permissions: PdfTemplatePermissions, changesContent: boolean, warnings: PdfWarning[]): void {
+function decryptedTemplateTerms(
+  permissions: PdfTemplatePermissions,
+  changesContent: boolean,
+  warnings: PdfWarning[]
+): void {
   if (!permissions.fillForms) {
-    throw new PdfKernelError("template", "The template is encrypted and the owner's permissions do not allow filling its form fields; supply an unencrypted copy of the template.");
+    throw new PdfKernelError(
+      "template",
+      "The template is encrypted and the owner's permissions do not allow filling its form fields; supply an unencrypted copy of the template."
+    );
   }
   warnings.push({
     code: "template.decrypted",
-    message: "The template was encrypted with owner permissions only (no password to open it); it was read decrypted and the filled document is written unencrypted, so the original's restrictions are not carried over."
+    message:
+      "The template was encrypted with owner permissions only (no password to open it); it was read decrypted and the filled document is written unencrypted, so the original's restrictions are not carried over."
   });
   if (changesContent && !permissions.modify) {
     warnings.push({
       code: "template.permissions",
-      message: "The template's owner does not allow modifying it; flattening the form or drawing areas changes its page content, so the output goes beyond those permissions."
+      message:
+        "The template's owner does not allow modifying it; flattening the form or drawing areas changes its page content, so the output goes beyond those permissions."
     });
   }
 }
@@ -725,7 +808,10 @@ export async function fillTemplate(
   attachmentPolicy?: PdfAttachmentPolicy
 ): Promise<FilledTemplate> {
   if (areas.length > 0 && !theme) {
-    throw new PdfKernelError("invalid_request", "A fill with areas needs the typography and colors its plan was built under.");
+    throw new PdfKernelError(
+      "invalid_request",
+      "A fill with areas needs the typography and colors its plan was built under."
+    );
   }
   const warnings: PdfWarning[] = [];
   const reports: PdfFillReport[] = [];
@@ -733,7 +819,10 @@ export async function fillTemplate(
   if (conformance?.pdfa && encryption) {
     // PDF/A forbids encryption either way: no fill of it can claim a level. Keyed on what the
     // template was as supplied; the decrypted document no longer says it was encrypted.
-    throw new PdfKernelError("conformance", `The template is encrypted, which PDF/A forbids; supply an unencrypted template for PDF/A-${conformance.pdfa}.`);
+    throw new PdfKernelError(
+      "conformance",
+      `The template is encrypted, which PDF/A forbids; supply an unencrypted template for PDF/A-${conformance.pdfa}.`
+    );
   }
   if (encryption) {
     decryptedTemplateTerms(encryption.permissions, options.flatten || areas.length > 0, warnings);
@@ -741,7 +830,11 @@ export async function fillTemplate(
   let claim = fillClaim(declaredPdfA(pdf), conformance?.pdfa, warnings);
   const strict = claim !== undefined;
   if (strict && options.appearances === "viewer") {
-    warnings.push({ code: "pdfa.appearances", message: "PDF/A leaves nothing to the viewer; the appearances were regenerated although the layout asked to leave them." });
+    warnings.push({
+      code: "pdfa.appearances",
+      message:
+        "PDF/A leaves nothing to the viewer; the appearances were regenerated although the layout asked to leave them."
+    });
     options = { ...options, appearances: "regenerate" };
   }
   // Level "a": what the fill adds joins the template's structure tree. Flattening would turn
@@ -762,7 +855,8 @@ export async function fillTemplate(
   // A PDF with no form and nothing to put into one is left without one: `getForm()` would
   // otherwise write an empty AcroForm into a document that only has areas to draw. A fillable
   // area is a reason to have one.
-  const hasForm = pdf.catalog.has(PDFName.of("AcroForm")) || Object.keys(values).length > 0 || areas.some((area) => area.field);
+  const hasForm =
+    pdf.catalog.has(PDFName.of("AcroForm")) || Object.keys(values).length > 0 || areas.some((area) => area.field);
   // Read before `getForm()`, which strips the XFA on its way through.
   const hadXfa = hasXfa(pdf);
   warnings.push(...javaScriptWarnings(pdf));
@@ -770,7 +864,10 @@ export async function fillTemplate(
   if (form) {
     if (hadXfa) {
       form.deleteXFA();
-      warnings.push({ code: "template.xfa_removed", message: "The template carried XFA, which is not supported; it was removed so the AcroForm fields fill." });
+      warnings.push({
+        code: "template.xfa_removed",
+        message: "The template carried XFA, which is not supported; it was removed so the AcroForm fields fill."
+      });
     }
     reattachWidgets(pdf, form, warnings);
     setFieldValues(form, values, options, reports, warnings);
@@ -778,7 +875,12 @@ export async function fillTemplate(
   // Content areas are drawn and fillable areas' widgets created before the form's appearances
   // are regenerated, so the new widgets get theirs in the same pass and flatten sees them all.
   const placed = theme
-    ? await drawAreas(pdf, areas, fonts, warnings, form, { strict, ...(tagging ? { tagging } : {}), typography: theme.typography, colors: theme.colors })
+    ? await drawAreas(pdf, areas, fonts, warnings, form, {
+        strict,
+        ...(tagging ? { tagging } : {}),
+        typography: theme.typography,
+        colors: theme.colors
+      })
     : { reports: [], fields: new Map<string, PDFTextField | PDFCheckBox>() };
   tagging?.finish();
   if (form) {
@@ -823,7 +925,14 @@ const MULTILINE_APPEARANCE_CHARS = 1000;
  * form is flattened there is no field left to hold the value nor a viewer to redraw it: the page draws the cut
  * text alone (pdf-lib's layout of more is too slow to offer), and the warning says what is not in the output.
  */
-async function withClampedMultiline(pdf: PDFDocument, form: PDFForm, names: readonly string[], warnings: PdfWarning[], flatten: boolean, work: () => void | Promise<void>): Promise<void> {
+async function withClampedMultiline(
+  pdf: PDFDocument,
+  form: PDFForm,
+  names: readonly string[],
+  warnings: PdfWarning[],
+  flatten: boolean,
+  work: () => void | Promise<void>
+): Promise<void> {
   const restore: Array<() => void> = [];
   for (const name of names) {
     const field = form.getFieldMaybe(name);
@@ -863,7 +972,13 @@ async function withClampedMultiline(pdf: PDFDocument, form: PDFForm, names: read
 }
 
 /** Sets the mapped values on the template's own fields, reporting each. */
-function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, options: Required<PdfTemplateFillOptions>, reports: PdfFillReport[], warnings: PdfWarning[]): void {
+function setFieldValues(
+  form: PDFForm,
+  values: Record<string, PdfFillValue>,
+  options: Required<PdfTemplateFillOptions>,
+  reports: PdfFillReport[],
+  warnings: PdfWarning[]
+): void {
   for (const [name, value] of Object.entries(values)) {
     const field = form.getFieldMaybe(name);
     if (!field) {
@@ -884,7 +999,10 @@ function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, opt
           const limit = declared === undefined ? FIELD_TEXT_MAX_CHARS : Math.min(declared, FIELD_TEXT_MAX_LEN_CAP);
           const text = full.length > limit ? full.slice(0, limit) : full;
           if (text !== full) {
-            warnings.push({ code: "field.overflow", message: `Field "${name}" was given ${full.length} characters; only the first ${limit} were set.` });
+            warnings.push({
+              code: "field.overflow",
+              message: `Field "${name}" was given ${full.length} characters; only the first ${limit} were set.`
+            });
           }
           field.setText(text);
           reports.push({ pdfField: name, status: "filled", kind });
@@ -905,7 +1023,12 @@ function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, opt
           reports.push({ pdfField: name, status: "filled", kind });
         } else {
           field.clear();
-          reports.push({ pdfField: name, status: option === undefined ? "cleared" : "unsupported", kind, ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {}) });
+          reports.push({
+            pdfField: name,
+            status: option === undefined ? "cleared" : "unsupported",
+            kind,
+            ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {})
+          });
         }
       } else if (field instanceof PDFDropdown) {
         const option = typeof value === "string" && value !== "" ? value : Array.isArray(value) ? value[0] : undefined;
@@ -917,7 +1040,12 @@ function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, opt
           reports.push({ pdfField: name, status: "filled", kind });
         } else {
           field.clear();
-          reports.push({ pdfField: name, status: option === undefined ? "cleared" : "unsupported", kind, ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {}) });
+          reports.push({
+            pdfField: name,
+            status: option === undefined ? "cleared" : "unsupported",
+            kind,
+            ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {})
+          });
         }
       } else if (field instanceof PDFOptionList) {
         const picked = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
@@ -938,7 +1066,12 @@ function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, opt
         field.enableReadOnly();
       }
     } catch (error) {
-      reports.push({ pdfField: name, status: "unsupported", kind, message: error instanceof Error ? error.message : String(error) });
+      reports.push({
+        pdfField: name,
+        status: "unsupported",
+        kind,
+        message: error instanceof Error ? error.message : String(error)
+      });
     }
   }
 }
@@ -947,7 +1080,12 @@ function setFieldValues(form: PDFForm, values: Record<string, PdfFillValue>, opt
  * A single-line text field whose text is wider than its widget at the size the appearance
  * chose (the default appearance records it) is clipped at the widget; says so, as an area does.
  */
-function warnFieldOverflow(form: PDFForm, values: Record<string, PdfFillValue>, face: PDFFont, warnings: PdfWarning[]): void {
+function warnFieldOverflow(
+  form: PDFForm,
+  values: Record<string, PdfFillValue>,
+  face: PDFFont,
+  warnings: PdfWarning[]
+): void {
   for (const [name, value] of Object.entries(values)) {
     const field = form.getFieldMaybe(name);
     if (!(field instanceof PDFTextField) || value === null || field.isMultiline()) {
@@ -959,13 +1097,18 @@ function warnFieldOverflow(form: PDFForm, values: Record<string, PdfFillValue>, 
     }
     try {
       for (const widget of field.acroField.getWidgets()) {
-        const size = Number(/([\d.]+)\s+Tf/.exec(widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? "")?.[1] ?? 0);
+        const size = Number(
+          /([\d.]+)\s+Tf/.exec(widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? "")?.[1] ?? 0
+        );
         if (!(size > 0)) {
           continue;
         }
         const width = widget.getRectangle().width;
         if (face.widthOfTextAtSize(text, size) > width + 0.01) {
-          warnings.push({ code: "field.overflow", message: `Field "${name}" holds more than its box at ${size} pt; the rest is clipped.` });
+          warnings.push({
+            code: "field.overflow",
+            message: `Field "${name}" holds more than its box at ${size} pt; the rest is clipped.`
+          });
           break;
         }
       }
@@ -1002,7 +1145,13 @@ async function finishForm(
     }
   }
   // A long multi-line value is laid out from a cut copy wherever pdf-lib draws it.
-  const drawn = options.appearances === "viewer" && !options.flatten ? [] : [...Object.keys(values), ...[...placed.values()].filter((f): f is PDFTextField => f instanceof PDFTextField).map((f) => f.getName())];
+  const drawn =
+    options.appearances === "viewer" && !options.flatten
+      ? []
+      : [
+          ...Object.keys(values),
+          ...[...placed.values()].filter((f): f is PDFTextField => f instanceof PDFTextField).map((f) => f.getName())
+        ];
   await withClampedMultiline(pdf, form, drawn, warnings, options.flatten, async () => {
     if (options.appearances === "viewer") {
       // A filled field's old appearance would show the template's value to a viewer that ignores
@@ -1038,9 +1187,15 @@ async function finishForm(
           if (error instanceof PdfKernelError) {
             throw error;
           }
-          throw new PdfKernelError("conformance", `Field appearances could not be regenerated, which PDF/A needs: ${error instanceof Error ? error.message : String(error)}`);
+          throw new PdfKernelError(
+            "conformance",
+            `Field appearances could not be regenerated, which PDF/A needs: ${error instanceof Error ? error.message : String(error)}`
+          );
         }
-        warnings.push({ code: "template.appearances", message: `Field appearances could not be regenerated: ${error instanceof Error ? error.message : String(error)}` });
+        warnings.push({
+          code: "template.appearances",
+          message: `Field appearances could not be regenerated: ${error instanceof Error ? error.message : String(error)}`
+        });
         acroDict.set(PDFName.of("NeedAppearances"), pdf.context.obj(true));
       }
     }
@@ -1050,7 +1205,10 @@ async function finishForm(
         // redraw them would bring in pdf-lib's unembedded Helvetica.
         form.flatten({ updateFieldAppearances: !strict });
       } catch (error) {
-        warnings.push({ code: "template.flatten", message: `The form could not be flattened: ${error instanceof Error ? error.message : String(error)}` });
+        warnings.push({
+          code: "template.flatten",
+          message: `The form could not be flattened: ${error instanceof Error ? error.message : String(error)}`
+        });
       }
     }
   });
@@ -1072,10 +1230,16 @@ export interface InspectTemplateOptions {
   limits?: { pages?: number; fields?: number };
 }
 
-export async function inspectTemplate(template: Uint8Array, options: InspectTemplateOptions = {}): Promise<PdfTemplateInfo> {
+export async function inspectTemplate(
+  template: Uint8Array,
+  options: InspectTemplateOptions = {}
+): Promise<PdfTemplateInfo> {
   const { pdf, encryption } = await loadTemplate(template);
   const warnings: PdfWarning[] = [];
-  const attachments = options.attachments && options.attachments !== "none" ? readEmbeddedFiles(pdf, warnings, { data: options.attachments === "data" }) : undefined;
+  const attachments =
+    options.attachments && options.attachments !== "none"
+      ? readEmbeddedFiles(pdf, warnings, { data: options.attachments === "data" })
+      : undefined;
   const pages = pdf.getPages();
   // Read before `getForm()`, which strips the XFA on its way through.
   const xfa = hasXfa(pdf);
@@ -1111,7 +1275,9 @@ export async function inspectTemplate(template: Uint8Array, options: InspectTemp
       readOnly: field.isReadOnly(),
       required: field.isRequired(),
       ...(page !== undefined ? { page } : {}),
-      ...(rectangle ? { rect: { x: rectangle.x, y: rectangle.y, width: rectangle.width, height: rectangle.height } } : {}),
+      ...(rectangle
+        ? { rect: { x: rectangle.x, y: rectangle.y, width: rectangle.width, height: rectangle.height } }
+        : {}),
       ...(kind === "signature" ? { signed: signatureStates.get(field.getName()) === "signed" } : {})
     };
     const tooltip = fieldTooltip(field);

@@ -25,7 +25,11 @@ import {
   valuesByComponentId
 } from "../../core/tree/data-scope.js";
 import { dataGridSettingsOf, isDataGrid, resolveDataGridRowBounds } from "../../core/schema/data-grid.js";
-import { evaluateExpression, kernelExprPluginProblem, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import {
+  evaluateExpression,
+  kernelExprPluginProblem,
+  type RuleEvaluationContext
+} from "../../rules/evaluator/evaluator.js";
 import type { Expression } from "../../core/expressions/expression.js";
 import { kernelRuleExpression, kernelRuleRunsOn } from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
@@ -73,7 +77,11 @@ export type ComponentRuleKey = keyof ComponentRules;
  * has one, else the rule as written when it is a tree (the pre-formula reading, for a host's
  * hand-built context).
  */
-function browserRule(rules: ComponentRules | undefined, key: ComponentRuleKey, context: SemanticResolutionContext): Expression | undefined {
+function browserRule(
+  rules: ComponentRules | undefined,
+  key: ComponentRuleKey,
+  context: SemanticResolutionContext
+): Expression | undefined {
   if (!rules) {
     return undefined;
   }
@@ -81,7 +89,9 @@ function browserRule(rules: ComponentRules | undefined, key: ComponentRuleKey, c
     return context.rule(rules, key);
   }
   const source = rules[key];
-  return source !== null && typeof source === "object" && typeof (source as { kind?: unknown }).kind === "string" ? (source as Expression) : undefined;
+  return source !== null && typeof source === "object" && typeof (source as { kind?: unknown }).kind === "string"
+    ? (source as Expression)
+    : undefined;
 }
 
 /**
@@ -92,10 +102,7 @@ export interface SemanticStateResolver {
   resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState;
 }
 
-function ruleContext(
-  node: ComponentNode,
-  context: SemanticResolutionContext
-): RuleEvaluationContext {
+function ruleContext(node: ComponentNode, context: SemanticResolutionContext): RuleEvaluationContext {
   return {
     values: context.values,
     hostContext: context.hostContext,
@@ -295,7 +302,11 @@ export class RuntimeOrchestrator {
    * built only when something asks for the whole (a keystroke that nobody lists never pays
    * for it).
    */
-  private views = new FoldViews(Object.create(null) as Record<string, EffectiveNodeState>, Object.create(null) as Record<string, boolean>, []);
+  private views = new FoldViews(
+    Object.create(null) as Record<string, EffectiveNodeState>,
+    Object.create(null) as Record<string, boolean>,
+    []
+  );
   private get effective(): ReadonlyMap<string, EffectiveNodeState> {
     return this.views.effectiveMap();
   }
@@ -473,7 +484,15 @@ export class RuntimeOrchestrator {
         return;
       }
       // Only the rules this side applies: one scoped to the server is as if absent here.
-      for (const key of ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen", "validWhen", "navigationGating", "filter"] as const) {
+      for (const key of [
+        "visibleWhen",
+        "enabledWhen",
+        "readonlyWhen",
+        "requiredWhen",
+        "validWhen",
+        "navigationGating",
+        "filter"
+      ] as const) {
         const expression = this.ruleOf(rules, key);
         if (expression) {
           this.dependencyGraph.registerRule(node.id, expression);
@@ -718,7 +737,11 @@ export class RuntimeOrchestrator {
           const where = this.evaluating;
           const key = `${where}\n${name}`;
           if (!this.failedFunctions.has(key)) {
-            this.failedFunctions.set(key, { where, name, message: failure instanceof Error ? failure.message : String(failure) });
+            this.failedFunctions.set(key, {
+              where,
+              name,
+              message: failure instanceof Error ? failure.message : String(failure)
+            });
           }
           throw failure;
         }
@@ -834,7 +857,11 @@ export class RuntimeOrchestrator {
           next.add(key);
           // An entry's answer is read by a calculation that names its section.
           const section = this.collectionOwnerOf(key);
-          if (reads.has(key) || (this.componentIdsByPath.get(key) ?? []).some((id) => reads.has(id)) || (section !== undefined && reads.has(section))) {
+          if (
+            reads.has(key) ||
+            (this.componentIdsByPath.get(key) ?? []).some((id) => reads.has(id)) ||
+            (section !== undefined && reads.has(section))
+          ) {
             read = true;
           }
         }
@@ -883,7 +910,10 @@ export class RuntimeOrchestrator {
     // `requiredWhen` over the settled one: one context per view rather than one per node.
     let contextFor: Record<string, unknown> | undefined;
     let context: SemanticResolutionContext | undefined;
-    const contextOver = (idValues: Record<string, unknown>, pathValues: Record<string, unknown>): SemanticResolutionContext => {
+    const contextOver = (
+      idValues: Record<string, unknown>,
+      pathValues: Record<string, unknown>
+    ): SemanticResolutionContext => {
       if (context === undefined || contextFor !== idValues) {
         contextFor = idValues;
         context = this.contextOver(idValues, pathValues, locale);
@@ -929,7 +959,12 @@ export class RuntimeOrchestrator {
       // one. A rule scoped to the server is no rule here.
       ...(this.hasRowBoundRules
         ? {
-            ruleRowBound: (node: ComponentNode, key: "minRows" | "maxRows", idValues: Record<string, unknown>, pathValues: Record<string, unknown>): unknown => {
+            ruleRowBound: (
+              node: ComponentNode,
+              key: "minRows" | "maxRows",
+              idValues: Record<string, unknown>,
+              pathValues: Record<string, unknown>
+            ): unknown => {
               const rule = this.ruleOf(node.rules, key);
               if (!rule) {
                 return undefined;
@@ -1216,7 +1251,11 @@ export class RuntimeOrchestrator {
       for (let at = 0; at < this.nodesInOrder.length; at += 1) {
         const node = this.nodesInOrder[at] as ComponentNode;
         let inside = node.collection !== undefined;
-        for (let id = kernelOwn(this.foldParentOf, node.id); !inside && id !== undefined; id = kernelOwn(this.foldParentOf, id)) {
+        for (
+          let id = kernelOwn(this.foldParentOf, node.id);
+          !inside && id !== undefined;
+          id = kernelOwn(this.foldParentOf, id)
+        ) {
           inside = kernelOwn(this.foldNodeById, id)?.collection !== undefined;
         }
         if (inside) {
@@ -1271,7 +1310,11 @@ export class RuntimeOrchestrator {
       // for every level.
       ancestorValuesFor: (componentId) => {
         const record: Record<string, unknown> = {};
-        for (let id = kernelOwn(this.foldParentOf, componentId); id !== undefined; id = kernelOwn(this.foldParentOf, id)) {
+        for (
+          let id = kernelOwn(this.foldParentOf, componentId);
+          id !== undefined;
+          id = kernelOwn(this.foldParentOf, id)
+        ) {
           record[id] = kernelOwn(values, this.pathOf(id));
         }
         return record;
@@ -1289,7 +1332,11 @@ export class RuntimeOrchestrator {
    * patched in place for the paths a component owns, else rebuilt whole. The same answers a
    * rebuild would read (`kernelJsonAnswers`, re-keyed by id), without copying every answer again.
    */
-  private refreshCalculationContext(context: SemanticResolutionContext, working: FormValues, written: readonly string[]): SemanticResolutionContext {
+  private refreshCalculationContext(
+    context: SemanticResolutionContext,
+    working: FormValues,
+    written: readonly string[]
+  ): SemanticResolutionContext {
     const byId = context.values as Record<string, unknown>;
     for (const path of written) {
       const ids = this.componentIdsByPath.size === 0 ? [path] : this.componentIdsByPath.get(path);
@@ -1301,7 +1348,12 @@ export class RuntimeOrchestrator {
         if (held === undefined) {
           delete byId[id];
         } else {
-          Object.defineProperty(byId, id, { value: kernelJsonValue(held), enumerable: true, writable: true, configurable: true });
+          Object.defineProperty(byId, id, {
+            value: kernelJsonValue(held),
+            enumerable: true,
+            writable: true,
+            configurable: true
+          });
         }
       }
     }
@@ -1347,7 +1399,9 @@ export class RuntimeOrchestrator {
       }
       // Iterative post-order walk: a long chain must not cost call-stack depth.
       done[start] = true;
-      const stack: Array<{ index: number; sources: number[]; next: number }> = [{ index: start, sources: this.sourcesOf(calcNodes[start]?.node.id ?? "", byId), next: 0 }];
+      const stack: Array<{ index: number; sources: number[]; next: number }> = [
+        { index: start, sources: this.sourcesOf(calcNodes[start]?.node.id ?? "", byId), next: 0 }
+      ];
       for (let top = stack[stack.length - 1]; top !== undefined; top = stack[stack.length - 1]) {
         const source = top.sources[top.next];
         if (source !== undefined) {
@@ -1385,10 +1439,17 @@ export class RuntimeOrchestrator {
    * nothing draws its own value, so a calculation or default on one is not worked out — it
    * would put a key in the submission that a server does not know.
    */
-  private runValueRules(working: FormValues, withheld?: ReadonlySet<string>): Array<{ componentId: string; value: unknown }> {
+  private runValueRules(
+    working: FormValues,
+    withheld?: ReadonlySet<string>
+  ): Array<{ componentId: string; value: unknown }> {
     // The calculations and defaults this side applies (`ruleOf`: a `server` calculation is the
     // kernel's alone), on nodes that hold data.
-    const calcNodes: Array<{ node: ComponentNode; value: Expression | undefined; defaultValue: Expression | undefined }> = [];
+    const calcNodes: Array<{
+      node: ComponentNode;
+      value: Expression | undefined;
+      defaultValue: Expression | undefined;
+    }> = [];
     for (const node of this.nodesInOrder) {
       const value = this.ruleOf(node.rules, "value");
       const defaultValue = this.ruleOf(node.rules, "defaultValue");
@@ -1451,7 +1512,8 @@ export class RuntimeOrchestrator {
           const entry = at[position] as number;
           // Rules read component ids and write value paths — the same translation the rest of
           // the orchestrator makes, applied to a calculation's own output; in a row, the entry's key.
-          const path = rowField !== undefined ? `${rowField.collection}[${entry}]${rowField.suffix}` : this.pathOf(node.id);
+          const path =
+            rowField !== undefined ? `${rowField.collection}[${entry}]${rowField.suffix}` : this.pathOf(node.id);
           const evaluation = ruleContext(node, context);
           if (rowField !== undefined) {
             evaluation.componentValue = kernelJsonValue(kernelOwn(working, path));
@@ -1497,9 +1559,7 @@ export class RuntimeOrchestrator {
     }
 
     const cycle = this.dependencyGraph.findCalculationCycle(true);
-    throw new Error(
-      `Calculation rules did not converge${cycle ? `: cycle ${cycle.join(" -> ")}` : ""}`
-    );
+    throw new Error(`Calculation rules did not converge${cycle ? `: cycle ${cycle.join(" -> ")}` : ""}`);
   }
 }
 
@@ -1523,7 +1583,12 @@ class FoldViews {
     const out: Record<string, boolean> = {};
     for (const id of Object.keys(this.invalid)) {
       // Defined, not assigned: an id `__proto__` stays a key.
-      Object.defineProperty(out, id, { value: this.invalid[id] === true, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(out, id, {
+        value: this.invalid[id] === true,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     }
     return out;
   }

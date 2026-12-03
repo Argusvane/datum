@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { MAX_IMPORT_BYTES } from "../form-engine/builder/languages/exchange.js";
-import { defineLanguagesSurface, DATUM_BUILDER_LANGUAGES_TAG, type DatumBuilderLanguagesElement } from "../form-engine/builder/languages/languages-surface.js";
+import {
+  defineLanguagesSurface,
+  DATUM_BUILDER_LANGUAGES_TAG,
+  type DatumBuilderLanguagesElement
+} from "../form-engine/builder/languages/languages-surface.js";
 import { addressOf, readTranslation, sourceHash } from "../form-engine/core/localization/translations.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { languagesController } from "./fixtures/builder-languages.js";
@@ -38,7 +42,8 @@ const q = <T extends Element = HTMLElement>(root: ParentNode, selector: string):
   return found;
 };
 
-const dialogOf = (root: ShadowRoot, kind: "export" | "import"): HTMLDialogElement | null => root.querySelector<HTMLDialogElement>(`dialog[data-languages-exchange-dialog="${kind}"]`);
+const dialogOf = (root: ShadowRoot, kind: "export" | "import"): HTMLDialogElement | null =>
+  root.querySelector<HTMLDialogElement>(`dialog[data-languages-exchange-dialog="${kind}"]`);
 
 function click(el: Element): void {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
@@ -54,12 +59,17 @@ function choose(select: HTMLSelectElement, value: string): void {
 }
 
 function escape(root: ShadowRoot, kind: "export" | "import"): void {
-  q(root, `dialog[data-languages-exchange-dialog="${kind}"]`).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+  q(root, `dialog[data-languages-exchange-dialog="${kind}"]`).dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true })
+  );
 }
 
 /** The blobs a download made, by the anchor's file name (jsdom has no object URLs or navigation). */
 const downloads: Array<{ name: string; blob: Blob }> = [];
-const urlStatics = URL as unknown as { createObjectURL?: (blob: Blob) => string; revokeObjectURL?: (url: string) => void };
+const urlStatics = URL as unknown as {
+  createObjectURL?: (blob: Blob) => string;
+  revokeObjectURL?: (url: string) => void;
+};
 const blobs = new Map<string, Blob>();
 
 function textOf(blob: Blob): Promise<string> {
@@ -135,7 +145,9 @@ describe("export", () => {
     expect(root.querySelector("[data-exchange-xliff-note]")).not.toBeNull();
     // French is the one language besides the default; the scope offers a group the form has.
     expect(q<HTMLInputElement>(root, '[data-exchange-language="fr"]').checked).toBe(true);
-    expect([...root.querySelectorAll("[data-exchange-scope] option")].map((o) => (o as HTMLOptionElement).value)).toContain("group:fields");
+    expect(
+      [...root.querySelectorAll("[data-exchange-scope] option")].map((o) => (o as HTMLOptionElement).value)
+    ).toContain("group:fields");
   });
 
   it("downloads JSON as <form>-translations.json with a JSON blob", async () => {
@@ -145,9 +157,17 @@ describe("export", () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0]!.name).toBe("permit-form-translations.json");
     expect(downloads[0]!.blob.type).toBe("application/json");
-    const out = JSON.parse(await textOf(downloads[0]!.blob)) as { form: string; defaultLocale: string; locales: string[]; texts: Array<Record<string, string>> };
+    const out = JSON.parse(await textOf(downloads[0]!.blob)) as {
+      form: string;
+      defaultLocale: string;
+      locales: string[];
+      texts: Array<Record<string, string>>;
+    };
     expect(out).toMatchObject({ form: "permit-form", defaultLocale: "en", locales: ["fr"] });
-    expect(out.texts.find((t) => t.kind === "components" && t.key === "name" && t.path === "label")).toMatchObject({ default: "Full name", fr: "Nom complet" });
+    expect(out.texts.find((t) => t.kind === "components" && t.key === "name" && t.path === "label")).toMatchObject({
+      default: "Full name",
+      fr: "Nom complet"
+    });
   });
 
   it("downloads CSV with a CSV blob, and the scope narrows it to the missing texts", async () => {
@@ -202,7 +222,9 @@ describe("export", () => {
     xliff.checked = true;
     change(xliff);
     click(q(root, "[data-exchange-download]"));
-    expect(q(root, "[data-exchange-live]").textContent).toBe("2 files are ready. Use the links in the dialog to download each one.");
+    expect(q(root, "[data-exchange-live]").textContent).toBe(
+      "2 files are ready. Use the links in the dialog to download each one."
+    );
     expect(q(root, "[data-languages-live]").textContent).toBe("");
     const es = q<HTMLInputElement>(root, '[data-exchange-language="es"]');
     es.checked = false;
@@ -233,7 +255,9 @@ describe("export", () => {
     click(q(root, "[data-languages-export]"));
     click(q(root, "[data-exchange-prompt-copy]"));
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-prompt]")).not.toBeNull());
-    expect(q<HTMLTextAreaElement>(root, "[data-exchange-prompt]").value).toContain("kind,key,path,where,default,source,lang:fr");
+    expect(q<HTMLTextAreaElement>(root, "[data-exchange-prompt]").value).toContain(
+      "kind,key,path,where,default,source,lang:fr"
+    );
     expect(q(root, "[data-exchange-copy-fallback]").textContent).toContain("cannot copy");
   });
 
@@ -295,12 +319,16 @@ describe("import", () => {
     expect(count("unknown")).toBe("1");
     // One row per language: the name text is stale in French and in Spanish.
     expect(count("stale")).toBe("2");
-    expect([...root.querySelectorAll("[data-exchange-add]")].map((el) => el.getAttribute("data-exchange-add"))).toEqual(["es"]);
+    expect([...root.querySelectorAll("[data-exchange-add]")].map((el) => el.getAttribute("data-exchange-add"))).toEqual(
+      ["es"]
+    );
     const nameFr = q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="fr"]');
     expect(nameFr.textContent).toContain("Nom complet");
     expect(nameFr.textContent).toContain("Nom entier");
     expect(nameFr.textContent).toContain("Source changed");
-    expect(q(root, '[data-exchange-row="components/ghost/label"]').getAttribute("data-exchange-status")).toBe("unknown");
+    expect(q(root, '[data-exchange-row="components/ghost/label"]').getAttribute("data-exchange-status")).toBe(
+      "unknown"
+    );
     // Nothing changed yet.
     expect(JSON.stringify(controller.translations())).toBe(before);
   });
@@ -320,17 +348,23 @@ describe("import", () => {
     expect(readTranslation(map, "fr", addressOf.component("name", "label"))?.text).toBe("Nom entier");
     expect(readTranslation(map, "fr", addressOf.component("kind", "label"))?.text).toBe("Genre");
     expect(readTranslation(map, "es", addressOf.component("name", "label"))?.text).toBe("Nombre");
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toContain("es");
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toContain("es");
     // One undo takes the added language and every entry back together (the import is one step).
     controller.undo();
     const undone = controller.translations();
     expect(readTranslation(undone, "fr", addressOf.component("name", "label"))?.text).toBe("Nom complet");
     expect(readTranslation(undone, "fr", addressOf.component("kind", "label"))).toBeUndefined();
     expect(readTranslation(undone, "es", addressOf.component("name", "label"))).toBeUndefined();
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).not.toContain("es");
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).not.toContain("es");
     expect(controller.canUndo()).toBe(false);
     controller.redo();
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toContain("es");
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toContain("es");
     expect(readTranslation(controller.translations(), "es", addressOf.component("name", "label"))?.text).toBe("Nombre");
   });
 
@@ -338,7 +372,16 @@ describe("import", () => {
     const { root, controller } = mount();
     click(q(root, "[data-languages-import]"));
     const older = sourceHash("Your name");
-    pick(root, "t.csv", ["kind,key,path,where,default,source,lang:fr", `components,name,label,Name,Your name,${older},Nom entier`, `components,kind,label,Kind,Kind,${KIND_HASH},Genre`, ""].join("\r\n"));
+    pick(
+      root,
+      "t.csv",
+      [
+        "kind,key,path,where,default,source,lang:fr",
+        `components,name,label,Name,Your name,${older},Nom entier`,
+        `components,kind,label,Kind,Kind,${KIND_HASH},Genre`,
+        ""
+      ].join("\r\n")
+    );
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-table]")).not.toBeNull());
     click(q(root, "[data-exchange-apply]"));
     const written = readTranslation(controller.translations(), "fr", addressOf.component("name", "label"));
@@ -347,7 +390,9 @@ describe("import", () => {
     expect(written?.source).toBe(older);
     expect(written?.source).not.toBe(HASH);
     // A row whose fingerprint is the current default's comes in current.
-    expect(readTranslation(controller.translations(), "fr", addressOf.component("kind", "label"))?.source).toBe(KIND_HASH);
+    expect(readTranslation(controller.translations(), "fr", addressOf.component("kind", "label"))?.source).toBe(
+      KIND_HASH
+    );
   });
 
   it("skips a language the author leaves unticked, and fills blanks only on request", async () => {
@@ -360,13 +405,19 @@ describe("import", () => {
     change(fill);
     // Only the new French text remains: the changed one is kept and Spanish is skipped.
     expect(q(root, "[data-exchange-apply-count]").textContent).toContain("1");
-    expect(q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="fr"]').textContent).toContain("Kept");
-    expect(q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="es"]').textContent).toContain("Language skipped");
+    expect(q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="fr"]').textContent).toContain(
+      "Kept"
+    );
+    expect(q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="es"]').textContent).toContain(
+      "Language skipped"
+    );
     click(q(root, "[data-exchange-apply]"));
     const map = controller.translations();
     expect(readTranslation(map, "fr", addressOf.component("name", "label"))?.text).toBe("Nom complet");
     expect(readTranslation(map, "fr", addressOf.component("kind", "label"))?.text).toBe("Genre");
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).not.toContain("es");
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).not.toContain("es");
   });
 
   it("marks the Now and In the file cells with the row's language and direction", async () => {
@@ -374,12 +425,18 @@ describe("import", () => {
     click(q(root, "[data-languages-import]"));
     pick(root, "t.csv", ["kind,key,path,lang:fr,lang:ar-EG", `components,name,label,Nom entier,اسم`, ""].join("\r\n"));
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-table]")).not.toBeNull());
-    const arabic = [...q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="ar-EG"]').querySelectorAll("td[lang]")];
+    const arabic = [
+      ...q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="ar-EG"]').querySelectorAll(
+        "td[lang]"
+      )
+    ];
     expect(arabic.map((td) => [td.getAttribute("lang"), td.getAttribute("dir")])).toEqual([
       ["ar-EG", "rtl"],
       ["ar-EG", "rtl"]
     ]);
-    const french = [...q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="fr"]').querySelectorAll("td[lang]")];
+    const french = [
+      ...q(root, '[data-exchange-row="components/name/label"][data-exchange-locale="fr"]').querySelectorAll("td[lang]")
+    ];
     expect(french.map((td) => [td.getAttribute("lang"), td.getAttribute("dir")])).toEqual([
       ["fr", "ltr"],
       ["fr", "ltr"]
@@ -411,11 +468,15 @@ describe("import", () => {
 describe("rows the grid has no cell for, and cells the page words", () => {
   it("leaves the built-in texts of a language they have no cell in out of its needs-translation export", async () => {
     // English is the engine words' own language, so a French-default form has no `en` cell for them.
-    const { root } = mount(languagesController({ supportedLocales: [{ code: "fr" }, { code: "en" }], defaultLocale: "fr" }));
+    const { root } = mount(
+      languagesController({ supportedLocales: [{ code: "fr" }, { code: "en" }], defaultLocale: "fr" })
+    );
     click(q(root, "[data-languages-export]"));
     choose(q<HTMLSelectElement>(root, "[data-exchange-scope]"), "needs");
     click(q(root, "[data-exchange-download]"));
-    const out = JSON.parse(await textOf(downloads[0]!.blob)) as { texts: Array<{ kind: string; status: Record<string, string> }> };
+    const out = JSON.parse(await textOf(downloads[0]!.blob)) as {
+      texts: Array<{ kind: string; status: Record<string, string> }>;
+    };
     // They are asked for in French, the default language, and never in English.
     const needed = out.texts.filter((row) => row.kind === "texts");
     expect(needed.length).toBeGreaterThan(0);
@@ -423,7 +484,9 @@ describe("rows the grid has no cell for, and cells the page words", () => {
     // The all-texts export still lists them, so a translator sees them, with nothing asked of English.
     choose(q<HTMLSelectElement>(root, "[data-exchange-scope]"), "all");
     click(q(root, "[data-exchange-download]"));
-    const all = JSON.parse(await textOf(downloads[1]!.blob)) as { texts: Array<{ kind: string; status: Record<string, string> }> };
+    const all = JSON.parse(await textOf(downloads[1]!.blob)) as {
+      texts: Array<{ kind: string; status: Record<string, string> }>;
+    };
     const engine = all.texts.filter((row) => row.kind === "texts");
     expect(engine.length).toBeGreaterThan(0);
     expect(engine.every((row) => row.status.en === undefined)).toBe(true);
@@ -457,7 +520,10 @@ describe("the engine's words in a non-English default language", () => {
     click(q(root, "[data-languages-export]"));
     expect(q<HTMLInputElement>(root, '[data-exchange-language="fr"]').checked).toBe(true);
     click(q(root, "[data-exchange-download]"));
-    const out = JSON.parse(await textOf(downloads[0]!.blob)) as { locales: string[]; texts: Array<{ kind: string; fr?: string; status: Record<string, string> }> };
+    const out = JSON.parse(await textOf(downloads[0]!.blob)) as {
+      locales: string[];
+      texts: Array<{ kind: string; fr?: string; status: Record<string, string> }>;
+    };
     expect(out.locales).toEqual(["fr", "en"]);
     expect(out.texts.filter((row) => row.status.fr !== undefined).every((row) => row.kind === "texts")).toBe(true);
     expect(out.texts.filter((row) => row.kind === "texts").every((row) => row.status.fr !== undefined)).toBe(true);
@@ -496,7 +562,10 @@ describe("import dialog behaviour", () => {
     const { root } = mount();
     click(q(root, "[data-languages-import]"));
     let finishA!: (bytes: ArrayBuffer) => void;
-    choosing(root, file("a.csv", "", () => new Promise<ArrayBuffer>((resolve) => (finishA = resolve))));
+    choosing(
+      root,
+      file("a.csv", "", () => new Promise<ArrayBuffer>((resolve) => (finishA = resolve)))
+    );
     choosing(root, file("b.csv", CSV));
     await vi.waitFor(() => expect(q(root, "[data-exchange-file-name]").textContent).toBe("Read: b.csv"));
     finishA(new TextEncoder().encode(CSV.replace("Nom entier", "Autre")).buffer as ArrayBuffer);
@@ -544,7 +613,10 @@ describe("import dialog behaviour", () => {
   it("shows a refused addition inside the dialog, as an alert, rather than in the surface's region the modal hides", async () => {
     const { root, controller } = mount();
     click(q(root, "[data-languages-import]"));
-    choosing(root, file("t.csv", ["kind,key,path,lang:fr,lang:es", "components,name,label,Nom entier,Nombre", ""].join("\r\n")));
+    choosing(
+      root,
+      file("t.csv", ["kind,key,path,lang:fr,lang:es", "components,name,label,Nom entier,Nombre", ""].join("\r\n"))
+    );
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-add]")).not.toBeNull());
     const box = q<HTMLInputElement>(root, '[data-exchange-add="es"]');
     box.checked = true;
@@ -563,7 +635,14 @@ describe("import dialog behaviour", () => {
     const { root, controller } = mount();
     click(q(root, "[data-languages-import]"));
     // "Résumé" saved as Windows-1252: the bytes 0xE9 are no UTF-8.
-    const bytes = new Uint8Array([...new TextEncoder().encode("kind,key,path,lang:fr\r\ncomponents,name,label,R"), 0xe9, ...new TextEncoder().encode("sum"), 0xe9, 0x0d, 0x0a]);
+    const bytes = new Uint8Array([
+      ...new TextEncoder().encode("kind,key,path,lang:fr\r\ncomponents,name,label,R"),
+      0xe9,
+      ...new TextEncoder().encode("sum"),
+      0xe9,
+      0x0d,
+      0x0a
+    ]);
     choosing(root, file("cp1252.csv", bytes));
     await vi.waitFor(() => expect(root.querySelector('[data-exchange-problem="notUtf8"]')).not.toBeNull());
     expect(q(root, '[data-exchange-problem="notUtf8"]').textContent).toContain("not UTF-8");
@@ -593,13 +672,27 @@ describe("import dialog behaviour", () => {
     click(q(root, "[data-languages-import]"));
     choosing(
       root,
-      file("t.csv", ["kind,key,path,lang:en", "components,kind,label,Kind", "texts,form,summaryHeading.other,Summary", "components,ghost,label,Ghost", ""].join("\r\n"))
+      file(
+        "t.csv",
+        [
+          "kind,key,path,lang:en",
+          "components,kind,label,Kind",
+          "texts,form,summaryHeading.other,Summary",
+          "components,ghost,label,Ghost",
+          ""
+        ].join("\r\n")
+      )
     );
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-table]")).not.toBeNull());
-    const status = (key: string): string => q(root, `[data-exchange-row="${key}"]`).querySelector("td:last-child")!.textContent!;
-    expect(q(root, '[data-exchange-row="components/kind/label"]').getAttribute("data-exchange-status")).toBe("pageWorded");
+    const status = (key: string): string =>
+      q(root, `[data-exchange-row="${key}"]`).querySelector("td:last-child")!.textContent!;
+    expect(q(root, '[data-exchange-row="components/kind/label"]').getAttribute("data-exchange-status")).toBe(
+      "pageWorded"
+    );
     expect(status("components/kind/label")).toBe("The page's catalog words this text, skipped");
-    expect(q(root, '[data-exchange-row="texts/form/summaryHeading.other"]').getAttribute("data-exchange-status")).toBe("noCell");
+    expect(q(root, '[data-exchange-row="texts/form/summaryHeading.other"]').getAttribute("data-exchange-status")).toBe(
+      "noCell"
+    );
     expect(status("texts/form/summaryHeading.other")).toBe("This language has no text of its own here, skipped");
     expect(status("components/ghost/label")).toBe("Unknown text, skipped");
     expect(q(root, '[data-exchange-count="skipped"] strong').textContent).toBe("2");
@@ -607,13 +700,22 @@ describe("import dialog behaviour", () => {
   });
 
   it("applies the default language's column for an engine word, in one undo step", async () => {
-    const { root, controller } = mount(languagesController({ supportedLocales: [{ code: "fr" }, { code: "en" }], defaultLocale: "fr" }));
+    const { root, controller } = mount(
+      languagesController({ supportedLocales: [{ code: "fr" }, { code: "en" }], defaultLocale: "fr" })
+    );
     click(q(root, "[data-languages-import]"));
-    choosing(root, file("t.csv", ["kind,key,path,lang:fr", "texts,form,summaryHeading.other,Sommaire des erreurs", ""].join("\r\n")));
+    choosing(
+      root,
+      file("t.csv", ["kind,key,path,lang:fr", "texts,form,summaryHeading.other,Sommaire des erreurs", ""].join("\r\n"))
+    );
     await vi.waitFor(() => expect(root.querySelector("[data-exchange-table]")).not.toBeNull());
     click(q(root, "[data-exchange-apply]"));
-    expect(readTranslation(controller.translations(), "fr", addressOf.formText("summaryHeading.other"))?.text).toBe("Sommaire des erreurs");
+    expect(readTranslation(controller.translations(), "fr", addressOf.formText("summaryHeading.other"))?.text).toBe(
+      "Sommaire des erreurs"
+    );
     controller.undo();
-    expect(readTranslation(controller.translations(), "fr", addressOf.formText("summaryHeading.other"))).toBeUndefined();
+    expect(
+      readTranslation(controller.translations(), "fr", addressOf.formText("summaryHeading.other"))
+    ).toBeUndefined();
   });
 });

@@ -11,10 +11,13 @@ const github = "https://github.com/argusvane/datum";
 // with their file paths put under SITE_BASE. The rules go into each page's head rather than the
 // theme's stylesheet: Vite would add the docs' own base to a root-relative url() in a stylesheet,
 // and the files sit at <SITE_BASE>fonts/, beside the docs folder, not inside it.
-const fontFaces = (readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8").match(/@font-face\s*\{[^}]*\}/g) ?? [])
+const fontFaces = (
+  readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8").match(/@font-face\s*\{[^}]*\}/g) ?? []
+)
   .map((rule) => rule.replace(/\s+/g, " ").replace(/url\("\/fonts\//g, `url("${siteBase}fonts/`))
   .join("\n");
-if (!fontFaces.includes(`${siteBase}fonts/archivo-latin-variable.woff2`)) throw new Error("the docs found no @font-face rules in src/styles.css");
+if (!fontFaces.includes(`${siteBase}fonts/archivo-latin-variable.woff2`))
+  throw new Error("the docs found no @font-face rules in src/styles.css");
 // The site's full address, for each page's canonical link: the rule the marketing pages and the sitemap use.
 const siteUrl = resolveSiteUrl().replace(/\/+$/, "");
 // The pages the nav's Reference entry stands for; every other page is the Guide's.
@@ -22,7 +25,8 @@ const referencePages = "form-element|builder-element|definition|exports|form-tex
 
 export default defineConfig({
   title: "Datum docs",
-  description: "How to put a Datum form on a page, build one, draw it in your look, validate it on your own server and get a PDF out of it.",
+  description:
+    "How to put a Datum form on a page, build one, draw it in your look, validate it on your own server and get a PDF out of it.",
   lang: "en",
   base: `${siteBase}docs/`,
   outDir: "../dist/docs",
@@ -38,7 +42,9 @@ export default defineConfig({
       md.renderer.rules.code_inline = (tokens, index, options, env, self) => {
         if (tokens[index]!.content.length > 24) tokens[index]!.attrJoin("class", "long");
         return render(tokens, index, options, env, self).replace(/>([^<]*)<\/code>$/, (_, text: string) => {
-          const broken = text.replace(/([a-z0-9])(?=[A-Z])/g, "$1<wbr>").replace(/(?<=[A-Za-z0-9})\]])([./_])(?=[A-Za-z0-9{])/g, "$1<wbr>");
+          const broken = text
+            .replace(/([a-z0-9])(?=[A-Z])/g, "$1<wbr>")
+            .replace(/(?<=[A-Za-z0-9})\]])([./_])(?=[A-Za-z0-9{])/g, "$1<wbr>");
           return `>${broken}</code>`;
         });
       };
@@ -55,7 +61,10 @@ export default defineConfig({
     if (pageData.isNotFound) return [];
     const clean = pageData.relativePath.replace(/\.md$/, "").replace(/(^|\/)index$/, "$1");
     const address = `${siteUrl}/docs/${clean}`;
-    const meta = (key: "property" | "name", name: string, content: string): ["meta", Record<string, string>] => ["meta", { [key]: name, content }];
+    const meta = (key: "property" | "name", name: string, content: string): ["meta", Record<string, string>] => [
+      "meta",
+      { [key]: name, content }
+    ];
     const frontmatter = pageData.frontmatter as { description?: string };
     return [
       ["link", { rel: "canonical", href: address }],
@@ -100,20 +109,32 @@ export default defineConfig({
       {
         text: "Author a form",
         items: [
-          { text: "Building a form", link: "/building-a-form", items: [{ text: "Keyboard shortcuts", link: "/shortcuts" }] },
+          {
+            text: "Building a form",
+            link: "/building-a-form",
+            items: [{ text: "Keyboard shortcuts", link: "/shortcuts" }]
+          },
           { text: "Components", link: "/components" },
           { text: "Rules and formulas", link: "/formulas" },
           { text: "Data model and data sources", link: "/data" },
           { text: "Journeys", link: "/journeys" },
           { text: "Languages", link: "/languages" },
-          { text: "Testing a form", link: "/testing", items: [{ text: "The test language", link: "/form-test-language" }] }
+          {
+            text: "Testing a form",
+            link: "/testing",
+            items: [{ text: "The test language", link: "/form-test-language" }]
+          }
         ]
       },
       {
         text: "Put a form on a page",
         items: [
           { text: "Ways to configure", link: "/configuring" },
-          { text: "The form on your page", link: "/form-on-your-page", items: [{ text: "Submissions and replies", link: "/submissions" }] },
+          {
+            text: "The form on your page",
+            link: "/form-on-your-page",
+            items: [{ text: "Submissions and replies", link: "/submissions" }]
+          },
           { text: "Drafts", link: "/drafts" },
           { text: "Leaving parts out", link: "/leaving-parts-out" },
           { text: "React, Vue and Angular", link: "/frameworks" },
@@ -175,7 +196,11 @@ export default defineConfig({
           { text: "Server hosts", link: "/server-hosts" },
           { text: "The wire", link: "/wire" },
           // A page with pages under it: the entry is the page's link, and its items sit indented below.
-          { text: "Spring Boot", link: "/spring-boot", items: [{ text: "Properties", link: "/spring-boot-properties" }] },
+          {
+            text: "Spring Boot",
+            link: "/spring-boot",
+            items: [{ text: "Properties", link: "/spring-boot-properties" }]
+          },
           { text: "FastAPI", link: "/fastapi", items: [{ text: "Settings", link: "/fastapi-settings" }] },
           { text: "Java sandbox library", link: "/java-sandbox" },
           { text: "Python sandbox library", link: "/python-sandbox" },

@@ -68,7 +68,9 @@ async function line(lines: string[]): Promise<string> {
     throw new Error(`refused: ${done.outcome.refused}`);
   }
   expect(done.after!.status, JSON.stringify(done.after!.steps)).toBe("passed");
-  expect(done.after!.steps.find((entry) => entry.line === (done.outcome as { line: number }).line)!.status).toBe("passed");
+  expect(done.after!.steps.find((entry) => entry.line === (done.outcome as { line: number }).line)!.status).toBe(
+    "passed"
+  );
   return done.outcome.text;
 }
 
@@ -77,28 +79,80 @@ describe("the rewrites, each run against the form", () => {
     ["visible to hidden", [NONE, "expect pet_name visible"], "  expect pet_name hidden"],
     ["hidden to visible", [NONE, "set has_pet = true", "expect pet_name hidden"], "  expect pet_name visible"],
     ["required to optional", [NONE, "expect email required"], "  expect email optional"],
-    ["optional to required", [NONE, 'set contact_method = "email"', "expect email optional"], "  expect email required"],
+    [
+      "optional to required",
+      [NONE, 'set contact_method = "email"', "expect email optional"],
+      "  expect email required"
+    ],
     ["enabled to disabled", [NONE, "expect nickname enabled"], "  expect nickname disabled"],
-    ["disabled to enabled", [NONE, "set wants_details = true", "expect nickname disabled"], "  expect nickname enabled"],
+    [
+      "disabled to enabled",
+      [NONE, "set wants_details = true", "expect nickname disabled"],
+      "  expect nickname enabled"
+    ],
     ["readonly to editable", [NONE, "expect nickname readonly"], "  expect nickname editable"],
-    ["editable to readonly", [NONE, 'set applicant_name = "Locked"', "expect nickname editable"], "  expect nickname readonly"],
-    ["empty to not empty", [NONE, 'set applicant_name = "Jane"', "expect applicant_name empty"], "  expect applicant_name not empty"],
+    [
+      "editable to readonly",
+      [NONE, 'set applicant_name = "Locked"', "expect nickname editable"],
+      "  expect nickname readonly"
+    ],
+    [
+      "empty to not empty",
+      [NONE, 'set applicant_name = "Jane"', "expect applicant_name empty"],
+      "  expect applicant_name not empty"
+    ],
     ["not empty to empty", [NONE, "expect applicant_name not empty"], "  expect applicant_name empty"],
     ["a number", [NONE, "set age = 30", "expect age_next_year = 12"], "  expect age_next_year = 31"],
     ["!= becomes =", [NONE, "set age = 30", "expect age_next_year != 31"], "  expect age_next_year = 31"],
     ["no answer becomes null", [NONE, "expect age = 5"], "  expect age = null"],
-    ["a string", [NONE, 'set applicant_name = "Jane"', 'expect applicant_name = "Joe"'], '  expect applicant_name = "Jane"'],
-    ["a date", [NONE, 'set applicant_name = "2026-01-31"', 'expect applicant_name = "x"'], '  expect applicant_name = @"2026-01-31"'],
-    ["a string with quotes, a backslash and a line break", [NONE, 'set applicant_name = "a \\"b\\" \\\\ c\\nd"', 'expect applicant_name = "x"'], '  expect applicant_name = "a \\"b\\" \\\\ c\\nd"'],
-    ["a checkbox group is the list of its ticked options", [NONE, 'set topics = ("news", "events")', 'expect topics = ("news")'], '  expect topics = ("news", "events")'],
+    [
+      "a string",
+      [NONE, 'set applicant_name = "Jane"', 'expect applicant_name = "Joe"'],
+      '  expect applicant_name = "Jane"'
+    ],
+    [
+      "a date",
+      [NONE, 'set applicant_name = "2026-01-31"', 'expect applicant_name = "x"'],
+      '  expect applicant_name = @"2026-01-31"'
+    ],
+    [
+      "a string with quotes, a backslash and a line break",
+      [NONE, 'set applicant_name = "a \\"b\\" \\\\ c\\nd"', 'expect applicant_name = "x"'],
+      '  expect applicant_name = "a \\"b\\" \\\\ c\\nd"'
+    ],
+    [
+      "a checkbox group is the list of its ticked options",
+      [NONE, 'set topics = ("news", "events")', 'expect topics = ("news")'],
+      '  expect topics = ("news", "events")'
+    ],
     ["no error raised", [NONE, "expect error on age: min"], "  expect no error on age"],
     ["no error raised, any code", [NONE, "expect error on applicant_name"], "  expect no error on applicant_name"],
-    ["another error raised", [NONE, "check", "expect error on applicant_name: pattern"], "  expect error on applicant_name: required"],
-    ["a message", [NONE, "check", 'expect message on applicant_name = "Nope"'], '  expect message on applicant_name = "This field is required"'],
-    ["an error on a field that should have none", [NONE, "check", "expect no error on applicant_name"], "  expect error on applicant_name: required"],
-    ["errors where there should be none", [NONE, "check", "expect no errors"], "  expect error on applicant_name: required"],
+    [
+      "another error raised",
+      [NONE, "check", "expect error on applicant_name: pattern"],
+      "  expect error on applicant_name: required"
+    ],
+    [
+      "a message",
+      [NONE, "check", 'expect message on applicant_name = "Nope"'],
+      '  expect message on applicant_name = "This field is required"'
+    ],
+    [
+      "an error on a field that should have none",
+      [NONE, "check", "expect no error on applicant_name"],
+      "  expect error on applicant_name: required"
+    ],
+    [
+      "errors where there should be none",
+      [NONE, "check", "expect no errors"],
+      "  expect error on applicant_name: required"
+    ],
     ["refused where accepted was expected", [NONE, "submit", "expect accepted"], "  expect refused"],
-    ["a submitted answer", [NONE, 'set applicant_name = "Jane"', "submit", 'expect submitted applicant_name = "Joe"'], '  expect submitted applicant_name = "Jane"'],
+    [
+      "a submitted answer",
+      [NONE, 'set applicant_name = "Jane"', "submit", 'expect submitted applicant_name = "Joe"'],
+      '  expect submitted applicant_name = "Jane"'
+    ],
     ["a row count", [NONE, "add row to items", "expect rows of items = 3"], "  expect rows of items = 1"],
     ["a layout", [NONE, "expect layout = pets"], "  expect layout = standard"],
     ["a page", ["expect page = contact"], "  expect page = intro"],
@@ -146,19 +200,33 @@ describe("a path that ends at an exit", () => {
     const source = sourceOf(lines);
     const step = (await runSource(source)).steps.find((entry) => entry.status === "failed")!;
     const { last: _last, ...actual } = (step.actual ?? {}) as Record<string, unknown>;
-    expect(acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, { ...step, actual })).toEqual({ refused: "noActual" });
+    expect(acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, { ...step, actual })).toEqual({
+      refused: "noActual"
+    });
   });
 });
 
 describe("what the rewrite keeps", () => {
   it("keeps the indentation, the keyword as written, and the comment, and changes only that line", async () => {
-    const source = ['test "one"', "\tgiven journey = none  # whole form", '\tset applicant_name = "Jane" # a name', "\t  EXPECT   pet_name   visible    # the pet", "\tsubmit"].join("\n");
+    const source = [
+      'test "one"',
+      "\tgiven journey = none  # whole form",
+      '\tset applicant_name = "Jane" # a name',
+      "\t  EXPECT   pet_name   visible    # the pet",
+      "\tsubmit"
+    ].join("\n");
     const result = await runSource(source);
     const step = result.steps.find((entry) => entry.status === "failed")!;
     const scenario = kernelParseFormTests(source, []).scenarios[0]!;
     const outcome = acceptNewBehaviour(source, scenario, step);
     expect(outcome).toEqual({
-      source: ['test "one"', "\tgiven journey = none  # whole form", '\tset applicant_name = "Jane" # a name', "\t  EXPECT pet_name hidden    # the pet", "\tsubmit"].join("\n"),
+      source: [
+        'test "one"',
+        "\tgiven journey = none  # whole form",
+        '\tset applicant_name = "Jane" # a name',
+        "\t  EXPECT pet_name hidden    # the pet",
+        "\tsubmit"
+      ].join("\n"),
       line: 4,
       text: "\t  EXPECT pet_name hidden    # the pet"
     });
@@ -167,13 +235,15 @@ describe("what the rewrite keeps", () => {
   });
 
   it("keeps a # inside a quoted value out of the comment, and each line ending as it was", async () => {
-    const source = 'test "one"\r\n  given journey = none\r\n  set applicant_name = "a # b"\r\n  expect applicant_name = "z" # why\r\n';
+    const source =
+      'test "one"\r\n  given journey = none\r\n  set applicant_name = "a # b"\r\n  expect applicant_name = "z" # why\r\n';
     const result = await runSource(source);
     const step = result.steps.find((entry) => entry.status === "failed")!;
     const scenario = kernelParseFormTests(source, []).scenarios[0]!;
     const outcome = acceptNewBehaviour(source, scenario, step);
     expect(outcome).toEqual({
-      source: 'test "one"\r\n  given journey = none\r\n  set applicant_name = "a # b"\r\n  expect applicant_name = "a # b" # why\r\n',
+      source:
+        'test "one"\r\n  given journey = none\r\n  set applicant_name = "a # b"\r\n  expect applicant_name = "a # b" # why\r\n',
       line: 4,
       text: '  expect applicant_name = "a # b" # why'
     });
@@ -186,7 +256,12 @@ describe("what the rewrite keeps", () => {
       id: "words",
       version: "1.0.0",
       schemaVersion: "1.0.0",
-      root: { id: "form", type: "form", configuration: { label: "Words" }, children: { content: [{ id: "page", type: "number", configuration: { label: "Page" } }] } }
+      root: {
+        id: "form",
+        type: "form",
+        configuration: { label: "Words" },
+        children: { content: [{ id: "page", type: "number", configuration: { label: "Page" } }] }
+      }
     };
     const source = sourceOf(["set page = 6", "expect `page` = 5"]);
     const run = async (text: string) => (await runFormTestsOnRuntime(definition, makeRuntime, [text])).results[0]!;
@@ -199,7 +274,12 @@ describe("what the rewrite keeps", () => {
   it("rewrites the second block's line by its line in the entry's source", async () => {
     const done = await accepted([NONE, "expect pet_name visible", "expect pet_name visible"]);
     // The first failing step ends the story the author fixes first; later lines stay as they were.
-    expect((done.outcome as { source: string }).source.split("\n")).toEqual(['test "one"', "  given journey = none", "  expect pet_name hidden", "  expect pet_name visible"]);
+    expect((done.outcome as { source: string }).source.split("\n")).toEqual([
+      'test "one"',
+      "  given journey = none",
+      "  expect pet_name hidden",
+      "  expect pet_name visible"
+    ]);
   });
 });
 
@@ -214,29 +294,55 @@ describe("what is refused", () => {
     const result = await runSource(source);
     const step = result.steps.find((entry) => entry.status === "error")!;
     expect(step.code).toBe("action.refused");
-    expect(acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, step)).toEqual({ refused: "action" });
-    expect(acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, { line: 3, status: "error", code: "action.failed" })).toEqual({ refused: "action" });
+    expect(acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, step)).toEqual({
+      refused: "action"
+    });
+    expect(
+      acceptNewBehaviour(source, kernelParseFormTests(source, []).scenarios[0]!, {
+        line: 3,
+        status: "error",
+        code: "action.failed"
+      })
+    ).toEqual({ refused: "action" });
   });
 
   it("refuses a line that is not an expectation", () => {
     const source = sourceOf([NONE, 'set applicant_name = "Jane"']);
     const scenario = kernelParseFormTests(source, []).scenarios[0]!;
-    expect(acceptNewBehaviour(source, scenario, { line: 3, status: "failed", code: "expect.visible" })).toEqual({ refused: "notExpectation" });
-    expect(acceptNewBehaviour(source, scenario, { line: 99, status: "failed", code: "expect.visible" })).toEqual({ refused: "notExpectation" });
+    expect(acceptNewBehaviour(source, scenario, { line: 3, status: "failed", code: "expect.visible" })).toEqual({
+      refused: "notExpectation"
+    });
+    expect(acceptNewBehaviour(source, scenario, { line: 99, status: "failed", code: "expect.visible" })).toEqual({
+      refused: "notExpectation"
+    });
   });
 
   it("refuses a record actual that is not a checkbox group's flags", () => {
     const source = sourceOf([NONE, "expect age = 1"]);
     const scenario = kernelParseFormTests(source, []).scenarios[0]!;
-    const step = (actual: unknown): FormTestStepResult => ({ line: 3, status: "failed", code: "expect.value", expected: 1, actual, params: { path: "age", op: "eq" } });
+    const step = (actual: unknown): FormTestStepResult => ({
+      line: 3,
+      status: "failed",
+      code: "expect.value",
+      expected: 1,
+      actual,
+      params: { path: "age", op: "eq" }
+    });
     expect(acceptNewBehaviour(source, scenario, step({ a: 1 }))).toEqual({ refused: "noActual" });
     expect(acceptNewBehaviour(source, scenario, step({}))).toEqual({ refused: "noActual" });
     expect(acceptNewBehaviour(source, scenario, step(Number.POSITIVE_INFINITY))).toEqual({ refused: "noActual" });
-    expect(acceptNewBehaviour(source, scenario, step({ a: true, b: false }))).toMatchObject({ text: "  expect age = (\"a\")" });
+    expect(acceptNewBehaviour(source, scenario, step({ a: true, b: false }))).toMatchObject({
+      text: '  expect age = ("a")'
+    });
   });
 
   it("refuses the expectations that are about the test, not the form", async () => {
-    for (const lines of [[NONE, "expect nothing_here visible"], [NONE, "expect accepted"], [NONE, 'expect submitted applicant_name = "x"'], [NONE, "expect page = intro"]]) {
+    for (const lines of [
+      [NONE, "expect nothing_here visible"],
+      [NONE, "expect accepted"],
+      [NONE, 'expect submitted applicant_name = "x"'],
+      [NONE, "expect page = intro"]
+    ]) {
       const done = await accepted(lines);
       expect(done.outcome, lines.join(" / ")).toEqual({ refused: "noActual" });
     }
@@ -246,7 +352,9 @@ describe("what is refused", () => {
     const source = sourceOf([NONE, "expect pet_name hidden"]);
     const scenario = kernelParseFormTests(source, []).scenarios[0]!;
     expect(acceptNewBehaviour(source, scenario, { line: 3, status: "passed" })).toEqual({ refused: "noActual" });
-    expect(acceptNewBehaviour(source, scenario, { line: 3, status: "skipped", code: "unreplayable.server" })).toEqual({ refused: "noActual" });
+    expect(acceptNewBehaviour(source, scenario, { line: 3, status: "skipped", code: "unreplayable.server" })).toEqual({
+      refused: "noActual"
+    });
   });
 });
 

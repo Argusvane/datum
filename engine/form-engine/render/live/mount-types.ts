@@ -11,7 +11,13 @@ import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { ErrorPresentationConfiguration } from "../core/render-contracts.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import type { JourneyRenderKit } from "../core/journey-render-kit.js";
-import type { PresentationField, PresentationGroup, PresentationNode, PresentationReveal, PresentationTree } from "../core/presentation-tree.js";
+import type {
+  PresentationField,
+  PresentationGroup,
+  PresentationNode,
+  PresentationReveal,
+  PresentationTree
+} from "../core/presentation-tree.js";
 import type { RenderOutput } from "../core/render-orchestrator.js";
 import type { RenderableRuntime } from "../core/runtime-render-bridge.js";
 import type { DrawingCapabilityId } from "../../registry/capabilities/drawing-capabilities.js";
@@ -55,7 +61,11 @@ export interface LiveRuntime extends RenderableRuntime {
   /** Checks the whole form: what Enter in a form's one text box does (the browser's implicit submission). */
   validate?(): Promise<unknown>;
   /** Composes a date from its typed parts, writes it and records what a date typed in part lacks. */
-  setDateParts?(path: string, parts: { readonly year?: string; readonly month?: string; readonly day?: string }, options?: { interim?: boolean }): string;
+  setDateParts?(
+    path: string,
+    parts: { readonly year?: string; readonly month?: string; readonly day?: string },
+    options?: { interim?: boolean }
+  ): string;
   /** Each data grid's row bounds as its formulas came to. */
   dataGridRowBounds?(): Readonly<Record<string, { minRows: number; maxRows: number | undefined }>>;
 }
@@ -63,7 +73,17 @@ export interface LiveRuntime extends RenderableRuntime {
 // ── Extension points ───────────────────────────────────────────────────────────────────────
 
 /** The places around the body a feature may fill, in drawn order. */
-export const FORM_REGIONS = ["alerts", "header", "languages", "summary-top", "page-header", "page-actions", "summary-bottom", "footer", "live"] as const;
+export const FORM_REGIONS = [
+  "alerts",
+  "header",
+  "languages",
+  "summary-top",
+  "page-header",
+  "page-actions",
+  "summary-bottom",
+  "footer",
+  "live"
+] as const;
 export type FormRegion = (typeof FORM_REGIONS)[number];
 
 /** Every node the renderer draws but a field. */
@@ -137,13 +157,22 @@ export interface LiveContext {
    * `none`: `<id>: <capability>` in `unsupported()` and a warning. What every container feature
    * calls once its adapter is chosen, as the renderer does for fields.
    */
-  reportCapabilities(id: string, adapter: Pick<Adapter, "capabilities"> | undefined, used: readonly DrawingCapabilityId[]): void;
+  reportCapabilities(
+    id: string,
+    adapter: Pick<Adapter, "capabilities"> | undefined,
+    used: readonly DrawingCapabilityId[]
+  ): void;
   /** Says which adapter drew a container this draw (`LiveForm.adapterOf`): a feature that draws a container kind records its own. */
   recordAdapter(key: string, entry: { from: AdapterSource | "renderer"; via: string; name?: string }): void;
   /** Runs a synchronous hook: a throw is reported once per hook and id, and `undefined` comes back. */
   call<T>(hook: string, id: string | undefined, run: () => T): T | undefined;
   /** The lookup chain (contract.ts `resolveAdapter`) over this mount's binding and Datum's. */
-  resolve<A extends Adapter>(kind: A["kind"], type: string, base: string, state?: unknown): ResolvedAdapter<A> | undefined;
+  resolve<A extends Adapter>(
+    kind: A["kind"],
+    type: string,
+    base: string,
+    state?: unknown
+  ): ResolvedAdapter<A> | undefined;
   /** Opens what hides the field (tabs, steps) and focuses it; `false` when the field is not drawn. */
   focusField(key: string): boolean;
   /** Focuses `element` and checks the deep active element landed inside `within` (default: the element). */
@@ -195,7 +224,13 @@ export interface DrawContext {
    * optional key handler, and `data-fallback` when `fallback` says Datum's adapter drew it inside
    * another binding (the binding's `fallbackTokens` apply under it).
    */
-  container(node: ContainerNode, base: string, content: View, onKeydown?: (event: KeyboardEvent) => void, fallback?: boolean): TemplateResult;
+  container(
+    node: ContainerNode,
+    base: string,
+    content: View,
+    onKeydown?: (event: KeyboardEvent) => void,
+    fallback?: boolean
+  ): TemplateResult;
   /**
    * A region's drawing by one of Datum's hooks inside another binding (a journey page's heading,
    * the receipt), in an element that lays nothing out and carries `data-fallback`, so the
@@ -268,7 +303,13 @@ export interface CanvasHooks {
   decorateField?(model: RenderComponentModel, content: TemplateResult, paperOnly?: boolean): TemplateResult;
   /** Draws a container in place of its adapter's drawing, given each slot drawn; `paperOnly` as for {@link decorateField}. */
   renderContainer?(
-    info: { model: RenderComponentModel; kind: AdapterKind; label: string | undefined; slots: ReadonlyMap<string, TemplateResult>; paperOnly?: boolean },
+    info: {
+      model: RenderComponentModel;
+      kind: AdapterKind;
+      label: string | undefined;
+      slots: ReadonlyMap<string, TemplateResult>;
+      paperOnly?: boolean;
+    },
     drawn: TemplateResult
   ): TemplateResult | undefined;
   /** What an empty slot shows (a drop zone). */

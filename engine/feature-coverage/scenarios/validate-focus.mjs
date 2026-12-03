@@ -16,9 +16,17 @@ export default {
     const active = await t.active();
     t.check("VAL-01: the focused summary element is the alert box", active?.role === "alert", active);
     const summary = await t.composedText("[data-datum-summary]");
-    t.check("VAL-01: the summary names both fields", summary.includes("Full name") && summary.includes("Amount"), summary);
+    t.check(
+      "VAL-01: the summary names both fields",
+      summary.includes("Full name") && summary.includes("Amount"),
+      summary
+    );
     const nameError = await t.facts(`[data-value-path="name"] input`);
-    t.check("VAL-01: the field draws its error under it", (nameError?.describedText ?? []).join(" ").includes("This field is required"), nameError);
+    t.check(
+      "VAL-01: the field draws its error under it",
+      (nameError?.describedText ?? []).join(" ").includes("This field is required"),
+      nameError
+    );
     await t.shared("validated (summary focus)");
 
     // The second check of the same form: focus goes to the summary again, not left where it was.
@@ -38,8 +46,15 @@ export default {
     await t.type({ path: "name" }, "Ada Lovelace");
     await t.key("Tab");
     await t.validate();
-    await t.expectFocus({ valuePath: "grid[0].amount", tag: "input" }, "VAL-02: with the name answered, focus goes to the grid row's amount");
+    await t.expectFocus(
+      { valuePath: "grid[0].amount", tag: "input" },
+      "VAL-02: with the name answered, focus goes to the grid row's amount"
+    );
     const errors = await t.errors();
-    t.equal(errors.map((e) => e.path), ["grid[0].amount"], "VAL-02: one blocking error is left, on the row path");
+    t.equal(
+      errors.map((e) => e.path),
+      ["grid[0].amount"],
+      "VAL-02: one blocking error is left, on the row path"
+    );
   }
 };

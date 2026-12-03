@@ -80,12 +80,19 @@ function breaksOutOfDeclaration(text: string): boolean {
  * `:host` / scoped-root block. A name that is not a custom property identifier, or a value that
  * breaks out of its declaration, is dropped.
  */
-export function buildThemeStyleVars(theme: { tokens?: Readonly<Record<string, string>> | undefined }): Record<string, string> {
+export function buildThemeStyleVars(theme: {
+  tokens?: Readonly<Record<string, string>> | undefined;
+}): Record<string, string> {
   const source = theme.tokens ?? {};
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {
     const name = key.startsWith("--") ? key : `--${key}`;
-    if (!/^--[A-Za-z0-9_-]+$/.test(name) || typeof value !== "string" || breaksOutOfDeclaration(value) || /[<>]/.test(value)) {
+    if (
+      !/^--[A-Za-z0-9_-]+$/.test(name) ||
+      typeof value !== "string" ||
+      breaksOutOfDeclaration(value) ||
+      /[<>]/.test(value)
+    ) {
       continue;
     }
     out[name] = value;
@@ -122,7 +129,9 @@ function isUsableTokenValue(value: unknown): value is string {
  * entry with a malformed condition, or a token whose value could break out of its declaration,
  * is dropped whole or in part rather than emitted broken.
  */
-export function responsiveTokensCss(options: { responsiveTokens?: readonly ResponsiveTokens[] | undefined } | undefined): string {
+export function responsiveTokensCss(
+  options: { responsiveTokens?: readonly ResponsiveTokens[] | undefined } | undefined
+): string {
   const entries = Array.isArray(options?.responsiveTokens) ? options.responsiveTokens : [];
   const blocks: string[] = [];
   for (const entry of entries) {

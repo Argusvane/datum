@@ -70,7 +70,12 @@ describe("remembered panels", () => {
     // jsdom measures nothing, so the drag starts from the column's default width.
     dragResizer(first, "side", 60);
     expect(wrap(first).style.getPropertyValue("--db-side-w")).toBe("300px");
-    expect(readPanelMemory("t1")).toEqual({ panel: "outline", sideWidth: 300, propsCollapsed: false, workspace: "form" });
+    expect(readPanelMemory("t1")).toEqual({
+      panel: "outline",
+      sideWidth: 300,
+      propsCollapsed: false,
+      workspace: "form"
+    });
 
     // Closing the side column is remembered as no panel.
     stripTab(first, "outline").click();
@@ -88,7 +93,12 @@ describe("remembered panels", () => {
     expect(wrap(second).style.getPropertyValue("--db-side-w")).toBe("300px");
     expect(wrap(second).style.getPropertyValue("--db-props-w")).toBe("");
     // Putting a layout back writes nothing new.
-    expect(readPanelMemory("t1")).toEqual({ panel: "outline", sideWidth: 300, propsCollapsed: false, workspace: "form" });
+    expect(readPanelMemory("t1")).toEqual({
+      panel: "outline",
+      sideWidth: 300,
+      propsCollapsed: false,
+      workspace: "form"
+    });
     second.remove();
 
     // Another key, and no key, start from the defaults.

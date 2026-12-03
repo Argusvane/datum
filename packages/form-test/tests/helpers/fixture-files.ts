@@ -10,7 +10,11 @@
  * corpus's error scenarios (an unknown journey, a missing day) and its all-skipped one stay with
  * the engine's tests, which judge them per side.
  */
-import { FORM_TESTS_FAILING_SCENARIO, FORM_TESTS_FIXTURE_SCENARIOS, fixtureWithTests } from "../../../../engine/tests/form-tests/fixtures/form-tests-fixture.js";
+import {
+  FORM_TESTS_FAILING_SCENARIO,
+  FORM_TESTS_FIXTURE_SCENARIOS,
+  fixtureWithTests
+} from "../../../../engine/tests/form-tests/fixtures/form-tests-fixture.js";
 import type { FormTestsFixtureScenario } from "../../../../engine/tests/form-tests/fixtures/form-tests-fixture.js";
 
 /** The scenario the sidecar copies, under a name of its own. */
@@ -24,7 +28,9 @@ function passes(entry: FormTestsFixtureScenario): boolean {
 
 function fixtureForm(form: "main" | "clock"): unknown {
   const definition = fixtureWithTests(form);
-  const kept = new Set(FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === form && passes(entry)).map((entry) => entry.source));
+  const kept = new Set(
+    FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === form && passes(entry)).map((entry) => entry.source)
+  );
   // Filtered after `fixtureWithTests` so each kept entry keeps the id the engine's fixture gives it.
   const scenarios = (definition.tests?.scenarios ?? []).filter((entry) => kept.has(entry.source));
   return { ...definition, tests: { scenarios } };
@@ -44,7 +50,10 @@ function json(value: unknown): string {
 
 /** Every fixture file by its name under `fixtures/`, with its exact text. */
 export function fixtureFiles(): Record<string, string> {
-  const sidecar = sourceOf(SIDECAR_SOURCE_SCENARIO).replace(`test "${SIDECAR_SOURCE_SCENARIO}"`, `test "${SIDECAR_SCENARIO}"`);
+  const sidecar = sourceOf(SIDECAR_SOURCE_SCENARIO).replace(
+    `test "${SIDECAR_SOURCE_SCENARIO}"`,
+    `test "${SIDECAR_SCENARIO}"`
+  );
   return {
     "main.json": json(fixtureForm("main")),
     "clock.json": json(fixtureForm("clock")),

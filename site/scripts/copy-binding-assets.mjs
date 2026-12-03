@@ -29,7 +29,9 @@ const ifPresent = process.argv.includes("--if-present");
 
 const stop = (message) => {
   if (ifPresent) {
-    const kept = existsSync(join(target, "manifest.json")) ? "keeping the copy already in public/demo/bindings/" : "the binding pages will show their fallback";
+    const kept = existsSync(join(target, "manifest.json"))
+      ? "keeping the copy already in public/demo/bindings/"
+      : "the binding pages will show their fallback";
     console.log(`copy-binding-assets: ${message}; ${kept}.`);
     process.exit(0);
   }
@@ -75,7 +77,12 @@ for (const { id, dir, spec, meta, iife, check } of plans) {
     manifest[id] = {
       global: meta.global,
       script: `./${id}/${id}.iife.js`,
-      ...placeCheckFiles({ id, check, at: (path) => `./${id}/files/${published(path)}`, has: (path) => files.has(path) })
+      ...placeCheckFiles({
+        id,
+        check,
+        at: (path) => `./${id}/files/${published(path)}`,
+        has: (path) => files.has(path)
+      })
     };
     count = copied.length;
   } catch (error) {

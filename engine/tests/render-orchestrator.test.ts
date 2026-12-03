@@ -76,9 +76,7 @@ describe("render orchestrator", () => {
     });
 
     expect(output.mode).toBe("interactive");
-    expect(output.components.some((component) => component.optionState.status === "ready")).toBe(
-      true
-    );
+    expect(output.components.some((component) => component.optionState.status === "ready")).toBe(true);
   });
 
   it("builds readonly output", async () => {
@@ -234,7 +232,14 @@ describe("render orchestrator — a journey page's errors", () => {
   it("carries the page it drew, and ignores the journey outside a live form", async () => {
     const live = await render("second");
     // No title, and a question with no label: the page has no heading, never its id.
-    expect(live.meta.journey).toMatchObject({ journeyId: "j", pageId: "second", title: "", backPageId: "first", final: true, members: ["notes"] });
+    expect(live.meta.journey).toMatchObject({
+      journeyId: "j",
+      pageId: "second",
+      title: "",
+      backPageId: "first",
+      final: true,
+      members: ["notes"]
+    });
     const review = await render("second", "readonly");
     expect("journey" in review.meta).toBe(false);
     expect(review.meta.errorSummary.byComponent).toEqual({ notes: 1, country: 1, elsewhere: 1 });
@@ -245,7 +250,11 @@ describe("render orchestrator — a journey page's errors", () => {
 });
 
 describe("render orchestrator — a presentation's nodes", () => {
-  const presentationState = (values: Record<string, unknown>): FormState => ({ ...state(), values, navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() } });
+  const presentationState = (values: Record<string, unknown>): FormState => ({
+    ...state(),
+    values,
+    navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() }
+  });
   const own = {
     id: "form",
     type: "form",
@@ -260,7 +269,11 @@ describe("render orchestrator — a presentation's nodes", () => {
           children: {
             content: [
               { id: "alias", type: "text", configuration: { label: "Alias" } },
-              { id: "copy", type: "number", configuration: { label: "Total", readOnly: true, presentation: { kind: "worked-out", to: "total" } } },
+              {
+                id: "copy",
+                type: "number",
+                configuration: { label: "Total", readOnly: true, presentation: { kind: "worked-out", to: "total" } }
+              },
               { id: "mine", type: "text", configuration: { label: "Mine" } }
             ]
           }
@@ -291,7 +304,12 @@ describe("render orchestrator — a presentation's nodes", () => {
     // Without an override a node's path is the tree's: an own field under its `@` container.
     expect(byId.get("mine")).toMatchObject({ valuePath: "@p.mine", value: "kept" });
     // A review is built without them: every path is the tree's.
-    const review = await buildRenderOutput({ mode: "readonly", root: own, state: presentationState({ total: 12 }), resolver });
+    const review = await buildRenderOutput({
+      mode: "readonly",
+      root: own,
+      state: presentationState({ total: 12 }),
+      resolver
+    });
     expect(review.components.find((model) => model.id === "alias")?.valuePath).toBe("@p.alias");
   });
 
@@ -331,14 +349,24 @@ describe("render orchestrator — a presentation's nodes", () => {
       componentTree: new ComponentTree(own),
       journey: hosted
     });
-    expect(output.components.find((model) => model.id === "copy")?.errors.map((error) => error.code)).toEqual(["required", "max"]);
+    expect(output.components.find((model) => model.id === "copy")?.errors.map((error) => error.code)).toEqual([
+      "required",
+      "max"
+    ]);
     expect(output.components.find((model) => model.id === "total")?.errors).toEqual([]);
     expect(output.meta.errorSummary).toMatchObject({ total: 3, byComponent: { copy: 2, alias: 1 }, formErrors: [] });
     // In the page's drawn order: the alias stands first.
     expect(output.meta.firstErrorFocus?.componentId).toBe("alias");
 
     // A review draws the form: each error stays on the field it is about.
-    const review = await buildRenderOutput({ mode: "readonly", root: own, state: presentationState({}), resolver, errors: pageErrors, journey: hosted });
+    const review = await buildRenderOutput({
+      mode: "readonly",
+      root: own,
+      state: presentationState({}),
+      resolver,
+      errors: pageErrors,
+      journey: hosted
+    });
     expect(review.meta.errorSummary.byComponent).toEqual({ total: 2, copy: 1, elsewhere: 1 });
   });
 });

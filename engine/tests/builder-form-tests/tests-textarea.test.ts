@@ -21,9 +21,20 @@ import {
 } from "../../form-engine/builder/form-tests/tests-textarea.js";
 import type { TestsEditor, TestsEditorOptions } from "../../form-engine/builder/form-tests/tests-model.js";
 
-const SOURCE = ['test "Name is required"', "  set applicant_name = \"Ana\"", "  expect applicant_name required", "  submit"].join("\n");
+const SOURCE = [
+  'test "Name is required"',
+  '  set applicant_name = "Ana"',
+  "  expect applicant_name required",
+  "  submit"
+].join("\n");
 
-const COMPLETIONS: TestsEditorOptions["completions"] = { fields: () => [], pages: () => [], journeys: () => [], layouts: () => [], codes: () => [] };
+const COMPLETIONS: TestsEditorOptions["completions"] = {
+  fields: () => [],
+  pages: () => [],
+  journeys: () => [],
+  layouts: () => [],
+  codes: () => []
+};
 
 describe("the fallback test editor", () => {
   const mounted: TestsEditor[] = [];
@@ -43,8 +54,11 @@ describe("the fallback test editor", () => {
     mounted.push(editor);
     return editor;
   };
-  const textareaOf = (editor: TestsEditor): HTMLTextAreaElement => editor.element.querySelector("textarea") as HTMLTextAreaElement;
-  const cellsOf = (editor: TestsEditor): HTMLElement[] => [...editor.element.querySelectorAll<HTMLElement>(".tests-gutter .tests-cell")];
+  const textareaOf = (editor: TestsEditor): HTMLTextAreaElement =>
+    editor.element.querySelector("textarea") as HTMLTextAreaElement;
+  const cellsOf = (editor: TestsEditor): HTMLElement[] => [
+    ...editor.element.querySelectorAll<HTMLElement>(".tests-gutter .tests-cell")
+  ];
 
   afterEach(() => {
     for (const editor of mounted.splice(0)) {
@@ -130,7 +144,8 @@ describe("the fallback test editor", () => {
     const onSubmit = vi.fn();
     const editor = mount({ onSubmit });
     const textarea = textareaOf(editor);
-    const press = (init: KeyboardEventInit): boolean => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }));
+    const press = (init: KeyboardEventInit): boolean =>
+      textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }));
     expect(press({})).toBe(true);
     expect(onSubmit).not.toHaveBeenCalled();
     expect(press({ ctrlKey: true })).toBe(false);
@@ -140,7 +155,9 @@ describe("the fallback test editor", () => {
 
   it("does not throw on Ctrl+Enter without an onSubmit", () => {
     const editor = mount();
-    expect(() => textareaOf(editor).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }))).not.toThrow();
+    expect(() =>
+      textareaOf(editor).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }))
+    ).not.toThrow();
   });
 
   it("inserts a statement after the caret's line, indented like its neighbours, and moves the caret to it", () => {
@@ -150,7 +167,15 @@ describe("the fallback test editor", () => {
     const caret = lineStartOffset(SOURCE, 3) + 2;
     textarea.setSelectionRange(caret, caret);
     editor.insertLine("expect age visible");
-    expect(editor.getText()).toBe(['test "Name is required"', '  set applicant_name = "Ana"', "  expect applicant_name required", "  expect age visible", "  submit"].join("\n"));
+    expect(editor.getText()).toBe(
+      [
+        'test "Name is required"',
+        '  set applicant_name = "Ana"',
+        "  expect applicant_name required",
+        "  expect age visible",
+        "  submit"
+      ].join("\n")
+    );
     expect(editor.caretLine()).toBe(4);
     expect(textarea.selectionStart).toBe(textarea.value.indexOf("\n  submit"));
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -160,8 +185,12 @@ describe("the fallback test editor", () => {
   it("puts a statement directly under the test header, indented like the first body line", () => {
     const editor = mount();
     textareaOf(editor).setSelectionRange(2, 2);
-    editor.insertLine("given today = @\"2026-01-31\"");
-    expect(editor.getText().split("\n").slice(0, 3)).toEqual(['test "Name is required"', '  given today = @"2026-01-31"', '  set applicant_name = "Ana"']);
+    editor.insertLine('given today = @"2026-01-31"');
+    expect(editor.getText().split("\n").slice(0, 3)).toEqual([
+      'test "Name is required"',
+      '  given today = @"2026-01-31"',
+      '  set applicant_name = "Ana"'
+    ]);
   });
 
   it("inserts after a named line without taking the focus (Record)", () => {
@@ -180,7 +209,7 @@ describe("the fallback test editor", () => {
   });
 
   it("finds the last filled line and a line's end", () => {
-    expect(lastFilledLine("test \"a\"\n  set x = 1\n  \n\n")).toBe(2);
+    expect(lastFilledLine('test "a"\n  set x = 1\n  \n\n')).toBe(2);
     expect(lastFilledLine("   \n")).toBe(1);
     expect(lineEndOffset("ab\r\ncd", 1)).toBe(2);
     expect(lineEndOffset("ab\ncd", 2)).toBe(5);
@@ -198,7 +227,10 @@ describe("the fallback test editor", () => {
     expect(cells[2]?.hasAttribute("aria-label")).toBe(false);
     expect(cells[2]?.closest("[aria-hidden='true']")).not.toBeNull();
     expect(cells[1]?.classList.contains(SHOWN_CLASS)).toBe(false);
-    editor.setMarks([{ line: 2, status: "passed" }, { line: 3, status: "failed" }]);
+    editor.setMarks([
+      { line: 2, status: "passed" },
+      { line: 3, status: "failed" }
+    ]);
     expect(cellsOf(editor).some((cell) => cell.classList.contains(SHOWN_CLASS))).toBe(false);
     expect(TESTS_TEXTAREA_STYLES).toContain(`.tests-cell.${SHOWN_CLASS}`);
     expect(TESTS_EDITOR_STYLES).toContain(`.cm-line.${SHOWN_CLASS}`);
@@ -281,7 +313,9 @@ describe("statementInsertion", () => {
 
   it("fills a blank line instead of leaving a gap", () => {
     const text = 'test "x"\n  set a = 1\n\n  submit';
-    expect(insert(text, text.indexOf("\n\n") + 1, "expect a = 1")).toBe('test "x"\n  set a = 1\n  expect a = 1\n  submit');
+    expect(insert(text, text.indexOf("\n\n") + 1, "expect a = 1")).toBe(
+      'test "x"\n  set a = 1\n  expect a = 1\n  submit'
+    );
   });
 
   it("matches the neighbours' indentation, whatever it is", () => {

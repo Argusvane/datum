@@ -60,9 +60,15 @@ function staticClosureOf(name, files, read) {
 export default function guard({ entryText, files, read, chunksOf, expect, sizeKb }) {
   const builder = entryText("datum-builder.js");
   const form = entryText("datum-form.js");
-  expect(!builder.includes(TESTS_PANEL), `datum-builder.js (with its core chunk) carries the Tests panel (${TESTS_PANEL}); it belongs in a lazy chunk`);
+  expect(
+    !builder.includes(TESTS_PANEL),
+    `datum-builder.js (with its core chunk) carries the Tests panel (${TESTS_PANEL}); it belongs in a lazy chunk`
+  );
   expect(!form.includes(TESTS_PANEL), "datum-form.js (with its core chunk) carries the builder's Tests panel");
-  for (const [name, text] of [["datum-builder.js", builder], ["datum-form.js", form]]) {
+  for (const [name, text] of [
+    ["datum-builder.js", builder],
+    ["datum-form.js", form]
+  ]) {
     expect(
       !text.includes(TEST_OP),
       `${name} (with its core chunk) carries the sandbox's test op (${JSON.stringify(TEST_OP)}); it belongs in datum-wasm.js, and nothing eager may name runInspect`
@@ -80,16 +86,25 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     );
   }
   const carriers = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(TESTS_PANEL));
-  expect(carriers.length === 1, `exactly one datum-builder-*.js chunk should carry the Tests panel (${TESTS_PANEL}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`);
+  expect(
+    carriers.length === 1,
+    `exactly one datum-builder-*.js chunk should carry the Tests panel (${TESTS_PANEL}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`
+  );
   expect(
     chunksOf("datum-form").filter((name) => name.endsWith(".js") && read(name).includes(TESTS_PANEL)).length === 0,
     "a datum-form-*.js chunk carries the builder's Tests panel"
   );
   for (const name of carriers) {
     const text = read(name);
-    expect(!text.includes(CODE_EDITOR), `${name} carries CodeMirror (${CODE_EDITOR}); the library belongs behind the editor's own lazy import (tests-editor-loader.ts)`);
+    expect(
+      !text.includes(CODE_EDITOR),
+      `${name} carries CodeMirror (${CODE_EDITOR}); the library belongs behind the editor's own lazy import (tests-editor-loader.ts)`
+    );
     for (const imported of staticClosureOf(name, files, read)) {
-      expect(!read(imported).includes(CODE_EDITOR), `${name} loads ${imported} statically (directly or through another chunk), and that chunk carries CodeMirror; the Tests panel must not load the library until the editor does`);
+      expect(
+        !read(imported).includes(CODE_EDITOR),
+        `${name} loads ${imported} statically (directly or through another chunk), and that chunk carries CodeMirror; the Tests panel must not load the library until the editor does`
+      );
     }
   }
   for (const [pattern, limit] of CHUNK_BUDGETS_KB) {

@@ -8,7 +8,8 @@ import { kernelBase64DecodedLength } from "../../validation/wasm/portable-kernel
 import { sanitizeAttachmentName } from "./pdf-attachment-names.js";
 
 /** Types a reader opens as a program or as active content: refused whatever the bytes. */
-const REFUSED_MIME = /^(?:application\/(?:x-msdownload|x-msdos-program|x-dosexec|x-executable|x-elf|x-mach-binary|x-sharedlib|x-sh|x-shellscript|x-csh|x-bat|x-msi|x-ms-installer|vnd\.microsoft\.portable-executable|java-archive|x-java-archive|javascript|x-javascript|ecmascript|x-ecmascript|x-vbs|x-vbscript|x-msdos-batch|xhtml\+xml|hta|x-hta|x-powershell)|text\/(?:html|javascript|x-javascript|ecmascript|vbscript|x-vbscript|x-shellscript|x-sh))$/;
+const REFUSED_MIME =
+  /^(?:application\/(?:x-msdownload|x-msdos-program|x-dosexec|x-executable|x-elf|x-mach-binary|x-sharedlib|x-sh|x-shellscript|x-csh|x-bat|x-msi|x-ms-installer|vnd\.microsoft\.portable-executable|java-archive|x-java-archive|javascript|x-javascript|ecmascript|x-ecmascript|x-vbs|x-vbscript|x-msdos-batch|xhtml\+xml|hta|x-hta|x-powershell)|text\/(?:html|javascript|x-javascript|ecmascript|vbscript|x-vbscript|x-shellscript|x-sh))$/;
 
 /**
  * File extensions a reader's system opens as a program, a script or a web page: refused whatever
@@ -36,7 +37,9 @@ export function claimedMediaType(claimed: unknown): string {
 const HTML_LEAD =
   /^<(?:!doctype\s+html|(?:html|head|body|script|noscript|template|iframe|frame|frameset|noframes|meta|link|base|basefont|style|title|div|span|p|a|img|picture|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|form|input|button|select|optgroup|textarea|fieldset|legend|dialog|object|embed|applet|param|canvas|video|audio|source|details|summary|marquee|blink|center|font|big|small|tt|strike|s|em|strong|code|pre|kbd|samp|var|dfn|abbr|acronym|cite|q|sub|sup|mark|ins|del|bdi|bdo|ruby|rt|rp|wbr|nobr|xmp|plaintext|listing|isindex|keygen|bgsound|blockquote|figure|figcaption|section|main|article|aside|nav|header|footer|hgroup|h[1-6]|ul|ol|li|dl|dt|dd|br|hr|b|i|u)(?=[\s/>]))/;
 const SVG_ROOT = /^<(?:[a-z][\w.-]*:)?svg(?=[\s/>])/;
-const JAVASCRIPT_URL = new RegExp("^[\\u0000-\\u0020]*" + "javascript".split("").join("[\\u0000-\\u0020]*") + "[\\u0000-\\u0020]*:");
+const JAVASCRIPT_URL = new RegExp(
+  "^[\\u0000-\\u0020]*" + "javascript".split("").join("[\\u0000-\\u0020]*") + "[\\u0000-\\u0020]*:"
+);
 
 /** The characters of a byte run as text: UTF-16 when it has a byte order mark or reads as ASCII widened, else one char per byte (NUL as a space). */
 function sniffText(bytes: Uint8Array): string {
@@ -86,7 +89,16 @@ function decodeReferences(value: string): string {
   if (value.indexOf("&") < 0) {
     return value;
   }
-  const named: Record<string, string> = { colon: ":", tab: "\t", newline: "\n", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const named: Record<string, string> = {
+    colon: ":",
+    tab: "\t",
+    newline: "\n",
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'"
+  };
   return value
     .replace(/&#x([0-9a-f]{1,6});?/gi, (_m, hex: string) => String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)))
     .replace(/&#(\d{1,7});?/g, (_m, dec: string) => String.fromCodePoint(Math.min(parseInt(dec, 10), 0x10ffff)))
@@ -280,7 +292,10 @@ export function refusedAttachmentType(claimed: unknown, data?: string, name?: un
     const lfanew = (at(0x3c) | (at(0x3d) << 8) | (at(0x3e) << 16) | (at(0x3f) << 24)) >>> 0;
     const total = kernelBase64DecodedLength(data);
     if (lfanew >= 0x40 && lfanew + 4 <= total) {
-      if (lfanew + 4 > head.length || (at(lfanew) === 0x50 && at(lfanew + 1) === 0x45 && at(lfanew + 2) === 0 && at(lfanew + 3) === 0)) {
+      if (
+        lfanew + 4 > head.length ||
+        (at(lfanew) === 0x50 && at(lfanew + 1) === 0x45 && at(lfanew + 2) === 0 && at(lfanew + 3) === 0)
+      ) {
         return "its bytes are a Windows executable";
       }
     }

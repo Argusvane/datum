@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ComponentDefinition } from "@argusvane/datum-engine";
 
 import { until } from "./helpers.js";
-import { formOf, idsOf, keystroke, mountBuilder, pick, previewOf, propsOf, textNode, toolbarOf } from "./builder-ported-fixture.js";
+import {
+  formOf,
+  idsOf,
+  keystroke,
+  mountBuilder,
+  pick,
+  previewOf,
+  propsOf,
+  textNode,
+  toolbarOf
+} from "./builder-ported-fixture.js";
 
 /*
  * What the inspector composes and writes for the standard components: ported from the retired
@@ -126,21 +136,35 @@ describe("the inspector composed from what each standard type declares", () => {
     again.checked = true;
     again.dispatchEvent(new Event("input", { bubbles: true }));
     save(element);
-    expect(element.builder!.controller.selectedNode()!.configuration).toMatchObject({ storage: "base64", accept: ".pdf, image/*", pdf: { attach: true } });
+    expect(element.builder!.controller.selectedNode()!.configuration).toMatchObject({
+      storage: "base64",
+      accept: ".pdf, image/*",
+      pdf: { attach: true }
+    });
     // The picker's hint follows the saved limit, normalized the way the check reads it.
-    await until(() => previewOf(element)!.querySelector('input[type="file"]')?.getAttribute("accept") === ".pdf,image/*");
+    await until(
+      () => previewOf(element)!.querySelector('input[type="file"]')?.getAttribute("accept") === ".pdf,image/*"
+    );
   });
 
   it("marks a fieldset's legend required or optional from its inspector, and clears the mark again", async () => {
     const element = await mountBuilder(
-      formOf([{ id: "newsletter", type: "fieldset", configuration: { label: "Newsletter" }, children: { content: [{ id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } }] } }])
+      formOf([
+        {
+          id: "newsletter",
+          type: "fieldset",
+          configuration: { label: "Newsletter" },
+          children: { content: [{ id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } }] }
+        }
+      ])
     );
     const legend = (): HTMLElement | null => previewOf(element)!.querySelector<HTMLElement>("#newsletter__group-label");
     const plain = legend()?.textContent;
     expect(plain).toBe("Newsletter");
 
     await selected(element, "newsletter");
-    const select = (): HTMLSelectElement | null => propsOf(element).querySelector<HTMLSelectElement>('select[data-prop="legendMark"]');
+    const select = (): HTMLSelectElement | null =>
+      propsOf(element).querySelector<HTMLSelectElement>('select[data-prop="legendMark"]');
     expect(select()).toBeTruthy();
     expect([...select()!.options].map((option) => option.value)).toEqual(["", "required", "optional"]);
 
@@ -162,14 +186,24 @@ describe("the inspector composed from what each standard type declares", () => {
     save(element);
     await until(() => legend()?.textContent === plain);
     // The mark is written as empty, not left as "required" or "optional".
-    expect([undefined, ""]).toContain((element.builder!.controller.selectedNode()!.configuration as { legendMark?: unknown }).legendMark);
+    expect([undefined, ""]).toContain(
+      (element.builder!.controller.selectedNode()!.configuration as { legendMark?: unknown }).legendMark
+    );
   });
 
   it("hides a fieldset's label from sight on request, keeping it as the group's accessible name", async () => {
     const element = await mountBuilder(
-      formOf([{ id: "newsletter", type: "fieldset", configuration: { label: "Newsletter" }, children: { content: [{ id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } }] } }])
+      formOf([
+        {
+          id: "newsletter",
+          type: "fieldset",
+          configuration: { label: "Newsletter" },
+          children: { content: [{ id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } }] }
+        }
+      ])
     );
-    const heading = (): HTMLElement | null => previewOf(element)!.querySelector<HTMLElement>("#newsletter__group-label");
+    const heading = (): HTMLElement | null =>
+      previewOf(element)!.querySelector<HTMLElement>("#newsletter__group-label");
     expect(heading()?.textContent).toBe("Newsletter");
     expect(heading()!.classList.contains("datum-form__visually-hidden")).toBe(false);
 
@@ -190,7 +224,8 @@ describe("the inspector composed from what each standard type declares", () => {
 describe("what a keystroke in the inspector does to the canvas", () => {
   it("keeps a value typed on the canvas across a property edit", async () => {
     const element = await mountBuilder(formOf([textNode("name", "Full name")]));
-    const control = (): HTMLInputElement => previewOf(element)!.querySelector<HTMLInputElement>('[data-component-id="name"] input')!;
+    const control = (): HTMLInputElement =>
+      previewOf(element)!.querySelector<HTMLInputElement>('[data-component-id="name"] input')!;
     keystroke(control(), "Ada Lovelace");
 
     // Retitling a field is the kind of edit that fires on every keystroke; rebuilding the preview
@@ -213,21 +248,34 @@ describe("what a keystroke in the inspector does to the canvas", () => {
 
     // The type's own default gives "Submit": not a generic placeholder the builder invents for a
     // type with no registered default. The canvas previews the real button the live form renders.
-    const control = previewOf(element)!.querySelector<HTMLElement>(`[data-component-id="${id}"] button, button[data-component-id="${id}"]`)!;
+    const control = previewOf(element)!.querySelector<HTMLElement>(
+      `[data-component-id="${id}"] button, button[data-component-id="${id}"]`
+    )!;
     expect(control.tagName).toBe("BUTTON");
     expect(control.textContent!.trim()).toBe("Submit");
     expect(previewOf(element)!.textContent).not.toContain("BUTTON field");
   });
 
   it("writes only the On paper key the author changes, and leaves the form's print block alone", async () => {
-    const element = await mountBuilder(formOf([textNode("name", "Name")], { print: { scale: 0.8, header: { end: "{{date}}" } } }));
+    const element = await mountBuilder(
+      formOf([textNode("name", "Name")], { print: { scale: 0.8, header: { end: "{{date}}" } } })
+    );
     await selected(element, "name");
     const section = propsOf(element).querySelector('[data-inspector-section="print"]')!;
     expect(section.querySelector("summary")?.textContent).toBe("On paper");
-    expect([...section.querySelectorAll("[data-prop]")].map((box) => box.getAttribute("data-prop"))).toEqual(["print.on", "print.breakBefore", "print.show", "print.note"]);
+    expect([...section.querySelectorAll("[data-prop]")].map((box) => box.getAttribute("data-prop"))).toEqual([
+      "print.on",
+      "print.breakBefore",
+      "print.show",
+      "print.note"
+    ]);
     // A field holds an answer: paper only is drawn, disabled.
     const shown = section.querySelector<HTMLSelectElement>('select[data-prop="print.on"]')!;
-    expect([...shown.options].map((option) => [option.value, option.disabled])).toEqual([["", false], ["screen", false], ["paper", true]]);
+    expect([...shown.options].map((option) => [option.value, option.disabled])).toEqual([
+      ["", false],
+      ["screen", false],
+      ["paper", true]
+    ]);
 
     const breakBefore = section.querySelector<HTMLInputElement>('input[data-prop="print.breakBefore"]')!;
     expect(breakBefore.type).toBe("checkbox");
@@ -235,10 +283,14 @@ describe("what a keystroke in the inspector does to the canvas", () => {
     breakBefore.dispatchEvent(new Event("input", { bubbles: true }));
     save(element);
 
-    const written = (element.builder!.controller.selectedNode()!.configuration as { print?: Record<string, unknown> }).print;
+    const written = (element.builder!.controller.selectedNode()!.configuration as { print?: Record<string, unknown> })
+      .print;
     // Only the edited key is written; everything untouched keeps relying on the reader's defaults.
     expect(written).toEqual({ breakBefore: true });
-    expect((element.builder!.controller.snapshot().configuration as { print?: unknown }).print).toEqual({ scale: 0.8, header: { end: "{{date}}" } });
+    expect((element.builder!.controller.snapshot().configuration as { print?: unknown }).print).toEqual({
+      scale: 0.8,
+      header: { end: "{{date}}" }
+    });
   });
 });
 
@@ -247,7 +299,10 @@ describe("an expression-typed property", () => {
     const withExpression = {
       type: "text",
       version: "1.0.0",
-      propertyEditor: { mode: "extend", fields: [{ id: "expression", type: "expression", propertyPath: "expression", label: "Expression" }] }
+      propertyEditor: {
+        mode: "extend",
+        fields: [{ id: "expression", type: "expression", propertyPath: "expression", label: "Expression" }]
+      }
     } as unknown as ComponentDefinition;
     const element = document.createElement("datum-form-builder");
     element.componentDefinitions = [withExpression];
@@ -257,7 +312,8 @@ describe("an expression-typed property", () => {
     const controller = element.builder!.controller;
     await selected(element, "calc");
 
-    const box = (): HTMLTextAreaElement => propsOf(element).querySelector<HTMLTextAreaElement>('textarea[data-prop="expression"]')!;
+    const box = (): HTMLTextAreaElement =>
+      propsOf(element).querySelector<HTMLTextAreaElement>('textarea[data-prop="expression"]')!;
     const type = (text: string): void => keystroke(box(), text);
     // An expression is an AST, so the control is a JSON box, never a plain text input.
     expect(box()).toBeTruthy();

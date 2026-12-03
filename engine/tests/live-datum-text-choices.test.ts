@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FormEventType } from "../form-engine/core/events/event-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { capabilityAnswers, fieldCapabilitiesOf, type LiveBinding, type NumberFieldState, type TextFieldState } from "../form-engine/render/live/contract.js";
+import {
+  capabilityAnswers,
+  fieldCapabilitiesOf,
+  type LiveBinding,
+  type NumberFieldState,
+  type TextFieldState
+} from "../form-engine/render/live/contract.js";
 import { createFieldsFeature } from "../form-engine/render/live/fields.js";
 import { datumChoiceComponents } from "../form-engine/render/live/datum/choice-fields.js";
 import type { DatumFieldOptionsInput } from "../form-engine/render/live/datum/field-scaffold.js";
@@ -26,7 +32,11 @@ afterEach(cleanUp);
 // ── Mounting ───────────────────────────────────────────────────────────────────────────────
 
 function datumBinding(options?: DatumFieldOptionsInput): LiveBinding {
-  return { id: "datum", label: "Datum", components: { ...datumTextComponents(options), ...datumChoiceComponents(options) } };
+  return {
+    id: "datum",
+    label: "Datum",
+    components: { ...datumTextComponents(options), ...datumChoiceComponents(options) }
+  };
 }
 
 interface Drawn extends Mounted {
@@ -34,7 +44,10 @@ interface Drawn extends Mounted {
   shell(id: string): HTMLElement;
 }
 
-async function draw(children: ComponentNode[], options: DatumFieldOptionsInput & { mode?: LiveMode; values?: Record<string, unknown>; features?: LiveFeature[] } = {}): Promise<Drawn> {
+async function draw(
+  children: ComponentNode[],
+  options: DatumFieldOptionsInput & { mode?: LiveMode; values?: Record<string, unknown>; features?: LiveFeature[] } = {}
+): Promise<Drawn> {
   quiet();
   const m = await mounted(definitionOf(children), {
     binding: datumBinding(options),
@@ -53,8 +66,16 @@ async function draw(children: ComponentNode[], options: DatumFieldOptionsInput &
   };
 }
 
-const text = (extra: Record<string, unknown> = {}, id = "name"): ComponentNode => ({ id, type: "text", configuration: { label: "Full name", ...extra } });
-const choices = (type: "radio" | "select" | "checkboxes", extra: Record<string, unknown> = {}, id = "pick"): ComponentNode => ({
+const text = (extra: Record<string, unknown> = {}, id = "name"): ComponentNode => ({
+  id,
+  type: "text",
+  configuration: { label: "Full name", ...extra }
+});
+const choices = (
+  type: "radio" | "select" | "checkboxes",
+  extra: Record<string, unknown> = {},
+  id = "pick"
+): ComponentNode => ({
   id,
   type,
   configuration: {
@@ -68,7 +89,8 @@ const choices = (type: "radio" | "select" | "checkboxes", extra: Record<string, 
   }
 });
 
-const inputOf = (drawn: Drawn, id: string): HTMLInputElement => drawn.shell(id).querySelector("input") as HTMLInputElement;
+const inputOf = (drawn: Drawn, id: string): HTMLInputElement =>
+  drawn.shell(id).querySelector("input") as HTMLInputElement;
 
 function type(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   element.value = value;
@@ -87,7 +109,16 @@ describe("datum text fields: the tree", () => {
 
   it("draws required, described, hinted, placeholder and pattern text boxes", async () => {
     const drawn = await draw([
-      text({ required: true, description: "As on your passport", placeholder: "Jane Doe", minLength: 2, pattern: "[A-Za-z ]+", autocomplete: "name", inputmode: "text", spellcheck: false })
+      text({
+        required: true,
+        description: "As on your passport",
+        placeholder: "Jane Doe",
+        minLength: 2,
+        pattern: "[A-Za-z ]+",
+        autocomplete: "name",
+        inputmode: "text",
+        spellcheck: false
+      })
     ]);
     const box = inputOf(drawn, "name");
     expect(box.getAttribute("aria-required")).toBe("true");
@@ -107,13 +138,19 @@ describe("datum text fields: the tree", () => {
   it("draws prefix and suffix as decorative affixes around the box", async () => {
     const drawn = await draw([text({ prefix: "$", suffix: "CAD" }, "price")]);
     const group = drawn.shell("price").querySelector(".datum-form__control-group");
-    expect(Array.from(group?.children ?? []).map((child) => child.className)).toEqual(["datum-form__affix datum-form__affix--prefix", "datum-form__control datum-form__control--text datum-form__control--box", "datum-form__affix datum-form__affix--suffix"]);
+    expect(Array.from(group?.children ?? []).map((child) => child.className)).toEqual([
+      "datum-form__affix datum-form__affix--prefix",
+      "datum-form__control datum-form__control--text datum-form__control--box",
+      "datum-form__affix datum-form__affix--suffix"
+    ]);
     expect(group?.querySelector(".datum-form__affix")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("draws a hidden label as visually hidden, still the control's name", async () => {
     const drawn = await draw([text({ hideLabel: true })]);
-    expect(drawn.shell("name").querySelector("#name__label")?.classList.contains("datum-form__visually-hidden")).toBe(true);
+    expect(drawn.shell("name").querySelector("#name__label")?.classList.contains("datum-form__visually-hidden")).toBe(
+      true
+    );
   });
 
   it("draws the help mark in the label and describes the control by its bubble", async () => {
@@ -174,7 +211,13 @@ describe("datum text fields: the tree", () => {
   });
 
   it("draws a textarea with its rows, count and a read-only copy at its line count", async () => {
-    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About you", rows: 6, maxLength: 200, characterCount: true, placeholder: "Tell us" } }]);
+    const drawn = await draw([
+      {
+        id: "about",
+        type: "textarea",
+        configuration: { label: "About you", rows: 6, maxLength: 200, characterCount: true, placeholder: "Tell us" }
+      }
+    ]);
     const area = drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement;
     expect(area.rows).toBe(6);
     expect(drawn.shell("about").querySelector(".datum-form__count-status")?.textContent).toBe("200 characters left");
@@ -182,7 +225,10 @@ describe("datum text fields: the tree", () => {
     const plain = await draw([{ id: "about", type: "textarea", configuration: { label: "About you" } }]);
     expect((plain.shell("about").querySelector("textarea") as HTMLTextAreaElement).rows).toBe(4);
     cleanUp();
-    const review = await draw([{ id: "about", type: "textarea", configuration: { label: "About you" } }], { mode: "readonly", values: { about: "one\ntwo\nthree" } });
+    const review = await draw([{ id: "about", type: "textarea", configuration: { label: "About you" } }], {
+      mode: "readonly",
+      values: { about: "one\ntwo\nthree" }
+    });
     const copy = review.shell("about").querySelector("textarea") as HTMLTextAreaElement;
     expect(copy.rows).toBe(3);
     // Read-only, not disabled.
@@ -191,7 +237,11 @@ describe("datum text fields: the tree", () => {
   });
 
   it("draws a number as the browser's number box, with bounds, and as a text box with a number keyboard", async () => {
-    const field: ComponentNode = { id: "age", type: "number", configuration: { label: "Age", min: 0, max: 120, step: 1, required: true, suffix: "years" } };
+    const field: ComponentNode = {
+      id: "age",
+      type: "number",
+      configuration: { label: "Age", min: 0, max: 120, step: 1, required: true, suffix: "years" }
+    };
     const box = await draw([field], { controls: { number: "number" } });
     const native = inputOf(box, "age");
     expect(native.type).toBe("number");
@@ -207,7 +257,9 @@ describe("datum text fields: the tree", () => {
   });
 
   it("draws a decimal keyboard for a number box drawn as text when the step is not whole", async () => {
-    const drawn = await draw([{ id: "rate", type: "number", configuration: { label: "Rate", step: 0.5 } }], { controls: { number: "text" } });
+    const drawn = await draw([{ id: "rate", type: "number", configuration: { label: "Rate", step: 0.5 } }], {
+      controls: { number: "text" }
+    });
     expect(inputOf(drawn, "rate").getAttribute("inputmode")).toBe("decimal");
   });
 });
@@ -218,7 +270,11 @@ describe("datum textarea: sizing a read-only copy", () => {
   it("sizes a read-only textarea to its content once it has a layout, remeasures on a width change, and stops on unmount", async () => {
     const observed: Array<{ disconnect: () => void; callback: () => void; target?: Element }> = [];
     class StubObserver {
-      entry = { disconnect: () => undefined, callback: () => undefined } as { disconnect: () => void; callback: () => void; target?: Element };
+      entry = { disconnect: () => undefined, callback: () => undefined } as {
+        disconnect: () => void;
+        callback: () => void;
+        target?: Element;
+      };
       constructor(callback: () => void) {
         this.entry.callback = callback;
         this.entry.disconnect = vi.fn();
@@ -238,7 +294,11 @@ describe("datum textarea: sizing a read-only copy", () => {
     vi.spyOn(HTMLTextAreaElement.prototype, "clientHeight", "get").mockReturnValue(120);
     let width = 300;
     vi.spyOn(HTMLTextAreaElement.prototype, "clientWidth", "get").mockImplementation(() => width);
-    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], { mode: "readonly", values: { about: "one\ntwo" }, features: [createReadonlySizingFeature()] });
+    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], {
+      mode: "readonly",
+      values: { about: "one\ntwo" },
+      features: [createReadonlySizingFeature()]
+    });
     const area = drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement;
     expect(area.style.height).toBe("124px");
     expect(observed).toHaveLength(1);
@@ -256,20 +316,27 @@ describe("datum textarea: sizing a read-only copy", () => {
 
   it("leaves an editable textarea at its rows", async () => {
     vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(300);
-    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], { features: [createReadonlySizingFeature()] });
+    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], {
+      features: [createReadonlySizingFeature()]
+    });
     expect((drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement).style.height).toBe("");
   });
 
   it("leaves the height to the module: the adapter alone sizes nothing", async () => {
     vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(120);
-    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], { mode: "readonly", values: { about: "one\ntwo" } });
+    const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], {
+      mode: "readonly",
+      values: { about: "one\ntwo" }
+    });
     expect((drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement).style.height).toBe("");
   });
 });
 
 describe("datum choice fields: the tree", () => {
   it("draws radios in a named group, each option labelled, with a hint described by its own id", async () => {
-    const drawn = await draw([choices("radio", { required: true, description: "How we reach you" })], { values: { pick: "email" } });
+    const drawn = await draw([choices("radio", { required: true, description: "How we reach you" })], {
+      values: { pick: "email" }
+    });
     const group = drawn.shell("pick");
     expect(group.localName).toBe("fieldset");
     expect(group.getAttribute("role")).toBe("radiogroup");
@@ -293,7 +360,9 @@ describe("datum choice fields: the tree", () => {
   });
 
   it("draws a group of checkboxes with the chosen ones checked", async () => {
-    const drawn = await draw([choices("checkboxes", { description: "Pick any" })], { values: { pick: { email: true, post: true } } });
+    const drawn = await draw([choices("checkboxes", { description: "Pick any" })], {
+      values: { pick: { email: true, post: true } }
+    });
     const boxes = Array.from(drawn.shell("pick").querySelectorAll<HTMLInputElement>("input[type=checkbox]"));
     expect(boxes.map((box) => box.checked)).toEqual([true, false, true]);
     expect(drawn.shell("pick").hasAttribute("role")).toBe(false);
@@ -301,7 +370,16 @@ describe("datum choice fields: the tree", () => {
   });
 
   it("draws a lone checkbox with its label after the control's name", async () => {
-    const drawn = await draw([{ id: "agree", type: "checkbox", configuration: { label: "I agree", required: true, description: "Terms apply" } }], { values: { agree: true } });
+    const drawn = await draw(
+      [
+        {
+          id: "agree",
+          type: "checkbox",
+          configuration: { label: "I agree", required: true, description: "Terms apply" }
+        }
+      ],
+      { values: { agree: true } }
+    );
     const box = inputOf(drawn, "agree");
     expect(box.type).toBe("checkbox");
     expect(box.checked).toBe(true);
@@ -310,7 +388,9 @@ describe("datum choice fields: the tree", () => {
   });
 
   it("draws a select with its empty caption, the picked option, and a placeholder as the caption", async () => {
-    const drawn = await draw([choices("select", { required: true, placeholder: "Choose one" })], { values: { pick: "phone" } });
+    const drawn = await draw([choices("select", { required: true, placeholder: "Choose one" })], {
+      values: { pick: "phone" }
+    });
     const select = drawn.shell("pick").querySelector("select") as HTMLSelectElement;
     expect(select.value).toBe("phone");
     const first = select.options[0];
@@ -344,7 +424,9 @@ describe("datum field options: controls and field order change the drawn tree", 
 
   it("falls back to the engine's order for an order that does not name every part", async () => {
     const drawn = await draw([text({ description: "Hint" })], { fieldOrder: ["control", "label"] });
-    expect(Array.from(drawn.shell("name").children).map((child) => child.id || child.querySelector("input")?.id)).toEqual(["name__label", "name__description", "name"]);
+    expect(
+      Array.from(drawn.shell("name").children).map((child) => child.id || child.querySelector("input")?.id)
+    ).toEqual(["name__label", "name__description", "name"]);
   });
 
   it("leaves out the ARIA states a design system's markup leaves out", async () => {
@@ -352,7 +434,9 @@ describe("datum field options: controls and field order change the drawn tree", 
     expect(inputOf(required, "name").hasAttribute("aria-invalid")).toBe(false);
     expect(inputOf(required, "name").getAttribute("aria-required")).toBe("true");
     cleanUp();
-    const none = await draw([text({ required: true }), choices("radio", { required: true })], { controls: { ariaStates: "none" } });
+    const none = await draw([text({ required: true }), choices("radio", { required: true })], {
+      controls: { ariaStates: "none" }
+    });
     expect(inputOf(none, "name").hasAttribute("aria-required")).toBe(false);
     expect(none.shell("pick").hasAttribute("role")).toBe(false);
     // Without the state, the label's marker is what announces it.
@@ -367,30 +451,46 @@ describe("datum field options: controls and field order change the drawn tree", 
   });
 
   it("puts a choice group's state on each option, and the hint in the name, as the design systems do", async () => {
-    const options: DatumFieldOptionsInput = { controls: { choiceState: "each", optionHint: "named", groupDescription: "none", groupError: "afterLegend" } };
+    const options: DatumFieldOptionsInput = {
+      controls: { choiceState: "each", optionHint: "named", groupDescription: "none", groupError: "afterLegend" }
+    };
     const drawn = await draw([choices("radio", { required: true, tooltip: "Help text" })], options);
     await drawn.runtime.validate();
     await settled(drawn.form);
     const radios = Array.from(drawn.shell("pick").querySelectorAll<HTMLInputElement>("input"));
-    expect(radios.every((radio) => radio.getAttribute("aria-invalid") === "true" && radio.getAttribute("aria-required") === "true")).toBe(true);
+    expect(
+      radios.every(
+        (radio) => radio.getAttribute("aria-invalid") === "true" && radio.getAttribute("aria-required") === "true"
+      )
+    ).toBe(true);
     expect(radios[1]?.getAttribute("aria-labelledby")).toBe("pick__1__label pick__1__hint");
     expect(radios[0]?.getAttribute("aria-describedby")).toBe("pick__error");
     // The group is described by nothing; the help falls back to a title.
     expect(drawn.shell("pick").hasAttribute("aria-describedby")).toBe(false);
     expect(drawn.shell("pick").getAttribute("title")).toBe("Help text");
     // The error stands between the legend and the options.
-    expect(Array.from(drawn.shell("pick").children).slice(0, 2).map((child) => child.localName + (child.id ? `#${child.id}` : ""))).toEqual(["legend", "span#pick__error"]);
+    expect(
+      Array.from(drawn.shell("pick").children)
+        .slice(0, 2)
+        .map((child) => child.localName + (child.id ? `#${child.id}` : ""))
+    ).toEqual(["legend", "span#pick__error"]);
   });
 
   it("draws a listed select placeholder, a drawn chevron face and the form's textarea rows", async () => {
-    const drawn = await draw([choices("select"), { id: "about", type: "textarea", configuration: { label: "About" } }], { controls: { selectPlaceholder: "listed", selectChevron: "drawn", textareaRows: 7 } });
+    const drawn = await draw(
+      [choices("select"), { id: "about", type: "textarea", configuration: { label: "About" } }],
+      { controls: { selectPlaceholder: "listed", selectChevron: "drawn", textareaRows: 7 } }
+    );
     expect(drawn.shell("pick").querySelector(".datum-form__select-face select")).not.toBeNull();
     expect((drawn.shell("pick").querySelector("select") as HTMLSelectElement).options[0]?.hidden).toBe(false);
     expect((drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement).rows).toBe(7);
   });
 
   it("describes a lone checkbox's description as part of its name under optionHint named", async () => {
-    const drawn = await draw([{ id: "agree", type: "checkbox", configuration: { label: "I agree", description: "Terms apply" } }], { controls: { optionHint: "named" } });
+    const drawn = await draw(
+      [{ id: "agree", type: "checkbox", configuration: { label: "I agree", description: "Terms apply" } }],
+      { controls: { optionHint: "named" } }
+    );
     expect(inputOf(drawn, "agree").getAttribute("aria-labelledby")).toBe("agree__label agree__description");
     expect(inputOf(drawn, "agree").hasAttribute("aria-describedby")).toBe(false);
   });
@@ -482,7 +582,9 @@ describe("datum text fields: what is written", () => {
   });
 
   it("writes a number box's value as a number, an emptied box as empty, and unreadable text as a bad input", async () => {
-    const drawn = await draw([{ id: "age", type: "number", configuration: { label: "Age" } }], { controls: { number: "number" } });
+    const drawn = await draw([{ id: "age", type: "number", configuration: { label: "Age" } }], {
+      controls: { number: "number" }
+    });
     const box = inputOf(drawn, "age");
     type(box, "42");
     expect(drawn.runtime.state().values.age).toBe(42);
@@ -492,11 +594,15 @@ describe("datum text fields: what is written", () => {
     Object.defineProperty(box, "validity", { configurable: true, value: { badInput: true } });
     type(box, "");
     expect(drawn.runtime.state().values.age).toBe("");
-    expect((drawn.runtime as unknown as { inputState(path: string): { badInput?: boolean } | undefined }).inputState("age")).toEqual({ badInput: true });
+    expect(
+      (drawn.runtime as unknown as { inputState(path: string): { badInput?: boolean } | undefined }).inputState("age")
+    ).toEqual({ badInput: true });
   });
 
   it("reads a number typed into a text box with grouped digits or the locale's decimal mark", async () => {
-    const drawn = await draw([{ id: "total", type: "number", configuration: { label: "Total" } }], { controls: { number: "text" } });
+    const drawn = await draw([{ id: "total", type: "number", configuration: { label: "Total" } }], {
+      controls: { number: "text" }
+    });
     const box = inputOf(drawn, "total");
     type(box, "1,000.5");
     expect(drawn.runtime.state().values.total).toBe(1000.5);
@@ -535,7 +641,9 @@ describe("datum choice fields: what is written", () => {
     expect(drawn.runtime.state().values.pick).toBe("post");
     expect(checks).toBe(1);
     await settled(drawn.form);
-    expect(Array.from(drawn.shell("pick").querySelectorAll<HTMLInputElement>("input")).map((radio) => radio.checked)).toEqual([false, false, true]);
+    expect(
+      Array.from(drawn.shell("pick").querySelectorAll<HTMLInputElement>("input")).map((radio) => radio.checked)
+    ).toEqual([false, false, true]);
   });
 
   it("stores a group of checkboxes as one boolean per option", async () => {
@@ -591,7 +699,10 @@ describe("datum choice fields: what is written", () => {
   });
 
   it("keeps a read-only radio group and select focusable, refuses the pick and the keys that change them, and lets Tab through", async () => {
-    const drawn = await draw([choices("radio", { readOnly: true }, "radio"), choices("select", { readOnly: true }, "select")], { values: { radio: "phone", select: "phone" } });
+    const drawn = await draw(
+      [choices("radio", { readOnly: true }, "radio"), choices("select", { readOnly: true }, "select")],
+      { values: { radio: "phone", select: "phone" } }
+    );
     const radios = Array.from(drawn.shell("radio").querySelectorAll<HTMLInputElement>("input[type=radio]"));
     expect(radios.every((radio) => !radio.disabled)).toBe(true);
     // A radio carries no read-only state of its own: the group does.
@@ -686,8 +797,18 @@ describe("datum text and choice adapters through mount", () => {
 
   it("answers the drawing capabilities as data: prefix, suffix and count only where a box can carry them", () => {
     const binding = datumBinding();
-    const answers = (type: string, kind: Parameters<typeof capabilityAnswers>[1]) => fieldCapabilitiesOf(binding, undefined, type)?.answers ?? capabilityAnswers(undefined, kind);
-    expect(answers("text", "text")).toMatchObject({ notice: "drawn", pending: "degraded", tooltip: "drawn", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" });
+    const answers = (type: string, kind: Parameters<typeof capabilityAnswers>[1]) =>
+      fieldCapabilitiesOf(binding, undefined, type)?.answers ?? capabilityAnswers(undefined, kind);
+    expect(answers("text", "text")).toMatchObject({
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    });
     expect(answers("textarea", "text")).toMatchObject({ prefix: "none", suffix: "none", characterCount: "drawn" });
     expect(answers("number", "number")).toMatchObject({ prefix: "drawn", suffix: "drawn", placeholder: "drawn" });
     expect(answers("select", "choice")).toMatchObject({ placeholder: "drawn", tooltip: "drawn" });
@@ -726,7 +847,19 @@ describe("the per-kind field state", () => {
     quiet();
     const m = await mounted(
       definitionOf([
-        text({ maxLength: 5, characterCount: true, placeholder: "Jane", prefix: "@", suffix: "!", tooltip: "Help", autocomplete: "name", inputmode: "email", spellcheck: true, minLength: 1, pattern: "[a-z]+" }),
+        text({
+          maxLength: 5,
+          characterCount: true,
+          placeholder: "Jane",
+          prefix: "@",
+          suffix: "!",
+          tooltip: "Help",
+          autocomplete: "name",
+          inputmode: "email",
+          spellcheck: true,
+          minLength: 1,
+          pattern: "[a-z]+"
+        }),
         { id: "age", type: "number", configuration: { label: "Age", min: 1, max: 9, step: 2 } },
         choices("checkboxes"),
         choices("select", { placeholder: "Pick" }, "sel")
@@ -747,14 +880,40 @@ describe("the per-kind field state", () => {
     m.runtime.setValue("pick", { phone: true });
     await settled(m.form);
     const name = states.name as TextFieldState;
-    expect(name).toMatchObject({ placeholder: "Jane", prefix: "@", suffix: "!", tooltip: "Help", autocomplete: "name", inputMode: "email", spellcheck: true, minLength: 1, maxLength: 5, pattern: "[a-z]+" });
-    expect(name.characterCount).toEqual({ max: 5, count: 0, left: 5, over: false, limit: "You can enter up to 5 characters", limitId: "name__count", status: "5 characters left" });
+    expect(name).toMatchObject({
+      placeholder: "Jane",
+      prefix: "@",
+      suffix: "!",
+      tooltip: "Help",
+      autocomplete: "name",
+      inputMode: "email",
+      spellcheck: true,
+      minLength: 1,
+      maxLength: 5,
+      pattern: "[a-z]+"
+    });
+    expect(name.characterCount).toEqual({
+      max: 5,
+      count: 0,
+      left: 5,
+      over: false,
+      limit: "You can enter up to 5 characters",
+      limitId: "name__count",
+      status: "5 characters left"
+    });
     expect(states.age).toMatchObject({ min: 1, max: 9, step: 2 });
     expect(states.pick).toMatchObject({
       selected: ["phone"],
       options: [
         { id: "pick__0", value: "email", label: "Email", checked: false },
-        { id: "pick__1", value: "phone", label: "Phone", hint: "Weekdays only", hintId: "pick__1__hint", checked: true },
+        {
+          id: "pick__1",
+          value: "phone",
+          label: "Phone",
+          hint: "Weekdays only",
+          hintId: "pick__1__hint",
+          checked: true
+        },
         { id: "pick__2", value: "post", label: "Post", checked: false }
       ]
     });
@@ -782,6 +941,11 @@ describe("the per-kind field state", () => {
     expect(states.name?.characterCount).toMatchObject({ count: 3, left: 0, over: false, status: "0 characters left" });
     m.runtime.setValue("name", "a😀bc");
     await settled(m.form);
-    expect(states.name?.characterCount).toMatchObject({ count: 4, left: -1, over: true, status: "1 character over limit" });
+    expect(states.name?.characterCount).toMatchObject({
+      count: 4,
+      left: -1,
+      over: true,
+      status: "1 character over limit"
+    });
   });
 });

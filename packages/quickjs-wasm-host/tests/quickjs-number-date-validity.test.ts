@@ -77,23 +77,39 @@ describe("QuickJS: number and date answers", () => {
     const stage = createFieldConstraintsStage(root);
     try {
       for (const values of ANSWERS) {
-        const payload = abi.serializeContext({ formId: "f", values, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          { formId: "f", values, locale: "en", form: root },
+          WasmValidationHost.STRICT_POLICY
+        );
         const sandboxed = await quickJs.run(payload);
         expect(sandboxed, JSON.stringify(values)).toBe(inProcess.run(payload));
         const outcome = abi.deserializeOutcome(sandboxed);
-        const client = (await stage.validate({ formId: "f", values, locale: "en" })) as { errors: Array<{ componentId?: string; code: string }> };
-        expect(outcome.errors.map((error) => `${error.componentId}:${error.code}`), JSON.stringify(values)).toEqual(
-          client.errors.map((error) => `${error.componentId}:${error.code}`)
-        );
+        const client = (await stage.validate({ formId: "f", values, locale: "en" })) as {
+          errors: Array<{ componentId?: string; code: string }>;
+        };
+        expect(
+          outcome.errors.map((error) => `${error.componentId}:${error.code}`),
+          JSON.stringify(values)
+        ).toEqual(client.errors.map((error) => `${error.componentId}:${error.code}`));
       }
       // Two cases the host must match: refused with the same codes; numeric strings accepted as sent.
       const refused = abi.deserializeOutcome(
-        await quickJs.run(abi.serializeContext({ formId: "f", values: { age: "abc", born: "2026-02-31" }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY))
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values: { age: "abc", born: "2026-02-31" }, locale: "en", form: root },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
       expect(refused.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["age:number", "born:date"]);
       expect(refused.values).toBeUndefined();
       const accepted = abi.deserializeOutcome(
-        await quickJs.run(abi.serializeContext({ formId: "f", values: { age: "12", born: "2024-02-29" }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY))
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values: { age: "12", born: "2024-02-29" }, locale: "en", form: root },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
       expect(accepted).toEqual({
         errors: [],
@@ -105,10 +121,17 @@ describe("QuickJS: number and date answers", () => {
       });
       // The midpoint numeral: V8 and QuickJS parse it apart, but both accept it, byte for byte.
       expect(Number.isFinite(Number(MIDPOINT))).toBe(false);
-      const midpointPayload = abi.serializeContext({ formId: "f", values: { age: MIDPOINT }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
+      const midpointPayload = abi.serializeContext(
+        { formId: "f", values: { age: MIDPOINT }, locale: "en", form: root },
+        WasmValidationHost.STRICT_POLICY
+      );
       const midpoint = await quickJs.run(midpointPayload);
       expect(midpoint).toBe(inProcess.run(midpointPayload));
-      expect(abi.deserializeOutcome(midpoint)).toEqual({ errors: [], values: { age: MIDPOINT }, index: [{ path: "age", delta: "", value: MIDPOINT }] });
+      expect(abi.deserializeOutcome(midpoint)).toEqual({
+        errors: [],
+        values: { age: MIDPOINT },
+        index: [{ path: "age", delta: "", value: MIDPOINT }]
+      });
     } finally {
       quickJs.dispose?.();
     }
@@ -118,14 +141,30 @@ describe("QuickJS: number and date answers", () => {
     const abi = new JsonWasmAbi();
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
     try {
-      const context = { formId: "presentation", values: { ...APPLY_BELOW, annual_income: "lots" }, locale: "en", form: presentationRoot(), journey: applyJourney() };
+      const context = {
+        formId: "presentation",
+        values: { ...APPLY_BELOW, annual_income: "lots" },
+        locale: "en",
+        form: presentationRoot(),
+        journey: applyJourney()
+      };
       const payload = abi.serializeContext(context, WasmValidationHost.STRICT_POLICY);
       const sandboxed = await quickJs.run(payload);
       expect(sandboxed).toBe(new InProcessWasmHostAdapter().instantiate([], abi).run(payload));
       const outcome = abi.deserializeOutcome(sandboxed);
-      expect(outcome.errors).toEqual([{ code: "number", componentId: "annual_income", path: "annual_income", stage: "field-constraints", source: "wasm" }]);
+      expect(outcome.errors).toEqual([
+        {
+          code: "number",
+          componentId: "annual_income",
+          path: "annual_income",
+          stage: "field-constraints",
+          source: "wasm"
+        }
+      ]);
       // The kernel as a host runs it: with the function table's signatures, which a tree's calls are checked against.
-      expect(outcome).toEqual(JSON.parse(JSON.stringify(runKernel(context, [], undefined, formulaFunctionSignatures()))));
+      expect(outcome).toEqual(
+        JSON.parse(JSON.stringify(runKernel(context, [], undefined, formulaFunctionSignatures())))
+      );
     } finally {
       quickJs.dispose?.();
     }

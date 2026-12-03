@@ -156,7 +156,9 @@ describe("<datum-form> datum-change timing", () => {
     });
     const form = await paintedForm(element);
     const order: string[] = [];
-    element.addEventListener("datum-change", (event) => order.push(`change:${(event as CustomEvent<DatumFormChangeDetail>).detail.value}`));
+    element.addEventListener("datum-change", (event) =>
+      order.push(`change:${(event as CustomEvent<DatumFormChangeDetail>).detail.value}`)
+    );
     element.addEventListener("datum-submit", () => order.push("submit"));
 
     type(nameInput(form), "Ada Lovelace");
@@ -207,7 +209,12 @@ describe("<datum-form> datum-change timing", () => {
 describe("<datum-form> character count", () => {
   it("redraws the visible count on each keystroke and reads it out once, a second after the last", async () => {
     const definition = sampleDefinition();
-    definition.root.children!.content![0]!.configuration = { label: "Full name", required: true, maxLength: 6, characterCount: true };
+    definition.root.children!.content![0]!.configuration = {
+      label: "Full name",
+      required: true,
+      maxLength: 6,
+      characterCount: true
+    };
     const element = mount((el) => {
       el.definition = definition;
     });

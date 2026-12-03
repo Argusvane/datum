@@ -10,7 +10,13 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  */
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  }
 ];
 const root = (): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content: [] } });
 const LONG_ID = "y".repeat(200);

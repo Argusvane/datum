@@ -18,21 +18,45 @@ const leaf = (type: string): ComponentDefinition => ({
 });
 
 const definitions: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "section", version: "1.0.0", createDefault: () => ({ id: "section", type: "section", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "section",
+    version: "1.0.0",
+    createDefault: () => ({ id: "section", type: "section", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
   leaf("text")
 ];
 
 function controller(content: ComponentNode[]): BuilderController {
-  return new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content } }, componentDefinitions: definitions });
+  return new BuilderController({
+    initialRoot: { id: "root", type: "form", configuration: {}, children: { content } },
+    componentDefinitions: definitions
+  });
 }
 
-const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration });
+const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
+  id,
+  type: "text",
+  configuration
+});
 
 describe("twin component ids on load", () => {
   it("loads the form and lists the twins under the id box", () => {
-    const ctrl = controller([text("city"), { id: "box", type: "section", configuration: {}, children: { content: [text("city"), text("zip")] } }]);
-    expect(ctrl.problemsOf("city")).toEqual([{ target: "id", message: expect.stringContaining('2 components have the id "city"') }]);
+    const ctrl = controller([
+      text("city"),
+      { id: "box", type: "section", configuration: {}, children: { content: [text("city"), text("zip")] } }
+    ]);
+    expect(ctrl.problemsOf("city")).toEqual([
+      { target: "id", message: expect.stringContaining('2 components have the id "city"') }
+    ]);
     expect(ctrl.problemsOf("zip")).toEqual([]);
     expect(ctrl.problemsOf("root")).toEqual([]);
   });

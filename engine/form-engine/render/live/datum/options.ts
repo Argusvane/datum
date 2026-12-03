@@ -38,7 +38,16 @@ import { createAnnouncerFeature } from "../announcer.js";
 import { assetsFeature } from "../assets-feature.js";
 import { createButtonsFeature } from "../buttons.js";
 import { chromeFeature, type ChromeFeatureOptions } from "../chrome.js";
-import type { Adapter, AdapterEntry, ChromeAdapter, CssClassEntry, FieldAdapter, LanguageSwitcherState, LiveBinding, ReviewState } from "../contract.js";
+import type {
+  Adapter,
+  AdapterEntry,
+  ChromeAdapter,
+  CssClassEntry,
+  FieldAdapter,
+  LanguageSwitcherState,
+  LiveBinding,
+  ReviewState
+} from "../contract.js";
 import { mergeCssClasses, PANEL_LOOK_CLASSES } from "../look-classes.js";
 import { createDataGridFeature } from "../data-grid.js";
 import { createFieldsFeature, type FieldStateBuilder } from "../fields.js";
@@ -60,7 +69,12 @@ import { createDatumChromeFiles } from "./chrome-files.js";
 import type { DatumContainerControls } from "./container-kit.js";
 import { DATUM_CONTAINER_CSS, datumContainerComponents } from "./containers.js";
 import type { DatumCssOptions } from "./css.js";
-import { createDatumDateAdapter, createDatumDateStateBuilder, normalizeDatePartOrder, type DatumDateOptions } from "./date.js";
+import {
+  createDatumDateAdapter,
+  createDatumDateStateBuilder,
+  normalizeDatePartOrder,
+  type DatumDateOptions
+} from "./date.js";
 import { resolveFieldOptions, type DatumFieldControls, type DatumFieldOptionsInput } from "./field-scaffold.js";
 import { frameClassName, frameOptions, type FormFrameDefinition, type FrameOption } from "./frames.js";
 import { datumPage } from "./page.js";
@@ -218,7 +232,9 @@ function withFieldShell(adapter: FieldAdapter, parts: Readonly<DatumParts>): Fie
     ...adapter,
     template: (state, on) => {
       const drawn = adapter.template(state, on);
-      return state.kind === undefined ? drawn : html`${drawPart(parts, "fieldShell", { state, kind: state.base, default: drawn })}`;
+      return state.kind === undefined
+        ? drawn
+        : html`${drawPart(parts, "fieldShell", { state, kind: state.base, default: drawn })}`;
     }
   };
 }
@@ -260,7 +276,10 @@ export function createDatumBinding(options: DatumBindingOptions = {}): DatumBind
     ...(parts ? { parts } : {})
   };
   const field = resolveFieldOptions(fieldInput);
-  const date: DatumDateOptions = { ...(controls.date ?? {}), ...(order.date !== undefined ? { order: order.date } : {}) };
+  const date: DatumDateOptions = {
+    ...(controls.date ?? {}),
+    ...(order.date !== undefined ? { order: order.date } : {})
+  };
   const errorIcon = controls.errorIcon === "none" ? "native" : controls.errorIcon;
 
   const slice = createDatumChromeFiles({
@@ -291,7 +310,12 @@ export function createDatumBinding(options: DatumBindingOptions = {}): DatumBind
   };
 
   if (parts?.fieldShell) {
-    components = Object.fromEntries(Object.entries(components).map(([type, entry]) => [type, mapFieldAdapters(entry, (adapter) => withFieldShell(adapter, parts))]));
+    components = Object.fromEntries(
+      Object.entries(components).map(([type, entry]) => [
+        type,
+        mapFieldAdapters(entry, (adapter) => withFieldShell(adapter, parts))
+      ])
+    );
   }
   if (parts?.button && components.button !== undefined) {
     components.button = mapFieldAdapters(components.button, (adapter) => withButtonPart(adapter, parts));
@@ -306,7 +330,8 @@ export function createDatumBinding(options: DatumBindingOptions = {}): DatumBind
   }
   const switcher = options.languageSwitcher;
   const datumSwitcher = slice.languageSwitcher;
-  const languageSwitcher: LanguageSwitcherHook = switcher === undefined ? datumSwitcher : (state) => switcher(state, datumSwitcher);
+  const languageSwitcher: LanguageSwitcherHook =
+    switcher === undefined ? datumSwitcher : (state) => switcher(state, datumSwitcher);
 
   const summary = slice.summary;
   const notice = slice.notice;
@@ -321,23 +346,32 @@ export function createDatumBinding(options: DatumBindingOptions = {}): DatumBind
     label: options.label ?? "Datum",
     components,
     css: slice.css,
-    formClass: (context) => slice.formClass(darkAllowed ? context : { ...context, colorScheme: "light" }) + (extraClass?.trim() ? ` ${extraClass.trim()}` : ""),
+    formClass: (context) =>
+      slice.formClass(darkAllowed ? context : { ...context, colorScheme: "light" }) +
+      (extraClass?.trim() ? ` ${extraClass.trim()}` : ""),
     chrome,
     languageSwitcher,
-    summary: parts?.summary ? (entries, state) => html`${drawPart(parts, "summary", { state, entries, default: summary(entries, state) })}` : summary,
+    summary: parts?.summary
+      ? (entries, state) => html`${drawPart(parts, "summary", { state, entries, default: summary(entries, state) })}`
+      : summary,
     notice: parts?.notice ? (state) => html`${drawPart(parts, "notice", { state, default: notice(state) })}` : notice,
     status: parts?.status ? (state) => html`${drawPart(parts, "status", { state, default: status(state) })}` : status,
-    requiredNote: parts?.requiredNote ? (state) => html`${drawPart(parts, "requiredNote", { state, default: requiredNote(state) })}` : requiredNote,
+    requiredNote: parts?.requiredNote
+      ? (state) => html`${drawPart(parts, "requiredNote", { state, default: requiredNote(state) })}`
+      : requiredNote,
     ...(parts?.journeyHeading || parts?.journeyActions
       ? {
           page: {
-            heading: (state) => html`${drawPart(parts, "journeyHeading", { state, default: datumPage.heading(state) })}`,
+            heading: (state) =>
+              html`${drawPart(parts, "journeyHeading", { state, default: datumPage.heading(state) })}`,
             actions: (state) => html`${drawPart(parts, "journeyActions", { state, default: datumPage.actions(state) })}`
           }
         }
       : {}),
     // A Check answers list's drawing is Datum's own in the journeys chunk (`state.content`): the part wraps it.
-    ...(parts?.journeyReview ? { review: (state: ReviewState) => html`${drawPart(parts, "journeyReview", { state, default: state.content })}` } : {}),
+    ...(parts?.journeyReview
+      ? { review: (state: ReviewState) => html`${drawPart(parts, "journeyReview", { state, default: state.content })}` }
+      : {}),
     // The order its date draws the parts in, which the date's state follows (`missingParts`).
     dateOrder: (locale) => normalizeDatePartOrder(typeof date.order === "function" ? date.order(locale) : date.order),
     ...(controls.errorFocus !== undefined ? { errorFocus: controls.errorFocus } : {}),
@@ -368,7 +402,10 @@ function composeChromeOverride(first: ChromeOverride | undefined, then: ChromeOv
   return (base) => then(applyChrome(base, first));
 }
 
-function mergePacks(first: LanguagePackTable | undefined, then: LanguagePackTable | undefined): LanguagePackTable | undefined {
+function mergePacks(
+  first: LanguagePackTable | undefined,
+  then: LanguagePackTable | undefined
+): LanguagePackTable | undefined {
   if (!first || !then) {
     return then ?? first;
   }
@@ -385,56 +422,86 @@ function mergePacks(first: LanguagePackTable | undefined, then: LanguagePackTabl
  * name, a component or chrome override that is a function wrapping what the earlier sets
  * resolve to, field orders replaced, language packs merged per locale, author classes joined.
  */
-export function composeDatumOptions(base: DatumBindingOptions, ...more: readonly DatumBindingOptions[]): DatumBindingOptions {
-  return more.reduce<DatumBindingOptions>((acc, next) => {
-    const out: DatumBindingOptions = { ...acc };
-    const set = <K extends keyof DatumBindingOptions>(key: K, value: DatumBindingOptions[K] | undefined): void => {
-      if (value !== undefined) {
-        out[key] = value;
-      } else {
-        delete out[key];
+export function composeDatumOptions(
+  base: DatumBindingOptions,
+  ...more: readonly DatumBindingOptions[]
+): DatumBindingOptions {
+  return more.reduce<DatumBindingOptions>(
+    (acc, next) => {
+      const out: DatumBindingOptions = { ...acc };
+      const set = <K extends keyof DatumBindingOptions>(key: K, value: DatumBindingOptions[K] | undefined): void => {
+        if (value !== undefined) {
+          out[key] = value;
+        } else {
+          delete out[key];
+        }
+      };
+      set("id", next.id ?? acc.id);
+      set("label", next.label ?? acc.label);
+      set("tokens", acc.tokens || next.tokens ? { ...acc.tokens, ...next.tokens } : undefined);
+      set("dark", next.dark === false ? false : next.dark ? { ...(acc.dark || {}), ...next.dark } : acc.dark);
+      set(
+        "responsiveTokens",
+        acc.responsiveTokens || next.responsiveTokens
+          ? [...(acc.responsiveTokens ?? []), ...(next.responsiveTokens ?? [])]
+          : undefined
+      );
+      set(
+        "css",
+        acc.css !== undefined || next.css !== undefined ? [...cssListOf(acc.css), ...cssListOf(next.css)] : undefined
+      );
+      set("frame", acc.frame || next.frame ? { ...acc.frame, ...next.frame } : undefined);
+      set("parts", acc.parts || next.parts ? { ...acc.parts, ...next.parts } : undefined);
+      if (acc.renderers || next.renderers) {
+        const renderers: Record<string, AdapterOverride> = { ...acc.renderers };
+        for (const [type, override] of Object.entries(next.renderers ?? {})) {
+          renderers[type] = composeAdapterOverride(renderers[type], override);
+        }
+        out.renderers = renderers;
       }
-    };
-    set("id", next.id ?? acc.id);
-    set("label", next.label ?? acc.label);
-    set("tokens", acc.tokens || next.tokens ? { ...acc.tokens, ...next.tokens } : undefined);
-    set("dark", next.dark === false ? false : next.dark ? { ...(acc.dark || {}), ...next.dark } : acc.dark);
-    set("responsiveTokens", acc.responsiveTokens || next.responsiveTokens ? [...(acc.responsiveTokens ?? []), ...(next.responsiveTokens ?? [])] : undefined);
-    set("css", acc.css !== undefined || next.css !== undefined ? [...cssListOf(acc.css), ...cssListOf(next.css)] : undefined);
-    set("frame", acc.frame || next.frame ? { ...acc.frame, ...next.frame } : undefined);
-    set("parts", acc.parts || next.parts ? { ...acc.parts, ...next.parts } : undefined);
-    if (acc.renderers || next.renderers) {
-      const renderers: Record<string, AdapterOverride> = { ...acc.renderers };
-      for (const [type, override] of Object.entries(next.renderers ?? {})) {
-        renderers[type] = composeAdapterOverride(renderers[type], override);
+      if (acc.chrome || next.chrome) {
+        const chrome: Record<string, ChromeOverride> = { ...acc.chrome };
+        for (const [part, override] of Object.entries(next.chrome ?? {})) {
+          chrome[part] = composeChromeOverride(chrome[part], override);
+        }
+        out.chrome = chrome;
       }
-      out.renderers = renderers;
-    }
-    if (acc.chrome || next.chrome) {
-      const chrome: Record<string, ChromeOverride> = { ...acc.chrome };
-      for (const [part, override] of Object.entries(next.chrome ?? {})) {
-        chrome[part] = composeChromeOverride(chrome[part], override);
-      }
-      out.chrome = chrome;
-    }
-    set("languageSwitcher", next.languageSwitcher ?? acc.languageSwitcher);
-    set(
-      "controls",
-      acc.controls || next.controls
-        ? {
-            ...acc.controls,
-            ...next.controls,
-            ...(acc.controls?.date || next.controls?.date ? { date: { ...acc.controls?.date, ...next.controls?.date } } : {})
-          }
-        : undefined
-    );
-    set("fieldOrder", next.fieldOrder === undefined ? acc.fieldOrder : Array.isArray(next.fieldOrder) ? { ...orderOf(acc.fieldOrder), parts: next.fieldOrder } : { ...orderOf(acc.fieldOrder), ...(next.fieldOrder as DatumFieldOrder) });
-    set("texts", mergePacks(acc.texts, next.texts));
-    set("messages", mergePacks(acc.messages, next.messages));
-    set("cssClasses", acc.cssClasses || next.cssClasses ? mergeCssClasses(acc.cssClasses, next.cssClasses) : undefined);
-    set("formClass", [acc.formClass, next.formClass].filter((value) => value !== undefined && value.trim() !== "").join(" ") || undefined);
-    return out;
-  }, { ...base });
+      set("languageSwitcher", next.languageSwitcher ?? acc.languageSwitcher);
+      set(
+        "controls",
+        acc.controls || next.controls
+          ? {
+              ...acc.controls,
+              ...next.controls,
+              ...(acc.controls?.date || next.controls?.date
+                ? { date: { ...acc.controls?.date, ...next.controls?.date } }
+                : {})
+            }
+          : undefined
+      );
+      set(
+        "fieldOrder",
+        next.fieldOrder === undefined
+          ? acc.fieldOrder
+          : Array.isArray(next.fieldOrder)
+            ? { ...orderOf(acc.fieldOrder), parts: next.fieldOrder }
+            : { ...orderOf(acc.fieldOrder), ...(next.fieldOrder as DatumFieldOrder) }
+      );
+      set("texts", mergePacks(acc.texts, next.texts));
+      set("messages", mergePacks(acc.messages, next.messages));
+      set(
+        "cssClasses",
+        acc.cssClasses || next.cssClasses ? mergeCssClasses(acc.cssClasses, next.cssClasses) : undefined
+      );
+      set(
+        "formClass",
+        [acc.formClass, next.formClass].filter((value) => value !== undefined && value.trim() !== "").join(" ") ||
+          undefined
+      );
+      return out;
+    },
+    { ...base }
+  );
 }
 
 // ── Frames for a picker ────────────────────────────────────────────────────────────────────
@@ -478,7 +545,10 @@ export interface DatumFeatureOptions {
  * states, buttons, files, chrome, the receipt and status lines, the summary, tabs, data grids and
  * steps. A journey form adds the journey kit's page module.
  */
-export function createDatumFeatures(options: DatumBindingOptions = {}, features: DatumFeatureOptions = {}): LiveFeature[] {
+export function createDatumFeatures(
+  options: DatumBindingOptions = {},
+  features: DatumFeatureOptions = {}
+): LiveFeature[] {
   return [
     assetsFeature(),
     createFieldsFeature(datumFieldStateBuilders(options)),

@@ -52,7 +52,9 @@ function scriptSourceOf(address: string, doc: Document): unknown {
       policy = factory.createPolicy(ASSETS_TRUSTED_TYPES_POLICY, {
         createScriptURL: (input) => {
           if (!listed.has(input)) {
-            throw new TypeError(`The "${ASSETS_TRUSTED_TYPES_POLICY}" policy passes only the scripts a binding's assets list; ${input} is not one.`);
+            throw new TypeError(
+              `The "${ASSETS_TRUSTED_TYPES_POLICY}" policy passes only the scripts a binding's assets list; ${input} is not one.`
+            );
           }
           return input;
         }
@@ -107,11 +109,18 @@ export function loadScript(entry: ScriptSource, doc: Document = document): Promi
   const known = all.get(address);
   if (known) {
     if (entry.integrity !== undefined && known.integrity !== entry.integrity) {
-      return Promise.reject(new AssetLoadError(`Script ${address} is already loaded on this page with another integrity, so it cannot be checked against ${entry.integrity}.`, address));
+      return Promise.reject(
+        new AssetLoadError(
+          `Script ${address} is already loaded on this page with another integrity, so it cannot be checked against ${entry.integrity}.`,
+          address
+        )
+      );
     }
     return known.loaded;
   }
-  const onPage = Array.from(doc.scripts).find((script) => script.src === address && !script.hasAttribute("data-datum-binding-script"));
+  const onPage = Array.from(doc.scripts).find(
+    (script) => script.src === address && !script.hasAttribute("data-datum-binding-script")
+  );
   // What the page's own tag says is what was checked, whatever the host asked for.
   const pageIntegrity = onPage?.getAttribute("integrity")?.trim() || undefined;
   if (onPage && entry.integrity !== undefined && pageIntegrity !== entry.integrity) {

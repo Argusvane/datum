@@ -1,4 +1,10 @@
-import { canonicalizeSubmission, JsonWasmAbi, kernelDocumentDigest, sha256, WasmValidationHost } from "@argusvane/datum-engine";
+import {
+  canonicalizeSubmission,
+  JsonWasmAbi,
+  kernelDocumentDigest,
+  sha256,
+  WasmValidationHost
+} from "@argusvane/datum-engine";
 
 import { BASE_FORM_ID, baseRoot } from "../../fixtures/base-form.js";
 import type { GoldenFile } from "../../fixtures/golden.js";
@@ -32,7 +38,10 @@ export function submissionDigestOf(document: unknown): { canonical: string; dige
 }
 
 /** What the program says about one document: the canonical text and digest of an outcome that was sent a `document`. */
-export async function programDigestOf(session: ProgramSession, document: unknown): Promise<{ canonical?: string; digest?: string; problem?: string }> {
+export async function programDigestOf(
+  session: ProgramSession,
+  document: unknown
+): Promise<{ canonical?: string; digest?: string; problem?: string }> {
   const context = { formId: BASE_FORM_ID, values: {}, locale: "en", form: baseRoot(), document };
   const run = await session.run(new JsonWasmAbi().serializeContext(context as never, WasmValidationHost.STRICT_POLICY));
   if (run.observation.kind !== "verdict") {
@@ -59,15 +68,27 @@ export async function digestParity(golden: GoldenFile, session: ProgramSession):
     const kernel = kernelDocumentDigest(parsed);
     const submissions = submissionDigestOf(parsed);
     const program = await programDigestOf(session, parsed);
-    const canonical: DigestRow["canonical"] = { golden: entry.canonical, reference: reference.canonical, kernel: kernel.canonical, submissions: submissions.canonical };
-    const digest: DigestRow["digest"] = { golden: entry.digest, reference: reference.digest, kernel: kernel.digest, submissions: submissions.digest };
+    const canonical: DigestRow["canonical"] = {
+      golden: entry.canonical,
+      reference: reference.canonical,
+      kernel: kernel.canonical,
+      submissions: submissions.canonical
+    };
+    const digest: DigestRow["digest"] = {
+      golden: entry.digest,
+      reference: reference.digest,
+      kernel: kernel.digest,
+      submissions: submissions.digest
+    };
     if (program.canonical !== undefined) {
       canonical.program = program.canonical;
     }
     if (program.digest !== undefined) {
       digest.program = program.digest;
     }
-    const disagree = (["reference", "kernel", "submissions", "program"] as const).filter((source) => canonical[source] !== entry.canonical || digest[source] !== entry.digest);
+    const disagree = (["reference", "kernel", "submissions", "program"] as const).filter(
+      (source) => canonical[source] !== entry.canonical || digest[source] !== entry.digest
+    );
     rows.push({ name: entry.name, canonical, digest, disagree });
   }
   return rows;

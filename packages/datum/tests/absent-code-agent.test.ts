@@ -88,14 +88,18 @@ describe("the agent chunk missing from <datum-form>", () => {
     // Once, for the one load the connection asked for.
     expect(errors).toHaveLength(1);
     expect(errors[0]!.code).toBe("file.unavailable");
-    expect(errors[0]!.message).toContain("The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded");
+    expect(errors[0]!.message).toContain(
+      "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded"
+    );
     expect(errors[0]!.cause).toBeInstanceOf(ChunkLoadError);
     expect(causeChain(errors[0]!.cause)).toContain("agent chunk gone");
     expect(chunk.asked - asked).toBe(1);
     expect(element.agentAccess).toBeUndefined(); // the definition default: still wanted, sealed, so the chunk is still asked for
 
     // The form renders, takes typing and submits without the agent tools.
-    const input = element.renderer!.shadowRoot!.querySelector<HTMLInputElement>("[data-component-id='fullName'] input")!;
+    const input = element.renderer!.shadowRoot!.querySelector<HTMLInputElement>(
+      "[data-component-id='fullName'] input"
+    )!;
     typeInto(input, "Ada Lovelace");
     await until(() => (element.values as Record<string, unknown>).fullName === "Ada Lovelace");
     const outcome = await element.submit();

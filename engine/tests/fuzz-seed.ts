@@ -39,7 +39,7 @@ function spread(seed: number): number {
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
   h = (h ^ (h >>> 16)) >>> 0;
-  return (h & 0x0fffffff) || 1;
+  return h & 0x0fffffff || 1;
 }
 
 /** A suite's fixed seed `fixed`, moved by the offset (`fixed` itself when no seed is set). */
@@ -57,13 +57,20 @@ export const FRESH_SEED = FUZZ_SEED !== undefined;
 
 /** The command that runs `file` (under `engine/`) again as this run did. */
 export function reproduceCommand(file: string): string {
-  const variables = [FUZZ_SEED === undefined ? "" : `DATUM_FUZZ_SEED=${FUZZ_SEED}`, FUZZ_RUNS > 1 ? `DATUM_FUZZ_RUNS=${FUZZ_RUNS}` : ""].filter(Boolean).join(" ");
+  const variables = [
+    FUZZ_SEED === undefined ? "" : `DATUM_FUZZ_SEED=${FUZZ_SEED}`,
+    FUZZ_RUNS > 1 ? `DATUM_FUZZ_RUNS=${FUZZ_RUNS}` : ""
+  ]
+    .filter(Boolean)
+    .join(" ");
   return `${variables}${variables ? " " : ""}npx vitest run ${file}${FUZZ_RUNS > 1 ? " --testTimeout=0" : ""}`;
 }
 
 /** `title` with the seed it runs on, when one is set, so a failure's name carries it. */
 export function seeded(title: string): string {
-  return FUZZ_SEED === undefined ? title : `${title} [DATUM_FUZZ_SEED=${FUZZ_SEED}${FUZZ_RUNS > 1 ? ` DATUM_FUZZ_RUNS=${FUZZ_RUNS}` : ""}]`;
+  return FUZZ_SEED === undefined
+    ? title
+    : `${title} [DATUM_FUZZ_SEED=${FUZZ_SEED}${FUZZ_RUNS > 1 ? ` DATUM_FUZZ_RUNS=${FUZZ_RUNS}` : ""}]`;
 }
 
 /**
@@ -78,7 +85,9 @@ export function reportSeedOnFailure(meta: string): void {
   const file = `tests/${decodeURIComponent(new URL(meta).pathname).split("/engine/tests/").pop()}`;
   beforeEach(({ onTestFailed }) => {
     onTestFailed(() => {
-      console.error(`Seeded run failed: DATUM_FUZZ_SEED=${FUZZ_SEED ?? "unset"} DATUM_FUZZ_RUNS=${FUZZ_RUNS}. Reproduce from engine/: ${reproduceCommand(file)}`);
+      console.error(
+        `Seeded run failed: DATUM_FUZZ_SEED=${FUZZ_SEED ?? "unset"} DATUM_FUZZ_RUNS=${FUZZ_RUNS}. Reproduce from engine/: ${reproduceCommand(file)}`
+      );
     });
   });
 }

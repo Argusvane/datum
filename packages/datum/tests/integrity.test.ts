@@ -16,7 +16,8 @@ import { loadWasmValidationHost } from "../src/wasm-loader.js";
  * fetched and checked, and only bytes that match are imported.
  */
 
-const sha = (algorithm: string, text: string): string => `${algorithm}-${createHash(algorithm).update(text).digest("base64")}`;
+const sha = (algorithm: string, text: string): string =>
+  `${algorithm}-${createHash(algorithm).update(text).digest("base64")}`;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,10 +37,17 @@ describe("the integrity manifest", () => {
     writeFileSync(join(dist, "types", "index.d.ts"), "export {};");
     expect(writeIntegrityManifest(dist)).toBe(3);
     // Beside dist, not in it: the hosts copy dist file by file.
-    const written = JSON.parse(readFileSync(join(dist, "..", "integrity.json"), "utf8")) as { algorithm: string; files: Record<string, string> };
+    const written = JSON.parse(readFileSync(join(dist, "..", "integrity.json"), "utf8")) as {
+      algorithm: string;
+      files: Record<string, string>;
+    };
     expect(written).toEqual({
       algorithm: "sha384",
-      files: { "datum-form.css": sha("sha384", ".a{}"), "datum-form.js": sha("sha384", "export{};"), "fonts/Face.woff2": sha("sha384", "font") }
+      files: {
+        "datum-form.css": sha("sha384", ".a{}"),
+        "datum-form.js": sha("sha384", "export{};"),
+        "fonts/Face.woff2": sha("sha384", "font")
+      }
     });
     expect(integrityManifest(dist)).toEqual(written);
     expect(sri(Buffer.from("x"))).toBe(sha("sha384", "x"));
@@ -51,10 +59,15 @@ describe("Subresource Integrity for the sandbox module", () => {
   const text = "export const x = 1;";
 
   it("compares the strongest algorithm the text names, any of its digests", async () => {
-    expect(parseIntegrity(`${sha("sha256", "a")} ${sha("sha512", "b")} ${sha("sha512", "c")}`)).toEqual({ algorithm: "sha512", digests: [sha("sha512", "b").slice(7), sha("sha512", "c").slice(7)] });
+    expect(parseIntegrity(`${sha("sha256", "a")} ${sha("sha512", "b")} ${sha("sha512", "c")}`)).toEqual({
+      algorithm: "sha512",
+      digests: [sha("sha512", "b").slice(7), sha("sha512", "c").slice(7)]
+    });
     expect(await integrityProblem(bytes, sha("sha384", text), "m")).toBeUndefined();
     expect(await integrityProblem(bytes, `${sha("sha384", "other")} ${sha("sha384", text)}`, "m")).toBeUndefined();
-    expect(await integrityProblem(bytes, `${sha("sha256", text)} ${sha("sha512", "other")}`, "m")).toMatch(/sha512 digest is/);
+    expect(await integrityProblem(bytes, `${sha("sha256", text)} ${sha("sha512", "other")}`, "m")).toMatch(
+      /sha512 digest is/
+    );
     expect(await integrityProblem(bytes, "md5-abc", "m")).toMatch(/names no sha256, sha384 or sha512 digest/);
   });
 
@@ -62,14 +75,18 @@ describe("Subresource Integrity for the sandbox module", () => {
     const fetched = vi.fn(async () => new Response(text, { status: 200 }));
     vi.stubGlobal("fetch", fetched);
     const createObjectURL = vi.spyOn(URL, "createObjectURL");
-    await expect(importWithIntegrity("https://cdn.example/datum-wasm.js", sha("sha384", "something else"), "The module")).rejects.toThrow(IntegrityError);
+    await expect(
+      importWithIntegrity("https://cdn.example/datum-wasm.js", sha("sha384", "something else"), "The module")
+    ).rejects.toThrow(IntegrityError);
     expect(fetched).toHaveBeenCalledWith("https://cdn.example/datum-wasm.js", { credentials: "same-origin" });
     expect(createObjectURL).not.toHaveBeenCalled();
   });
 
   it("refuses the sandbox for a wasm-integrity its module does not match, and says why", async () => {
     vi.stubGlobal("fetch", async () => new Response(text, { status: 200 }));
-    await expect(loadWasmValidationHost("https://cdn.example/datum-wasm-a.js", [], { integrity: sha("sha384", "not this") })).rejects.toThrow(/sha384 digest is .* which the integrity it was given does not list/);
+    await expect(
+      loadWasmValidationHost("https://cdn.example/datum-wasm-a.js", [], { integrity: sha("sha384", "not this") })
+    ).rejects.toThrow(/sha384 digest is .* which the integrity it was given does not list/);
   });
 
   it("imports exactly the bytes it checked, from a blob: URL", async () => {
@@ -81,7 +98,11 @@ describe("Subresource Integrity for the sandbox module", () => {
       return `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
     });
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
-    const module = await importWithIntegrity<{ x: number }>("https://cdn.example/datum-wasm.js", sha("sha384", text), "The module");
+    const module = await importWithIntegrity<{ x: number }>(
+      "https://cdn.example/datum-wasm.js",
+      sha("sha384", text),
+      "The module"
+    );
     expect(module.x).toBe(1);
     expect(made).toHaveLength(1);
     expect(Array.from(new Uint8Array(await made[0]!.arrayBuffer()))).toEqual(Array.from(bytes));

@@ -67,13 +67,23 @@ describe("bounds and choices folded from several parts", () => {
   });
 
   it("keeps the tighter string lengths", () => {
-    const node = field({ type: "string", allOf: [{ minLength: 2, maxLength: 10 }, { minLength: 1, maxLength: 20 }] });
+    const node = field({
+      type: "string",
+      allOf: [
+        { minLength: 2, maxLength: 10 },
+        { minLength: 1, maxLength: 20 }
+      ]
+    });
     expect(node.minLength).toBe(2);
     expect(node.maxLength).toBe(10);
   });
 
   it("keeps the larger fewest-entries of a list", () => {
-    const node = field({ type: "array", items: { type: "string", enum: ["x", "y"] }, allOf: [{ minItems: 2 }, { minItems: 1 }] });
+    const node = field({
+      type: "array",
+      items: { type: "string", enum: ["x", "y"] },
+      allOf: [{ minItems: 2 }, { minItems: 1 }]
+    });
     expect(node.minItems).toBe(2);
   });
 
@@ -107,13 +117,23 @@ describe("bounds and choices folded from several parts", () => {
   });
 
   it("adds no note when the parts agree", () => {
-    const node = field({ type: "string", allOf: [{ format: "email", pattern: "^a" }, { format: "email", pattern: "^a" }] });
+    const node = field({
+      type: "string",
+      allOf: [
+        { format: "email", pattern: "^a" },
+        { format: "email", pattern: "^a" }
+      ]
+    });
     expect(node.format).toBe("email");
     expect(node.notes ?? []).toEqual([]);
   });
 
   it("still lets a $ref's sibling title and description stand over the target's", () => {
-    const node = field({ $defs: { day: { type: "string", title: "Day", description: "Any day" } }, $ref: "#/$defs/day", title: "Birthday" });
+    const node = field({
+      $defs: { day: { type: "string", title: "Day", description: "Any day" } },
+      $ref: "#/$defs/day",
+      title: "Birthday"
+    });
     expect(node.label).toBe("Birthday");
     expect(node.description).toBe("Any day");
   });
@@ -146,7 +166,9 @@ describe("schemas nested inside parts that are folded together", () => {
   });
 
   it("folds a list's items when two parts both describe them", () => {
-    const node = field({ allOf: [{ type: "array", items: { type: "string", maxLength: 10 } }, { items: { minLength: 2 } }] });
+    const node = field({
+      allOf: [{ type: "array", items: { type: "string", maxLength: 10 } }, { items: { minLength: 2 } }]
+    });
     expect(node.items).toMatchObject({ kind: "string", minLength: 2, maxLength: 10 });
   });
 

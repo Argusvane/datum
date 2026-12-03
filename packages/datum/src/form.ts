@@ -68,7 +68,14 @@ export const bindings = {
   list: registeredBindings,
   subscribe: onBindingsChanged
 } as const;
-export { extendBinding, type BindingErrorDetail, type BindingFactory, type BindingRegistration, type LiveAssets, type LiveBinding } from "@argusvane/datum-engine";
+export {
+  extendBinding,
+  type BindingErrorDetail,
+  type BindingFactory,
+  type BindingRegistration,
+  type LiveAssets,
+  type LiveBinding
+} from "@argusvane/datum-engine";
 // The Datum binding with its seams set (tokens, the dark set, frames, parts, controls): a host's
 // restyled Datum, set on a form (`form.binding = createDatumBinding({ tokens })`) or registered
 // under an id of its own. `composeDatumOptions` lays option sets over one another.
@@ -130,7 +137,14 @@ export { loadJourneyReview, type JourneyReviewBundle } from "./journey-review-lo
 export { toFormDefinition, type DatumErrorDetail, type DatumWarningDetail } from "./support.js";
 // Which optional capabilities a form has: the `features` list, and the draft store its
 // `draft-store` attribute spells, for a page that builds either itself.
-export { FORM_FEATURES, FORM_FEATURE_PRESETS, parseFormFeatures, type FormFeature, type FormFeaturesInput, type ParsedFormFeatures } from "@argusvane/datum-engine";
+export {
+  FORM_FEATURES,
+  FORM_FEATURE_PRESETS,
+  parseFormFeatures,
+  type FormFeature,
+  type FormFeaturesInput,
+  type ParsedFormFeatures
+} from "@argusvane/datum-engine";
 export { createUrlDraftStore, parseDraftStoreSpec, type DraftStoreSpec } from "./draft-store-url.js";
 // The draft file: a draft as stable JSON a person keeps, and the check that reads it back. Both
 // are plain functions over the draft, so a page that keeps files needs no store for them.
@@ -288,7 +302,14 @@ export {
   type SafeHtml
 } from "@argusvane/datum-engine";
 
-import { bindingAssetsById, bindingById, bindingFromFactory, registerBinding, registeredBindings, onBindingsChanged } from "@argusvane/datum-engine";
+import {
+  bindingAssetsById,
+  bindingById,
+  bindingFromFactory,
+  registerBinding,
+  registeredBindings,
+  onBindingsChanged
+} from "@argusvane/datum-engine";
 import { defineDatumFormElement } from "./form-element.js";
 
 defineDatumFormElement();

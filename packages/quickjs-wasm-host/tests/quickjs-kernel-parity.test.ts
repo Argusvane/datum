@@ -87,7 +87,16 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: {},
       children: {
         content: [
-          { id: "kind", type: "select", configuration: { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }] } },
+          {
+            id: "kind",
+            type: "select",
+            configuration: {
+              options: [
+                { value: "short", label: "short" },
+                { value: "full", label: "full" }
+              ]
+            }
+          },
           {
             id: "items",
             type: "repeatingSection",
@@ -97,12 +106,27 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
               content: [
                 { id: "qty", type: "number", configuration: {} },
                 { id: "line", type: "number", configuration: {}, rules: { value: "row.qty * 2" } },
-                { id: "share", type: "number", configuration: {}, rules: { value: 'row.line / sum(pluck(items, "line"))' } }
+                {
+                  id: "share",
+                  type: "number",
+                  configuration: {},
+                  rules: { value: 'row.line / sum(pluck(items, "line"))' }
+                }
               ]
             }
           },
-          { id: "grid", type: "dataGrid", configuration: {}, children: { content: [{ id: "kg", type: "number", configuration: {} }] } },
-          { id: "total", type: "number", configuration: {}, rules: { value: 'sum(pluck(items, "line")) + sum(pluck(grid, "kg"))' } },
+          {
+            id: "grid",
+            type: "dataGrid",
+            configuration: {},
+            children: { content: [{ id: "kg", type: "number", configuration: {} }] }
+          },
+          {
+            id: "total",
+            type: "number",
+            configuration: {},
+            rules: { value: 'sum(pluck(items, "line")) + sum(pluck(grid, "kg"))' }
+          },
           { id: "lines", type: "number", configuration: {}, rules: { value: "count(items) + len(grid)" } },
           { id: "reason", type: "text", configuration: { required: true }, rules: { visibleWhen: "count(items) > 1" } }
         ]
@@ -117,7 +141,10 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       ]
     };
     const cases: Array<[Record<string, unknown>, Journey | undefined]> = [
-      [{ kind: "full", "items[0].qty": 1, "items[1].qty": 3, "grid[0].kg": 5, total: 1, lines: 1, reason: "bulk" }, undefined],
+      [
+        { kind: "full", "items[0].qty": 1, "items[1].qty": 3, "grid[0].kg": 5, total: 1, lines: 1, reason: "bulk" },
+        undefined
+      ],
       [{ kind: "full", "items[0].qty": 1, "grid[0].kg": 5 }, undefined],
       [{ kind: "full", "items[0].qty": 1, "items[1].qty": 3 }, undefined],
       [{ kind: "full", items: [{ qty: 2 }, { qty: 2 }], grid: [], reason: "x" }, journey],
@@ -126,19 +153,44 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     ];
     for (const [values, candidate] of cases) {
       const payload = abi.serializeContext(
-        { formId: "f", values, locale: "en", form, logLevel: "debug", ...(candidate !== undefined ? { journey: candidate as never } : {}) },
+        {
+          formId: "f",
+          values,
+          locale: "en",
+          form,
+          logLevel: "debug",
+          ...(candidate !== undefined ? { journey: candidate as never } : {})
+        },
         WasmValidationHost.STRICT_POLICY
       );
       expect(await quickJs.run(payload), JSON.stringify(values)).toBe(inProcess.run(payload));
     }
     const outcomeOf = async (index: number) => {
       const [values, candidate] = cases[index]!;
-      const payload = abi.serializeContext({ formId: "f", values, locale: "en", form, ...(candidate !== undefined ? { journey: candidate as never } : {}) }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        {
+          formId: "f",
+          values,
+          locale: "en",
+          form,
+          ...(candidate !== undefined ? { journey: candidate as never } : {})
+        },
+        WasmValidationHost.STRICT_POLICY
+      );
       return abi.deserializeOutcome(await quickJs.run(payload));
     };
-    expect((await outcomeOf(0)).values).toMatchObject({ "items[0].line": 2, "items[1].line": 6, "items[0].share": 0.25, "items[1].share": 0.75, total: 13, lines: 3 });
+    expect((await outcomeOf(0)).values).toMatchObject({
+      "items[0].line": 2,
+      "items[1].line": 6,
+      "items[0].share": 0.25,
+      "items[1].share": 0.75,
+      total: 13,
+      lines: 3
+    });
     expect((await outcomeOf(1)).errors).toEqual([]);
-    expect((await outcomeOf(2)).errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["reason:required"]);
+    expect((await outcomeOf(2)).errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+      "reason:required"
+    ]);
     expect((await outcomeOf(3)).values).toMatchObject({ total: 8, lines: 2 });
     quickJs.dispose?.();
   });
@@ -208,7 +260,15 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
             id: "billing_address",
             type: "container",
             configuration: { dataKey: "billing" },
-            children: { content: [{ id: "billing_street", type: "text", configuration: { dataKey: "street", required: true, minLength: 3 } }] }
+            children: {
+              content: [
+                {
+                  id: "billing_street",
+                  type: "text",
+                  configuration: { dataKey: "street", required: true, minLength: 3 }
+                }
+              ]
+            }
           },
           {
             id: "order",
@@ -233,20 +293,38 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const cases: Array<Record<string, unknown>> = [
       {},
       { "billing.street": "Main", "order.items[0].name": "Widget", unusable: "kept" },
-      { "billing.street": "ab", billing_street: "dropped", "items[0].name": "dropped", "order.order_items.item_name": "dropped" }
+      {
+        "billing.street": "ab",
+        billing_street: "dropped",
+        "items[0].name": "dropped",
+        "order.order_items.item_name": "dropped"
+      }
     ];
     for (const values of cases) {
       for (const unknownFields of [undefined, "reject"] as const) {
         const payload = abi.serializeContext(
-          { formId: "f", values, locale: "en", form: keyedRoot, ...(unknownFields !== undefined ? { unknownFields } : {}) },
+          {
+            formId: "f",
+            values,
+            locale: "en",
+            form: keyedRoot,
+            ...(unknownFields !== undefined ? { unknownFields } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
-        expect(await quickJs.run(payload), `${unknownFields ?? "default"}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
+        expect(await quickJs.run(payload), `${unknownFields ?? "default"}: ${JSON.stringify(values)}`).toBe(
+          inProcess.run(payload)
+        );
       }
     }
     // And what both say: keyed answers kept, id-built paths dropped.
     const kept = JSON.parse(
-      await quickJs.run(abi.serializeContext({ formId: "f", values: cases[1]!, locale: "en", form: keyedRoot }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          { formId: "f", values: cases[1]!, locale: "en", form: keyedRoot },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     ) as { values?: Record<string, unknown> };
     expect(kept.values).toEqual({ "billing.street": "Main", "order.items[0].name": "Widget", unusable: "kept" });
     quickJs.dispose?.();
@@ -274,7 +352,13 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
 
     for (const logLevel of ["off", "error", "warn", "info", "debug"] as const) {
       const payload = abi.serializeContext(
-        { formId: "f", values: { email: "a@b.co", "applicant.firstName": "Ada", rogue: 1 }, locale: "en", form: constraintRoot, logLevel },
+        {
+          formId: "f",
+          values: { email: "a@b.co", "applicant.firstName": "Ada", rogue: 1 },
+          locale: "en",
+          form: constraintRoot,
+          logLevel
+        },
         WasmValidationHost.STRICT_POLICY
       );
       const fromQuickJs = await quickJs.run(payload);
@@ -282,10 +366,16 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const outcome = abi.deserializeOutcome(fromQuickJs);
       if (logLevel === "debug") {
         // The ABI serializes the context with sorted keys, so that is the order the rule saw — on both engines.
-        expect(outcome.logs?.find((entry) => entry.message === "rule saw")?.data).toEqual({ keys: ["applicant.firstName", "email"] });
+        expect(outcome.logs?.find((entry) => entry.message === "rule saw")?.data).toEqual({
+          keys: ["applicant.firstName", "email"]
+        });
         expect(outcome.logs?.map((entry) => entry.message)).toContain("unknown fields stripped");
       } else if (logLevel === "info") {
-        expect(outcome.logs?.map((entry) => entry.message)).toEqual(["unknown fields stripped", "rule done", "accepted: 0 error(s), 2 value(s)"]);
+        expect(outcome.logs?.map((entry) => entry.message)).toEqual([
+          "unknown fields stripped",
+          "rule done",
+          "accepted: 0 error(s), 2 value(s)"
+        ]);
       } else {
         expect(outcome.logs).toBeUndefined();
       }
@@ -304,13 +394,32 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: {},
       children: {
         content: [
-          { id: "kind", type: "select", configuration: { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }, { value: "skip", label: "skip" }, { value: "next", label: "next" }, { value: "route", label: "route" }, { value: "summary", label: "summary" }, { value: "questions", label: "questions" }] } },
+          {
+            id: "kind",
+            type: "select",
+            configuration: {
+              options: [
+                { value: "short", label: "short" },
+                { value: "full", label: "full" },
+                { value: "skip", label: "skip" },
+                { value: "next", label: "next" },
+                { value: "route", label: "route" },
+                { value: "summary", label: "summary" },
+                { value: "questions", label: "questions" }
+              ]
+            }
+          },
           { id: "birth_year", type: "number", configuration: {} },
           { id: "age", type: "number", configuration: {}, rules: { value: "2026 - birth_year" } },
           { id: "minor", type: "checkbox", configuration: {}, rules: { value: "age < 18" } },
           { id: "guardian", type: "text", configuration: { required: true }, rules: { visibleWhen: "minor = true" } },
           // Retained: the subject is that a hidden answer is still sent, so its format still holds.
-          { id: "note", type: "text", configuration: { maxLength: 4, pattern: "[a-z]+", hiddenValueBehavior: "retain" }, rules: { visibleWhen: isFull } },
+          {
+            id: "note",
+            type: "text",
+            configuration: { maxLength: 4, pattern: "[a-z]+", hiddenValueBehavior: "retain" },
+            rules: { visibleWhen: isFull }
+          },
           {
             id: "items",
             type: "repeatingSection",
@@ -319,15 +428,29 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
             children: { content: [{ id: "sku", type: "text", configuration: {} }] }
           },
           // empty() keeps each rule a real yes or no: a condition holds only for true (strict truthiness).
-          { id: "a", type: "text", configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "empty(b)" } },
-          { id: "b", type: "text", configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "not(empty(a))" } }
+          {
+            id: "a",
+            type: "text",
+            configuration: { hiddenValueBehavior: "exclude-from-submission" },
+            rules: { visibleWhen: "empty(b)" }
+          },
+          {
+            id: "b",
+            type: "text",
+            configuration: { hiddenValueBehavior: "exclude-from-submission" },
+            rules: { visibleWhen: "not(empty(a))" }
+          }
         ]
       }
     };
     const journey: Journey = {
       id: "order",
       pages: [
-        { id: "start", components: ["kind", "birth_year", "guardian", "note", "a", "b"], routes: [{ when: `not(${isFull})`, to: "$end" }] },
+        {
+          id: "start",
+          components: ["kind", "birth_year", "guardian", "note", "a", "b"],
+          routes: [{ when: `not(${isFull})`, to: "$end" }]
+        },
         { id: "full", components: ["items"] }
       ]
     };
@@ -343,7 +466,14 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     ];
     for (const [values, candidate] of cases) {
       const payload = abi.serializeContext(
-        { formId: "f", values, locale: "en", form, logLevel: "debug", ...(candidate !== undefined ? { journey: candidate as never } : {}) },
+        {
+          formId: "f",
+          values,
+          locale: "en",
+          form,
+          logLevel: "debug",
+          ...(candidate !== undefined ? { journey: candidate as never } : {})
+        },
         WasmValidationHost.STRICT_POLICY
       );
       expect(await quickJs.run(payload), JSON.stringify(values)).toBe(inProcess.run(payload));
@@ -352,11 +482,32 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const [values, candidate] = cases[index]!;
       // Warn opt-in: the default is fail, which
       // would answer formula.invalid for the malformed `when` before the shape check.
-      const payload = abi.serializeContext({ formId: "f", values, locale: "en", form, formulaErrors: "warn", ...(candidate !== undefined ? { journey: candidate as never } : {}) }, WasmValidationHost.STRICT_POLICY);
-      return abi.deserializeOutcome(await quickJs.run(payload)).errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
+      const payload = abi.serializeContext(
+        {
+          formId: "f",
+          values,
+          locale: "en",
+          form,
+          formulaErrors: "warn",
+          ...(candidate !== undefined ? { journey: candidate as never } : {})
+        },
+        WasmValidationHost.STRICT_POLICY
+      );
+      return abi
+        .deserializeOutcome(await quickJs.run(payload))
+        .errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
     };
     expect(await codesOf(0)).toEqual(["guardian:required"]);
-    expect(abi.deserializeOutcome(await quickJs.run(abi.serializeContext({ formId: "f", values: cases[1]![0], locale: "en", form, journey }, WasmValidationHost.STRICT_POLICY))).values).toEqual({
+    expect(
+      abi.deserializeOutcome(
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values: cases[1]![0], locale: "en", form, journey },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
+      ).values
+    ).toEqual({
       kind: "short",
       birth_year: 1990,
       age: 36,
@@ -383,13 +534,23 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
           { id: "zeta", type: "text", configuration: { dataKey: "\u00e9t\u00e9" } },
           { id: "alpha", type: "text", configuration: {} },
           { id: "Beta", type: "text", configuration: {} },
-          { id: "rows", type: "repeating-section", configuration: { collectionPath: "rows" }, children: { content: [{ id: "name", type: "text", configuration: {} }, { id: "amt", type: "number", configuration: {} }] } }
+          {
+            id: "rows",
+            type: "repeating-section",
+            configuration: { collectionPath: "rows" },
+            children: {
+              content: [
+                { id: "name", type: "text", configuration: {} },
+                { id: "amt", type: "number", configuration: {} }
+              ]
+            }
+          }
         ]
       }
     };
     const values = {
       zeta: "\u4e2d\ud83d\ude00",
-      alpha: "a\"b\\c\u2028",
+      alpha: 'a"b\\c\u2028',
       Beta: "",
       "rows[1].name": "second",
       "rows[0].amt": 1e21,
@@ -398,7 +559,10 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       stray: { b: 1, a: [2, { z: 1, y: 2 }] }
     };
     for (const unknownFields of ["strip", "keep", "reject"] as const) {
-      const payload = abi.serializeContext({ formId: "f", values, locale: "en", form, unknownFields, logLevel: "debug" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "f", values, locale: "en", form, unknownFields, logLevel: "debug" },
+        WasmValidationHost.STRICT_POLICY
+      );
       expect(await quickJs.run(payload), unknownFields).toBe(inProcess.run(payload));
     }
     quickJs.dispose?.();
@@ -444,7 +608,12 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
           validate: (context) => ({
             errors: Object.keys(context.values)
               .concat(["employer"])
-              .map((key) => ({ code: "custom.seen", componentId: key.split(".").pop() as string, stage: "plugin", source: "custom" as const }))
+              .map((key) => ({
+                code: "custom.seen",
+                componentId: key.split(".").pop() as string,
+                stage: "plugin",
+                source: "custom" as const
+              }))
           })
         }
       ]
@@ -458,7 +627,18 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: {},
       children: {
         content: [
-          { id: "resident", type: "select", configuration: { required: true, options: [{ value: "yes", label: "yes" }, { value: "no", label: "no" }, { value: "on", label: "on" }] } },
+          {
+            id: "resident",
+            type: "select",
+            configuration: {
+              required: true,
+              options: [
+                { value: "yes", label: "yes" },
+                { value: "no", label: "no" },
+                { value: "on", label: "on" }
+              ]
+            }
+          },
           { id: "employed", type: "checkbox", configuration: {} },
           { id: "business_name", type: "text", configuration: { required: true, minLength: 3 } },
           { id: "employer", type: "text", configuration: { required: true } },
@@ -468,7 +648,12 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
             configuration: {},
             children: { content: [{ id: "email", type: "text", configuration: { required: true } }] }
           },
-          { id: "admin_note", type: "text", configuration: { required: true }, rules: { visibleWhen: eq("host.role", "admin") } },
+          {
+            id: "admin_note",
+            type: "text",
+            configuration: { required: true },
+            rules: { visibleWhen: eq("host.role", "admin") }
+          },
           { id: "pet", type: "text", configuration: { required: true }, rules: { visibleWhen: eq("employed", true) } },
           { id: "notes", type: "textarea", configuration: { minLength: 10 } },
           { id: "exit_message", type: "html", configuration: {} }
@@ -479,7 +664,11 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       id: "apply",
       pages: [
         { id: "residency", components: ["resident"], routes: [{ when: eq("resident", "no"), to: "ineligible" }] },
-        { id: "work", components: ["employed", "pet", "admin_note"], routes: [{ when: eq("employed", true), to: "employment" }] },
+        {
+          id: "work",
+          components: ["employed", "pet", "admin_note"],
+          routes: [{ when: eq("employed", true), to: "employment" }]
+        },
         { id: "self", components: ["business_name"], routes: [{ to: "details" }] },
         { id: "employment", components: ["employer"] },
         { id: "details", components: ["contact"], routes: [{ to: "$end" }] },
@@ -488,8 +677,25 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     };
     const cases: Array<Record<string, unknown>> = [
       {},
-      { resident: "yes", employed: true, employer: "ACME", business_name: "x", pet: "Rex", admin_note: "n", "contact.email": "a@b.co" },
-      { resident: "yes", business_name: "Shop", employer: "stale", pet: "stale", admin_note: "n", "contact.email": "a@b.co", notes: "short", rogue: 1 },
+      {
+        resident: "yes",
+        employed: true,
+        employer: "ACME",
+        business_name: "x",
+        pet: "Rex",
+        admin_note: "n",
+        "contact.email": "a@b.co"
+      },
+      {
+        resident: "yes",
+        business_name: "Shop",
+        employer: "stale",
+        pet: "stale",
+        admin_note: "n",
+        "contact.email": "a@b.co",
+        notes: "short",
+        rogue: 1
+      },
       { resident: "no", "contact.email": "a@b.co" }
     ];
     for (const values of cases) {
@@ -498,7 +704,9 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
           { formId: "f", values, locale: "en", form, logLevel: "debug", ...(withJourney ? { journey } : {}) },
           WasmValidationHost.STRICT_POLICY
         );
-        expect(await quickJs.run(payload), `${withJourney ? "journey" : "form"}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
+        expect(await quickJs.run(payload), `${withJourney ? "journey" : "form"}: ${JSON.stringify(values)}`).toBe(
+          inProcess.run(payload)
+        );
       }
     }
     // And what both say for the self-employed branch: the employment page's answer is gone,
@@ -506,13 +714,30 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     // length, and the validator's error on it stands), the
     // host-ruled field still required, the validator's errors on hidden components dropped.
     const outcome = abi.deserializeOutcome(
-      await quickJs.run(abi.serializeContext({ formId: "f", values: cases[2]!, locale: "en", form, journey }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          { formId: "f", values: cases[2]!, locale: "en", form, journey },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     );
     expect(outcome.errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort()).toEqual(
-      ["admin_note:custom.seen", "business_name:custom.seen", "email:custom.seen", "notes:custom.seen", "notes:minLength", "resident:custom.seen"].sort()
+      [
+        "admin_note:custom.seen",
+        "business_name:custom.seen",
+        "email:custom.seen",
+        "notes:custom.seen",
+        "notes:minLength",
+        "resident:custom.seen"
+      ].sort()
     );
     const exit = abi.deserializeOutcome(
-      await quickJs.run(abi.serializeContext({ formId: "f", values: cases[3]!, locale: "en", form, journey }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          { formId: "f", values: cases[3]!, locale: "en", form, journey },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     );
     expect(exit.errors.map((error) => error.code)).toContain("journey.exit");
     quickJs.dispose?.();
@@ -529,7 +754,19 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: {},
       children: {
         content: [
-          { id: "constructor", type: "select", configuration: { required: true, options: [{ value: "c", label: "c" }, { value: "skip", label: "skip" }, { value: "out", label: "out" }, { value: "in", label: "in" }] } },
+          {
+            id: "constructor",
+            type: "select",
+            configuration: {
+              required: true,
+              options: [
+                { value: "c", label: "c" },
+                { value: "skip", label: "skip" },
+                { value: "out", label: "out" },
+                { value: "in", label: "in" }
+              ]
+            }
+          },
           { id: "toString", type: "text", configuration: { required: true, minLength: 3 } },
           { id: "valueOf", type: "text", configuration: { dataKey: "__proto__", required: true } }
         ]
@@ -538,7 +775,11 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const journey = {
       id: "__proto__",
       pages: [
-        { id: "constructor", components: ["constructor", "valueOf"], routes: [{ when: eq("constructor", "skip"), to: "$end" }] },
+        {
+          id: "constructor",
+          components: ["constructor", "valueOf"],
+          routes: [{ when: eq("constructor", "skip"), to: "$end" }]
+        },
         { id: "toString", components: ["toString"] }
       ]
     };
@@ -553,10 +794,20 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       for (const unknownFields of ["strip", "keep", "reject"] as const) {
         for (const withJourney of [true, false]) {
           const payload = abi.serializeContext(
-            { formId: "f", values, locale: "en", form, unknownFields, logLevel: "debug", ...(withJourney ? { journey } : {}) },
+            {
+              formId: "f",
+              values,
+              locale: "en",
+              form,
+              unknownFields,
+              logLevel: "debug",
+              ...(withJourney ? { journey } : {})
+            },
             WasmValidationHost.STRICT_POLICY
           );
-          expect(await quickJs.run(payload), `${unknownFields}, ${withJourney ? "journey" : "form"}: ${text}`).toBe(inProcess.run(payload));
+          expect(await quickJs.run(payload), `${unknownFields}, ${withJourney ? "journey" : "form"}: ${text}`).toBe(
+            inProcess.run(payload)
+          );
         }
       }
     }
@@ -564,7 +815,14 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const kept = abi.deserializeOutcome(
       await quickJs.run(
         abi.serializeContext(
-          { formId: "f", values: JSON.parse(cases[2]!) as Record<string, unknown>, locale: "en", form, unknownFields: "keep", journey },
+          {
+            formId: "f",
+            values: JSON.parse(cases[2]!) as Record<string, unknown>,
+            locale: "en",
+            form,
+            unknownFields: "keep",
+            journey
+          },
           WasmValidationHost.STRICT_POLICY
         )
       )
@@ -578,15 +836,26 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
-    const envelope = { form: { id: "f", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
-    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
-    const definitionOf = (content: ComponentNode[]): FormDefinition => ({ id: "f", version: "1", schemaVersion: "1", root: { id: "form", type: "form", configuration: {}, children: { content } } });
+    const envelope = {
+      form: { id: "f", version: "1" },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    };
+    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) =>
+      errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+    const definitionOf = (content: ComponentNode[]): FormDefinition => ({
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: { id: "form", type: "form", configuration: {}, children: { content } }
+    });
     /** A runtime the person answers in: QuickJS as its sandbox, or the client pipeline alone. */
     const runtimeOf = async (definition: FormDefinition, sandboxed: boolean) => {
       const modes = new SubmissionModeRegistry();
       modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
       modes.register({ id: "send", validate: false, sign: false, serverValidation: false });
-      const host = sandboxed ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() }) : undefined;
+      const host = sandboxed
+        ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() })
+        : undefined;
       const runtime = new FormRuntime(definition, {
         submissionModes: modes,
         validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
@@ -595,8 +864,15 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       return { runtime, dispose: () => host?.dispose() };
     };
     /** Both engines over the same envelope values, byte for byte; what QuickJS said. */
-    const judge = async (definition: FormDefinition, values: Record<string, unknown>, unknownFields: "strip" | "keep" | "reject") => {
-      const payload = abi.serializeContext({ formId: "f", values, locale: "en", form: definition.root, unknownFields }, WasmValidationHost.STRICT_POLICY);
+    const judge = async (
+      definition: FormDefinition,
+      values: Record<string, unknown>,
+      unknownFields: "strip" | "keep" | "reject"
+    ) => {
+      const payload = abi.serializeContext(
+        { formId: "f", values, locale: "en", form: definition.root, unknownFields },
+        WasmValidationHost.STRICT_POLICY
+      );
       const text = await quickJs.run(payload);
       expect(text, `${unknownFields}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
       return abi.deserializeOutcome(text);
@@ -621,10 +897,15 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
         }
         expect(runtime.state().values.ratio, label).toBeUndefined();
         const submitted = await runtime.submit("submit", envelope);
-        expect({ accepted: submitted.accepted, errors: codes(submitted.errors) }, label).toEqual({ accepted: false, errors: ["ratio:required"] });
+        expect({ accepted: submitted.accepted, errors: codes(submitted.errors) }, label).toEqual({
+          accepted: false,
+          errors: ["ratio:required"]
+        });
         const sent = await runtime.submit("send", envelope);
         const values = sent.canonicalSubmission!.submission.values;
-        expect(values, label).toStrictEqual(members === undefined ? { income: 1200 } : { income: 1200, members: 0, fee: 0 });
+        expect(values, label).toStrictEqual(
+          members === undefined ? { income: 1200 } : { income: 1200, members: 0, fee: 0 }
+        );
         expect(codes((await judge(household, values, "strip")).errors), label).toEqual(["ratio:required"]);
         // A forged ratio over a zero household is worked out again by both engines: no answer.
         if (members === 0) {
@@ -691,7 +972,9 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
         }
         // Unanswered on the server too: the cell asks for `rush` there as well.
         const withoutRush = { "orders[0].qty": qty, "orders[0].sku": "A1" };
-        expect(codes((await judge(ordering, withoutRush, "strip")).errors), label).toEqual(qty > 5 ? ["rush:required"] : []);
+        expect(codes((await judge(ordering, withoutRush, "strip")).errors), label).toEqual(
+          qty > 5 ? ["rush:required"] : []
+        );
         dispose();
       }
     }
@@ -704,16 +987,32 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
     const eq = (name: string, value: string | number | boolean | null): string => `${name} = ${JSON.stringify(value)}`;
     const ratioKnown = "ratio != null";
-    const envelope = { form: { id: "reach", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
-    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
-    const field = (id: string, configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode => ({ id, type: "text", configuration, ...extra });
+    const envelope = {
+      form: { id: "reach", version: "1" },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    };
+    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) =>
+      errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+    const field = (
+      id: string,
+      configuration: Record<string, unknown> = {},
+      extra: Partial<ComponentNode> = {}
+    ): ComponentNode => ({ id, type: "text", configuration, ...extra });
     // The engine's parity fixture (engine/tests/journey-kernel-parity.test.ts), spelled out for this package.
     const journey: Journey = {
       id: "reach",
       pages: [
-        { id: "how", components: ["contact", "phone", "gate", "secret", "echo", "branch"], routes: [{ when: `not(${eq("branch", "x")})`, to: "finish" }] },
+        {
+          id: "how",
+          components: ["contact", "phone", "gate", "secret", "echo", "branch"],
+          routes: [{ when: `not(${eq("branch", "x")})`, to: "finish" }]
+        },
         { id: "detailed", components: ["detail"] },
-        { id: "finish", components: ["extra", "billing", "staff_note", "both", "income", "members", "ratio", "per_head"], routes: [{ to: "$end" }] }
+        {
+          id: "finish",
+          components: ["extra", "billing", "staff_note", "both", "income", "members", "ratio", "per_head"],
+          routes: [{ to: "$end" }]
+        }
       ]
     };
     const definition: FormDefinition = {
@@ -729,12 +1028,23 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
             field("contact", {}, { type: "radio" }),
             field("phone", {}, { rules: { requiredWhen: eq("contact", "phone") } }),
             field("gate", {}, { type: "checkbox" }),
-            field("secret", { hiddenValueBehavior: "exclude-from-submission" }, { rules: { visibleWhen: eq("gate", true) } }),
+            field(
+              "secret",
+              { hiddenValueBehavior: "exclude-from-submission" },
+              { rules: { visibleWhen: eq("gate", true) } }
+            ),
             field("echo", {}, { rules: { requiredWhen: eq("secret", "open") } }),
             field("branch", {}, { type: "select" }),
             field("detail"),
             field("extra", {}, { rules: { requiredWhen: eq("detail", "yes") } }),
-            { id: "billing", type: "container", configuration: {}, children: { content: [field("postcode", { dataKey: "code" }, { rules: { requiredWhen: eq("contact", "post") } })] } },
+            {
+              id: "billing",
+              type: "container",
+              configuration: {},
+              children: {
+                content: [field("postcode", { dataKey: "code" }, { rules: { requiredWhen: eq("contact", "post") } })]
+              }
+            },
             field("staff_note", {}, { rules: { requiredWhen: eq("host.role", "staff") } }),
             field("both", { required: true }, { rules: { requiredWhen: eq("contact", "never") } }),
             field("income", {}, { type: "number" }),
@@ -769,7 +1079,15 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const label = JSON.stringify(values);
       for (const withJourney of [true, false]) {
         const payload = abi.serializeContext(
-          { formId: "reach", values, locale: "en", form: definition.root, logLevel: "debug", externalData: { role: "staff" }, ...(withJourney ? { journey } : {}) },
+          {
+            formId: "reach",
+            values,
+            locale: "en",
+            form: definition.root,
+            logLevel: "debug",
+            externalData: { role: "staff" },
+            ...(withJourney ? { journey } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
         const text = await quickJs.run(payload);
@@ -781,7 +1099,17 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     }
     // The whole form has no skipped page: the stale detail then holds `extra` to its rule.
     const whole = abi.deserializeOutcome(
-      await quickJs.run(abi.serializeContext({ formId: "reach", values: { ...REACHABLE, branch: "y", detail: "yes" }, locale: "en", form: definition.root }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          {
+            formId: "reach",
+            values: { ...REACHABLE, branch: "y", detail: "yes" },
+            locale: "en",
+            form: definition.root
+          },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     );
     expect(codes(whole.errors)).toEqual(["extra:required"]);
 
@@ -790,7 +1118,9 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const modes = new SubmissionModeRegistry();
       modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
       modes.register({ id: "send", validate: false, sign: false, serverValidation: false });
-      const host = sandboxed ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() }) : undefined;
+      const host = sandboxed
+        ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() })
+        : undefined;
       const runtime = new FormRuntime(definition, {
         submissionModes: modes,
         validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
@@ -805,12 +1135,19 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       runtime.setValue("contact", "phone");
       runtime.setValue("both", "yes");
       const blocked = await runtime.submit("submit", envelope);
-      expect({ accepted: blocked.accepted, errors: codes(blocked.errors) }, label).toEqual({ accepted: false, errors: ["phone:required"] });
+      expect({ accepted: blocked.accepted, errors: codes(blocked.errors) }, label).toEqual({
+        accepted: false,
+        errors: ["phone:required"]
+      });
       expect(codes(await runtime.validate({ page: "how" })), label).toEqual(["phone:required"]);
       runtime.setValue("phone", "555 0100");
       const accepted = await runtime.submit("submit", envelope);
       expect(accepted.accepted, label).toBe(true);
-      expect(accepted.canonicalSubmission!.submission.values, label).toStrictEqual({ contact: "phone", phone: "555 0100", both: "yes" });
+      expect(accepted.canonicalSubmission!.submission.values, label).toStrictEqual({
+        contact: "phone",
+        phone: "555 0100",
+        both: "yes"
+      });
       dispose();
     }
     // A rule reading host.: the browser with a host context refuses, QuickJS over its envelope accepts.
@@ -822,7 +1159,12 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const sent = await hosted.submit("send", envelope);
     const values = sent.canonicalSubmission!.submission.values;
     const server = abi.deserializeOutcome(
-      await quickJs.run(abi.serializeContext({ formId: "reach", values, locale: "en", form: definition.root, journey, externalData: { role: "staff" } }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          { formId: "reach", values, locale: "en", form: definition.root, journey, externalData: { role: "staff" } },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     );
     expect(server.errors).toEqual([]);
     expect(server.values).toEqual(values);
@@ -849,13 +1191,17 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       }
     } as unknown as ComponentNode;
     for (const values of [{ ticked: "x" }, { ticked: "x", a: "", b: "" }, {}]) {
-      const payload = abi.serializeContext({ formId: "n", values, locale: "en", form: lenient, logLevel: "debug" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "n", values, locale: "en", form: lenient, logLevel: "debug" },
+        WasmValidationHost.STRICT_POLICY
+      );
       const text = await quickJs.run(payload);
       expect(text, JSON.stringify(values)).toBe(inProcess.run(payload));
       const outcome = abi.deserializeOutcome(text);
-      expect(outcome.errors.map((error) => `${error.componentId}:${error.code}`), JSON.stringify(values)).toEqual(
-        "ticked" in values ? [] : ["ticked:required"]
-      );
+      expect(
+        outcome.errors.map((error) => `${error.componentId}:${error.code}`),
+        JSON.stringify(values)
+      ).toEqual("ticked" in values ? [] : ["ticked:required"]);
     }
     quickJs.dispose?.();
   });
@@ -866,9 +1212,17 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
     const eq = (name: string, value: string | number | boolean | null): string => `${name} = ${JSON.stringify(value)}`;
     const staff = eq("host.role", "staff");
-    const envelope = { form: { id: "short", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
-    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
-    const field = (id: string, configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode => ({ id, type: "text", configuration, ...extra });
+    const envelope = {
+      form: { id: "short", version: "1" },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    };
+    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) =>
+      errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+    const field = (
+      id: string,
+      configuration: Record<string, unknown> = {},
+      extra: Partial<ComponentNode> = {}
+    ): ComponentNode => ({ id, type: "text", configuration, ...extra });
     // The engine's parity fixture (engine/tests/journey-kernel-parity.test.ts `leftOut`), spelled out for this package:
     // a two-page journey leaves most of the form off every page.
     const journey: Journey = {
@@ -891,10 +1245,25 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
             field("resident", { required: true }, { type: "select" }),
             field("extra", { required: true }),
             field("ref", { required: true }),
-            field("secret", { required: true, hiddenValueBehavior: "exclude-from-submission" }, { rules: { visibleWhen: eq("resident", "never") } }),
+            field(
+              "secret",
+              { required: true, hiddenValueBehavior: "exclude-from-submission" },
+              { rules: { visibleWhen: eq("resident", "never") } }
+            ),
             field("staff_ref", { required: true }, { rules: { visibleWhen: staff } }),
-            { id: "staff_box", type: "fieldset", configuration: {}, rules: { visibleWhen: staff }, children: { content: [field("nested_ref", { required: true })] } },
-            field("opt_in", { hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }),
+            {
+              id: "staff_box",
+              type: "fieldset",
+              configuration: {},
+              rules: { visibleWhen: staff },
+              children: { content: [field("nested_ref", { required: true })] }
+            },
+            field("opt_in", {
+              hidden: true,
+              required: true,
+              hiddenRequiredBehavior: "required",
+              hiddenValidationBehavior: "validate"
+            }),
             field("cost", {}, { type: "number" }),
             field("total", {}, { type: "number", rules: { value: "cost * 2" } }),
             field("code", { pattern: "[A-Z]{3}" })
@@ -921,7 +1290,15 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const label = JSON.stringify(values);
       for (const withJourney of [true, false]) {
         const payload = abi.serializeContext(
-          { formId: "short", values, locale: "en", form: definition.root, logLevel: "debug", externalData: { role: "staff" }, ...(withJourney ? { journey } : {}) },
+          {
+            formId: "short",
+            values,
+            locale: "en",
+            form: definition.root,
+            logLevel: "debug",
+            externalData: { role: "staff" },
+            ...(withJourney ? { journey } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
         const text = await quickJs.run(payload);
@@ -936,7 +1313,14 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const everything = abi.deserializeOutcome(
       await quickJs.run(
         abi.serializeContext(
-          { formId: "short", values: { ...FILLED, secret: "x", cost: 5, code: "ABC", extra: "stale" }, locale: "en", form: definition.root, journey, externalData: { role: "staff" } },
+          {
+            formId: "short",
+            values: { ...FILLED, secret: "x", cost: 5, code: "ABC", extra: "stale" },
+            locale: "en",
+            form: definition.root,
+            journey,
+            externalData: { role: "staff" }
+          },
           WasmValidationHost.STRICT_POLICY
         )
       )
@@ -947,7 +1331,18 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     // whose rule a server leaves unevaluated: such a
     // visibility is read as hidden for requiredness, so the whole form is as lax as the journey there.
     const whole = abi.deserializeOutcome(
-      await quickJs.run(abi.serializeContext({ formId: "short", values: { resident: "no", ref: "R-1", opt_in: "O-1" }, locale: "en", form: definition.root, externalData: { role: "staff" } }, WasmValidationHost.STRICT_POLICY))
+      await quickJs.run(
+        abi.serializeContext(
+          {
+            formId: "short",
+            values: { resident: "no", ref: "R-1", opt_in: "O-1" },
+            locale: "en",
+            form: definition.root,
+            externalData: { role: "staff" }
+          },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )
     );
     expect(codes(whole.errors)).toEqual(["extra:required"]);
 
@@ -956,7 +1351,9 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       const modes = new SubmissionModeRegistry();
       modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
       modes.register({ id: "send", validate: false, sign: false, serverValidation: false });
-      const host = sandboxed ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() }) : undefined;
+      const host = sandboxed
+        ? await WasmValidationHost.create([], { adapter: new QuickJsWasmHostAdapter() })
+        : undefined;
       const runtime = new FormRuntime(definition, {
         submissionModes: modes,
         validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
@@ -993,8 +1390,18 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     hosted.setValue("resident", "no");
     hosted.setValue("ref", "R-1");
     hosted.setValue("opt_in", "O-1");
-    expect(hosted.effectiveState("staff_ref")).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: true });
-    expect(hosted.effectiveState("nested_ref")).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: true });
+    expect(hosted.effectiveState("staff_ref")).toMatchObject({
+      visible: false,
+      requiredApplies: false,
+      runValidation: false,
+      submitValue: true
+    });
+    expect(hosted.effectiveState("nested_ref")).toMatchObject({
+      visible: false,
+      requiredApplies: false,
+      runValidation: false,
+      submitValue: true
+    });
     const unasked = await hosted.submit("submit", envelope);
     expect({ accepted: unasked.accepted, errors: codes(unasked.errors) }).toEqual({ accepted: true, errors: [] });
     expect(unasked.canonicalSubmission!.submission.values).toStrictEqual({ resident: "no", ref: "R-1", opt_in: "O-1" });
@@ -1006,7 +1413,19 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     expect(values).toStrictEqual({ ...FILLED });
     for (const answers of [values, unasked.canonicalSubmission!.submission.values]) {
       const server = abi.deserializeOutcome(
-        await quickJs.run(abi.serializeContext({ formId: "short", values: answers, locale: "en", form: definition.root, journey, externalData: { role: "staff" } }, WasmValidationHost.STRICT_POLICY))
+        await quickJs.run(
+          abi.serializeContext(
+            {
+              formId: "short",
+              values: answers,
+              locale: "en",
+              form: definition.root,
+              journey,
+              externalData: { role: "staff" }
+            },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
       expect(server.errors).toEqual([]);
       expect(server.values).toEqual(answers);
@@ -1020,8 +1439,12 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([], abi);
     const staff = 'host.role = "staff"';
-    const envelope = { form: { id: "short", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
-    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+    const envelope = {
+      form: { id: "short", version: "1" },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    };
+    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>) =>
+      errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
     // `ruled` is on no page, `listed` on the one page; both are required when the host says staff.
     const journey: Journey = { id: "short", pages: [{ id: "start", components: ["resident", "listed"] }] };
     const definition: FormDefinition = {
@@ -1034,7 +1457,18 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
         configuration: {},
         children: {
           content: [
-            { id: "resident", type: "select", configuration: { required: true, options: [{ value: "yes", label: "yes" }, { value: "no", label: "no" }, { value: "on", label: "on" }] } },
+            {
+              id: "resident",
+              type: "select",
+              configuration: {
+                required: true,
+                options: [
+                  { value: "yes", label: "yes" },
+                  { value: "no", label: "no" },
+                  { value: "on", label: "on" }
+                ]
+              }
+            },
             { id: "ruled", type: "text", configuration: {}, rules: { requiredWhen: staff } },
             { id: "listed", type: "text", configuration: {}, rules: { requiredWhen: staff } }
           ]
@@ -1043,10 +1477,22 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       journey: { journeys: [journey] }
     };
     // The server never reads a rule reading host., whatever `externalData` says: both engines, byte for byte.
-    for (const values of [{ resident: "no" }, { resident: "no", listed: "L-1" }, { resident: "no", ruled: "R-1", listed: "L-1" }]) {
+    for (const values of [
+      { resident: "no" },
+      { resident: "no", listed: "L-1" },
+      { resident: "no", ruled: "R-1", listed: "L-1" }
+    ]) {
       for (const externalData of [undefined, { role: "staff" }]) {
         const payload = abi.serializeContext(
-          { formId: "short", values, locale: "en", form: definition.root, journey, logLevel: "debug", ...(externalData ? { externalData } : {}) },
+          {
+            formId: "short",
+            values,
+            locale: "en",
+            form: definition.root,
+            journey,
+            logLevel: "debug",
+            ...(externalData ? { externalData } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
         const text = await quickJs.run(payload);
@@ -1072,7 +1518,10 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
     expect(runtime.isRequired("ruled")).toBe(false);
     expect(runtime.isRequired("listed")).toBe(true);
     const refused = await runtime.submit("submit", envelope);
-    expect({ accepted: refused.accepted, errors: codes(refused.errors) }).toEqual({ accepted: false, errors: ["listed:required"] });
+    expect({ accepted: refused.accepted, errors: codes(refused.errors) }).toEqual({
+      accepted: false,
+      errors: ["listed:required"]
+    });
     runtime.setValue("listed", "L-1");
     const accepted = await runtime.submit("submit", envelope);
     expect({ accepted: accepted.accepted, errors: codes(accepted.errors) }).toEqual({ accepted: true, errors: [] });
@@ -1127,7 +1576,16 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
           { id: "email", type: "text", configuration: { fills: "name" } },
           { id: "upload", type: "file" },
           { id: "keyed", type: "text", configuration: { dataKey: "k" } },
-          { id: "box", type: "fieldset", children: { content: [{ type: "journey-field", configuration: { componentId: "ghost" } }, { type: "journey-field", configuration: { componentId: "name" } }] } },
+          {
+            id: "box",
+            type: "fieldset",
+            children: {
+              content: [
+                { type: "journey-field", configuration: { componentId: "ghost" } },
+                { type: "journey-field", configuration: { componentId: "name" } }
+              ]
+            }
+          },
           { id: "to_section", type: "number", configuration: { fills: "money" } },
           { id: "note", type: "html", configuration: { fills: "name" } },
           { id: "work_email", type: "text", configuration: { fills: "email" } },
@@ -1143,8 +1601,16 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
   const malformed: unknown[] = [
     { id: "apply", pages: [{ id: "details", components: [{ id: "own" }] }] },
     { id: "apply", pages: [{ id: "details", components: [{ type: "journey-field", configuration: {} }] }] },
-    { id: "apply", pages: [{ id: "details", components: [{ id: "w", type: "journey-value", configuration: { to: "annual_income" } }] }] },
-    { id: "apply", pages: [{ id: "details", components: [{ id: "box", type: "fieldset", children: { content: ["email"] } }] }] }
+    {
+      id: "apply",
+      pages: [
+        { id: "details", components: [{ id: "w", type: "journey-value", configuration: { to: "annual_income" } }] }
+      ]
+    },
+    {
+      id: "apply",
+      pages: [{ id: "details", components: [{ id: "box", type: "fieldset", children: { content: ["email"] } }] }]
+    }
   ];
   const answers: Array<Record<string, unknown>> = [
     {},
@@ -1156,7 +1622,15 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     { ...APPLY_BELOW, approved_amount: 500 },
     { email: "ada@example.org", annual_income: 1000001 },
     // What a browser stores and never sends: own answers, and keys spelled like own ids.
-    { ...APPLY_BELOW, "@apply.m1": 12000, "@apply.m2": 12000, "@apply.m3": 12000, m1: 1, work_email: "x", income_total: 2 }
+    {
+      ...APPLY_BELOW,
+      "@apply.m1": 12000,
+      "@apply.m2": 12000,
+      "@apply.m3": 12000,
+      m1: 1,
+      work_email: "x",
+      income_total: 2
+    }
   ];
 
   it("runs at ABI 1.0.0, with the presentation, formula and data grid functions in the program", () => {
@@ -1200,10 +1674,22 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
         for (const unknownFields of ["strip", "keep", "reject"] as const) {
           for (const page of [undefined, "details", "income", "assist", "all", "nowhere"]) {
             const payload = abi.serializeContext(
-              { formId: "presentation", values, locale: "en", form, unknownFields, logLevel: "debug", ...(journey ? { journey } : {}), ...(page !== undefined ? { page } : {}) },
+              {
+                formId: "presentation",
+                values,
+                locale: "en",
+                form,
+                unknownFields,
+                logLevel: "debug",
+                ...(journey ? { journey } : {}),
+                ...(page !== undefined ? { page } : {})
+              },
               WasmValidationHost.STRICT_POLICY
             );
-            expect(await quickJs.run(payload), `${journey?.id ?? "form"}, ${unknownFields}, ${page ?? "no page"}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
+            expect(
+              await quickJs.run(payload),
+              `${journey?.id ?? "form"}, ${unknownFields}, ${page ?? "no page"}: ${JSON.stringify(values)}`
+            ).toBe(inProcess.run(payload));
             compared += 1;
           }
         }
@@ -1231,28 +1717,65 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
           { id: "email", type: "text", configuration: {} },
           ...calculated("`@apply.m1`", "total_at", "proof_at"),
           ...calculated("m1", "total_id", "proof_id"),
-          { id: "box", type: "fieldset", configuration: {}, children: { content: [{ id: "inside", type: "text", configuration: {} }] } },
+          {
+            id: "box",
+            type: "fieldset",
+            configuration: {},
+            children: { content: [{ id: "inside", type: "text", configuration: {} }] }
+          },
           ...calculated("box", "total_box", "proof_box")
         ]
       }
     } as typeof form;
-    const journey: Journey = { id: "apply", pages: [{ id: "p1", components: ["email", "total_at", "proof_at", "total_id", "proof_id", "box", "total_box", "proof_box", { id: "m1", type: "number" }] }] };
+    const journey: Journey = {
+      id: "apply",
+      pages: [
+        {
+          id: "p1",
+          components: [
+            "email",
+            "total_at",
+            "proof_at",
+            "total_id",
+            "proof_id",
+            "box",
+            "total_box",
+            "proof_box",
+            { id: "m1", type: "number" }
+          ]
+        }
+      ]
+    };
     const forged = { email: "a@b.co", "@apply.m1": 99, m1: 99, box: 99 };
     const answered = { ...forged, proof_at: "a", proof_id: "b", proof_box: "c" };
     for (const unknownFields of ["strip", "keep", "reject"] as const) {
       for (const values of [{ email: "a@b.co" }, forged, answered]) {
-        const payload = abi.serializeContext({ formId: "keep", values, locale: "en", form: root, unknownFields, logLevel: "debug", journey }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          { formId: "keep", values, locale: "en", form: root, unknownFields, logLevel: "debug", journey },
+          WasmValidationHost.STRICT_POLICY
+        );
         const inQuickJs = await quickJs.run(payload);
         expect(inQuickJs, `${unknownFields}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
         const outcome = abi.deserializeOutcome(inQuickJs as string);
         if (values !== answered) {
           // Every proof asked: nothing worked out from a forged key.
-          expect(outcome.errors.filter((error) => error.code === "required").map((error) => error.componentId).sort(), unknownFields).toEqual(["proof_at", "proof_box", "proof_id"]);
+          expect(
+            outcome.errors
+              .filter((error) => error.code === "required")
+              .map((error) => error.componentId)
+              .sort(),
+            unknownFields
+          ).toEqual(["proof_at", "proof_box", "proof_id"]);
         }
       }
     }
     const kept = abi.deserializeOutcome(
-      (await quickJs.run(abi.serializeContext({ formId: "keep", values: answered, locale: "en", form: root, unknownFields: "keep", journey }, WasmValidationHost.STRICT_POLICY))) as string
+      (await quickJs.run(
+        abi.serializeContext(
+          { formId: "keep", values: answered, locale: "en", form: root, unknownFields: "keep", journey },
+          WasmValidationHost.STRICT_POLICY
+        )
+      )) as string
     );
     expect(kept.errors).toEqual([]);
     expect(kept.values).toEqual(answered);
@@ -1265,20 +1788,57 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin)], abi);
     // I: the form keeps a section's entries at `@apply.m1`, where the own field `m1` would live.
     const keyedForm = presentationRoot();
-    keyedForm.children!.content!.push({ id: "sec", type: "repeatingSection", configuration: {}, collection: { collectionPath: "@apply.m1" }, children: { content: [{ id: "row_f", type: "text", configuration: {} }] } });
-    const withoutM1: Journey = { ...apply, pages: apply.pages.map((page) => (page.id === "income" ? { ...page, components: (page.components ?? []).filter((entry) => typeof entry === "string" || entry.id !== "m1") } : page)) };
+    keyedForm.children!.content!.push({
+      id: "sec",
+      type: "repeatingSection",
+      configuration: {},
+      collection: { collectionPath: "@apply.m1" },
+      children: { content: [{ id: "row_f", type: "text", configuration: {} }] }
+    });
+    const withoutM1: Journey = {
+      ...apply,
+      pages: apply.pages.map((page) =>
+        page.id === "income"
+          ? {
+              ...page,
+              components: (page.components ?? []).filter((entry) => typeof entry === "string" || entry.id !== "m1")
+            }
+          : page
+      )
+    };
     const spaced: Journey = { ...apply, id: "apply now" };
-    const spacedIdsOnly: Journey = { ...spaced, pages: spaced.pages.map((page) => ({ ...page, components: (page.components ?? []).filter((entry) => typeof entry === "string") })) };
+    const spacedIdsOnly: Journey = {
+      ...spaced,
+      pages: spaced.pages.map((page) => ({
+        ...page,
+        components: (page.components ?? []).filter((entry) => typeof entry === "string")
+      }))
+    };
     const cases: Array<[string, typeof form, Journey, Journey]> = [
       ["H", form, spaced, spacedIdsOnly],
       ["I", keyedForm, apply, withoutM1]
     ];
     for (const [rule, root, journey, without] of cases) {
-      for (const values of [...answers, { email: "a@b.co", annual_income: 60000, "@apply.m1": "note", "@apply_now.m1": 3 }]) {
+      for (const values of [
+        ...answers,
+        { email: "a@b.co", annual_income: 60000, "@apply.m1": "note", "@apply_now.m1": 3 }
+      ]) {
         for (const unknownFields of ["strip", "keep", "reject"] as const) {
           for (const page of [undefined, "details", "income"]) {
             const context = (judged: Journey) =>
-              abi.serializeContext({ formId: "presentation", values, locale: "en", form: root, unknownFields, logLevel: "debug", journey: judged, ...(page !== undefined ? { page } : {}) }, WasmValidationHost.STRICT_POLICY);
+              abi.serializeContext(
+                {
+                  formId: "presentation",
+                  values,
+                  locale: "en",
+                  form: root,
+                  unknownFields,
+                  logLevel: "debug",
+                  journey: judged,
+                  ...(page !== undefined ? { page } : {})
+                },
+                WasmValidationHost.STRICT_POLICY
+              );
             const label = `${rule}, ${unknownFields}, ${page ?? "no page"}: ${JSON.stringify(values)}`;
             const inQuickJs = await quickJs.run(context(journey));
             expect(inQuickJs, label).toBe(inProcess.run(context(journey)));
@@ -1295,9 +1855,21 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     const abi = new JsonWasmAbi();
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin)], abi);
     const judge = async (values: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-      abi.deserializeOutcome(await quickJs.run(abi.serializeContext({ formId: "presentation", values, locale: "en", form, journey: apply, ...extra }, WasmValidationHost.STRICT_POLICY)));
-    const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined; parameters?: Record<string, unknown> | undefined }>) =>
-      errors.map((error) => `${error.componentId ?? error.parameters?.field ?? "-"}:${error.code}`).sort();
+      abi.deserializeOutcome(
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "presentation", values, locale: "en", form, journey: apply, ...extra },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
+      );
+    const codes = (
+      errors: ReadonlyArray<{
+        code: string;
+        componentId?: string | undefined;
+        parameters?: Record<string, unknown> | undefined;
+      }>
+    ) => errors.map((error) => `${error.componentId ?? error.parameters?.field ?? "-"}:${error.code}`).sort();
 
     expect(codes((await judge({})).errors)).toEqual(["annual_income:required", "email:required"]);
     const indexOf = (values: Record<string, unknown>) =>
@@ -1347,10 +1919,24 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     for (const candidate of malformed) {
       expect(validateJourneyShape(candidate).length, JSON.stringify(candidate)).toBeGreaterThan(0);
       expect(kernelIsJourney(candidate), JSON.stringify(candidate)).toBe(false);
-      const payload = abi.serializeContext({ formId: "presentation", values: APPLY_BELOW, locale: "en", form, journey: candidate as Journey, logLevel: "debug" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        {
+          formId: "presentation",
+          values: APPLY_BELOW,
+          locale: "en",
+          form,
+          journey: candidate as Journey,
+          logLevel: "debug"
+        },
+        WasmValidationHost.STRICT_POLICY
+      );
       const text = await quickJs.run(payload);
       expect(text, JSON.stringify(candidate)).toBe(inProcess.run(payload));
-      expect(abi.deserializeOutcome(text).errors[0], JSON.stringify(candidate)).toEqual({ code: "journey.invalid", stage: "journey", source: "wasm" });
+      expect(abi.deserializeOutcome(text).errors[0], JSON.stringify(candidate)).toEqual({
+        code: "journey.invalid",
+        stage: "journey",
+        source: "wasm"
+      });
     }
     // Own layouts nested as deep as a definition may go (32 levels, the component-depth limit): the
     // shape check and the placement walk with stacks of their own. Deeper is refused before any
@@ -1364,7 +1950,17 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     };
     const nest = (count: number) =>
       abi.serializeContext(
-        { formId: "presentation", values: { annual_income: 5 }, locale: "en", form, journey: { id: "deep", pages: [{ id: "p", components: [layers(count), "annual_income"] }] } as unknown as Journey, page: "p" },
+        {
+          formId: "presentation",
+          values: { annual_income: 5 },
+          locale: "en",
+          form,
+          journey: {
+            id: "deep",
+            pages: [{ id: "p", components: [layers(count), "annual_income"] }]
+          } as unknown as Journey,
+          page: "p"
+        },
         WasmValidationHost.STRICT_POLICY
       );
     const nested = nest(31);
@@ -1391,10 +1987,29 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
       configuration: {},
       children: {
         content: [
-          { id: "kind", type: "select", configuration: { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }, { value: "skip", label: "skip" }, { value: "next", label: "next" }, { value: "route", label: "route" }, { value: "summary", label: "summary" }, { value: "questions", label: "questions" }] } },
+          {
+            id: "kind",
+            type: "select",
+            configuration: {
+              options: [
+                { value: "short", label: "short" },
+                { value: "full", label: "full" },
+                { value: "skip", label: "skip" },
+                { value: "next", label: "next" },
+                { value: "route", label: "route" },
+                { value: "summary", label: "summary" },
+                { value: "questions", label: "questions" }
+              ]
+            }
+          },
           { id: "go", type: "button", configuration: {} },
           { id: "banner", type: "html", configuration: {}, rules: { value: '"worked out"' } },
-          { id: "box", type: "fieldset", configuration: {}, children: { content: [{ id: "inside", type: "text", configuration: {} }] } },
+          {
+            id: "box",
+            type: "fieldset",
+            configuration: {},
+            children: { content: [{ id: "inside", type: "text", configuration: {} }] }
+          },
           {
             id: "orders_grid",
             type: "dataGrid",
@@ -1407,21 +2022,49 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
       }
     };
     const cases: Array<Record<string, unknown>> = [
-      { kind: "short", go: "clicked", banner: "sent", box: 1, inside: "kept", "orders[0].qty": 3, orders: [{ qty: 3 }] },
+      {
+        kind: "short",
+        go: "clicked",
+        banner: "sent",
+        box: 1,
+        inside: "kept",
+        "orders[0].qty": 3,
+        orders: [{ qty: 3 }]
+      },
       { kind: "full", "orders[0].qty": 3 },
       { kind: "short", "orders[0].qty": 3 }
     ];
     for (const values of cases) {
       for (const unknownFields of ["strip", "keep", "reject"] as const) {
-        const payload = abi.serializeContext({ formId: "f", values, locale: "en", form: tree, unknownFields, logLevel: "debug" }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          { formId: "f", values, locale: "en", form: tree, unknownFields, logLevel: "debug" },
+          WasmValidationHost.STRICT_POLICY
+        );
         expect(await quickJs.run(payload), `${unknownFields}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
       }
     }
     const run = async (values: Record<string, unknown>, unknownFields: "strip" | "keep" | "reject") =>
-      abi.deserializeOutcome(await quickJs.run(abi.serializeContext({ formId: "f", values, locale: "en", form: tree, unknownFields }, WasmValidationHost.STRICT_POLICY)));
+      abi.deserializeOutcome(
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values, locale: "en", form: tree, unknownFields },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
+      );
     expect((await run(cases[0]!, "strip")).values).toEqual({ kind: "short", inside: "kept" });
-    expect((await run(cases[0]!, "keep")).values).toEqual({ kind: "short", go: "clicked", banner: "sent", box: 1, inside: "kept" });
-    expect((await run(cases[0]!, "reject")).errors.map((error) => error.parameters?.field)).toEqual(["banner", "box", "go"]);
+    expect((await run(cases[0]!, "keep")).values).toEqual({
+      kind: "short",
+      go: "clicked",
+      banner: "sent",
+      box: 1,
+      inside: "kept"
+    });
+    expect((await run(cases[0]!, "reject")).errors.map((error) => error.parameters?.field)).toEqual([
+      "banner",
+      "box",
+      "go"
+    ]);
     expect((await run(cases[1]!, "strip")).values).toEqual({ kind: "full", "orders[0].qty": 3 });
     expect((await run(cases[2]!, "reject")).values).toEqual({ kind: "short" });
     quickJs.dispose?.();
@@ -1444,11 +2087,21 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
   };
   const eq = (path: string, value: string): string => `${path} = ${JSON.stringify(value)}`;
   type Steps = (runtime: FormRuntime) => void;
-  const all = (...steps: Steps[]): Steps => (runtime) => steps.forEach((step) => step(runtime));
-  const set = (path: string, value: unknown): Steps => (runtime) => runtime.setValue(path, value);
-  const fill = (aliasId: string, value: unknown): Steps => (runtime) => runtime.setValue(runtime.presentationValuePathOf(aliasId) as string, value);
+  const all =
+    (...steps: Steps[]): Steps =>
+    (runtime) =>
+      steps.forEach((step) => step(runtime));
+  const set =
+    (path: string, value: unknown): Steps =>
+    (runtime) =>
+      runtime.setValue(path, value);
+  const fill =
+    (aliasId: string, value: unknown): Steps =>
+    (runtime) =>
+      runtime.setValue(runtime.presentationValuePathOf(aliasId) as string, value);
   const months = (each: number): Steps => all(set("@apply.m1", each), set("@apply.m2", each), set("@apply.m3", each));
-  const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+  const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] =>
+    errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
   const definitionOf = (journey: Journey, root: ComponentNode = presentationRoot()): FormDefinition => ({
     id: "presentation",
     version: "1.0.0",
@@ -1478,7 +2131,11 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     clientDerived: string[] | undefined;
   }
 
-  async function judge(definition: FormDefinition, steps: Steps, unknownFields?: "strip" | "keep" | "reject"): Promise<Side> {
+  async function judge(
+    definition: FormDefinition,
+    steps: Steps,
+    unknownFields?: "strip" | "keep" | "reject"
+  ): Promise<Side> {
     const journey = definition.journey?.journeys?.[0] as Journey;
     const abi = new JsonWasmAbi();
     const hosts: WasmValidationHost[] = [];
@@ -1499,15 +2156,23 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     };
     const runtime = await make();
     const asked: unknown[] = [];
-    runtime.events().subscribe("WASM_VALIDATION_COMPLETED", (event) => asked.push((event.data as { requestValues: unknown }).requestValues));
+    runtime
+      .events()
+      .subscribe("WASM_VALIDATION_COMPLETED", (event) =>
+        asked.push((event.data as { requestValues: unknown }).requestValues)
+      );
     const path = runtime.journeyView()?.path;
     const submitted = await runtime.submit("submit", envelope);
     const kinds = runtime.presentationIndex()?.kindOf;
-    const isOwn = (error: { componentId?: string | undefined }): boolean => error.componentId !== undefined && kinds !== undefined && Object.hasOwn(kinds, error.componentId);
+    const isOwn = (error: { componentId?: string | undefined }): boolean =>
+      error.componentId !== undefined && kinds !== undefined && Object.hasOwn(kinds, error.componentId);
     const values =
       submitted.accepted && submitted.canonicalSubmission
         ? submitted.canonicalSubmission.submission.values
-        : ((await (await make()).submit("send", envelope)).canonicalSubmission?.submission.values as Record<string, unknown>);
+        : ((await (await make()).submit("send", envelope)).canonicalSubmission?.submission.values as Record<
+            string,
+            unknown
+          >);
     const side: Side = {
       accepted: submitted.accepted,
       errors: codes(submitted.errors.filter((error) => !isOwn(error))),
@@ -1526,7 +2191,15 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin)], abi);
     const inProcess = new InProcessWasmHostAdapter().instantiate([plugin], abi);
     const payload = abi.serializeContext(
-      { formId: definition.id, values, locale: "en", form: definition.root, journey, logLevel: "debug", ...(unknownFields !== undefined ? { unknownFields } : {}) },
+      {
+        formId: definition.id,
+        values,
+        locale: "en",
+        form: definition.root,
+        journey,
+        logLevel: "debug",
+        ...(unknownFields !== undefined ? { unknownFields } : {})
+      },
       WasmValidationHost.STRICT_POLICY
     );
     const raw = await quickJs.run(payload);
@@ -1556,7 +2229,14 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
   // seconds when the machine is busy: the 30 s ceiling is set on them rather than left at 5 s.
   it("an alias, a worked-out value, a skipped page and a field in a section no page lists", async () => {
     const form = definitionOf(applyJourney());
-    expect(await judge(form, months(12000))).toMatchObject({ accepted: false, errors: ["email:required"], own: ["work_email:required"], pageId: "details", hosts: { email: "work_email" }, asked: [] });
+    expect(await judge(form, months(12000))).toMatchObject({
+      accepted: false,
+      errors: ["email:required"],
+      own: ["work_email:required"],
+      pageId: "details",
+      hosts: { email: "work_email" },
+      asked: []
+    });
     expect(await judge(form, all(fill("work_email", "ada@example.org"), months(12000)))).toMatchObject({
       accepted: true,
       values: APPLY_BELOW,
@@ -1564,9 +2244,18 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
       asked: [APPLY_BELOW],
       clientDerived: ["annual_income"]
     });
-    const optional = definitionOf(applyJourney(), rootWith((root) => void ((root.children!.content![0] as ComponentNode).configuration = { label: "Email" })));
-    expect(await judge(optional, months(12000))).toMatchObject({ accepted: false, errors: [], own: ["work_email:required"] });
-    expect(await judge(form, all(fill("work_email", "ada@example.org"), months(20000), set("approved_amount", 500)))).toMatchObject({
+    const optional = definitionOf(
+      applyJourney(),
+      rootWith((root) => void ((root.children!.content![0] as ComponentNode).configuration = { label: "Email" }))
+    );
+    expect(await judge(optional, months(12000))).toMatchObject({
+      accepted: false,
+      errors: [],
+      own: ["work_email:required"]
+    });
+    expect(
+      await judge(form, all(fill("work_email", "ada@example.org"), months(20000), set("approved_amount", 500)))
+    ).toMatchObject({
       accepted: true,
       values: APPLY_ABOVE,
       path: ["details", "income", "assist"],
@@ -1582,32 +2271,77 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
       asked: [],
       clientDerived: ["annual_income"]
     });
-    const conditional = definitionOf(applyWith({ details: { routes: [{ when: `not(${eq("name", "ask")})`, to: "assist" }] } }));
-    expect(await judge(conditional, all(fill("work_email", "a@b.co"), set("name", "skip"), set("annual_income", 36000), months(12000)))).toMatchObject({
+    const conditional = definitionOf(
+      applyWith({ details: { routes: [{ when: `not(${eq("name", "ask")})`, to: "assist" }] } })
+    );
+    expect(
+      await judge(
+        conditional,
+        all(fill("work_email", "a@b.co"), set("name", "skip"), set("annual_income", 36000), months(12000))
+      )
+    ).toMatchObject({
       accepted: true,
       values: { email: "a@b.co", name: "skip" },
       path: ["details", "assist"],
       clientDerived: undefined
     });
-    expect(await judge(conditional, all(fill("work_email", "a@b.co"), set("name", "ask")))).toMatchObject({ accepted: false, errors: ["annual_income:required"], hosts: { annual_income: "income_total" } });
-    expect(await judge(form, fill("work_email", "a@b.co"))).toMatchObject({ accepted: false, errors: ["annual_income:required"], own: [], pageId: "income" });
-    expect(await judge(definitionOf(publicVariant()), all(set("email", "a@b.co"), set("name", "Ada")))).toMatchObject({ accepted: false, errors: ["annual_income:required"], path: ["all"], hosts: {} });
+    expect(await judge(conditional, all(fill("work_email", "a@b.co"), set("name", "ask")))).toMatchObject({
+      accepted: false,
+      errors: ["annual_income:required"],
+      hosts: { annual_income: "income_total" }
+    });
+    expect(await judge(form, fill("work_email", "a@b.co"))).toMatchObject({
+      accepted: false,
+      errors: ["annual_income:required"],
+      own: [],
+      pageId: "income"
+    });
+    expect(await judge(definitionOf(publicVariant()), all(set("email", "a@b.co"), set("name", "Ada")))).toMatchObject({
+      accepted: false,
+      errors: ["annual_income:required"],
+      path: ["all"],
+      hosts: {}
+    });
   }, 30_000);
 
   it("emptiness, own keys, ignored nodes, a calculation reading an own answer, and two aliases of one field", async () => {
     // no page is passed over: the alias's page stays on the path, showing nothing, while its target hides.
-    const hiding = definitionOf(applyJourney(), rootWith((root) => void ((root.children!.content![0] as ComponentNode).rules = { visibleWhen: eq("name", "show") })));
-    expect(await judge(hiding, all(set("name", "hide"), months(12000)))).toMatchObject({ accepted: true, path: ["details", "income"], values: { name: "hide", annual_income: 36000 } });
-    expect(await judge(hiding, all(set("name", "show"), months(12000)))).toMatchObject({ accepted: false, errors: ["email:required"], own: ["work_email:required"], path: ["details", "income"] });
+    const hiding = definitionOf(
+      applyJourney(),
+      rootWith(
+        (root) => void ((root.children!.content![0] as ComponentNode).rules = { visibleWhen: eq("name", "show") })
+      )
+    );
+    expect(await judge(hiding, all(set("name", "hide"), months(12000)))).toMatchObject({
+      accepted: true,
+      path: ["details", "income"],
+      values: { name: "hide", annual_income: 36000 }
+    });
+    expect(await judge(hiding, all(set("name", "show"), months(12000)))).toMatchObject({
+      accepted: false,
+      errors: ["email:required"],
+      own: ["work_email:required"],
+      path: ["details", "income"]
+    });
 
     // an honest browser passes reject as it passes strip and keep — no own key reaches the program.
     for (const unknownFields of ["strip", "keep", "reject"] as const) {
       const sent = await judge(
         definitionOf(applyJourney()),
-        all(fill("work_email", "ada@example.org"), months(12000), set("@public.note", "left by another presentation"), set("@apply.stray", 1)),
+        all(
+          fill("work_email", "ada@example.org"),
+          months(12000),
+          set("@public.note", "left by another presentation"),
+          set("@apply.stray", 1)
+        ),
         unknownFields
       );
-      expect(sent, unknownFields).toMatchObject({ accepted: true, errors: [], values: APPLY_BELOW, asked: [APPLY_BELOW] });
+      expect(sent, unknownFields).toMatchObject({
+        accepted: true,
+        errors: [],
+        values: APPLY_BELOW,
+        asked: [APPLY_BELOW]
+      });
     }
 
     // every usability rule broken once, beside nodes in use: the browser runs what is left.
@@ -1620,7 +2354,16 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
             { id: "email", type: "text", configuration: { fills: "name" } },
             { id: "upload", type: "file" },
             { id: "keyed", type: "text", configuration: { dataKey: "k" } },
-            { id: "box", type: "fieldset", children: { content: [{ type: "journey-field", configuration: { componentId: "ghost" } }, { type: "journey-field", configuration: { componentId: "name" } }] } },
+            {
+              id: "box",
+              type: "fieldset",
+              children: {
+                content: [
+                  { type: "journey-field", configuration: { componentId: "ghost" } },
+                  { type: "journey-field", configuration: { componentId: "name" } }
+                ]
+              }
+            },
             { id: "to_section", type: "number", configuration: { fills: "money" } },
             { id: "note", type: "html", configuration: { fills: "name" } },
             { id: "work_email", type: "text", configuration: { fills: "email" } },
@@ -1632,13 +2375,43 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
         { id: "assist", components: ["approved_amount"] }
       ]
     };
-    expect(await judge(definitionOf(broken), () => undefined)).toMatchObject({ accepted: false, errors: ["annual_income:required", "email:required"], own: [], path: ["details"], hosts: { email: "work_email", annual_income: "first_total" } });
-    const ran = await judge(definitionOf(broken), all(fill("work_email", "a@b.co"), set("@apply.to_section", 7), set("name", "more"), set("approved_amount", 9), set("@apply.keyed", "x")));
-    expect(ran).toMatchObject({ accepted: true, values: { email: "a@b.co", name: "more", annual_income: 7, approved_amount: 9 }, path: ["details", "assist"], clientDerived: ["annual_income"] });
+    expect(await judge(definitionOf(broken), () => undefined)).toMatchObject({
+      accepted: false,
+      errors: ["annual_income:required", "email:required"],
+      own: [],
+      path: ["details"],
+      hosts: { email: "work_email", annual_income: "first_total" }
+    });
+    const ran = await judge(
+      definitionOf(broken),
+      all(
+        fill("work_email", "a@b.co"),
+        set("@apply.to_section", 7),
+        set("name", "more"),
+        set("approved_amount", 9),
+        set("@apply.keyed", "x")
+      )
+    );
+    expect(ran).toMatchObject({
+      accepted: true,
+      values: { email: "a@b.co", name: "more", annual_income: 7, approved_amount: 9 },
+      path: ["details", "assist"],
+      clientDerived: ["annual_income"]
+    });
 
     // a form calculation reading an own answer reads nothing on either side.
-    const reading = rootWith((root) => void root.children!.content!.push({ id: "first_month", type: "number", configuration: {}, rules: { value: "sum(`@apply.m1`)" } }));
-    expect(await judge(definitionOf(applyJourney(), reading), all(fill("work_email", "ada@example.org"), months(12000)))).toMatchObject({
+    const reading = rootWith(
+      (root) =>
+        void root.children!.content!.push({
+          id: "first_month",
+          type: "number",
+          configuration: {},
+          rules: { value: "sum(`@apply.m1`)" }
+        })
+    );
+    expect(
+      await judge(definitionOf(applyJourney(), reading), all(fill("work_email", "ada@example.org"), months(12000)))
+    ).toMatchObject({
       accepted: true,
       values: { ...APPLY_BELOW, first_month: 0 },
       clientDerived: ["annual_income", "first_month"]
@@ -1648,14 +2421,41 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     const branches: Journey = {
       id: "branches",
       pages: [
-        { id: "which", components: ["name", "annual_income"], routes: [{ when: eq("name", "home"), to: "home" }, { when: eq("name", "work"), to: "work" }, { to: "$end" }] },
-        { id: "home", components: [{ id: "home_email", type: "text", configuration: { fills: "email" } }], routes: [{ to: "$end" }] },
+        {
+          id: "which",
+          components: ["name", "annual_income"],
+          routes: [{ when: eq("name", "home"), to: "home" }, { when: eq("name", "work"), to: "work" }, { to: "$end" }]
+        },
+        {
+          id: "home",
+          components: [{ id: "home_email", type: "text", configuration: { fills: "email" } }],
+          routes: [{ to: "$end" }]
+        },
         { id: "work", components: [{ id: "office_email", type: "text", configuration: { fills: "email" } }] }
       ]
     };
-    expect(await judge(definitionOf(branches), all(set("name", "work"), set("annual_income", 1)))).toMatchObject({ accepted: false, errors: ["email:required"], pageId: "work", hosts: { email: "office_email" } });
-    expect(await judge(definitionOf(branches), all(set("name", "home"), set("annual_income", 1), fill("home_email", "a@b.co")))).toMatchObject({ accepted: true, values: { name: "home", annual_income: 1, email: "a@b.co" }, path: ["which", "home"] });
-    expect(await judge(definitionOf(branches), all(set("name", "other"), set("annual_income", 1), set("email", "left@example.org")))).toMatchObject({ accepted: true, values: { name: "other", annual_income: 1 }, path: ["which"] });
+    expect(await judge(definitionOf(branches), all(set("name", "work"), set("annual_income", 1)))).toMatchObject({
+      accepted: false,
+      errors: ["email:required"],
+      pageId: "work",
+      hosts: { email: "office_email" }
+    });
+    expect(
+      await judge(
+        definitionOf(branches),
+        all(set("name", "home"), set("annual_income", 1), fill("home_email", "a@b.co"))
+      )
+    ).toMatchObject({
+      accepted: true,
+      values: { name: "home", annual_income: 1, email: "a@b.co" },
+      path: ["which", "home"]
+    });
+    expect(
+      await judge(
+        definitionOf(branches),
+        all(set("name", "other"), set("annual_income", 1), set("email", "left@example.org"))
+      )
+    ).toMatchObject({ accepted: true, values: { name: "other", annual_income: 1 }, path: ["which"] });
   }, 30_000);
 });
 
@@ -1663,7 +2463,12 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
   const abi = new JsonWasmAbi();
   const todays = [FORMULA_TODAY, FORMULA_NEXT_YEAR, undefined] as const;
   type Outcome = ReturnType<JsonWasmAbi["deserializeOutcome"]>;
-  type Extra = { journey?: Journey; page?: string; unknownFields?: "strip" | "keep" | "reject"; formulaErrors?: FormulaErrorPolicy };
+  type Extra = {
+    journey?: Journey;
+    page?: string;
+    unknownFields?: "strip" | "keep" | "reject";
+    formulaErrors?: FormulaErrorPolicy;
+  };
 
   /** Both engines over the same plugin: function-backed in-process, its derived source in QuickJS. */
   async function engines() {
@@ -1673,9 +2478,22 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
     return { inProcess, quickJs };
   }
 
-  function payload(form: ComponentNode, values: Record<string, unknown>, today: string | undefined, extra: Extra = {}): string {
+  function payload(
+    form: ComponentNode,
+    values: Record<string, unknown>,
+    today: string | undefined,
+    extra: Extra = {}
+  ): string {
     return abi.serializeContext(
-      { formId: "formulas", values, locale: "en", form, logLevel: "debug", ...(today !== undefined ? { today } : {}), ...extra },
+      {
+        formId: "formulas",
+        values,
+        locale: "en",
+        form,
+        logLevel: "debug",
+        ...(today !== undefined ? { today } : {}),
+        ...extra
+      },
       WasmValidationHost.STRICT_POLICY
     );
   }
@@ -1707,7 +2525,10 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
               }
               const crossing = payload(form, values, today, extra);
               const theirs = await quickJs.run(crossing);
-              expect(theirs, `${withJourney ? "journey" : "form"}, today ${today ?? "absent"}, ${unknownFields}, ${page ?? "no page"}: ${label}`).toBe(inProcess.run(crossing));
+              expect(
+                theirs,
+                `${withJourney ? "journey" : "form"}, today ${today ?? "absent"}, ${unknownFields}, ${page ?? "no page"}: ${label}`
+              ).toBe(inProcess.run(crossing));
               compared += 1;
             }
           }
@@ -1726,13 +2547,18 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
     const { inProcess, quickJs } = await engines();
     const form = formulaRoot();
     const journey = formulaJourney();
-    async function judge(values: Record<string, unknown>, today: string | undefined, withJourney = true): Promise<Outcome> {
+    async function judge(
+      values: Record<string, unknown>,
+      today: string | undefined,
+      withJourney = true
+    ): Promise<Outcome> {
       const crossing = payload(form, values, today, withJourney ? { journey } : {});
       const theirs = await quickJs.run(crossing);
       expect(theirs, `today ${today ?? "absent"}: ${JSON.stringify(values)}`).toBe(inProcess.run(crossing));
       return abi.deserializeOutcome(theirs);
     }
-    const codes = (outcome: Outcome): string[] => outcome.errors.map((error) => `${error.code}:${error.componentId ?? "-"}`);
+    const codes = (outcome: Outcome): string[] =>
+      outcome.errors.map((error) => `${error.code}:${error.componentId ?? "-"}`);
 
     // The honest answers on the fixture's day.
     // With the journey, the page whose `when` reads the clock is named by its id beside the components.
@@ -1768,7 +2594,10 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
     const unexplained = formulaHonestAnswers();
     delete unexplained.big_reason;
     const secret = await judge(unexplained, FORMULA_TODAY);
-    expect(secret.errors.find((error) => error.componentId === "big_reason")).toMatchObject({ code: "required", source: "wasm" });
+    expect(secret.errors.find((error) => error.componentId === "big_reason")).toMatchObject({
+      code: "required",
+      source: "wasm"
+    });
     expect(secret.serverRules).toEqual([...FORMULA_SERVER_RULES]);
 
     // Below the thresholds: no bonus at all (the if has no else), the small size, no reason asked.
@@ -1783,7 +2612,11 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
     // overwritten, the browser-only one taken as sent.
     const stale = await judge(formulaStaleAnswers(), FORMULA_TODAY);
     expect(codes(stale)).toEqual([]);
-    const recomputed = (stale.logs?.find((entry) => entry.message === "calculations recomputed")?.data as { fields?: string[] } | undefined)?.fields ?? [];
+    const recomputed =
+      (
+        stale.logs?.find((entry) => entry.message === "calculations recomputed")?.data as
+          { fields?: string[] } | undefined
+      )?.fields ?? [];
     expect(recomputed).toContain("size");
     expect(recomputed).toContain("total");
     expect(recomputed).toContain("deadline");
@@ -1813,34 +2646,53 @@ describe("QuickJS vs in-process kernel parity: formulas", () => {
     // No day at all, no journey: the clock-reading rules are left alone, the sent answers kept
     // (still held to the field's own checks, so a date stays a date) and listed as the browser's,
     // the clock-dependent components still named.
-    const undated = await judge({ ...formulaHonestAnswers(), month_start: "2000-01-01", age_years: 99, overdue: false, size: "small" }, undefined, false);
+    const undated = await judge(
+      { ...formulaHonestAnswers(), month_start: "2000-01-01", age_years: 99, overdue: false, size: "small" },
+      undefined,
+      false
+    );
     expect(codes(undated)).toEqual([]);
     expect(undated.clockDependent).toEqual([...FORMULA_CLOCK_DEPENDENT]);
     expect(undated.serverRules).toEqual([...FORMULA_SERVER_RULES]);
     expect(undated.values).toMatchObject({ month_start: "2000-01-01", age_years: 99, overdue: false, size: "large" });
-    expect(undated.clientDerived).toEqual(expect.arrayContaining(["month_start", "age_years", "overdue", "local_note"]));
+    expect(undated.clientDerived).toEqual(
+      expect.arrayContaining(["month_start", "age_years", "overdue", "local_note"])
+    );
     quickJs.dispose?.();
   });
 
   it("fails alike under formulaErrors fail for a formula with a typo and judges nothing else; warns under warn, and reads a word that is neither as no word", async () => {
     const { inProcess, quickJs } = await engines();
     const typo = formulaRootWithTypo();
-    async function judge(form: ComponentNode, policy: FormulaErrorPolicy | undefined, values: Record<string, unknown> = {}): Promise<Outcome> {
+    async function judge(
+      form: ComponentNode,
+      policy: FormulaErrorPolicy | undefined,
+      values: Record<string, unknown> = {}
+    ): Promise<Outcome> {
       const crossing = payload(form, values, FORMULA_TODAY, policy === undefined ? {} : { formulaErrors: policy });
       const theirs = await quickJs.run(crossing);
       expect(theirs, `policy ${policy ?? "the form's own"}`).toBe(inProcess.run(crossing));
       return abi.deserializeOutcome(theirs);
     }
     const warnings = (outcome: Outcome): string[] =>
-      (outcome.logs ?? []).filter((entry) => entry.level === "warn" && entry.message.startsWith("formula invalid")).map((entry) => entry.message);
+      (outcome.logs ?? [])
+        .filter((entry) => entry.level === "warn" && entry.message.startsWith("formula invalid"))
+        .map((entry) => entry.message);
 
     // The form says fail: one error naming the site, and nothing else judged (email is required).
     const refused = await judge(typo, undefined);
     expect(refused.errors).toHaveLength(1);
-    expect(refused.errors[0]).toMatchObject({ code: "formula.invalid", stage: "definition", source: "wasm", parameters: { where: "rules:total:value" } });
+    expect(refused.errors[0]).toMatchObject({
+      code: "formula.invalid",
+      stage: "definition",
+      source: "wasm",
+      parameters: { where: "rules:total:value" }
+    });
     expect(refused.errors[0]?.componentId).toBeUndefined();
     expect(refused.errors.map((error) => error.code)).not.toContain("required");
-    expect((refused.logs ?? []).some((entry) => entry.level === "error" && entry.message.includes("rules:total:value"))).toBe(true);
+    expect(
+      (refused.logs ?? []).some((entry) => entry.level === "error" && entry.message.includes("rules:total:value"))
+    ).toBe(true);
     expect(await judge(typo, "fail")).toEqual(refused);
 
     // The host says warn: the typo's rule reads as absent, a warn line names the site, the rest
@@ -1878,7 +2730,11 @@ describe("QuickJS vs in-process kernel parity: a field pattern that does not com
     children: { content: [{ id: "code", type: "text", configuration: { pattern, patternMessage: "bad shape" } }] }
   });
 
-  async function runBoth(root: ComponentNode, values: Record<string, unknown>, formulaErrors?: FormulaErrorPolicy): Promise<{ inProcess: string; quickJs: string }> {
+  async function runBoth(
+    root: ComponentNode,
+    values: Record<string, unknown>,
+    formulaErrors?: FormulaErrorPolicy
+  ): Promise<{ inProcess: string; quickJs: string }> {
     const abi = new JsonWasmAbi();
     const inProcess = await new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter().instantiate([], abi);
@@ -1901,7 +2757,9 @@ describe("QuickJS vs in-process kernel parity: a field pattern that does not com
       // The default is fail: a non-empty answer fails the check closed.
       const byDefault = await runBoth(root, { code: "anything" });
       expect(byDefault.quickJs).toBe(byDefault.inProcess);
-      expect((JSON.parse(byDefault.quickJs) as { errors: Array<{ code: string }> }).errors.map((error) => error.code)).toEqual(["pattern"]);
+      expect(
+        (JSON.parse(byDefault.quickJs) as { errors: Array<{ code: string }> }).errors.map((error) => error.code)
+      ).toEqual(["pattern"]);
       const warn = await runBoth(root, { code: "anything" }, "warn");
       expect(warn.quickJs).toBe(warn.inProcess);
       expect(JSON.parse(warn.quickJs)).toMatchObject({
@@ -1911,13 +2769,15 @@ describe("QuickJS vs in-process kernel parity: a field pattern that does not com
       });
       const fail = await runBoth(root, { code: "anything" }, "fail");
       expect(fail.quickJs).toBe(fail.inProcess);
-      expect((JSON.parse(fail.quickJs) as { errors: Array<{ code: string; parameters?: Record<string, unknown> }> }).errors).toMatchObject([
-        { code: "pattern", parameters: { pattern, invalid: true, message: "bad shape" } }
-      ]);
+      expect(
+        (JSON.parse(fail.quickJs) as { errors: Array<{ code: string; parameters?: Record<string, unknown> }> }).errors
+      ).toMatchObject([{ code: "pattern", parameters: { pattern, invalid: true, message: "bad shape" } }]);
       // A word that is neither is no word: the default fails the check closed.
       const unknownWord = await runBoth(root, { code: "anything" }, "ignore" as never);
       expect(unknownWord.quickJs).toBe(unknownWord.inProcess);
-      expect((JSON.parse(unknownWord.quickJs) as { errors: unknown[] }).errors).toEqual((JSON.parse(fail.quickJs) as { errors: unknown[] }).errors);
+      expect((JSON.parse(unknownWord.quickJs) as { errors: unknown[] }).errors).toEqual(
+        (JSON.parse(fail.quickJs) as { errors: unknown[] }).errors
+      );
     }
   );
 });
@@ -1973,10 +2833,34 @@ describe("QuickJS vs in-process kernel parity: the gate gaps", () => {
     ["bounds on the edge", { ...base, age: 120, when: "2024-12-31" }],
     ["bounds broken from the far side", { ...base, age: "1e999", when: "2025-01-01" }],
     ["junk for files", { ...base, doc: "a.exe", photos: [png("a.png"), 7] }],
-    ["too many files", { ...base, doc: [png("a.png"), png("b.png")], photos: [png("a.png"), png("b.png"), png("c.png")] }],
+    [
+      "too many files",
+      { ...base, doc: [png("a.png"), png("b.png")], photos: [png("a.png"), png("b.png"), png("c.png")] }
+    ],
     ["files within the limits", { ...base, doc: png("a.png"), photos: [png("a.png"), png("b.png")] }],
-    ["entries, one broken", { ...base, "lines[0].sku": "A1", "lines[0].qty": 2, "lines[0].price": 3, "lines[1].sku": "TOOLONG", "lines[1].qty": 99 }],
-    ["entries, a forged calculation", { ...base, "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].price": 3, "lines[0].total": 999, "lines[2].sku": "B", "lines[2].qty": 1 }],
+    [
+      "entries, one broken",
+      {
+        ...base,
+        "lines[0].sku": "A1",
+        "lines[0].qty": 2,
+        "lines[0].price": 3,
+        "lines[1].sku": "TOOLONG",
+        "lines[1].qty": 99
+      }
+    ],
+    [
+      "entries, a forged calculation",
+      {
+        ...base,
+        "lines[0].sku": "A",
+        "lines[0].qty": 2,
+        "lines[0].price": 3,
+        "lines[0].total": 999,
+        "lines[2].sku": "B",
+        "lines[2].qty": 1
+      }
+    ],
     ["entries, a field missing in one", { ...base, "lines[0].qty": 1, "lines[1].sku": "B" }],
     ["entries posted whole", { ...base, lines: [{ sku: "A", qty: 2, price: 5 }, { sku: "BBBBB" }] }],
     ["a source the snapshot lacks", { ...base, city: "Atlantis" }],
@@ -1984,7 +2868,12 @@ describe("QuickJS vs in-process kernel parity: the gate gaps", () => {
     ["a free source, any text", { ...base, town: "Nowhere" }],
     ["a free source, the wrong shape", { ...base, town: 7 }]
   ];
-  const snapshots: Array<Record<string, unknown> | undefined> = [undefined, {}, { cities: [{ value: "ott" }] }, { cities: "ott" }];
+  const snapshots: Array<Record<string, unknown> | undefined> = [
+    undefined,
+    {},
+    { cities: [{ value: "ott" }] },
+    { cities: "ott" }
+  ];
 
   it("judges every vector byte for byte", async () => {
     const abi = new JsonWasmAbi();
@@ -1994,7 +2883,14 @@ describe("QuickJS vs in-process kernel parity: the gate gaps", () => {
     for (const [label, values] of vectors) {
       for (const optionSnapshot of snapshots) {
         const payload = abi.serializeContext(
-          { formId: "gate", values, locale: "en", form, logLevel: "debug", ...(optionSnapshot !== undefined ? { optionSnapshot: optionSnapshot as never } : {}) },
+          {
+            formId: "gate",
+            values,
+            locale: "en",
+            form,
+            logLevel: "debug",
+            ...(optionSnapshot !== undefined ? { optionSnapshot: optionSnapshot as never } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
         expect(await quickJs.run(payload), `${label}, ${JSON.stringify(optionSnapshot)}`).toBe(inProcess.run(payload));
@@ -2011,26 +2907,50 @@ describe("QuickJS vs in-process kernel parity: the gate gaps", () => {
     const judge = async (values: Record<string, unknown>, optionSnapshot?: Record<string, unknown>) =>
       JSON.parse(
         (await quickJs.run(
-          abi.serializeContext({ formId: "gate", values, locale: "en", form, ...(optionSnapshot !== undefined ? { optionSnapshot: optionSnapshot as never } : {}) }, WasmValidationHost.STRICT_POLICY)
+          abi.serializeContext(
+            {
+              formId: "gate",
+              values,
+              locale: "en",
+              form,
+              ...(optionSnapshot !== undefined ? { optionSnapshot: optionSnapshot as never } : {})
+            },
+            WasmValidationHost.STRICT_POLICY
+          )
         )) as string
-      ) as { errors: Array<{ code: string; path?: string; componentId?: string }>; values?: Record<string, unknown>; clientDerived?: string[] };
-    const where = (outcome: { errors: Array<{ code: string; path?: string }> }) => outcome.errors.map((error) => `${error.code}@${error.path}`);
+      ) as {
+        errors: Array<{ code: string; path?: string; componentId?: string }>;
+        values?: Record<string, unknown>;
+        clientDerived?: string[];
+      };
+    const where = (outcome: { errors: Array<{ code: string; path?: string }> }) =>
+      outcome.errors.map((error) => `${error.code}@${error.path}`);
 
     expect(where(await judge({ note: { a: 1 }, code: 12 }))).toEqual(["text@code", "text@note"]);
     expect(where(await judge({ note: [] }))).toEqual(["text@note"]);
     expect(where(await judge({ ...base, age: 17, when: "2025-01-01" }))).toEqual(["number.min@age", "date.max@when"]);
     expect(where(await judge({ ...base, age: 120, when: "2024-01-01" }))).toEqual([]);
-    expect(where(await judge({ ...base, doc: "a.exe", photos: [png("a.png"), png("b.png"), png("c.png")] }))).toEqual(["file@doc", "fileCount@photos"]);
-    expect(where(await judge({ ...base, "lines[0].sku": "A", "lines[1].sku": "TOOLONG", "lines[1].qty": 99 }))).toEqual([
-      "maxLength@lines[1].sku",
-      "number.max@lines[1].qty"
+    expect(where(await judge({ ...base, doc: "a.exe", photos: [png("a.png"), png("b.png"), png("c.png")] }))).toEqual([
+      "file@doc",
+      "fileCount@photos"
     ]);
+    expect(where(await judge({ ...base, "lines[0].sku": "A", "lines[1].sku": "TOOLONG", "lines[1].qty": 99 }))).toEqual(
+      ["maxLength@lines[1].sku", "number.max@lines[1].qty"]
+    );
     expect(where(await judge({ ...base, "lines[0].qty": 1, "lines[1].sku": "B" }))).toEqual(["required@lines[0].sku"]);
-    const forged = await judge({ ...base, "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].price": 3, "lines[0].total": 999 });
+    const forged = await judge({
+      ...base,
+      "lines[0].sku": "A",
+      "lines[0].qty": 2,
+      "lines[0].price": 3,
+      "lines[0].total": 999
+    });
     expect(forged.errors).toEqual([]);
     expect(forged.values).toMatchObject({ "lines[0].total": 6, "lines[0].place": 1 });
     expect(where(await judge({ ...base, city: "Atlantis" }))).toEqual(["option.sourceUnavailable@city"]);
-    expect(where(await judge({ ...base, city: "Atlantis" }, { cities: [{ value: "ott" }] }))).toEqual(["option.notAllowed@city"]);
+    expect(where(await judge({ ...base, city: "Atlantis" }, { cities: [{ value: "ott" }] }))).toEqual([
+      "option.notAllowed@city"
+    ]);
     // A source whose answers are free: no snapshot, or a snapshot without the list, still takes any text; the shape is still held.
     expect(where(await judge({ ...base, town: "Nowhere" }))).toEqual([]);
     expect(where(await judge({ ...base, town: "Nowhere" }, { towns: [{ value: "x" }] }))).toEqual([]);
@@ -2047,9 +2967,17 @@ describe("QuickJS vs in-process kernel parity: the gate gaps", () => {
  * there is none.
  */
 describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
-  const text = (id: string, configuration: Record<string, unknown> = {}, rules?: Record<string, unknown>): ComponentNode =>
-    ({ id, type: "text", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
-  const rootOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
+  const text = (
+    id: string,
+    configuration: Record<string, unknown> = {},
+    rules?: Record<string, unknown>
+  ): ComponentNode => ({ id, type: "text", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
+  const rootOf = (...content: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
   const throwing: WasmPlugin = {
     id: "boomer",
     version: "1.0.0",
@@ -2061,25 +2989,49 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
     }
   };
 
-  async function both(root: ComponentNode, values: Record<string, unknown>, context: Record<string, unknown> = {}, plugin?: WasmPlugin, source?: { id: string; version: string; source: string }) {
+  async function both(
+    root: ComponentNode,
+    values: Record<string, unknown>,
+    context: Record<string, unknown> = {},
+    plugin?: WasmPlugin,
+    source?: { id: string; version: string; source: string }
+  ) {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate(plugin !== undefined ? [plugin] : [], abi);
-    const quick = await new QuickJsWasmHostAdapter().instantiate(source !== undefined ? [source] : plugin !== undefined ? [toSourcePlugin(plugin)] : [], abi);
+    const quick = await new QuickJsWasmHostAdapter().instantiate(
+      source !== undefined ? [source] : plugin !== undefined ? [toSourcePlugin(plugin)] : [],
+      abi
+    );
     try {
-      const payload = abi.serializeContext({ formId: "fc", values, locale: "en", form: root, logLevel: "debug", ...context }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "fc", values, locale: "en", form: root, logLevel: "debug", ...context },
+        WasmValidationHost.STRICT_POLICY
+      );
       return { quickJs: await quick.run(payload), inProcess: inProcess.run(payload), payload, quick, local: inProcess };
     } finally {
       quick.dispose?.();
     }
   }
-  const parsed = (serialized: string) => JSON.parse(serialized) as { errors: Array<{ code: string; componentId?: string; parameters?: Record<string, unknown> }>; values?: Record<string, unknown>; visibilitySkipped?: string[]; clientDerived?: string[]; logs?: Array<{ level: string; message: string }> };
+  const parsed = (serialized: string) =>
+    JSON.parse(serialized) as {
+      errors: Array<{ code: string; componentId?: string; parameters?: Record<string, unknown> }>;
+      values?: Record<string, unknown>;
+      visibilitySkipped?: string[];
+      clientDerived?: string[];
+      logs?: Array<{ level: string; message: string }>;
+    };
 
   it("refuses a throwing rule under fail, warns under warn, identically", async () => {
     const root = rootOf(text("a"), text("b", { required: true }, { visibleWhen: "boom()" }));
     const failed = await both(root, { a: "x", b: "" }, { formulaErrors: "fail" }, throwing);
     expect(failed.quickJs).toBe(failed.inProcess);
     expect(parsed(failed.quickJs).errors).toEqual([
-      { code: "formula.invalid", stage: "definition", source: "wasm", parameters: { where: "rules:b:visibleWhen", message: 'function "boom" threw: boom', function: "boom" } }
+      {
+        code: "formula.invalid",
+        stage: "definition",
+        source: "wasm",
+        parameters: { where: "rules:b:visibleWhen", message: 'function "boom" threw: boom', function: "boom" }
+      }
     ]);
     // Fail is the default; the warn opt-in is the explicit word.
     const byDefault = await both(root, { a: "x", b: "" }, {}, throwing);
@@ -2088,7 +3040,13 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
     const warned = await both(root, { a: "x", b: "" }, { formulaErrors: "warn" }, throwing);
     expect(warned.quickJs).toBe(warned.inProcess);
     expect(parsed(warned.quickJs).errors).toEqual([]);
-    expect(parsed(warned.quickJs).logs?.some((entry) => entry.level === "warn" && entry.message === 'formula function threw: rules:b:visibleWhen: function "boom" threw: boom')).toBe(true);
+    expect(
+      parsed(warned.quickJs).logs?.some(
+        (entry) =>
+          entry.level === "warn" &&
+          entry.message === 'formula function threw: rules:b:visibleWhen: function "boom" threw: boom'
+      )
+    ).toBe(true);
   });
 
   it("writes one warn log line per condition.notBoolean warning, byte for byte alike, and refuses nothing", async () => {
@@ -2106,14 +3064,25 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
   it("refuses a server rule calling a function the server lacks, and keeps the policy for a browser-only one", async () => {
     const server = await both(rootOf(text("a"), text("b", {}, { requiredWhen: "regionOk(a)" })), { a: "bc" });
     expect(server.quickJs).toBe(server.inProcess);
-    expect(parsed(server.quickJs).errors).toMatchObject([{ code: "formula.invalid", parameters: { where: "rules:b:requiredWhen", function: "regionOk" } }]);
+    expect(parsed(server.quickJs).errors).toMatchObject([
+      { code: "formula.invalid", parameters: { where: "rules:b:requiredWhen", function: "regionOk" } }
+    ]);
     // Under warn too (the one problem warn still refuses).
     for (const formulaErrors of ["warn"]) {
-      const warnedServer = await both(rootOf(text("a"), text("b", {}, { requiredWhen: "regionOk(a)" })), { a: "bc" }, { formulaErrors });
+      const warnedServer = await both(
+        rootOf(text("a"), text("b", {}, { requiredWhen: "regionOk(a)" })),
+        { a: "bc" },
+        { formulaErrors }
+      );
       expect(warnedServer.quickJs, formulaErrors).toBe(warnedServer.inProcess);
-      expect(parsed(warnedServer.quickJs).errors, formulaErrors).toMatchObject([{ code: "formula.invalid", parameters: { function: "regionOk" } }]);
+      expect(parsed(warnedServer.quickJs).errors, formulaErrors).toMatchObject([
+        { code: "formula.invalid", parameters: { function: "regionOk" } }
+      ]);
     }
-    const browserOnlyRoot = rootOf(text("a"), text("b", {}, { requiredWhen: { formula: "regionOk(a)", run: "browser" } }));
+    const browserOnlyRoot = rootOf(
+      text("a"),
+      text("b", {}, { requiredWhen: { formula: "regionOk(a)", run: "browser" } })
+    );
     const browserFails = await both(browserOnlyRoot, { a: "bc" });
     expect(browserFails.quickJs).toBe(browserFails.inProcess);
     expect(parsed(browserFails.quickJs).errors.map((error) => error.code)).toEqual(["formula.invalid"]);
@@ -2123,7 +3092,12 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
   });
 
   it("lists a calculation that does not parse in clientDerived, keeping the sent value", async () => {
-    const root = rootOf(text("a"), { id: "b", type: "number", configuration: {}, rules: { value: 'a = "' } } as ComponentNode);
+    const root = rootOf(text("a"), {
+      id: "b",
+      type: "number",
+      configuration: {},
+      rules: { value: 'a = "' }
+    } as ComponentNode);
     const run = await both(root, { a: "x", b: 999 }, { formulaErrors: "warn" });
     expect(run.quickJs).toBe(run.inProcess);
     expect(parsed(run.quickJs).errors).toEqual([]);
@@ -2132,7 +3106,11 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
   });
 
   it("does not ask for a field whose visibility it cannot replay, and lists the skip", async () => {
-    const root = rootOf(text("a"), text("b", { required: true }, { visibleWhen: 'host.role = "admin"' }), text("c", { required: true }, { visibleWhen: "year(today()) < 2000" }));
+    const root = rootOf(
+      text("a"),
+      text("b", { required: true }, { visibleWhen: 'host.role = "admin"' }),
+      text("c", { required: true }, { visibleWhen: "year(today()) < 2000" })
+    );
     for (const context of [{}, { today: "2026-10-08" }]) {
       const run = await both(root, { a: "x" }, context);
       expect(run.quickJs).toBe(run.inProcess);
@@ -2161,12 +3139,18 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
     for (const unknownFields of ["strip", "keep"]) {
       const asked = await both(root, values, { reportFold: true, unknownFields });
       expect(asked.quickJs, unknownFields).toBe(asked.inProcess);
-      const outcome = parsed(asked.quickJs) as unknown as { withheld: string[]; effectiveState: Record<string, unknown>; submittable: Record<string, unknown> };
+      const outcome = parsed(asked.quickJs) as unknown as {
+        withheld: string[];
+        effectiveState: Record<string, unknown>;
+        submittable: Record<string, unknown>;
+      };
       expect(outcome.withheld, unknownFields).toEqual(["hid", "wiped"]);
       expect(Object.keys(outcome.effectiveState).sort()).toEqual(["hid", "wiped"]);
       expect(outcome.submittable).toBeDefined();
     }
-    const accepted = parsed((await both(root, { a: "show", hid: "s", must: "x" }, { reportFold: true })).quickJs) as unknown as { withheld: string[]; submittable?: unknown };
+    const accepted = parsed(
+      (await both(root, { a: "show", hid: "s", must: "x" }, { reportFold: true })).quickJs
+    ) as unknown as { withheld: string[]; submittable?: unknown };
     expect(accepted.withheld).toEqual([]);
     expect(accepted.submittable).toBeUndefined();
   });
@@ -2187,14 +3171,23 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
   });
 
   it("works a calculation out over an omitted optional input, and trusts one that may have been withheld", async () => {
-    const plain = rootOf({ id: "a", type: "number", configuration: {} } as ComponentNode, { id: "b", type: "number", configuration: {} } as ComponentNode, { id: "total", type: "number", configuration: {}, rules: { value: "a * b" } } as ComponentNode);
+    const plain = rootOf(
+      { id: "a", type: "number", configuration: {} } as ComponentNode,
+      { id: "b", type: "number", configuration: {} } as ComponentNode,
+      { id: "total", type: "number", configuration: {}, rules: { value: "a * b" } } as ComponentNode
+    );
     const recomputed = await both(plain, { a: 10, total: 999 });
     expect(recomputed.quickJs).toBe(recomputed.inProcess);
     expect(parsed(recomputed.quickJs).values).toEqual({ a: 10 });
     expect(parsed(recomputed.quickJs).clientDerived).toBeUndefined();
     const withheld = rootOf(
       { id: "a", type: "number", configuration: {} } as ComponentNode,
-      { id: "b", type: "number", configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "a > 5" } } as ComponentNode,
+      {
+        id: "b",
+        type: "number",
+        configuration: { hiddenValueBehavior: "exclude-from-submission" },
+        rules: { visibleWhen: "a > 5" }
+      } as ComponentNode,
       { id: "total", type: "number", configuration: {}, rules: { value: "a * b" } } as ComponentNode
     );
     const trusted = await both(withheld, { a: 10, total: 999 });
@@ -2204,21 +3197,37 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
 
   describe("plugin validators", () => {
     const root = rootOf(text("a"));
-    const hosted = (validate: (context: never) => unknown): WasmPlugin => ({ id: "p", version: "1", validators: [{ id: "v", version: "1", validate: validate as never }] });
-    const sourced = (body: string) => ({ id: "p", version: "1", source: `({ validators: [ function (context) { ${body} } ] })` });
+    const hosted = (validate: (context: never) => unknown): WasmPlugin => ({
+      id: "p",
+      version: "1",
+      validators: [{ id: "v", version: "1", validate: validate as never }]
+    });
+    const sourced = (body: string) => ({
+      id: "p",
+      version: "1",
+      source: `({ validators: [ function (context) { ${body} } ] })`
+    });
 
     it.each([
       ["undefined", () => undefined, "return undefined;", "returned undefined"],
       ["null", () => null, "return null;", "returned null"],
       ["no errors list", () => ({}), "return {};", "returned no { errors } list"],
-      ["a promise", () => Promise.resolve({ errors: [] }), "return Promise.resolve({ errors: [] });", "returned a promise"],
+      [
+        "a promise",
+        () => Promise.resolve({ errors: [] }),
+        "return Promise.resolve({ errors: [] });",
+        "returned a promise"
+      ],
       ["a code-less entry", () => ({ errors: [{}] }), "return { errors: [{}] };", "without a string code"]
     ])("fails the run in both engines for a validator returning %s", async (_label, validate, body, message) => {
       const abi = new JsonWasmAbi();
       const inProcess = new InProcessWasmHostAdapter().instantiate([hosted(validate)], abi);
       const quick = await new QuickJsWasmHostAdapter().instantiate([sourced(body)], abi);
       try {
-        const payload = abi.serializeContext({ formId: "fc", values: { a: "x" }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          { formId: "fc", values: { a: "x" }, locale: "en", form: root },
+          WasmValidationHost.STRICT_POLICY
+        );
         expect(() => inProcess.run(payload)).toThrow(message);
         await expect(Promise.resolve().then(() => quick.run(payload))).rejects.toThrow(message);
       } finally {
@@ -2227,24 +3236,28 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
     });
 
     it("blocks a severity nobody defined in both engines, byte for byte", async () => {
-      const run = await both(root, { a: "x" }, {}, hosted(() => ({ errors: [{ code: "x.bad", stage: "validation", source: "wasm", severity: "fatal" }] })), sourced("return { errors: [{ code: 'x.bad', stage: 'validation', source: 'wasm', severity: 'fatal' }] };"));
+      const run = await both(
+        root,
+        { a: "x" },
+        {},
+        hosted(() => ({ errors: [{ code: "x.bad", stage: "validation", source: "wasm", severity: "fatal" }] })),
+        sourced("return { errors: [{ code: 'x.bad', stage: 'validation', source: 'wasm', severity: 'fatal' }] };")
+      );
       expect(run.quickJs).toBe(run.inProcess);
-      expect(parsed(run.quickJs).errors).toEqual([{ code: "x.bad", stage: "validation", source: "wasm", severity: "error" }]);
+      expect(parsed(run.quickJs).errors).toEqual([
+        { code: "x.bad", stage: "validation", source: "wasm", severity: "error" }
+      ]);
       expect(parsed(run.quickJs).values).toBeUndefined();
     });
 
     it("never lets a validator change what is stored", async () => {
       const mutate = "context.values.a = 'HACKED'; context.values.injected = 1; return { errors: [] };";
-      const run = await both(
-        root,
-        { a: "x" },
-        {},
-        hosted(new Function("context", mutate) as never),
-        sourced(mutate)
-      );
+      const run = await both(root, { a: "x" }, {}, hosted(new Function("context", mutate) as never), sourced(mutate));
       const outcome = parsed(run.quickJs);
       // Sloppy or strict, the answers the run stores are the fold's.
-      expect(outcome.values === undefined ? outcome.errors.map((error) => error.code) : outcome.values).toEqual(outcome.values === undefined ? ["validator.failed"] : { a: "x" });
+      expect(outcome.values === undefined ? outcome.errors.map((error) => error.code) : outcome.values).toEqual(
+        outcome.values === undefined ? ["validator.failed"] : { a: "x" }
+      );
       expect(JSON.stringify(outcome)).not.toContain("HACKED");
       expect(parsed(await run.inProcess).values).toEqual({ a: "x" });
     });
@@ -2280,10 +3293,15 @@ describe("QuickJS vs in-process kernel parity: formula parse refusals", () => {
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter().instantiate([], abi);
     try {
-      const payload = abi.serializeContext({ formId: "e2", values: { a: "x" }, locale: "en", form: rootOf(formula) }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "e2", values: { a: "x" }, locale: "en", form: rootOf(formula) },
+        WasmValidationHost.STRICT_POLICY
+      );
       const theirs = await quick.run(payload);
       expect(theirs).toBe(await inProcess.run(payload));
-      const errors = (JSON.parse(theirs) as { errors: Array<{ code: string; parameters?: { where?: string; message?: string } }> }).errors;
+      const errors = (
+        JSON.parse(theirs) as { errors: Array<{ code: string; parameters?: { where?: string; message?: string } }> }
+      ).errors;
       expect(errors.map((error) => error.code)).toEqual(["formula.invalid"]);
       expect(errors[0]?.parameters?.where).toBe("rules:b:value");
       expect(code.length).toBeGreaterThan(0);
@@ -2296,7 +3314,12 @@ describe("QuickJS vs in-process kernel parity: formula parse refusals", () => {
 describe("QuickJS vs in-process kernel parity: the evaluator and the function library", () => {
   const field = (id: string, rules?: Record<string, unknown>): ComponentNode =>
     ({ id, type: "anyx", configuration: {}, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
-  const rootOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
+  const rootOf = (...content: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
   const parsed = (serialized: string) =>
     JSON.parse(serialized) as {
       errors: Array<{ code: string; parameters?: Record<string, unknown> }>;
@@ -2322,7 +3345,14 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
     ["20,000-term sum", Array.from({ length: 20000 }, () => "a").join(" + "), { a: 1 }, 20000],
     ["20,000-term and", Array.from({ length: 20000 }, () => "a = 1").join(" and "), { a: 1 }, true],
     ["20,000-term or", Array.from({ length: 20000 }, () => "a = 2").join(" or "), { a: 1 }, false],
-    ["mixed chain", Array.from({ length: 6000 }, (_, i) => (i % 2 === 0 ? "a" : "- a")).join(" + ").replace(/\+ -/g, "-"), { a: 2 }, 0],
+    [
+      "mixed chain",
+      Array.from({ length: 6000 }, (_, i) => (i % 2 === 0 ? "a" : "- a"))
+        .join(" + ")
+        .replace(/\+ -/g, "-"),
+      { a: 2 },
+      0
+    ],
     // A list past what a spread can carry: lists are held to 10,000 items; 150,000 gives no answer.
     ["max of 10,000", "max(l)", { a: 1, l: Array.from({ length: 10000 }, (_, i) => i) }, 9999],
     ["max of 150,000", "max(l)", { a: 1, l: Array.from({ length: 150000 }, (_, i) => i) }, undefined],
@@ -2362,16 +3392,33 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
   it("evaluates every vector byte for byte alike and to the value it should", async () => {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([functionsPlugin], abi);
-    const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000 }).instantiate([toSourcePlugin(functionsPlugin)], abi);
+    const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000 }).instantiate(
+      [toSourcePlugin(functionsPlugin)],
+      abi
+    );
     try {
       for (const [label, formula, values, expected] of vectors) {
         const root = rootOf(field("a"), field("l"), field("m"), field("b", { value: formula }));
         const sent = { ...values, b: "stale" };
-        const payload = abi.serializeContext({ formId: "e1", values: sent, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn", today: "2026-10-08" }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          {
+            formId: "e1",
+            values: sent,
+            locale: "en",
+            form: root,
+            formulaErrors: "warn",
+            logLevel: "warn",
+            today: "2026-10-08"
+          },
+          WasmValidationHost.STRICT_POLICY
+        );
         const theirs = await quick.run(payload);
         expect(theirs, label).toBe(await inProcess.run(payload));
         const outcome = parsed(theirs);
-        expect(outcome.errors.filter((error) => error.code === "formula.invalid"), label).toEqual([]);
+        expect(
+          outcome.errors.filter((error) => error.code === "formula.invalid"),
+          label
+        ).toEqual([]);
         expect(outcome.values?.b, label).toEqual(expected);
       }
     } finally {
@@ -2389,7 +3436,10 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
         [{ p: 0, q: 0 }, rootOf(field("p", { value: "q + 1" }), field("q", { value: "p + 1" }))]
       ] as const) {
         for (const formulaErrors of ["fail", "warn"] as const) {
-          const payload = abi.serializeContext({ formId: "e1", values: { ...values }, locale: "en", form: root, formulaErrors }, WasmValidationHost.STRICT_POLICY);
+          const payload = abi.serializeContext(
+            { formId: "e1", values: { ...values }, locale: "en", form: root, formulaErrors },
+            WasmValidationHost.STRICT_POLICY
+          );
           const theirs = await quick.run(payload);
           expect(theirs).toBe(await inProcess.run(payload));
           const errors = parsed(theirs).errors;
@@ -2409,9 +3459,14 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000 }).instantiate([], abi);
     try {
-      const links = Array.from({ length: 400 }, (_, i) => field(`k${i}`, { value: i === 399 ? "x + 1" : `k${i + 1} + 1` }));
+      const links = Array.from({ length: 400 }, (_, i) =>
+        field(`k${i}`, { value: i === 399 ? "x + 1" : `k${i + 1} + 1` })
+      );
       const root = rootOf(field("x"), field("t"), field("parts", { value: 'split(t, ",")' }), ...links);
-      const payload = abi.serializeContext({ formId: "e1", values: { x: 1, t: "a,b" }, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "e1", values: { x: 1, t: "a,b" }, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn" },
+        WasmValidationHost.STRICT_POLICY
+      );
       const theirs = await quick.run(payload);
       expect(theirs).toBe(await inProcess.run(payload));
       const outcome = parsed(theirs);
@@ -2433,7 +3488,10 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
     try {
       const root = rootOf(field("a"), field("b", { value: "sum(a)" }), field("c", { value: "len(a)" }));
       const list = Array.from({ length: 10001 }, () => 1);
-      const payload = abi.serializeContext({ formId: "e1", values: { a: list, b: 1, c: 0 }, locale: "en", form: root, logLevel: "warn" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "e1", values: { a: list, b: 1, c: 0 }, locale: "en", form: root, logLevel: "warn" },
+        WasmValidationHost.STRICT_POLICY
+      );
       const theirs = await quick.run(payload);
       expect(theirs).toBe(await inProcess.run(payload));
       const warns = (parsed(theirs).logs ?? []).filter((entry) => entry.level === "warn").map((entry) => entry.message);
@@ -2449,12 +3507,17 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
     const quick = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(functionsPlugin)], abi);
     try {
       const root = rootOf(field("a"), field("b", { value: "nan()" }), field("c", { value: 'padStart(a, 20000, "z")' }));
-      const payload = abi.serializeContext({ formId: "e1", values: { a: "x", b: 1, c: "y" }, locale: "en", form: root, logLevel: "warn" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "e1", values: { a: "x", b: 1, c: "y" }, locale: "en", form: root, logLevel: "warn" },
+        WasmValidationHost.STRICT_POLICY
+      );
       const theirs = await quick.run(payload);
       expect(theirs).toBe(await inProcess.run(payload));
       const warns = (parsed(theirs).logs ?? []).filter((entry) => entry.level === "warn").map((entry) => entry.message);
       expect(warns.filter((message) => message.includes('"nan"'))).toHaveLength(1);
-      expect(warns).toContain("formula function: padStart: the length is clamped to the 10,000 character cap (text.truncated)");
+      expect(warns).toContain(
+        "formula function: padStart: the length is clamped to the 10,000 character cap (text.truncated)"
+      );
     } finally {
       quick.dispose?.();
     }
@@ -2464,10 +3527,19 @@ describe("QuickJS vs in-process kernel parity: the evaluator and the function li
 // A condition holds only for the boolean true, and two
 // texts order by UTF-16 code unit.
 describe("QuickJS vs in-process kernel parity: strict truthiness and text ordering", () => {
-  const field = (id: string, rules?: Record<string, unknown>, configuration: Record<string, unknown> = {}): ComponentNode =>
-    ({ id, type: "anyx", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
-  const rootOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
-  const parsed = (serialized: string) => JSON.parse(serialized) as { errors: Array<{ code: string }>; values?: Record<string, unknown> };
+  const field = (
+    id: string,
+    rules?: Record<string, unknown>,
+    configuration: Record<string, unknown> = {}
+  ): ComponentNode => ({ id, type: "anyx", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
+  const rootOf = (...content: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
+  const parsed = (serialized: string) =>
+    JSON.parse(serialized) as { errors: Array<{ code: string }>; values?: Record<string, unknown> };
 
   /** The formula for `b`, the answers sent, and the value `b` comes to (absent: no answer). */
   const vectors: Array<[string, string, Record<string, unknown>, unknown]> = [
@@ -2494,12 +3566,12 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
     ["numeral below, by number", '"10" < "9"', {}, false],
     ["non-numeral texts keep code units", '"10a" < "9a"', {}, true],
     ["number() orders numerals", 'number("10") > number("9")', {}, true],
-    ["unpadded day is a text", 'd3 > d', { d: "2026-01-05", d3: "2026-1-5" }, true],
-    ["invalid day is a text", 'd2 > d', { d: "2026-01-01", d2: "2026-02-30" }, true],
-    ["valid days keep the day rule", 'd < d2', { d: "2026-01-05", d2: "2026-02-01" }, true],
+    ["unpadded day is a text", "d3 > d", { d: "2026-01-05", d3: "2026-1-5" }, true],
+    ["invalid day is a text", "d2 > d", { d: "2026-01-01", d2: "2026-02-30" }, true],
+    ["valid days keep the day rule", "d < d2", { d: "2026-01-05", d2: "2026-02-01" }, true],
     ["text against a number never orders", '"abc" > 5', {}, false],
     ["numeral text against a number", '"10" > 9', {}, true],
-    ["missing never orders", "u <= \"a\"", {}, false]
+    ["missing never orders", 'u <= "a"', {}, false]
   ];
 
   it("evaluates every vector byte for byte alike and to the value it should", async () => {
@@ -2508,12 +3580,37 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000 }).instantiate([], abi);
     try {
       for (const [label, formula, values, expected] of vectors) {
-        const root = rootOf(field("t"), field("n"), field("f"), field("l"), field("g"), field("d"), field("d2"), field("d3"), field("u"), field("b", { value: formula }));
-        const payload = abi.serializeContext({ formId: "c1", values: { ...values, b: "stale" }, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn", today: "2026-10-08" }, WasmValidationHost.STRICT_POLICY);
+        const root = rootOf(
+          field("t"),
+          field("n"),
+          field("f"),
+          field("l"),
+          field("g"),
+          field("d"),
+          field("d2"),
+          field("d3"),
+          field("u"),
+          field("b", { value: formula })
+        );
+        const payload = abi.serializeContext(
+          {
+            formId: "c1",
+            values: { ...values, b: "stale" },
+            locale: "en",
+            form: root,
+            formulaErrors: "warn",
+            logLevel: "warn",
+            today: "2026-10-08"
+          },
+          WasmValidationHost.STRICT_POLICY
+        );
         const theirs = await quick.run(payload);
         expect(theirs, label).toBe(await inProcess.run(payload));
         const outcome = parsed(theirs);
-        expect(outcome.errors.filter((error) => error.code === "formula.invalid"), label).toEqual([]);
+        expect(
+          outcome.errors.filter((error) => error.code === "formula.invalid"),
+          label
+        ).toEqual([]);
         expect(outcome.values?.b, label).toEqual(expected);
       }
     } finally {
@@ -2526,7 +3623,16 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000 }).instantiate([], abi);
     try {
-      const answers: Array<[string, unknown]> = [["true", true], ["false", false], ["text", "yes"], ["number", 1], ["list", ["a"]], ["empty list", []], ["group", { a: true }], ["none", null]];
+      const answers: Array<[string, unknown]> = [
+        ["true", true],
+        ["false", false],
+        ["text", "yes"],
+        ["number", 1],
+        ["list", ["a"]],
+        ["empty list", []],
+        ["group", { a: true }],
+        ["none", null]
+      ];
       for (const [label, answer] of answers) {
         // `shown` is dropped when hidden; `needed` is refused while empty when required (a refused run has no values, so the two are asked apart).
         const hiding = rootOf(
@@ -2540,7 +3646,10 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
           [hiding, { flag: answer, shown: "kept", sized: "kept" }],
           [requiring, { flag: answer }]
         ] as const) {
-          const payload = abi.serializeContext({ formId: "c1", values: { ...values }, locale: "en", form: root, formulaErrors: "warn" }, WasmValidationHost.STRICT_POLICY);
+          const payload = abi.serializeContext(
+            { formId: "c1", values: { ...values }, locale: "en", form: root, formulaErrors: "warn" },
+            WasmValidationHost.STRICT_POLICY
+          );
           const theirs = await quick.run(payload);
           expect(theirs, label).toBe(await inProcess.run(payload));
           const outcome = parsed(theirs);
@@ -2549,7 +3658,10 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
             // A condition that is no yes-or-no (len) never holds, so `sized` is always dropped.
             expect(outcome.values?.sized, `${label}: sized`).toBeUndefined();
           } else {
-            expect(outcome.errors.some((error) => error.code === "required"), `${label}: required`).toBe(holds);
+            expect(
+              outcome.errors.some((error) => error.code === "required"),
+              `${label}: required`
+            ).toBe(holds);
           }
         }
       }
@@ -2562,17 +3674,37 @@ describe("QuickJS vs in-process kernel parity: strict truthiness and text orderi
 // A pattern of a catastrophic shape is refused at compile and in field constraints
 // unless the host allows it (`riskyPatterns`).
 describe("QuickJS vs in-process kernel parity: the riskyPatterns policy", () => {
-  const text = (id: string, configuration: Record<string, unknown> = {}, rules?: Record<string, unknown>): ComponentNode =>
-    ({ id, type: "text", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
-  const rootOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
-  type Outcome = { errors: Array<{ code: string; componentId?: string; parameters?: Record<string, unknown> }>; values?: Record<string, unknown>; logs?: Array<{ level: string; message: string }> };
+  const text = (
+    id: string,
+    configuration: Record<string, unknown> = {},
+    rules?: Record<string, unknown>
+  ): ComponentNode => ({ id, type: "text", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
+  const rootOf = (...content: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
+  type Outcome = {
+    errors: Array<{ code: string; componentId?: string; parameters?: Record<string, unknown> }>;
+    values?: Record<string, unknown>;
+    logs?: Array<{ level: string; message: string }>;
+  };
 
-  async function both(root: ComponentNode, values: Record<string, unknown>, context: Record<string, unknown> = {}, maxEvalMs = 60_000): Promise<{ quickJs: string; inProcess: string }> {
+  async function both(
+    root: ComponentNode,
+    values: Record<string, unknown>,
+    context: Record<string, unknown> = {},
+    maxEvalMs = 60_000
+  ): Promise<{ quickJs: string; inProcess: string }> {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs }).instantiate([], abi);
     try {
-      const payload = abi.serializeContext({ formId: "c3", values, locale: "en", form: root, logLevel: "debug", ...context }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        { formId: "c3", values, locale: "en", form: root, logLevel: "debug", ...context },
+        WasmValidationHost.STRICT_POLICY
+      );
       return { quickJs: await quick.run(payload), inProcess: await inProcess.run(payload) };
     } finally {
       quick.dispose?.();
@@ -2585,7 +3717,9 @@ describe("QuickJS vs in-process kernel parity: the riskyPatterns policy", () => 
     const root = rootOf(text("code"), text("note", {}, { visibleWhen: 'matches(code, "(a+)+$")' }));
     const failed = await both(root, { code: hostile });
     expect(failed.quickJs).toBe(failed.inProcess);
-    expect(outcomeOf(failed.quickJs).errors).toMatchObject([{ code: "formula.invalid", parameters: { where: "rules:note:visibleWhen" } }]);
+    expect(outcomeOf(failed.quickJs).errors).toMatchObject([
+      { code: "formula.invalid", parameters: { where: "rules:note:visibleWhen" } }
+    ]);
     expect(String(outcomeOf(failed.quickJs).errors[0]?.parameters?.message)).toContain("(a+)+$");
     const warned = await both(root, { code: hostile }, { formulaErrors: "warn" });
     expect(warned.quickJs).toBe(warned.inProcess);
@@ -2601,10 +3735,14 @@ describe("QuickJS vs in-process kernel parity: the riskyPatterns policy", () => 
     const warned = await both(root, { code: hostile }, { formulaErrors: "warn" });
     expect(warned.quickJs).toBe(warned.inProcess);
     expect(outcomeOf(warned.quickJs).errors).toEqual([]);
-    expect((outcomeOf(warned.quickJs).logs ?? []).filter((entry) => entry.level === "warn")).toEqual([{ level: "warn", message: "pattern is risky: code", data: { componentId: "code", pattern: "(a+)+$" } }]);
+    expect((outcomeOf(warned.quickJs).logs ?? []).filter((entry) => entry.level === "warn")).toEqual([
+      { level: "warn", message: "pattern is risky: code", data: { componentId: "code", pattern: "(a+)+$" } }
+    ]);
     const failed = await both(root, { code: hostile }, { formulaErrors: "fail" });
     expect(failed.quickJs).toBe(failed.inProcess);
-    expect(outcomeOf(failed.quickJs).errors).toMatchObject([{ code: "pattern", componentId: "code", parameters: { invalid: true, risky: true, pattern: "(a+)+$" } }]);
+    expect(outcomeOf(failed.quickJs).errors).toMatchObject([
+      { code: "pattern", componentId: "code", parameters: { invalid: true, risky: true, pattern: "(a+)+$" } }
+    ]);
     const allowed = await both(root, { code: "aaa" }, { formulaErrors: "fail", riskyPatterns: "allow" });
     expect(allowed.quickJs).toBe(allowed.inProcess);
     expect(outcomeOf(allowed.quickJs).errors).toEqual([]);
@@ -2615,7 +3753,17 @@ describe("QuickJS vs in-process kernel parity: the riskyPatterns policy", () => 
     const abi = new JsonWasmAbi();
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 300 }).instantiate([], abi);
     try {
-      const payload = abi.serializeContext({ formId: "c3", values: { code: hostile }, locale: "en", form: root, formulaErrors: "fail", riskyPatterns: "allow" }, WasmValidationHost.STRICT_POLICY);
+      const payload = abi.serializeContext(
+        {
+          formId: "c3",
+          values: { code: hostile },
+          locale: "en",
+          form: root,
+          formulaErrors: "fail",
+          riskyPatterns: "allow"
+        },
+        WasmValidationHost.STRICT_POLICY
+      );
       await expect(Promise.resolve().then(() => quick.run(payload))).rejects.toThrow(/interrupt/i);
     } finally {
       quick.dispose?.();
@@ -2629,18 +3777,35 @@ describe("QuickJS vs in-process kernel parity: the riskyPatterns policy", () => 
 // the hidden-value policy changed nothing. Same source on both engines, so byte for byte alike,
 // and to the value the uncached, scanning, pattern-based readings gave.
 describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => {
-  const field = (id: string, rules?: Record<string, unknown>, configuration: Record<string, unknown> = {}): ComponentNode =>
-    ({ id, type: "anyx", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
-  const rootOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
+  const field = (
+    id: string,
+    rules?: Record<string, unknown>,
+    configuration: Record<string, unknown> = {}
+  ): ComponentNode => ({ id, type: "anyx", configuration, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
+  const rootOf = (...content: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
   const parsed = (serialized: string) =>
-    JSON.parse(serialized) as { errors: Array<{ code: string }>; values?: Record<string, unknown>; logs?: Array<{ level: string; message: string }> };
+    JSON.parse(serialized) as {
+      errors: Array<{ code: string }>;
+      values?: Record<string, unknown>;
+      logs?: Array<{ level: string; message: string }>;
+    };
   const none = (call: string): string => `coalesce(${call}, "none")`;
   const twice = (call: string): string => `concat(${none(call)}, ${none(call)})`;
 
   /** [label, formula for b, the answers sent, what b comes to]. */
   const vectors: Array<[string, string, Record<string, unknown>, unknown]> = [
     // A pattern compiled once per run, answered as when it compiled every call.
-    ["a postal pattern used twice", twice("matches(a, m)"), { a: "K1A 0B1", m: "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d" }, "truetrue"],
+    [
+      "a postal pattern used twice",
+      twice("matches(a, m)"),
+      { a: "K1A 0B1", m: "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d" },
+      "truetrue"
+    ],
     ["the whole text, never part of it", twice("matches(a, m)"), { a: "aa", m: "a" }, "falsefalse"],
     ["a pattern valid only inside the anchors", twice("matches(a, m)"), { a: "b", m: "a)|(b" }, "nonenone"],
     ["a stray close parenthesis", twice("matches(a, m)"), { a: "a", m: "a)" }, "nonenone"],
@@ -2650,7 +3815,12 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
     ["a pattern named after an object member", twice("matches(a, m)"), { a: "__proto__", m: "__proto__" }, "truetrue"],
     ["a pattern named constructor", twice("matches(a, m)"), { a: "constructor", m: "constructor" }, "truetrue"],
     ["a unicode class", twice("matches(a, m)"), { a: "Ünï", m: "\\p{L}+" }, "truetrue"],
-    ["two patterns taking turns", `concat(matches(a, m), matches(a, "b"), matches(a, m))`, { a: "a", m: "a" }, "truefalsetrue"],
+    [
+      "two patterns taking turns",
+      `concat(matches(a, m), matches(a, "b"), matches(a, m))`,
+      { a: "a", m: "a" },
+      "truefalsetrue"
+    ],
     ["an empty pattern", twice("matches(a, m)"), { a: "", m: "" }, "truetrue"],
     // A date by character codes.
     ["a leap day", "isDate(a)", { a: "2024-02-29" }, true],
@@ -2670,7 +3840,12 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
     ["a date added across a leap year", 'dateAdd(a, 1, "years")', { a: "2024-02-29" }, "2025-02-28"],
     // A list function over the cap, and one that is not.
     ["a list over the cap for a list function", "sum(l)", { l: Array.from({ length: 10001 }, () => 1) }, undefined],
-    ["a list over the cap for a function that reads its length", "len(l)", { l: Array.from({ length: 10001 }, () => 1) }, 10001],
+    [
+      "a list over the cap for a function that reads its length",
+      "len(l)",
+      { l: Array.from({ length: 10001 }, () => 1) },
+      10001
+    ],
     ["a list at the cap", "sum(l)", { l: Array.from({ length: 10000 }, () => 1) }, 10000],
     ["no list among the arguments", 'concat(a, "-", m)', { a: "x", m: "y" }, "x-y"],
     // One operator over two operands, nested operators, call arguments in order.
@@ -2694,11 +3869,25 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
       for (const [label, formula, values, expected] of vectors) {
         const root = rootOf(field("a"), field("l"), field("m"), field("b", { value: formula }));
         const sent = { ...values, b: "stale" };
-        const payload = abi.serializeContext({ formId: "perf", values: sent, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn", today: "2026-10-08" }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          {
+            formId: "perf",
+            values: sent,
+            locale: "en",
+            form: root,
+            formulaErrors: "warn",
+            logLevel: "warn",
+            today: "2026-10-08"
+          },
+          WasmValidationHost.STRICT_POLICY
+        );
         const theirs = await quick.run(payload);
         expect(theirs, label).toBe(await inProcess.run(payload));
         const outcome = parsed(theirs);
-        expect(outcome.errors.filter((error) => error.code === "formula.invalid"), label).toEqual([]);
+        expect(
+          outcome.errors.filter((error) => error.code === "formula.invalid"),
+          label
+        ).toEqual([]);
         expect(outcome.values?.b, label).toEqual(expected);
       }
     } finally {
@@ -2718,7 +3907,12 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
       children: {
         content: [
           { id: "sku", type: "text", configuration: {} },
-          { id: "addr", type: "container", configuration: { dataKey: "addr" }, children: { content: [{ id: "city", type: "text", configuration: { dataKey: "city" } }] } },
+          {
+            id: "addr",
+            type: "container",
+            configuration: { dataKey: "addr" },
+            children: { content: [{ id: "city", type: "text", configuration: { dataKey: "city" } }] }
+          },
           { id: "label", type: "text", configuration: {}, rules: { value: 'concat(row.sku, ":", row.addr.city)' } },
           { id: "plain", type: "text", configuration: {}, rules: { value: "concat(row.sku, row.sku)" } }
         ]
@@ -2726,8 +3920,17 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
     };
     try {
       const root = rootOf(keyedLines);
-      const values = { "lines[0].sku": "A", "lines[0].addr.city": "Paris", "lines[1].sku": "B", "lines[1].addr.city": "Lyon", "lines[2].sku": "C" };
-      const payload = abi.serializeContext({ formId: "perf", values, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn" }, WasmValidationHost.STRICT_POLICY);
+      const values = {
+        "lines[0].sku": "A",
+        "lines[0].addr.city": "Paris",
+        "lines[1].sku": "B",
+        "lines[1].addr.city": "Lyon",
+        "lines[2].sku": "C"
+      };
+      const payload = abi.serializeContext(
+        { formId: "perf", values, locale: "en", form: root, formulaErrors: "warn", logLevel: "warn" },
+        WasmValidationHost.STRICT_POLICY
+      );
       const theirs = await quick.run(payload);
       expect(theirs).toBe(await inProcess.run(payload));
       const outcome = parsed(theirs);
@@ -2767,12 +3970,25 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
       ];
       for (const [label, values] of cases) {
         for (const unknownFields of ["strip", "keep"] as const) {
-          const payload = abi.serializeContext({ formId: "perf", values, locale: "en", form: root, unknownFields, logLevel: "debug" }, WasmValidationHost.STRICT_POLICY);
+          const payload = abi.serializeContext(
+            { formId: "perf", values, locale: "en", form: root, unknownFields, logLevel: "debug" },
+            WasmValidationHost.STRICT_POLICY
+          );
           expect(await quick.run(payload), `${label}, ${unknownFields}`).toBe(await inProcess.run(payload));
         }
       }
       const outcome = parsed(
-        await quick.run(abi.serializeContext({ formId: "perf", values: { mode: "simple", kept: "k", dropped: "d", follow: "f", plain: "p" }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY))
+        await quick.run(
+          abi.serializeContext(
+            {
+              formId: "perf",
+              values: { mode: "simple", kept: "k", dropped: "d", follow: "f", plain: "p" },
+              locale: "en",
+              form: root
+            },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
       expect(outcome.values).toEqual({ mode: "simple", kept: "k", plain: "p" });
     } finally {

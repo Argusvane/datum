@@ -31,14 +31,32 @@ import { journeyCertainWalk } from "../../core/journey/journey-diagnostics.js";
 import { kernelStructureLimits } from "../../core/expressions/definition-structure.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
 import { holdsData } from "../../core/tree/data-scope.js";
-import type { BuilderComponentType, BuilderControllerOptions, BuilderProblem, InsertComponentEntry } from "../controller/builder-controller.js";
+import type {
+  BuilderComponentType,
+  BuilderControllerOptions,
+  BuilderProblem,
+  InsertComponentEntry
+} from "../controller/builder-controller.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { JourneyMap, JourneyMapContext } from "../journey-map/journey-map.js";
 import type { UnlistedJourney } from "./journey-catalog.js";
 import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./journey-texts-en.js";
-import { checkJourneyTree, findingsSummary, indexJourneyTree, journeyFromTreePlaced, journeyPageNodes, writtenPageId, type JourneyFinding } from "./journey-checks.js";
-import { journeyFieldRows, journeyFindingEntries, type JourneyFieldRow, type JourneyFindingEntry } from "./journey-findings.js";
+import {
+  checkJourneyTree,
+  findingsSummary,
+  indexJourneyTree,
+  journeyFromTreePlaced,
+  journeyPageNodes,
+  writtenPageId,
+  type JourneyFinding
+} from "./journey-checks.js";
+import {
+  journeyFieldRows,
+  journeyFindingEntries,
+  type JourneyFieldRow,
+  type JourneyFindingEntry
+} from "./journey-findings.js";
 import type { FindingNames } from "./journey-finding-words.js";
 import {
   conditionTermsInWords,
@@ -89,7 +107,14 @@ export { emptyJourneyTree, journeyFromTree, journeyNodeTemplate, treeFromJourney
 export { isOnePageShape, journeyFromForm, journeyPagesFromForm, unassignedMembers } from "./journey-from-form.js";
 export type { JourneyShape } from "./journey-from-form.js";
 export { checkJourneyTree, findingsSummary, indexJourneyTree, placeJourneyFindings } from "./journey-checks.js";
-export type { JourneyCheck, JourneyFinding, JourneyNodePlacement, JourneyPageEntry, JourneyTreeIndex, PlacedJourneyFindings } from "./journey-checks.js";
+export type {
+  JourneyCheck,
+  JourneyFinding,
+  JourneyNodePlacement,
+  JourneyPageEntry,
+  JourneyTreeIndex,
+  PlacedJourneyFindings
+} from "./journey-checks.js";
 export {
   JOURNEY_STAKES_TEXT,
   conditionInWords,
@@ -98,9 +123,19 @@ export {
   journeyComponentDefinitions,
   journeyComponentTypes
 } from "./journey-components.js";
-export type { JourneyDesignView, JourneyFacesContext, JourneyFormComponent, JourneyFormIndex } from "./journey-components.js";
+export type {
+  JourneyDesignView,
+  JourneyFacesContext,
+  JourneyFormComponent,
+  JourneyFormIndex
+} from "./journey-components.js";
 export { journeyAddPopoverHtml, journeyEmptyStateHtml } from "./journey-designer-panels.js";
-export type { JourneyAddChoice, JourneyAddPopover, JourneyAddPopoverContext, JourneyEmptyState } from "./journey-designer-panels.js";
+export type {
+  JourneyAddChoice,
+  JourneyAddPopover,
+  JourneyAddPopoverContext,
+  JourneyEmptyState
+} from "./journey-designer-panels.js";
 // The try session's values (`createJourneyPreviewSession`, `previewJourney`, its texts) are its
 // own chunk's: import them from `journey-preview.js`. Only its types pass through here.
 export type {
@@ -113,7 +148,12 @@ export type {
 export type { JourneyMap, JourneyMapContext, JourneyMapEdit, JourneyMapSubject } from "../journey-map/journey-map.js";
 export { createJourneyStepView, stepPaletteTypes } from "./step-view.js";
 export type { JourneyStepView, JourneyStepViewOptions } from "./step-view.js";
-export type { JourneyFieldRow, JourneyFindingEntry, JourneyFindingFix, JourneyFindingFixKind } from "./journey-findings.js";
+export type {
+  JourneyFieldRow,
+  JourneyFindingEntry,
+  JourneyFindingFix,
+  JourneyFindingFixKind
+} from "./journey-findings.js";
 export { createStepCanvas, createStepInspection } from "./step-canvas-adapter.js";
 export { createStepHistory } from "./step-history.js";
 
@@ -156,13 +196,17 @@ export const JOURNEY_AUTHORING_LENT: JourneyAuthoringLent = {
 export type JourneyMapModule = typeof import("../journey-map/journey-map.js");
 
 /** The flow map's chunk, loaded the first time the Map view is chosen. */
-export const loadJourneyMap: () => Promise<JourneyMapModule> = /* @__PURE__ */ retryingLoad(() => import("../journey-map/journey-map.js"));
+export const loadJourneyMap: () => Promise<JourneyMapModule> = /* @__PURE__ */ retryingLoad(
+  () => import("../journey-map/journey-map.js")
+);
 
 /** The try session's chunk, as `loadJourneyPreview` resolves it. */
 export type JourneyPreviewModule = typeof import("./journey-preview.js");
 
 /** The try session's chunk, loaded ahead once a journey is on the page, at the latest on the first Try it. */
-export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = /* @__PURE__ */ retryingLoad(() => import("./journey-preview.js"));
+export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = /* @__PURE__ */ retryingLoad(
+  () => import("./journey-preview.js")
+);
 
 /** The page-only fields' chunk, as `loadJourneyAuthoring` resolves it. */
 export type JourneyAuthoringModule = typeof import("./journey-authoring.js");
@@ -173,7 +217,9 @@ export type JourneyAuthoringModule = typeof import("./journey-authoring.js");
  * built — the types a controller edits are fixed when it is built, and adding them later would
  * take its history.
  */
-export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = /* @__PURE__ */ retryingLoad(() => import("./journey-authoring.js"));
+export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = /* @__PURE__ */ retryingLoad(
+  () => import("./journey-authoring.js")
+);
 
 /** What the designer reads from the builder around it. */
 export interface JourneyDesignerContext {
@@ -240,7 +286,10 @@ export interface JourneyEntryDesign {
 }
 
 /** What the mode gives the designer to make a journey's Step view: the rest (words, names) the designer knows. */
-export type JourneyStepViewContext = Pick<Parameters<typeof createJourneyStepView>[0], "form" | "journey" | "journeyId" | "base" | "hold" | "changed">;
+export type JourneyStepViewContext = Pick<
+  Parameters<typeof createJourneyStepView>[0],
+  "form" | "journey" | "journeyId" | "base" | "hold" | "changed"
+>;
 
 export interface JourneyDesigner {
   entry(options: JourneyEntryDesignOptions): JourneyEntryDesign;
@@ -440,7 +489,12 @@ export function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, str
     }
     // A worked-out value's formula, as the reference index reads a node of the journey's own.
     const references: Reference[] = [];
-    ownedNodeReferences(node as unknown as Record<string, unknown>, [], (path) => ({ document: "journeys", path }), references);
+    ownedNodeReferences(
+      node as unknown as Record<string, unknown>,
+      [],
+      (path) => ({ document: "journeys", path }),
+      references
+    );
     for (const reference of references) {
       if (reference.kind === "journey-value-formula" && reference.target.type === "condition") {
         configuration!.value = repointLeadingIds(reference.target.source, renames);
@@ -517,13 +571,19 @@ function closingIndex(page: ComponentNode, submits: ReadonlySet<string>, form: J
 /** A page whose kind is `"exit"`: content only, no Continue and no Submit. */
 function isExitPage(node: ComponentNode): boolean {
   const configuration = node.configuration;
-  return typeof configuration === "object" && configuration !== null && (configuration as { kind?: unknown }).kind === "exit";
+  return (
+    typeof configuration === "object" && configuration !== null && (configuration as { kind?: unknown }).kind === "exit"
+  );
 }
 
 /** A page whose kind is `"review"` (Check answers): it lists the answers and places no field, so a question never goes onto it. */
 function isReviewPage(node: ComponentNode): boolean {
   const configuration = node.configuration;
-  return typeof configuration === "object" && configuration !== null && (configuration as { kind?: unknown }).kind === "review";
+  return (
+    typeof configuration === "object" &&
+    configuration !== null &&
+    (configuration as { kind?: unknown }).kind === "review"
+  );
 }
 
 /** `prefix_n` for the first n no id in `taken` has; the id is then taken. */
@@ -546,7 +606,11 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
   const form = (): JourneyFormIndex => {
     const locale = context.locale();
     if (!formMemo || formMemo.version !== formVersion || formMemo.locale !== locale) {
-      formMemo = { version: formVersion, locale, index: indexJourneyForm(context.formRoot(), locale, context.sources?.()) };
+      formMemo = {
+        version: formVersion,
+        locale,
+        index: indexJourneyForm(context.formRoot(), locale, context.sources?.())
+      };
     }
     return formMemo.index;
   };
@@ -589,7 +653,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         for (const [nodeId, list] of stepDrawing.findings(tree, (left) =>
           builderText(
             "journey.designer.step.drawnTwice",
-            { ids: left.ids.map(labelOf).join(", "), by: [...new Set(Object.values(left.drawnBy))].map(labelOf).join(", ") },
+            {
+              ids: left.ids.map(labelOf).join(", "),
+              by: [...new Set(Object.values(left.drawnBy))].map(labelOf).join(", ")
+            },
             text
           )
         )) {
@@ -616,7 +683,12 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         memo = {
           formVersion,
           locale,
-          view: { tree, index: indexJourneyTree(tree), check, unassigned: check.journey ? unassigned(check.journey) : [] }
+          view: {
+            tree,
+            index: indexJourneyTree(tree),
+            check,
+            unassigned: check.journey ? unassigned(check.journey) : []
+          }
         };
       }
       return memo.view;
@@ -639,7 +711,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
      * state is the findings card's, with its Take it off.
      */
     const reviewKindProblems = (edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderProblem[] => {
-      if (edited.type !== JOURNEY_PAGE_TYPE || (edited.configuration as { kind?: unknown } | undefined)?.kind !== "review") {
+      if (
+        edited.type !== JOURNEY_PAGE_TYPE ||
+        (edited.configuration as { kind?: unknown } | undefined)?.kind !== "review"
+      ) {
         return [];
       }
       if (!(edited.children?.[JOURNEY_CONTENT_SLOT] ?? []).some(reviewDropsEntry)) {
@@ -647,7 +722,12 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       }
       const swapped: ComponentNode = {
         ...tree,
-        children: { ...(tree.children ?? {}), [JOURNEY_PAGES_SLOT]: (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).map((page) => (page.id === componentId ? edited : page)) }
+        children: {
+          ...(tree.children ?? {}),
+          [JOURNEY_PAGES_SLOT]: (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).map((page) =>
+            page.id === componentId ? edited : page
+          )
+        }
       };
       const found = checkJourneyTree(context.formRoot(), swapped, options.journeyId(), {
         pageIds: options.pageIds,
@@ -660,7 +740,9 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       const index = indexJourneyTree(swapped);
       const messages = [...found.findings.byNode]
         .filter(([nodeId]) => index.pageOf.get(nodeId)?.nodeId === componentId)
-        .flatMap(([, list]) => list.filter((finding) => finding.code === "page.review-form-field").map((finding) => finding.message));
+        .flatMap(([, list]) =>
+          list.filter((finding) => finding.code === "page.review-form-field").map((finding) => finding.message)
+        );
       return messages.length > 0 ? [{ target: "kind", message: [...new Set(messages)].join(" ") }] : [];
     };
     const base: BuilderControllerOptions = {
@@ -702,7 +784,16 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       // reference's id stays reserved), so the entry is left when an Undo takes the copy off.
       copied: (copy, renames) => {
         const tree = options.tree();
-        followCopy(copy, renames, new Set([...journeyPageNodes(tree).map(writtenPageId), ...options.pageIds.values(), ...idsOf(context.formRoot()), ...journeyTreeOwnIds(tree)]));
+        followCopy(
+          copy,
+          renames,
+          new Set([
+            ...journeyPageNodes(tree).map(writtenPageId),
+            ...options.pageIds.values(),
+            ...idsOf(context.formRoot()),
+            ...journeyTreeOwnIds(tree)
+          ])
+        );
         for (const [from, to] of renames) {
           const read = options.references?.get(from);
           if (read) {
@@ -716,10 +807,16 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       slotLimit: (type, slotId) => {
         const limits = kernelStructureLimits();
         if (type === JOURNEY_PAGE_TYPE && slotId === JOURNEY_ROUTES_SLOT) {
-          return { max: limits.routesPerPage, message: builderText("journey.designer.limit.routes", { max: limits.routesPerPage }, textOptionsOf(context)) };
+          return {
+            max: limits.routesPerPage,
+            message: builderText("journey.designer.limit.routes", { max: limits.routesPerPage }, textOptionsOf(context))
+          };
         }
         if (type === JOURNEY_ROOT_TYPE && slotId === JOURNEY_PAGES_SLOT) {
-          return { max: Math.max(0, limits.pages - (options.otherPages?.() ?? 0)), message: builderText("journey.designer.limit.pages", { max: limits.pages }, textOptionsOf(context)) };
+          return {
+            max: Math.max(0, limits.pages - (options.otherPages?.() ?? 0)),
+            message: builderText("journey.designer.limit.pages", { max: limits.pages }, textOptionsOf(context))
+          };
         }
         return undefined;
       }
@@ -808,7 +905,9 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     const walk = written ? journeyCertainWalk(written.journey) : undefined;
     const certain = walk?.submittable ? walk : undefined;
     // An empty step is on the path as any other, so a new journey's one empty step is taken.
-    const certainNodes = new Set(certain && written ? certain.pages.map((at) => written.placement.pages[at]?.nodeId) : []);
+    const certainNodes = new Set(
+      certain && written ? certain.pages.map((at) => written.placement.pages[at]?.nodeId) : []
+    );
     // A review page is never one a question goes onto, whatever the walk says: it places no form field.
     const alwaysTaken = (page: { nodeId: string; node: ComponentNode }): boolean =>
       !isReviewPage(page.node) && (certain ? certainNodes.has(page.nodeId) : !isExitPage(page.node));
@@ -841,7 +940,12 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     // journey's own and no route to a deleted page has: before the page with the form's Submit,
     // else at the end. Named as a blank journey's first step is (`blank`): `step-n`, titled
     // "Step n" in the builder's words.
-    const pageIdsTaken = new Set<string>([...journeyPageNodes(tree).map(writtenPageId), ...pageIds.values(), ...formIds, ...journeyTreeOwnIds(tree)]);
+    const pageIdsTaken = new Set<string>([
+      ...journeyPageNodes(tree).map(writtenPageId),
+      ...pageIds.values(),
+      ...formIds,
+      ...journeyTreeOwnIds(tree)
+    ]);
     let n = index.pages.length + 1;
     while (pageIdsTaken.has(`step-${n}`)) {
       n += 1;
@@ -849,7 +953,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     const page: ComponentNode = {
       id: freshId(JOURNEY_PAGE_TYPE, taken),
       type: JOURNEY_PAGE_TYPE,
-      configuration: { pageId: `step-${n}`, title: builderText("journey.designer.step.newTitle", { n }, textOptionsOf(context)) },
+      configuration: {
+        pageId: `step-${n}`,
+        title: builderText("journey.designer.step.newTitle", { n }, textOptionsOf(context))
+      },
       children: { [JOURNEY_CONTENT_SLOT]: members.map(question), [JOURNEY_ROUTES_SLOT]: [] }
     };
     let before = submitPage ? pageNodes.findIndex((node) => node.id === submitPage.nodeId) : -1;
@@ -871,7 +978,17 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     while (taken.has(`step-${n}`)) {
       n += 1;
     }
-    return { id, name, pages: [{ id: `step-${n}`, title: builderText("journey.designer.step.newTitle", { n: 1 }, textOptionsOf(context)), components: [] }] };
+    return {
+      id,
+      name,
+      pages: [
+        {
+          id: `step-${n}`,
+          title: builderText("journey.designer.step.newTitle", { n: 1 }, textOptionsOf(context)),
+          components: []
+        }
+      ]
+    };
   };
 
   const placeEntries = (
@@ -881,20 +998,35 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     pageIds: ReadonlyMap<string, string> = new Map(),
     references: ReadonlyMap<string, unknown> = new Map()
   ): InsertComponentEntry[] => {
-    const page = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => node.id === pageNodeId && node.type === JOURNEY_PAGE_TYPE);
+    const page = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find(
+      (node) => node.id === pageNodeId && node.type === JOURNEY_PAGE_TYPE
+    );
     // Never onto a step that asks nothing (`placeRefusal`).
     if (!page || componentId === "" || isReviewPage(page) || isExitPage(page)) {
       return [];
     }
     const taken = idsOf(tree, new Set([...idsOf(context.formRoot()), ...pageIds.keys(), ...references.keys()]));
-    const question: ComponentNode = { id: freshId(JOURNEY_FIELD_TYPE, taken), type: JOURNEY_FIELD_TYPE, configuration: { componentId } };
+    const question: ComponentNode = {
+      id: freshId(JOURNEY_FIELD_TYPE, taken),
+      type: JOURNEY_FIELD_TYPE,
+      configuration: { componentId }
+    };
     const at = closingIndex(page, submitHolders(context.formRoot()), form());
     const questions = page.children?.[JOURNEY_CONTENT_SLOT] ?? [];
-    return [{ node: question, parentId: page.id, slotId: JOURNEY_CONTENT_SLOT, ...(at < questions.length ? { index: at } : {}) }];
+    return [
+      {
+        node: question,
+        parentId: page.id,
+        slotId: JOURNEY_CONTENT_SLOT,
+        ...(at < questions.length ? { index: at } : {})
+      }
+    ];
   };
 
   const placeRefusal = (tree: ComponentNode, pageNodeId: string): string | undefined => {
-    const page = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => node.id === pageNodeId && node.type === JOURNEY_PAGE_TYPE);
+    const page = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find(
+      (node) => node.id === pageNodeId && node.type === JOURNEY_PAGE_TYPE
+    );
     if (!page) {
       return undefined;
     }
@@ -912,10 +1044,15 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     if (!page) {
       return undefined;
     }
-    const say = (key: Parameters<typeof builderText>[0], values?: Record<string, string | number>): string => builderText(key, values, textOptionsOf(context));
+    const say = (key: Parameters<typeof builderText>[0], values?: Record<string, string | number>): string =>
+      builderText(key, values, textOptionsOf(context));
     const named = (to: string): string => {
       const entry = view.index.pages.find((candidate) => candidate.pageId === to);
-      return to === JOURNEY_END ? say("journey.rules.end") : entry ? pageName(entry, form(), context.locale(), context.sources?.(), journeyId) : `“${to}”`;
+      return to === JOURNEY_END
+        ? say("journey.rules.end")
+        : entry
+          ? pageName(entry, form(), context.locale(), context.sources?.(), journeyId)
+          : `“${to}”`;
     };
     // A rule with no condition to a later step (or the end) always holds: nothing after it is
     // tried, so nothing falls through. The walk ignores a rule to an unknown, the same or an
@@ -924,10 +1061,19 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     const rows: JourneyStepRules["rows"] = (page.routes ?? []).map((route, routeIndex) => {
       const target = named(route.to);
       const blank = route.when === undefined || (typeof route.when === "string" && route.when.trim() === "");
-      const to = route.to === JOURNEY_END ? journey.pages.length : journey.pages.findIndex((candidate) => candidate.id === route.to);
+      const to =
+        route.to === JOURNEY_END
+          ? journey.pages.length
+          : journey.pages.findIndex((candidate) => candidate.id === route.to);
       always ||= blank && to > at;
-      const condition = blank ? "" : (conditionInWords(route.when, form()) ?? (typeof route.when === "string" ? route.when : "…"));
-      return { title: say("journey.rules.route", { number: routeIndex + 1, target }), reads: say(blank ? "journey.rules.always" : "journey.rules.when", { target, condition }), routeIndex };
+      const condition = blank
+        ? ""
+        : (conditionInWords(route.when, form()) ?? (typeof route.when === "string" ? route.when : "…"));
+      return {
+        title: say("journey.rules.route", { number: routeIndex + 1, target }),
+        reads: say(blank ? "journey.rules.always" : "journey.rules.when", { target, condition }),
+        routeIndex
+      };
     });
     // An ending stops the journey and a Check answers step goes on to the end: neither tries its rules.
     const never = page.kind === "exit" || page.kind === "review";
@@ -935,7 +1081,13 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     if (!never && !always) {
       rows.push({ title: say("journey.rules.otherwise", { target: named(next ?? JOURNEY_END) }) });
     }
-    return { pageId: page.id, note: say(never ? "journey.rules.never" : "journey.rules.note"), rows, ...(next !== undefined && !never ? { next } : {}), newRule: say("journey.rules.new") };
+    return {
+      pageId: page.id,
+      note: say(never ? "journey.rules.never" : "journey.rules.note"),
+      rows,
+      ...(next !== undefined && !never ? { next } : {}),
+      newRule: say("journey.rules.new")
+    };
   };
 
   return {
@@ -948,7 +1100,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       authoringModule?.askDifferentlyOffered(tree, nodeId, context.formRoot(), keep, offeredTypes) === true
         ? builderText("journey.designer.askDifferently", undefined, textOptionsOf(context))
         : undefined,
-    findingEntries: (view) => journeyFindingEntries(view, form(), new Set(journeyMissingQuestions(form(), view.tree)), textOptionsOf(context)),
+    findingEntries: (view) =>
+      journeyFindingEntries(view, form(), new Set(journeyMissingQuestions(form(), view.tree)), textOptionsOf(context)),
     fieldRows: (view, shown, journeyId) =>
       journeyFieldRows({
         view,
@@ -964,7 +1117,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       authoringModule ??= await loadJourneyAuthoring();
     },
     askDifferently: (tree, nodeId, keep) => authoringModule?.askDifferently(tree, nodeId, context.formRoot(), keep),
-    ownRuleFields: (tree, nodeId) => authoringModule?.ownRuleFields(tree, nodeId, context.locale(), context.sources?.(), context.isValueless),
+    ownRuleFields: (tree, nodeId) =>
+      authoringModule?.ownRuleFields(tree, nodeId, context.locale(), context.sources?.(), context.isValueless),
     idleOptions: () => ({
       componentTypes: [],
       componentDefinitions: journeyIdleDefinitions(),
@@ -985,7 +1139,15 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     unassigned,
     missingQuestions: (tree) => journeyMissingQuestions(form(), tree),
     fromForm: ({ id, name, shape, title, titleFrom, titleOrigins }) =>
-      journeyFromForm(context.formRoot(), { id, name, shape, ...holdsOptions, ...(title !== undefined ? { title } : {}), titleFrom, titleOrigins }),
+      journeyFromForm(context.formRoot(), {
+        id,
+        name,
+        shape,
+        ...holdsOptions,
+        ...(title !== undefined ? { title } : {}),
+        titleFrom,
+        titleOrigins
+      }),
     addUnassignedEntries,
     stepView: (stepContext) =>
       createJourneyStepView({
@@ -999,7 +1161,13 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     createEmptyState: (emptyContext) => createJourneyEmptyState(emptyContext),
     prepareTry: async () => {
       const module = await loadJourneyPreview();
-      return (tryContext) => module.createJourneyPreviewSession({ ...tryContext, formIndex: form, lent: JOURNEY_PREVIEW_LENT, text: () => textOptionsOf(context) });
+      return (tryContext) =>
+        module.createJourneyPreviewSession({
+          ...tryContext,
+          formIndex: form,
+          lent: JOURNEY_PREVIEW_LENT,
+          text: () => textOptionsOf(context)
+        });
     },
     createMap: async (mapContext) => {
       const module = await loadJourneyMap();
@@ -1016,7 +1184,11 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
           // The form field a page fills or works out, by its label as the cards name it.
           field: (componentId) => form().components.get(componentId)?.label ?? componentId,
           // What a Check answers step lists, read off the journey as it stands (`step-review.ts`).
-          listed: (check) => journeyReviewListing(context.formRoot(), check.journey, { ownership: check.ownership, isValueless: context.isValueless }).count,
+          listed: (check) =>
+            journeyReviewListing(context.formRoot(), check.journey, {
+              ownership: check.ownership,
+              isValueless: context.isValueless
+            }).count,
           ...holdsOptions
         })
       });

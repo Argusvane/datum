@@ -35,7 +35,9 @@ export function jsLiteral(value: unknown, indent = ""): string {
   if (value && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>);
     if (entries.length === 0) return "{}";
-    const parts = entries.map(([key, entry]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)}: ${jsLiteral(entry, inner)}`);
+    const parts = entries.map(
+      ([key, entry]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)}: ${jsLiteral(entry, inner)}`
+    );
     const flat = `{ ${parts.join(", ")} }`;
     if (flat.length <= 72 && !flat.includes("\n")) return flat;
     return `{\n${parts.map((part) => `${inner}${part}`).join(",\n")}\n${indent}}`;
@@ -59,7 +61,11 @@ export function openTag(name: string, attributes: string[], indent = "    "): st
 /** The page's own script, indented to sit in the body. An entry may hold several lines (a literal). */
 export function moduleScript(lines: string[]): string {
   const all = lines.flatMap((line) => line.split("\n"));
-  return [`    <script type="module">`, ...all.map((line) => (line === "" ? "" : `      ${line}`)), `    </script>`].join("\n");
+  return [
+    `    <script type="module">`,
+    ...all.map((line) => (line === "" ? "" : `      ${line}`)),
+    `    </script>`
+  ].join("\n");
 }
 
 export function htmlDocument(title: string, head: string[], body: string[]): string {

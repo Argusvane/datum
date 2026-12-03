@@ -1,6 +1,12 @@
 import type { JourneyRenderKit } from "./journey-render-kit.js";
 import type { JourneyReviewKit } from "./journey-review-kit.js";
-import { buildJourneyMeta, journeyPageComponentIds, journeyPageComponents, journeyPageErrors, journeyPageTexts } from "./journey-render.js";
+import {
+  buildJourneyMeta,
+  journeyPageComponentIds,
+  journeyPageComponents,
+  journeyPageErrors,
+  journeyPageTexts
+} from "./journey-render.js";
 import { createJourneyPageFeature } from "../live/journey-page.js";
 
 /** The real kit's id, with or without a Check answers kit: the bundle guard's marker. */

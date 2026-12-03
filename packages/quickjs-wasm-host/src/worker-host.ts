@@ -1,9 +1,28 @@
 import { Worker } from "node:worker_threads";
 import { isSourcePlugin, WASM_ABI_VERSION, type WasmPluginModule } from "@argusvane/datum-engine";
 
-import { DEFAULT_STARTUP_MS, DefinitionBudgets, abiProbeRequest, inspectBudget, proveProgramAbi, withRequestSize } from "./quickjs-wasm-host-adapter.js";
-import { QuickJsExecutionError, VALIDATION_PROFILE, assertRequestWithinLimits, toExecutionError, type QuickJsExecutionErrorCode, type QuickJsProgramLimits } from "./program-host.js";
-import { FREEZE_INTRINSICS_SNIPPET, SANDBOX_ENTRY_POINTS, buildSandboxProgram, toSourcePlugin } from "./sandbox-program.js";
+import {
+  DEFAULT_STARTUP_MS,
+  DefinitionBudgets,
+  abiProbeRequest,
+  inspectBudget,
+  proveProgramAbi,
+  withRequestSize
+} from "./quickjs-wasm-host-adapter.js";
+import {
+  QuickJsExecutionError,
+  VALIDATION_PROFILE,
+  assertRequestWithinLimits,
+  toExecutionError,
+  type QuickJsExecutionErrorCode,
+  type QuickJsProgramLimits
+} from "./program-host.js";
+import {
+  FREEZE_INTRINSICS_SNIPPET,
+  SANDBOX_ENTRY_POINTS,
+  buildSandboxProgram,
+  toSourcePlugin
+} from "./sandbox-program.js";
 
 /**
  * The sandbox for a Node server: every call in a fresh sandbox, on a thread of its own.
@@ -127,7 +146,9 @@ function failureError(failure: WorkerFailure, fallback: QuickJsExecutionErrorCod
     failure.detail !== undefined
       ? toExecutionError(failure.detail, failure.code ?? fallback, failure.interrupted === true)
       : new QuickJsExecutionError(failure.code ?? fallback, failure.message ?? "The sandbox worker failed");
-  return failure.plugin !== undefined ? new QuickJsExecutionError(typed.code, `Plugin "${failure.plugin}": ${typed.message}`) : typed;
+  return failure.plugin !== undefined
+    ? new QuickJsExecutionError(typed.code, `Plugin "${failure.plugin}": ${typed.message}`)
+    : typed;
 }
 
 export class QuickJsWorkerHost {
@@ -194,7 +215,9 @@ export class QuickJsWorkerHost {
       if (options.program !== undefined && options.checkProgramAbi !== false) {
         let reply: { text: string } | { error: unknown };
         try {
-          reply = { text: await host.send("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity) };
+          reply = {
+            text: await host.send("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity)
+          };
         } catch (error) {
           reply = { error };
         }
@@ -268,11 +291,16 @@ export class QuickJsWorkerHost {
       throw new QuickJsExecutionError("runtime_error", "The sandbox worker host was disposed");
     }
     assertRequestWithinLimits(argument, this.limits);
-    const resultCap = entry === "__datum_inspect" ? Infinity : this.limits.maxResultLength ?? Infinity;
+    const resultCap = entry === "__datum_inspect" ? Infinity : (this.limits.maxResultLength ?? Infinity);
     const budget =
       this.maxEvalMs ??
       (entry === "__datum_run"
-        ? withRequestSize(await this.budgets.forRun(argument, (request) => this.send("__datum_inspect", request, this.maxStartupMs, Infinity)), argument)
+        ? withRequestSize(
+            await this.budgets.forRun(argument, (request) =>
+              this.send("__datum_inspect", request, this.maxStartupMs, Infinity)
+            ),
+            argument
+          )
         : entry === "__datum_inspect"
           ? inspectBudget(argument)
           : VALIDATION_PROFILE.maxEvalMs);
@@ -296,7 +324,10 @@ export class QuickJsWorkerHost {
       const timer = setTimeout(() => {
         this.killCount += 1;
         this.stopWorker(
-          new QuickJsExecutionError("interrupted", `Sandbox evaluation interrupted: the worker passed its ${maxEvalMs} ms deadline by ${this.killSlackMs} ms (a native call the interrupt handler cannot reach) and was terminated`)
+          new QuickJsExecutionError(
+            "interrupted",
+            `Sandbox evaluation interrupted: the worker passed its ${maxEvalMs} ms deadline by ${this.killSlackMs} ms (a native call the interrupt handler cannot reach) and was terminated`
+          )
         );
       }, maxEvalMs + this.killSlackMs);
       this.pending = { id, resolve, reject, timer };
@@ -341,7 +372,12 @@ export class QuickJsWorkerHost {
     const promise = new Promise<void>((resolve, reject) => {
       let settled = false;
       const timer = setTimeout(() => {
-        settle(new QuickJsExecutionError("interrupted", `The sandbox worker did not have a sandbox ready within ${this.bootTimeoutMs} ms`));
+        settle(
+          new QuickJsExecutionError(
+            "interrupted",
+            `The sandbox worker did not have a sandbox ready within ${this.bootTimeoutMs} ms`
+          )
+        );
         this.stopWorker(undefined);
       }, this.bootTimeoutMs);
       timer.unref();
@@ -381,7 +417,12 @@ export class QuickJsWorkerHost {
         steps,
         entryPoints: SANDBOX_ENTRY_POINTS,
         plugins: this.plugins,
-        limits: { memoryLimitBytes: this.limits.memoryLimitBytes, maxStackSizeBytes: this.limits.maxStackSizeBytes, maxStartupMs: this.maxStartupMs, maxWasmHeapBytes: this.maxWasmHeapBytes }
+        limits: {
+          memoryLimitBytes: this.limits.memoryLimitBytes,
+          maxStackSizeBytes: this.limits.maxStackSizeBytes,
+          maxStartupMs: this.maxStartupMs,
+          maxWasmHeapBytes: this.maxWasmHeapBytes
+        }
       },
       resourceLimits: { maxOldGenerationSizeMb: this.maxOldGenerationSizeMb },
       execArgv: []
@@ -391,48 +432,58 @@ export class QuickJsWorkerHost {
     this.sandboxReady = false;
     this.lastHeapBytes = undefined;
     this.expectSandbox(worker);
-    worker.on("message", (message: { type: string; id?: number; value?: string; heapBytes?: number; replace?: boolean } & WorkerFailure) => {
-      if (worker !== this.worker) {
-        return;
-      }
-      if (message.type === "ready") {
-        this.sandboxReady = true;
-        this.building?.settle();
-        return;
-      }
-      if (message.type === "failed") {
-        // A sandbox that would not build, at boot or after a call: the thread goes, and the next call starts a new one.
-        this.building?.settle(failureError(message, "compile_error"));
-        this.stopWorker(undefined);
-        return;
-      }
-      const pending = this.pending;
-      if (pending === undefined || pending.id !== message.id) {
-        return;
-      }
-      this.pending = undefined;
-      clearTimeout(pending.timer);
-      worker.unref();
-      this.lastHeapBytes = message.heapBytes;
-      if (message.replace === true) {
-        // The worker had no fresh sandbox for the call and builds none next: the thread goes, and the next call starts a new one.
+    worker.on(
+      "message",
+      (
+        message: { type: string; id?: number; value?: string; heapBytes?: number; replace?: boolean } & WorkerFailure
+      ) => {
+        if (worker !== this.worker) {
+          return;
+        }
+        if (message.type === "ready") {
+          this.sandboxReady = true;
+          this.building?.settle();
+          return;
+        }
+        if (message.type === "failed") {
+          // A sandbox that would not build, at boot or after a call: the thread goes, and the next call starts a new one.
+          this.building?.settle(failureError(message, "compile_error"));
+          this.stopWorker(undefined);
+          return;
+        }
+        const pending = this.pending;
+        if (pending === undefined || pending.id !== message.id) {
+          return;
+        }
+        this.pending = undefined;
+        clearTimeout(pending.timer);
+        worker.unref();
+        this.lastHeapBytes = message.heapBytes;
+        if (message.replace === true) {
+          // The worker had no fresh sandbox for the call and builds none next: the thread goes, and the next call starts a new one.
+          pending.reject(failureError(message, "runtime_error"));
+          this.stopWorker(undefined);
+          return;
+        }
+        // The worker is now building the next sandbox.
+        this.expectSandbox(worker);
+        if (message.type === "result") {
+          pending.resolve(message.value as string);
+          return;
+        }
         pending.reject(failureError(message, "runtime_error"));
-        this.stopWorker(undefined);
-        return;
       }
-      // The worker is now building the next sandbox.
-      this.expectSandbox(worker);
-      if (message.type === "result") {
-        pending.resolve(message.value as string);
-        return;
-      }
-      pending.reject(failureError(message, "runtime_error"));
-    });
+    );
     worker.on("error", (error) => {
       if (worker !== this.worker) {
         return;
       }
-      this.stopWorker(new QuickJsExecutionError("runtime_error", `The sandbox worker failed: ${error instanceof Error ? error.message : String(error)}`));
+      this.stopWorker(
+        new QuickJsExecutionError(
+          "runtime_error",
+          `The sandbox worker failed: ${error instanceof Error ? error.message : String(error)}`
+        )
+      );
     });
     worker.on("exit", () => {
       if (worker !== this.worker) {

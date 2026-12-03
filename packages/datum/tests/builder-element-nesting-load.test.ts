@@ -24,7 +24,11 @@ const wrap = (children: unknown[]): any => ({
   schemaVersion: "1",
   root: { id: "root", type: "form", configuration: {}, children: { content: children } }
 });
-const field = (id: string, extra?: unknown) => ({ id, type: "text", configuration: { label: id, ...(extra === undefined ? {} : { extra }) } });
+const field = (id: string, extra?: unknown) => ({
+  id,
+  type: "text",
+  configuration: { label: id, ...(extra === undefined ? {} : { extra }) }
+});
 const ids = (el: DatumFormBuilderElement) => el.controller?.snapshot().children?.content?.map((child) => child.id);
 
 function nested(levels: number): unknown {
@@ -36,7 +40,10 @@ function nested(levels: number): unknown {
 }
 const deepForm = () => wrap([field("deep", nested(400))]);
 
-async function listen(el: HTMLElement, run: () => Promise<void> | void): Promise<{ heard: string[]; uncaught: string[] }> {
+async function listen(
+  el: HTMLElement,
+  run: () => Promise<void> | void
+): Promise<{ heard: string[]; uncaught: string[] }> {
   const heard: string[] = [];
   const uncaught: string[] = [];
   const onDatumError = (event: Event) => heard.push((event as CustomEvent<{ message: string }>).detail.message);
@@ -93,7 +100,10 @@ describe("a form nested past 320 levels", () => {
   it("is not loaded from src", async () => {
     // The form the author has came from src too: an assigned one would refuse src outright.
     let served: unknown = wrap([field("keep")]);
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(served), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify(served), { status: 200, headers: { "content-type": "application/json" } })
+    );
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     el.src = "https://forms.example/keep.json";
     document.body.append(el);
@@ -113,7 +123,10 @@ describe("a form nested past 320 levels", () => {
     let thrown = "";
     const { uncaught } = await listen(el, () => {
       try {
-        const apply = el.fileActions.open!({ name: "deep.json", text: JSON.stringify(deepForm()) }) as unknown as () => void;
+        const apply = el.fileActions.open!({
+          name: "deep.json",
+          text: JSON.stringify(deepForm())
+        }) as unknown as () => void;
         apply();
       } catch (error) {
         thrown = error instanceof Error ? error.message : String(error);

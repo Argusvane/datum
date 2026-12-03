@@ -1,8 +1,4 @@
-import type {
-  FormPlugin,
-  PluginContext,
-  PluginLifecycleHooks
-} from "../../core/schema/contracts.js";
+import type { FormPlugin, PluginContext, PluginLifecycleHooks } from "../../core/schema/contracts.js";
 
 export interface PluginInitializationResult {
   initializedPluginIds: string[];

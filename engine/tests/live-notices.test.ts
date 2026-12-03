@@ -8,7 +8,17 @@ import { html, render } from "../form-engine/render/live/lit.js";
 import { noticesView } from "../form-engine/render/live/notices.js";
 import type { RenderOutput } from "../form-engine/render/core/render-orchestrator.js";
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
-import { bindingOf, cleanUp, definitionOf, input, mounted, runtimeOf, settled, textAdapter, wrapper } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  input,
+  mounted,
+  runtimeOf,
+  settled,
+  textAdapter,
+  wrapper
+} from "./live-extras-kit.js";
 
 /*
  * Warnings and info (render/live/notices.ts) and a field's pending state: drawn by
@@ -20,14 +30,26 @@ afterEach(cleanUp);
 const advice = (severity: "warning" | "info", message = "That is short."): ValidationStage => ({
   id: "advice",
   version: "1",
-  validate: () => ({ errors: [{ code: "short", componentId: "nick", path: "nick", severity, stage: "advice", source: "client", message }] })
+  validate: () => ({
+    errors: [{ code: "short", componentId: "nick", path: "nick", severity, stage: "advice", source: "client", message }]
+  })
 });
 
-const definition = () => definitionOf([{ id: "nick", type: "text", configuration: { label: "Nickname", description: "What friends call you", messages: { short: "That is short." } } }]);
+const definition = () =>
+  definitionOf([
+    {
+      id: "nick",
+      type: "text",
+      configuration: { label: "Nickname", description: "What friends call you", messages: { short: "That is short." } }
+    }
+  ]);
 
 async function withNotice(severity: "warning" | "info", options: Parameters<typeof mounted>[1] = {}) {
   const def = definition();
-  const m = await mounted(def, { runtime: runtimeOf(def, [createFieldConstraintsStage(def.root), advice(severity)]), ...options });
+  const m = await mounted(def, {
+    runtime: runtimeOf(def, [createFieldConstraintsStage(def.root), advice(severity)]),
+    ...options
+  });
   await m.runtime.validate();
   await settled(m.form);
   return m;
@@ -89,13 +111,17 @@ describe("live notices: in a form", () => {
 
   it("words an info message with its own severity word", async () => {
     const { root } = await withNotice("info");
-    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Information: That is short.");
+    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Information: That is short."
+    );
   });
 
   it("takes the severity word from a language pack the binding ships", async () => {
     const binding = bindingOf(lit, textAdapter(lit), { texts: { en: { noticeWarning: "Heads up: " } } });
     const { root } = await withNotice("warning", { binding });
-    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Heads up: That is short.");
+    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Heads up: That is short."
+    );
   });
 
   it("leaves the notice id out of describedBy for a binding that draws no notices, and records the gap", async () => {
@@ -113,7 +139,13 @@ describe("live pending", () => {
   function remote(): { stage: ValidationStage; answer(): void } {
     let resolve!: (result: ValidationResult) => void;
     return {
-      stage: { id: "remote", version: "1", kind: "async", paths: () => ["nick"], validate: () => new Promise<ValidationResult>((done) => (resolve = done)) },
+      stage: {
+        id: "remote",
+        version: "1",
+        kind: "async",
+        paths: () => ["nick"],
+        validate: () => new Promise<ValidationResult>((done) => (resolve = done))
+      },
       answer: () => resolve({ errors: [] })
     };
   }

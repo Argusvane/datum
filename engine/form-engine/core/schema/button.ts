@@ -35,9 +35,7 @@ export const BUTTON_ACTION_OPTIONS: ButtonActionOption[] = [
   { value: "pdf", label: "Download as PDF" }
 ];
 
-const KNOWN_ACTIONS: ReadonlySet<string> = new Set(
-  BUTTON_ACTION_OPTIONS.map((option) => option.value)
-);
+const KNOWN_ACTIONS: ReadonlySet<string> = new Set(BUTTON_ACTION_OPTIONS.map((option) => option.value));
 
 export function isButtonAction(value: unknown): value is ButtonAction {
   return typeof value === "string" && KNOWN_ACTIONS.has(value);
@@ -66,16 +64,7 @@ export function readButtonAction(configuration: unknown): string | undefined {
  * Bootstrap and every framework since has used — authors already know what they mean.
  */
 export type ButtonVariant =
-  | "primary"
-  | "start"
-  | "secondary"
-  | "success"
-  | "danger"
-  | "warning"
-  | "info"
-  | "light"
-  | "dark"
-  | "link";
+  "primary" | "start" | "secondary" | "success" | "danger" | "warning" | "info" | "light" | "dark" | "link";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -106,16 +95,10 @@ export const BUTTON_SIZE_OPTIONS: Array<ButtonChoiceOption<ButtonSize>> = [
   { value: "lg", label: "Large" }
 ];
 
-const KNOWN_VARIANTS: ReadonlySet<string> = new Set(
-  BUTTON_VARIANT_OPTIONS.map((option) => option.value)
-);
+const KNOWN_VARIANTS: ReadonlySet<string> = new Set(BUTTON_VARIANT_OPTIONS.map((option) => option.value));
 const KNOWN_SIZES: ReadonlySet<string> = new Set(BUTTON_SIZE_OPTIONS.map((option) => option.value));
 
-function readKnown<T extends string>(
-  configuration: unknown,
-  key: string,
-  known: ReadonlySet<string>
-): T | undefined {
+function readKnown<T extends string>(configuration: unknown, key: string, known: ReadonlySet<string>): T | undefined {
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
     return undefined;
   }

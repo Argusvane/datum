@@ -34,11 +34,42 @@
  * side effect a bundler keeps.
  */
 import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
-import { acceptCompletion, autocompletion, completionStatus, snippet, type Completion, type CompletionContext, type CompletionResult, type CompletionSection, type CompletionSource } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  completionStatus,
+  snippet,
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
+  type CompletionSection,
+  type CompletionSource
+} from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { Annotation, type AnnotationType, EditorSelection, EditorState, type Extension, type Range, RangeSetBuilder, StateEffect, StateField, type Text } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, type PluginValue, ViewPlugin, type ViewUpdate, WidgetType, keymap, placeholder } from "@codemirror/view";
+import {
+  Annotation,
+  type AnnotationType,
+  EditorSelection,
+  EditorState,
+  type Extension,
+  type Range,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+  type Text
+} from "@codemirror/state";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  type PluginValue,
+  ViewPlugin,
+  type ViewUpdate,
+  WidgetType,
+  keymap,
+  placeholder
+} from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 import { kernelConditionKind, kernelRegexRisky } from "../../core/expressions/compile.js";
@@ -46,12 +77,30 @@ import type { Expression } from "../../core/expressions/expression.js";
 import { kernelFormulaStringValue } from "../../core/expressions/formula.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./formula-texts-en.js";
-import { FORMULA_SNIPPET_GROUPS, feelName, snippetLabel, type FormulaFunctionRow, type FormulaSnippet } from "./feel-functions.js";
+import {
+  FORMULA_SNIPPET_GROUPS,
+  feelName,
+  snippetLabel,
+  type FormulaFunctionRow,
+  type FormulaSnippet
+} from "./feel-functions.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
-import { formulaEditorState, riskyLiteralsIn, type FormulaEditor, type FormulaEditorProblem, type FormulaEditorOptions, type FormulaEditorState } from "./formula-textarea.js";
+import {
+  formulaEditorState,
+  riskyLiteralsIn,
+  type FormulaEditor,
+  type FormulaEditorProblem,
+  type FormulaEditorOptions,
+  type FormulaEditorState
+} from "./formula-textarea.js";
 
 export type { FormulaField } from "./formula-fields.js";
-export type { FormulaEditor, FormulaEditorOptions, FormulaEditorProblem, FormulaEditorState } from "./formula-textarea.js";
+export type {
+  FormulaEditor,
+  FormulaEditorOptions,
+  FormulaEditorProblem,
+  FormulaEditorState
+} from "./formula-textarea.js";
 
 /** The CodeMirror editor's options: the shared ones, and where the reference link goes. */
 export interface CodeMirrorFormulaEditorOptions extends FormulaEditorOptions {
@@ -167,7 +216,10 @@ function decimalComparisons(root: unknown, into: Set<number>): void {
     }
     const record = node as Record<string, unknown>;
     if (record.kind === "binary" && (record.operator === "eq" || record.operator === "neq")) {
-      for (const [calc, literal] of [[record.left, record.right], [record.right, record.left]] as const) {
+      for (const [calc, literal] of [
+        [record.left, record.right],
+        [record.right, record.left]
+      ] as const) {
         const side = literal as { kind?: string; value?: unknown } | null;
         if (
           (calc as { kind?: string } | null)?.kind === "arithmetic" &&
@@ -190,7 +242,11 @@ function decimalComparisons(root: unknown, into: Set<number>): void {
  * The literal pattern of the `matches(...)` call whose name is `tokens[at]`, when it is of a
  * catastrophic shape (`kernelRegexRisky`): the second argument, a lone quoted text, with its span.
  */
-function riskyPatternToken(text: string, tokens: readonly FormulaToken[], at: number): { pattern: string; from: number; to: number } | undefined {
+function riskyPatternToken(
+  text: string,
+  tokens: readonly FormulaToken[],
+  at: number
+): { pattern: string; from: number; to: number } | undefined {
   const open = tokens[at + 1];
   if (open === undefined || open.kind !== "op" || open.value !== "(") {
     return undefined;
@@ -210,7 +266,14 @@ function riskyPatternToken(text: string, tokens: readonly FormulaToken[], at: nu
       commas += 1;
       const pattern = tokens[j + 1];
       const after = tokens[j + 2];
-      if (commas === 1 && pattern !== undefined && pattern.kind === "str" && after !== undefined && after.kind === "op" && after.value === ")") {
+      if (
+        commas === 1 &&
+        pattern !== undefined &&
+        pattern.kind === "str" &&
+        after !== undefined &&
+        after.kind === "op" &&
+        after.value === ")"
+      ) {
         const decoded = kernelFormulaStringValue(text, pattern.from, pattern.to);
         return kernelRegexRisky(decoded) ? { pattern: decoded, from: pattern.from, to: pattern.to } : undefined;
       }
@@ -243,16 +306,31 @@ export function lintFormula(
     return problems;
   }
   if (condition === true && parsed.expression !== undefined && kernelConditionKind(parsed.expression) === "other") {
-    problems.push({ kind: "lint", message: builderText("formula.lint.notBoolean", undefined, words), start: 0, end: text.length });
+    problems.push({
+      kind: "lint",
+      message: builderText("formula.lint.notBoolean", undefined, words),
+      start: 0,
+      end: text.length
+    });
   }
   const range = (low: LintBound | undefined, high: LintBound | undefined, from: number, to: number): void => {
     if (low === undefined || high === undefined) {
       return;
     }
     if (low.kind !== high.kind) {
-      problems.push({ kind: "lint", message: builderText("formula.lint.mixedRange", { low: low.kind, high: high.kind }, words), start: from, end: to });
+      problems.push({
+        kind: "lint",
+        message: builderText("formula.lint.mixedRange", { low: low.kind, high: high.kind }, words),
+        start: from,
+        end: to
+      });
     } else if (low.value > high.value) {
-      problems.push({ kind: "lint", message: builderText("formula.lint.reversedRange", undefined, words), start: from, end: to });
+      problems.push({
+        kind: "lint",
+        message: builderText("formula.lint.reversedRange", undefined, words),
+        start: from,
+        end: to
+      });
     }
   };
   const decimals = new Set<number>();
@@ -269,7 +347,12 @@ export function lintFormula(
         const dots = low === undefined ? undefined : tokens[low.next];
         if (low !== undefined && dots !== undefined && dots.kind === "op" && dots.value === "..") {
           const high = lintBoundAt(text, tokens, low.next + 1);
-          range(low, high, open.from, high === undefined ? dots.to : (tokens[high.next] ?? tokens[high.next - 1] ?? dots).to);
+          range(
+            low,
+            high,
+            open.from,
+            high === undefined ? dots.to : (tokens[high.next] ?? tokens[high.next - 1] ?? dots).to
+          );
         }
       }
     } else if (token.kind === "kw" && token.value === "between") {
@@ -283,7 +366,12 @@ export function lintFormula(
       const risky = riskyPatternToken(text, tokens, at);
       if (risky !== undefined) {
         riskyReported.set(risky.pattern, (riskyReported.get(risky.pattern) ?? 0) + 1);
-        problems.push({ kind: "lint", message: builderText("formula.err.pattern.risky", { pattern: risky.pattern }, words), start: risky.from, end: risky.to });
+        problems.push({
+          kind: "lint",
+          message: builderText("formula.err.pattern.risky", { pattern: risky.pattern }, words),
+          start: risky.from,
+          end: risky.to
+        });
       }
     } else if (token.kind === "str" || token.kind === "date") {
       for (let i = token.from; i < token.to - 1; i += 1) {
@@ -292,7 +380,12 @@ export function lintFormula(
         }
         const letter = text.charAt(i + 1);
         if (/[A-Za-z]/.test(letter) && letter !== "n" && letter !== "t" && letter !== "r") {
-          problems.push({ kind: "lint", message: builderText("formula.lint.backslash", { letter }, words), start: i, end: i + 2 });
+          problems.push({
+            kind: "lint",
+            message: builderText("formula.lint.backslash", { letter }, words),
+            start: i,
+            end: i + 2
+          });
         }
         i += 1;
       }
@@ -303,7 +396,9 @@ export function lintFormula(
       const edge = signed ? tokens[at - 2] : before;
       const after = tokens[at + 1];
       const isEquality = (candidate: FormulaToken | undefined): boolean =>
-        candidate !== undefined && candidate.kind === "op" && (candidate.value === "=" || candidate.value === "==" || candidate.value === "!=");
+        candidate !== undefined &&
+        candidate.kind === "op" &&
+        (candidate.value === "=" || candidate.value === "==" || candidate.value === "!=");
       if (decimals.has(value) && (isEquality(edge) || isEquality(after))) {
         problems.push({
           kind: "lint",
@@ -329,7 +424,12 @@ export function lintFormula(
         riskyReported.set(pattern, reported - 1);
         continue;
       }
-      const literal = tokens.find((token) => token.kind === "str" && !taken.has(token.from) && kernelFormulaStringValue(text, token.from, token.to) === pattern);
+      const literal = tokens.find(
+        (token) =>
+          token.kind === "str" &&
+          !taken.has(token.from) &&
+          kernelFormulaStringValue(text, token.from, token.to) === pattern
+      );
       if (literal === undefined && wholeSaid) {
         continue;
       }
@@ -661,8 +761,14 @@ function snapshotHistory(mark: AnnotationType<"undo" | "set">): { extension: Ext
 }
 
 /** Which field with options the text names just before `=`, `!=` or inside `in (…)`, with where the partial value starts. */
-function optionContext(before: string, fields: readonly FormulaField[]): { field: FormulaField; from: number } | undefined {
-  const match = /(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*(?:[-.][A-Za-z0-9_]+)*)\s*(?:=|==|!=|in\s*\((?:\s*(?:"[^"]*"|'[^']*')\s*,)*)\s*(["']?)([^"'()\s,]*)$/.exec(before);
+function optionContext(
+  before: string,
+  fields: readonly FormulaField[]
+): { field: FormulaField; from: number } | undefined {
+  const match =
+    /(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*(?:[-.][A-Za-z0-9_]+)*)\s*(?:=|==|!=|in\s*\((?:\s*(?:"[^"]*"|'[^']*')\s*,)*)\s*(["']?)([^"'()\s,]*)$/.exec(
+      before
+    );
   if (match === null) {
     return undefined;
   }
@@ -685,8 +791,14 @@ export function formulaCompletionSource(env: FormulaCompletionEnv): CompletionSo
   const sections = {
     options: { name: builderText("editor.suggest.options", undefined, env.words), rank: 0 } satisfies CompletionSection,
     fields: { name: builderText("editor.suggest.fields", undefined, env.words), rank: 1 } satisfies CompletionSection,
-    functions: { name: builderText("editor.suggest.functions", undefined, env.words), rank: 2 } satisfies CompletionSection,
-    keywords: { name: builderText("editor.suggest.keywords", undefined, env.words), rank: 3 } satisfies CompletionSection
+    functions: {
+      name: builderText("editor.suggest.functions", undefined, env.words),
+      rank: 2
+    } satisfies CompletionSection,
+    keywords: {
+      name: builderText("editor.suggest.keywords", undefined, env.words),
+      rank: 3
+    } satisfies CompletionSection
   };
   return (context: CompletionContext): CompletionResult | null => {
     const before = context.state.sliceDoc(0, context.pos);
@@ -777,10 +889,14 @@ interface Analysis extends FormulaEditorState {
  * Mounts a formula editor as the last child of `parent`, which must already be in the document
  * (CodeMirror finds the root to style from it).
  */
-export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormulaEditorOptions): CodeMirrorFormulaEditor {
+export function mountFormulaEditor(
+  parent: HTMLElement,
+  options: CodeMirrorFormulaEditorOptions
+): CodeMirrorFormulaEditor {
   const doc = parent.ownerDocument;
   const words: BuilderTextOptions = { locale: options.locale, catalog: options.catalog };
-  const text = (key: Parameters<typeof builderText>[0], params?: Record<string, string | number>): string => builderText(key, params, words);
+  const text = (key: Parameters<typeof builderText>[0], params?: Record<string, string | number>): string =>
+    builderText(key, params, words);
   const multiline = options.multiline === true;
   const mark = marks();
   const history = snapshotHistory(mark);
@@ -791,7 +907,14 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
   const analyse = (source: string): Analysis => {
     // The condition and the pattern checks are lintFormula's here, which puts a pattern over
     // its own text rather than over the whole formula.
-    const state = formulaEditorState(source, { fields, signatures: options.signatures, scopes: options.scopes, locale: options.locale, catalog: options.catalog, riskyPatterns: "allow" });
+    const state = formulaEditorState(source, {
+      fields,
+      signatures: options.signatures,
+      scopes: options.scopes,
+      locale: options.locale,
+      catalog: options.catalog,
+      riskyPatterns: "allow"
+    });
     const tokens = scanFormula(source);
     const lints = lintFormula(source, tokens, state.parsed, words, options.condition, options.riskyPatterns);
     if (lints.length > 0) {
@@ -803,7 +926,8 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
 
   const analysisField = StateField.define<Analysis>({
     create: (state) => analyse(state.doc.toString()),
-    update: (value, tr) => (tr.docChanged || tr.effects.some((effect) => effect.is(refresh)) ? analyse(tr.newDoc.toString()) : value)
+    update: (value, tr) =>
+      tr.docChanged || tr.effects.some((effect) => effect.is(refresh)) ? analyse(tr.newDoc.toString()) : value
   });
 
   /**
@@ -822,9 +946,17 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
       }
       const label = isKnownFormulaPath(token.value, fields) ? chipLabel(token.value, fields) : undefined;
       if (label !== undefined) {
-        chips.add(token.from, token.to, Decoration.replace({ widget: new FieldChip(label, token.value), inclusive: false }));
+        chips.add(
+          token.from,
+          token.to,
+          Decoration.replace({ widget: new FieldChip(label, token.value), inclusive: false })
+        );
       } else if (analysis.problems.some((problem) => problem.kind === "unknownField" && problem.start === token.from)) {
-        marks.add(token.from, token.to, Decoration.mark({ class: "f-field ref-chip unknown", attributes: { title: token.value } }));
+        marks.add(
+          token.from,
+          token.to,
+          Decoration.mark({ class: "f-field ref-chip unknown", attributes: { title: token.value } })
+        );
       }
     }
     const atomic = chips.finish();
@@ -942,8 +1074,14 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
 
   const moveBy = (view: EditorView, forward: boolean): boolean => {
     const { selection } = view.state;
-    const ranges = selection.ranges.map((range) => (range.empty ? view.moveByChar(range, forward) : EditorSelection.cursor(forward ? range.to : range.from)));
-    view.dispatch({ selection: EditorSelection.create(ranges, selection.mainIndex), scrollIntoView: true, userEvent: "select" });
+    const ranges = selection.ranges.map((range) =>
+      range.empty ? view.moveByChar(range, forward) : EditorSelection.cursor(forward ? range.to : range.from)
+    );
+    view.dispatch({
+      selection: EditorSelection.create(ranges, selection.mainIndex),
+      scrollIntoView: true,
+      userEvent: "select"
+    });
     return true;
   };
 
@@ -992,7 +1130,8 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
   root.className = "formula-editor";
   parent.appendChild(root);
 
-  const hasParseProblem = (state: EditorState): boolean => state.field(analysisField).problems.some((problem) => problem.kind === "parse");
+  const hasParseProblem = (state: EditorState): boolean =>
+    state.field(analysisField).problems.some((problem) => problem.kind === "parse");
 
   const view = new EditorView({
     parent: root,
@@ -1021,7 +1160,9 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
           { key: "ArrowRight", run: (target) => moveBy(target, true) }
         ]),
         EditorState.tabSize.of(2),
-        EditorView.editorAttributes.of((target) => ({ class: hasParseProblem(target.state) ? "formula bad" : "formula" })),
+        EditorView.editorAttributes.of((target) => ({
+          class: hasParseProblem(target.state) ? "formula bad" : "formula"
+        })),
         EditorView.contentAttributes.of({
           "aria-label": options.label,
           "aria-multiline": multiline ? "true" : "false",
@@ -1029,7 +1170,9 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
           autocorrect: "off",
           autocapitalize: "off"
         }),
-        EditorView.contentAttributes.of((target) => (hasParseProblem(target.state) ? { "aria-invalid": "true" } : null)),
+        EditorView.contentAttributes.of((target) =>
+          hasParseProblem(target.state) ? { "aria-invalid": "true" } : null
+        ),
         EditorView.updateListener.of((update) => {
           const refreshed = update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refresh)));
           if (update.docChanged || refreshed) {
@@ -1277,7 +1420,9 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
   };
 
   help.appendChild(helper((button) => button.append(glyph("+"), text("editor.field")), "field", fillFieldMenu));
-  help.appendChild(helper((button) => button.append(glyph("ƒ"), text("editor.function")), "function", fillFunctionMenu));
+  help.appendChild(
+    helper((button) => button.append(glyph("ƒ"), text("editor.function")), "function", fillFunctionMenu)
+  );
   if (options.snippets !== undefined && options.snippets.length > 0) {
     help.appendChild(helper((button) => button.append(text("editor.helpers"), chevron()), "helpers", fillHelpersMenu));
   }
@@ -1330,7 +1475,11 @@ export function mountFormulaEditor(parent: HTMLElement, options: CodeMirrorFormu
       if (current.toString() === next) {
         return;
       }
-      view.dispatch({ changes: { from: 0, to: current.length, insert: next }, selection: { anchor: next.length }, annotations: mark.of("set") });
+      view.dispatch({
+        changes: { from: 0, to: current.length, insert: next },
+        selection: { anchor: next.length },
+        annotations: mark.of("set")
+      });
       history.reset();
     },
     focus(offset?: number): void {

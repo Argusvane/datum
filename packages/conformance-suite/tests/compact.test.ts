@@ -4,7 +4,12 @@ import { compactObservation } from "../src/compact.js";
 import type { Observation } from "../src/observation.js";
 
 describe("compactObservation (the report keeps a bounded view)", () => {
-  const verdict = (extra: Partial<Extract<Observation, { kind: "verdict" }>>): Observation => ({ kind: "verdict", accepted: false, errors: [], ...extra });
+  const verdict = (extra: Partial<Extract<Observation, { kind: "verdict" }>>): Observation => ({
+    kind: "verdict",
+    accepted: false,
+    errors: [],
+    ...extra
+  });
 
   it("leaves a small observation, a refusal and nothing alone", () => {
     const small = verdict({ errors: [{ code: "required", field: "a" }], values: { a: 1 }, raw: { errors: [] } });

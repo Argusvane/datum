@@ -27,7 +27,11 @@
  * designer's chunk but types: what it reads of the definitions the designer lends it
  * (`JourneyAuthoringLent`, for the reason `JourneyPreviewLent` gives). Nothing here runs at import.
  */
-import type { ComponentDefinition, PropertyEditorDefinition, PropertyEditorField } from "../../core/schema/contracts.js";
+import type {
+  ComponentDefinition,
+  PropertyEditorDefinition,
+  PropertyEditorField
+} from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { journeyAliasFits } from "../../core/journey/journey-diagnostics.js";
 import { journeyMaxDepth, journeyTargetUsable } from "../../core/journey/journey-path.js";
@@ -87,7 +91,22 @@ const NOT_OWN = [
 const DROPPED_CAPABILITIES = ["dataKey", "pdf", "pdf-attach", "dataSource"];
 
 /** What an alias's answer is copied with when "Ask differently here…" makes it from a form field: how it is asked and bounded, never where it is stored. */
-const ASKED_WITH = ["label", "description", "tooltip", "placeholder", "options", "required", "pattern", "patternMessage", "minLength", "maxLength", "min", "max", "prefix", "suffix"];
+const ASKED_WITH = [
+  "label",
+  "description",
+  "tooltip",
+  "placeholder",
+  "options",
+  "required",
+  "pattern",
+  "patternMessage",
+  "minLength",
+  "maxLength",
+  "min",
+  "max",
+  "prefix",
+  "suffix"
+];
 
 function fillsField(text?: BuilderTextOptions): PropertyEditorField {
   return {
@@ -114,7 +133,12 @@ export function stepTagWords(text?: BuilderTextOptions): StepTagWords {
 
 /** Whether a node of a designer tree is one of the presentation's own (not the designer's frame, not a reference). */
 export function isOwnNode(node: ComponentNode): boolean {
-  return node.type !== JOURNEY_ROOT_TYPE && node.type !== JOURNEY_PAGE_TYPE && node.type !== JOURNEY_ROUTE_TYPE && node.type !== JOURNEY_FIELD_TYPE;
+  return (
+    node.type !== JOURNEY_ROOT_TYPE &&
+    node.type !== JOURNEY_PAGE_TYPE &&
+    node.type !== JOURNEY_ROUTE_TYPE &&
+    node.type !== JOURNEY_FIELD_TYPE
+  );
 }
 
 /** Every node in `node`'s slots, all the way down, in document order. */
@@ -126,13 +150,20 @@ function within(node: ComponentNode): ComponentNode[] {
   while (stack.length > 0) {
     const next = stack.pop() as ComponentNode;
     out.push(next);
-    stack.push(...Object.values(next.children ?? {}).flat().reverse());
+    stack.push(
+      ...Object.values(next.children ?? {})
+        .flat()
+        .reverse()
+    );
   }
   return out;
 }
 
 /** The form indexed as the usability rules read it: each node by id, and each node's parent. */
-export function formRecords(root: ComponentNode): { nodeById: Record<string, ComponentNode>; parentOf: Record<string, string> } {
+export function formRecords(root: ComponentNode): {
+  nodeById: Record<string, ComponentNode>;
+  parentOf: Record<string, string>;
+} {
   const nodeById: Record<string, ComponentNode> = Object.create(null);
   const parentOf: Record<string, string> = Object.create(null);
   const stack: ComponentNode[] = [root];
@@ -168,7 +199,11 @@ export function listedAbove(id: string, parentOf: Record<string, string>, placed
 }
 
 /** What the presentation already does with the form's fields, as its tree stands: listed (with what is in them), filled and worked out — by node. */
-function placedIn(tree: ComponentNode): { listed: Set<string>; filledBy: Map<string, string>; workedOutBy: Map<string, string> } {
+function placedIn(tree: ComponentNode): {
+  listed: Set<string>;
+  filledBy: Map<string, string>;
+  workedOutBy: Map<string, string>;
+} {
   const listed = new Set<string>();
   const filledBy = new Map<string, string>();
   const workedOutBy = new Map<string, string>();
@@ -248,10 +283,21 @@ function ownDefinition(
   const editor: PropertyEditorDefinition | undefined = given && {
     ...given,
     ...(given.fields
-      ? { fields: given.fields.filter((field) => field.propertyPath !== "dataKey" && !field.propertyPath.startsWith("pdf") && field.type !== "data-source-selector") }
+      ? {
+          fields: given.fields.filter(
+            (field) =>
+              field.propertyPath !== "dataKey" &&
+              !field.propertyPath.startsWith("pdf") &&
+              field.type !== "data-source-selector"
+          )
+        }
       : {})
   };
-  const probe: ComponentNode = { ...structuredClone(definition.createDefault()), id: definition.type, type: definition.type };
+  const probe: ComponentNode = {
+    ...structuredClone(definition.createDefault()),
+    id: definition.type,
+    type: definition.type
+  };
   let propertyEditor = editor;
   if (!definition.children && holds(probe) && editor?.mode !== "none") {
     // "Fills form field" first: the sections the inspector would draw, with one in front. Read
@@ -272,7 +318,9 @@ function ownDefinition(
         ...model.sections.map((section) => ({
           id: section.id,
           ...(section.title !== undefined ? { title: section.title } : {}),
-          fieldIds: section.fields.map((field) => idOf(field.propertyPath)).filter((id): id is string => id !== undefined)
+          fieldIds: section.fields
+            .map((field) => idOf(field.propertyPath))
+            .filter((id): id is string => id !== undefined)
         }))
       ]
     };
@@ -293,7 +341,10 @@ function ownDefinition(
       ? {
           children: {
             slots: slots.map((slot) => {
-              const taken = slot.allowedTypes && slot.allowedTypes.length > 0 ? slot.allowedTypes.filter((type) => ownTypes.includes(type)) : [];
+              const taken =
+                slot.allowedTypes && slot.allowedTypes.length > 0
+                  ? slot.allowedTypes.filter((type) => ownTypes.includes(type))
+                  : [];
               return { ...slot, allowedTypes: taken.length > 0 ? taken : [JOURNEY_FIELD_TYPE, ...ownTypes] };
             })
           }
@@ -309,7 +360,11 @@ function ownDefinition(
  * choices, notes and problems, the ids a new node avoids. Also lends the hooks (`context`) what
  * they say of own nodes.
  */
-export function withJourneyAuthoring(base: BuilderControllerOptions, context: JourneyFacesContext, options: JourneyAuthoringOptions): BuilderControllerOptions {
+export function withJourneyAuthoring(
+  base: BuilderControllerOptions,
+  context: JourneyFacesContext,
+  options: JourneyAuthoringOptions
+): BuilderControllerOptions {
   const { journeyComponentDefinitions } = options.lent;
   const isValueless = options.isValueless;
   const holds = (node: ComponentNode): boolean => holdsData(node, isValueless ? { isValueless } : {});
@@ -326,7 +381,15 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
     return !isDataScopeContainer(probe) && probe.collection === undefined && settings.dataKey === undefined;
   });
   const componentTypes: BuilderComponentType[] = [
-    { type: PRESENTATION_VALUE_TYPE, label: builderText("journey.designer.own.workedOutValue", undefined, { locale: context.locale(), catalog: context.textCatalog?.() }), icon: "∑", group: JOURNEY_PALETTE_GROUP },
+    {
+      type: PRESENTATION_VALUE_TYPE,
+      label: builderText("journey.designer.own.workedOutValue", undefined, {
+        locale: context.locale(),
+        catalog: context.textCatalog?.()
+      }),
+      icon: "∑",
+      group: JOURNEY_PALETTE_GROUP
+    },
     ...groupPaletteEntries([...offered]).flatMap((group) =>
       group.entries.map((entry) => ({
         type: entry.type,
@@ -372,9 +435,19 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
             type: "select",
             propertyPath: "to",
             label: builderText("journey.designer.ui.form-field", undefined, text()),
-            description: builderText("journey.designer.ui.the-form-field-this-value-is-worked-out-into-on-th", undefined, text())
+            description: builderText(
+              "journey.designer.ui.the-form-field-this-value-is-worked-out-into-on-th",
+              undefined,
+              text()
+            )
           },
-          { id: "label", type: "localized-text", propertyPath: "label", label: builderText("journey.designer.ui.label", undefined, text()), description: builderText("journey.designer.ui.blank-the-form-field-s-own-label", undefined, text()) }
+          {
+            id: "label",
+            type: "localized-text",
+            propertyPath: "label",
+            label: builderText("journey.designer.ui.label", undefined, text()),
+            description: builderText("journey.designer.ui.blank-the-form-field-s-own-label", undefined, text())
+          }
         ]
       }
     },
@@ -391,7 +464,17 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
               version: "1.0.0",
               createDefault: () => ({ id: type, type, configuration: {} }),
               capabilities: [],
-              propertyEditor: { mode: "replace", fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: builderText("journey.designer.ui.label", undefined, text()) }] }
+              propertyEditor: {
+                mode: "replace",
+                fields: [
+                  {
+                    id: "label",
+                    type: "localized-text",
+                    propertyPath: "label",
+                    label: builderText("journey.designer.ui.label", undefined, text())
+                  }
+                ]
+              }
             }
       );
     }
@@ -411,7 +494,9 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
           journeyTargetUsable(component.id, nodeById, parentOf, root.id) &&
           !listed(component.id) &&
           !others(placed.workedOutBy, component.id) &&
-          (kind === "fills" ? journeyAliasFits(node.type, node.configuration, nodeById[component.id] as ComponentNode) : !others(placed.filledBy, component.id))
+          (kind === "fills"
+            ? journeyAliasFits(node.type, node.configuration, nodeById[component.id] as ComponentNode)
+            : !others(placed.filledBy, component.id))
       )
       .map((component) => formChoice(form, component.id));
   };
@@ -430,15 +515,28 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
       .form()
       .order.some(
         (component) =>
-          journeyTargetUsable(component.id, nodeById, parentOf, root.id) && journeyAliasFits(node.type, node.configuration, nodeById[component.id] as ComponentNode)
+          journeyTargetUsable(component.id, nodeById, parentOf, root.id) &&
+          journeyAliasFits(node.type, node.configuration, nodeById[component.id] as ComponentNode)
       );
-    return fits ? builderText("journey.designer.own.allPlaced", undefined, text()) : builderText("journey.designer.own.noneToFill", undefined, text());
+    return fits
+      ? builderText("journey.designer.own.allPlaced", undefined, text())
+      : builderText("journey.designer.own.noneToFill", undefined, text());
   };
 
   const form = (): JourneyFormIndex => context.form();
   const label = (node: ComponentNode): string | undefined =>
     node.type === PRESENTATION_VALUE_TYPE
-      ? builderText("journey.designer.own.workedOutLabel", { field: labelOf(node, locale(), context.sources()) ?? (stringOf(configurationOf(node).to) !== "" ? formLabel(stringOf(configurationOf(node).to)) : builderText("journey.designer.own.noField", undefined, text())) }, text())
+      ? builderText(
+          "journey.designer.own.workedOutLabel",
+          {
+            field:
+              labelOf(node, locale(), context.sources()) ??
+              (stringOf(configurationOf(node).to) !== ""
+                ? formLabel(stringOf(configurationOf(node).to))
+                : builderText("journey.designer.own.noField", undefined, text()))
+          },
+          text()
+        )
       : named(node);
   context.ownLabel = (node) => (isOwnNode(node) ? label(node) : undefined);
   context.ownIdRow = (node) =>
@@ -455,15 +553,24 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
     componentDefinitions: [...designer, ...componentDefinitions],
     // A slot of an own layout its type does not declare (a grid's columns, a type the host does
     // not define) takes what a declared one does: never a page, a route or a worked-out value.
-    otherSlots: (type) => (isOwnNode({ type } as ComponentNode) ? { multiple: true, allowedTypes: [JOURNEY_FIELD_TYPE, ...ownTypes] } : undefined),
+    otherSlots: (type) =>
+      isOwnNode({ type } as ComponentNode)
+        ? { multiple: true, allowedTypes: [JOURNEY_FIELD_TYPE, ...ownTypes] }
+        : undefined,
     // A worked-out value is numbered apart from the prefix the designer keeps for its own nodes.
     idPrefix: (type) => (type === PRESENTATION_VALUE_TYPE ? JOURNEY_WORKED_OUT_ID_PREFIX : undefined),
     fieldChoices: (node, field) => {
       if (field.propertyPath === "fills" && isOwnNode(node) && node.type !== PRESENTATION_VALUE_TYPE) {
-        return [{ value: "", label: builderText("journey.designer.own.noneKept", undefined, text()) }, ...targets(node, "fills")];
+        return [
+          { value: "", label: builderText("journey.designer.own.noneKept", undefined, text()) },
+          ...targets(node, "fills")
+        ];
       }
       if (field.propertyPath === "to" && node.type === PRESENTATION_VALUE_TYPE) {
-        return [{ value: "", label: builderText("journey.designer.ui.choose", undefined, text()) }, ...targets(node, "to")];
+        return [
+          { value: "", label: builderText("journey.designer.ui.choose", undefined, text()) },
+          ...targets(node, "to")
+        ];
       }
       return base.fieldChoices?.(node, field);
     },
@@ -475,18 +582,27 @@ export function withJourneyAuthoring(base: BuilderControllerOptions, context: Jo
         ? (base.notes?.(edited, tree, componentId) ?? [])
         : [
             ...(edited.type !== PRESENTATION_VALUE_TYPE && !edited.children && holds(edited)
-              ? [noFillReason(edited)].filter((message): message is string => message !== undefined).map((message) => ({ target: "fills", message }))
+              ? [noFillReason(edited)]
+                  .filter((message): message is string => message !== undefined)
+                  .map((message) => ({ target: "fills", message }))
               : []),
             // The node the inspector edits is the first holding its id: the findings about it.
-            ...(context.view().check.findings.byNode.get(componentId) ?? []).filter((finding) => !finding.repeat).map((finding) => {
-              const box = OWN_FINDING_BOXES[finding.code];
-              return {
-                ...(box !== undefined ? { target: edited.type === PRESENTATION_VALUE_TYPE && box === "fills" ? "to" : box } : {}),
-                message: finding.message,
-                severity: finding.severity
-              };
-            }),
-            ...(edited.type !== PRESENTATION_VALUE_TYPE && !edited.children && holds(edited) && filled(componentId, edited) === undefined
+            ...(context.view().check.findings.byNode.get(componentId) ?? [])
+              .filter((finding) => !finding.repeat)
+              .map((finding) => {
+                const box = OWN_FINDING_BOXES[finding.code];
+                return {
+                  ...(box !== undefined
+                    ? { target: edited.type === PRESENTATION_VALUE_TYPE && box === "fills" ? "to" : box }
+                    : {}),
+                  message: finding.message,
+                  severity: finding.severity
+                };
+              }),
+            ...(edited.type !== PRESENTATION_VALUE_TYPE &&
+            !edited.children &&
+            holds(edited) &&
+            filled(componentId, edited) === undefined
               ? [{ target: "fills", message: JOURNEY_KEPT_IN_BROWSER_NOTE }]
               : [])
           ],
@@ -612,13 +728,24 @@ export function ownRuleFields(
     .flatMap(within)
     .filter(
       (held) =>
-        held.id !== nodeId && isOwnNode(held) && held.type !== PRESENTATION_VALUE_TYPE && !held.children && holdsData(held, isValueless ? { isValueless } : {})
+        held.id !== nodeId &&
+        isOwnNode(held) &&
+        held.type !== PRESENTATION_VALUE_TYPE &&
+        !held.children &&
+        holdsData(held, isValueless ? { isValueless } : {})
     )
-    .map((held) => ({ value: held.id, label: `${labelOf(held, locale, sources) ?? held.id} (page-only ${held.type})` }));
+    .map((held) => ({
+      value: held.id,
+      label: `${labelOf(held, locale, sources) ?? held.id} (page-only ${held.type})`
+    }));
   return { choices, alone };
 }
 
 /** The own types a journey's tree holds, for the faces of types the host does not define. */
 export function ownTypesIn(tree: ComponentNode): Set<string> {
-  return new Set(within(tree).filter((node) => isOwnNode(node) && node.type !== PRESENTATION_REFERENCE_TYPE).map((node) => node.type));
+  return new Set(
+    within(tree)
+      .filter((node) => isOwnNode(node) && node.type !== PRESENTATION_REFERENCE_TYPE)
+      .map((node) => node.type)
+  );
 }

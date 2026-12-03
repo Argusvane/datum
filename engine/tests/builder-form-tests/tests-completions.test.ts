@@ -7,7 +7,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { createTestsCompletions, liftCompletions, testsSlotAt } from "../../form-engine/builder/form-tests/tests-completions.js";
+import {
+  createTestsCompletions,
+  liftCompletions,
+  testsSlotAt
+} from "../../form-engine/builder/form-tests/tests-completions.js";
 import { FORM_TESTS_FIXTURE } from "../form-tests/fixtures/form-tests-fixture.js";
 
 const fixture = createTestsCompletions(
@@ -30,7 +34,10 @@ describe("the lists the editor offers", () => {
   it("offers a row field as items[0].qty with its collection, and the section itself", () => {
     const fields = fixture.fields();
     expect(fields.find((field) => field.path === "items")).toMatchObject({ label: "Items", type: "repeatingSection" });
-    expect(fields.find((field) => field.path === "items[0].qty")).toMatchObject({ label: "Quantity", collection: "items" });
+    expect(fields.find((field) => field.path === "items[0].qty")).toMatchObject({
+      label: "Quantity",
+      collection: "items"
+    });
     expect(fields.find((field) => field.path === "qty")).toBeUndefined();
     expect(fixture.isCollection("items")).toBe(true);
     expect(fixture.isCollection("age")).toBe(false);
@@ -45,11 +52,20 @@ describe("the lists the editor offers", () => {
         content: [
           { id: "go", type: "button", configuration: { label: "Go" } },
           { id: "intro_text", type: "html", configuration: { content: "<p>Hi</p>" } },
-          { id: "panel1", type: "panel", configuration: { label: "A panel" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } }
+          {
+            id: "panel1",
+            type: "panel",
+            configuration: { label: "A panel" },
+            children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+          }
         ]
       }
     } as unknown as ComponentNode;
-    const lists = createTestsCompletions(() => root, () => undefined, () => []);
+    const lists = createTestsCompletions(
+      () => root,
+      () => undefined,
+      () => []
+    );
     expect(lists.fields().map((field) => field.path)).toEqual(["city"]);
   });
 
@@ -64,7 +80,9 @@ describe("the lists the editor offers", () => {
             id: "billing_box",
             type: "container",
             configuration: { dataKey: "billing", label: "Billing" },
-            children: { content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }] }
+            children: {
+              content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }]
+            }
           },
           {
             id: "lines",
@@ -76,7 +94,11 @@ describe("the lists the editor offers", () => {
         ]
       }
     } as unknown as ComponentNode;
-    const lists = createTestsCompletions(() => root, () => undefined, () => []);
+    const lists = createTestsCompletions(
+      () => root,
+      () => undefined,
+      () => []
+    );
     const paths = lists.fields().map((field) => field.path);
     expect(paths).toContain("billing.street");
     expect(paths).toContain("order_lines");
@@ -95,20 +117,40 @@ describe("the lists the editor offers", () => {
 
   it("lists the journeys and the PDF layouts by name, else id", () => {
     expect(fixture.journeys()).toEqual([{ id: "main", label: "main" }]);
-    expect(fixture.layouts()).toEqual([{ id: "standard", label: "standard" }, { id: "pets", label: "pets" }]);
+    expect(fixture.layouts()).toEqual([
+      { id: "standard", label: "standard" },
+      { id: "pets", label: "pets" }
+    ]);
     const named = {
       ...FORM_TESTS_FIXTURE,
       journey: { journeys: [{ id: "j", name: "Intake", pages: [{ id: "p1", title: "First page", components: [] }] }] },
-      pdf: { layouts: [{ id: "l1", kind: "generated", name: { default: "Applicant copy" }, root: { id: "d", type: "pdf-document", configuration: {} } }] }
+      pdf: {
+        layouts: [
+          {
+            id: "l1",
+            kind: "generated",
+            name: { default: "Applicant copy" },
+            root: { id: "d", type: "pdf-document", configuration: {} }
+          }
+        ]
+      }
     } as unknown as FormDefinition;
-    const lists = createTestsCompletions(() => named.root, () => named, () => []);
+    const lists = createTestsCompletions(
+      () => named.root,
+      () => named,
+      () => []
+    );
     expect(lists.journeys()).toEqual([{ id: "j", label: "Intake" }]);
     expect(lists.pages()).toEqual([{ id: "p1", label: "First page", journey: "j" }]);
     expect(lists.layouts()).toEqual([{ id: "l1", label: "Applicant copy" }]);
   });
 
   it("offers no pages, journeys or layouts while the shell has no whole definition", () => {
-    const lists = createTestsCompletions(() => FORM_TESTS_FIXTURE.root, () => undefined, () => []);
+    const lists = createTestsCompletions(
+      () => FORM_TESTS_FIXTURE.root,
+      () => undefined,
+      () => []
+    );
     expect(lists.pages()).toEqual([]);
     expect(lists.journeys()).toEqual([]);
     expect(lists.layouts()).toEqual([]);
@@ -116,7 +158,21 @@ describe("the lists the editor offers", () => {
 
   it("lists the engine's codes, then the host's, each once", () => {
     const codes = fixture.codes().map((entry) => entry.code);
-    for (const code of ["required", "rule", "number", "date", "dateIncomplete", "pattern", "minLength", "maxLength", "rows.min", "rows.max", "option.notAllowed", "fileType", "maxFileSize"]) {
+    for (const code of [
+      "required",
+      "rule",
+      "number",
+      "date",
+      "dateIncomplete",
+      "pattern",
+      "minLength",
+      "maxLength",
+      "rows.min",
+      "rows.max",
+      "option.notAllowed",
+      "fileType",
+      "maxFileSize"
+    ]) {
       expect(codes, code).toContain(code);
     }
     expect(codes).toContain("server.refused");
@@ -127,7 +183,10 @@ describe("the lists the editor offers", () => {
 
   it("gives a choice field's options, and the kind a value takes", () => {
     expect(fixture.optionsOf("topics").map((option) => option.value)).toEqual(["news", "offers", "events"]);
-    expect(fixture.optionsOf("contact_method")).toEqual([{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }]);
+    expect(fixture.optionsOf("contact_method")).toEqual([
+      { value: "email", label: "Email" },
+      { value: "phone", label: "Phone" }
+    ]);
     expect(fixture.optionsOf("age")).toEqual([]);
     expect(fixture.optionsOf("nope")).toEqual([]);
     expect(fixture.kindOf("age")).toBe("number");
@@ -138,16 +197,36 @@ describe("the lists the editor offers", () => {
   });
 
   it("reads a tree that changed since the last call", () => {
-    let root: ComponentNode = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: {} }] } } as unknown as ComponentNode;
-    const lists = createTestsCompletions(() => root, () => undefined, () => []);
+    let root: ComponentNode = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "a", type: "text", configuration: {} }] }
+    } as unknown as ComponentNode;
+    const lists = createTestsCompletions(
+      () => root,
+      () => undefined,
+      () => []
+    );
     expect(lists.fields().map((field) => field.path)).toEqual(["a"]);
-    root = { ...root, children: { content: [...(root.children?.content ?? []), { id: "b", type: "text", configuration: { label: "Bee" } } as unknown as ComponentNode] } };
+    root = {
+      ...root,
+      children: {
+        content: [
+          ...(root.children?.content ?? []),
+          { id: "b", type: "text", configuration: { label: "Bee" } } as unknown as ComponentNode
+        ]
+      }
+    };
     expect(lists.fields().map((field) => field.label)).toEqual(["a", "Bee"]);
   });
 
   it("lifts a bare contract with the extras worked out from its fields", () => {
     const bare = {
-      fields: () => [{ path: "items", label: "Items", type: "repeatingSection" }, { path: "items[0].q", label: "Q", type: "number", collection: "items" }],
+      fields: () => [
+        { path: "items", label: "Items", type: "repeatingSection" },
+        { path: "items[0].q", label: "Q", type: "number", collection: "items" }
+      ],
       pages: () => [],
       journeys: () => [],
       layouts: () => [],
@@ -169,7 +248,9 @@ describe("the slot at the caret", () => {
   it("offers the statements at a line's start, filtered by what is typed", () => {
     expect(wants("")).toEqual(["statement"]);
     expect(wants("  ")).toEqual(["statement"]);
-    expect(words("")).toEqual(expect.arrayContaining(["set", "expect", "add row to", "go to", "change", "submit", "given"]));
+    expect(words("")).toEqual(
+      expect.arrayContaining(["set", "expect", "add row to", "go to", "change", "submit", "given"])
+    );
     const typed = testsSlotAt("  ex");
     expect(typed.partial).toBe("ex");
     expect(typed.wants).toEqual(["statement"]);
@@ -199,7 +280,10 @@ describe("the slot at the caret", () => {
     expect(words("add row to items with qty ")).toEqual(["="]);
     expect(testsSlotAt("add row to items with qty = ")).toMatchObject({ wants: ["value"], field: "items[0].qty" });
     expect(testsSlotAt("add row to items with qty = 2, ")).toMatchObject({ wants: ["rowKey"], collection: "items" });
-    expect(testsSlotAt("add row to items with qty = 2, price = ")).toMatchObject({ wants: ["value"], field: "items[0].price" });
+    expect(testsSlotAt("add row to items with qty = 2, price = ")).toMatchObject({
+      wants: ["value"],
+      field: "items[0].price"
+    });
   });
 
   it("walks the words of the multi-word forms", () => {
@@ -247,7 +331,9 @@ describe("the slot at the caret", () => {
     const after = testsSlotAt("expect applicant_name ");
     expect(after.wants).toEqual(["state"]);
     expect(after.subject).toBe("applicant_name");
-    expect(after.words.map((word) => word.text)).toEqual(expect.arrayContaining(["=", "!=", "withheld", "on path", "off path"]));
+    expect(after.words.map((word) => word.text)).toEqual(
+      expect.arrayContaining(["=", "!=", "withheld", "on path", "off path"])
+    );
     expect(after.words.find((word) => word.text === "on path")?.after).toBe("page");
     expect(words("expect applicant_name not ")).toEqual(["empty"]);
     expect(words("expect intro on ")).toEqual(["path"]);
@@ -257,7 +343,9 @@ describe("the slot at the caret", () => {
     const lead = testsSlotAt("expect ");
     expect(lead.wants).toEqual(["field", "page"]);
     expect(lead.subject).toBe("");
-    expect(lead.words.map((word) => word.text)).toEqual(expect.arrayContaining(["error on", "no errors", "accepted", "refused", "rows of", "layout =", "page ="]));
+    expect(lead.words.map((word) => word.text)).toEqual(
+      expect.arrayContaining(["error on", "no errors", "accepted", "refused", "rows of", "layout =", "page ="])
+    );
     expect(wants("expect accepted ")).toEqual([]);
     expect(testsSlotAt("expect accepted").partial).toBe("accepted");
   });
@@ -269,8 +357,8 @@ describe("the slot at the caret", () => {
     expect(testsSlotAt("expect submitted age = ")).toMatchObject({ wants: ["value"], field: "age" });
     expect(testsSlotAt("set topics = (")).toMatchObject({ wants: ["value"], field: "topics", list: true });
     expect(testsSlotAt('set topics = ("news", ')).toMatchObject({ wants: ["value"], field: "topics", list: true });
-    expect(wants('set age = 5 ')).toEqual([]);
-    expect(testsSlotAt('set age = 5')).toMatchObject({ wants: ['value'], partial: '5' });
+    expect(wants("set age = 5 ")).toEqual([]);
+    expect(testsSlotAt("set age = 5")).toMatchObject({ wants: ["value"], partial: "5" });
     expect(wants('set topics = ("news")')).toEqual([]);
   });
 
@@ -280,7 +368,11 @@ describe("the slot at the caret", () => {
     expect(testsSlotAt("given today = ")).toMatchObject({ wants: ["value"], given: "today" });
     expect(testsSlotAt("given locale = ")).toMatchObject({ wants: ["value"], given: "locale" });
     expect(testsSlotAt("given host.role = ")).toMatchObject({ wants: ["value"] });
-    expect(testsSlotAt("given options for province = ")).toMatchObject({ wants: ["value"], field: "province", given: "options" });
+    expect(testsSlotAt("given options for province = ")).toMatchObject({
+      wants: ["value"],
+      field: "province",
+      given: "options"
+    });
   });
 
   it("completes inside a string only where a value can be, and never in a comment", () => {

@@ -49,7 +49,10 @@ const STATIC_TYPES: ReadonlySet<string> = new Set(["html", "image"]);
  * type), a group, then a plugin type by evidence (options make a choice, or a multichoice when
  * the value is a record or an array; a file slot makes a file), else text.
  */
-export function kindOfNode(model: RenderComponentModel, kinds?: Readonly<Record<string, string>> | undefined): FieldKind {
+export function kindOfNode(
+  model: RenderComponentModel,
+  kinds?: Readonly<Record<string, string>> | undefined
+): FieldKind {
   const node = model.node;
   if (node.collection !== undefined || model.rows !== undefined) {
     return "collection";
@@ -57,7 +60,10 @@ export function kindOfNode(model: RenderComponentModel, kinds?: Readonly<Record<
   // A value-bearing kind by type; a container's `group` and a grid's `collection` are read
   // from the node itself below and above, as the evidence of its children and rows says.
   const registered = registryKindOf(model.type, kinds)?.kind;
-  const byType = registered !== undefined && registered !== "group" && registered !== "collection" ? registered : PLUGIN_KIND_BY_TYPE[model.type];
+  const byType =
+    registered !== undefined && registered !== "group" && registered !== "collection"
+      ? registered
+      : PLUGIN_KIND_BY_TYPE[model.type];
   if (byType !== undefined) {
     return byType;
   }
@@ -65,7 +71,11 @@ export function kindOfNode(model: RenderComponentModel, kinds?: Readonly<Record<
     return "group";
   }
   if (model.optionState.items.length > 0) {
-    return model.value !== null && typeof model.value === "object" && !Array.isArray(model.value) ? "multichoice" : Array.isArray(model.value) ? "multichoice" : "choice";
+    return model.value !== null && typeof model.value === "object" && !Array.isArray(model.value)
+      ? "multichoice"
+      : Array.isArray(model.value)
+        ? "multichoice"
+        : "choice";
   }
   if (model.file !== undefined) {
     return "file";

@@ -27,7 +27,20 @@ import {
 import { createFormRuntime } from "../src/runtime-factory.js";
 import { createDatumBinding } from "../../../engine/form-engine/render/live/renderer.js";
 import { journeyTitleOf, until } from "./helpers.js";
-import { box, control, describedBy, inSummary, inputOf, invalidIds, journeyContinue, journeySubmit, leave, summaryLinks, summaryOf, type } from "./live-dom.js";
+import {
+  box,
+  control,
+  describedBy,
+  inSummary,
+  inputOf,
+  invalidIds,
+  journeyContinue,
+  journeySubmit,
+  leave,
+  summaryLinks,
+  summaryOf,
+  type
+} from "./live-dom.js";
 
 /*
  * Journeys through <datum-form>: the page a journey shows, Continue, Back and the
@@ -63,7 +76,10 @@ function applyJourney(overrides: Partial<Journey> = {}): Journey {
         id: "about",
         title: "About you",
         components: ["adult", "resident"],
-        routes: [{ when: eq("adult", "no"), to: "not-eligible" }, { when: neq("resident", "yes"), to: "overseas" }]
+        routes: [
+          { when: eq("adult", "no"), to: "not-eligible" },
+          { when: neq("resident", "yes"), to: "overseas" }
+        ]
       },
       { id: "residence", title: "Where you live", components: ["province"], routes: [{ to: "contact" }] },
       { id: "overseas", title: "Where you live abroad", components: ["country"] },
@@ -98,8 +114,16 @@ function eligibility(journey: JourneyConfiguration = { journeys: [applyJourney()
       configuration: { title: "Permit application" },
       children: {
         content: [
-          { id: "adult", type: "radio", configuration: { label: "Are you 18 or older?", required: true, options: YES_NO } },
-          { id: "resident", type: "radio", configuration: { label: "Do you live in Canada?", required: true, options: YES_NO } },
+          {
+            id: "adult",
+            type: "radio",
+            configuration: { label: "Are you 18 or older?", required: true, options: YES_NO }
+          },
+          {
+            id: "resident",
+            type: "radio",
+            configuration: { label: "Do you live in Canada?", required: true, options: YES_NO }
+          },
           { id: "province", type: "text", configuration: { label: "Province", required: true } },
           { id: "country", type: "text", configuration: { label: "Country", required: true } },
           { id: "email", type: "text", configuration: { label: "Email", required: true } }
@@ -160,7 +184,9 @@ describe("<datum-form> journeys: the page and its moves", () => {
     });
     const root = await onPage(element, "About you");
     // A journey with no progress setting counts its steps over the heading.
-    expect(root.querySelector("[data-journey-heading] .datum-form__journey-progress")?.textContent).toMatch(/^Step 1 of \d+: $/);
+    expect(root.querySelector("[data-journey-heading] .datum-form__journey-progress")?.textContent).toMatch(
+      /^Step 1 of \d+: $/
+    );
     // One page: its questions, no Back on the first page, Continue and no Submit.
     expect(root.querySelector('[data-component-id="adult"]')).not.toBeNull();
     expect(root.querySelector('[data-component-id="province"]')).toBeNull();
@@ -217,7 +243,9 @@ describe("<datum-form> journeys: the page and its moves", () => {
       el.definition = eligibility();
     });
     const root = await pastAbout(element);
-    const buttons = Array.from(root.querySelectorAll<HTMLElement>("[data-journey-continue], [data-journey-back]")).map((button) => (button.hasAttribute("data-journey-back") ? "back" : "continue"));
+    const buttons = Array.from(root.querySelectorAll<HTMLElement>("[data-journey-continue], [data-journey-back]")).map(
+      (button) => (button.hasAttribute("data-journey-back") ? "back" : "continue")
+    );
     expect(buttons).toEqual(["continue", "back"]);
     root.querySelector<HTMLElement>("[data-journey-back]")!.click();
     await onPage(element, "About you");
@@ -276,7 +304,12 @@ describe("<datum-form> journeys: the page and its moves", () => {
 
     expect(submits[0]!.accepted).toBe(true);
     const submission = submits[0]!.submission!;
-    expect(submission.submission.values).toEqual({ adult: "yes", resident: "yes", province: "QC", email: "ada@example.com" });
+    expect(submission.submission.values).toEqual({
+      adult: "yes",
+      resident: "yes",
+      province: "QC",
+      email: "ada@example.com"
+    });
     expect(submission.submission.journey).toEqual({ id: "apply" });
     // The answer is kept for the person, just not sent.
     expect(element.values.country).toBe("France");
@@ -286,9 +319,19 @@ describe("<datum-form> journeys: the page and its moves", () => {
 
   it("the journey's Submit triggers as no button, and a submit button on the last page stands in for it", async () => {
     const definition = eligibility();
-    definition.root.children!.content!.push({ id: "send", type: "button", configuration: { label: "Send", action: "submit" } });
+    definition.root.children!.content!.push({
+      id: "send",
+      type: "button",
+      configuration: { label: "Send", action: "submit" }
+    });
     const withButton = eligibility({
-      journeys: [applyJourney({ pages: applyJourney().pages.map((page) => (page.id === "contact" ? { ...page, components: ["email", "send"] } : page)) })]
+      journeys: [
+        applyJourney({
+          pages: applyJourney().pages.map((page) =>
+            page.id === "contact" ? { ...page, components: ["email", "send"] } : page
+          )
+        })
+      ]
     });
     withButton.root = definition.root;
 
@@ -338,10 +381,17 @@ describe("<datum-form> journeys: the page and its moves", () => {
     await element.nextPage();
     await onPage(element, "How to reach you");
     // The service turned down the province: the form goes back to the page asking it.
-    element.setErrors([{ componentId: "province", code: "province.closed", message: "Applications from this province are closed." }]);
+    element.setErrors([
+      { componentId: "province", code: "province.closed", message: "Applications from this province are closed." }
+    ]);
     await onPage(element, "Where you live");
     await until(() => inSummary(root));
-    expect(changes.at(-1)).toMatchObject({ pageId: "residence", fromPageId: "contact", direction: "error", errorCount: 1 });
+    expect(changes.at(-1)).toMatchObject({
+      pageId: "residence",
+      fromPageId: "contact",
+      direction: "error",
+      errorCount: 1
+    });
   });
 });
 
@@ -351,7 +401,9 @@ describe("<datum-form> journeys: Enter on a last page with a button of its own",
     const definition = eligibility({
       journeys: [
         applyJourney({
-          pages: applyJourney().pages.map((page) => (page.id === "contact" ? { ...page, components: ["save", "email", "phone", "send"] } : page))
+          pages: applyJourney().pages.map((page) =>
+            page.id === "contact" ? { ...page, components: ["save", "email", "phone", "send"] } : page
+          )
         })
       ]
     });
@@ -413,7 +465,13 @@ describe("<datum-form> journeys: Enter on a last page with a button of its own",
     await element.nextPage();
     const root = await onPage(element, "How to reach you");
     const submit = vi.spyOn(element.runtime!, "submit");
-    const shifted = new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, composed: true, cancelable: true });
+    const shifted = new KeyboardEvent("keydown", {
+      key: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
     control(root, "phone")!.dispatchEvent(shifted);
     expect(shifted.defaultPrevented).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -474,7 +532,9 @@ describe("<datum-form> journeys: focus on the page's own controls", () => {
     const delivery = new Promise<void>((resolve) => {
       deliver = resolve;
     });
-    element.addEventListener("datum-submit", (event) => (event as CustomEvent<DatumFormSubmitDetail>).detail.waitUntil(delivery));
+    element.addEventListener("datum-submit", (event) =>
+      (event as CustomEvent<DatumFormSubmitDetail>).detail.waitUntil(delivery)
+    );
     const submitButton = journeySubmit(root)!;
     submitButton.focus();
     submitButton.click();
@@ -502,8 +562,11 @@ describe("<datum-form> journeys: focus on the page's own controls", () => {
     const element = mount((el) => {
       el.definition = eligibility({ journeys: [applyJourney({ heading: "hidden" })] });
     });
-    const pageFocused = (root: ShadowRoot): boolean => root.activeElement?.hasAttribute("data-journey-page-focus") === true;
-    await until(() => element.page === "about" && element.renderer?.shadowRoot?.querySelector("[data-journey-page-focus]"));
+    const pageFocused = (root: ShadowRoot): boolean =>
+      root.activeElement?.hasAttribute("data-journey-page-focus") === true;
+    await until(
+      () => element.page === "about" && element.renderer?.shadowRoot?.querySelector("[data-journey-page-focus]")
+    );
     const root = form(element);
     // No page heading, and no caption: the page is drawn as the whole form is, and its form takes focus.
     expect(root.querySelector("[data-journey-heading]")).toBeNull();
@@ -566,10 +629,18 @@ describe("<datum-form> journeys: datum-page-change", () => {
     element.setLocale("fr-CA");
     element.runtime!.setValue("adult", "no");
     await element.nextPage();
-    expect(changes[2]).toMatchObject({ pageId: "not-eligible", direction: "forward", kind: "exit", title: "You cannot apply", total: 2 });
+    expect(changes[2]).toMatchObject({
+      pageId: "not-eligible",
+      direction: "forward",
+      kind: "exit",
+      title: "You cannot apply",
+      total: 2
+    });
     // It bubbles out of the element and across shadow roots, like the element's other events.
     const outside: DatumFormPageChangeDetail[] = [];
-    document.body.addEventListener("datum-page-change", (event) => outside.push((event as CustomEvent<DatumFormPageChangeDetail>).detail));
+    document.body.addEventListener("datum-page-change", (event) =>
+      outside.push((event as CustomEvent<DatumFormPageChangeDetail>).detail)
+    );
     await element.previousPage();
     expect(outside).toHaveLength(1);
   });
@@ -599,19 +670,38 @@ describe("<datum-form> journeys: a Check answers page", () => {
     element.runtime!.setValue("email", "ada@example.org");
     await element.nextPage();
     const root = await onPage(element, "Check your answers");
-    expect(root.querySelector("[data-journey-heading] .datum-form__journey-progress")?.textContent).toBe("Step 3 of 3: ");
-    expect(changes[changes.length - 1]).toMatchObject({ pageId: "check", direction: "forward", kind: "review", index: 2, total: 3 });
+    expect(root.querySelector("[data-journey-heading] .datum-form__journey-progress")?.textContent).toBe(
+      "Step 3 of 3: "
+    );
+    expect(changes[changes.length - 1]).toMatchObject({
+      pageId: "check",
+      direction: "forward",
+      kind: "review",
+      index: 2,
+      total: 3
+    });
     expect(changes[changes.length - 1]).not.toHaveProperty("returnPageId");
     expect(journeySubmit(root)).not.toBeNull();
     const row = root.getElementById("check__review-email")!;
     expect(row.querySelector("dd")?.textContent?.trim()).toBe("ada@example.org");
     row.querySelector<HTMLAnchorElement>("a[href]")!.click();
     await onPage(element, "How to reach you");
-    expect(changes[changes.length - 1]).toMatchObject({ pageId: "contact", fromPageId: "check", direction: "change", returnPageId: "check", kind: "questions" });
+    expect(changes[changes.length - 1]).toMatchObject({
+      pageId: "contact",
+      fromPageId: "check",
+      direction: "change",
+      returnPageId: "check",
+      kind: "questions"
+    });
     await until(() => headingFocused(root));
     root.querySelector<HTMLElement>("[data-journey-continue]")!.click();
     await onPage(element, "Check your answers");
-    expect(changes[changes.length - 1]).toMatchObject({ pageId: "check", fromPageId: "contact", direction: "forward", kind: "review" });
+    expect(changes[changes.length - 1]).toMatchObject({
+      pageId: "check",
+      fromPageId: "contact",
+      direction: "forward",
+      kind: "review"
+    });
     expect(changes[changes.length - 1]).not.toHaveProperty("returnPageId");
     await until(() => root.activeElement === root.getElementById("check__review-email")?.querySelector("a[href]"));
   });
@@ -733,14 +823,18 @@ describe("<datum-form> journeys: which journey opens", () => {
 it("says so, politely, when `page` names a page the answers cannot reach, and reports a redirect", async () => {
   const element = document.createElement("datum-form") as DatumFormElement;
   const changes: DatumFormPageChangeDetail[] = [];
-  element.addEventListener("datum-page-change", (event) => changes.push((event as CustomEvent<DatumFormPageChangeDetail>).detail));
+  element.addEventListener("datum-page-change", (event) =>
+    changes.push((event as CustomEvent<DatumFormPageChangeDetail>).detail)
+  );
   element.setAttribute("page", "contact");
   element.definition = eligibility();
   document.body.append(element);
   await onPage(element, "About you");
   expect(element.page).toBe("about");
   const line = (): HTMLElement | null =>
-    [...element.renderer!.shadowRoot!.querySelectorAll<HTMLElement>('[role="status"]')].find((region) => /not available yet/.test(region.textContent ?? "")) ?? null;
+    [...element.renderer!.shadowRoot!.querySelectorAll<HTMLElement>('[role="status"]')].find((region) =>
+      /not available yet/.test(region.textContent ?? "")
+    ) ?? null;
   expect(line()?.getAttribute("role")).toBe("status");
   expect(line()?.textContent).toMatch(/not available yet/);
   expect(changes).toHaveLength(1);
@@ -776,8 +870,18 @@ describe("<datum-form> journeys: a journey that reads what the page seeds", () =
         children: {
           content: [
             { id: "role", type: "text", configuration: { label: "Role" } },
-            { id: "agentNumber", type: "text", configuration: { label: "Agent number", required: true }, rules: { visibleWhen: eq("role", "agent") } },
-            { id: "email", type: "text", configuration: { label: "Email", required: true }, ...(contactWhen ? { rules: { visibleWhen: contactWhen } } : {}) }
+            {
+              id: "agentNumber",
+              type: "text",
+              configuration: { label: "Agent number", required: true },
+              rules: { visibleWhen: eq("role", "agent") }
+            },
+            {
+              id: "email",
+              type: "text",
+              configuration: { label: "Email", required: true },
+              ...(contactWhen ? { rules: { visibleWhen: contactWhen } } : {})
+            }
           ]
         }
       },
@@ -888,7 +992,12 @@ describe("<datum-form> journeys: debug", () => {
     await onPage(element, "About you");
     // The diagnostics come in a chunk of their own, loaded by `debug`: logged once it is in.
     const logged = (): string[] => [...error.mock.calls, ...warn.mock.calls].map((call) => String(call[0]));
-    await until(() => logged().some((line) => line.startsWith('[datum-form] journey "apply", page "orphan"') && line.includes("page.unknown-component")));
+    await until(() =>
+      logged().some(
+        (line) =>
+          line.startsWith('[datum-form] journey "apply", page "orphan"') && line.includes("page.unknown-component")
+      )
+    );
     const count = logged().length;
     // The same definition again: nothing new.
     element.values = { email: "x" };
@@ -906,7 +1015,11 @@ describe("<datum-form> journeys: debug", () => {
     const diagnose = await bundle.loadJourneyDiagnostics();
     expect(await bundle.loadJourneyDiagnostics()).toBe(diagnose);
     const definition = eligibility({
-      journeys: [applyJourney({ pages: [...applyJourney().pages, { id: "orphan", title: "Never reached", components: ["missing"] }] })]
+      journeys: [
+        applyJourney({
+          pages: [...applyJourney().pages, { id: "orphan", title: "Never reached", components: ["missing"] }]
+        })
+      ]
     });
     expect(diagnose(definition).map((finding) => finding.code)).toContain("page.unknown-component");
   });
@@ -946,7 +1059,11 @@ describe("<datum-form-host> journeys", () => {
     await until(() => journeySubmit(renderer.shadowRoot!));
     journeySubmit(renderer.shadowRoot!)!.click();
     await until(() => actions.length === 1);
-    expect(actions[0]).toEqual({ componentId: "root", action: "submit", journey: { journeyId: "apply", pageId: "contact" } });
+    expect(actions[0]).toEqual({
+      componentId: "root",
+      action: "submit",
+      journey: { journeyId: "apply", pageId: "contact" }
+    });
   });
 
   it("takes the host's journey choice, and keeps it for every runtime handed over after it", async () => {
@@ -978,9 +1095,19 @@ describe("<datum-form-host> journeys", () => {
 describe("<datum-form> journeys: the download", () => {
   it("a download on the last page submits and saves the file", async () => {
     const definition = eligibility({
-      journeys: [applyJourney({ pages: applyJourney().pages.map((page) => (page.id === "contact" ? { ...page, components: ["email", "save"] } : page)) })]
+      journeys: [
+        applyJourney({
+          pages: applyJourney().pages.map((page) =>
+            page.id === "contact" ? { ...page, components: ["email", "save"] } : page
+          )
+        })
+      ]
     });
-    definition.root.children!.content!.push({ id: "save", type: "button", configuration: { label: "Save a copy", action: "download" } });
+    definition.root.children!.content!.push({
+      id: "save",
+      type: "button",
+      configuration: { label: "Save a copy", action: "download" }
+    });
     const element = mount((el) => {
       el.definition = definition;
     });
@@ -1011,7 +1138,8 @@ describe("<datum-form> presentations: own fields, an alias and a worked-out valu
   }
 
   const valuePathOf = (root: ShadowRoot, id: string): string | undefined => box(root, id).dataset.valuePath;
-  const noOwnKeys = (values: Record<string, unknown>): boolean => Object.keys(values).every((key) => !key.startsWith("@"));
+  const noOwnKeys = (values: Record<string, unknown>): boolean =>
+    Object.keys(values).every((key) => !key.startsWith("@"));
 
   it("types into an alias and a page's own fields: the form field fills, the worked-out copy follows, the submit carries form values only", async () => {
     const element = mountPresentation();
@@ -1042,7 +1170,9 @@ describe("<datum-form> presentations: own fields, an alias and a worked-out valu
 
     // `datum-change`: never an own field's path or answer; the worked-out value it moved is reported as the form field's.
     expect(changes.every((change) => !String(change.path).startsWith("@") && noOwnKeys(change.values))).toBe(true);
-    expect(changes.filter((change) => change.path === "annual_income").map((change) => change.value)).toEqual([1000, 3500]);
+    expect(changes.filter((change) => change.path === "annual_income").map((change) => change.value)).toEqual([
+      1000, 3500
+    ]);
     expect(changes.at(-1)!.values).toMatchObject({ email: "ada@example.org", annual_income: 3500 });
 
     // Below the threshold the journey ends here: the page's Submit, with the form's answers alone.
@@ -1152,7 +1282,9 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     return definition;
   }
 
-  async function onIncome(setup?: (element: DatumFormElement) => void): Promise<{ element: DatumFormElement; changes: DatumFormChangeDetail[] }> {
+  async function onIncome(
+    setup?: (element: DatumFormElement) => void
+  ): Promise<{ element: DatumFormElement; changes: DatumFormChangeDetail[] }> {
     const element = mount((el) => {
       el.changeDebounce = 0;
       setup?.(el);
@@ -1165,7 +1297,8 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     return { element, changes: listen<DatumFormChangeDetail>(element, "datum-change") };
   }
 
-  const reported = (changes: DatumFormChangeDetail[]): unknown[] => changes.splice(0).map((change) => [change.path, change.value]);
+  const reported = (changes: DatumFormChangeDetail[]): unknown[] =>
+    changes.splice(0).map((change) => [change.path, change.value]);
   const valuePathOf = (root: ShadowRoot, id: string): string | undefined => box(root, id).dataset.valuePath;
 
   it("reports the worked-out value an own field, an alias or a form answer moves — once, as the form field — and nothing for an own field that feeds none", async () => {
@@ -1235,7 +1368,12 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     runtime.setValue("@apply.m1", 100);
     expect((await element.submit()).accepted).toBe(false);
     await until(() => moves.some((move) => move.direction === "error"));
-    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`).sort()).toEqual(["email:required", "work_email:required"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => `${error.componentId}:${error.code}`)
+        .sort()
+    ).toEqual(["email:required", "work_email:required"]);
     const root = await onPage(element, "Your details");
     await until(() => invalidIds(root).length > 0);
     const move = moves.find((entry) => entry.direction === "error")!;
@@ -1253,14 +1391,16 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     });
     await onPage(element, "Your details");
     expect((await element.submit()).accepted).toBe(false);
-    expect(element.runtime!.errors().map((error) => `${error.componentId}:${error.code}`).sort()).toEqual([
-      "annual_income:required",
-      "email:required",
-      "m1:required",
-      "work_email:required"
-    ]);
+    expect(
+      element
+        .runtime!.errors()
+        .map((error) => `${error.componentId}:${error.code}`)
+        .sort()
+    ).toEqual(["annual_income:required", "email:required", "m1:required", "work_email:required"]);
     const deadLinks = (html: string): string[] =>
-      ["m1", "work_email", "income_total"].filter((id) => html.includes(`"#${id}"`) || html.includes(`data-focus-error="${id}"`));
+      ["m1", "work_email", "income_total"].filter(
+        (id) => html.includes(`"#${id}"`) || html.includes(`data-focus-error="${id}"`)
+      );
 
     element.mode = "readonly";
     const root = form(element);
@@ -1281,8 +1421,13 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     // field its own nodes stand for: an alias prints the field it fills, a worked-out value the
     // field it works out. No own field prints, and no error does: paper is no place to fix one.
     const doc = new DOMParser().parseFromString(printed[0]!, "text/html");
-    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual(["Your details", "Your income"]);
-    expect([...doc.querySelectorAll(".datum-print__field")].map((field) => field.getAttribute("data-component-id"))).toEqual(["email", "annual_income"]);
+    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual([
+      "Your details",
+      "Your income"
+    ]);
+    expect(
+      [...doc.querySelectorAll(".datum-print__field")].map((field) => field.getAttribute("data-component-id"))
+    ).toEqual(["email", "annual_income"]);
     expect(deadLinks(printed[0]!)).toEqual([]);
     expect(printed[0]).not.toMatch(/data-focus-error|aria-invalid|is required|Enter /);
   });

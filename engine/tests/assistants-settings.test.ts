@@ -56,13 +56,21 @@ describe("assistantsSettingsSectionHtml", () => {
   it("draws three options in order, the right one selected, and both hint lines the select describes", () => {
     for (const value of ASSISTANTS_CHOICES) {
       const root = section(assistantsSettingsSectionHtml({ value, managed: false }, false));
-      const details = root.querySelector<HTMLElement>('details.inspector-section[data-inspector-section="assistants"]')!;
+      const details = root.querySelector<HTMLElement>(
+        'details.inspector-section[data-inspector-section="assistants"]'
+      )!;
       expect(details.hasAttribute("open")).toBe(false);
       expect(details.querySelector("summary")!.textContent).toBe("Browser assistants");
       const select = root.querySelector<HTMLSelectElement>("select[data-agent-tools]")!;
       expect([...select.options].map((option) => option.value)).toEqual(["", "allowed", "off"]);
-      expect([...select.options].map((option) => option.textContent)).toEqual(["Not set", "Allowed", "Not on this form"]);
-      expect([...select.options].filter((option) => option.hasAttribute("selected")).map((option) => option.value)).toEqual([value === "unset" ? "" : value]);
+      expect([...select.options].map((option) => option.textContent)).toEqual([
+        "Not set",
+        "Allowed",
+        "Not on this form"
+      ]);
+      expect(
+        [...select.options].filter((option) => option.hasAttribute("selected")).map((option) => option.value)
+      ).toEqual([value === "unset" ? "" : value]);
       expect(select.getAttribute("aria-describedby")).toBe("agent-tools-hint agent-tools-note");
       expect(root.querySelector("#agent-tools-hint")!.hasAttribute("data-agent-tools-hint")).toBe(true);
       expect(root.querySelector("#agent-tools-hint")!.textContent).toBe(assistantsHint(value));

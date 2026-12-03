@@ -41,7 +41,11 @@ export function kernelBaseSemanticState(node: ComponentNode): SemanticNodeState 
     disabled: kernelReadFlag(configuration, "disabled"),
     readonly: kernelReadFlag(configuration, "readOnly")
   };
-  const valueBehavior = kernelReadEnum(configuration, "hiddenValueBehavior", ["retain", "clear", "exclude-from-submission"]);
+  const valueBehavior = kernelReadEnum(configuration, "hiddenValueBehavior", [
+    "retain",
+    "clear",
+    "exclude-from-submission"
+  ]);
   if (valueBehavior !== undefined) {
     state.hiddenValueBehavior = valueBehavior as HiddenValueBehavior;
   }

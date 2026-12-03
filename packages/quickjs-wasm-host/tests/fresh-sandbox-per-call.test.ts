@@ -13,10 +13,17 @@ import { SLOW_FACTOR } from "./slow-machine.js";
  */
 
 const form = (ids: string[]): ComponentNode =>
-  ({ id: "form", type: "form", configuration: {}, children: { content: ids.map((id) => ({ id, type: "text", configuration: {} })) } }) as unknown as ComponentNode;
+  ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: ids.map((id) => ({ id, type: "text", configuration: {} })) }
+  }) as unknown as ComponentNode;
 const probes = form(["flag"]);
-const context = (values: Record<string, unknown> = {}): string => JSON.stringify({ formId: "f", values, locale: "en", form: probes });
-const seen = (answer: string): Record<string, unknown> => (JSON.parse(answer) as { errors: { parameters?: Record<string, unknown> }[] }).errors[0]?.parameters ?? {};
+const context = (values: Record<string, unknown> = {}): string =>
+  JSON.stringify({ formId: "f", values, locale: "en", form: probes });
+const seen = (answer: string): Record<string, unknown> =>
+  (JSON.parse(answer) as { errors: { parameters?: Record<string, unknown> }[] }).errors[0]?.parameters ?? {};
 
 // A plugin module with state of its own (a counter in its closure) that also leaves what it can
 // behind when armed: a global, a property on an intrinsic's prototype (with the freeze off, so it
@@ -68,24 +75,39 @@ const GROWING_PROGRAM = `
 describe("a fresh sandbox per call", () => {
   it.each([
     ["the worker host", () => createQuickJsWorkerHost({ plugins: polluter, freezeIntrinsics: false, maxEvalMs: 5000 })],
-    ["the fresh-sandbox host (worker: false)", () => createQuickJsFreshSandboxHost({ plugins: polluter, freezeIntrinsics: false, maxEvalMs: 5000 })]
-  ])("%s: a plugin's counter, a global, a patched prototype and module state left by one call are gone for the next", async (_name, make) => {
-    const host = await make();
-    try {
-      for (let index = 0; index < 4; index += 1) {
-        expect(seen(await host.run(context({ flag: "1" })))).toEqual(CLEAN);
+    [
+      "the fresh-sandbox host (worker: false)",
+      () => createQuickJsFreshSandboxHost({ plugins: polluter, freezeIntrinsics: false, maxEvalMs: 5000 })
+    ]
+  ])(
+    "%s: a plugin's counter, a global, a patched prototype and module state left by one call are gone for the next",
+    async (_name, make) => {
+      const host = await make();
+      try {
+        for (let index = 0; index < 4; index += 1) {
+          expect(seen(await host.run(context({ flag: "1" })))).toEqual(CLEAN);
+        }
+        expect(seen(await host.run(context()))).toEqual(CLEAN);
+      } finally {
+        await host.dispose();
       }
-      expect(seen(await host.run(context()))).toEqual(CLEAN);
-    } finally {
-      await host.dispose();
-    }
-  }, 60_000);
+    },
+    60_000
+  );
 
   it("control: the page's synchronous adapter reuses its sandbox, and the same plugin sees what the call before it left", async () => {
-    const instance = await new QuickJsWasmHostAdapter({ freezeIntrinsics: false, maxEvalMs: 5000 }).instantiate(polluter, new JsonWasmAbi());
+    const instance = await new QuickJsWasmHostAdapter({ freezeIntrinsics: false, maxEvalMs: 5000 }).instantiate(
+      polluter,
+      new JsonWasmAbi()
+    );
     try {
       expect(seen(instance.run(context({ flag: "1" })) as string)).toEqual(CLEAN);
-      expect(seen(instance.run(context()) as string)).toEqual({ count: 2, armed: true, global: "string", proto: "string" });
+      expect(seen(instance.run(context()) as string)).toEqual({
+        count: 2,
+        armed: true,
+        global: "string",
+        proto: "string"
+      });
     } finally {
       instance.dispose?.();
     }
@@ -94,22 +116,35 @@ describe("a fresh sandbox per call", () => {
   it.each([
     ["the worker host", () => createQuickJsWorkerHost({ program: COUNTING_PROGRAM })],
     ["the fresh-sandbox host (worker: false)", () => createQuickJsFreshSandboxHost({ program: COUNTING_PROGRAM })]
-  ])("%s: the ABI probe, the budget's inspect question, a run and an inspect each run in a sandbox no call ran in", async (_name, make) => {
-    // The program is handed in, so the host probed its ABI at create; no maxEvalMs, so the first
-    // run of the definition asks its own inspect question first.
-    const host = await make();
-    try {
-      for (let index = 0; index < 3; index += 1) {
-        expect(seen(await host.run(context({ flag: String(index) })))).toEqual({ calls: 1 });
-        expect((JSON.parse(await host.inspect(JSON.stringify({ abi: WASM_ABI_VERSION, op: "public", definition: { root: probes } }))) as { calls: number }).calls).toBe(1);
+  ])(
+    "%s: the ABI probe, the budget's inspect question, a run and an inspect each run in a sandbox no call ran in",
+    async (_name, make) => {
+      // The program is handed in, so the host probed its ABI at create; no maxEvalMs, so the first
+      // run of the definition asks its own inspect question first.
+      const host = await make();
+      try {
+        for (let index = 0; index < 3; index += 1) {
+          expect(seen(await host.run(context({ flag: String(index) })))).toEqual({ calls: 1 });
+          expect(
+            (
+              JSON.parse(
+                await host.inspect(
+                  JSON.stringify({ abi: WASM_ABI_VERSION, op: "public", definition: { root: probes } })
+                )
+              ) as { calls: number }
+            ).calls
+          ).toBe(1);
+        }
+      } finally {
+        await host.dispose();
       }
-    } finally {
-      await host.dispose();
-    }
-  }, 60_000);
+    },
+    60_000
+  );
 
   it("the fresh-sandbox host refuses an older program at create and a hostile request before building a sandbox for it", async () => {
-    const stale = 'globalThis.__datum_register = function () { return 0; }; globalThis.__datum_run = function () { return "{\\"errors\\":[]}"; }; globalThis.__datum_inspect = function () { return JSON.stringify({ ok: false, error: { code: "abi_mismatch", message: "older" } }); }; "ready";';
+    const stale =
+      'globalThis.__datum_register = function () { return 0; }; globalThis.__datum_run = function () { return "{\\"errors\\":[]}"; }; globalThis.__datum_inspect = function () { return JSON.stringify({ ok: false, error: { code: "abi_mismatch", message: "older" } }); }; "ready";';
     await expect(createQuickJsFreshSandboxHost({ program: stale })).rejects.toMatchObject({ code: "abi_mismatch" });
     const host = await createQuickJsFreshSandboxHost({ maxRequestDepth: 50 });
     try {
@@ -123,23 +158,30 @@ describe("a fresh sandbox per call", () => {
 
   it.each([
     ["the worker host", () => createQuickJsWorkerHost({ program: GROWING_PROGRAM, maxEvalMs: 5000 })],
-    ["the fresh-sandbox host (worker: false)", () => createQuickJsFreshSandboxHost({ program: GROWING_PROGRAM, maxEvalMs: 5000 })]
-  ])("%s: each call runs in a WebAssembly memory of its own, back at its initial size after a call that grew one", async (_name, make) => {
-    const host = await make();
-    try {
-      await host.run(context());
-      const initial = host.heapBytes as number;
-      expect(initial).toBeGreaterThan(0);
-      await host.inspect(JSON.stringify({ abi: WASM_ABI_VERSION, op: "grow" }));
-      const grown = host.heapBytes as number;
-      expect(grown).toBeGreaterThan(initial + 32 * 1024 * 1024);
-      // Were the instance shared, the memory would still stand at its grown size here.
-      await host.run(context());
-      expect(host.heapBytes).toBe(initial);
-    } finally {
-      await host.dispose();
-    }
-  }, 60_000);
+    [
+      "the fresh-sandbox host (worker: false)",
+      () => createQuickJsFreshSandboxHost({ program: GROWING_PROGRAM, maxEvalMs: 5000 })
+    ]
+  ])(
+    "%s: each call runs in a WebAssembly memory of its own, back at its initial size after a call that grew one",
+    async (_name, make) => {
+      const host = await make();
+      try {
+        await host.run(context());
+        const initial = host.heapBytes as number;
+        expect(initial).toBeGreaterThan(0);
+        await host.inspect(JSON.stringify({ abi: WASM_ABI_VERSION, op: "grow" }));
+        const grown = host.heapBytes as number;
+        expect(grown).toBeGreaterThan(initial + 32 * 1024 * 1024);
+        // Were the instance shared, the memory would still stand at its grown size here.
+        await host.run(context());
+        expect(host.heapBytes).toBe(initial);
+      } finally {
+        await host.dispose();
+      }
+    },
+    60_000
+  );
 
   it("the worker host: a call the worker has no sandbox for fails typed and the thread is replaced, so the next call is answered", async () => {
     const host = await createQuickJsWorkerHost({ program: COUNTING_PROGRAM, maxEvalMs: 5000 });
@@ -147,10 +189,16 @@ describe("a fresh sandbox per call", () => {
       expect(await host.run(context())).toContain("calls");
       // The worker is building the next sandbox; a call posted now (the host's own readiness
       // bookkeeping bypassed) finds none to take.
-      const inner = host as unknown as { sandboxReady: boolean; send(entry: string, argument: string, maxEvalMs: number, cap: number): Promise<string> };
+      const inner = host as unknown as {
+        sandboxReady: boolean;
+        send(entry: string, argument: string, maxEvalMs: number, cap: number): Promise<string>;
+      };
       inner.sandboxReady = true;
       const started = Date.now();
-      await expect(inner.send("__datum_run", context(), 5000, Infinity)).rejects.toMatchObject({ code: "runtime_error", message: expect.stringContaining("No fresh sandbox") });
+      await expect(inner.send("__datum_run", context(), 5000, Infinity)).rejects.toMatchObject({
+        code: "runtime_error",
+        message: expect.stringContaining("No fresh sandbox")
+      });
       expect(Date.now() - started).toBeLessThan(3000);
       expect(await host.run(context())).toContain("calls");
       expect(host.starts).toBe(2);
@@ -177,7 +225,10 @@ describe("a fresh sandbox per call", () => {
       expect(Date.now()).toBeLessThan(opens);
       await new Promise((resolve) => setTimeout(resolve, opens - Date.now() + 20));
       expect(await host.run("{}")).toBe('{"errors":[]}');
-      await expect(host.run("{}")).rejects.toMatchObject({ code: "compile_error", message: expect.stringContaining("no sandbox in this window") });
+      await expect(host.run("{}")).rejects.toMatchObject({
+        code: "compile_error",
+        message: expect.stringContaining("no sandbox in this window")
+      });
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, closes - Date.now() + 20)));
       expect(await host.run("{}")).toBe('{"errors":[]}');
       expect(host.starts).toBe(2);

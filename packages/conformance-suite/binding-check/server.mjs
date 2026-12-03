@@ -35,7 +35,10 @@ export function startServer({ port = 0, roots = [], files = new Map() } = {}) {
     };
     if (Object.prototype.hasOwnProperty.call(OWN, pathname)) {
       const file = join(here, OWN[pathname]);
-      response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+      response.writeHead(200, {
+        "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+        "cache-control": "no-store"
+      });
       createReadStream(file).pipe(response);
       return;
     }
@@ -49,14 +52,25 @@ export function startServer({ port = 0, roots = [], files = new Map() } = {}) {
       response.end(`Not found: ${pathname}`);
       return;
     }
-    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+    response.writeHead(200, {
+      "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+      "cache-control": "no-store"
+    });
     createReadStream(file).pipe(response);
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
       server.off("error", reject);
-      resolve({ port: server.address().port, files, close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(() => done()); }) });
+      resolve({
+        port: server.address().port,
+        files,
+        close: () =>
+          new Promise((done) => {
+            server.closeAllConnections?.();
+            server.close(() => done());
+          })
+      });
     });
   });
 }

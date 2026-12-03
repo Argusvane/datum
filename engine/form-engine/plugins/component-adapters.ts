@@ -1,5 +1,11 @@
 import type { ComponentDefinition } from "../core/schema/contracts.js";
-import { extendBinding, type Adapter, type AdapterEntry, type AdapterKind, type LiveBinding } from "../render/live/contract.js";
+import {
+  extendBinding,
+  type Adapter,
+  type AdapterEntry,
+  type AdapterKind,
+  type LiveBinding
+} from "../render/live/contract.js";
 import type { Lit } from "../render/live/lit.js";
 import { offeredKinds } from "../registry/kinds.js";
 
@@ -70,12 +76,20 @@ export function componentAdapterProblem(value: unknown): string | undefined {
       return "adapter must not be an empty list";
     }
     const index = value.findIndex((entry) => !isComponentAdapter(entry));
-    return index === -1 ? undefined : `adapter[${index}] must be an adapter: an object with a kind of ${kinds} and a template function`;
+    return index === -1
+      ? undefined
+      : `adapter[${index}] must be an adapter: an object with a kind of ${kinds} and a template function`;
   }
-  return isComponentAdapter(value) ? undefined : `adapter must be an adapter (an object with a kind of ${kinds} and a template function) or a list of them`;
+  return isComponentAdapter(value)
+    ? undefined
+    : `adapter must be an adapter (an object with a kind of ${kinds} and a template function) or a list of them`;
 }
 
-const EMPTY: ComponentDrawing = Object.freeze({ adapters: Object.freeze({}), css: Object.freeze([]) as readonly string[], kinds: Object.freeze({}) });
+const EMPTY: ComponentDrawing = Object.freeze({
+  adapters: Object.freeze({}),
+  css: Object.freeze([]) as readonly string[],
+  kinds: Object.freeze({})
+});
 
 /**
  * The drawing `definitions` bring: each one's adapter under its type (a later definition of a
@@ -83,7 +97,10 @@ const EMPTY: ComponentDrawing = Object.freeze({ adapters: Object.freeze({}), css
  * left out without one. A definition whose `adapter` is not an adapter (or whose factory throws or
  * returns none) is left out, said once on the console, so one bad definition never stops a form.
  */
-export function componentDrawingOf(definitions: readonly ComponentDefinition[], context?: ComponentAdapterContext): ComponentDrawing {
+export function componentDrawingOf(
+  definitions: readonly ComponentDefinition[],
+  context?: ComponentAdapterContext
+): ComponentDrawing {
   const adapters: Record<string, AdapterEntry> = {};
   const css: string[] = [];
   const bases: Record<string, unknown> = {};
@@ -92,7 +109,12 @@ export function componentDrawingOf(definitions: readonly ComponentDefinition[], 
       continue;
     }
     if (typeof definition.base === "string") {
-      Object.defineProperty(bases, definition.type, { value: definition.base, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(bases, definition.type, {
+        value: definition.base,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     }
     let adapter = definition.adapter;
     if (typeof adapter === "function") {
@@ -102,7 +124,9 @@ export function componentDrawingOf(definitions: readonly ComponentDefinition[], 
         try {
           adapter = (adapter as ComponentAdapterFactory)(context.lit, context.datum);
         } catch (thrown) {
-          warnOnce(`[datum] Component "${definition.type}" is not drawn by its definition: its adapter factory threw (${thrown instanceof Error ? thrown.message : String(thrown)})`);
+          warnOnce(
+            `[datum] Component "${definition.type}" is not drawn by its definition: its adapter factory threw (${thrown instanceof Error ? thrown.message : String(thrown)})`
+          );
           adapter = undefined;
         }
         if (adapter === undefined || typeof adapter === "function") {
@@ -114,7 +138,12 @@ export function componentDrawingOf(definitions: readonly ComponentDefinition[], 
       const problem = componentAdapterProblem(adapter);
       if (problem === undefined) {
         // Defined, not assigned: a type named `__proto__` is an entry, not a prototype.
-        Object.defineProperty(adapters, definition.type, { value: adapter as AdapterEntry, enumerable: true, writable: true, configurable: true });
+        Object.defineProperty(adapters, definition.type, {
+          value: adapter as AdapterEntry,
+          enumerable: true,
+          writable: true,
+          configurable: true
+        });
       } else {
         warnOnce(`[datum] Component "${definition.type}" is not drawn by its definition: ${problem}`);
       }
@@ -126,15 +155,25 @@ export function componentDrawingOf(definitions: readonly ComponentDefinition[], 
     }
   }
   const kinds = offeredKinds(bases);
-  return Object.keys(adapters).length === 0 && css.length === 0 && Object.keys(kinds).length === 0 ? EMPTY : { adapters, css, kinds };
+  return Object.keys(adapters).length === 0 && css.length === 0 && Object.keys(kinds).length === 0
+    ? EMPTY
+    : { adapters, css, kinds };
 }
 
 /** Whether a drawing adds nothing. */
 export function isEmptyDrawing(drawing: ComponentDrawing | undefined): boolean {
-  return drawing === undefined || (Object.keys(drawing.adapters).length === 0 && drawing.css.length === 0 && Object.keys(drawing.kinds ?? {}).length === 0);
+  return (
+    drawing === undefined ||
+    (Object.keys(drawing.adapters).length === 0 &&
+      drawing.css.length === 0 &&
+      Object.keys(drawing.kinds ?? {}).length === 0)
+  );
 }
 
-const laid = new WeakMap<LiveBinding, WeakMap<ComponentDrawing, { withCss: LiveBinding | undefined; adaptersOnly: LiveBinding | undefined }>>();
+const laid = new WeakMap<
+  LiveBinding,
+  WeakMap<ComponentDrawing, { withCss: LiveBinding | undefined; adaptersOnly: LiveBinding | undefined }>
+>();
 
 /**
  * `binding` with `drawing` laid over it: each adapter replacing the binding's own entry for its
@@ -142,7 +181,11 @@ const laid = new WeakMap<LiveBinding, WeakMap<ComponentDrawing, { withCss: LiveB
  * object for the same binding and drawing, so a host comparing bindings does not mount again;
  * `binding` itself when the drawing adds nothing.
  */
-export function withComponentDrawing(binding: LiveBinding, drawing: ComponentDrawing | undefined, options: { css?: boolean } = {}): LiveBinding {
+export function withComponentDrawing(
+  binding: LiveBinding,
+  drawing: ComponentDrawing | undefined,
+  options: { css?: boolean } = {}
+): LiveBinding {
   if (drawing === undefined || isEmptyDrawing(drawing)) {
     return binding;
   }
@@ -165,10 +208,18 @@ export function withComponentDrawing(binding: LiveBinding, drawing: ComponentDra
   if (cached !== undefined) {
     return cached;
   }
-  const css = withCss ? [binding.css, ...drawing.css].filter((sheet): sheet is string => typeof sheet === "string" && sheet !== "").join("\n") : undefined;
+  const css = withCss
+    ? [binding.css, ...drawing.css]
+        .filter((sheet): sheet is string => typeof sheet === "string" && sheet !== "")
+        .join("\n")
+    : undefined;
   // The definitions' own types read as their bases over whatever the binding says of them.
   const kinds = Object.keys(ownKinds).length > 0 ? offeredKinds(ownKinds, binding.kinds) : undefined;
-  const next = extendBinding(binding, { components: drawing.adapters, ...(css !== undefined ? { css } : {}), ...(kinds !== undefined ? { kinds } : {}) });
+  const next = extendBinding(binding, {
+    components: drawing.adapters,
+    ...(css !== undefined ? { css } : {}),
+    ...(kinds !== undefined ? { kinds } : {})
+  });
   if (withCss) {
     memo.withCss = next;
   } else {

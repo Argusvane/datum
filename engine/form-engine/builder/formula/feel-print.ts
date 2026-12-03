@@ -125,7 +125,13 @@ function rangeOf(node: Expression): RangeShape | undefined {
   if (!sameExpression(left.left, right.left)) {
     return undefined;
   }
-  return { left: left.left, low: left.right, high: right.right, lowOperator: left.operator, highOperator: right.operator };
+  return {
+    left: left.left,
+    low: left.right,
+    high: right.right,
+    lowOperator: left.operator,
+    highOperator: right.operator
+  };
 }
 
 interface InShape {
@@ -226,7 +232,12 @@ export function spellFormulaNumber(value: number): string {
 export function spellFormulaString(value: string): string {
   return (
     '"' +
-    value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t").replace(/\r/g, "\\r") +
+    value
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\n/g, "\\n")
+      .replace(/\t/g, "\\t")
+      .replace(/\r/g, "\\r") +
     '"'
   );
 }
@@ -370,7 +381,18 @@ class Printer {
   }
 
   private printBinary(operator: string, left: Expression, right: Expression): void {
-    const symbol = operator === "eq" ? "=" : operator === "neq" ? "!=" : operator === "gt" ? ">" : operator === "gte" ? ">=" : operator === "lt" ? "<" : "<=";
+    const symbol =
+      operator === "eq"
+        ? "="
+        : operator === "neq"
+          ? "!="
+          : operator === "gt"
+            ? ">"
+            : operator === "gte"
+              ? ">="
+              : operator === "lt"
+                ? "<"
+                : "<=";
     this.at(left, 4);
     this.space();
     this.operator(symbol);
@@ -493,12 +515,25 @@ class Printer {
       return;
     }
     const additive = node.operator === "add" || node.operator === "subtract";
-    const symbol = node.operator === "add" ? "+" : node.operator === "subtract" ? "-" : node.operator === "multiply" ? "*" : "/";
+    const symbol =
+      node.operator === "add" ? "+" : node.operator === "subtract" ? "-" : node.operator === "multiply" ? "*" : "/";
     this.printChain(
       node,
-      (entry) => entry.kind === "arithmetic" && (entry.operator === "add" || entry.operator === "subtract") === additive && negatedOf(entry) === undefined,
+      (entry) =>
+        entry.kind === "arithmetic" &&
+        (entry.operator === "add" || entry.operator === "subtract") === additive &&
+        negatedOf(entry) === undefined,
       (entry) => this.at(entry, additive ? 4 : 5),
-      (entry) => this.operator((entry as Extract<Expression, { kind: "arithmetic" }>).operator === "add" ? "+" : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "subtract" ? "-" : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "multiply" ? "*" : "/"),
+      (entry) =>
+        this.operator(
+          (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "add"
+            ? "+"
+            : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "subtract"
+              ? "-"
+              : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "multiply"
+                ? "*"
+                : "/"
+        ),
       (entry) => this.at(entry, additive ? 5 : 6)
     );
   }

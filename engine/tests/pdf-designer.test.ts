@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createPdfBuilderMode, type PdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { PdfConfiguration, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { FormState } from "../form-engine/core/state/form-state.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
@@ -11,7 +15,12 @@ import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
 import { BASE64_TEMPLATE_RESOLVER, type PdfRenderProvider } from "../form-engine/render/pdf/pdf-provider.js";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { bindableCollections, bindableComponents, createPdfDesigner, pdfSheetWidth } from "../form-engine/builder/pdf-designer/pdf-designer.js";
+import {
+  bindableCollections,
+  bindableComponents,
+  createPdfDesigner,
+  pdfSheetWidth
+} from "../form-engine/builder/pdf-designer/pdf-designer.js";
 import { createPdfDesignerBinding } from "../form-engine/builder/pdf-designer/pdf-canvas-adapters.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
@@ -72,15 +81,22 @@ describe("createPdfDesigner", () => {
     expect(designer.layout.kind).toBe("generated");
     expect(designer.layout.root.type).toBe(PDF_DOCUMENT_COMPONENT_TYPE);
     // The edited tree is the layout's root with the derived layout's name on it, for the inspector.
-    expect(designer.builderOptions.initialRoot).toEqual({ ...designer.layout.root, configuration: { ...(designer.layout.root.configuration as Record<string, unknown>), name: designer.layout.name } });
+    expect(designer.builderOptions.initialRoot).toEqual({
+      ...designer.layout.root,
+      configuration: { ...(designer.layout.root.configuration as Record<string, unknown>), name: designer.layout.name }
+    });
     // The canvas draws under the designer's binding (Datum's look and the sheet's rules), the PDF faces laid over it.
     expect(designer.builderOptions.binding).toBe(createPdfDesignerBinding());
     expect(createPdfDesignerBinding().css).toContain(PDF_DESIGNER_CSS.trim());
-    expect(Object.keys(designer.builderOptions.canvasComponents ?? {})).toEqual(expect.arrayContaining([PDF_DOCUMENT_COMPONENT_TYPE, PDF_FIELD_COMPONENT_TYPE, PDF_TABLE_COMPONENT_TYPE]));
+    expect(Object.keys(designer.builderOptions.canvasComponents ?? {})).toEqual(
+      expect.arrayContaining([PDF_DOCUMENT_COMPONENT_TYPE, PDF_FIELD_COMPONENT_TYPE, PDF_TABLE_COMPONENT_TYPE])
+    );
     expect(designer.builderOptions.componentTypes?.map((entry) => entry.type)).toContain(PDF_FIELD_COMPONENT_TYPE);
     expect(designer.builderOptions.componentTypes?.map((entry) => entry.type)).not.toContain("text");
 
-    const field = designer.builderOptions.componentDefinitions?.find((definition) => definition.type === PDF_FIELD_COMPONENT_TYPE);
+    const field = designer.builderOptions.componentDefinitions?.find(
+      (definition) => definition.type === PDF_FIELD_COMPONENT_TYPE
+    );
     const picker = field?.propertyEditor?.fields?.find((entry) => entry.id === "componentId");
     expect(picker?.type).toBe("select");
     expect(picker?.choices?.map((choice) => choice.value)).toEqual(["", "who", "firstName", "agree", "items", "sku"]);
@@ -95,8 +111,13 @@ describe("createPdfDesigner", () => {
   });
 
   it("offers the host's PDF themes on the document's properties", async () => {
-    const designer = await createPdfDesigner({ formRoot: form(), pdfThemes: [{ id: "gcds", label: "GC Design System" }] });
-    const document = designer.builderOptions.componentDefinitions?.find((definition) => definition.type === PDF_DOCUMENT_COMPONENT_TYPE);
+    const designer = await createPdfDesigner({
+      formRoot: form(),
+      pdfThemes: [{ id: "gcds", label: "GC Design System" }]
+    });
+    const document = designer.builderOptions.componentDefinitions?.find(
+      (definition) => definition.type === PDF_DOCUMENT_COMPONENT_TYPE
+    );
     const theme = document?.propertyEditor?.fields?.find((entry) => entry.id === "theme");
     expect(theme?.type).toBe("select");
     expect(theme?.choices?.map((choice) => choice.value)).toEqual(["", "gcds"]);
@@ -116,10 +137,25 @@ describe("createPdfDesigner", () => {
         }
       }) as unknown as ComponentNode;
     const registry = new FormulaFunctionRegistry();
-    registry.register({ name: "double", params: ["n"], summary: "Twice a number.", example: "double(2)", returns: "number", evaluate: (args) => Number(args[0]) * 2 }, "double-plugin");
+    registry.register(
+      {
+        name: "double",
+        params: ["n"],
+        summary: "Twice a number.",
+        example: "double(2)",
+        returns: "number",
+        evaluate: (args) => Number(args[0]) * 2
+      },
+      "double-plugin"
+    );
 
-    const shown = (designer: { fieldPreview(id: string): HTMLElement | undefined }): string => designer.fieldPreview("fee")?.querySelector("input")?.value ?? "";
-    const wired = await createPdfDesigner({ formRoot: fundForm(), values: { employees: 21 }, formulaFunctions: registry });
+    const shown = (designer: { fieldPreview(id: string): HTMLElement | undefined }): string =>
+      designer.fieldPreview("fee")?.querySelector("input")?.value ?? "";
+    const wired = await createPdfDesigner({
+      formRoot: fundForm(),
+      values: { employees: 21 },
+      formulaFunctions: registry
+    });
     expect(shown(wired)).toBe("42");
 
     const bare = await createPdfDesigner({ formRoot: fundForm(), values: { employees: 21 } });
@@ -131,7 +167,12 @@ describe("createPdfDesigner", () => {
   });
 
   it("fixes the sheet at the page's paper width, so the canvas follows the page setup rather than a picker", async () => {
-    const document = (page: unknown): ComponentNode => ({ id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: { page }, children: { body: [] } });
+    const document = (page: unknown): ComponentNode => ({
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: { page },
+      children: { body: [] }
+    });
     // 96 CSS px to the inch against 72 points: Letter's 612pt is 816px, A4's 595.28pt rounds to 794px.
     expect(pdfSheetWidth(document({ size: "Letter" }))).toBe(816);
     expect(pdfSheetWidth(document({ size: "A4" }))).toBe(794);
@@ -191,7 +232,12 @@ describe("createPdfDesigner", () => {
   it("keeps the newer refresh's previews when an older one finishes after it", async () => {
     const withCountry: ComponentNode = {
       ...form(),
-      children: { content: [...form().children!["content"]!, { id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "countries" } } }] }
+      children: {
+        content: [
+          ...form().children!["content"]!,
+          { id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "countries" } } }
+        ]
+      }
     };
     // The data source answers when the test says so: the first refresh's call is held back.
     const held: Array<() => void> = [];
@@ -207,7 +253,11 @@ describe("createPdfDesigner", () => {
           }
         })
     };
-    const designer = await createPdfDesigner({ formRoot: withCountry, values: { firstName: "Ada" }, dataSourceResolver });
+    const designer = await createPdfDesigner({
+      formRoot: withCountry,
+      values: { firstName: "Ada" },
+      dataSourceResolver
+    });
     holding = true;
     const older = designer.refresh({ firstName: "Older" });
     await vi.waitFor(() => expect(held.length).toBeGreaterThan(0));
@@ -226,7 +276,9 @@ describe("createPdfDesigner", () => {
     // The wrapper hands the mode the merged map: Try it's answers win, the host's others stay.
     await designer.refresh({ ...{ firstName: "Ada", agree: true }, ...{ firstName: "Grace" } });
     expect(designer.fieldPreview("firstName")?.querySelector("input")?.value).toBe("Grace");
-    expect(designer.fieldPreview("agree")?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+    expect(designer.fieldPreview("agree")?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(
+      true
+    );
     // Clearing Try it's answers falls back to the host's.
     await designer.refresh({ firstName: "Ada", agree: true });
     expect(designer.fieldPreview("firstName")?.querySelector("input")?.value).toBe("Ada");
@@ -243,7 +295,12 @@ describe("createPdfDesigner", () => {
           {
             id: "sections",
             type: "tabs",
-            configuration: { tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
+            configuration: {
+              tabs: [
+                { id: "one", label: "One" },
+                { id: "two", label: "Two" }
+              ]
+            },
             children: { one: [], two: [{ id: "deep", type: "text", configuration: { label: "Deep" } }] }
           },
           {
@@ -256,7 +313,10 @@ describe("createPdfDesigner", () => {
         ]
       }
     };
-    const designer = await createPdfDesigner({ formRoot: root, values: { secret: "s", deep: "d", kids: [{ kid: "Ann" }, { kid: "Bo" }] } });
+    const designer = await createPdfDesigner({
+      formRoot: root,
+      values: { secret: "s", deep: "d", kids: [{ kid: "Ann" }, { kid: "Bo" }] }
+    });
     expect(designer.fieldPreview("secret")?.querySelector("input")?.value).toBe("s");
     expect(designer.fieldPreview("deep")?.querySelector("input")?.value).toBe("d");
     // A collection's column is previewed as authored, the template being the one row: one box, with no row's answer.
@@ -279,7 +339,20 @@ describe("createPdfDesigner", () => {
   });
 
   it("drives a BuilderController: add a field, bind it, undo; the canvas shows the sheet and the bound preview", async () => {
-    const designer = await createPdfDesigner({ formRoot: form(), values: { firstName: "Ada" }, layout: { id: "blank", kind: "generated", root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: { page: { size: "A4" } }, children: { body: [], header: [], footer: [] } } } });
+    const designer = await createPdfDesigner({
+      formRoot: form(),
+      values: { firstName: "Ada" },
+      layout: {
+        id: "blank",
+        kind: "generated",
+        root: {
+          id: "document",
+          type: PDF_DOCUMENT_COMPONENT_TYPE,
+          configuration: { page: { size: "A4" } },
+          children: { body: [], header: [], footer: [] }
+        }
+      }
+    });
     const controller = new BuilderController(designer.builderOptions);
     expect(controller.componentTypes().map((entry) => entry.type)).toContain(PDF_TABLE_COMPONENT_TYPE);
 
@@ -300,7 +373,9 @@ describe("createPdfDesigner", () => {
     expect(html).toContain('data-bound="firstName"');
     expect(html).toContain('<div class="datum-pdf-field__preview">');
     // The bound field's own drawing, over the sample answers.
-    expect(canvas.root.querySelector<HTMLInputElement>('[data-bound="firstName"] .datum-pdf-field__preview input')?.value).toBe("Ada");
+    expect(
+      canvas.root.querySelector<HTMLInputElement>('[data-bound="firstName"] .datum-pdf-field__preview input')?.value
+    ).toBe("Ada");
     canvas.unmount();
     expect(html).toContain('<span class="datum-pdf-token">{{page}}</span>');
     expect(html).toContain('<table class="datum-pdf-table datum-pdf-table--all"');
@@ -308,7 +383,10 @@ describe("createPdfDesigner", () => {
 
     const layout = designer.layoutFrom(controller.snapshot());
     expect(layout.id).toBe("blank");
-    expect(layout.root.children?.body?.map((node) => node.type)).toEqual([PDF_FIELD_COMPONENT_TYPE, PDF_TABLE_COMPONENT_TYPE]);
+    expect(layout.root.children?.body?.map((node) => node.type)).toEqual([
+      PDF_FIELD_COMPONENT_TYPE,
+      PDF_TABLE_COMPONENT_TYPE
+    ]);
 
     controller.undo();
     expect(controller.snapshot().children?.body?.map((node) => node.type)).toEqual([PDF_FIELD_COMPONENT_TYPE]);
@@ -319,7 +397,19 @@ describe("createPdfDesigner", () => {
     // The sheet is the document's face, and the document is the root. Wrapped as a `db-node`
     // it outlined the whole sheet on hover and selected the document on a click of its blank
     // paper — neither of which the form root does. It gets the form root's treatment instead.
-    const designer = await createPdfDesigner({ formRoot: form(), layout: { id: "blank", kind: "generated", root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: { page: { size: "A4" } }, children: { body: [], header: [], footer: [] } } } });
+    const designer = await createPdfDesigner({
+      formRoot: form(),
+      layout: {
+        id: "blank",
+        kind: "generated",
+        root: {
+          id: "document",
+          type: PDF_DOCUMENT_COMPONENT_TYPE,
+          configuration: { page: { size: "A4" } },
+          children: { body: [], header: [], footer: [] }
+        }
+      }
+    });
     const controller = new BuilderController(designer.builderOptions);
     controller.add(PDF_SECTION_COMPONENT_TYPE, "document", "body");
     const sectionId = controller.snapshot().children?.body?.[0]?.id;
@@ -328,7 +418,9 @@ describe("createPdfDesigner", () => {
     for (const selectedId of [undefined, "document"]) {
       // Selected from the Layout button or not, the sheet is drawn in the root's own wrapper with no node chrome.
       const html = await canvasHtml(controller, { selectedId });
-      expect(html).toContain('<div class="datum-live-container" data-container-id="document" data-kind="pdf-document"><div class="datum-pdf-sheet">');
+      expect(html).toContain(
+        '<div class="datum-live-container" data-container-id="document" data-kind="pdf-document"><div class="datum-pdf-sheet">'
+      );
       expect(html).not.toMatch(/class="db-node[^"]*" data-component-id="document"/);
       expect(html).not.toContain('data-db-handle="document"');
       // A section inside it is an ordinary container node, hovered and selected as ever.
@@ -341,7 +433,12 @@ describe("createPdfDesigner", () => {
       id: "client",
       kind: "generated",
       name: "Client copy",
-      root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: PDF_DOCUMENT_COMPONENT_TYPE,
+        configuration: {},
+        children: { body: [], header: [], footer: [] }
+      }
     };
     const designer = await createPdfDesigner({ formRoot: form(), layout: named });
     // The tree the inspector edits carries the name; the layout keeps it at its top level only,
@@ -362,7 +459,10 @@ describe("createPdfDesigner", () => {
     // The derived layout's title is its name; a layout with no name leaves its root as it was.
     const derived = await createPdfDesigner({ formRoot: form() });
     expect(derived.layout.name).toBe("Customer Intake");
-    expect(derived.builderOptions.initialRoot!.configuration).toEqual({ name: "Customer Intake", page: { footer: { height: 24 } } });
+    expect(derived.builderOptions.initialRoot!.configuration).toEqual({
+      name: "Customer Intake",
+      page: { footer: { height: 24 } }
+    });
     const { name: _unnamed, ...nameless } = named;
     const plain = await createPdfDesigner({ formRoot: form(), layout: nameless });
     expect(plain.layout.root).toBe(nameless.root);
@@ -375,13 +475,22 @@ describe("createPdfDesigner", () => {
       kind: "generated",
       name: "Quebec copy",
       when: quebec,
-      root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: { page: { size: "A4" } }, children: { body: [], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: PDF_DOCUMENT_COMPONENT_TYPE,
+        configuration: { page: { size: "A4" } },
+        children: { body: [], header: [], footer: [] }
+      }
     };
     const designer = await createPdfDesigner({ formRoot: form(), layout: conditional });
     // The catalog's copy keeps its condition at the top level only; the edited tree carries it on the root.
     expect(designer.layout.when).toEqual(quebec);
     expect(designer.layout.root.configuration).toEqual({ page: { size: "A4" } });
-    expect(designer.builderOptions.initialRoot!.configuration).toEqual({ page: { size: "A4" }, name: "Quebec copy", when: quebec });
+    expect(designer.builderOptions.initialRoot!.configuration).toEqual({
+      page: { size: "A4" },
+      name: "Quebec copy",
+      when: quebec
+    });
     // Opened and handed back untouched, the layout is the one the catalog holds.
     expect(designer.layoutFrom(designer.builderOptions.initialRoot!)).toEqual(designer.layout);
 
@@ -405,7 +514,10 @@ describe("createPdfDesigner", () => {
 
     // A `when` found on the root is never the layout's (the engine reads the top level only): dropped on open.
     const { when: _unconditional, ...plain } = conditional;
-    const stray = await createPdfDesigner({ formRoot: form(), layout: { ...plain, root: { ...conditional.root, configuration: { when: quebec } } } });
+    const stray = await createPdfDesigner({
+      formRoot: form(),
+      layout: { ...plain, root: { ...conditional.root, configuration: { when: quebec } } }
+    });
     expect(stray.layout.root.configuration).toEqual({});
     expect(stray.layoutFrom(stray.builderOptions.initialRoot!)).not.toHaveProperty("when");
   });
@@ -457,9 +569,19 @@ describe("createPdfDesigner", () => {
     expect(line).toContain("datum-pdf-signature--line");
     expect(line).toContain('class="datum-pdf-signature__rule"');
     // The layout inspector offers the signature policy on the document root.
-    const root = (designer.builderOptions.componentDefinitions ?? []).find((definition) => definition.type === "pdf-document");
+    const root = (designer.builderOptions.componentDefinitions ?? []).find(
+      (definition) => definition.type === "pdf-document"
+    );
     const ids = (root?.propertyEditor?.fields ?? []).map((field) => field.propertyPath);
-    expect(ids).toEqual(expect.arrayContaining(["signature.field", "signature.certify", "signature.reason", "signature.required", "signature.timestamp"]));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "signature.field",
+        "signature.certify",
+        "signature.reason",
+        "signature.required",
+        "signature.timestamp"
+      ])
+    );
   });
 });
 
@@ -515,7 +637,14 @@ describe("the PDF faces on the canvas", () => {
           configuration: {},
           children: {
             body: [
-              { id: "s", type: PDF_SECTION_COMPONENT_TYPE, configuration: { label: "About" }, children: { content: [{ id: "f", type: PDF_FIELD_COMPONENT_TYPE, configuration: { componentId: "firstName" } }] } }
+              {
+                id: "s",
+                type: PDF_SECTION_COMPONENT_TYPE,
+                configuration: { label: "About" },
+                children: {
+                  content: [{ id: "f", type: PDF_FIELD_COMPONENT_TYPE, configuration: { componentId: "firstName" } }]
+                }
+              }
             ],
             header: [],
             footer: []
@@ -526,7 +655,9 @@ describe("the PDF faces on the canvas", () => {
     const canvas = await mountDesignerCanvas(new BuilderController(designer.builderOptions));
     const root = canvas.root;
     expect(root.querySelectorAll('[data-container-id="s"]')).toHaveLength(1);
-    expect(root.querySelector('[data-container-id="s"] > .datum-pdf-section > .datum-pdf-section__heading')?.textContent).toBe("About");
+    expect(
+      root.querySelector('[data-container-id="s"] > .datum-pdf-section > .datum-pdf-section__heading')?.textContent
+    ).toBe("About");
     // The pdf-field is the layout node; the bound component's picture inside it carries no id of the form's.
     expect(root.querySelectorAll('[data-component-id="f"]')).toHaveLength(1);
     expect(root.querySelector('[data-component-id="firstName"]')).toBeNull();
@@ -539,25 +670,45 @@ describe("the PDF faces on the canvas", () => {
 describe("a generated layout bound to a removed collection or component", () => {
   async function canvas(body: ComponentNode[]): Promise<string> {
     const designer = await createPdfDesigner({
-      formRoot: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [{ id: "name", type: "text", configuration: { label: "name" } }] } },
-      layout: { id: "x", kind: "generated", root: { id: "document", type: "pdf-document", configuration: {}, children: { body, header: [], footer: [] } } }
+      formRoot: {
+        id: "root",
+        type: "form",
+        configuration: { title: "T" },
+        children: { content: [{ id: "name", type: "text", configuration: { label: "name" } }] }
+      },
+      layout: {
+        id: "x",
+        kind: "generated",
+        root: { id: "document", type: "pdf-document", configuration: {}, children: { body, header: [], footer: [] } }
+      }
     });
     return canvasHtml(new BuilderController(designer.builderOptions));
   }
 
   it("a pdf-field naming a removed component says so", async () => {
-    expect(await canvas([{ id: "f", type: "pdf-field", configuration: { componentId: "gone" } }])).toContain("not in the form");
+    expect(await canvas([{ id: "f", type: "pdf-field", configuration: { componentId: "gone" } }])).toContain(
+      "not in the form"
+    );
   });
 
   it("a pdf-repeat over a removed collection is marked unbound", async () => {
-    const html = await canvas([{ id: "r", type: "pdf-repeat", configuration: { collectionPath: "gone" }, children: { row: [] } }]);
+    const html = await canvas([
+      { id: "r", type: "pdf-repeat", configuration: { collectionPath: "gone" }, children: { row: [] } }
+    ]);
     expect(html).toContain("Repeats for each");
     expect(html).toContain("not a repeating section of the form");
     expect(html).toContain("datum-pdf-field__chip--unbound");
   });
 
   it("a pdf-table over a removed collection is marked unbound", async () => {
-    const html = await canvas([{ id: "t", type: "pdf-table", configuration: { rows: 1, columns: 1, header: false, borders: "all", collectionPath: "gone" }, children: {} }]);
+    const html = await canvas([
+      {
+        id: "t",
+        type: "pdf-table",
+        configuration: { rows: 1, columns: 1, header: false, borders: "all", collectionPath: "gone" },
+        children: {}
+      }
+    ]);
     expect(html).toContain("Rows repeat from");
     expect(html).toContain("not a repeating section of the form");
     expect(html).toContain("datum-pdf-table__caption--unbound");
@@ -565,8 +716,36 @@ describe("a generated layout bound to a removed collection or component", () => 
 
   it("a repeat over a collection the form holds is not marked", async () => {
     const designer = await createPdfDesigner({
-      formRoot: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [{ id: "lines", type: "repeatingSection", configuration: { label: "Lines" }, collection: { collectionPath: "lines" }, children: { content: [] } }] } },
-      layout: { id: "x", kind: "generated", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "r", type: "pdf-repeat", configuration: { collectionPath: "lines" }, children: { row: [] } }], header: [], footer: [] } } }
+      formRoot: {
+        id: "root",
+        type: "form",
+        configuration: { title: "T" },
+        children: {
+          content: [
+            {
+              id: "lines",
+              type: "repeatingSection",
+              configuration: { label: "Lines" },
+              collection: { collectionPath: "lines" },
+              children: { content: [] }
+            }
+          ]
+        }
+      },
+      layout: {
+        id: "x",
+        kind: "generated",
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: {
+            body: [{ id: "r", type: "pdf-repeat", configuration: { collectionPath: "lines" }, children: { row: [] } }],
+            header: [],
+            footer: []
+          }
+        }
+      }
     });
     const html = await canvasHtml(new BuilderController(designer.builderOptions));
     expect(html).toContain("Repeats for each");
@@ -599,16 +778,42 @@ const MODE_INSPECTION: PdfTemplateInfo = {
   pageCount: 1,
   pages: [{ index: 1, width: 612, height: 792 }],
   fields: [
-    { name: "firstName", kind: "text", page: 1, rect: { x: 10, y: 700, width: 200, height: 20 }, readOnly: false, required: false },
-    { name: "email", kind: "text", page: 1, rect: { x: 10, y: 660, width: 200, height: 20 }, readOnly: false, required: false },
-    { name: "Phone Number", kind: "text", page: 1, rect: { x: 10, y: 620, width: 200, height: 20 }, readOnly: false, required: false }
+    {
+      name: "firstName",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 700, width: 200, height: 20 },
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "email",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 660, width: 200, height: 20 },
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Phone Number",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 620, width: 200, height: 20 },
+      readOnly: false,
+      required: false
+    }
   ],
   hasXfa: false,
   encrypted: false
 };
 
 function modeLayout(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
 function templateLayout(): PdfTemplateLayout {
@@ -639,7 +844,9 @@ function modeRuntime(pdf: () => PdfConfiguration | undefined): RenderableRuntime
 }
 
 /** A kernel stand-in: renders and fills report a warning in kernel words, inspects the template it is given. */
-function modeProvider(inspect: () => Promise<PdfTemplateInfo> = async () => MODE_INSPECTION): PdfRenderProvider & { requests: unknown[] } {
+function modeProvider(
+  inspect: () => Promise<PdfTemplateInfo> = async () => MODE_INSPECTION
+): PdfRenderProvider & { requests: unknown[] } {
   const requests: unknown[] = [];
   const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
   return {
@@ -648,7 +855,15 @@ function modeProvider(inspect: () => Promise<PdfTemplateInfo> = async () => MODE
     requests,
     render: async (request: unknown) => {
       requests.push(request);
-      return { bytes, pageCount: 2, pages: [], warnings: [{ code: "font.fallback_standard14", message: "Helvetica stood in for Kernel Sans", componentId: "firstName" }], providerId: "fake" };
+      return {
+        bytes,
+        pageCount: 2,
+        pages: [],
+        warnings: [
+          { code: "font.fallback_standard14", message: "Helvetica stood in for Kernel Sans", componentId: "firstName" }
+        ],
+        providerId: "fake"
+      };
     },
     fill: async (request: unknown) => {
       requests.push(request);
@@ -676,16 +891,30 @@ const untilTrue = async (check: () => unknown): Promise<void> => {
 };
 
 /** The mode on a shell's page: its overlays in the shell's root, as the shell mounts them, and activated. */
-async function modeOnPage(options: Partial<PdfBuilderModeOptions> & { pdf: PdfConfiguration; provider?: PdfRenderProvider }, activate: "await" | "start" = "await") {
+async function modeOnPage(
+  options: Partial<PdfBuilderModeOptions> & { pdf: PdfConfiguration; provider?: PdfRenderProvider },
+  activate: "await" | "start" = "await"
+) {
   const { provider = modeProvider(), ...rest } = options;
   let mode: PdfBuilderMode | undefined;
   const runtime = modeRuntime(() => mode?.pdfConfiguration);
-  mode = createPdfBuilderMode({ formRoot: () => structuredClone(MODE_FORM), runtime: () => runtime, support: { provider }, locale: () => "en", ...rest });
+  mode = createPdfBuilderMode({
+    formRoot: () => structuredClone(MODE_FORM),
+    runtime: () => runtime,
+    support: { provider },
+    locale: () => "en",
+    ...rest
+  });
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.append(...(mode.overlays ?? []));
-  const context = { host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  const context = {
+    host,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
   const activated = mode.activate!(context);
   if (activate === "await") {
     await activated;
@@ -753,7 +982,9 @@ describe("previewReport: the preview dialog, reported", () => {
   });
 
   it("renders the layout named, shows it in the dialog, and reports the facts without the file or any kernel words", async () => {
-    const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" } });
+    const { mode, dialog } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }
+    });
     await untilTrue(() => mode.ready);
     const report = await mode.previewReport({ layoutId: "b" });
     expect(report).toMatchObject({ layoutId: "b", layoutChoice: "given", layoutKind: "generated", pageCount: 2 });
@@ -773,7 +1004,9 @@ describe("previewReport: the preview dialog, reported", () => {
   });
 
   it("lets the answers choose when no layout is named, as a download that names none", async () => {
-    const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "b" } });
+    const { mode } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "b" }
+    });
     const report = await mode.previewReport();
     expect(report).toMatchObject({ layoutId: "b", layoutKind: "generated" });
     expect((report as { layoutChoice: string }).layoutChoice).not.toBe("given");
@@ -788,7 +1021,9 @@ describe("previewReport: the preview dialog, reported", () => {
   });
 
   it("is the body the person's Preview PDF runs, one preview at a time", async () => {
-    const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" } });
+    const { mode, dialog } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }
+    });
     await untilTrue(() => mode.ready);
     const render = vi.spyOn(mode, "renderPdf");
     await mode.previewPdf();
@@ -825,7 +1060,9 @@ describe("previewReport: the preview dialog, reported", () => {
     expect(dialog.hasAttribute("open")).toBe(true);
     expect(dialog.hasAttribute("data-preview-quiet")).toBe(true);
     // Placed over the shell's own box (modal-place.ts) rather than in the flow of the shadow root.
-    expect(mode.styles).toContain("dialog.dpd[data-preview-quiet] { position: fixed; inset: var(--db-modal-inset, 0px); z-index: var(--db-z-popover); }");
+    expect(mode.styles).toContain(
+      "dialog.dpd[data-preview-quiet] { position: fixed; inset: var(--db-modal-inset, 0px); z-index: var(--db-z-popover); }"
+    );
   });
 
   it("closes a quiet preview when the person's own Preview runs, so theirs opens modal over an inert page", async () => {
@@ -940,7 +1177,10 @@ describe("previewReport: the preview dialog, reported", () => {
     const tryButton = document.createElement("button");
     tryButton.setAttribute("data-try-pdf", "");
     canvas.attachShadow({ mode: "open" }).append(tryButton);
-    await mode.tryIt!.pdf!.preview(modeRuntime(() => undefined), { workspace: "pdf", root: context.root });
+    await mode.tryIt!.pdf!.preview(
+      modeRuntime(() => undefined),
+      { workspace: "pdf", root: context.root }
+    );
     expect(dialog.hasAttribute("open")).toBe(true);
     await mode.previewReport({ layoutId: "a" });
     dialog.querySelector<HTMLElement>('[data-action="close"]')!.click();
@@ -950,7 +1190,12 @@ describe("previewReport: the preview dialog, reported", () => {
   it("puts the dialog in the shell's root it is given when the mode is not on the page, and refuses when it has nowhere to show", async () => {
     let mode: PdfBuilderMode | undefined;
     const runtime = modeRuntime(() => mode?.pdfConfiguration);
-    mode = createPdfBuilderMode({ formRoot: () => MODE_FORM, runtime: () => runtime, support: { provider: modeProvider() }, pdf: { layouts: [modeLayout("a", "Summary")] } });
+    mode = createPdfBuilderMode({
+      formRoot: () => MODE_FORM,
+      runtime: () => runtime,
+      support: { provider: modeProvider() },
+      pdf: { layouts: [modeLayout("a", "Summary")] }
+    });
     const dialog = (mode.overlays ?? [])[0] as HTMLDialogElement;
     const nowhere = await mode.previewReport({ layoutId: "a" });
     expect(nowhere).toEqual({ error: expect.any(String) });
@@ -968,7 +1213,10 @@ describe("previewReport: the preview dialog, reported", () => {
   });
 
   it("reports a render that failed, and the dialog says so", async () => {
-    const failing = { ...modeProvider(), render: async () => Promise.reject(new Error("kernel exploded")) } as unknown as PdfRenderProvider;
+    const failing = {
+      ...modeProvider(),
+      render: async () => Promise.reject(new Error("kernel exploded"))
+    } as unknown as PdfRenderProvider;
     const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, provider: failing });
     const report = await mode.previewReport({ layoutId: "a" });
     expect(report).toEqual({ error: expect.stringContaining("kernel exploded") });
@@ -988,8 +1236,13 @@ describe("suggestMappings and createFormFields for the assistant", () => {
       ...(form ? { form: () => form, formRoot: () => structuredClone(form.snapshot()) } : {}),
       ...(inspect ? { provider: modeProvider(inspect) } : {})
     });
-    await untilTrue(() => opened.mode.templateInspection !== undefined && (opened.mode.controller.snapshot().children?.widgets?.length ?? 0) === 3);
-    const paper = (): PdfTemplateLayout => opened.mode.layouts.find((layout) => layout.id === "paper") as PdfTemplateLayout;
+    await untilTrue(
+      () =>
+        opened.mode.templateInspection !== undefined &&
+        (opened.mode.controller.snapshot().children?.widgets?.length ?? 0) === 3
+    );
+    const paper = (): PdfTemplateLayout =>
+      opened.mode.layouts.find((layout) => layout.id === "paper") as PdfTemplateLayout;
     return { ...opened, paper };
   }
 
@@ -999,14 +1252,20 @@ describe("suggestMappings and createFormFields for the assistant", () => {
     const around = vi.fn((step: () => void) => step());
     expect(mode.suggestMappings({ batch: true, around })).toBe(2);
     expect(around).toHaveBeenCalledTimes(1);
-    expect(paper().fields.map((field) => field.pdfField).sort()).toEqual(["email", "firstName"]);
+    expect(
+      paper()
+        .fields.map((field) => field.pdfField)
+        .sort()
+    ).toEqual(["email", "firstName"]);
     expect(stepsOf(mode.controller)).toBe(1);
     expect(paper().fields).toEqual([]);
   });
 
   it("keeps the person's button at one step per mapping", async () => {
     const { mode, paper } = await templateOnPage(undefined);
-    const button = (mode.barActions ?? []).find((element) => element.hasAttribute("data-suggest-mappings")) as HTMLButtonElement;
+    const button = (mode.barActions ?? []).find((element) =>
+      element.hasAttribute("data-suggest-mappings")
+    ) as HTMLButtonElement;
     expect(button.hidden).toBe(false);
     button.click();
     expect(paper().fields).toHaveLength(2);
@@ -1016,19 +1275,35 @@ describe("suggestMappings and createFormFields for the assistant", () => {
   it("keeps a checkbox's mapping and its checked value one step: one Undo takes the guess back whole", async () => {
     const withAgree: ComponentNode = {
       ...MODE_FORM,
-      children: { content: [...MODE_FORM.children!["content"]!, { id: "agree", type: "checkbox", configuration: { label: "I agree" } }] }
+      children: {
+        content: [
+          ...MODE_FORM.children!["content"]!,
+          { id: "agree", type: "checkbox", configuration: { label: "I agree" } }
+        ]
+      }
     };
     const form = new BuilderController({ initialRoot: structuredClone(withAgree) });
     const inspection: PdfTemplateInfo = {
       ...MODE_INSPECTION,
       fields: [
         ...MODE_INSPECTION.fields.slice(0, 2),
-        { name: "agree", kind: "checkbox", page: 1, rect: { x: 10, y: 620, width: 14, height: 14 }, exportValues: ["Yes"], readOnly: false, required: false }
+        {
+          name: "agree",
+          kind: "checkbox",
+          page: 1,
+          rect: { x: 10, y: 620, width: 14, height: 14 },
+          exportValues: ["Yes"],
+          readOnly: false,
+          required: false
+        }
       ]
     };
     const { mode, paper } = await templateOnPage(form, async () => inspection);
     expect(mode.suggestMappings()).toBe(3);
-    expect(paper().fields.find((field) => field.pdfField === "agree")).toMatchObject({ source: { kind: "component", componentId: "agree" }, checkedValue: "Yes" });
+    expect(paper().fields.find((field) => field.pdfField === "agree")).toMatchObject({
+      source: { kind: "component", componentId: "agree" },
+      checkedValue: "Yes"
+    });
     mode.controller.undo();
     // The last guess, the checkbox's, is gone whole: no mapping left without its checked value.
     expect(paper().fields.find((field) => field.pdfField === "agree")).toBeUndefined();
@@ -1074,7 +1349,9 @@ describe("suggestMappings and createFormFields for the assistant", () => {
     // between them (the pickers refreshed under the layout) is no edit.
     expect(changes).toContain("form:add:true");
     expect(changes).toContain("layout:edit:true");
-    expect(changes.filter((change) => change.endsWith(":false")).every((change) => !/:(add|edit):/.test(change))).toBe(true);
+    expect(changes.filter((change) => change.endsWith(":false")).every((change) => !/:(add|edit):/.test(change))).toBe(
+      true
+    );
     expect(paper().fields).toHaveLength(3);
     // One step each side, as for the person.
     expect(stepsOf(mode.controller)).toBe(1);
@@ -1113,7 +1390,10 @@ describe("suggestMappings and createFormFields for the assistant", () => {
       options?.onResult?.({ ok: false, ids: [], error: "an id is taken" });
       return true;
     };
-    expect(await page.mode.createFormFields()).toMatchObject({ errorCode: "refused", error: expect.stringContaining("an id is taken") });
+    expect(await page.mode.createFormFields()).toMatchObject({
+      errorCode: "refused",
+      error: expect.stringContaining("an id is taken")
+    });
     form.requestInsertComponents = insert;
   });
 });
@@ -1126,7 +1406,10 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
 
   it("applies a catalog the way the mode's own actions do, keeping the open designer's undo history", async () => {
     const changes: string[] = [];
-    const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }, onChange: (detail) => changes.push(`${detail.reason}:${detail.layout.id}`) });
+    const { mode } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" },
+      onChange: (detail) => changes.push(`${detail.reason}:${detail.layout.id}`)
+    });
     await untilTrue(() => mode.ready);
     const controller = mode.controller;
     controller.add("pdf-text", "document", "body");
@@ -1145,7 +1428,12 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
   });
 
   it("puts a removed layout back at its place with its default, exactly", async () => {
-    const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full"), modeLayout("c", "Short")], defaultLayoutId: "b" } });
+    const { mode } = await modeOnPage({
+      pdf: {
+        layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full"), modeLayout("c", "Short")],
+        defaultLayoutId: "b"
+      }
+    });
     await untilTrue(() => mode.ready);
     const before = structuredClone(mode.pdfConfiguration);
     mode.removeLayout("b");
@@ -1158,7 +1446,10 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
   it("answers loading past its time while the template is being read, and ready once it is", async () => {
     let release!: (info: PdfTemplateInfo) => void;
     const reading = new Promise<PdfTemplateInfo>((resolve) => (release = resolve));
-    const { mode } = await modeOnPage({ pdf: { layouts: [templateLayout()] }, provider: modeProvider(() => reading) }, "start");
+    const { mode } = await modeOnPage(
+      { pdf: { layouts: [templateLayout()] }, provider: modeProvider(() => reading) },
+      "start"
+    );
     expect(await mode.whenOpenReady(40)).toBe("loading");
     expect(mode.openState()).toMatchObject({ id: "paper" });
     expect(mode.openState().template).toBeUndefined();
@@ -1212,7 +1503,10 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
       reads += 1;
       return new Promise<PdfTemplateInfo>(() => undefined);
     });
-    const { mode } = await modeOnPage({ pdf: { layouts: [templateLayout(), modeLayout("a", "Summary")], defaultLayoutId: "paper" }, provider }, "start");
+    const { mode } = await modeOnPage(
+      { pdf: { layouts: [templateLayout(), modeLayout("a", "Summary")], defaultLayoutId: "paper" }, provider },
+      "start"
+    );
     await untilTrue(() => reads === 1);
     expect(mode.layoutId).toBe("paper");
     const started = Date.now();
@@ -1235,7 +1529,9 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
     const set = vi.spyOn(globalThis, "setTimeout");
     const cleared = vi.spyOn(globalThis, "clearTimeout");
     expect(await mode.whenOpenReady(5000)).toBe("failed");
-    const deadlines = set.mock.calls.flatMap((call, index) => ((call[1] ?? 0) > 1000 ? [set.mock.results[index]!.value as unknown] : []));
+    const deadlines = set.mock.calls.flatMap((call, index) =>
+      (call[1] ?? 0) > 1000 ? [set.mock.results[index]!.value as unknown] : []
+    );
     expect(deadlines.length).toBeGreaterThan(0);
     for (const handle of deadlines) {
       expect(cleared.mock.calls.some(([candidate]) => candidate === handle)).toBe(true);
@@ -1297,16 +1593,28 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
       pdf: { layouts: [templateLayout()] },
       provider,
       templates: () => ({
-        resolve: async (source) => (source.storage === "s3" ? new Uint8Array([9, 9, 9]) : BASE64_TEMPLATE_RESOLVER.resolve(source))
+        resolve: async (source) =>
+          source.storage === "s3" ? new Uint8Array([9, 9, 9]) : BASE64_TEMPLATE_RESOLVER.resolve(source)
       })
     });
     await untilTrue(() => mode.ready);
     const withUpload: ComponentNode = {
       ...MODE_FORM,
-      children: { content: [...MODE_FORM.children!["content"]!, { id: "doc", type: "file", configuration: { label: "Document", pdf: { attach: true } } }] }
+      children: {
+        content: [
+          ...MODE_FORM.children!["content"]!,
+          { id: "doc", type: "file", configuration: { label: "Document", pdf: { attach: true } } }
+        ]
+      }
     };
     const base = modeRuntime(() => undefined);
-    const hosted = { storage: "s3", name: "big.zip", type: "application/zip", size: 3, ref: { key: "uploads/big.zip" } };
+    const hosted = {
+      storage: "s3",
+      name: "big.zip",
+      type: "application/zip",
+      size: 3,
+      ref: { key: "uploads/big.zip" }
+    };
     const runtime: RenderableRuntime = {
       ...base,
       formRoot: () => withUpload,
@@ -1314,7 +1622,10 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
       state: () => ({ ...base.state(), values: { firstName: "Ada", doc: hosted } })
     };
     await mode.renderPdf({ layoutId: "paper", runtime });
-    const fill = provider.requests.at(-1) as { template: { data: string }; attachments?: Array<{ name: string; data: string }> };
+    const fill = provider.requests.at(-1) as {
+      template: { data: string };
+      attachments?: Array<{ name: string; data: string }>;
+    };
     expect(fill.template).toEqual({ data: "AAA=" });
     expect(fill.attachments?.map((attachment) => [attachment.name, attachment.data])).toEqual([["big.zip", "CQkJ"]]);
   });
@@ -1349,7 +1660,10 @@ describe("the layout on the page started over while its field previews refresh",
 
   it("lets the activation land on the designer built again, without a throw", async () => {
     let values: Record<string, unknown> = { firstName: "Ada" };
-    const { mode, context } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, values: () => values });
+    const { mode, context } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary")] },
+      values: () => values
+    });
     await untilTrue(() => mode.ready);
     mode.deactivate!();
     // New answers: the next activation refreshes the previews, and waits for that.
@@ -1373,7 +1687,8 @@ describe("an executor the host assigns while the last one still loads", () => {
     const first = modeProvider();
     const second = modeProvider();
     let arrive!: () => void;
-    const loader = () => new Promise<{ provider: PdfRenderProvider }>((resolve) => (arrive = () => resolve({ provider: first })));
+    const loader = () =>
+      new Promise<{ provider: PdfRenderProvider }>((resolve) => (arrive = () => resolve({ provider: first })));
     const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, support: loader });
     await untilTrue(() => mode.ready);
     const waiting = mode.previewPdf();
@@ -1420,7 +1735,10 @@ describe("a preview whose render finishes after the dialog left the page", () =>
       this.setAttribute("open", "");
     });
     const slow = slowProvider();
-    const { mode, context, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, provider: slow.provider });
+    const { mode, context, dialog } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary")] },
+      provider: slow.provider
+    });
     await untilTrue(() => mode.ready);
     const preview = mode.previewPdf();
     await untilTrue(() => slow.rendering());
@@ -1442,7 +1760,10 @@ describe("a preview whose render finishes after another layout was opened", () =
 
   it("is titled by the layout it rendered", async () => {
     const slow = slowProvider();
-    const { mode, dialog } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" }, provider: slow.provider });
+    const { mode, dialog } = await modeOnPage({
+      pdf: { layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" },
+      provider: slow.provider
+    });
     await untilTrue(() => mode.ready);
     const preview = mode.previewPdf();
     await untilTrue(() => slow.rendering());

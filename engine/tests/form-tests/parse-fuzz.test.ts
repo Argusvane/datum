@@ -71,7 +71,36 @@ const VALID: string[] = [
   ].join("\n")
 ];
 
-const ALPHABET = ['"', "'", "(", ")", ",", "=", "!", ":", "#", "\n", " ", "\\", "@", "[", "]", ".", "-", "0", "9", "a", "Z", "“", "’", "é", "\ud83d", "\ude00", "\r", "\t"];
+const ALPHABET = [
+  '"',
+  "'",
+  "(",
+  ")",
+  ",",
+  "=",
+  "!",
+  ":",
+  "#",
+  "\n",
+  " ",
+  "\\",
+  "@",
+  "[",
+  "]",
+  ".",
+  "-",
+  "0",
+  "9",
+  "a",
+  "Z",
+  "“",
+  "’",
+  "é",
+  "\ud83d",
+  "\ude00",
+  "\r",
+  "\t"
+];
 
 function lcg(seed: number): () => number {
   let state = seed >>> 0;
@@ -144,23 +173,32 @@ describe("the form-test parser under mutation", () => {
     expect(all.scenarios).toHaveLength(5);
   });
 
-  it(seeded(`returns a well-formed result for ${runsOf(2000).toLocaleString("en")} seeded mutations and never throws`), () => {
-    const next = lcg(seedFor(20261023));
-    for (let i = 0; i < runsOf(2000); i += 1) {
-      const base = VALID[i % VALID.length]!;
-      const source = i % 7 === 0 ? mutate(VALID.join("\n"), next) : mutate(base, next);
-      let result: FormTestParseResult | undefined;
-      expect(() => {
-        result = kernelParseFormTests(source, signatures);
-      }, `iteration ${i}`).not.toThrow();
-      checkShape(result!, source, `iteration ${i}: ${JSON.stringify(source)}`);
+  it(
+    seeded(`returns a well-formed result for ${runsOf(2000).toLocaleString("en")} seeded mutations and never throws`),
+    () => {
+      const next = lcg(seedFor(20261023));
+      for (let i = 0; i < runsOf(2000); i += 1) {
+        const base = VALID[i % VALID.length]!;
+        const source = i % 7 === 0 ? mutate(VALID.join("\n"), next) : mutate(base, next);
+        let result: FormTestParseResult | undefined;
+        expect(() => {
+          result = kernelParseFormTests(source, signatures);
+        }, `iteration ${i}`).not.toThrow();
+        checkShape(result!, source, `iteration ${i}: ${JSON.stringify(source)}`);
+      }
     }
-  });
+  );
 
   it("answers for input that is not text, and for a missing signature list", () => {
-    expect(kernelParseFormTests(undefined as unknown as string, signatures)).toEqual({ ok: true, scenarios: [], problems: [] });
+    expect(kernelParseFormTests(undefined as unknown as string, signatures)).toEqual({
+      ok: true,
+      scenarios: [],
+      problems: []
+    });
     expect(kernelParseFormTests(42 as unknown as string, signatures).scenarios).toEqual([]);
-    expect(kernelParseFormTests('test "a"\nexpect f(1) = 2', undefined as unknown as []).problems[0]?.code).toBe("badFormula");
+    expect(kernelParseFormTests('test "a"\nexpect f(1) = 2', undefined as unknown as []).problems[0]?.code).toBe(
+      "badFormula"
+    );
   });
 
   it("returns quickly for 100,000 open brackets wherever a value or a formula can start", () => {

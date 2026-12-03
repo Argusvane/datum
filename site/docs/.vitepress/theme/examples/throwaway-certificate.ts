@@ -69,7 +69,8 @@ function integer(bytes: Uint8Array): Uint8Array {
 }
 
 /** A BIT STRING: the count of unused bits in the last byte, then the bytes. */
-const bitString = (bytes: Uint8Array, unusedBits = 0): Uint8Array => tlv(TAG.bitString, concat([new Uint8Array([unusedBits]), bytes]));
+const bitString = (bytes: Uint8Array, unusedBits = 0): Uint8Array =>
+  tlv(TAG.bitString, concat([new Uint8Array([unusedBits]), bytes]));
 
 /** An OBJECT IDENTIFIER: the first two arcs as 40 × a + b, then each arc in base 128, high bit on all but its last byte. */
 function oid(dotted: string): Uint8Array {
@@ -85,8 +86,13 @@ function oid(dotted: string): Uint8Array {
 
 /** UTCTime (YYMMDDHHMMSSZ) through 2049, GeneralizedTime (YYYYMMDDHHMMSSZ) after, as RFC 5280 asks. */
 function time(date: Date): Uint8Array {
-  const digits = date.toISOString().replace(/\.\d{3}Z$/, "Z").replace(/[-:T]/g, "");
-  return date.getUTCFullYear() < 2050 ? tlv(TAG.utcTime, new TextEncoder().encode(digits.slice(2))) : tlv(TAG.generalizedTime, new TextEncoder().encode(digits));
+  const digits = date
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z")
+    .replace(/[-:T]/g, "");
+  return date.getUTCFullYear() < 2050
+    ? tlv(TAG.utcTime, new TextEncoder().encode(digits.slice(2)))
+    : tlv(TAG.generalizedTime, new TextEncoder().encode(digits));
 }
 
 // --- the certificate ---------------------------------------------------------------------------
@@ -143,10 +149,15 @@ export interface ThrowawaySigner {
   notAfter: string;
 }
 
-const hex = (bytes: Uint8Array, separator = ""): string => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join(separator);
+const hex = (bytes: Uint8Array, separator = ""): string =>
+  [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join(separator);
 
 async function makeSigner(): Promise<ThrowawaySigner> {
-  const pair = await crypto.subtle.generateKey({ ...RSA_SHA256, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, false, ["sign", "verify"]);
+  const pair = await crypto.subtle.generateKey(
+    { ...RSA_SHA256, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) },
+    false,
+    ["sign", "verify"]
+  );
   const spki = new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey));
 
   // A positive 16-byte serial: the top bit cleared so no sign byte is needed, never all zero.
@@ -174,7 +185,16 @@ async function makeSigner(): Promise<ThrowawaySigner> {
   );
   const subject = name();
   // TBSCertificate: version v3 (2), serial, signature algorithm, issuer, validity, subject (the issuer: self-signed), key, extensions.
-  const tbs = sequence(explicit(0, integer(new Uint8Array([2]))), integer(serial), signatureAlgorithm, subject, sequence(time(notBefore), time(notAfter)), subject, spki, extensions);
+  const tbs = sequence(
+    explicit(0, integer(new Uint8Array([2]))),
+    integer(serial),
+    signatureAlgorithm,
+    subject,
+    sequence(time(notBefore), time(notAfter)),
+    subject,
+    spki,
+    extensions
+  );
   const signature = new Uint8Array(await crypto.subtle.sign(RSA_SHA256, pair.privateKey, tbs as BufferSource));
   const certificate = sequence(tbs, signatureAlgorithm, bitString(signature));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", certificate as BufferSource));

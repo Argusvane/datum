@@ -38,7 +38,10 @@ function fields(result: Record<string, unknown>): Field[] {
 }
 
 function withJourneyValidation(validation: Record<string, unknown>): FormDefinition {
-  const journey = { ...(AGENT_JOURNEY_FORM.journey as unknown as { journeys: Array<Record<string, unknown>> }).journeys[0], validation: { continue: "page", ...validation } };
+  const journey = {
+    ...(AGENT_JOURNEY_FORM.journey as unknown as { journeys: Array<Record<string, unknown>> }).journeys[0],
+    validation: { continue: "page", ...validation }
+  };
   return { ...AGENT_JOURNEY_FORM, journey: { journeys: [journey] } } as unknown as FormDefinition;
 }
 
@@ -73,7 +76,13 @@ describe("describe_form", () => {
     const journey = await agentSetup(AGENT_JOURNEY_FORM).ok("describe_form");
     expect(journey.structure).toBe("pages");
     expect(journey.scope).toBe("page");
-    expect(fields(journey).map((field) => field.path)).toEqual(["applicant_name", "age", "age_next_year", "wants_details", "nickname"]);
+    expect(fields(journey).map((field) => field.path)).toEqual([
+      "applicant_name",
+      "age",
+      "age_next_year",
+      "wants_details",
+      "nickname"
+    ]);
     expect(journey.currentPage).toMatchObject({ id: "intro", number: 1, total: 3 });
     const pages = journey.pages as Array<Record<string, unknown>>;
     expect(pages.map((page) => [page.id, page.kind, page.onPath, page.reachable])).toEqual([
@@ -108,7 +117,12 @@ describe("describe_form", () => {
     expect(paths).not.toContain("phone");
     const all = await setup.ok("describe_form", { scope: "all" });
     const phone = fields(all).find((field) => field.path === "phone");
-    expect(phone).toMatchObject({ visible: false, writable: false, whyNotWritable: "hidden", hasRules: ["visibleWhen"] });
+    expect(phone).toMatchObject({
+      visible: false,
+      writable: false,
+      whyNotWritable: "hidden",
+      hasRules: ["visibleWhen"]
+    });
     expect(phone).not.toHaveProperty("value");
     expect(phone).not.toHaveProperty("display");
     expect(phone).not.toHaveProperty("options");
@@ -119,18 +133,34 @@ describe("describe_form", () => {
     personTypes(setup.runtime, { colour: "red", age: 30 });
     const full = await setup.ok("describe_form");
     const colour = fields(full).find((field) => field.path === "colour");
-    expect(colour).toMatchObject({ kind: "choice", value: "red", display: "Red", optionsSource: "static", optionsStatus: "ready", acceptsFreeText: false });
+    expect(colour).toMatchObject({
+      kind: "choice",
+      value: "red",
+      display: "Red",
+      optionsSource: "static",
+      optionsStatus: "ready",
+      acceptsFreeText: false
+    });
     expect((colour?.options as unknown[]).length).toBe(4);
     const age = fields(full).find((field) => field.path === "age");
     expect(age).toMatchObject({ value: 30, display: "30", constraints: { min: 18, max: 120, step: 1 } });
     const grid = fields(full).find((field) => field.path === "grid");
     expect(grid).toMatchObject({ kind: "collection", writable: true, display: "1 row" });
     expect(grid?.rows).toMatchObject({ collection: "grid", count: 1, min: 1, max: 3, canAdd: true, canRemove: true });
-    expect((grid?.rows as { columns: unknown[] }).columns.map((column) => (column as { key: string }).key)).toEqual(["when", "amount", "category"]);
+    expect((grid?.rows as { columns: unknown[] }).columns.map((column) => (column as { key: string }).key)).toEqual([
+      "when",
+      "amount",
+      "category"
+    ]);
     const double = fields(full).find((field) => field.path === "double");
     expect(double).toMatchObject({ writable: false, whyNotWritable: "calculated", value: 60 });
     const receipt = fields(full).find((field) => field.path === "receipt");
-    expect(receipt).toMatchObject({ kind: "file", writable: false, whyNotWritable: "unfillable", unfillableKind: "file" });
+    expect(receipt).toMatchObject({
+      kind: "file",
+      writable: false,
+      whyNotWritable: "unfillable",
+      unfillableKind: "file"
+    });
     const dates = fields(full).find((field) => field.path === "dates");
     expect(dates).toMatchObject({ kind: "group", writable: false, whyNotWritable: "group" });
     expect(fields(full).find((field) => field.path === "start")?.parent).toBe("dates");
@@ -167,8 +197,10 @@ describe("describe_form", () => {
       expect(result.ok).toBe(true);
       return result as unknown as Record<string, unknown>;
     };
-    const titles = (result: Record<string, unknown>): unknown[] => (result.pages as Array<Record<string, unknown>>).map((page) => page.title);
-    const ids = (result: Record<string, unknown>): unknown[] => (result.pages as Array<Record<string, unknown>>).map((page) => page.id);
+    const titles = (result: Record<string, unknown>): unknown[] =>
+      (result.pages as Array<Record<string, unknown>>).map((page) => page.title);
+    const ids = (result: Record<string, unknown>): unknown[] =>
+      (result.pages as Array<Record<string, unknown>>).map((page) => page.id);
 
     const explicit = await agentSetup(AGENT_JOURNEY_FORM).ok("describe_form");
     expect(titles(explicit)).not.toEqual(ids(explicit));
@@ -196,7 +228,10 @@ describe("describe_form", () => {
     expect(result.formId).toBe("form-tests-fixture");
     expect(result.toolset).toBe("datum-form/1");
     expect(result.title).toBe("Form tests fixture");
-    expect(result.locales).toEqual([{ code: "en", label: "English" }, { code: "fr", label: "Français" }]);
+    expect(result.locales).toEqual([
+      { code: "en", label: "English" },
+      { code: "fr", label: "Français" }
+    ]);
     expect(result.canSetLocale).toBe(true);
     expect(result.textDirection).toBe("ltr");
   });
@@ -206,18 +241,39 @@ describe("describe_form", () => {
     const first = agentRuntime(AGENT_JOURNEY_FORM);
     const second = agentRuntime(AGENT_SINGLE_FORM);
     let building = true;
-    registrar.registerForm({ host: runtimeAgentHost(first, { id: "travel" }), catalogue: createFormAgentTools, signal: new AbortController().signal });
-    registrar.registerForm({ host: runtimeAgentHost(second, { buildState: () => (building ? "loading" : "ready") }), catalogue: createFormAgentTools, signal: new AbortController().signal });
+    registrar.registerForm({
+      host: runtimeAgentHost(first, { id: "travel" }),
+      catalogue: createFormAgentTools,
+      signal: new AbortController().signal
+    });
+    registrar.registerForm({
+      host: runtimeAgentHost(second, { buildState: () => (building ? "loading" : "ready") }),
+      catalogue: createFormAgentTools,
+      signal: new AbortController().signal
+    });
     const listing = (await registrar.execute("describe_form", {})) as Record<string, unknown>;
     expect(listing.ok).toBe(true);
     expect(listing).not.toHaveProperty("revision");
     expect(listing).not.toHaveProperty("form");
     expect(listing.forms).toEqual([
-      { form: "travel", formId: "form-tests-fixture", title: "Form tests fixture", fields: 17, pages: 3, locale: "en", session: false },
+      {
+        form: "travel",
+        formId: "form-tests-fixture",
+        title: "Form tests fixture",
+        fields: 17,
+        pages: 3,
+        locale: "en",
+        session: false
+      },
       { form: "form-1", title: "", fields: 0, pages: 0, locale: "", session: false, state: "loading" }
     ]);
     const notReady = await registrar.execute("describe_form", { form: "form-1" });
-    expect(notReady).toMatchObject({ ok: false, code: "form-not-ready", retryable: true, details: { state: "loading" } });
+    expect(notReady).toMatchObject({
+      ok: false,
+      code: "form-not-ready",
+      retryable: true,
+      details: { state: "loading" }
+    });
     building = false;
     const ready = (await registrar.execute("describe_form", { form: "form-1" })) as Record<string, unknown>;
     expect(ready.ok).toBe(true);
@@ -229,16 +285,33 @@ describe("describe_form", () => {
 
   it("submit.signatureRequired is true for each of the three recipes, with `how` and the guidance saying so", async () => {
     const button = await agentSetup(AGENT_SIGNING_BUTTON_FORM).ok("describe_form");
-    expect(button.submit).toMatchObject({ available: false, how: "person-must-sign", signatureRequired: true, hasSubmitButton: true });
+    expect(button.submit).toMatchObject({
+      available: false,
+      how: "person-must-sign",
+      signatureRequired: true,
+      hasSubmitButton: true
+    });
     expect((button.guidance as string[]).some((line) => line.startsWith("This form is signed on submit"))).toBe(true);
     const participants = await agentSetup(AGENT_PARTICIPANTS_FORM).ok("describe_form");
-    expect(participants.submit).toMatchObject({ available: false, how: "person-must-sign", signatureRequired: true, hasSubmitButton: false });
+    expect(participants.submit).toMatchObject({
+      available: false,
+      how: "person-must-sign",
+      signatureRequired: true,
+      hasSubmitButton: false
+    });
     const host = await agentSetup(AGENT_SINGLE_FORM, { host: { signWith: "webauthn" } }).ok("describe_form");
     expect(host.submit).toMatchObject({ available: false, how: "person-must-sign", signatureRequired: true });
-    const off = await agentSetup(AGENT_SIGNING_BUTTON_FORM, { host: { allows: { signing: false } } }).ok("describe_form");
+    const off = await agentSetup(AGENT_SIGNING_BUTTON_FORM, { host: { allows: { signing: false } } }).ok(
+      "describe_form"
+    );
     expect(off.submit).toMatchObject({ signatureRequired: false, how: "submit-tool", available: true });
     const single = await agentSetup(AGENT_SINGLE_FORM).ok("describe_form");
-    expect(single.submit).toMatchObject({ available: true, how: "submit-tool", signatureRequired: false, hasSubmitButton: true });
+    expect(single.submit).toMatchObject({
+      available: true,
+      how: "submit-tool",
+      signatureRequired: false,
+      hasSubmitButton: true
+    });
     const journey = await agentSetup(AGENT_JOURNEY_FORM).ok("describe_form");
     expect(journey.submit).toMatchObject({ available: false, how: "not-at-end", hasSubmitButton: false });
   });
@@ -258,7 +331,12 @@ describe("describe_form", () => {
     const elsewhere = fields(before).filter((field) => /^@apply\.m[123]$/u.test(field.path as string));
     expect(elsewhere.map((field) => field.path)).toEqual(["@apply.m1", "@apply.m2", "@apply.m3"]);
     for (const field of elsewhere) {
-      expect(field).toMatchObject({ writable: false, whyNotWritable: "presentation", presentation: true, page: "income" });
+      expect(field).toMatchObject({
+        writable: false,
+        whyNotWritable: "presentation",
+        presentation: true,
+        page: "income"
+      });
     }
     // On `income` they are the page's own fields: writable, still marked as the presentation's.
     personTypes(setup.runtime, { email: "ana@example.ca" });
@@ -272,20 +350,33 @@ describe("describe_form", () => {
     }
     // The presentation's container is never written: its reason stays.
     const all = await setup.ok("describe_form", { scope: "all" });
-    expect(fields(all).find((field) => field.path === "@apply")).toMatchObject({ writable: false, whyNotWritable: "presentation", presentation: true });
+    expect(fields(all).find((field) => field.path === "@apply")).toMatchObject({
+      writable: false,
+      whyNotWritable: "presentation",
+      presentation: true
+    });
   });
 
   it("status reports the open session and the shown errors; guidance names the table and the rules", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     await setup.ok("begin_session", { purpose: "Filling the form" });
     const result = await setup.ok("describe_form");
-    expect(result.status).toMatchObject({ submission: "idle", errorsShown: 0, stopped: false, session: { id: "session-1", purpose: "Filling the form", idleInMs: expect.any(Number) } });
+    expect(result.status).toMatchObject({
+      submission: "idle",
+      errorsShown: 0,
+      stopped: false,
+      session: { id: "session-1", purpose: "Filling the form", idleInMs: expect.any(Number) }
+    });
     const guidance = result.guidance as string[];
     expect(guidance[0]).toBe(
       "Write answers with set_answers, keyed by each field's `path`. Dates are YYYY-MM-DD, numbers are plain numbers, yes/no is true/false, choices take the option `value` (an exact label also works)."
     );
-    expect(guidance).toContain("`grid` is a table: pass it as an array of row objects to set_answers, or add rows one at a time with edit_rows (column paths look like grid[0].when).");
-    expect(guidance).toContain("Answers can reveal or require other fields: read `revealed` and `nowRequired` in set_answers results.");
+    expect(guidance).toContain(
+      "`grid` is a table: pass it as an array of row objects to set_answers, or add rows one at a time with edit_rows (column paths look like grid[0].when)."
+    );
+    expect(guidance).toContain(
+      "Answers can reveal or require other fields: read `revealed` and `nowRequired` in set_answers results."
+    );
     expect(guidance.at(-1)).toMatch(/^For more than a couple of writes, call begin_session first/u);
   });
 });
@@ -298,7 +389,14 @@ describe("get_answers", () => {
     const result = await setup.ok("get_answers");
     const answers = result.answers as Array<Record<string, unknown>>;
     expect(answers.map((answer) => answer.path)).toEqual(["name", "age", "start", "colour", "double"]);
-    expect(answers[0]).toMatchObject({ id: "name", label: "Full name", kind: "text", value: "Ada", display: "Ada", lastWriter: "other" });
+    expect(answers[0]).toMatchObject({
+      id: "name",
+      label: "Full name",
+      kind: "text",
+      value: "Ada",
+      display: "Ada",
+      lastWriter: "other"
+    });
     expect(answers[1]).toMatchObject({ value: 42, display: "42", lastWriter: "agent" });
     expect(answers[2]).toMatchObject({ kind: "date", display: "October 2, 2026", group: "Dates" });
     expect(answers[3]).toMatchObject({ kind: "choice", value: "blue", display: "Blue" });
@@ -344,7 +442,15 @@ describe("get_answers", () => {
     const result = await setup.ok("get_answers", { prefix: "grid[0]." });
     const answers = result.answers as Array<Record<string, unknown>>;
     expect(answers.map((answer) => answer.path)).toEqual(["grid[0].when", "grid[0].amount", "grid[0].category"]);
-    expect(answers[1]).toMatchObject({ id: "amount", label: "Amount", kind: "number", value: 12.5, display: "12.5", group: "Expenses", lastWriter: "agent" });
+    expect(answers[1]).toMatchObject({
+      id: "amount",
+      label: "Amount",
+      kind: "number",
+      value: 12.5,
+      display: "12.5",
+      group: "Expenses",
+      lastWriter: "agent"
+    });
     expect(answers[2]).toMatchObject({ display: "Taxi" });
   });
 
@@ -355,7 +461,18 @@ describe("get_answers", () => {
     const result = await setup.ok("get_answers");
     // Each row gains its `@` path, whether it can be written now (the
     // journey stayed on `details`, so `income`'s own field cannot) and who wrote it last.
-    expect(result.presentation).toEqual([{ id: "m1", label: "Month 1", value: 100, display: "100", page: "income", path: "@apply.m1", writable: false, lastWriter: "other" }]);
+    expect(result.presentation).toEqual([
+      {
+        id: "m1",
+        label: "Month 1",
+        value: 100,
+        display: "100",
+        page: "income",
+        path: "@apply.m1",
+        writable: false,
+        lastWriter: "other"
+      }
+    ]);
   });
 
   it("a presentation row on the page shown is writable, and its writer follows the agent's write", async () => {
@@ -364,18 +481,43 @@ describe("get_answers", () => {
     await setup.ok("navigate", { to: "next" });
     await setup.ok("set_answers", { answers: { "@apply.m2": 50 } });
     const result = await setup.ok("get_answers");
-    expect(result.presentation).toEqual([{ id: "m2", label: "Month 2", value: 50, display: "50", page: "income", path: "@apply.m2", writable: true, lastWriter: "agent" }]);
+    expect(result.presentation).toEqual([
+      {
+        id: "m2",
+        label: "Month 2",
+        value: 50,
+        display: "50",
+        page: "income",
+        path: "@apply.m2",
+        writable: true,
+        lastWriter: "agent"
+      }
+    ]);
   });
 
   it("words the errors shown in the form's language", async () => {
     const setup = agentSetup(AGENT_JOURNEY_FORM);
     await setup.runtime.validate({ page: "intro" });
     const en = await setup.ok("get_answers");
-    expect(en.errorsShown).toEqual([{ path: "applicant_name", id: "applicant_name", label: "Name", code: "required", message: "This field is required", severity: "error", source: "client", page: "intro" }]);
+    expect(en.errorsShown).toEqual([
+      {
+        path: "applicant_name",
+        id: "applicant_name",
+        label: "Name",
+        code: "required",
+        message: "This field is required",
+        severity: "error",
+        source: "client",
+        page: "intro"
+      }
+    ]);
     expect(en.outstanding).toMatchObject({ errors: 1, onPages: ["intro"] });
     await setup.ok("set_locale", { locale: "fr" });
     const fr = await setup.ok("get_answers");
-    expect((fr.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({ label: "Nom", message: "Ce champ est obligatoire" });
+    expect((fr.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({
+      label: "Nom",
+      message: "Ce champ est obligatoire"
+    });
   });
 });
 
@@ -384,7 +526,14 @@ describe("get_options", () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     personTypes(setup.runtime, { colour: "blue" });
     const result = await setup.ok("get_options", { field: "colour" });
-    expect(result).toMatchObject({ field: { path: "colour", id: "colour", label: "Colour", kind: "choice" }, total: 4, source: "static", status: "ready", acceptsFreeText: false, current: ["blue"] });
+    expect(result).toMatchObject({
+      field: { path: "colour", id: "colour", label: "Colour", kind: "choice" },
+      total: 4,
+      source: "static",
+      status: "ready",
+      acceptsFreeText: false,
+      current: ["blue"]
+    });
     expect(result.options).toEqual([
       { value: "red", label: "Red", selected: false },
       { value: "blue", label: "Blue", selected: true },
@@ -403,7 +552,9 @@ describe("get_options", () => {
     const setup = agentSetup(AGENT_JOURNEY_FORM);
     const result = await setup.ok("get_options", { field: "province" });
     expect(result).toMatchObject({ source: "data-source", sourceId: "provinces", status: "ready", total: 3 });
-    expect((result.options as Array<{ value: string }>).map((option) => option.value)).toEqual(PROVINCES.map((item) => item.value));
+    expect((result.options as Array<{ value: string }>).map((option) => option.value)).toEqual(
+      PROVINCES.map((item) => item.value)
+    );
     const single = agentSetup(AGENT_SINGLE_FORM);
     await single.ok("set_answers", { answers: { topics: ["news"] } });
     const topics = await single.ok("get_options", { field: "topics" });
@@ -418,11 +569,27 @@ describe("get_options", () => {
   it("refuses no-options on a free-text field with the exact hint, and feature-off when data sources are left out", async () => {
     const setup = agentSetup(AGENT_JOURNEY_FORM);
     const none = await setup.refused("get_options", { field: "applicant_name" });
-    expect(none).toMatchObject({ code: "no-options", retryable: false, hint: "This field takes free text; write it with set_answers.", details: { path: "applicant_name", kind: "text" } });
-    const off = await agentSetup(AGENT_JOURNEY_FORM, { host: { allows: { "data-sources": false } } }).refused("get_options", { field: "province" });
-    expect(off).toMatchObject({ code: "feature-off", details: { feature: "data-sources" }, hint: "This page does not allow that; tell the person instead of retrying." });
+    expect(none).toMatchObject({
+      code: "no-options",
+      retryable: false,
+      hint: "This field takes free text; write it with set_answers.",
+      details: { path: "applicant_name", kind: "text" }
+    });
+    const off = await agentSetup(AGENT_JOURNEY_FORM, { host: { allows: { "data-sources": false } } }).refused(
+      "get_options",
+      { field: "province" }
+    );
+    expect(off).toMatchObject({
+      code: "feature-off",
+      details: { feature: "data-sources" },
+      hint: "This page does not allow that; tell the person instead of retrying."
+    });
     const unknown = await setup.refused("get_options", { field: "provinse" });
-    expect(unknown).toMatchObject({ code: "unknown-field", details: { ref: "provinse", suggestions: ["province"] }, hint: "Use a `path` from describe_form; did you mean province?" });
+    expect(unknown).toMatchObject({
+      code: "unknown-field",
+      details: { ref: "provinse", suggestions: ["province"] },
+      hint: "Use a `path` from describe_form; did you mean province?"
+    });
   });
 
   it("answers a hidden field with a warning and a failed source without its error text", async () => {
@@ -433,7 +600,12 @@ describe("get_options", () => {
         children: {
           content: [
             { id: "gate", type: "checkbox", configuration: { label: "Gate" } },
-            { id: "hidden_choice", type: "select", configuration: { label: "Hidden choice", options: [{ value: "a", label: "A" }] }, rules: { visibleWhen: "gate = true" } },
+            {
+              id: "hidden_choice",
+              type: "select",
+              configuration: { label: "Hidden choice", options: [{ value: "a", label: "A" }] },
+              rules: { visibleWhen: "gate = true" }
+            },
             { id: "broken", type: "select", configuration: { label: "Broken", data: { sourceId: "broken" } } }
           ]
         }
@@ -462,14 +634,37 @@ describe("check", () => {
     const setup = agentSetup(AGENT_JOURNEY_FORM);
     personTypes(setup.runtime, { contact_method: "email" });
     const page = await setup.ok("check");
-    expect(page).toMatchObject({ scope: "page", page: { id: "intro", number: 1, total: 3 }, passes: false, refusedBy: "validation", serverChecks: "none", note: [SERVER_NOTE] });
-    expect(page.errors).toEqual([{ path: "applicant_name", id: "applicant_name", label: "Name", code: "required", message: "This field is required", severity: "error", source: "client", page: "intro" }]);
+    expect(page).toMatchObject({
+      scope: "page",
+      page: { id: "intro", number: 1, total: 3 },
+      passes: false,
+      refusedBy: "validation",
+      serverChecks: "none",
+      note: [SERVER_NOTE]
+    });
+    expect(page.errors).toEqual([
+      {
+        path: "applicant_name",
+        id: "applicant_name",
+        label: "Name",
+        code: "required",
+        message: "This field is required",
+        severity: "error",
+        source: "client",
+        page: "intro"
+      }
+    ]);
     expect(page.byPage).toBeUndefined();
-    expect(page.missingRequired).toEqual([{ path: "applicant_name", id: "applicant_name", label: "Name", page: "intro" }]);
+    expect(page.missingRequired).toEqual([
+      { path: "applicant_name", id: "applicant_name", label: "Name", page: "intro" }
+    ]);
     const form = await setup.ok("check", { scope: "form" });
     expect(form.passes).toBe(false);
     expect(form.byPage).toEqual({ intro: 1, contact: 1, review: 0 });
-    expect((form.errors as Array<Record<string, unknown>>).map((error) => error.path)).toEqual(["applicant_name", "email"]);
+    expect((form.errors as Array<Record<string, unknown>>).map((error) => error.path)).toEqual([
+      "applicant_name",
+      "email"
+    ]);
     expect(form.page).toBeUndefined();
     const errorsShown = setup.runtime.errors();
     expect(errorsShown).toEqual([]);
@@ -492,7 +687,14 @@ describe("check", () => {
     const validate = vi.spyOn(setup.runtime, "validate");
     setup.events.length = 0;
     const result = await setup.ok("check");
-    expect(result).toMatchObject({ scope: "form", passes: true, errors: [], notices: [], missingRequired: [], serverChecks: "none" });
+    expect(result).toMatchObject({
+      scope: "form",
+      passes: true,
+      errors: [],
+      notices: [],
+      missingRequired: [],
+      serverChecks: "none"
+    });
     expect(result.refusedBy).toBeUndefined();
     expect(validate).not.toHaveBeenCalled();
     expect(countEvents(setup.events, FormEventType.RECOMPUTE_COMPLETED)).toBe(1);
@@ -500,7 +702,9 @@ describe("check", () => {
   });
 
   it("serverChecks: on-continue from a page's server flag, on-submit from the journey's end check, none without a journey even with a validator", async () => {
-    const perPage = agentSetup(withJourneyValidation({ server: true }), { deps: { journeyServerValidator: async () => ({ errors: [] }) } });
+    const perPage = agentSetup(withJourneyValidation({ server: true }), {
+      deps: { journeyServerValidator: async () => ({ errors: [] }) }
+    });
     expect((await perPage.ok("check")).serverChecks).toBe("on-continue");
     expect((await perPage.ok("check", { scope: "form" })).serverChecks).toBe("on-continue");
     const atEnd = agentSetup(withJourneyValidation({ end: "server" }));
@@ -515,9 +719,21 @@ describe("check", () => {
       hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] }
     });
     personTypes(setup.runtime, { name: "Ada", "grid[0].amount": 1 });
-    void setup.runtime.submit("embed", { form: { id: "single", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } }, {});
+    void setup.runtime.submit(
+      "embed",
+      {
+        form: { id: "single", version: "1.0.0" },
+        client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+      },
+      {}
+    );
     const result = await setup.refused("check");
-    expect(result).toMatchObject({ code: "busy", retryable: true, details: { because: "submission" }, hint: "Wait a moment and call describe_form before retrying." });
+    expect(result).toMatchObject({
+      code: "busy",
+      retryable: true,
+      details: { because: "submission" },
+      hint: "Wait a moment and call describe_form before retrying."
+    });
   });
 });
 
@@ -526,9 +742,14 @@ const SERVER_NOTE = "These are the form's own checks; a server may run more when
 describe("steps screen, timers and the idle countdown", () => {
   it("check scope 'page' keeps the required fields outside any steps container, as describe_form lists them", async () => {
     const content = (AGENT_STEPS_FORM.root.children as { content: ComponentNode[] }).content.map((node) =>
-      node.id === "intro_note" ? { ...node, configuration: { ...(node.configuration as Record<string, unknown>), required: true } } : node
+      node.id === "intro_note"
+        ? { ...node, configuration: { ...(node.configuration as Record<string, unknown>), required: true } }
+        : node
     );
-    const setup = agentSetup({ ...AGENT_STEPS_FORM, root: { ...AGENT_STEPS_FORM.root, children: { content } } } as FormDefinition);
+    const setup = agentSetup({
+      ...AGENT_STEPS_FORM,
+      root: { ...AGENT_STEPS_FORM.root, children: { content } }
+    } as FormDefinition);
     const described = await setup.ok("describe_form", { scope: "page" });
     expect(fields(described).map((field) => field.path)).toContain("intro_note");
     expect((described.counts as Record<string, number>).missingRequired).toBe(2);
@@ -579,7 +800,17 @@ describe("describe_form, the page's binding", () => {
       configuration: { label: "Binding form" },
       children: {
         content: [
-          { id: "handle", type: "text", configuration: { label: "Handle", tooltip: "Your short name", prefix: "@", placeholder: "ana", required: true } },
+          {
+            id: "handle",
+            type: "text",
+            configuration: {
+              label: "Handle",
+              tooltip: "Your short name",
+              prefix: "@",
+              placeholder: "ana",
+              required: true
+            }
+          },
           { id: "plain", type: "text", configuration: { label: "Plain" } }
         ]
       }
@@ -594,7 +825,14 @@ describe("describe_form, the page's binding", () => {
   });
 
   it("marks a setting the binding does not draw, and one it draws in a reduced form", async () => {
-    const answers = { tooltip: "degraded", prefix: "none", suffix: "none", placeholder: "drawn", hideLabel: "drawn", characterCount: "none" } as const;
+    const answers = {
+      tooltip: "degraded",
+      prefix: "none",
+      suffix: "none",
+      placeholder: "drawn",
+      hideLabel: "drawn",
+      characterCount: "none"
+    } as const;
     const asked: string[] = [];
     const setup = agentSetup(BINDING_FORM, {
       host: {
@@ -638,9 +876,15 @@ describe("describe_form, the page's binding", () => {
     const setup = agentSetup(BINDING_FORM, { host: { languagePack: () => pack } });
     await setup.runtime.validate();
     const en = await setup.ok("get_answers");
-    expect((en.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({ code: "required", message: "This field is required" });
+    expect((en.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({
+      code: "required",
+      message: "This field is required"
+    });
     await setup.ok("set_locale", { locale: "fr" });
     const fr = await setup.ok("get_answers");
-    expect((fr.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({ code: "required", message: "Ce champ est requis (pack)" });
+    expect((fr.errorsShown as Array<Record<string, unknown>>)[0]).toMatchObject({
+      code: "required",
+      message: "Ce champ est requis (pack)"
+    });
   });
 });

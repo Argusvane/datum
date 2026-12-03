@@ -17,10 +17,14 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const logicEl = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector("datum-builder-logic") as HTMLElement;
-const dataEl = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector("datum-builder-data") as HTMLElement;
+const logicEl = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector("datum-builder-logic") as HTMLElement;
+const dataEl = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector("datum-builder-data") as HTMLElement;
 const escape = (target: Element): void => {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })
+  );
 };
 
 async function mount(workspace: "logic" | "data", ready: string): Promise<DatumFormBuilderElement> {
@@ -29,7 +33,8 @@ async function mount(workspace: "logic" | "data", ready: string): Promise<DatumF
   document.body.append(element);
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
   element.builder!.setWorkspace(workspace);
-  const host = (): HTMLElement | null => shell(element).querySelector(workspace === "logic" ? "datum-builder-logic" : "datum-builder-data");
+  const host = (): HTMLElement | null =>
+    shell(element).querySelector(workspace === "logic" ? "datum-builder-logic" : "datum-builder-data");
   await until(() => host()?.shadowRoot?.querySelector(ready));
   return element;
 }

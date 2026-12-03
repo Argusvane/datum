@@ -102,7 +102,12 @@ export function kernelListCall(name: string, args: unknown[]): unknown {
     }
     for (let i = 0; i < list.length; i += 1) {
       const row = list[i];
-      if (row !== null && typeof row === "object" && !Array.isArray(row) && Object.prototype.hasOwnProperty.call(row, key)) {
+      if (
+        row !== null &&
+        typeof row === "object" &&
+        !Array.isArray(row) &&
+        Object.prototype.hasOwnProperty.call(row, key)
+      ) {
         const value = (row as Record<string, unknown>)[key];
         if (value !== undefined) {
           out.push(value);
@@ -121,4 +126,8 @@ export function kernelListCall(name: string, args: unknown[]): unknown {
 }
 
 /** This group's functions, for the kernel's `PORTABLE_KERNEL_FUNCTIONS`. */
-export const LIST_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [kernelMaxFormulaListItems, kernelListHandles, kernelListCall];
+export const LIST_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
+  kernelMaxFormulaListItems,
+  kernelListHandles,
+  kernelListCall
+];

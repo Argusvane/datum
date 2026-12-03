@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
-import { sourceHash, type BuilderController, type FormDefinition, type PdfGeneratedLayout, type PdfRenderProvider, type PdfTemplateLayout } from "@argusvane/datum-engine";
+import {
+  sourceHash,
+  type BuilderController,
+  type FormDefinition,
+  type PdfGeneratedLayout,
+  type PdfRenderProvider,
+  type PdfTemplateLayout
+} from "@argusvane/datum-engine";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
 
@@ -23,7 +30,16 @@ function generated(id: string, name: string): PdfGeneratedLayout {
     id,
     kind: "generated",
     name,
-    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: "pdf-document",
+      configuration: {},
+      children: {
+        body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
+    }
   };
 }
 
@@ -45,7 +61,13 @@ function mount(options: { third?: boolean; translated?: boolean } = {}): DatumFo
           }
         }
       : {}),
-    pdf: { layouts: [generated("letter", "Letter"), generated("a4", "A4"), ...(options.third ? [generated("third", "Third")] : [])] },
+    pdf: {
+      layouts: [
+        generated("letter", "Letter"),
+        generated("a4", "A4"),
+        ...(options.third ? [generated("third", "Third")] : [])
+      ]
+    },
     journey: {
       journeys: [
         { id: "intake", name: "Intake", pages: [{ id: "about", components: ["fullName"] }] },
@@ -60,9 +82,11 @@ function mount(options: { third?: boolean; translated?: boolean } = {}): DatumFo
 }
 
 const layoutIds = (element: DatumFormBuilderElement): string[] => element.pdfMode!.layouts.map((entry) => entry.id);
-const journeyIds = (element: DatumFormBuilderElement): string[] => element.journeyMode!.journeys.map((entry) => entry.id);
+const journeyIds = (element: DatumFormBuilderElement): string[] =>
+  element.journeyMode!.journeys.map((entry) => entry.id);
 /** The first page of a journey's tree (the node a page title is set on). */
-const pageNode = (controller: { snapshot(): { children?: Record<string, Array<{ id: string }>> } }): string => Object.values(controller.snapshot().children ?? {}).flat()[0]!.id;
+const pageNode = (controller: { snapshot(): { children?: Record<string, Array<{ id: string }>> } }): string =>
+  Object.values(controller.snapshot().children ?? {}).flat()[0]!.id;
 
 function shell(element: DatumFormBuilderElement): ShadowRoot {
   return element.builder!.shadowRoot!;
@@ -77,13 +101,16 @@ function removeShown(element: DatumFormBuilderElement): void {
   popover.querySelector<HTMLElement>('[data-document-action="remove"][data-confirm]')!.click();
 }
 
-const barUndo = (element: DatumFormBuilderElement): HTMLButtonElement => shell(element).querySelector<HTMLButtonElement>("[data-undo]")!;
+const barUndo = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  shell(element).querySelector<HTMLButtonElement>("[data-undo]")!;
 
 async function opened(element: DatumFormBuilderElement, mode: "journeys" | "pdf"): Promise<void> {
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
   await modesReady(element);
   element.mode = mode;
-  await until(() => element.builder!.mode === mode && (mode === "pdf" ? element.pdfMode?.ready : element.journeyMode?.ready));
+  await until(
+    () => element.builder!.mode === mode && (mode === "pdf" ? element.pdfMode?.ready : element.journeyMode?.ready)
+  );
 }
 
 /** Removes the test through the Tests panel: the entry, Remove, then Remove in its note. */
@@ -91,7 +118,9 @@ async function removeTest(element: DatumFormBuilderElement): Promise<void> {
   if (!shell(element).querySelector("datum-builder-tests-panel:not([hidden])")) {
     shell(element).querySelector<HTMLElement>('[data-strip] [data-panel="tests"]')!.click();
   }
-  await until(() => shell(element).querySelector("datum-builder-tests-panel")?.shadowRoot?.querySelector('[data-tests-entry="one"]'));
+  await until(() =>
+    shell(element).querySelector("datum-builder-tests-panel")?.shadowRoot?.querySelector('[data-tests-entry="one"]')
+  );
   const panel = shell(element).querySelector("datum-builder-tests-panel")!.shadowRoot!;
   panel.querySelector<HTMLElement>('[data-tests-entry="one"]')!.click();
   panel.querySelector<HTMLElement>("[data-tests-remove]")!.click();
@@ -179,14 +208,23 @@ describe("Undo from a designer reaches the form's steps made there", () => {
       const element = mount({ translated: true });
       await opened(element, mode);
       const [kind, id] = mode === "journeys" ? (["journeys", "intake"] as const) : (["pdf", "letter"] as const);
-      const wording = (): unknown => (element.definition.translations?.["fr-CA"] as Record<string, Record<string, unknown>> | undefined)?.[kind]?.[id];
+      const wording = (): unknown =>
+        (element.definition.translations?.["fr-CA"] as Record<string, Record<string, unknown>> | undefined)?.[kind]?.[
+          id
+        ];
       expect(wording()).toBeDefined();
       removeShown(element);
-      await until(() => (mode === "journeys" ? journeyIds(element).length === 1 && element.journeyMode!.ready : layoutIds(element).length === 1 && element.pdfMode!.ready));
+      await until(() =>
+        mode === "journeys"
+          ? journeyIds(element).length === 1 && element.journeyMode!.ready
+          : layoutIds(element).length === 1 && element.pdfMode!.ready
+      );
       expect(wording()).toBeUndefined();
       await until(() => !barUndo(element).disabled);
       barUndo(element).click();
-      expect(mode === "journeys" ? journeyIds(element) : layoutIds(element)).toEqual(mode === "journeys" ? ["intake", "quick"] : ["letter", "a4"]);
+      expect(mode === "journeys" ? journeyIds(element) : layoutIds(element)).toEqual(
+        mode === "journeys" ? ["intake", "quick"] : ["letter", "a4"]
+      );
       expect(wording()).toBeDefined();
       // One step: nothing more to take back from here.
       expect(element.builder!.canHistoryStep("undo")).toBe(false);
@@ -317,13 +355,22 @@ describe("a page edit whose wording leaves the form, over a document deleted fro
     };
     element.definition = {
       ...sample,
-      translations: { "fr-CA": { ...sample.translations!["fr-CA"], pdf: { a4: { nodes: { "a4-note": { text: { text: "Note FR", source: sourceHash("Note a4") } } } } } } },
+      translations: {
+        "fr-CA": {
+          ...sample.translations!["fr-CA"],
+          pdf: { a4: { nodes: { "a4-note": { text: { text: "Note FR", source: sourceHash("Note a4") } } } } }
+        }
+      },
       pdf: { layouts: [noted("letter", "Letter"), noted("a4", "A4")] }
     } as FormDefinition;
     document.body.append(element);
     await opened(element, "pdf");
-    const wording = (): unknown => (element.controller!.translations()?.["fr-CA"] as { pdf?: Record<string, unknown> } | undefined)?.pdf?.a4;
-    const notes = (): string[] => (element.pdfMode!.controller.snapshot().children?.body ?? []).map((node) => node.id).filter((id) => id.endsWith("-note"));
+    const wording = (): unknown =>
+      (element.controller!.translations()?.["fr-CA"] as { pdf?: Record<string, unknown> } | undefined)?.pdf?.a4;
+    const notes = (): string[] =>
+      (element.pdfMode!.controller.snapshot().children?.body ?? [])
+        .map((node) => node.id)
+        .filter((id) => id.endsWith("-note"));
     removeShown(element);
     await until(() => layoutIds(element).length === 1 && element.pdfMode!.ready);
     expect(element.pdfMode!.layoutId).toBe("a4");
@@ -354,23 +401,40 @@ describe("a page edit whose wording leaves the form, over a document deleted fro
     const sample = sampleDefinition();
     element.definition = {
       ...sample,
-      translations: { "fr-CA": { ...sample.translations!["fr-CA"], journeys: { quick: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } } },
+      translations: {
+        "fr-CA": {
+          ...sample.translations!["fr-CA"],
+          journeys: { quick: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } }
+        }
+      },
       journey: {
         journeys: [
           { id: "intake", name: "Intake", pages: [{ id: "about", components: ["fullName"] }] },
-          { id: "quick", name: "Quick", pages: [{ id: "all", components: ["fullName"] }, { id: "more", title: "More", components: [] }] }
+          {
+            id: "quick",
+            name: "Quick",
+            pages: [
+              { id: "all", components: ["fullName"] },
+              { id: "more", title: "More", components: [] }
+            ]
+          }
         ]
       }
     } as FormDefinition;
     document.body.append(element);
     await opened(element, "journeys");
-    const wording = (): unknown => (element.controller!.translations()?.["fr-CA"] as { journeys?: Record<string, unknown> } | undefined)?.journeys?.quick;
+    const wording = (): unknown =>
+      (element.controller!.translations()?.["fr-CA"] as { journeys?: Record<string, unknown> } | undefined)?.journeys
+        ?.quick;
     removeShown(element);
     await until(() => journeyIds(element).length === 1 && element.journeyMode!.ready);
     expect(element.journeyMode!.journeyId).toBe("quick");
     const quick = element.journeyMode!.controller;
-    const pageIds = (): string[] => (quick.snapshot().children?.pages ?? []).map((node) => (node.configuration as { pageId: string }).pageId);
-    const more = (quick.snapshot().children?.pages ?? []).find((node) => (node.configuration as { pageId: string }).pageId === "more")!;
+    const pageIds = (): string[] =>
+      (quick.snapshot().children?.pages ?? []).map((node) => (node.configuration as { pageId: string }).pageId);
+    const more = (quick.snapshot().children?.pages ?? []).find(
+      (node) => (node.configuration as { pageId: string }).pageId === "more"
+    )!;
     quick.remove(more.id);
     expect(pageIds()).toEqual(["all"]);
     expect(wording()).toBeUndefined();
@@ -391,7 +455,8 @@ describe("a page edit whose wording leaves the form, over a document deleted fro
 });
 
 describe("every catalog action is one step of the form's history", () => {
-  const declared = (element: DatumFormBuilderElement, kind: "pdf" | "journey"): string => JSON.stringify(element.definition[kind] ?? null);
+  const declared = (element: DatumFormBuilderElement, kind: "pdf" | "journey"): string =>
+    JSON.stringify(element.definition[kind] ?? null);
 
   it("takes back a new layout the page was on, landing as a delete would and keeping the other layout's history; Redo makes it again as it was", async () => {
     const element = mount();
@@ -562,7 +627,10 @@ describe("a form step made while a designer is on the page, whatever wrote it", 
   it("takes back a form rename the open journeys followed in one Undo from the map, every journey with it", async () => {
     const element = mount({ third: true });
     await opened(element, "journeys");
-    const named = (): string[] => element.journeyMode!.journeys.map((journey) => `${journey.id}=${journey.pages.flatMap((page) => page.components ?? []).join("+")}`);
+    const named = (): string[] =>
+      element.journeyMode!.journeys.map(
+        (journey) => `${journey.id}=${journey.pages.flatMap((page) => page.components ?? []).join("+")}`
+      );
     element.controller!.renameId("fullName", "fullName2");
     expect(named()).toEqual(["intake=fullName2", "quick=fullName2", "third=fullName2"]);
     // The follow-up is no entry of the journey's tree: the form's rename is the one step.
@@ -625,7 +693,14 @@ describe("a form rename the open PDF layouts followed", () => {
     name: "Paper",
     template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 8, data: "JVBERi0xLjQK" },
     fields: [{ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" } }],
-    areas: [{ id: "a1", page: 1, rect: { x: 40, y: 40, width: 120, height: 20 }, source: { kind: "expression", expression: "fullName" } }],
+    areas: [
+      {
+        id: "a1",
+        page: 1,
+        rect: { x: 40, y: 40, width: 120, height: 20 },
+        source: { kind: "expression", expression: "fullName" }
+      }
+    ],
     when: "fullName"
   });
 
@@ -638,7 +713,16 @@ describe("a form rename the open PDF layouts followed", () => {
       inspect: async () => ({
         pageCount: 1,
         pages: [{ index: 1, width: 612, height: 792 }],
-        fields: [{ name: "Full Name", kind: "text", page: 1, rect: { x: 250, y: 660, width: 300, height: 22 }, readOnly: false, required: false }],
+        fields: [
+          {
+            name: "Full Name",
+            kind: "text",
+            page: 1,
+            rect: { x: 250, y: 660, width: 300, height: 22 },
+            readOnly: false,
+            required: false
+          }
+        ],
         hasXfa: false,
         encrypted: false
       })
@@ -649,7 +733,10 @@ describe("a form rename the open PDF layouts followed", () => {
   function mountLayouts(): DatumFormBuilderElement {
     const element = document.createElement("datum-form-builder");
     const letter = generated("letter", "Letter");
-    element.definition = { ...sampleDefinition(), pdf: { layouts: [{ ...letter, when: "fullName" }, paperLayout()] } } as FormDefinition;
+    element.definition = {
+      ...sampleDefinition(),
+      pdf: { layouts: [{ ...letter, when: "fullName" }, paperLayout()] }
+    } as FormDefinition;
     element.pdfSupport = { provider: provider() };
     document.body.append(element);
     return element;
@@ -658,7 +745,12 @@ describe("a form rename the open PDF layouts followed", () => {
   /** Opens `id` on the PDF side and gives back its tree once built (a populated form's with its widgets). */
   async function built(element: DatumFormBuilderElement, id: "letter" | "paper"): Promise<BuilderController> {
     await element.builder!.selectDocument("pdf", id);
-    await until(() => element.pdfMode!.layoutId === id && element.pdfMode!.ready && (id === "letter" || element.pdfMode!.templateDesigner?.widgetIdFor("Full Name") !== undefined));
+    await until(
+      () =>
+        element.pdfMode!.layoutId === id &&
+        element.pdfMode!.ready &&
+        (id === "letter" || element.pdfMode!.templateDesigner?.widgetIdFor("Full Name") !== undefined)
+    );
     return element.pdfMode!.controller;
   }
 
@@ -701,7 +793,12 @@ describe("a form rename the open PDF layouts followed", () => {
     element.builder!.undo();
     expect(declared(element)).toBe("fullName fullName fullName fullName fullName fullName");
     expect(inTrees(letter, paper, widget)).toBe("fullName fullName fullName fullName");
-    expect([letter.canUndo(), paper.canUndo(), letter.canRedo(), paper.canRedo()]).toEqual([false, false, false, false]);
+    expect([letter.canUndo(), paper.canUndo(), letter.canRedo(), paper.canRedo()]).toEqual([
+      false,
+      false,
+      false,
+      false
+    ]);
     expect(element.controller!.canUndo()).toBe(false);
     element.builder!.redo();
     expect(declared(element)).toBe("legalName legalName legalName legalName legalName legalName");

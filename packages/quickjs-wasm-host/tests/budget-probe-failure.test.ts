@@ -13,7 +13,12 @@ import { SLOW_FACTOR } from "./slow-machine.js";
  * on every later delivery.
  */
 
-const form = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: {} }] } } as unknown as ComponentNode;
+const form = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "a", type: "text", configuration: {} }] }
+} as unknown as ComponentNode;
 const context = JSON.stringify({ formId: "f", values: {}, locale: "en", form });
 
 // A program that will not load inside one window of time, whose run takes 600 ms (more than the
@@ -35,22 +40,29 @@ const settle = (promise: Promise<string>): Promise<string> =>
 describe("a budget probe that fails", () => {
   it.each([
     ["the worker host", (program: string) => createQuickJsWorkerHost({ program, checkProgramAbi: false })],
-    ["the fresh-sandbox host (worker: false)", (program: string) => createQuickJsFreshSandboxHost({ program, checkProgramAbi: false })]
-  ])("%s: leaves the definition's later runs on the scaled budget, not the base one", async (_name, make) => {
-    const opens = Date.now() + 2500 * SLOW_FACTOR;
-    const closes = opens + 1500 * SLOW_FACTOR;
-    const host = await make(windowed(opens, closes));
-    try {
-      await new Promise((resolve) => setTimeout(resolve, opens - Date.now() + 20));
-      // Uses the sandbox that was built before the window, so the run's own probe must build one inside it and fails.
-      await settle(host.inspect("{}"));
-      expect(await settle(host.run(context))).not.toBe("answered");
-      await new Promise((resolve) => setTimeout(resolve, Math.max(0, closes - Date.now() + 50)));
-      // The probe answers now: 250 + 5 * 200 ms covers the 600 ms run. On the base budget it is interrupted.
-      expect(await settle(host.run(context))).toBe("answered");
-      expect(await settle(host.run(context))).toBe("answered");
-    } finally {
-      await host.dispose();
-    }
-  }, 60_000);
+    [
+      "the fresh-sandbox host (worker: false)",
+      (program: string) => createQuickJsFreshSandboxHost({ program, checkProgramAbi: false })
+    ]
+  ])(
+    "%s: leaves the definition's later runs on the scaled budget, not the base one",
+    async (_name, make) => {
+      const opens = Date.now() + 2500 * SLOW_FACTOR;
+      const closes = opens + 1500 * SLOW_FACTOR;
+      const host = await make(windowed(opens, closes));
+      try {
+        await new Promise((resolve) => setTimeout(resolve, opens - Date.now() + 20));
+        // Uses the sandbox that was built before the window, so the run's own probe must build one inside it and fails.
+        await settle(host.inspect("{}"));
+        expect(await settle(host.run(context))).not.toBe("answered");
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, closes - Date.now() + 50)));
+        // The probe answers now: 250 + 5 * 200 ms covers the 600 ms run. On the base budget it is interrupted.
+        expect(await settle(host.run(context))).toBe("answered");
+        expect(await settle(host.run(context))).toBe("answered");
+      } finally {
+        await host.dispose();
+      }
+    },
+    60_000
+  );
 });

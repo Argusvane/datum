@@ -174,7 +174,8 @@ export class Reply {
   public excerpt(): string {
     const type = this.mediaType();
     if (this.body.length === 0) return "";
-    if (type.startsWith("text/") || type.endsWith("json") || type === "" || type.endsWith("javascript")) return clip(this.text());
+    if (type.startsWith("text/") || type.endsWith("json") || type === "" || type.endsWith("javascript"))
+      return clip(this.text());
     return `<${this.body.length} bytes ${type}>`;
   }
 
@@ -222,7 +223,9 @@ export class CookieJar {
 
   /** The Cookie header value, or undefined when empty. */
   public header(): string | undefined {
-    return this.cookies.size === 0 ? undefined : [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+    return this.cookies.size === 0
+      ? undefined
+      : [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
   }
 }
 
@@ -247,7 +250,13 @@ export interface HostHttpOptions {
 }
 
 /** Splits `scheme://authority/rest` without normalising anything in `rest`. */
-export function splitUrl(url: string): { protocol: "http:" | "https:"; authority: string; hostname: string; port: number; requestTarget: string } {
+export function splitUrl(url: string): {
+  protocol: "http:" | "https:";
+  authority: string;
+  hostname: string;
+  port: number;
+  requestTarget: string;
+} {
   const match = /^(https?):\/\/([^/?#]+)([^#]*)$/i.exec(url);
   if (match === null) throw new CaseFailure(`not an http(s) URL: ${url}`);
   const protocol = (match[1] as string).toLowerCase() === "https" ? "https:" : "http:";
@@ -288,12 +297,22 @@ export class HostHttp {
   }
 
   /** A POST of a JSON text. */
-  public postJson(url: string, json: string, who: Who = "visitor", headers: Record<string, string> = {}): Promise<Reply> {
+  public postJson(
+    url: string,
+    json: string,
+    who: Who = "visitor",
+    headers: Record<string, string> = {}
+  ): Promise<Reply> {
     return this.send("POST", url, { contentType: "application/json", body: json, who, headers });
   }
 
   /** A POST of bytes with a content type (undefined: none). */
-  public post(url: string, contentType: string | undefined, body: string | Uint8Array, who: Who = "visitor"): Promise<Reply> {
+  public post(
+    url: string,
+    contentType: string | undefined,
+    body: string | Uint8Array,
+    who: Who = "visitor"
+  ): Promise<Reply> {
     return this.send("POST", url, { ...(contentType !== undefined ? { contentType } : {}), body, who });
   }
 
@@ -355,7 +374,13 @@ export class HostHttp {
     return /^https?:\/\//i.test(url) ? url : `${this.target.baseUrl}${url}`;
   }
 
-  private async exchange(method: string, url: string, options: SendOptions, who: Who, purpose: "case" | "probe" | "csrf"): Promise<Reply> {
+  private async exchange(
+    method: string,
+    url: string,
+    options: SendOptions,
+    who: Who,
+    purpose: "case" | "probe" | "csrf"
+  ): Promise<Reply> {
     const judged = purpose === "case";
     const label = purpose === "csrf" ? `${this.label} (csrf token)` : this.label;
     const csrf = this.target.csrf;
@@ -365,11 +390,22 @@ export class HostHttp {
       if (csrfToken === undefined) {
         // The csrf preflight probe makes a host that hands out no token INCONCLUSIVE before any case
         // runs; this is a host that stopped handing one out (or one a persona's headers keep from it).
-        throw new CaseFailure(`no ${csrf.cookie} cookie on GET ${this.target.baseUrl}/ (as ${who}): the host hands out no CSRF token the --csrf recipe can echo`);
+        throw new CaseFailure(
+          `no ${csrf.cookie} cookie on GET ${this.target.baseUrl}/ (as ${who}): the host hands out no CSRF token the --csrf recipe can echo`
+        );
       }
     }
-    const headers = this.headersFor(options, who, csrf !== undefined ? { name: csrf.header, token: csrfToken } : undefined);
-    const body = options.body === undefined ? undefined : typeof options.body === "string" ? new TextEncoder().encode(options.body) : options.body;
+    const headers = this.headersFor(
+      options,
+      who,
+      csrf !== undefined ? { name: csrf.header, token: csrfToken } : undefined
+    );
+    const body =
+      options.body === undefined
+        ? undefined
+        : typeof options.body === "string"
+          ? new TextEncoder().encode(options.body)
+          : options.body;
     const { requestTarget } = splitUrl(url);
     const started = performance.now();
     this.requestsSent += 1;
@@ -377,7 +413,10 @@ export class HostHttp {
     try {
       response = await this.transport({ method, url, headers, body, timeoutMs: this.target.timeoutMs });
     } catch (error) {
-      const failure = error instanceof TransportError ? error : new TransportError(`${method} ${url} failed: ${describeCause(error)}`, false);
+      const failure =
+        error instanceof TransportError
+          ? error
+          : new TransportError(`${method} ${url} failed: ${describeCause(error)}`, false);
       this.options.onExchange?.({
         label,
         method,
@@ -427,12 +466,17 @@ export class HostHttp {
    * `Cookie: XSRF-TOKEN=<token>`, and a session cookie the oracle never sends can change an answer
    * (the TSA refuses any session-named cookie with 403 first, TsaEndpoint).
    */
-  private headersFor(options: SendOptions, who: Who, csrf: { name: string; token: string | undefined } | undefined): OutgoingHttpHeaders {
+  private headersFor(
+    options: SendOptions,
+    who: Who,
+    csrf: { name: string; token: string | undefined } | undefined
+  ): OutgoingHttpHeaders {
     const lines: [string, string][] = [];
     if (options.contentType !== undefined) lines.push(["Content-Type", options.contentType]);
     for (const entry of Object.entries(this.target.headers)) lines.push(entry);
     for (const entry of Object.entries(options.headers ?? {})) lines.push(entry);
-    const persona = who === "person" ? this.target.personHeaders : who === "other-person" ? this.target.otherPersonHeaders : {};
+    const persona =
+      who === "person" ? this.target.personHeaders : who === "other-person" ? this.target.otherPersonHeaders : {};
     for (const entry of Object.entries(persona)) lines.push(entry);
     if (csrf?.token !== undefined) lines.push([csrf.name, csrf.token]);
     const recipe = this.target.csrf;
@@ -453,7 +497,8 @@ export class HostHttp {
     }
     if (jarCookies !== undefined) cookies.push(jarCookies);
     if (cookies.length > 0) out["Cookie"] = cookies.join("; ");
-    if (!Object.keys(out).some((name) => name.toLowerCase() === "user-agent")) out["User-Agent"] = `datum-host-check/${KIT_VERSION}`;
+    if (!Object.keys(out).some((name) => name.toLowerCase() === "user-agent"))
+      out["User-Agent"] = `datum-host-check/${KIT_VERSION}`;
     return out;
   }
 
@@ -461,7 +506,8 @@ export class HostHttp {
     const { protocol, hostname, port, requestTarget } = splitUrl(request.url);
     const headers: OutgoingHttpHeaders = { ...request.headers };
     if (request.body !== undefined) headers["Content-Length"] = String(request.body.length);
-    else if (!["GET", "HEAD", "DELETE", "OPTIONS", "TRACE"].includes(request.method.toUpperCase())) headers["Content-Length"] = "0";
+    else if (!["GET", "HEAD", "DELETE", "OPTIONS", "TRACE"].includes(request.method.toUpperCase()))
+      headers["Content-Length"] = "0";
     return new Promise<RawResponse>((resolve, reject) => {
       let settled = false;
       const finish = (outcome: { ok: true; value: RawResponse } | { ok: false; error: Error }): void => {
@@ -483,7 +529,10 @@ export class HostHttp {
       });
       const timer = setTimeout(() => {
         req.destroy();
-        finish({ ok: false, error: new TransportError(`${request.method} ${request.url}: no answer within ${request.timeoutMs} ms`, true) });
+        finish({
+          ok: false,
+          error: new TransportError(`${request.method} ${request.url}: no answer within ${request.timeoutMs} ms`, true)
+        });
       }, request.timeoutMs);
       let answered = false;
       req.on("response", (response: IncomingMessage) => {
@@ -495,7 +544,13 @@ export class HostHttp {
           if (total > MAX_RESPONSE_BYTES) {
             response.destroy();
             req.destroy();
-            finish({ ok: false, error: new TransportError(`${request.method} ${request.url}: the answer is over ${MAX_RESPONSE_BYTES} bytes`, false) });
+            finish({
+              ok: false,
+              error: new TransportError(
+                `${request.method} ${request.url}: the answer is over ${MAX_RESPONSE_BYTES} bytes`,
+                false
+              )
+            });
             return;
           }
           chunks.push(chunk);
@@ -509,14 +564,28 @@ export class HostHttp {
             values.push(raw[at + 1] as string);
             map.set(name, values);
           }
-          finish({ ok: true, value: { status: response.statusCode ?? 0, headers: map, body: new Uint8Array(Buffer.concat(chunks)) } });
+          finish({
+            ok: true,
+            value: { status: response.statusCode ?? 0, headers: map, body: new Uint8Array(Buffer.concat(chunks)) }
+          });
         });
-        response.on("error", (error) => finish({ ok: false, error: new TransportError(`${request.method} ${request.url}: the answer was cut off: ${describeCause(error)}`, false) }));
+        response.on("error", (error) =>
+          finish({
+            ok: false,
+            error: new TransportError(
+              `${request.method} ${request.url}: the answer was cut off: ${describeCause(error)}`,
+              false
+            )
+          })
+        );
       });
       req.on("error", (error) => {
         // A server may answer (413) and close before it read the whole body: the answer counts, the write error does not.
         if (answered) return;
-        finish({ ok: false, error: new TransportError(`${request.method} ${request.url} failed: ${describeCause(error)}`, false) });
+        finish({
+          ok: false,
+          error: new TransportError(`${request.method} ${request.url} failed: ${describeCause(error)}`, false)
+        });
       });
       if (request.body !== undefined) req.end(Buffer.from(request.body));
       else req.end();

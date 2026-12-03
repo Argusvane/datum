@@ -1,19 +1,37 @@
 import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "@argusvane/datum-engine";
 
-import { InMemorySubmissionStore, SUBMISSION_ROUTES, createKernelValidator, createSubmissionService, statusOf } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  SUBMISSION_ROUTES,
+  createKernelValidator,
+  createSubmissionService,
+  statusOf
+} from "../src/index.js";
 
 const form = (id: string, version: string, required = false): FormDefinition => ({
   id,
   version,
   schemaVersion: "1",
-  root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { required } }] } }
+  root: {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "name", type: "text", configuration: { required } }] }
+  }
 });
 const env = (values: Record<string, unknown> = { name: "yes" }, id = "f") => ({
-  versionContext: { form: { id, version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id, version: "1" },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale: "en", values }
 });
-const refusal = (promise: Promise<unknown>) => promise.then(() => undefined, (error: unknown) => error as { code?: string });
+const refusal = (promise: Promise<unknown>) =>
+  promise.then(
+    () => undefined,
+    (error: unknown) => error as { code?: string }
+  );
 
 function make() {
   const store = new InMemorySubmissionStore();
@@ -26,8 +44,14 @@ describe("receive keys a delivery on the submission key the browser mints per su
   it("keeps two people who give the same answers as two records", async () => {
     const { store, service } = make();
     await service.register(form("f", "1"));
-    const alice = await service.receive({ document: env() as never, submissionKey: "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0001" });
-    const bob = await service.receive({ document: env() as never, submissionKey: "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0002" });
+    const alice = await service.receive({
+      document: env() as never,
+      submissionKey: "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0001"
+    });
+    const bob = await service.receive({
+      document: env() as never,
+      submissionKey: "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0002"
+    });
     expect(bob.record.id).not.toBe(alice.record.id);
     expect(bob.record.digest).toBe(alice.record.digest);
     expect(await store.countRecords()).toBe(2);
@@ -59,7 +83,9 @@ describe("receive keys a delivery on the submission key the browser mints per su
     const { store, service } = make();
     await service.register(form("f", "1"));
     await service.receive({ document: env() as never, submissionKey: "attempt-1" });
-    const error = await refusal(service.receive({ document: env({ name: "someone else" }) as never, submissionKey: "attempt-1" }));
+    const error = await refusal(
+      service.receive({ document: env({ name: "someone else" }) as never, submissionKey: "attempt-1" })
+    );
     expect(error).toMatchObject({ code: "submission.keyConflict" });
     expect(statusOf(error as never)).toBe(409);
     // Never answered with the stored record: a guessed key reads nothing.
@@ -71,7 +97,9 @@ describe("receive keys a delivery on the submission key the browser mints per su
     ]);
     expect([a?.code, b?.code]).toEqual([undefined, "submission.keyConflict"]);
     expect(await store.countRecords()).toBe(2);
-    expect(SUBMISSION_ROUTES.find((route) => route.operation === "receive")?.responds).toContain("submission.keyConflict");
+    expect(SUBMISSION_ROUTES.find((route) => route.operation === "receive")?.responds).toContain(
+      "submission.keyConflict"
+    );
   });
 
   it("refuses a delivery without a usable key (400 bad_document) before anything is judged", async () => {
@@ -79,7 +107,10 @@ describe("receive keys a delivery on the submission key the browser mints per su
     await service.register(form("f", "1"));
     for (const key of [undefined, "", 7, null, { a: 1 }, "x".repeat(129), " lead", "has space", "line\nbreak"]) {
       const withKey = key === undefined ? {} : { submissionKey: key };
-      for (const input of [{ document: env(), ...withKey }, { formId: "f", formVersion: "1", values: { name: "a" }, ...withKey }]) {
+      for (const input of [
+        { document: env(), ...withKey },
+        { formId: "f", formVersion: "1", values: { name: "a" }, ...withKey }
+      ]) {
         const error = await refusal(service.receive(input as never));
         expect(error, JSON.stringify(key)).toMatchObject({ code: "bad_document" });
         expect(statusOf(error as never)).toBe(400);
@@ -87,7 +118,9 @@ describe("receive keys a delivery on the submission key the browser mints per su
     }
     expect(await store.countRecords()).toBe(0);
     // A UUID, and the 128-character ceiling, are keys.
-    expect((await service.receive({ document: env() as never, submissionKey: "x".repeat(128) })).record.status).toBe("accepted");
+    expect((await service.receive({ document: env() as never, submissionKey: "x".repeat(128) })).record.status).toBe(
+      "accepted"
+    );
   });
 
   it("refuses a known key with another document before judging it: an invalid one is 409 too, and nothing is kept", async () => {
@@ -96,7 +129,9 @@ describe("receive keys a delivery on the submission key the browser mints per su
     await service.receive({ document: env({ name: "Ada" }, "g") as never, submissionKey: "attempt-1" });
     // The document fails the form's rule, yet the answer is the conflict, not the errors: every
     // host answers a known key the same way whatever the document holds.
-    const error = await refusal(service.receive({ document: env({ name: "" }, "g") as never, submissionKey: "attempt-1" }));
+    const error = await refusal(
+      service.receive({ document: env({ name: "" }, "g") as never, submissionKey: "attempt-1" })
+    );
     expect(error).toMatchObject({ code: "submission.keyConflict" });
     expect(statusOf(error as never)).toBe(409);
     expect(await store.countRecords()).toBe(1);
@@ -108,7 +143,10 @@ describe("receive keys a delivery on the submission key the browser mints per su
     await service.register(form("f", "1"));
     const big = { name: "x".repeat(4096) };
     for (const withKey of [{}, { submissionKey: "" }, { submissionKey: "attempt-1" }]) {
-      for (const input of [{ document: env(big), ...withKey }, { formId: "f", formVersion: "1", values: big, ...withKey }]) {
+      for (const input of [
+        { document: env(big), ...withKey },
+        { formId: "f", formVersion: "1", values: big, ...withKey }
+      ]) {
         const error = await refusal(service.receive(input as never));
         expect(error, JSON.stringify(withKey)).toMatchObject({ code: "payload_too_large" });
         expect(statusOf(error as never)).toBe(413);

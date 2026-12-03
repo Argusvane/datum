@@ -22,7 +22,12 @@ function engineRootPlugin(to) {
     setup(build) {
       build.onResolve({ filter: /.*/ }, async (args) => {
         if (args.pluginData?.engineRoot || args.kind === "entry-point") return undefined;
-        const found = await build.resolve(args.path, { kind: args.kind, resolveDir: args.resolveDir, importer: args.importer, pluginData: { engineRoot: true } });
+        const found = await build.resolve(args.path, {
+          kind: args.kind,
+          resolveDir: args.resolveDir,
+          importer: args.importer,
+          pluginData: { engineRoot: true }
+        });
         if (found.errors.length > 0 || found.external) return found;
         if (found.path === formEngine || found.path.startsWith(formEngine + sep)) {
           return { path: join(target, relative(formEngine, found.path)), sideEffects: false };
@@ -54,7 +59,10 @@ export async function buildHost({ engineRoot } = {}) {
   });
   const files = new Map();
   for (const file of result.outputFiles) {
-    files.set(relative(outdir, file.path).split(sep).join("/"), { contents: file.contents, type: file.path.endsWith(".map") ? "application/json" : "text/javascript" });
+    files.set(relative(outdir, file.path).split(sep).join("/"), {
+      contents: file.contents,
+      type: file.path.endsWith(".map") ? "application/json" : "text/javascript"
+    });
   }
   return { files, ms: Date.now() - started };
 }

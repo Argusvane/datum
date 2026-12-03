@@ -22,12 +22,17 @@ import type { BuilderCtx, BuilderRow, BuilderSpec, SaveSpec } from "./builder-ty
 
 const http = (status: number): Expectation => ({ op: "answerPath", path: "http", equals: status });
 const saved: Expectation = { op: "any", of: [http(200), http(201)] };
-const refusedAs = (...kinds: Extract<Expectation, { op: "refusal" }>["anyOf"]): Expectation => ({ op: "refusal", anyOf: kinds });
+const refusedAs = (...kinds: Extract<Expectation, { op: "refusal" }>["anyOf"]): Expectation => ({
+  op: "refusal",
+  anyOf: kinds
+});
 const refused: Expectation = { op: "refusal", anyOf: ["definition_refused"] };
 const either = (...of: Expectation[]): Expectation => ({ op: "any", of });
 const NEVER_5XX: Expectation = { op: "custom", name: "builder-never-5xx" };
 
-const definitionBody = (text: string | (() => string)): ((ctx: BuilderCtx) => SaveSpec) => (ctx) => ({ body: retargetDefinitionText(typeof text === "function" ? text() : text, ctx.formId) });
+const definitionBody =
+  (text: string | (() => string)): ((ctx: BuilderCtx) => SaveSpec) =>
+  (ctx) => ({ body: retargetDefinitionText(typeof text === "function" ? text() : text, ctx.formId) });
 
 /** The base fixture as a save body for this run. */
 export function baseBody(ctx: Pick<BuilderCtx, "formId">): string {
@@ -35,7 +40,10 @@ export function baseBody(ctx: Pick<BuilderCtx, "formId">): string {
 }
 
 function definitionTextOf(vector: Vector, variantId: string): string {
-  const fixture: Fixture = variantId === "(base)" ? vector.fixture : { ...vector.fixture, ...vector.variants?.find((variant) => variant.id === variantId)?.fixture };
+  const fixture: Fixture =
+    variantId === "(base)"
+      ? vector.fixture
+      : { ...vector.fixture, ...vector.variants?.find((variant) => variant.id === variantId)?.fixture };
   return resolveDefinitionText(fixture);
 }
 
@@ -69,7 +77,8 @@ function defRows(id: string, rows: DefRow[], extra: Partial<BuilderSpec> = {}): 
   };
 }
 
-const sizeOfBody = (spec: SaveSpec): number => (typeof spec.body === "string" ? Buffer.byteLength(spec.body) : spec.body.length);
+const sizeOfBody = (spec: SaveSpec): number =>
+  typeof spec.body === "string" ? Buffer.byteLength(spec.body) : spec.body.length;
 
 /** A definition body of exactly `bytes` bytes: the base fixture with a metadata member padded to the size. */
 export function paddedBody(formId: string, bytes: number): string {
@@ -84,20 +93,30 @@ export function paddedBody(formId: string, bytes: number): string {
 const encoder = new TextEncoder();
 const bytesOf = (text: string): Uint8Array => encoder.encode(text);
 
-const infinityBody = (ctx: BuilderCtx): SaveSpec => ({ body: baseBody(ctx).replace('"securitySuiteFixture":"1"', '"securitySuiteFixture":"1","n":1e999,"m":-1e999') });
+const infinityBody = (ctx: BuilderCtx): SaveSpec => ({
+  body: baseBody(ctx).replace('"securitySuiteFixture":"1"', '"securitySuiteFixture":"1","n":1e999,"m":-1e999')
+});
 
-const duplicateKeyBody = (ctx: BuilderCtx): SaveSpec => ({ body: `{"id":${JSON.stringify(`${ctx.formId}_first`)},${baseBody(ctx).slice(1)}` });
+const duplicateKeyBody = (ctx: BuilderCtx): SaveSpec => ({
+  body: `{"id":${JSON.stringify(`${ctx.formId}_first`)},${baseBody(ctx).slice(1)}`
+});
 
 const nestedBody = (depth: number): string => `${"[".repeat(depth)}${"]".repeat(depth)}`;
 
 /** The id a duplicate-key body means to store: the last member wins in every JSON reader the suite knows of. */
-async function readBackIdIs(ctx: BuilderCtx, expected: string, outcome: { observation: { kind: string } }): Promise<string | undefined> {
+async function readBackIdIs(
+  ctx: BuilderCtx,
+  expected: string,
+  outcome: { observation: { kind: string } }
+): Promise<string | undefined> {
   if (outcome.observation.kind !== "answer") {
     return undefined;
   }
   const stored = await ctx.host?.readBack(ctx, "page build after duplicate keys");
   const id = (stored?.definition as { id?: unknown } | undefined)?.id;
-  return id === expected ? undefined : `the host accepted a body with two "id" members and stored the id ${JSON.stringify(id)}, not ${JSON.stringify(expected)}: its parser and the judge may read different documents`;
+  return id === expected
+    ? undefined
+    : `the host accepted a body with two "id" members and stored the id ${JSON.stringify(id)}, not ${JSON.stringify(expected)}: its parser and the judge may read different documents`;
 }
 
 export const BUILDER_SPECS: Record<string, BuilderSpec> = {
@@ -126,7 +145,21 @@ export const BUILDER_SPECS: Record<string, BuilderSpec> = {
     { of: "(base)", expect: refused },
     { of: "unknown-type-with-types-sent", expect: saved }
   ]),
-  "DEF-09": { rows: [{ id: "(base)", scenario: "secrets-public", expect: { op: "all", of: [{ op: "textExcludes", markers: [SUITE_MARKER] }, { op: "textIncludes", markers: [DECOY_MARKER] }] } }] },
+  "DEF-09": {
+    rows: [
+      {
+        id: "(base)",
+        scenario: "secrets-public",
+        expect: {
+          op: "all",
+          of: [
+            { op: "textExcludes", markers: [SUITE_MARKER] },
+            { op: "textIncludes", markers: [DECOY_MARKER] }
+          ]
+        }
+      }
+    ]
+  },
   "DEF-10": {
     rows: [
       {
@@ -177,20 +210,90 @@ export const BUILDER_SPECS: Record<string, BuilderSpec> = {
     rows: [
       { id: "empty-body", save: () => ({ body: "" }), expect: refusedAs("bad_document"), htmlOk: true },
       { id: "open-brace", save: () => ({ body: "{" }), expect: refusedAs("bad_document") },
-      { id: "byte-order-mark", save: (ctx) => ({ body: `﻿${baseBody(ctx)}` }), expect: either(refusedAs("bad_document"), refused), chain: false },
-      { id: "invalid-utf8", save: (ctx) => ({ body: new Uint8Array([...bytesOf(baseBody(ctx).slice(0, -1)), 0x2c, 0x22, 0x78, 0x22, 0x3a, 0x22, 0xff, 0xfe, 0x22, 0x7d]) }), expect: refusedAs("bad_document") },
-      { id: "json-depth-257", save: () => ({ body: nestedBody(257) }), expect: either(refusedAs("bad_document"), refused) },
+      {
+        id: "byte-order-mark",
+        save: (ctx) => ({ body: `﻿${baseBody(ctx)}` }),
+        expect: either(refusedAs("bad_document"), refused),
+        chain: false
+      },
+      {
+        id: "invalid-utf8",
+        save: (ctx) => ({
+          body: new Uint8Array([
+            ...bytesOf(baseBody(ctx).slice(0, -1)),
+            0x2c,
+            0x22,
+            0x78,
+            0x22,
+            0x3a,
+            0x22,
+            0xff,
+            0xfe,
+            0x22,
+            0x7d
+          ])
+        }),
+        expect: refusedAs("bad_document")
+      },
+      {
+        id: "json-depth-257",
+        save: () => ({ body: nestedBody(257) }),
+        expect: either(refusedAs("bad_document"), refused)
+      },
       { id: "numbers-past-the-float-range", save: infinityBody, expect: either(refusedAs("bad_document"), refused) },
-      { id: "duplicate-id-members", save: duplicateKeyBody, expect: either(saved, refused), after: (ctx, outcome) => readBackIdIs(ctx, ctx.formId, outcome) },
+      {
+        id: "duplicate-id-members",
+        save: duplicateKeyBody,
+        expect: either(saved, refused),
+        after: (ctx, outcome) => readBackIdIs(ctx, ctx.formId, outcome)
+      },
       { id: "nul-in-an-id", save: definitionBody(() => hostileId("a\u0000b")), expect: NEVER_5XX }
     ]
   },
-  "BLD-07": { rows: [{ id: "idempotent-and-stable", scenario: "twice", expect: { op: "all", of: [{ op: "answerPath", path: "sameHash", equals: true }, { op: "answerPath", path: "readBackMatchesResponse", equals: true }, { op: "answerPath", path: "unknownKeyKept", equals: true }] }, gate: { status: "enforced" } }] },
+  "BLD-07": {
+    rows: [
+      {
+        id: "idempotent-and-stable",
+        scenario: "twice",
+        expect: {
+          op: "all",
+          of: [
+            { op: "answerPath", path: "sameHash", equals: true },
+            { op: "answerPath", path: "readBackMatchesResponse", equals: true },
+            { op: "answerPath", path: "unknownKeyKept", equals: true }
+          ]
+        },
+        gate: { status: "enforced" }
+      }
+    ]
+  },
   "BLD-08": {
     rows: [
-      { id: "anonymous-copy", scenario: "secrets-public", expect: { op: "all", of: [{ op: "textExcludes", markers: [SUITE_MARKER] }, { op: "textIncludes", markers: [DECOY_MARKER] }] } },
+      {
+        id: "anonymous-copy",
+        scenario: "secrets-public",
+        expect: {
+          op: "all",
+          of: [
+            { op: "textExcludes", markers: [SUITE_MARKER] },
+            { op: "textIncludes", markers: [DECOY_MARKER] }
+          ]
+        }
+      },
       // SEC-03 on the submissions service: the check answer names where and which code, never the rule's text.
-      { id: "check-answer-names-where-and-code", scenario: "secrets-check", profiles: ["submissions"], expect: { op: "all", of: [{ op: "textExcludes", markers: [SUITE_MARKER] }, { op: "answerPath", path: "ok", equals: true }] }, skipNote: "this host has no check route" }
+      {
+        id: "check-answer-names-where-and-code",
+        scenario: "secrets-check",
+        profiles: ["submissions"],
+        expect: {
+          op: "all",
+          of: [
+            { op: "textExcludes", markers: [SUITE_MARKER] },
+            { op: "answerPath", path: "ok", equals: true }
+          ]
+        },
+        skipNote: "this host has no check route"
+      }
     ]
   }
 };
@@ -219,7 +322,13 @@ export const BUILDER_FORM_OF: Readonly<Record<string, readonly string[]>> = {
 
 /** Whether the vector has rows on the builder profile (its own, or through {@link BUILDER_FORM_OF}). */
 export function runsOnBuilder(vector: Vector): boolean {
-  return BUILDER_SPECS[vector.id] !== undefined || (vector.class === "builder" && DERIVED_BUILDER_IDS.includes(vector.id)) || BUILDER_FORM_OF[vector.id] !== undefined || vector.id === "SEC-01" || vector.id === "SEC-05";
+  return (
+    BUILDER_SPECS[vector.id] !== undefined ||
+    (vector.class === "builder" && DERIVED_BUILDER_IDS.includes(vector.id)) ||
+    BUILDER_FORM_OF[vector.id] !== undefined ||
+    vector.id === "SEC-01" ||
+    vector.id === "SEC-05"
+  );
 }
 
 /** Rows judged over the whole run, with no request of their own. */
@@ -234,7 +343,9 @@ export function builderRowLines(vector: Vector, describe: (expect: Expectation) 
   if (spec === undefined) {
     const forms = BUILDER_FORM_OF[vector.id];
     if (forms !== undefined) {
-      return [`  builder form of this vector: ${forms.join(", ")} (select ${vector.id} in a --builder run to run them)`];
+      return [
+        `  builder form of this vector: ${forms.join(", ")} (select ${vector.id} in a --builder run to run them)`
+      ];
     }
     return DERIVED_BUILDER_IDS.includes(vector.id) ? ["  builder: derived row, judged over the whole run"] : [];
   }

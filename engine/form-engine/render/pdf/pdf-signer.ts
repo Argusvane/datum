@@ -18,14 +18,23 @@ export interface WebCryptoPdfSignerOptions {
 }
 
 function pemToBase64(text: string): string {
-  return text.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
+  return text
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "");
 }
 
-function importParameters(algorithm: PdfSignatureAlgorithm): { algorithm: RsaHashedImportParams | EcKeyImportParams; sign: AlgorithmIdentifier | EcdsaParams } {
+function importParameters(algorithm: PdfSignatureAlgorithm): {
+  algorithm: RsaHashedImportParams | EcKeyImportParams;
+  sign: AlgorithmIdentifier | EcdsaParams;
+} {
   if (algorithm === "RSASSA-PKCS1-v1_5-SHA256") {
     return { algorithm: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, sign: { name: "RSASSA-PKCS1-v1_5" } };
   }
-  return { algorithm: { name: "ECDSA", namedCurve: algorithm === "ECDSA-P384-SHA256" ? "P-384" : "P-256" }, sign: { name: "ECDSA", hash: "SHA-256" } };
+  return {
+    algorithm: { name: "ECDSA", namedCurve: algorithm === "ECDSA-P384-SHA256" ? "P-384" : "P-256" },
+    sign: { name: "ECDSA", hash: "SHA-256" }
+  };
 }
 
 /** A signer on WebCrypto. ECDSA values come back as `r‖s`, which the kernel accepts as they are. */
@@ -52,7 +61,13 @@ export function createWebCryptoPdfSigner(options: WebCryptoPdfSignerOptions): Pd
 
 /** Verifies a signature the kernel reported, with WebCrypto, from the signer's SPKI the report carries. */
 export async function verifyWithWebCrypto(
-  report: { toBeVerified: string; signature: string; signatureP1363?: string; signatureAlgorithm: string; signer: { publicKey: string } | null },
+  report: {
+    toBeVerified: string;
+    signature: string;
+    signatureP1363?: string;
+    signatureAlgorithm: string;
+    signer: { publicKey: string } | null;
+  },
   subtle: SubtleCrypto | undefined = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle
 ): Promise<boolean> {
   if (!subtle || !report.signer) {
@@ -68,7 +83,12 @@ export async function verifyWithWebCrypto(
     for (const namedCurve of ["P-256", "P-384"] as const) {
       try {
         const key = await subtle.importKey("spki", spki, { name: "ECDSA", namedCurve }, false, ["verify"]);
-        return await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, base64ToBytes(report.signatureP1363) as BufferSource, data);
+        return await subtle.verify(
+          { name: "ECDSA", hash: "SHA-256" },
+          key,
+          base64ToBytes(report.signatureP1363) as BufferSource,
+          data
+        );
       } catch {
         // the other curve
       }
@@ -85,7 +105,11 @@ export function createFetchTimestamper(url: string, fetchImpl?: typeof fetch): P
       if (!doFetch) {
         throw new Error("fetch is not available here; give the timestamper a fetch");
       }
-      const response = await doFetch(url, { method: "POST", headers: { "Content-Type": "application/timestamp-query" }, body: request as BufferSource });
+      const response = await doFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/timestamp-query" },
+        body: request as BufferSource
+      });
       if (!response.ok) {
         throw new Error(`The timestamp authority answered ${response.status}`);
       }

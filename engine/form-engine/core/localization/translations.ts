@@ -24,7 +24,14 @@ import { isRecord } from "../util/values.js";
  */
 export type TranslationKind = "form" | "components" | "chrome" | "journeys" | "pdf" | "texts";
 
-export const TRANSLATION_KINDS: readonly TranslationKind[] = ["form", "components", "chrome", "journeys", "pdf", "texts"];
+export const TRANSLATION_KINDS: readonly TranslationKind[] = [
+  "form",
+  "components",
+  "chrome",
+  "journeys",
+  "pdf",
+  "texts"
+];
 
 /** The `texts` owner whose entries are the form texts, by key (`summaryHeading`, `dataGridAdd`). */
 export const TEXTS_FORM_OWNER = "form";
@@ -224,7 +231,11 @@ export const addressOf = {
  * `undefined` for a path that names no text, an index that is out of range, or an id or value
  * the map may not hold.
  */
-export function addressOfPropertyPath(node: ComponentNode, propertyPath: string, isRoot: boolean): TextAddress | undefined {
+export function addressOfPropertyPath(
+  node: ComponentNode,
+  propertyPath: string,
+  isRoot: boolean
+): TextAddress | undefined {
   const configuration = isRecord(node.configuration) ? node.configuration : {};
   if (propertyPath.startsWith("messages.")) {
     const code = propertyPath.slice("messages.".length);
@@ -260,7 +271,9 @@ export function addressOfPropertyPath(node: ComponentNode, propertyPath: string,
     // A printed form's running header and footer slots, where the print model resolves them.
     const band = segments[1];
     const slot = segments[2];
-    return (band === "header" || band === "footer") && (slot === "start" || slot === "end") ? addressOf.printSlot(band, slot) : undefined;
+    return (band === "header" || band === "footer") && (slot === "start" || slot === "end")
+      ? addressOf.printSlot(band, slot)
+      : undefined;
   }
   if (!isRoot && segments.length === 3 && segments[0] === "tabs" && segments[2] === "label") {
     // A tab caption is named by the tab's id, like an option by its value.
@@ -283,7 +296,12 @@ export function addressOfPropertyPath(node: ComponentNode, propertyPath: string,
       part = isRecord(part) ? itemAt(part.parts, segments[at + 1]!) : undefined;
       at += 2;
     }
-    if (at !== segments.length - 1 || !CHROME_TEXT_PROPERTIES.has(segments[at]!) || !isRecord(part) || typeof part.id !== "string") {
+    if (
+      at !== segments.length - 1 ||
+      !CHROME_TEXT_PROPERTIES.has(segments[at]!) ||
+      !isRecord(part) ||
+      typeof part.id !== "string"
+    ) {
       return undefined;
     }
     return safeAddress(addressOf.chrome(part.id, segments[at]!));
@@ -340,7 +358,11 @@ function nodeAt(root: unknown, keys: readonly string[]): unknown {
 }
 
 /** The entry at `address` in `locale` (the map's key exactly as written), or `undefined`. */
-export function readTranslation(map: FormTranslations | undefined, locale: string, address: TextAddress): TranslationEntry | undefined {
+export function readTranslation(
+  map: FormTranslations | undefined,
+  locale: string,
+  address: TextAddress
+): TranslationEntry | undefined {
   if (!map || !isSafeSegment(locale) || !isSafeAddress(address) || address.path.length === 0) {
     return undefined;
   }
@@ -353,7 +375,11 @@ export function readTranslation(map: FormTranslations | undefined, locale: strin
  * catalog's key ignoring case and `_` against `-` (a host's spelling need not be the form's);
  * an empty string is no text.
  */
-export function readCatalogText(catalog: TranslationCatalog | undefined, locale: string, address: TextAddress): string | undefined {
+export function readCatalogText(
+  catalog: TranslationCatalog | undefined,
+  locale: string,
+  address: TextAddress
+): string | undefined {
   if (!catalog || !isSafeAddress(address) || address.path.length === 0) {
     return undefined;
   }
@@ -365,7 +391,11 @@ export function readCatalogText(catalog: TranslationCatalog | undefined, locale:
  * fourth rung of {@link lookupText}: what the form shows a regional language that has no text of
  * its own. `undefined` when `locale` is already a primary tag or the base language has none.
  */
-export function readPrimaryTranslationText(map: FormTranslations | undefined, locale: string, address: TextAddress): string | undefined {
+export function readPrimaryTranslationText(
+  map: FormTranslations | undefined,
+  locale: string,
+  address: TextAddress
+): string | undefined {
   if (!map || !isSafeAddress(address) || address.path.length === 0) {
     return undefined;
   }
@@ -393,7 +423,11 @@ function mapText(map: FormTranslations, key: string | undefined, address: TextAd
  * subtag's (none when the tag is already primary). Tags compare case-insensitively with `_` read
  * as `-`; a key spelled exactly as asked wins over another spelling of the same tag.
  */
-function matchLocaleKey(holder: Record<string, unknown>, locale: string, mode: "exact" | "primary"): string | undefined {
+function matchLocaleKey(
+  holder: Record<string, unknown>,
+  locale: string,
+  mode: "exact" | "primary"
+): string | undefined {
   const normalized = normalizeLocaleTag(locale);
   const wanted = mode === "exact" ? normalized : primaryLocaleSubtag(normalized);
   if (mode === "primary" && wanted === normalized) {
@@ -483,7 +517,8 @@ export function listTranslations(
   if (!map) {
     return out;
   }
-  const locales = locale === undefined ? Object.keys(map) : Object.prototype.hasOwnProperty.call(map, locale) ? [locale] : [];
+  const locales =
+    locale === undefined ? Object.keys(map) : Object.prototype.hasOwnProperty.call(map, locale) ? [locale] : [];
   for (const code of locales) {
     const byKind = map[code];
     if (!isSafeSegment(code) || !isRecord(byKind)) {
@@ -508,7 +543,12 @@ export function listTranslations(
   return out;
 }
 
-function walkEntries(tree: Record<string, unknown>, path: string[], visit: (path: string[], entry: TranslationEntry) => void, depth = 0): void {
+function walkEntries(
+  tree: Record<string, unknown>,
+  path: string[],
+  visit: (path: string[], entry: TranslationEntry) => void,
+  depth = 0
+): void {
   if (depth > MAX_TREE_DEPTH) {
     return;
   }
@@ -532,7 +572,11 @@ function walkEntries(tree: Record<string, unknown>, path: string[], visit: (path
  * changes or the write cannot land: a key on the way holds an entry (an address cannot run
  * through a leaf), or an entry is written where a tree stands. An absent `root` reads as `{}`.
  */
-function setAt(root: Record<string, unknown> | undefined, keys: readonly string[], value: unknown): Record<string, unknown> | undefined {
+function setAt(
+  root: Record<string, unknown> | undefined,
+  keys: readonly string[],
+  value: unknown
+): Record<string, unknown> | undefined {
   const [head, ...rest] = keys;
   if (head === undefined) {
     return root;
@@ -589,7 +633,8 @@ export function writeTranslation(
   }
   // A blank text is no wording: the grid, the agent and an import all treat a cell so. The text
   // itself is kept as the author wrote it; the trim only decides blankness.
-  const entry: TranslationEntry | undefined = text.trim() === "" ? undefined : { text, source: sourceHash(defaultText) };
+  const entry: TranslationEntry | undefined =
+    text.trim() === "" ? undefined : { text, source: sourceHash(defaultText) };
   const existing = readTranslation(map, locale, address);
   if (entry && existing && existing.text === entry.text && existing.source === entry.source) {
     return base;
@@ -611,7 +656,13 @@ export function writeTranslationEntry(
   entry: TranslationEntry
 ): FormTranslations {
   const base = map ?? {};
-  if (!isSafeSegment(locale) || !isSafeAddress(address) || address.path.length === 0 || !isTranslationEntry(entry) || entry.text.trim() === "") {
+  if (
+    !isSafeSegment(locale) ||
+    !isSafeAddress(address) ||
+    address.path.length === 0 ||
+    !isTranslationEntry(entry) ||
+    entry.text.trim() === ""
+  ) {
     return base;
   }
   const source = boundedSource(entry.source);
@@ -641,7 +692,13 @@ export interface TranslationEdit {
  * once (`owned` remembers the copies), so a batch of writes costs the width of the levels it
  * touches once, not once per write. Answers whether the write landed.
  */
-function setInPlace(root: Record<string, unknown>, keys: readonly string[], at: number, value: unknown, owned: Set<object>): boolean {
+function setInPlace(
+  root: Record<string, unknown>,
+  keys: readonly string[],
+  at: number,
+  value: unknown,
+  owned: Set<object>
+): boolean {
   const head = keys[at]!;
   const has = Object.prototype.hasOwnProperty.call(root, head);
   const current = has ? root[head] : undefined;
@@ -654,7 +711,12 @@ function setInPlace(root: Record<string, unknown>, keys: readonly string[], at: 
       return true;
     }
     // A tree a deletion of this batch emptied is not there any more (the sweep has not run yet).
-    if (isTranslationEntry(value) && isRecord(current) && !isTranslationEntry(current) && Object.keys(current).length > 0) {
+    if (
+      isTranslationEntry(value) &&
+      isRecord(current) &&
+      !isTranslationEntry(current) &&
+      Object.keys(current).length > 0
+    ) {
       return false;
     }
     root[head] = value;
@@ -725,7 +787,9 @@ export function writeTranslations(
     // A `source` the caller gave that is not a fingerprint is not trusted, and not taken for the
     // current default's either: the entry is kept, marked as made against other wording.
     const entry: TranslationEntry | undefined =
-      text.trim() === "" ? undefined : { text, source: edit.source === undefined ? sourceHash(edit.defaultText) : boundedSource(edit.source) };
+      text.trim() === ""
+        ? undefined
+        : { text, source: edit.source === undefined ? sourceHash(edit.defaultText) : boundedSource(edit.source) };
     const keys = [locale, ...keyPath(address)];
     const existing = nodeAt(working, keys);
     if (entry && isTranslationEntry(existing) && existing.text === entry.text && existing.source === entry.source) {
@@ -808,8 +872,18 @@ function cloneData<T>(value: T): T {
  * Duplicate or paste: in every locale, the owner `fromOwner`'s tree copied under `toOwner`
  * (replacing whatever `toOwner` had). Not for kind `form`, which has no owner.
  */
-export function copyTranslations(map: FormTranslations | undefined, kind: TranslationKind, fromOwner: string, toOwner: string): FormTranslations {
-  if (kind === "form" || fromOwner === toOwner || !isSafeAddress({ kind, owner: fromOwner }) || !isSafeAddress({ kind, owner: toOwner })) {
+export function copyTranslations(
+  map: FormTranslations | undefined,
+  kind: TranslationKind,
+  fromOwner: string,
+  toOwner: string
+): FormTranslations {
+  if (
+    kind === "form" ||
+    fromOwner === toOwner ||
+    !isSafeAddress({ kind, owner: fromOwner }) ||
+    !isSafeAddress({ kind, owner: toOwner })
+  ) {
     return map ?? {};
   }
   return eachLocale(map, (locale) => {
@@ -823,7 +897,11 @@ export function copyTranslations(map: FormTranslations | undefined, kind: Transl
  * a component, part, journey or layout id renamed (`{ kind, owner }` to `{ kind, owner }`), or an
  * option value or page id (`{ kind, owner, path: ["options", old] }` to `[..., "options", new]`).
  */
-export function moveTranslations(map: FormTranslations | undefined, from: TranslationPrefix, to: TranslationPrefix): FormTranslations {
+export function moveTranslations(
+  map: FormTranslations | undefined,
+  from: TranslationPrefix,
+  to: TranslationPrefix
+): FormTranslations {
   if (!isSafeAddress(from) || !isSafeAddress(to)) {
     return map ?? {};
   }
@@ -950,7 +1028,11 @@ function inKeyOrder(before: FormTranslations, next: FormTranslations, from: stri
   for (const key of Object.keys(before)) {
     if (Object.prototype.hasOwnProperty.call(next, key)) {
       wanted.push(key);
-    } else if (key === to && !Object.prototype.hasOwnProperty.call(before, from) && Object.prototype.hasOwnProperty.call(next, from)) {
+    } else if (
+      key === to &&
+      !Object.prototype.hasOwnProperty.call(before, from) &&
+      Object.prototype.hasOwnProperty.call(next, from)
+    ) {
       wanted.push(from);
     }
   }
@@ -973,7 +1055,10 @@ function inKeyOrder(before: FormTranslations, next: FormTranslations, from: stri
 /** A locale's object with its kinds in {@link TRANSLATION_KINDS} order and anything else after them, as it came. */
 function inKindOrder(locale: LocaleTranslations): LocaleTranslations {
   const keys = Object.keys(locale);
-  const ordered = [...TRANSLATION_KINDS.filter((kind) => keys.includes(kind)), ...keys.filter((key) => !(TRANSLATION_KINDS as readonly string[]).includes(key))];
+  const ordered = [
+    ...TRANSLATION_KINDS.filter((kind) => keys.includes(kind)),
+    ...keys.filter((key) => !(TRANSLATION_KINDS as readonly string[]).includes(key))
+  ];
   if (ordered.every((key, index) => key === keys[index])) {
     return locale;
   }
@@ -1018,7 +1103,12 @@ interface ReadContext<Leaf> {
  * `path` is the address of `value`, shared and extended in place on the way down (a map of
  * thousands of entries is read without a new array per node); the drop callback copies it.
  */
-function readTree<Leaf>(value: unknown, ctx: ReadContext<Leaf>, path: string[], depth: number): Record<string, unknown> | undefined {
+function readTree<Leaf>(
+  value: unknown,
+  ctx: ReadContext<Leaf>,
+  path: string[],
+  depth: number
+): Record<string, unknown> | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -1058,7 +1148,13 @@ function readTree<Leaf>(value: unknown, ctx: ReadContext<Leaf>, path: string[], 
 }
 
 /** Merges `loser` into `winner` where `winner` has nothing, reporting each value of `loser` that has to go. */
-function mergeInto(winner: Record<string, unknown>, loser: Record<string, unknown>, path: readonly string[], isLeaf: (value: unknown) => boolean, drop: (path: readonly string[]) => void): void {
+function mergeInto(
+  winner: Record<string, unknown>,
+  loser: Record<string, unknown>,
+  path: readonly string[],
+  isLeaf: (value: unknown) => boolean,
+  drop: (path: readonly string[]) => void
+): void {
   for (const [key, value] of Object.entries(loser)) {
     const here = [...path, key];
     if (!Object.prototype.hasOwnProperty.call(winner, key)) {
@@ -1121,7 +1217,11 @@ function readLocales<Leaf>(
           ctx.drop(here);
         } else if (ctx.isBlank(tree)) {
           continue;
-        } else if (ctx.readLeaf(tree) !== undefined || (isRecord(tree) && ctx.looksLikeLeaf(tree)) || (!isRecord(tree) && !ctx.isBlank(tree))) {
+        } else if (
+          ctx.readLeaf(tree) !== undefined ||
+          (isRecord(tree) && ctx.looksLikeLeaf(tree)) ||
+          (!isRecord(tree) && !ctx.isBlank(tree))
+        ) {
           // An entry where an owner's tree belongs is an address with no property, which nothing can name.
           ctx.drop(here);
         } else {
@@ -1164,7 +1264,10 @@ function readLocales<Leaf>(
   const out: Record<string, Record<string, unknown>> = {};
   for (const [target, group] of groups) {
     const ordered = [...group.filter(([code]) => code === target), ...group.filter(([code]) => code !== target)];
-    const [first, ...rest] = ordered as [[string, Record<string, unknown>], ...Array<[string, Record<string, unknown>]>];
+    const [first, ...rest] = ordered as [
+      [string, Record<string, unknown>],
+      ...Array<[string, Record<string, unknown>]>
+    ];
     const merged = first[1];
     for (const [code, other] of rest) {
       for (const kind of Object.keys(other)) {
@@ -1198,7 +1301,12 @@ function looksLikeEntry(value: Record<string, unknown>): boolean {
 }
 
 function entryContext(drop: (path: readonly string[]) => void): ReadContext<TranslationEntry> {
-  return { readLeaf: readEntryLeaf, isBlank: (value) => isTranslationEntry(value) && value.text.trim() === "", looksLikeLeaf: looksLikeEntry, drop };
+  return {
+    readLeaf: readEntryLeaf,
+    isBlank: (value) => isTranslationEntry(value) && value.text.trim() === "",
+    looksLikeLeaf: looksLikeEntry,
+    drop
+  };
 }
 
 /**
@@ -1208,7 +1316,10 @@ function entryContext(drop: (path: readonly string[]) => void): ReadContext<Tran
  * language codes: a key that names one of them in another case or with `_` for `-` is read under
  * the declared spelling (two such keys merge), so a lookup by the declared code finds it.
  */
-export function readFormTranslations(value: unknown, declaredLocales?: readonly string[]): FormTranslations | undefined {
+export function readFormTranslations(
+  value: unknown,
+  declaredLocales?: readonly string[]
+): FormTranslations | undefined {
   return readFormTranslationsReport(value, declaredLocales).translations;
 }
 
@@ -1234,7 +1345,11 @@ export function readFormTranslationsReport(
 
 /** A host's catalog read the same way, its leaves non-empty strings. */
 export function readTranslationCatalog(value: unknown): TranslationCatalog | undefined {
-  const ctx: ReadContext<string> = { readLeaf: readCatalogLeaf, isBlank: (leaf) => typeof leaf === "string" && leaf.trim() === "", looksLikeLeaf: () => false, drop: () => undefined };
+  const ctx: ReadContext<string> = {
+    readLeaf: readCatalogLeaf,
+    isBlank: (leaf) => typeof leaf === "string" && leaf.trim() === "",
+    looksLikeLeaf: () => false,
+    drop: () => undefined
+  };
   return readLocales(value, ctx) as TranslationCatalog | undefined;
 }
-

@@ -42,10 +42,19 @@ const { createHash } = await import("node:crypto");
 const MANIFEST_SRI = `sha384-${createHash("sha384").update(manifestText).digest("base64")}`;
 const sri = (path) => manifest.files[path];
 
-const STRICT = "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:";
+const STRICT =
+  "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:";
 const NO_BLOB_WORKER = STRICT.replace("worker-src blob:", "worker-src 'self'");
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".ttf": "font/ttf", ".wasm": "application/wasm" };
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".ttf": "font/ttf",
+  ".wasm": "application/wasm"
+};
 
 /** A page: its policy and its script, a module of its own (the policy allows no inline script). */
 function html(policyName, script) {
@@ -57,7 +66,12 @@ const FORM_DEFINITION = {
   version: "1.0.0",
   schemaVersion: "1",
   localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }] },
-  root: { id: "root", type: "form", configuration: { title: "Pinned" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+  root: {
+    id: "root",
+    type: "form",
+    configuration: { title: "Pinned" },
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  }
 };
 
 // The form's page script: renders a PDF and says what happened.
@@ -193,8 +207,18 @@ const server = createServer((request, response) => {
     response.end(SCRIPTS[path]);
     return;
   }
-  const file = path === "/pkg/integrity.json" ? manifestPath : path.startsWith("/pkg/dist/") ? normalize(join(dist, path.slice("/pkg/dist/".length))) : undefined;
-  if (!file || (file !== manifestPath && !file.startsWith(dist + sep)) || !existsSync(file) || !statSync(file).isFile()) {
+  const file =
+    path === "/pkg/integrity.json"
+      ? manifestPath
+      : path.startsWith("/pkg/dist/")
+        ? normalize(join(dist, path.slice("/pkg/dist/".length)))
+        : undefined;
+  if (
+    !file ||
+    (file !== manifestPath && !file.startsWith(dist + sep)) ||
+    !existsSync(file) ||
+    !statSync(file).isFile()
+  ) {
     response.writeHead(404);
     response.end();
     return;
@@ -217,7 +241,9 @@ async function run(name, path, judge, timeout = 20000) {
   await page.exposeFunction("__violation", (text) => violations.push(text));
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (event) =>
-      window.__violation(`${event.violatedDirective} ${event.blockedURI}${event.sample ? ` "${event.sample}"` : ""}${window.__step ? ` (${window.__step})` : ""}`)
+      window.__violation(
+        `${event.violatedDirective} ${event.blockedURI}${event.sample ? ` "${event.sample}"` : ""}${window.__step ? ` (${window.__step})` : ""}`
+      )
     );
   });
   page.on("pageerror", (error) => errors.push(error.message));
@@ -225,7 +251,12 @@ async function run(name, path, judge, timeout = 20000) {
   try {
     await page.goto(`${origin}${path}`);
     await page.waitForFunction(() => window.__result !== undefined, null, { timeout });
-    result = await Promise.race([page.evaluate(() => window.__result), new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: `timed out (${timeout / 1000} s)` }), timeout))]);
+    result = await Promise.race([
+      page.evaluate(() => window.__result),
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ ok: false, message: `timed out (${timeout / 1000} s)` }), timeout)
+      )
+    ]);
   } catch (error) {
     result = { ok: false, message: `the page did not run: ${error.message}` };
   }
@@ -249,7 +280,8 @@ await run("form", "/form.html", (result, { requests, violations }) => {
 await run("form-wrong", "/form-wrong.html", (result) => {
   const problems = [];
   if (result.ok) problems.push("the PDF was made from a module that does not match");
-  else if (result.name !== "IntegrityError" || !/sha384 digest is sha384-/.test(result.message)) problems.push(`refused, but not for the digest: ${JSON.stringify(result)}`);
+  else if (result.name !== "IntegrityError" || !/sha384 digest is sha384-/.test(result.message))
+    problems.push(`refused, but not for the digest: ${JSON.stringify(result)}`);
   return problems;
 });
 
@@ -259,8 +291,10 @@ await run("builder", "/builder.html", (result, { requests, violations }) => {
   for (const path of ["/pkg/dist/datum-pdf.js", "/pkg/dist/datum-pdf-pages.js", "/pkg/dist/pdfjs/pdf.worker.min.mjs"]) {
     if (!requestedOnce(requests, path)) problems.push(`${path} was not fetched exactly once`);
   }
-  if (!requests.some((request) => request.startsWith("/pkg/dist/pdfjs/standard_fonts/"))) problems.push("no standard font was fetched through the page");
-  if (requests.some((request) => request.startsWith("/pkg/dist/pdfjs/iccs/") || request.includes("nowasm_fallback"))) problems.push("pdf.js fetched a file the manifest mode does not check");
+  if (!requests.some((request) => request.startsWith("/pkg/dist/pdfjs/standard_fonts/")))
+    problems.push("no standard font was fetched through the page");
+  if (requests.some((request) => request.startsWith("/pkg/dist/pdfjs/iccs/") || request.includes("nowasm_fallback")))
+    problems.push("pdf.js fetched a file the manifest mode does not check");
   if (violations.length > 0) problems.push(`policy violations: ${violations.join("; ")}`);
   return problems;
 });
@@ -278,7 +312,8 @@ await run(
   (result, { violations, errors }) => {
     const problems = [];
     if (!result.ok) problems.push(`the builder did not draw: ${JSON.stringify(result)}`);
-    else if (result.bar !== "grid") problems.push(`the shell's own rules are not in force (its bar is display: ${result.bar})`);
+    else if (result.bar !== "grid")
+      problems.push(`the shell's own rules are not in force (its bar is display: ${result.bar})`);
     if (violations.length > 0) problems.push(`policy violations: ${[...new Set(violations)].join("; ")}`);
     if (errors.length > 0) problems.push(`page errors: ${errors.join("; ")}`);
     return problems;
@@ -290,6 +325,8 @@ await browser.close();
 server.close();
 
 for (const row of rows) {
-  console.log(`${row.pass ? "pass" : "FAIL"}  ${row.name.padEnd(15)} ${row.pass ? JSON.stringify(row.result) : row.problems.join(" | ")}`);
+  console.log(
+    `${row.pass ? "pass" : "FAIL"}  ${row.name.padEnd(15)} ${row.pass ? JSON.stringify(row.result) : row.problems.join(" | ")}`
+  );
 }
 process.exit(rows.every((row) => row.pass) ? 0 : 1);

@@ -46,7 +46,10 @@ function declarationsOf(css: string, selector: string, scopes: readonly string[]
   for (const match of css.matchAll(pattern)) {
     const scoped = (match[1] ?? "").split(",").some((part) => {
       const trimmed = part.trim();
-      return trimmed.endsWith(selector) && scopes.some((scope) => trimmed === scope || trimmed.startsWith(`${scope} `) || trimmed.startsWith(`${scope}.`));
+      return (
+        trimmed.endsWith(selector) &&
+        scopes.some((scope) => trimmed === scope || trimmed.startsWith(`${scope} `) || trimmed.startsWith(`${scope}.`))
+      );
     });
     if (scoped) {
       found.push(match[2] ?? "");
@@ -70,7 +73,10 @@ describe("the editors' palette lives in their own theme", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
       }
     }
   });
@@ -92,7 +98,9 @@ describe("the editors' palette lives in their own theme", () => {
   };
 
   const themed = (scopes: readonly string[], selector: string, property: string, token: string): boolean =>
-    declarationsOf(mountedCss(), selector, scopes).some((body) => new RegExp(`${property}\\s*:[^;]*var\\(--db-${token}`).test(body));
+    declarationsOf(mountedCss(), selector, scopes).some((body) =>
+      new RegExp(`${property}\\s*:[^;]*var\\(--db-${token}`).test(body)
+    );
 
   it("the formula editor sets the tooltip, the caret and the cursor with builder tokens", () => {
     const where = host();
@@ -159,7 +167,17 @@ describe("the chrome drawn on a sheet or a paper page", () => {
       const start = CANVAS_CHROME_STYLES.indexOf(`:host([data-sheet-scheme="${scheme}"])`);
       expect(start).toBeGreaterThan(-1);
       const block = CANVAS_CHROME_STYLES.slice(start, CANVAS_CHROME_STYLES.indexOf("}", start));
-      for (const name of ["db-accent", "db-accent-soft", "db-accent-text", "db-focus", "db-surface", "db-surface-sunken", "db-ink", "db-ink-muted", "db-line-input"]) {
+      for (const name of [
+        "db-accent",
+        "db-accent-soft",
+        "db-accent-text",
+        "db-focus",
+        "db-surface",
+        "db-surface-sunken",
+        "db-ink",
+        "db-ink-muted",
+        "db-line-input"
+      ]) {
         expect(block).toContain(`--${name}: ${read(name)};`);
       }
     }
@@ -169,7 +187,10 @@ describe("the chrome drawn on a sheet or a paper page", () => {
   });
 
   it("the canvas panel writes data-sheet-scheme from the scheme the form is drawn in", () => {
-    const source = readFileSync(resolve(process.cwd(), "form-engine/builder/web-component/panels/canvas-element.ts"), "utf8");
+    const source = readFileSync(
+      resolve(process.cwd(), "form-engine/builder/web-component/panels/canvas-element.ts"),
+      "utf8"
+    );
     expect(source).toContain('setAttribute("data-sheet-scheme"');
     expect(source).toContain("controller.canvasColorScheme()");
   });
@@ -193,8 +214,16 @@ describe("the chrome drawn on a sheet or a paper page", () => {
       expect(STUDIO_DARK_TOKENS[name]).toContain("rgb(0 0 0");
     }
     // The docked panels: builder-panels.ts and the modules under panels/ it names.
-    const panels = readdirSync(resolve(process.cwd(), "form-engine/builder/web-component/panels")).map((name) => `web-component/panels/${name}`);
-    for (const file of ["web-component/phone-styles.ts", "web-component/builder-panels.ts", ...panels, "logic/logic-surface.ts", "data/data-surface.ts"]) {
+    const panels = readdirSync(resolve(process.cwd(), "form-engine/builder/web-component/panels")).map(
+      (name) => `web-component/panels/${name}`
+    );
+    for (const file of [
+      "web-component/phone-styles.ts",
+      "web-component/builder-panels.ts",
+      ...panels,
+      "logic/logic-surface.ts",
+      "data/data-surface.ts"
+    ]) {
       const source = readFileSync(resolve(process.cwd(), "form-engine/builder", file), "utf8");
       expect(source, file).not.toMatch(/box-shadow:[^;]*rgb\(22 23 26/);
     }

@@ -12,10 +12,20 @@ export const ENDPOINT_CUSTOMS: Record<string, CustomPredicate> = {
       if (observation.kind === "verdict") {
         return { pass: true, reason: "a verdict" };
       }
-      if (observation.kind === "refusal" && observation.refusal !== "server_error" && observation.refusal !== "malformed_response" && observation.refusal !== "unavailable" && observation.refusal !== "budget") {
+      if (
+        observation.kind === "refusal" &&
+        observation.refusal !== "server_error" &&
+        observation.refusal !== "malformed_response" &&
+        observation.refusal !== "unavailable" &&
+        observation.refusal !== "budget"
+      ) {
         return { pass: true, reason: observation.refusal };
       }
-      return { pass: false, reason: observation.kind === "refusal" ? `${observation.refusal}: ${observation.detail}` : `got ${observation.kind}` };
+      return {
+        pass: false,
+        reason:
+          observation.kind === "refusal" ? `${observation.refusal}: ${observation.detail}` : `got ${observation.kind}`
+      };
     }
   },
   /**
@@ -25,15 +35,31 @@ export const ENDPOINT_CUSTOMS: Record<string, CustomPredicate> = {
    * over-limit body and hangs until the suite's timeout (refusal `budget`) is a FAIL.
    */
   "body-limit": {
-    describe: () => "a body over --body-limit is refused 413 bad_document (any other typed answer: WARN, the limit differs; no answer: FAIL)",
+    describe: () =>
+      "a body over --body-limit is refused 413 bad_document (any other typed answer: WARN, the limit differs; no answer: FAIL)",
     check: (observation) => {
       if (observation.kind === "refusal" && observation.refusal === "too_large") {
         return { pass: true, reason: "413" };
       }
-      if (observation.kind === "verdict" || (observation.kind === "refusal" && observation.refusal !== "server_error" && observation.refusal !== "malformed_response" && observation.refusal !== "unavailable" && observation.refusal !== "budget")) {
-        return { pass: true, warn: true, reason: `the body was not refused as too large (${observation.kind === "verdict" ? "judged" : observation.refusal}): this server's limit differs from --body-limit, or there is none` };
+      if (
+        observation.kind === "verdict" ||
+        (observation.kind === "refusal" &&
+          observation.refusal !== "server_error" &&
+          observation.refusal !== "malformed_response" &&
+          observation.refusal !== "unavailable" &&
+          observation.refusal !== "budget")
+      ) {
+        return {
+          pass: true,
+          warn: true,
+          reason: `the body was not refused as too large (${observation.kind === "verdict" ? "judged" : observation.refusal}): this server's limit differs from --body-limit, or there is none`
+        };
       }
-      return { pass: false, reason: observation.kind === "refusal" ? `${observation.refusal}: ${observation.detail}` : `got ${observation.kind}` };
+      return {
+        pass: false,
+        reason:
+          observation.kind === "refusal" ? `${observation.refusal}: ${observation.detail}` : `got ${observation.kind}`
+      };
     }
   }
 };

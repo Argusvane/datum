@@ -38,7 +38,12 @@ import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { DatumAgentToolsDetail } from "../src/agent.js";
 import { attachBuilderAgent } from "../src/builder/agent.js";
 import { elementBuilderHost } from "../src/builder/agent-host.js";
-import { BUILDER_AGENT_TOOL_NAMES, SESSION_TOOL_NAMES, agentRegistrarFor, type AgentToolResult } from "@argusvane/datum-engine/agent";
+import {
+  BUILDER_AGENT_TOOL_NAMES,
+  SESSION_TOOL_NAMES,
+  agentRegistrarFor,
+  type AgentToolResult
+} from "@argusvane/datum-engine/agent";
 import { createFakeModelContext } from "@argusvane/datum-engine/testing";
 import { DATUM_BUILDER_TAG_NAME, pdfLayoutConditionFindings, type FormDefinition } from "@argusvane/datum-engine";
 
@@ -105,7 +110,9 @@ function listen(element: HTMLElement): Pick<Mounted, "actions" | "sessions" | "t
   const errors: Array<{ message: string }> = [];
   element.addEventListener("datum-agent-action", (event) => actions.push((event as CustomEvent<Row>).detail));
   element.addEventListener("datum-agent-session", (event) => sessions.push((event as CustomEvent<Row>).detail));
-  element.addEventListener("datum-agent-tools", (event) => toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail));
+  element.addEventListener("datum-agent-tools", (event) =>
+    toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+  );
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail));
   return { actions, sessions, toolsEvents, errors };
 }
@@ -117,7 +124,10 @@ function okOf(name: string, result: AgentToolResult): Row {
   return result as unknown as Row;
 }
 
-async function mount(attributes: Record<string, string> = {}, definition: FormDefinition = sampleDefinition()): Promise<Mounted> {
+async function mount(
+  attributes: Record<string, string> = {},
+  definition: FormDefinition = sampleDefinition()
+): Promise<Mounted> {
   const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
   const heard = listen(element);
   element.setAttribute("features", "all agent -pdf -journeys");
@@ -131,7 +141,8 @@ async function mount(attributes: Record<string, string> = {}, definition: FormDe
   if (element.featureEnabled("agent") && !loads.hold) {
     await element.agentTools();
   }
-  const execute = (name: string, input: unknown = {}): Promise<AgentToolResult> => element.executeAgentTool(name, input);
+  const execute = (name: string, input: unknown = {}): Promise<AgentToolResult> =>
+    element.executeAgentTool(name, input);
   return {
     element,
     ...heard,
@@ -147,19 +158,26 @@ async function mount(attributes: Record<string, string> = {}, definition: FormDe
 }
 
 const root = (element: DatumFormBuilderElement): ShadowRoot => element.shadowRoot!;
-const banner = (element: DatumFormBuilderElement): HTMLElement | null => root(element).querySelector<HTMLElement>("[data-agent-banner]");
-const bannerText = (element: DatumFormBuilderElement): string | undefined => banner(element)?.querySelector("[data-agent-banner-text]")?.textContent ?? undefined;
-const notice = (element: DatumFormBuilderElement): HTMLElement | null => root(element).querySelector<HTMLElement>("[data-agent-notice]");
-const live = (element: DatumFormBuilderElement): HTMLElement | null => root(element).querySelector<HTMLElement>("[data-agent-live]");
+const banner = (element: DatumFormBuilderElement): HTMLElement | null =>
+  root(element).querySelector<HTMLElement>("[data-agent-banner]");
+const bannerText = (element: DatumFormBuilderElement): string | undefined =>
+  banner(element)?.querySelector("[data-agent-banner-text]")?.textContent ?? undefined;
+const notice = (element: DatumFormBuilderElement): HTMLElement | null =>
+  root(element).querySelector<HTMLElement>("[data-agent-notice]");
+const live = (element: DatumFormBuilderElement): HTMLElement | null =>
+  root(element).querySelector<HTMLElement>("[data-agent-live]");
 const agentAbortOf = (element: HTMLElement): unknown => (element as unknown as { agentAbort?: unknown }).agentAbort;
 
 interface Canvas extends HTMLElement {
   previewing: boolean;
   previewRoot(): ShadowRoot | undefined;
 }
-const canvasOf = (element: DatumFormBuilderElement): Canvas => element.builder!.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
+const canvasOf = (element: DatumFormBuilderElement): Canvas =>
+  element.builder!.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
 const touched = (element: DatumFormBuilderElement, id: string): boolean =>
-  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>(`[data-component-id="${id}"]`) ?? [])].some((el) => el.hasAttribute("data-agent-touched"));
+  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>(`[data-component-id="${id}"]`) ?? [])].some(
+    (el) => el.hasAttribute("data-agent-touched")
+  );
 
 const field = (id: string, label = id): Row => ({ type: "text", id, label });
 
@@ -172,7 +190,9 @@ describe("registration on the page", () => {
     document.body.append(form);
     await form.ready;
     const mounted = await mount({ id: "agent-builder-page" });
-    await until(() => mounted.toolsEvents.some((detail) => detail.registered && detail.tools.includes("describe_form")));
+    await until(() =>
+      mounted.toolsEvents.some((detail) => detail.registered && detail.tools.includes("describe_form"))
+    );
     const names = mc.names();
     for (const name of [...BUILDER_AGENT_TOOL_NAMES, ...SESSION_TOOL_NAMES]) {
       expect(names.filter((entry) => entry === name)).toHaveLength(1);
@@ -184,10 +204,15 @@ describe("registration on the page", () => {
     expect(names).toHaveLength(38);
 
     const entry = (await mc.getTools()).find((tool) => tool.name === "add_components")!;
-    const text = await mc.executeTool(entry, { builder: "agent-builder-page", components: [field("agentNote", "Agent note")] });
+    const text = await mc.executeTool(entry, {
+      builder: "agent-builder-page",
+      components: [field("agentNote", "Agent note")]
+    });
     const result = JSON.parse(text as string) as Row;
     expect(result).toMatchObject({ ok: true, builder: "agent-builder-page" });
-    expect(mounted.element.controller!.snapshot().children?.content?.some((node) => node.id === "agentNote")).toBe(true);
+    expect(mounted.element.controller!.snapshot().children?.content?.some((node) => node.id === "agentNote")).toBe(
+      true
+    );
     await until(() => canvasOf(mounted.element).previewRoot()?.querySelector('[data-component-id="agentNote"]'));
     expect(loads.builder).toBe(1);
     expect(loads.form).toBe(1);
@@ -221,7 +246,13 @@ describe("registration on the page", () => {
     expect(controller.signal.aborted).toBe(true);
     expect(agentAbortOf(mounted.element)).toBeUndefined();
     expect(mc.names()).toEqual([]);
-    expect(mounted.toolsEvents.at(-1)).toEqual({ registered: false, tools: [], target: "builder", handle: "agent-builder-leaving", access: "off" });
+    expect(mounted.toolsEvents.at(-1)).toEqual({
+      registered: false,
+      tools: [],
+      target: "builder",
+      handle: "agent-builder-leaving",
+      access: "off"
+    });
   });
 
   it("the engine shell <datum-builder> used bare registers no tool and never loads the agent chunk", async () => {
@@ -256,11 +287,15 @@ describe("open", () => {
     const shell = mounted.element.builder!.shadowRoot!;
     const surface = (): ShadowRoot | null => shell.querySelector("datum-builder-languages")?.shadowRoot ?? null;
     await until(() => surface()?.querySelector("[data-languages-row]"));
-    const cellBox = surface()!.querySelector<HTMLInputElement>('input[data-languages-cell="components/country/label"][data-languages-locale="fr-CA"]')!;
+    const cellBox = surface()!.querySelector<HTMLInputElement>(
+      'input[data-languages-cell="components/country/label"][data-languages-locale="fr-CA"]'
+    )!;
     cellBox.focus();
     cellBox.value = "Pays";
     cellBox.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await until(() => (shell.querySelector("datum-builder-languages") as unknown as { pendingCount: number }).pendingCount === 1);
+    await until(
+      () => (shell.querySelector("datum-builder-languages") as unknown as { pendingCount: number }).pendingCount === 1
+    );
 
     // Refused before anything is raised: the table is not rebuilt (a rewrite would drop the caret
     // and a composition in the cell) and no modal dialog is opened over it.
@@ -331,7 +366,12 @@ describe("the banner, the notice and the live region", () => {
     await mounted.element.agentTools();
     await mounted.ok("add_components", { components: [field("second")] });
     await mounted.ok("begin_session", { purpose: "Again" });
-    for (const selector of ["[data-agent-banner]", "[data-agent-notice]", "[data-agent-live]", 'style[data-datum-root-style="agent"]']) {
+    for (const selector of [
+      "[data-agent-banner]",
+      "[data-agent-notice]",
+      "[data-agent-live]",
+      'style[data-datum-root-style="agent"]'
+    ]) {
       expect(root(mounted.element).querySelectorAll(selector)).toHaveLength(1);
       expect(mounted.element.builder!.shadowRoot!.querySelector(selector)).toBeNull();
     }
@@ -346,7 +386,9 @@ describe("the banner, the notice and the live region", () => {
     await mounted.ok("add_components", { components: [field("a"), field("b")] });
     expect(live(mounted.element)!.textContent).toBe("Assistant added 2 components");
     expect(notice(mounted.element)!.hidden).toBe(false);
-    expect(notice(mounted.element)!.querySelector("[data-agent-notice-text]")!.textContent).toBe("Assistant added 2 components");
+    expect(notice(mounted.element)!.querySelector("[data-agent-notice-text]")!.textContent).toBe(
+      "Assistant added 2 components"
+    );
     const undo = notice(mounted.element)!.querySelector<HTMLButtonElement>("[data-agent-notice-action]")!;
     expect(undo.textContent).toBe("Undo");
     undo.click();
@@ -481,7 +523,8 @@ describe("sessions on the builder", () => {
     // A control the shell draws: the first button in the markup is the phone tier's menu opener, which
     // is display none at this width, and jsdom (since 30) applies the shadow stylesheet and so takes it
     // out of the focusable areas, as a browser does.
-    const inspectorInput = mounted.element.builder!.shadowRoot!.querySelector<HTMLElement>("[data-strip] [data-panel]")!;
+    const inspectorInput =
+      mounted.element.builder!.shadowRoot!.querySelector<HTMLElement>("[data-strip] [data-panel]")!;
     inspectorInput.focus();
     expect(mounted.element.builder!.shadowRoot!.activeElement).toBe(inspectorInput);
     expect(root(mounted.element).activeElement).toBe(mounted.element.builder);
@@ -493,7 +536,9 @@ describe("sessions on the builder", () => {
     const stop = banner(mounted.element)!.querySelector<HTMLButtonElement>("[data-agent-stop]")!;
     expect(stop.textContent).toBe("Stop");
     expect(root(mounted.element).activeElement).toBe(stop);
-    expect(live(mounted.element)!.textContent).toBe("An assistant started working on this form: Building the form. Press Stop to take over.");
+    expect(live(mounted.element)!.textContent).toBe(
+      "An assistant started working on this form: Building the form. Press Stop to take over."
+    );
     await mounted.ok("end_session", { summary: "Done." });
     expect(mounted.element.builder!.hasAttribute("inert")).toBe(false);
   });
@@ -581,7 +626,9 @@ describe("visibility of writes", () => {
       calledAt = Date.now();
       highlight(ids, ms);
     });
-    await mounted.ok("set_properties", { edits: [{ componentId: "fullName", propertyPath: "label", value: "Your name" }] });
+    await mounted.ok("set_properties", {
+      edits: [{ componentId: "fullName", propertyPath: "label", value: "Your name" }]
+    });
     expect(shell.highlightComponents).toHaveBeenCalledWith(["fullName"], 1_500);
     expect(touched(mounted.element, "fullName")).toBe(true);
     // Timed from the call (the fake clock also follows real time while the test awaits).
@@ -600,7 +647,8 @@ describe("visibility of writes", () => {
       const inspector = deepAll(mounted.element.builder!.shadowRoot!, "datum-builder-properties")[0];
       box = inspector
         ? ([...deepAll(inspector.shadowRoot ?? inspector, "textarea, input")].find(
-            (el) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && ["text", ""].includes(el.type))
+            (el) =>
+              el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && ["text", ""].includes(el.type))
           ) as HTMLElement | undefined)
         : undefined;
       return box;
@@ -609,7 +657,9 @@ describe("visibility of writes", () => {
     expect(elementBuilderHost(mounted.element).ui!.focusInTextControl()).toBe(true);
     const reveal = vi.spyOn(mounted.element.builder!, "revealComponent");
     const highlight = vi.spyOn(mounted.element.builder!, "highlightComponents");
-    await mounted.ok("set_properties", { edits: [{ componentId: "fullName", propertyPath: "description", value: "As on your passport" }] });
+    await mounted.ok("set_properties", {
+      edits: [{ componentId: "fullName", propertyPath: "description", value: "As on your passport" }]
+    });
     expect(reveal).not.toHaveBeenCalled();
     expect(highlight).not.toHaveBeenCalled();
     // The inspector repaints the selected field's boxes after the write and keeps the person's place
@@ -730,8 +780,13 @@ describe("the pdfFindings gate", () => {
             id: "letter",
             kind: "generated",
             name: "Letter",
-            when: "missingField = \"x\"",
-            root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+            when: 'missingField = "x"',
+            root: {
+              id: "document",
+              type: "pdf-document",
+              configuration: {},
+              children: { body: [], header: [], footer: [] }
+            }
           }
         ]
       }
@@ -744,7 +799,12 @@ describe("the pdfFindings gate", () => {
     const both = await mount({ features: "all agent" }, withPdf);
     const definition = both.element.definition;
     const findings = elementBuilderHost(both.element).ui!.pdfFindings!();
-    expect(findings).toEqual(pdfLayoutConditionFindings({ formRoot: definition.root, locale: definition.localization?.defaultLocale ?? "en" }, definition.pdf!));
+    expect(findings).toEqual(
+      pdfLayoutConditionFindings(
+        { formRoot: definition.root, locale: definition.localization?.defaultLocale ?? "en" },
+        definition.pdf!
+      )
+    );
     expect(Array.isArray(findings)).toBe(true);
   });
 });
@@ -768,7 +828,11 @@ function withJourneys(): FormDefinition {
             { id: "contact", title: "Keeping in touch", components: ["subscribe"] }
           ]
         },
-        { id: "quick", name: "Quick", pages: [{ id: "all", components: ["fullName", "country", "subscribe", "email"] }] }
+        {
+          id: "quick",
+          name: "Quick",
+          pages: [{ id: "all", components: ["fullName", "country", "subscribe", "email"] }]
+        }
       ],
       defaultJourneyId: "intake"
     }
@@ -780,7 +844,19 @@ function withJourneysAndPdf(): FormDefinition {
   return {
     ...withJourneys(),
     pdf: {
-      layouts: [{ id: "letter", kind: "generated", name: "Letter", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } }]
+      layouts: [
+        {
+          id: "letter",
+          kind: "generated",
+          name: "Letter",
+          root: {
+            id: "document",
+            type: "pdf-document",
+            configuration: {},
+            children: { body: [], header: [], footer: [] }
+          }
+        }
+      ]
     }
   } as unknown as FormDefinition;
 }
@@ -790,7 +866,9 @@ async function sidesReady(element: DatumFormBuilderElement): Promise<void> {
   await until(
     () =>
       (!element.featureEnabled("pdf") || element.hiddenWorkspaces.includes("pdf") || element.pdfMode !== undefined) &&
-      (!element.featureEnabled("journeys") || element.hiddenWorkspaces.includes("journeys") || element.journeyMode !== undefined)
+      (!element.featureEnabled("journeys") ||
+        element.hiddenWorkspaces.includes("journeys") ||
+        element.journeyMode !== undefined)
   );
 }
 
@@ -817,7 +895,11 @@ describe("body chunks load through the element", () => {
     const mounted = await mount();
     try {
       const refused = await mounted.refused("try_it", { action: "read" });
-      expect(refused).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "agent-try", state: "failed" } });
+      expect(refused).toMatchObject({
+        code: "chunk-unavailable",
+        retryable: true,
+        details: { what: "agent-try", state: "failed" }
+      });
     } finally {
       vi.doUnmock(TRY_BODY);
     }
@@ -980,8 +1062,12 @@ describe("Try it and the designers on the page", () => {
     const select = vi.spyOn(shell, "selectDocument").mockReturnValue(true);
     const failing = host.ui!.selectDocument!("journeys", "quick");
     // Another side's error is not this wait's.
-    shell.dispatchEvent(new CustomEvent("builder-mode-error", { detail: { mode: "pdf", error: new Error("not this one") } }));
-    shell.dispatchEvent(new CustomEvent("builder-mode-error", { detail: { mode: "journeys", error: new Error("chunk missing") } }));
+    shell.dispatchEvent(
+      new CustomEvent("builder-mode-error", { detail: { mode: "pdf", error: new Error("not this one") } })
+    );
+    shell.dispatchEvent(
+      new CustomEvent("builder-mode-error", { detail: { mode: "journeys", error: new Error("chunk missing") } })
+    );
     expect(await failing).toEqual({ status: "failed", message: "chunk missing" });
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -1010,14 +1096,21 @@ describe("Try it and the designers on the page", () => {
 
     // A leave guard holding edits (a Logic rule, a template mapping) holds the page the same way.
     let pending = true;
-    controller.setLeaveGuard({ pending: () => pending, subject: () => ({ id: "rule-1", label: "Rule", blocked: false }), save: () => true, discard: () => undefined });
+    controller.setLeaveGuard({
+      pending: () => pending,
+      subject: () => ({ id: "rule-1", label: "Rule", blocked: false }),
+      save: () => true,
+      discard: () => undefined
+    });
     expect((await host.ui!.selectDocument!("journeys", "quick")).status).toBe("failed");
     expect(select).not.toHaveBeenCalled();
     pending = false;
     controller.setLeaveGuard(undefined);
 
     // A prompt already up for the person: the waiter does not raise a second one through the shell.
-    const prompt = vi.spyOn(controller, "unsavedChangesPrompt").mockReturnValue({ componentId: controller.rootId(), action: "panel" });
+    const prompt = vi
+      .spyOn(controller, "unsavedChangesPrompt")
+      .mockReturnValue({ componentId: controller.rootId(), action: "panel" });
     expect((await host.ui!.selectDocument!("journeys", "quick")).status).toBe("failed");
     expect(select).not.toHaveBeenCalled();
     prompt.mockRestore();
@@ -1026,9 +1119,15 @@ describe("Try it and the designers on the page", () => {
     // the shell's selectDocument answers false and the waiter answers failed at once, not after 10 s.
     select.mockReturnValueOnce(false);
     const raced = host.ui!.selectDocument!("journeys", "quick");
-    const answered = await Promise.race([raced, new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 200))]);
+    const answered = await Promise.race([
+      raced,
+      new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 200))
+    ]);
     expect(select).toHaveBeenCalledTimes(1);
-    expect(answered).toEqual({ status: "failed", message: "Edits the person has not applied hold the page where it is." });
+    expect(answered).toEqual({
+      status: "failed",
+      message: "Edits the person has not applied hold the page where it is."
+    });
   });
 
   it("pdfTemplates lists the site's templates in the PDF designer's words, [] without a list, and gives up after 5 s", async () => {
@@ -1050,12 +1149,17 @@ describe("Try it and the designers on the page", () => {
     expect(await host.ui!.pdfTemplates!()).toEqual([{ templateId: "claim", label: "Demande", source }]);
     mounted.element.locale = undefined;
     mounted.element.textLocale = undefined;
-    const french = await mount({}, { ...sampleDefinition(), localization: { defaultLocale: "fr", supportedLocales: [{ code: "fr" }, { code: "en" }] } } as FormDefinition);
+    const french = await mount({}, {
+      ...sampleDefinition(),
+      localization: { defaultLocale: "fr", supportedLocales: [{ code: "fr" }, { code: "en" }] }
+    } as FormDefinition);
     french.element.pdfTemplates = {
       resolve: async () => new Uint8Array(),
       list: async () => [{ id: "claim", label: { default: "Claim", locales: { fr: "Demande" } }, source }]
     };
-    expect(await elementBuilderHost(french.element).ui!.pdfTemplates!()).toEqual([{ templateId: "claim", label: "Demande", source }]);
+    expect(await elementBuilderHost(french.element).ui!.pdfTemplates!()).toEqual([
+      { templateId: "claim", label: "Demande", source }
+    ]);
     mounted.element.pdfTemplates = { resolve: async () => new Uint8Array(), list: () => new Promise(() => undefined) };
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const slow = host.ui!.pdfTemplates!();
@@ -1103,7 +1207,12 @@ describe("the shell's seams on the page", () => {
     expect(designer).not.toBe(mounted.element.controller);
     expect(host.ui!.leaveGuardSubject!()).toBeUndefined();
     // A guard on the designer's controller is the one named; the form's controller holds none.
-    designer.setLeaveGuard({ pending: () => true, subject: () => ({ id: "quick-draft", label: "Quick", blocked: false }), save: () => true, discard: () => undefined });
+    designer.setLeaveGuard({
+      pending: () => true,
+      subject: () => ({ id: "quick-draft", label: "Quick", blocked: false }),
+      save: () => true,
+      discard: () => undefined
+    });
     try {
       expect(host.ui!.leaveGuardSubject!()).toBe("quick-draft");
       expect(mounted.element.controller!.leaveGuardSubject()).toBeUndefined();
@@ -1137,7 +1246,9 @@ describe("the shell's seams on the page", () => {
     const offered = controller.availableBindings().filter((option) => option.id !== controller.bindingId());
     expect(offered.map((option) => option.id)).toEqual(expect.arrayContaining(["agent-test-a", "agent-test-b"]));
     const heard: Array<{ bindingId?: string }> = [];
-    mounted.element.addEventListener("datum-builder-binding-change", (event) => heard.push((event as CustomEvent<{ bindingId?: string }>).detail));
+    mounted.element.addEventListener("datum-builder-binding-change", (event) =>
+      heard.push((event as CustomEvent<{ bindingId?: string }>).detail)
+    );
     const seam = vi.spyOn(mounted.element.builder!, "setBindingForAgent");
     expect(host.ui!.setBinding!("agent-test-a")).toBe(true);
     expect(seam).toHaveBeenCalledWith("agent-test-a");
@@ -1167,14 +1278,22 @@ describe("the shell's seams on the page", () => {
     };
     expect(host.ui!.saveAvailable!()).toEqual({ label: "Save" });
     const fileActions: Row[] = [];
-    element.addEventListener("datum-builder-file-action", (event) => fileActions.push((event as CustomEvent<Row>).detail));
+    element.addEventListener("datum-builder-file-action", (event) =>
+      fileActions.push((event as CustomEvent<Row>).detail)
+    );
     const shellRoot = element.builder!.shadowRoot!;
     const saving = mounted.element.executeAgentTool("save", {});
     const item = (): HTMLButtonElement => shellRoot.querySelector<HTMLButtonElement>("[data-file-save]")!;
     await until(() => item()?.hasAttribute("aria-busy"));
     expect(item().querySelector(".file-item-label")?.textContent).toBe("Saving…");
     // The person's Ctrl+S meanwhile meets the same latch: no second save reaches the host.
-    const key = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, composed: true, cancelable: true });
+    const key = new KeyboardEvent("keydown", {
+      key: "s",
+      ctrlKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
     canvasOf(element).dispatchEvent(key);
     expect(contexts).toHaveLength(1);
     expect(contexts[0]).toMatchObject({ trigger: "agent" });

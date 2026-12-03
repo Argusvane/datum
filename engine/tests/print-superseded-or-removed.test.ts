@@ -24,7 +24,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const frames = (): HTMLIFrameElement[] => [...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)];
+const frames = (): HTMLIFrameElement[] => [
+  ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
+];
 
 function runtimeOf(): FormRuntime {
   const form = {
@@ -32,7 +34,12 @@ function runtimeOf(): FormRuntime {
     version: "1",
     schemaVersion: "1",
     localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }] },
-    root: { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    }
   } as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
@@ -57,7 +64,9 @@ function stubFramePrint(printed: () => void, fontsMs?: number): () => void {
         marked.stubbed = true;
         frame.contentWindow.print = printed;
         if (fontsMs !== undefined) {
-          Object.defineProperty(frame.contentDocument!, "fonts", { value: { ready: new Promise((done) => setTimeout(done, fontsMs)) } });
+          Object.defineProperty(frame.contentDocument!, "fonts", {
+            value: { ready: new Promise((done) => setTimeout(done, fontsMs)) }
+          });
         }
       }
     }

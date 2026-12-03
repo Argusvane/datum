@@ -46,7 +46,9 @@ describe("a placeholder naming a password", () => {
         id: "document",
         type: "pdf-document",
         configuration: {},
-        children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "{{name}}: {{secret}} / [{{empty}}]" } }] }
+        children: {
+          body: [{ id: "t", type: "pdf-text", configuration: { text: "{{name}}: {{secret}} / [{{empty}}]" } }]
+        }
       }
     };
     const model = await buildPdfRenderModel(root, state(values), resolver, {}, { layout });

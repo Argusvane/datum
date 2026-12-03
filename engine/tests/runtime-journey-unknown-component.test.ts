@@ -38,7 +38,9 @@ const twoPages = [
   { id: "p1", components: ["name"], validation: { continue: "page", server: true }, routes: [{ to: "p2" }] },
   { id: "p2", components: ["city"], routes: [{ to: "$end" }] }
 ];
-const onePage = [{ id: "p1", components: ["name", "city"], validation: { continue: "page", server: true }, routes: [{ to: "$end" }] }];
+const onePage = [
+  { id: "p1", components: ["name", "city"], validation: { continue: "page", server: true }, routes: [{ to: "$end" }] }
+];
 
 function build(pages: unknown[], reply: unknown): FormRuntime {
   const form = definition(pages);

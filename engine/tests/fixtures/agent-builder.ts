@@ -10,22 +10,52 @@
  * Languages inputs, the Try it adapter, both designers, the document waiter, the templates and
  * the Save) as state the test sets; `fixtures/agent-builder-adapters.ts` builds the adapters.
  */
-import { createAgentRegistrar, type AgentRegistrar, type AgentRegistrarOptions, type BuilderRegistration } from "../../form-engine/agent/registrar.js";
+import {
+  createAgentRegistrar,
+  type AgentRegistrar,
+  type AgentRegistrarOptions,
+  type BuilderRegistration
+} from "../../form-engine/agent/registrar.js";
 import { createBuilderTools, type BuilderCatalogue } from "../../form-engine/agent/builder/tools.js";
-import { createControllerHost, type BuilderSessionUi, type BuilderToolHost, type BuilderToolUi, type ControllerHostExtras, type RecordedBuilderHostCall } from "../../form-engine/agent/builder/host.js";
+import {
+  createControllerHost,
+  type BuilderSessionUi,
+  type BuilderToolHost,
+  type BuilderToolUi,
+  type ControllerHostExtras,
+  type RecordedBuilderHostCall
+} from "../../form-engine/agent/builder/host.js";
 import type { AgentRefusal, AgentToolResult } from "../../form-engine/agent/tool-types.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import type { BuilderAgentLanguageInputs, BuilderSaveOutcome, BuilderWorkspace } from "../../form-engine/builder/web-component/default-builder-element.js";
-import type { DesignerSide, JourneyActions, PdfActions, PdfTemplateOption, SelectDocumentOutcome, TryItAdapter } from "../../form-engine/agent/builder/host.js";
+import type {
+  BuilderAgentLanguageInputs,
+  BuilderSaveOutcome,
+  BuilderWorkspace
+} from "../../form-engine/builder/web-component/default-builder-element.js";
+import type {
+  DesignerSide,
+  JourneyActions,
+  PdfActions,
+  PdfTemplateOption,
+  SelectDocumentOutcome,
+  TryItAdapter
+} from "../../form-engine/agent/builder/host.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { AGENT_BUILDER_DATA_SOURCE_IDS, AGENT_BUILDER_DEFINITIONS, AGENT_BUILDER_LOCALES, AGENT_BUILDER_PALETTE } from "./agent-builder-definitions.js";
+import {
+  AGENT_BUILDER_DATA_SOURCE_IDS,
+  AGENT_BUILDER_DEFINITIONS,
+  AGENT_BUILDER_LOCALES,
+  AGENT_BUILDER_PALETTE
+} from "./agent-builder-definitions.js";
 
 export { AGENT_BUILDER_DEFINITIONS, AGENT_BUILDER_PALETTE };
 
 /** The one test of the fixture. */
 export const CONTACT_REQUEST_TESTS: FormTestConfiguration = {
-  scenarios: [{ id: "test-1", source: 'test "Other topic needs a message"\n  set topic = "other"\n  expect message required\n' }]
+  scenarios: [
+    { id: "test-1", source: 'test "Other topic needs a message"\n  set topic = "other"\n  expect message required\n' }
+  ]
 };
 
 /** The `contact-request` root: a fresh copy each call. */
@@ -56,7 +86,12 @@ export function contactRequestRoot(): ComponentNode {
           configuration: { label: "Details" },
           children: {
             content: [
-              { id: "message", type: "textarea", configuration: { label: "Message", rows: 4 }, rules: { requiredWhen: 'topic = "other"' } },
+              {
+                id: "message",
+                type: "textarea",
+                configuration: { label: "Message", rows: 4 },
+                rules: { requiredWhen: 'topic = "other"' }
+              },
               { id: "subscribe", type: "checkbox", configuration: { label: "Email me updates" } }
             ]
           }
@@ -68,7 +103,9 @@ export function contactRequestRoot(): ComponentNode {
 }
 
 /** A controller over the fixture's types holding `root` (default: contact-request), its identity, languages, data source and tests. */
-export function contactRequestController(options: { root?: ComponentNode; tests?: FormTestConfiguration | null } = {}): BuilderController {
+export function contactRequestController(
+  options: { root?: ComponentNode; tests?: FormTestConfiguration | null } = {}
+): BuilderController {
   const controller = new BuilderController({
     initialRoot: options.root ?? contactRequestRoot(),
     componentDefinitions: AGENT_BUILDER_DEFINITIONS,
@@ -247,12 +284,18 @@ export function uiStub(initial: Partial<UiStubState> = {}): UiStub {
     tryIt: () => state.tryIt,
     journeys: () => state.journeys,
     pdfLayouts: () => state.pdf,
-    selectDocument: (side, id) => record("selectDocument", [side, id], Promise.resolve(structuredClone(state.selectDocument))),
+    selectDocument: (side, id) =>
+      record("selectDocument", [side, id], Promise.resolve(structuredClone(state.selectDocument))),
     pdfTemplates: () => Promise.resolve(structuredClone(state.templates)),
     saveAvailable: () => (state.saveLabel === undefined ? undefined : { label: state.saveLabel }),
     save: () => record("save", [], Promise.resolve(structuredClone(state.saveOutcome)))
   };
-  return { ui, state, calls, callsOf: (method) => calls.filter((call) => call.method === method).map((call) => call.args) };
+  return {
+    ui,
+    state,
+    calls,
+    callsOf: (method) => calls.filter((call) => call.method === method).map((call) => call.args)
+  };
 }
 
 export interface AgentBuilderOptions {
@@ -286,8 +329,14 @@ export interface AgentBuilder {
 
 /** A builder registered on a real registrar. */
 export function agentBuilder(options: AgentBuilderOptions = {}): AgentBuilder {
-  const controller = options.controller ?? contactRequestController({ ...(options.root !== undefined ? { root: options.root } : {}), ...(options.tests !== undefined ? { tests: options.tests } : {}) });
-  const stub = options.ui !== undefined && "state" in options.ui && "calls" in options.ui ? (options.ui as UiStub) : undefined;
+  const controller =
+    options.controller ??
+    contactRequestController({
+      ...(options.root !== undefined ? { root: options.root } : {}),
+      ...(options.tests !== undefined ? { tests: options.tests } : {})
+    });
+  const stub =
+    options.ui !== undefined && "state" in options.ui && "calls" in options.ui ? (options.ui as UiStub) : undefined;
   if (stub !== undefined && stub.state.formController === undefined) {
     stub.state.formController = controller;
   }

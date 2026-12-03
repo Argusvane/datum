@@ -12,7 +12,12 @@ import { runtimeOf } from "./live-chrome-harness.js";
  */
 
 function definition(children: ComponentNode[]): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: children } } } as FormDefinition;
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: children } }
+  } as FormDefinition;
 }
 
 const items: ComponentNode = {
@@ -29,7 +34,10 @@ const items: ComponentNode = {
 };
 
 async function gridOf(runtime: FormRuntime, rendition?: "answers" | "filled" | "blank"): Promise<PrintGrid> {
-  const model: PrintModel = await buildPrintModel(runtime, { render: { journeyKit: EagerJourneyRenderKit }, ...(rendition ? { rendition } : {}) });
+  const model: PrintModel = await buildPrintModel(runtime, {
+    render: { journeyKit: EagerJourneyRenderKit },
+    ...(rendition ? { rendition } : {})
+  });
   return model.nodes.find((node): node is PrintGrid => node.kind === "grid")!;
 }
 
@@ -42,8 +50,14 @@ describe("a collection column printed only when answered", () => {
     runtime.setValue("items[1].ref", "R-2");
     for (const rendition of ["answers", "filled"] as const) {
       const grid = await gridOf(runtime, rendition);
-      expect(grid.columns.map((column) => column.label), rendition).toEqual(["Quantity", "Reference"]);
-      expect(grid.rows.map((row) => row.cells.map((cell) => cell.empty)), rendition).toEqual([
+      expect(
+        grid.columns.map((column) => column.label),
+        rendition
+      ).toEqual(["Quantity", "Reference"]);
+      expect(
+        grid.rows.map((row) => row.cells.map((cell) => cell.empty)),
+        rendition
+      ).toEqual([
         [false, true],
         [false, false]
       ]);

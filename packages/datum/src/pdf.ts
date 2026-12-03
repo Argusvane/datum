@@ -96,7 +96,8 @@ const DEFAULT_FONT_IDS = ["dejavu-sans", "dejavu-sans-bold"];
  */
 function nodeFileRead(): ((location: string) => Promise<Uint8Array>) | undefined {
   const process = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
-  const fs = process?.getBuiltinModule?.("node:fs/promises") as { readFile(path: string | URL): Promise<Uint8Array> } | undefined;
+  const fs = process?.getBuiltinModule?.("node:fs/promises") as
+    { readFile(path: string | URL): Promise<Uint8Array> } | undefined;
   if (!fs) {
     return undefined;
   }
@@ -173,7 +174,10 @@ function defaultSupport(): Promise<DatumPdfSupport> {
  * (`hostContext`), as the element passes none. The element's own PDF settings (`pdf-unknown-components`,
  * `pdfSigner`, `formula-errors`) are options here: `unknownComponents`, `signature`, `formulaErrors`.
  */
-export async function renderPdf(runtime: RenderableRuntime, options: RenderPdfOptions = {}): Promise<RenderFormPdfResult> {
+export async function renderPdf(
+  runtime: RenderableRuntime,
+  options: RenderPdfOptions = {}
+): Promise<RenderFormPdfResult> {
   const { support: given, theme, templates, binding, ...render } = options;
   const support = given ?? (await defaultSupport());
   const resolved = theme === undefined || theme === null ? undefined : themes.resolvePdf(theme);
@@ -181,4 +185,11 @@ export async function renderPdf(runtime: RenderableRuntime, options: RenderPdfOp
   return renderFormPdf(runtime, { ...deps, provider: support.provider }, render);
 }
 
-export { DEFAULT_FONT_PACK, composeFontProviders, createFaceFontProvider, createFontProvider, createInProcessPdfProvider, loadFontPack } from "@argusvane/datum-pdf-kernel";
+export {
+  DEFAULT_FONT_PACK,
+  composeFontProviders,
+  createFaceFontProvider,
+  createFontProvider,
+  createInProcessPdfProvider,
+  loadFontPack
+} from "@argusvane/datum-pdf-kernel";

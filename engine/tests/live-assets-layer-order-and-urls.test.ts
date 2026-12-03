@@ -18,7 +18,9 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string) => {
     await Promise.resolve();
     const body = served[url];
-    return body === undefined ? { ok: false, status: 404, text: async () => "" } : { ok: true, status: 200, text: async () => body };
+    return body === undefined
+      ? { ok: false, status: 404, text: async () => "" }
+      : { ok: true, status: 200, text: async () => body };
   });
 });
 
@@ -46,7 +48,8 @@ function shadowRoot(): ShadowRoot {
   return host.attachShadow({ mode: "open" });
 }
 
-const headsOf = (sheet: CSSStyleSheet | undefined): string[] => Array.from(sheet?.cssRules ?? [], (rule) => rule.cssText.split("{")[0]?.trim() ?? "");
+const headsOf = (sheet: CSSStyleSheet | undefined): string[] =>
+  Array.from(sheet?.cssRules ?? [], (rule) => rule.cssText.split("{")[0]?.trim() ?? "");
 
 describe("live assets: layer statements keep their place among the imports", () => {
   it("puts an imported layer ahead of a layer statement that follows the import", async () => {
@@ -54,7 +57,11 @@ describe("live assets: layer statements keep their place among the imports", () 
       "https://cdn.example/ds/main.css": "@import url(a.css) layer(a);\n@layer b;\n@layer b { .x{color:blue} }",
       "https://cdn.example/ds/a.css": ".x{color:red}"
     };
-    const adopted = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] }, { bindingId: "ds" });
+    const adopted = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] },
+      { bindingId: "ds" }
+    );
     // Layer a is named first, as the import named it: b, declared after, wins over it.
     expect(headsOf(adopted.sheets[0])).toEqual(["@layer a", "@layer b;", "@layer b"]);
     adopted.release();
@@ -65,7 +72,11 @@ describe("live assets: layer statements keep their place among the imports", () 
       "https://cdn.example/ds/main.css": "@layer reset, base;\n@import url(r.css) layer(reset);\n@layer theme;\n.y{}",
       "https://cdn.example/ds/r.css": ".x{color:red}"
     };
-    const adopted = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] }, { bindingId: "ds" });
+    const adopted = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] },
+      { bindingId: "ds" }
+    );
     expect(headsOf(adopted.sheets[0])).toEqual(["@layer reset, base;", "@layer reset", "@layer theme;", ".y"]);
     adopted.release();
   });
@@ -75,7 +86,7 @@ describe("live assets: relative addresses resolved where CSS names an address", 
   const base = "https://cdn.example/ds/css/theme.css";
 
   it("leaves a url() written inside a string or a comment as it is", () => {
-    const text = 'a{content:"see url(x.png)"} b{content:\'url(y.png)\'} /* url(z.png) */ c{}';
+    const text = "a{content:\"see url(x.png)\"} b{content:'url(y.png)'} /* url(z.png) */ c{}";
     expect(resolveUrls(text, base)).toBe(text);
   });
 
@@ -103,8 +114,15 @@ describe("live assets: relative addresses resolved where CSS names an address", 
     expect(faces[0]).not.toMatch(/url\(["']?\.\./);
 
     const doc = withAdoptedSheets(document);
-    served = { "https://cdn.example/ds/css/theme.css": "@font-face{font-family:Y;src:URL(../fonts/y.woff2) format(\"woff2\")} .x{font-family:Y}" };
-    const adopted = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: base }] }, { bindingId: "ds" });
+    served = {
+      "https://cdn.example/ds/css/theme.css":
+        '@font-face{font-family:Y;src:URL(../fonts/y.woff2) format("woff2")} .x{font-family:Y}'
+    };
+    const adopted = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: base }] },
+      { bindingId: "ds" }
+    );
     await vi.waitFor(() => expect(doc.adoptedStyleSheets[0]?.cssRules).toHaveLength(1));
     expect(doc.adoptedStyleSheets[0]?.cssRules[0]?.cssText).toContain("https://cdn.example/ds/fonts/y.woff2");
     adopted.release();

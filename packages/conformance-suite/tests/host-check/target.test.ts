@@ -107,7 +107,16 @@ describe("the target (KitTest.aTargetIsReadFromProperties)", () => {
   });
 
   it("keeps header values out of the report's argv", () => {
-    expect(redactArgv(["--header", "Authorization=Bearer x", "--person-header=Cookie: S=1", "datum.tck.other-person.header.Authorization=Basic y", "--endpoint", "http://h"])).toEqual([
+    expect(
+      redactArgv([
+        "--header",
+        "Authorization=Bearer x",
+        "--person-header=Cookie: S=1",
+        "datum.tck.other-person.header.Authorization=Basic y",
+        "--endpoint",
+        "http://h"
+      ])
+    ).toEqual([
       "--header",
       "Authorization=<redacted>",
       "--person-header=Cookie=<redacted>",

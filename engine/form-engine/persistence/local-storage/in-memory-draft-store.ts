@@ -1,9 +1,4 @@
-import {
-  DraftError,
-  type DraftStore,
-  type FormDraft,
-  type FormDraftSummary
-} from "../core/draft-store.js";
+import { DraftError, type DraftStore, type FormDraft, type FormDraftSummary } from "../core/draft-store.js";
 
 export class InMemoryDraftStore implements DraftStore {
   private readonly drafts = new Map<string, FormDraft>();

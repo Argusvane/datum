@@ -12,7 +12,19 @@ import { TEST_VECTORS } from "./tests.js";
 import type { Vector, VectorClass } from "./schema.js";
 
 /** Every vector, in report order. Ids are stable forever and never reused. */
-export const VECTORS: readonly Vector[] = [...CONTROL_VECTORS, ...ABI_VECTORS, ...ISOLATION_VECTORS, ...PROGRAM_PACK_VECTORS, ...DEFINITION_VECTORS, ...BUILDER_VECTORS, ...RECEIVER_VECTORS, ...JOURNEY_VECTORS, ...PARITY_VECTORS, ...OUTPUT_VECTORS, ...TEST_VECTORS];
+export const VECTORS: readonly Vector[] = [
+  ...CONTROL_VECTORS,
+  ...ABI_VECTORS,
+  ...ISOLATION_VECTORS,
+  ...PROGRAM_PACK_VECTORS,
+  ...DEFINITION_VECTORS,
+  ...BUILDER_VECTORS,
+  ...RECEIVER_VECTORS,
+  ...JOURNEY_VECTORS,
+  ...PARITY_VECTORS,
+  ...OUTPUT_VECTORS,
+  ...TEST_VECTORS
+];
 
 export function vectorById(id: string): Vector | undefined {
   return VECTORS.find((vector) => vector.id === id);
@@ -43,7 +55,9 @@ const CLASS_PREFIX: Record<VectorClass, string> = {
  */
 export function matchesSelector(vector: Vector, selector: string): boolean {
   const wanted = selector.trim().toLowerCase();
-  return vector.id.toLowerCase() === wanted || vector.class === wanted || CLASS_PREFIX[vector.class].toLowerCase() === wanted;
+  return (
+    vector.id.toLowerCase() === wanted || vector.class === wanted || CLASS_PREFIX[vector.class].toLowerCase() === wanted
+  );
 }
 
 export function knownSelector(selector: string): boolean {

@@ -144,7 +144,6 @@ export function readPdfValueMap(value: unknown): Map<string, string> | undefined
   return map.size > 0 ? map : undefined;
 }
 
-
 export const PDF_LAYOUT_SCHEMA_VERSION = "1";
 /** A heading with a group of content under it. */
 export const PDF_SECTION_COMPONENT_TYPE = "pdf-section";
@@ -232,12 +231,7 @@ function readPageSize(value: unknown): PdfPageSize {
   if (isRecord(value)) {
     const width = readFiniteNumber(value.width);
     const height = readFiniteNumber(value.height);
-    if (
-      width !== undefined &&
-      height !== undefined &&
-      width >= MIN_PAGE_DIMENSION &&
-      height >= MIN_PAGE_DIMENSION
-    ) {
+    if (width !== undefined && height !== undefined && width >= MIN_PAGE_DIMENSION && height >= MIN_PAGE_DIMENSION) {
       return { width, height };
     }
   }
@@ -307,9 +301,7 @@ export function resolvePdfAccessibility(value: unknown): ResolvedPdfAccessibilit
   return {
     tagged: typeof value.tagged === "boolean" ? value.tagged : DEFAULT_PDF_ACCESSIBILITY.tagged,
     displayDocTitle:
-      typeof value.displayDocTitle === "boolean"
-        ? value.displayDocTitle
-        : DEFAULT_PDF_ACCESSIBILITY.displayDocTitle,
+      typeof value.displayDocTitle === "boolean" ? value.displayDocTitle : DEFAULT_PDF_ACCESSIBILITY.displayDocTitle,
     ...(lang ? { lang } : {}),
     ...(title !== undefined ? { title } : {})
   };
@@ -342,7 +334,13 @@ export const DEFAULT_PDF_ATTACHMENT_NAME = "submission.json";
 /** The envelope a layout or theme carries for a built-in profile. */
 export function builtinProfileSource(id: PdfBuiltinProfileId): PdfAssetSource {
   const profile = PDF_BUILTIN_PROFILES.find((entry) => entry.id === id)!;
-  return { storage: PDF_BUILTIN_ASSET_STORAGE, ref: id, name: profile.file, type: "application/vnd.iccprofile", size: profile.size };
+  return {
+    storage: PDF_BUILTIN_ASSET_STORAGE,
+    ref: id,
+    name: profile.file,
+    type: "application/vnd.iccprofile",
+    size: profile.size
+  };
 }
 
 /** The output condition as configured, or nothing when it names no usable profile. */
@@ -350,7 +348,8 @@ export function resolvePdfOutputIntentConfiguration(value: unknown): PdfOutputIn
   if (!isRecord(value) || !isAssetSource(value.profile)) {
     return undefined;
   }
-  const text = (entry: unknown): string | undefined => (typeof entry === "string" && entry.trim() !== "" ? entry.trim() : undefined);
+  const text = (entry: unknown): string | undefined =>
+    typeof entry === "string" && entry.trim() !== "" ? entry.trim() : undefined;
   const identifier = text(value.identifier);
   const info = text(value.info);
   const registry = text(value.registry);
@@ -420,18 +419,24 @@ export const DEFAULT_PDF_ATTACHMENT_POLICY: PdfAttachmentPolicy = {
  * default — each field on its own. Tolerant like {@link resolvePdfAccessibility}: a budget
  * that is not a positive finite number, or a policy that is neither word, falls through.
  */
-export function resolvePdfAttachmentPolicy(layoutSetting: unknown, call?: PdfAttachmentPolicyOptions): PdfAttachmentPolicy {
+export function resolvePdfAttachmentPolicy(
+  layoutSetting: unknown,
+  call?: PdfAttachmentPolicyOptions
+): PdfAttachmentPolicy {
   const layout = isRecord(layoutSetting) ? layoutSetting : {};
-  const positive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+  const positive = (value: unknown): value is number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0;
   const budgetBytes = positive(call?.budgetBytes)
     ? call!.budgetBytes!
     : positive(layout.budgetMb)
       ? Math.round(layout.budgetMb * 1024 * 1024)
       : DEFAULT_PDF_ATTACHMENT_POLICY.budgetBytes;
-  const onExceeded = overflowPolicyOf(call?.onExceeded) ?? overflowPolicyOf(layout.onExceeded) ?? DEFAULT_PDF_ATTACHMENT_POLICY.onExceeded;
+  const onExceeded =
+    overflowPolicyOf(call?.onExceeded) ??
+    overflowPolicyOf(layout.onExceeded) ??
+    DEFAULT_PDF_ATTACHMENT_POLICY.onExceeded;
   return { budgetBytes, onExceeded };
 }
-
 
 /** An area's field choices with the defaults applied: the name it is created under, and the rest. */
 export interface ResolvedPdfAreaField {
@@ -462,7 +467,10 @@ const ENGLISH_FIELD_NAME_TEXT: PdfFieldNameText = (_key, params) =>
  * of parts split at periods, and no part may be empty (`Policy No.`, `.name`, `a..b`). Worded
  * by `text` (English when absent).
  */
-export function pdfFieldNameProblem(name: string, text: PdfFieldNameText = ENGLISH_FIELD_NAME_TEXT): string | undefined {
+export function pdfFieldNameProblem(
+  name: string,
+  text: PdfFieldNameText = ENGLISH_FIELD_NAME_TEXT
+): string | undefined {
   const trimmed = name.trim();
   if (trimmed === "") {
     return undefined;
@@ -485,7 +493,10 @@ function areaFieldBaseName(area: Pick<PdfTemplateArea, "id" | "label" | "field">
  * not typed is the label made usable, not yet made unique among other areas; a layout's areas
  * resolve together through {@link resolvePdfAreaFields}.
  */
-export function resolvePdfAreaField(area: Pick<PdfTemplateArea, "id" | "label" | "field">, name?: string): ResolvedPdfAreaField | undefined {
+export function resolvePdfAreaField(
+  area: Pick<PdfTemplateArea, "id" | "label" | "field">,
+  name?: string
+): ResolvedPdfAreaField | undefined {
   const field = area.field;
   if (!field || typeof field !== "object") {
     return undefined;
@@ -504,8 +515,12 @@ export function resolvePdfAreaField(area: Pick<PdfTemplateArea, "id" | "label" |
  * is — two areas typing one name share one field — and a name taken from a label or an id
  * made unique (`Date`, `Date_2`) against every other area's, so labels alone never merge two fields.
  */
-export function resolvePdfAreaFields(areas: ReadonlyArray<Pick<PdfTemplateArea, "id" | "label" | "field">>): Array<ResolvedPdfAreaField | undefined> {
-  const bases = areas.map((area) => (area.field && typeof area.field === "object" ? areaFieldBaseName(area) : undefined));
+export function resolvePdfAreaFields(
+  areas: ReadonlyArray<Pick<PdfTemplateArea, "id" | "label" | "field">>
+): Array<ResolvedPdfAreaField | undefined> {
+  const bases = areas.map((area) =>
+    area.field && typeof area.field === "object" ? areaFieldBaseName(area) : undefined
+  );
   const taken = new Set(bases.filter((base) => base?.typed).map((base) => base!.name));
   return areas.map((area, index) => {
     const base = bases[index];

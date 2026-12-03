@@ -19,18 +19,32 @@ import { definitionOf, mounted, runtimeOf, settled, unmountAll, wrapper, type Mo
 
 afterEach(unmountAll);
 
-const text = (id: string, label = id.toUpperCase(), extra: Record<string, unknown> = {}) => ({ id, type: "text", configuration: { label, ...extra } });
-const q = <T extends Element = HTMLElement>(scope: ParentNode, selector: string): T => scope.querySelector(selector) as T;
+const text = (id: string, label = id.toUpperCase(), extra: Record<string, unknown> = {}) => ({
+  id,
+  type: "text",
+  configuration: { label, ...extra }
+});
+const q = <T extends Element = HTMLElement>(scope: ParentNode, selector: string): T =>
+  scope.querySelector(selector) as T;
 
 function warnings(): string[] {
   return (console.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((call) => String(call[0]));
 }
 
-async function mountAsDatum(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Promise<Mounted> {
+async function mountAsDatum(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Promise<Mounted> {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const binding = createDatumBinding();
-  return mounted(definition, { binding, datum: binding, features: createDatumFeatures(), ...options, runtime: options.runtime ?? runtimeOf(definition) });
+  return mounted(definition, {
+    binding,
+    datum: binding,
+    features: createDatumFeatures(),
+    ...options,
+    runtime: options.runtime ?? runtimeOf(definition)
+  });
 }
 
 const rootConfiguration = (definition: FormDefinition, configuration: Record<string, unknown>): FormDefinition => {
@@ -40,7 +54,12 @@ const rootConfiguration = (definition: FormDefinition, configuration: Record<str
 
 describe("the form root's name", () => {
   it("names the <form> by the root's label, and draws the root as no group", async () => {
-    const m = await mountAsDatum(rootConfiguration(definitionOf([text("name", "Name")] as never), { label: "Agent steps", description: "About this form" }));
+    const m = await mountAsDatum(
+      rootConfiguration(definitionOf([text("name", "Name")] as never), {
+        label: "Agent steps",
+        description: "About this form"
+      })
+    );
     const form = q(m.root, "form");
     expect(form.getAttribute("aria-label")).toBe("Agent steps");
     expect(m.root.querySelector("fieldset, [role=group]")).toBeNull();
@@ -49,17 +68,24 @@ describe("the form root's name", () => {
   });
 
   it("names the form by a label the author hid, and by none the author did not give", async () => {
-    const hidden = await mountAsDatum(rootConfiguration(definitionOf([text("name", "Name")] as never), { label: "Quiet title", hideLabel: true }));
+    const hidden = await mountAsDatum(
+      rootConfiguration(definitionOf([text("name", "Name")] as never), { label: "Quiet title", hideLabel: true })
+    );
     expect(q(hidden.root, "form").getAttribute("aria-label")).toBe("Quiet title");
 
     const bare = await mountAsDatum(definitionOf([text("name", "Name")] as never));
     expect(q(bare.root, "form").hasAttribute("aria-label")).toBe(false);
-    const hintOnly = await mountAsDatum(rootConfiguration(definitionOf([text("name", "Name")] as never), { description: "About this form" }));
+    const hintOnly = await mountAsDatum(
+      rootConfiguration(definitionOf([text("name", "Name")] as never), { description: "About this form" })
+    );
     expect(q(hintOnly.root, "form").hasAttribute("aria-label")).toBe(false);
   });
 
   it("keeps the frame beside the name, and takes the name away with the label", async () => {
-    const definition = rootConfiguration(definitionOf([text("name", "Name")] as never), { label: "Agent steps", chrome: { frame: "outlined" } });
+    const definition = rootConfiguration(definitionOf([text("name", "Name")] as never), {
+      label: "Agent steps",
+      chrome: { frame: "outlined" }
+    });
     const m = await mountAsDatum(definition);
     const form = q(m.root, "form");
     expect(form.getAttribute("aria-label")).toBe("Agent steps");
@@ -72,7 +98,12 @@ describe("the form root's name", () => {
     const own = { ...datum, components: { ...datum.components, form: createDatumGroupAdapter() } };
     const definition = rootConfiguration(definitionOf([text("name", "Name")] as never), { label: "Agent steps" });
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const m = await mounted(definition, { binding: own, datum, features: createDatumFeatures(), runtime: runtimeOf(definition) });
+    const m = await mounted(definition, {
+      binding: own,
+      datum,
+      features: createDatumFeatures(),
+      runtime: runtimeOf(definition)
+    });
     expect(q(m.root, "form").hasAttribute("aria-label")).toBe(false);
     expect(q(m.root, "legend").textContent).toBe("Agent steps");
   });
@@ -85,14 +116,17 @@ describe("a tab's own label", () => {
     configuration: { label: "Sections", tabs: [{ id: "one", ...descriptor }] },
     children: { one: [{ id: "tab1", type: "tab", configuration: tab, children: { content: [text("n", "Name")] } }] }
   });
-  const tabNames = (m: Mounted): string[] => Array.from(m.root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim() ?? "");
+  const tabNames = (m: Mounted): string[] =>
+    Array.from(m.root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim() ?? "");
 
   it("names a tab the descriptor leaves untitled by the tab component's label", async () => {
     expect(tabNames(await mountAsDatum(definitionOf([tabs({}, { label: "First" })] as never)))).toEqual(["First"]);
   });
 
   it("keeps the descriptor's label over the component's, and the place when neither has one", async () => {
-    expect(tabNames(await mountAsDatum(definitionOf([tabs({ label: "Listed" }, { label: "First" })] as never)))).toEqual(["Listed"]);
+    expect(
+      tabNames(await mountAsDatum(definitionOf([tabs({ label: "Listed" }, { label: "First" })] as never)))
+    ).toEqual(["Listed"]);
     expect(tabNames(await mountAsDatum(definitionOf([tabs({}, {})] as never)))).toEqual(["Tab 1"]);
   });
 });
@@ -106,7 +140,9 @@ describe("the kernel's containers", () => {
   });
 
   it("draws a repeating section through Datum's group adapter, reporting nothing", async () => {
-    const m = await mountAsDatum(definitionOf([container("repeatingSection", "rs", "Rows", [text("a", "A")])] as never));
+    const m = await mountAsDatum(
+      definitionOf([container("repeatingSection", "rs", "Rows", [text("a", "A")])] as never)
+    );
     expect(m.form.unsupported()).toEqual([]);
     expect(warnings()).toEqual([]);
     expect(m.form.adapterOf("rs")).toMatchObject({ from: "binding", name: "datum-group" });
@@ -116,7 +152,9 @@ describe("the kernel's containers", () => {
   });
 
   it("draws a container with no name as no element of its own", async () => {
-    const m = await mountAsDatum(definitionOf([container("repeatingSection", "rs", undefined, [text("a", "A")])] as never));
+    const m = await mountAsDatum(
+      definitionOf([container("repeatingSection", "rs", undefined, [text("a", "A")])] as never)
+    );
     expect(m.root.querySelector('[data-container-id="rs"] fieldset')).toBeNull();
     expect(m.form.unsupported()).toEqual([]);
   });
@@ -124,7 +162,12 @@ describe("the kernel's containers", () => {
 
 describe("Datum drawing as itself", () => {
   it("reports no engine container type as one it lacks, whichever the form holds", async () => {
-    const group = (type: string, id: string) => ({ id, type, configuration: { label: id }, children: { content: [text(`${id}_field`, `${id} field`)] } });
+    const group = (type: string, id: string) => ({
+      id,
+      type,
+      configuration: { label: id },
+      children: { content: [text(`${id}_field`, `${id} field`)] }
+    });
     const m = await mountAsDatum(
       definitionOf([
         group("fieldset", "fs"),
@@ -135,9 +178,23 @@ describe("Datum drawing as itself", () => {
           id: "tabs1",
           type: "tabs",
           configuration: { tabs: [{ id: "a", label: "A" }] },
-          children: { a: [{ id: "tab_a", type: "tab", configuration: { label: "A" }, children: { content: [text("in_tab", "In tab")] } }] }
+          children: {
+            a: [
+              {
+                id: "tab_a",
+                type: "tab",
+                configuration: { label: "A" },
+                children: { content: [text("in_tab", "In tab")] }
+              }
+            ]
+          }
         },
-        { id: "bg", type: "button-group", configuration: {}, children: { content: [{ id: "go", type: "button", configuration: { label: "Go", action: "submit" } }] } }
+        {
+          id: "bg",
+          type: "button-group",
+          configuration: {},
+          children: { content: [{ id: "go", type: "button", configuration: { label: "Go", action: "submit" } }] }
+        }
       ] as never)
     );
     await settled(m.form);
@@ -166,7 +223,9 @@ describe("a read-only textarea's height", () => {
     const reads = vi.fn(() => 120);
     Object.defineProperty(HTMLTextAreaElement.prototype, "scrollHeight", { configurable: true, get: reads });
     try {
-      const definition = definitionOf([{ id: "notes", type: "textarea", configuration: { label: "Notes", readOnly: true } }] as never);
+      const definition = definitionOf([
+        { id: "notes", type: "textarea", configuration: { label: "Notes", readOnly: true } }
+      ] as never);
       const runtime = runtimeOf(definition);
       runtime.setValue("notes", "one\ntwo\nthree");
       const m = await mountAsDatum(definition, { runtime });
@@ -188,7 +247,8 @@ describe("a read-only textarea's height", () => {
 });
 
 describe("a date written while a box composes", () => {
-  const part = (m: Mounted, name: string): HTMLInputElement => wrapper(m.root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
+  const part = (m: Mounted, name: string): HTMLInputElement =>
+    wrapper(m.root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
   const boxes = (m: Mounted): string[] => ["day", "month", "year"].map((name) => part(m, name).value);
   const fire = (box: HTMLElement, type: string): void => {
     box.dispatchEvent(new Event(type, { bubbles: true, composed: true }));

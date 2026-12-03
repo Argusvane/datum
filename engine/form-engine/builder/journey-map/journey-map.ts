@@ -77,7 +77,15 @@ import { journeyFlow, type JourneyFlow } from "../../core/journey/journey-flow.j
 import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./journey-map-texts-en.js";
 import { layoutFlow, type FlowLayout, type FlowLayoutInput } from "./journey-map-layout.js";
-import { journeyMapGraph, journeyMapLayoutInput, journeyMapLitEdges, type JourneyMapGraph, type JourneyMapPage, type JourneyMapSource, type JourneyMapWords } from "./journey-map-model.js";
+import {
+  journeyMapGraph,
+  journeyMapLayoutInput,
+  journeyMapLitEdges,
+  type JourneyMapGraph,
+  type JourneyMapPage,
+  type JourneyMapSource,
+  type JourneyMapWords
+} from "./journey-map-model.js";
 import { normalizeJourneyMapLayout, type JourneyMapLayout } from "./journey-map-preferences.js";
 import { journeyMapSvg } from "./journey-map-svg.js";
 import { rovingToolbar } from "../web-component/toolbar-roving.js";
@@ -324,8 +332,11 @@ function sameLayout(a: JourneyMapLayout, b: JourneyMapLayout): boolean {
 
 /** A state as the map keeps it: a copy, or `undefined` for nothing to mark. */
 function stateOf(value: JourneyMapState | undefined): JourneyMapState | undefined {
-  const current = typeof value?.currentNodeId === "string" && value.currentNodeId !== "" ? value.currentNodeId : undefined;
-  const taken = Array.isArray(value?.takenEdges) ? value.takenEdges.filter((id): id is string => typeof id === "string") : [];
+  const current =
+    typeof value?.currentNodeId === "string" && value.currentNodeId !== "" ? value.currentNodeId : undefined;
+  const taken = Array.isArray(value?.takenEdges)
+    ? value.takenEdges.filter((id): id is string => typeof id === "string")
+    : [];
   if (current === undefined && taken.length === 0) {
     return undefined;
   }
@@ -389,7 +400,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   const zoomOutButton = element.querySelector<HTMLElement>('[data-map-zoom="out"]')!;
   const barButtons = [...bar.querySelectorAll<HTMLButtonElement>("button")];
   const textOf = (): BuilderTextOptions | undefined => options.text?.();
-  const say = (key: BuilderTextKey, params?: Record<string, string | number>): string => builderText(key, params, textOf());
+  const say = (key: BuilderTextKey, params?: Record<string, string | number>): string =>
+    builderText(key, params, textOf());
 
   let layout = normalizeJourneyMapLayout(options.layout);
   let subject: JourneyMapSubject | undefined;
@@ -521,7 +533,12 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     const viewHeight = height;
     const headHeight = (scroller && !scroller.contains(head) ? 0 : head.offsetHeight) + HEAD_GAP;
     height -= headHeight;
-    return { width: width > 0 ? width : FALLBACK_ROOM, height: height > 0 ? height : FALLBACK_ROOM, headRoom: top + headHeight, viewHeight };
+    return {
+      width: width > 0 ? width : FALLBACK_ROOM,
+      height: height > 0 ? height : FALLBACK_ROOM,
+      headRoom: top + headHeight,
+      viewHeight
+    };
   };
 
   /**
@@ -656,7 +673,10 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       return;
     }
     const itemElement = place.item !== undefined ? itemEl(place.item) : null;
-    const pageGroup = place.page !== undefined ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${place.page}`)}`) : null;
+    const pageGroup =
+      place.page !== undefined
+        ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${place.page}`)}`)
+        : null;
     if (mark !== marked) {
       marked = mark;
       for (const each of stage.querySelectorAll(".is-selected")) {
@@ -725,7 +745,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
 
   /** The current step's group on the picture, when the state names one it draws. */
   const currentGroup = (): Element | null =>
-    state?.currentNodeId !== undefined ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${state.currentNodeId}`)}`) : null;
+    state?.currentNodeId !== undefined
+      ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${state.currentNodeId}`)}`)
+      : null;
 
   /**
    * The way taken in words, for a screen reader, beside the classes that draw it: a step's card
@@ -759,7 +781,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
    * the state does (or after a write), and the current step brought into view when `scroll`.
    */
   const applyState = (scroll: boolean): void => {
-    const mark = state === undefined ? "" : JSON.stringify([state.currentNodeId ?? "", [...(state.takenEdges ?? [])].sort()]);
+    const mark =
+      state === undefined ? "" : JSON.stringify([state.currentNodeId ?? "", [...(state.takenEdges ?? [])].sort()]);
     if (mark !== stateMarked) {
       stateMarked = mark;
       for (const name of ["is-current", "is-taken"]) {
@@ -818,7 +841,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     }
     const first = graph.readingOrder[0];
     bringIntoView(
-      stage.querySelector("[data-map-item].is-selected") ?? stage.querySelector(".jm-page.is-within") ?? (first !== undefined ? itemEl(first) : null)
+      stage.querySelector("[data-map-item].is-selected") ??
+        stage.querySelector(".jm-page.is-within") ??
+        (first !== undefined ? itemEl(first) : null)
     );
   };
 
@@ -840,7 +865,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   const applyRoving = (): void => {
     let target = current !== undefined ? itemEl(current) : null;
     if (!target) {
-      target = stage.querySelector<SVGElement>("[data-map-item].is-selected") ?? stage.querySelector<SVGElement>("[data-map-item]");
+      target =
+        stage.querySelector<SVGElement>("[data-map-item].is-selected") ??
+        stage.querySelector<SVGElement>("[data-map-item]");
       current = target?.getAttribute("data-map-item") ?? undefined;
     }
     target?.setAttribute("tabindex", "0");
@@ -976,7 +1003,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       graph.nodes.some((node) => node.kind === "page" && node.stubs.some((stub) => stub.item === item)));
 
   /** Whether the rules open in the Logic workspace from this map: an editable map whose mode can ask for it, and a shell that has it. */
-  const rulesOpen = (): boolean => !readOnly && edit !== undefined && options.onOpenRule !== undefined && (options.rulesEditable?.() ?? true);
+  const rulesOpen = (): boolean =>
+    !readOnly && edit !== undefined && options.onOpenRule !== undefined && (options.rulesEditable?.() ?? true);
 
   /** A click or Enter on a rule opens it in the Logic editor, when the mode can (an editable map only). */
   const openRule = (item: string | undefined): void => {
@@ -1000,7 +1028,11 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
 
   /** The steps the map can edit, in the journey's order: the cards that stand for a node of the tree. */
   const stepsOf = (): JourneyMapPage[] =>
-    graph ? graph.nodes.filter((node): node is JourneyMapPage => node.kind === "page" && node.item !== undefined).sort((a, b) => a.index - b.index) : [];
+    graph
+      ? graph.nodes
+          .filter((node): node is JourneyMapPage => node.kind === "page" && node.item !== undefined)
+          .sort((a, b) => a.index - b.index)
+      : [];
 
   /** The step the selection is in: the step itself, or one of its routes, questions or stubs. */
   const selectedStep = (): string | undefined => {
@@ -1016,7 +1048,12 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   /** Whether focus is nowhere in particular: on the page, the canvas that holds the map, or the map itself. */
   const focusLost = (): boolean => {
     const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
-    return !active || active === document.body || active.classList?.contains("canvas-page") === true || element.contains(active);
+    return (
+      !active ||
+      active === document.body ||
+      active.classList?.contains("canvas-page") === true ||
+      element.contains(active)
+    );
   };
 
   /** The selected step's bar is one Tab stop over its enabled buttons; this puts the stop right at once. */
@@ -1059,7 +1096,13 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     }
     setText(selName, step.name);
     setAttr(selBar, "aria-label", say("journey.map.sel.bar", { name: step.name }));
-    const off: Record<string, boolean> = { open: false, up: at === 0, down: at === list.length - 1, duplicate: false, delete: list.length === 1 };
+    const off: Record<string, boolean> = {
+      open: false,
+      up: at === 0,
+      down: at === list.length - 1,
+      duplicate: false,
+      delete: list.length === 1
+    };
     for (const button of selButtons) {
       const action = button.dataset.mapSel ?? "";
       const want = off[action] === true;
@@ -1138,7 +1181,10 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       return nodeItem(chip.to);
     }
     const key = graph.nodes.find((candidate) => candidate.item === item)?.key;
-    const first = key === undefined ? undefined : graph.edges.filter((edge) => edge.from === key).sort((a, b) => a.order - b.order)[0];
+    const first =
+      key === undefined
+        ? undefined
+        : graph.edges.filter((edge) => edge.from === key).sort((a, b) => a.order - b.order)[0];
     if (!first) {
       return undefined;
     }
@@ -1158,7 +1204,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     if (chip) {
       return nodeItem(chip.from);
     }
-    const holder = graph.nodes.find((node) => node.kind === "page" && (node.stubs.some((stub) => stub.item === item) || node.more?.item === item));
+    const holder = graph.nodes.find(
+      (node) => node.kind === "page" && (node.stubs.some((stub) => stub.item === item) || node.more?.item === item)
+    );
     if (holder && holder.kind === "page") {
       return holder.item;
     }
@@ -1207,7 +1255,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     zoomTimer = setTimeout(() => {
       zoomTimer = undefined;
       if (visible && !disposed) {
-        const end = scale >= ZOOM_MAX ? say("journey.map.zoom.max") : scale <= ZOOM_MIN ? say("journey.map.zoom.min") : "";
+        const end =
+          scale >= ZOOM_MAX ? say("journey.map.zoom.max") : scale <= ZOOM_MIN ? say("journey.map.zoom.min") : "";
         announceEl.textContent = say("journey.map.zoom.announce", { percent: Math.round(scale * 100), end });
       }
     }, ZOOM_ANNOUNCE_DELAY_MS);
@@ -1343,7 +1392,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       return;
     }
     labelled = { locale: text?.locale, catalog: text?.catalog };
-    for (const el of element.querySelectorAll<HTMLElement>("[data-map-tx], [data-map-tx-title], [data-map-tx-aria-label], [data-map-tx-data-tip]")) {
+    for (const el of element.querySelectorAll<HTMLElement>(
+      "[data-map-tx], [data-map-tx-title], [data-map-tx-aria-label], [data-map-tx-data-tip]"
+    )) {
       for (const attribute of [...el.attributes]) {
         if (attribute.name === "data-map-tx") {
           const value = builderText(attribute.value as BuilderTextKey, undefined, text);
@@ -1351,7 +1402,11 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
             el.textContent = value;
           }
         } else if (attribute.name.startsWith("data-map-tx-")) {
-          setAttr(el, attribute.name.slice("data-map-tx-".length), builderText(attribute.value as BuilderTextKey, undefined, text));
+          setAttr(
+            el,
+            attribute.name.slice("data-map-tx-".length),
+            builderText(attribute.value as BuilderTextKey, undefined, text)
+          );
         }
       }
     }
@@ -1390,7 +1445,15 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       }
       if (mapZoom !== undefined) {
         if (button.getAttribute("aria-disabled") !== "true") {
-          zoomBy(mapZoom === "in" ? scale * ZOOM_STEP : mapZoom === "out" ? scale / ZOOM_STEP : mapZoom === "actual" ? 1 : "fit");
+          zoomBy(
+            mapZoom === "in"
+              ? scale * ZOOM_STEP
+              : mapZoom === "out"
+                ? scale / ZOOM_STEP
+                : mapZoom === "actual"
+                  ? 1
+                  : "fit"
+          );
         }
         return;
       }
@@ -1734,7 +1797,9 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       if (disposed) {
         return;
       }
-      applyLayout(normalizeJourneyMapLayout({ ...layout, ...(typeof value === "object" && value !== null ? value : {}) }));
+      applyLayout(
+        normalizeJourneyMapLayout({ ...layout, ...(typeof value === "object" && value !== null ? value : {}) })
+      );
     },
     zoom(value) {
       zoom(value);

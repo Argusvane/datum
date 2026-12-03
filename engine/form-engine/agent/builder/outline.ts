@@ -33,7 +33,6 @@ export const INLINE_OPTIONS_CAP = 25;
 /** The tree view node `treeView()` answers (its module is not one the agent layer imports). */
 export type NestedTreeNodeView = ReturnType<BuilderController["treeView"]>;
 
-
 /** Each registered type's declared slots, from `typeInfo()`, kept until the component definitions change. */
 function slotsByType(scope: BuilderCallScope): ReadonlyMap<string, readonly SlotDefinition[]> {
   const memory = scope.slots;
@@ -77,7 +76,13 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
   const sources = { translations: scope.controller.translations() };
   const build = (node: ComponentNode, depth: number): NestedTreeNodeView => {
     const definitions = declared.get(node.type) ?? [];
-    const slotIds = [...new Set([...(configuredSlotIds(node) ?? []), ...definitions.map((slot) => slot.id), ...Object.keys(node.children ?? {})])];
+    const slotIds = [
+      ...new Set([
+        ...(configuredSlotIds(node) ?? []),
+        ...definitions.map((slot) => slot.id),
+        ...Object.keys(node.children ?? {})
+      ])
+    ];
     const slots = slotIds.map((slotId) => {
       const definition = definitions.find((slot) => slot.id === slotId);
       return {
@@ -88,7 +93,14 @@ export function committedView(scope: BuilderCallScope): NestedTreeNodeView {
         children: (slotChildren(node, slotId) ?? []).map((child) => build(child, depth + 1))
       };
     });
-    return { node, id: node.id, type: node.type, label: labelOfNode(node, locale, sources), depth, slots } as NestedTreeNodeView;
+    return {
+      node,
+      id: node.id,
+      type: node.type,
+      label: labelOfNode(node, locale, sources),
+      depth,
+      slots
+    } as NestedTreeNodeView;
   };
   const view = build(scope.controller.snapshot(), 0);
   scope.cache.set("committed-view", view);
@@ -186,8 +198,17 @@ export function outlineRow(
   const node = view.node;
   const configuration = isRecord(node.configuration) ? node.configuration : {};
   // The root is named by the form's title (the tree view names it by its id, the form having no label).
-  const title = place.parentId === undefined && view.label === view.id ? textOf(configuration.title) ?? textOf(configuration.label) : undefined;
-  const row: OutlineNode = { id: view.id, type: view.type, label: cutString(title !== undefined && title !== "" ? title : view.label, LABEL_CAP), index: place.index, depth: view.depth };
+  const title =
+    place.parentId === undefined && view.label === view.id
+      ? (textOf(configuration.title) ?? textOf(configuration.label))
+      : undefined;
+  const row: OutlineNode = {
+    id: view.id,
+    type: view.type,
+    label: cutString(title !== undefined && title !== "" ? title : view.label, LABEL_CAP),
+    index: place.index,
+    depth: view.depth
+  };
   if (place.parentId !== undefined) {
     row.parentId = place.parentId;
   }
@@ -207,7 +228,9 @@ export function outlineRow(
   if (configuration.hidden === true) {
     row.hidden = true;
   }
-  const rules = Object.keys(node.rules ?? {}).filter((key) => (node.rules as Record<string, unknown>)[key] !== undefined);
+  const rules = Object.keys(node.rules ?? {}).filter(
+    (key) => (node.rules as Record<string, unknown>)[key] !== undefined
+  );
   if (rules.length > 0) {
     row.rules = rules;
   }
@@ -225,7 +248,11 @@ export function outlineRow(
   }
   if (view.slots.length > 0) {
     row.slots = view.slots.map((slot) => {
-      const entry: { id: string; count: number; allowedTypes?: string[]; multiple: boolean } = { id: slot.slotId, count: slot.children.length, multiple: slot.multiple };
+      const entry: { id: string; count: number; allowedTypes?: string[]; multiple: boolean } = {
+        id: slot.slotId,
+        count: slot.children.length,
+        multiple: slot.multiple
+      };
       if (slot.allowedTypes !== undefined && slot.allowedTypes.length > 0) {
         entry.allowedTypes = [...slot.allowedTypes];
       }
@@ -244,7 +271,9 @@ export function outlineRow(
 
 /** A row with the node's JSON (`FullNode`): configuration copied, inline options capped at 25. */
 export function fullRow(row: OutlineNode, node: ComponentNode): FullNode {
-  const configuration = isRecord(node.configuration) ? (structuredClone(node.configuration) as Record<string, unknown>) : {};
+  const configuration = isRecord(node.configuration)
+    ? (structuredClone(node.configuration) as Record<string, unknown>)
+    : {};
   const full: FullNode = { ...row, configuration };
   const options = configuration[INLINE_OPTIONS_PROPERTY];
   if (Array.isArray(options) && options.length > INLINE_OPTIONS_CAP) {
@@ -274,7 +303,10 @@ export function fullRow(row: OutlineNode, node: ComponentNode): FullNode {
  */
 export function buildOutline(scope: BuilderCallScope, options: OutlineOptions = {}): Outline | undefined {
   const view = committedView(scope);
-  let start: { view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } } = { view, place: { index: 0 } };
+  let start: { view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } } = {
+    view,
+    place: { index: 0 }
+  };
   if (options.componentId !== undefined && options.componentId !== view.id) {
     const found = placeOf(view, options.componentId);
     if (found === undefined) {
@@ -284,7 +316,9 @@ export function buildOutline(scope: BuilderCallScope, options: OutlineOptions = 
   }
   const nodes: Array<OutlineNode | FullNode> = [];
   const limit = options.depth === undefined ? Number.POSITIVE_INFINITY : start.view.depth + options.depth;
-  const stack: Array<{ view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } }> = [start];
+  const stack: Array<{ view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } }> = [
+    start
+  ];
   while (stack.length > 0) {
     const next = stack.pop() as (typeof stack)[number];
     const row = outlineRow(scope, next.view, next.place, options.problems);
@@ -306,14 +340,20 @@ export function buildOutline(scope: BuilderCallScope, options: OutlineOptions = 
 }
 
 /** A view node with its parent, slot and index. */
-function placeOf(root: NestedTreeNodeView, id: string): { view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } } | undefined {
+function placeOf(
+  root: NestedTreeNodeView,
+  id: string
+): { view: NestedTreeNodeView; place: { parentId?: string; slotId?: string; index: number } } | undefined {
   const stack: NestedTreeNodeView[] = [root];
   while (stack.length > 0) {
     const parent = stack.pop() as NestedTreeNodeView;
     for (const slot of parent.slots) {
       const index = slot.children.findIndex((child) => child.id === id);
       if (index >= 0) {
-        return { view: slot.children[index] as NestedTreeNodeView, place: { parentId: parent.id, slotId: slot.slotId, index } };
+        return {
+          view: slot.children[index] as NestedTreeNodeView,
+          place: { parentId: parent.id, slotId: slot.slotId, index }
+        };
       }
       stack.push(...slot.children);
     }
@@ -332,7 +372,11 @@ function distance(a: string, b: string, cap: number): number {
     let best = i;
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      const value = Math.min((previous[j] as number) + 1, (current[j - 1] as number) + 1, (previous[j - 1] as number) + cost);
+      const value = Math.min(
+        (previous[j] as number) + 1,
+        (current[j - 1] as number) + 1,
+        (previous[j - 1] as number) + cost
+      );
       current.push(value);
       best = Math.min(best, value);
     }

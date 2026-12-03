@@ -20,7 +20,22 @@ const engine = join(dirname(fileURLToPath(import.meta.url)), "..", "form-engine"
 const ONE_COPY = join(engine, "render", "live", "lit.ts");
 
 /** Keywords after which a `/` starts a regular expression, not a division. */
-const REGEX_AFTER_WORD = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "instanceof", "yield", "await"]);
+const REGEX_AFTER_WORD = new Set([
+  "return",
+  "typeof",
+  "case",
+  "do",
+  "else",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "instanceof",
+  "yield",
+  "await"
+]);
 
 /**
  * The source with its comments blanked (each a space, its line breaks kept); strings, template
@@ -157,13 +172,19 @@ function stripComments(source: string): string {
 function runtimeSpecifiers(text: string): string[] {
   const source = stripComments(text);
   const out: string[] = [];
-  for (const match of source.matchAll(/(?:^|[\n;])\s*(import|export)\s+(type\s+)?([\w$*\s{},]*?)\s*from\s*["']([^"']+)["']/g)) {
+  for (const match of source.matchAll(
+    /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([\w$*\s{},]*?)\s*from\s*["']([^"']+)["']/g
+  )) {
     const [, , typeOnly, clause = "", specifier = ""] = match;
     if (typeOnly) {
       continue;
     }
     const named = /^\{([\s\S]*)\}$/.exec(clause.trim());
-    const names = named?.[1]?.split(",").map((part) => part.trim()).filter((part) => part !== "") ?? [];
+    const names =
+      named?.[1]
+        ?.split(",")
+        .map((part) => part.trim())
+        .filter((part) => part !== "") ?? [];
     if (named && names.length > 0 && names.every((part) => part.startsWith("type "))) {
       continue;
     }
@@ -182,7 +203,9 @@ function runtimeSpecifiers(text: string): string[] {
 
 function fileOf(from: string, specifier: string): string | undefined {
   const target = resolve(dirname(from), specifier);
-  return [target.replace(/\.js$/, ".ts"), target, `${target}.ts`, join(target, "index.ts")].find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
+  return [target.replace(/\.js$/, ".ts"), target, `${target}.ts`, join(target, "index.ts")].find(
+    (candidate) => existsSync(candidate) && statSync(candidate).isFile()
+  );
 }
 
 /** The first run-time import chain from `start` to lit-html or its one copy. */
@@ -220,7 +243,11 @@ function sourcesUnder(dir: string): string[] {
 
 describe("lit-html isolation", () => {
   it("is imported from render/live/lit.ts alone", () => {
-    const importers = sourcesUnder(engine).filter((file) => /(?:from\s*|import\s*\(\s*|import\s+)["'`]lit-html(?:\/[^"'`]*)?["'`]/.test(stripComments(readFileSync(file, "utf8"))));
+    const importers = sourcesUnder(engine).filter((file) =>
+      /(?:from\s*|import\s*\(\s*|import\s+)["'`]lit-html(?:\/[^"'`]*)?["'`]/.test(
+        stripComments(readFileSync(file, "utf8"))
+      )
+    );
     expect(importers.map((file) => relative(engine, file))).toEqual(["render/live/lit.ts"]);
   });
 
@@ -272,17 +299,30 @@ describe("lit-html isolation", () => {
   });
 
   it("is reached from the renderer itself, so the walk above would see it", () => {
-    expect(chainToLit(join(engine, "render", "live", "mount.ts"))).toEqual(["render/live/mount.ts", "render/live/lit.ts"]);
-    expect(runtimeSpecifiers('import type { A } from "./a.js";\nimport { type B } from "./b.js";\nexport type C = D\nimport { e, type F } from "./e.js";')).toEqual(["./e.js"]);
+    expect(chainToLit(join(engine, "render", "live", "mount.ts"))).toEqual([
+      "render/live/mount.ts",
+      "render/live/lit.ts"
+    ]);
+    expect(
+      runtimeSpecifiers(
+        'import type { A } from "./a.js";\nimport { type B } from "./b.js";\nexport type C = D\nimport { e, type F } from "./e.js";'
+      )
+    ).toEqual(["./e.js"]);
   });
 
   it("reads an import clause that holds a comment, and a dynamic import in backticks", () => {
-    expect(runtimeSpecifiers('export {\n  // the renderer, for the element\n  mountLive\n} from "./live/mount.js";\n')).toEqual(["./live/mount.js"]);
+    expect(
+      runtimeSpecifiers('export {\n  // the renderer, for the element\n  mountLive\n} from "./live/mount.js";\n')
+    ).toEqual(["./live/mount.js"]);
     expect(runtimeSpecifiers('import {\n  a, /* b */ c\n} from "./x.js";')).toEqual(["./x.js"]);
-    expect(runtimeSpecifiers("const m = await import(`./lazy.js`);\nconst n = await import(`./${name}.js`);")).toEqual(["./lazy.js"]);
+    expect(runtimeSpecifiers("const m = await import(`./lazy.js`);\nconst n = await import(`./${name}.js`);")).toEqual([
+      "./lazy.js"
+    ]);
     // What a comment, a string or a regular expression holds is no import, and hides none.
     expect(runtimeSpecifiers('// import { a } from "./gone.js";\n/* import "./gone2.js" */')).toEqual([]);
-    expect(runtimeSpecifiers('const u = "https://example.com"; const r = /["`]/g;\nimport { a } from "./y.js";')).toEqual(["./y.js"]);
+    expect(
+      runtimeSpecifiers('const u = "https://example.com"; const r = /["`]/g;\nimport { a } from "./y.js";')
+    ).toEqual(["./y.js"]);
     expect(runtimeSpecifiers('const t = `a ${`b ${1}`} // not`;\nimport "./side.js";')).toEqual(["./side.js"]);
   });
 });

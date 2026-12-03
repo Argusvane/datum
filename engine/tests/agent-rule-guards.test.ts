@@ -46,7 +46,16 @@ describe("agent-written rules go through the compile's guards", () => {
 
   it("check_form and get_component report a stored rule that is neither a formula nor the object form", async () => {
     // An expression tree is no rule a definition may hold, bare or in the object form.
-    for (const rule of [5, true, [1], { foo: 1 }, { expression: 5 }, { formula: 5 }, riskyTree, { expression: riskyTree, run: "server" }]) {
+    for (const rule of [
+      5,
+      true,
+      [1],
+      { foo: 1 },
+      { expression: 5 },
+      { formula: 5 },
+      riskyTree,
+      { expression: riskyTree, run: "server" }
+    ]) {
       const root = agentBuilder().controller.snapshot();
       const walk = (node: any): void => {
         if (node.id === "email") {
@@ -61,7 +70,10 @@ describe("agent-written rules go through the compile's guards", () => {
       const checked: any = await loaded.execute("check_form", {});
       const findings = (checked.findings ?? []) as Array<{ area: string; componentId?: string }>;
       expect(checked.clean, JSON.stringify(rule)).toBe(false);
-      expect(findings.some((finding) => finding.area === "formula" && finding.componentId === "email"), JSON.stringify(rule)).toBe(true);
+      expect(
+        findings.some((finding) => finding.area === "formula" && finding.componentId === "email"),
+        JSON.stringify(rule)
+      ).toBe(true);
     }
   });
 
@@ -77,6 +89,10 @@ describe("agent-written rules go through the compile's guards", () => {
     };
     walk(root);
     const checked: any = await agentBuilder({ root }).execute("check_form", {});
-    expect(((checked.findings ?? []) as Array<{ area: string; componentId?: string }>).some((finding) => finding.area === "formula" && finding.componentId === "email")).toBe(false);
+    expect(
+      ((checked.findings ?? []) as Array<{ area: string; componentId?: string }>).some(
+        (finding) => finding.area === "formula" && finding.componentId === "email"
+      )
+    ).toBe(false);
   });
 });

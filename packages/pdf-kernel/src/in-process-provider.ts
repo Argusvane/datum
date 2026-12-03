@@ -120,14 +120,25 @@ export function createInProcessPdfProvider(options: InProcessPdfProviderOptions 
       if (response.op !== "sign") {
         throw new Error(`Unexpected response op ${response.op}`);
       }
-      return { bytes: base64ToBytes(response.bytes), signing: response.signing, warnings: response.warnings, providerId: id };
+      return {
+        bytes: base64ToBytes(response.bytes),
+        signing: response.signing,
+        warnings: response.warnings,
+        providerId: id
+      };
     },
     async complete(request: PdfCompleteRequest): Promise<PdfCompleteResult> {
       const response = unwrapPdfResponse(await handlePdfRequest(request));
       if (response.op !== "complete") {
         throw new Error(`Unexpected response op ${response.op}`);
       }
-      return { bytes: base64ToBytes(response.bytes), field: response.field, cms: response.cms, timestamped: response.timestamped, providerId: id };
+      return {
+        bytes: base64ToBytes(response.bytes),
+        field: response.field,
+        cms: response.cms,
+        timestamped: response.timestamped,
+        providerId: id
+      };
     },
     async timestampRequest(request: PdfTimestampRequest): Promise<Uint8Array> {
       const response = unwrapPdfResponse(await handlePdfRequest(request));
@@ -141,7 +152,13 @@ export function createInProcessPdfProvider(options: InProcessPdfProviderOptions 
       if (response.op !== "verify") {
         throw new Error(`Unexpected response op ${response.op}`);
       }
-      return { signatures: response.signatures, attachments: response.attachments, warnings: response.warnings, ...(response.documentId !== undefined ? { documentId: response.documentId } : {}), providerId: id };
+      return {
+        signatures: response.signatures,
+        attachments: response.attachments,
+        warnings: response.warnings,
+        ...(response.documentId !== undefined ? { documentId: response.documentId } : {}),
+        providerId: id
+      };
     },
     async capabilities(): Promise<PdfCapabilities> {
       const response = unwrapPdfResponse(await handlePdfRequest({ abi: PDF_ABI_VERSION, op: "capabilities" }));

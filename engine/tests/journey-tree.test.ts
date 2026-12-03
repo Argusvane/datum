@@ -106,16 +106,25 @@ describe("treeFromJourney", () => {
 
     const pages = slot(root, JOURNEY_PAGES_SLOT);
     expect(pages.map((page) => page.id)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `journey-page_${n}`));
-    expect(pages.map((page) => config(page).pageId)).toEqual(["about", "contact", "address", "updates", "details", "finish"]);
+    expect(pages.map((page) => config(page).pageId)).toEqual([
+      "about",
+      "contact",
+      "address",
+      "updates",
+      "details",
+      "finish"
+    ]);
     for (const page of pages) {
       expect(page.type).toBe(JOURNEY_PAGE_TYPE);
       expect(Object.keys(page.children ?? {})).toEqual([JOURNEY_CONTENT_SLOT, JOURNEY_ROUTES_SLOT]);
     }
     const about = pageNode(root, 0);
-    expect(slot(about, JOURNEY_CONTENT_SLOT).map((field) => [field.id, field.type, config(field).componentId])).toEqual([
-      ["journey-field_1", JOURNEY_FIELD_TYPE, "text_1"],
-      ["journey-field_2", JOURNEY_FIELD_TYPE, "birthDate"]
-    ]);
+    expect(slot(about, JOURNEY_CONTENT_SLOT).map((field) => [field.id, field.type, config(field).componentId])).toEqual(
+      [
+        ["journey-field_1", JOURNEY_FIELD_TYPE, "text_1"],
+        ["journey-field_2", JOURNEY_FIELD_TYPE, "birthDate"]
+      ]
+    );
     expect(slot(about, JOURNEY_ROUTES_SLOT)).toEqual([]);
     expect(config(pageNode(root, 2))).toEqual({ pageId: "address", title: "Where to send mail" });
 
@@ -177,7 +186,9 @@ describe("journeyFromTree", () => {
     const contact = back?.pages[1] as unknown as Record<string, unknown>;
     expect(contact["x-analytics"]).toBe("contact-page");
     expect(contact.texts).toEqual({ continue: "Next", themeHint: "Tap to continue" });
-    expect((back?.pages[1]?.routes?.[0] as unknown as Record<string, unknown>)["x-note"]).toBe("phone callers skip the newsletter");
+    expect((back?.pages[1]?.routes?.[0] as unknown as Record<string, unknown>)["x-note"]).toBe(
+      "phone callers skip the newsletter"
+    );
     expect((back?.texts as Record<string, unknown>).gcdsNextStep).toBe("Next step");
     expect(back?.pages[3]?.validation).toEqual({ server: true, "x-retry": 2 });
   });
@@ -194,7 +205,11 @@ describe("journeyFromTree", () => {
       id: "eligibility",
       offPathValues: "clear",
       pages: [
-        { id: "start", components: ["eligible"], routes: [{ when: contactMethodIs("no"), to: "stop" }, { to: "$end" }] },
+        {
+          id: "start",
+          components: ["eligible"],
+          routes: [{ when: contactMethodIs("no"), to: "stop" }, { to: "$end" }]
+        },
         { id: "stop", kind: "exit", title: "You are not eligible", description: "Sorry.", components: ["bye"] }
       ]
     };
@@ -240,7 +255,14 @@ describe("journeyFromTree", () => {
 
   it("writes the page heading after the count, byte for byte, and a blank select as no key", () => {
     for (const heading of ["hidden", "shown"] as const) {
-      const journey: Journey = { id: "j", name: "J", progress: "count", heading, offPathValues: "retain", pages: [{ id: "a", components: ["name"] }] };
+      const journey: Journey = {
+        id: "j",
+        name: "J",
+        progress: "count",
+        heading,
+        offPathValues: "retain",
+        pages: [{ id: "a", components: ["name"] }]
+      };
       expect(config(treeFromJourney(journey)).heading).toBe(heading);
       expect(JSON.stringify(journeyFromTree(treeFromJourney(journey), "j"))).toBe(JSON.stringify(journey));
     }
@@ -256,8 +278,16 @@ describe("journeyFromTree", () => {
       id,
       configuration: { pageId }
     });
-    slot(root, JOURNEY_PAGES_SLOT).push(page("journey-page_1", "journey-page_2"), page("journey-page_2", " "), page("journey-page_3", ""));
-    slot(pageNode(root, 0), JOURNEY_ROUTES_SLOT).push({ id: "journey-route_1", type: JOURNEY_ROUTE_TYPE, configuration: { to: "journey-page_2" } });
+    slot(root, JOURNEY_PAGES_SLOT).push(
+      page("journey-page_1", "journey-page_2"),
+      page("journey-page_2", " "),
+      page("journey-page_3", "")
+    );
+    slot(pageNode(root, 0), JOURNEY_ROUTES_SLOT).push({
+      id: "journey-route_1",
+      type: JOURNEY_ROUTE_TYPE,
+      configuration: { to: "journey-page_2" }
+    });
     const journey = journeyFromTree(root, "blank-ids") as Journey;
     expect(journey.pages.map((entry) => entry.id)).toEqual(["journey-page_2", "journey-page_2-2", "journey-page_3"]);
     // The route follows the node, whatever id the page is written with.
@@ -289,9 +319,18 @@ describe("journeyFromTree", () => {
       type: "form",
       configuration: {},
       children: {
-        content: ["text_1", "birthDate", "country", "contactMethod", "contactPrefs", "mailingAddress", "newsletter", "satisfaction", "submit_1", "submit_passkey"].map(
-          (id) => ({ id, type: "text", configuration: { label: id } })
-        )
+        content: [
+          "text_1",
+          "birthDate",
+          "country",
+          "contactMethod",
+          "contactPrefs",
+          "mailingAddress",
+          "newsletter",
+          "satisfaction",
+          "submit_1",
+          "submit_passkey"
+        ].map((id) => ({ id, type: "text", configuration: { label: id } }))
       }
     };
     expect(diagnoseJourney(form, saved).filter((finding) => finding.code === "route.unknown-target")).toMatchObject([
@@ -307,7 +346,10 @@ describe("journeyFromTree", () => {
   it("links a route to the page later written under the id it names, which it then follows through a rename", () => {
     const pageIds = new Map<string, string>();
     const routeLinks = new Map<string, string>();
-    const root = treeFromJourney({ id: "j", pages: [{ id: "p1", components: ["a"], routes: [{ to: "summary" }] }] }, { pageIds });
+    const root = treeFromJourney(
+      { id: "j", pages: [{ id: "p1", components: ["a"], routes: [{ to: "summary" }] }] },
+      { pageIds }
+    );
     const route = slot(pageNode(root, 0), JOURNEY_ROUTES_SLOT)[0] as ComponentNode;
     expect(config(route)).toMatchObject({ to: "", missingTo: "summary" });
     const write = (): Journey => journeyFromTree(root, "j", { pageIds, routeLinks }) as Journey;
@@ -350,7 +392,13 @@ describe("journeyFromTree", () => {
     const pageIds = new Map<string, string>();
     const routeLinks = new Map<string, string>();
     const root = treeFromJourney(
-      { id: "j", pages: [{ id: "p1", components: ["a"], routes: [{ to: "p2" }] }, { id: "p2", components: ["b"] }] },
+      {
+        id: "j",
+        pages: [
+          { id: "p1", components: ["a"], routes: [{ to: "p2" }] },
+          { id: "p2", components: ["b"] }
+        ]
+      },
       { pageIds }
     );
     const write = (): Journey => journeyFromTree(root, "j", { pageIds, routeLinks }) as Journey;
@@ -384,7 +432,9 @@ describe("journeyFromTree", () => {
     const stale = treeFromJourney(DEMO_JOURNEY);
     config(pageNode(stale, 0)).when = contactMethodIs("mail");
     expect(journeyFromTree(stale, "intake", { onError })).toBeUndefined();
-    expect(onError).toHaveBeenLastCalledWith(['journey "intake" page 1 has a when, but a page has no condition of its own; branch with a route on the page before it']);
+    expect(onError).toHaveBeenLastCalledWith([
+      'journey "intake" page 1 has a when, but a page has no condition of its own; branch with a route on the page before it'
+    ]);
     expect(journeyFromTree(treeFromJourney(DEMO_JOURNEY), "", { onError })).toBeUndefined();
     expect(onError).toHaveBeenLastCalledWith(["a journey needs an id"]);
   });
@@ -393,13 +443,19 @@ describe("journeyFromTree", () => {
     const root = treeFromJourney(publicVariant());
     const contact = slot(slot(root, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT)[0]!;
     expect(contact.id).toBe("contact");
-    for (const frame of [journeyNodeTemplate(JOURNEY_PAGE_TYPE)!, journeyNodeTemplate(JOURNEY_ROUTE_TYPE)!, emptyJourneyTree()]) {
+    for (const frame of [
+      journeyNodeTemplate(JOURNEY_PAGE_TYPE)!,
+      journeyNodeTemplate(JOURNEY_ROUTE_TYPE)!,
+      emptyJourneyTree()
+    ]) {
       const tree = structuredClone(root);
       const layout = slot(slot(tree, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT)[0]!;
       layout.children!.content!.push({ ...frame, id: "stray" });
       const onError = vi.fn();
       expect(journeyFromTree(tree, "public", { onError })).toBeUndefined();
-      expect(onError).toHaveBeenCalledWith([`stray (${frame.type}) is inside contact; pages and routes go on the journey`]);
+      expect(onError).toHaveBeenCalledWith([
+        `stray (${frame.type}) is inside contact; pages and routes go on the journey`
+      ]);
     }
     expect(journeyFromTree(root, "public")).toEqual(publicVariant());
   });
@@ -410,7 +466,9 @@ describe("journeyFromTree", () => {
     const root = treeFromJourney(JSON.parse(written) as Journey);
     expect(JSON.stringify(journeyFromTree(root, "j"))).toBe(written);
     config(pageNode(root, 0)).title = "Edited";
-    expect(JSON.stringify(journeyFromTree(root, "j"))).toBe(written.replace('"components"', '"title":"Edited","components"'));
+    expect(JSON.stringify(journeyFromTree(root, "j"))).toBe(
+      written.replace('"components"', '"title":"Edited","components"')
+    );
   });
 
   it("gathers pages, questions and routes from whatever slot they landed in", () => {
@@ -429,15 +487,27 @@ describe("journeyFromTree", () => {
         }
       ]
     };
-    expect(journeyFromTree(root, "loose")).toEqual({ id: "loose", pages: [{ id: "a", components: ["name"], routes: [{ to: "b" }] }, { id: "b" }] });
+    expect(journeyFromTree(root, "loose")).toEqual({
+      id: "loose",
+      pages: [{ id: "a", components: ["name"], routes: [{ to: "b" }] }, { id: "b" }]
+    });
   });
 });
 
 describe("node templates", () => {
   it("start every node with its slots and blank values", () => {
-    expect(emptyJourneyTree()).toEqual({ id: JOURNEY_ROOT_ID, type: JOURNEY_ROOT_TYPE, configuration: {}, children: { pages: [] } });
+    expect(emptyJourneyTree()).toEqual({
+      id: JOURNEY_ROOT_ID,
+      type: JOURNEY_ROOT_TYPE,
+      configuration: {},
+      children: { pages: [] }
+    });
     expect(journeyNodeTemplate(JOURNEY_ROOT_TYPE)).toEqual(emptyJourneyTree());
-    expect(journeyNodeTemplate(JOURNEY_PAGE_TYPE)).toMatchObject({ type: JOURNEY_PAGE_TYPE, configuration: { pageId: "" }, children: { content: [], routes: [] } });
+    expect(journeyNodeTemplate(JOURNEY_PAGE_TYPE)).toMatchObject({
+      type: JOURNEY_PAGE_TYPE,
+      configuration: { pageId: "" },
+      children: { content: [], routes: [] }
+    });
     expect(journeyNodeTemplate(JOURNEY_FIELD_TYPE)).toMatchObject({ configuration: { componentId: "" } });
     expect(journeyNodeTemplate(JOURNEY_ROUTE_TYPE)).toMatchObject({ configuration: { to: "" } });
     expect(journeyNodeTemplate("text")).toBeUndefined();
@@ -454,7 +524,6 @@ describe("node templates", () => {
   });
 });
 
-
 /**
  * A presentation's own nodes are the stored shape: an object entry is copied into the
  * page's content slot under its own id, a reference inside a layout of its own is a question
@@ -462,7 +531,10 @@ describe("node templates", () => {
  */
 describe("a presentation's own nodes", () => {
   /** Reads `journey` and writes it straight back, with the entry's memories as the mode keeps them. */
-  function reopened(journey: Journey, formIds?: Iterable<string>): { root: ComponentNode; written: Journey | undefined; references: Map<string, Record<string, unknown>> } {
+  function reopened(
+    journey: Journey,
+    formIds?: Iterable<string>
+  ): { root: ComponentNode; written: Journey | undefined; references: Map<string, Record<string, unknown>> } {
     const pageIds = new Map<string, string>();
     const references = new Map<string, Record<string, unknown>>();
     const root = treeFromJourney(journey, { pageIds, references, ...(formIds ? { formIds } : {}) });
@@ -497,7 +569,11 @@ describe("a presentation's own nodes", () => {
           ]
         }
       },
-      { id: "public_note", type: "html", configuration: { tag: "p", content: "We only use your email to reply to you." } }
+      {
+        id: "public_note",
+        type: "html",
+        configuration: { tag: "p", content: "We only use your email to reply to you." }
+      }
     ]);
     expect([...references]).toEqual([
       ["journey-field_1", { type: "journey-field", configuration: { componentId: "email" } }],
@@ -515,9 +591,12 @@ describe("a presentation's own nodes", () => {
     ]);
     expect(slot(income, JOURNEY_CONTENT_SLOT)[3]).toEqual(applyJourney().pages[1]!.components![3]);
     const assist = slot(apply, JOURNEY_PAGES_SLOT)[2]!;
-    expect(slot(assist, JOURNEY_CONTENT_SLOT)).toEqual([{ id: "journey-field_1", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "approved_amount" } }]);
+    expect(slot(assist, JOURNEY_CONTENT_SLOT)).toEqual([
+      { id: "journey-field_1", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "approved_amount" } }
+    ]);
     // The tree shares nothing with the journey.
-    (slot(slot(apply, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT)[0]!.configuration as { fills: string }).fills = "name";
+    (slot(slot(apply, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT)[0]!.configuration as { fills: string }).fills =
+      "name";
     expect(JSON.stringify(applyJourney())).toContain('"fills":"email"');
   });
 
@@ -526,8 +605,15 @@ describe("a presentation's own nodes", () => {
       JSON.stringify({
         id: "j",
         pages: [
-          { id: "journey-page_1", components: [{ id: "journey-field_1", type: "text", configuration: { label: "Own" } }, "name", "email"] },
-          { id: "second", components: [{ id: "journey-route_1", type: "html", configuration: { content: "Hi" } }, "journey-field_3"], routes: [{ to: "$end" }] },
+          {
+            id: "journey-page_1",
+            components: [{ id: "journey-field_1", type: "text", configuration: { label: "Own" } }, "name", "email"]
+          },
+          {
+            id: "second",
+            components: [{ id: "journey-route_1", type: "html", configuration: { content: "Hi" } }, "journey-field_3"],
+            routes: [{ to: "$end" }]
+          },
           { id: "journey-page_2", components: ["notes"] }
         ]
       })
@@ -542,7 +628,10 @@ describe("a presentation's own nodes", () => {
       ["journey-field_2", JOURNEY_FIELD_TYPE],
       ["journey-field_4", JOURNEY_FIELD_TYPE]
     ]);
-    expect(slot(pages[1]!, JOURNEY_CONTENT_SLOT).map((node) => node.id)).toEqual(["journey-route_1", "journey-field_5"]);
+    expect(slot(pages[1]!, JOURNEY_CONTENT_SLOT).map((node) => node.id)).toEqual([
+      "journey-route_1",
+      "journey-field_5"
+    ]);
     expect(slot(pages[1]!, JOURNEY_ROUTES_SLOT).map((node) => node.id)).toEqual(["journey-route_2"]);
     const ids = JSON.stringify(root).match(/"id":"[^"]+"/g) ?? [];
     expect(new Set(ids).size).toBe(ids.length);
@@ -572,7 +661,12 @@ describe("a presentation's own nodes", () => {
                       configuration: { columns: 2 },
                       children: {
                         content: [
-                          { id: "inner", type: "fieldset", configuration: { label: "Inner" }, children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }] } },
+                          {
+                            id: "inner",
+                            type: "fieldset",
+                            configuration: { label: "Inner" },
+                            children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }] }
+                          },
                           { type: "journey-field", configuration: { componentId: "notes" } }
                         ]
                       }
@@ -591,7 +685,11 @@ describe("a presentation's own nodes", () => {
     const outer = slot(slot(root, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT)[1]!;
     const middle = slot(outer, "content")[0]!;
     const inner = slot(middle, "content")[0]!;
-    expect(slot(inner, "content")[0]).toEqual({ id: "journey-field_2", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "email" } });
+    expect(slot(inner, "content")[0]).toEqual({
+      id: "journey-field_2",
+      type: JOURNEY_FIELD_TYPE,
+      configuration: { componentId: "email" }
+    });
     expect(slot(middle, "content")[1]?.id).toBe("journey-field_3");
     expect(slot(outer, "content")[1]?.id).toBe("journey-field_4");
     expect(outer.rules).toEqual({ visibleWhen: "name" });
@@ -614,7 +712,11 @@ describe("a presentation's own nodes", () => {
     expect(Object.keys(lay!)).toEqual(["id", "type", "__proto__", "children"]);
     expect(Object.getPrototypeOf(lay)).toBe(Object.prototype);
     expect(Object.keys(lay!.children!)).toEqual(["__proto__"]);
-    expect(lay!.children!["__proto__"]![0]).toEqual({ id: "journey-field_1", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "name" } });
+    expect(lay!.children!["__proto__"]![0]).toEqual({
+      id: "journey-field_1",
+      type: JOURNEY_FIELD_TYPE,
+      configuration: { componentId: "name" }
+    });
     expect(JSON.stringify(written)).toBe(text);
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
   });
@@ -629,7 +731,21 @@ describe("a presentation's own nodes", () => {
             components: [
               { type: "journey-field", configuration: { componentId: "name" } },
               "email",
-              { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [{ id: "r1", type: "journey-field", configuration: { componentId: "notes", "x-hint": 1 }, "x-note": "kept" }] } }
+              {
+                id: "box",
+                type: "fieldset",
+                configuration: { label: "Box" },
+                children: {
+                  content: [
+                    {
+                      id: "r1",
+                      type: "journey-field",
+                      configuration: { componentId: "notes", "x-hint": 1 },
+                      "x-note": "kept"
+                    }
+                  ]
+                }
+              }
             ]
           }
         ]
@@ -640,13 +756,22 @@ describe("a presentation's own nodes", () => {
     expect(JSON.stringify(written)).toBe(given);
     // The ids written are no node's: the questions take internal ones.
     const [top, email, box] = slot(slot(root, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT);
-    expect([top?.id, email?.id, slot(box!, "content")[0]?.id]).toEqual(["journey-field_1", "journey-field_2", "journey-field_3"]);
+    expect([top?.id, email?.id, slot(box!, "content")[0]?.id]).toEqual([
+      "journey-field_1",
+      "journey-field_2",
+      "journey-field_3"
+    ]);
     expect([...references.keys()]).toEqual(["journey-field_1", "journey-field_3"]);
     // Without the memory, a reference at the top is the id it means, and one inside a layout the designer's shape.
     expect(journeyFromTree(root, "refs")?.pages[0]?.components).toEqual([
       "name",
       "email",
-      { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [{ type: "journey-field", configuration: { componentId: "notes", "x-hint": 1 } }] } }
+      {
+        id: "box",
+        type: "fieldset",
+        configuration: { label: "Box" },
+        children: { content: [{ type: "journey-field", configuration: { componentId: "notes", "x-hint": 1 } }] }
+      }
     ]);
   });
 
@@ -658,8 +783,16 @@ describe("a presentation's own nodes", () => {
     (email!.configuration as Record<string, unknown>).componentId = "approved_amount";
     (name!.configuration as Record<string, unknown>).componentId = "";
     // A question from the top moved into the layout, and one of its own moved out to the top.
-    slot(contact, "content").push({ id: "journey-field_9", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "annual_income" } });
-    slot(slot(root, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT).push({ id: "journey-field_8", type: JOURNEY_FIELD_TYPE, configuration: { componentId: "money" } });
+    slot(contact, "content").push({
+      id: "journey-field_9",
+      type: JOURNEY_FIELD_TYPE,
+      configuration: { componentId: "annual_income" }
+    });
+    slot(slot(root, JOURNEY_PAGES_SLOT)[0]!, JOURNEY_CONTENT_SLOT).push({
+      id: "journey-field_8",
+      type: JOURNEY_FIELD_TYPE,
+      configuration: { componentId: "money" }
+    });
     const written = journeyFromTree(root, "public", { pageIds, references });
     expect(written?.pages[0]?.components).toEqual([
       {
@@ -691,7 +824,12 @@ describe("a presentation's own nodes", () => {
               { id: "twice", type: "text", configuration: { label: "First" } },
               { id: "twice", type: "text", configuration: { label: "Again" } },
               { id: "9lives", type: "text", configuration: { label: "Not an id" } },
-              { id: "rows", type: "repeatingSection", configuration: { label: "Rows" }, children: { content: [{ id: "row_name", type: "text" }] } },
+              {
+                id: "rows",
+                type: "repeatingSection",
+                configuration: { label: "Rows" },
+                children: { content: [{ id: "row_name", type: "text" }] }
+              },
               { id: "bound", type: "text", configuration: { label: "Bound", dataKey: "elsewhere" } },
               { id: "alias", type: "text", configuration: { label: "Fills the form", fills: "money" } },
               { id: "worked", type: "journey-value", configuration: { to: "ghost", value: "1" } }

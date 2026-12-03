@@ -9,10 +9,18 @@ let highlighter: Promise<Highlighter> | undefined;
 
 function load(): Promise<Highlighter> {
   highlighter ??= (async () => {
-    const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([import("shiki/core"), import("shiki/engine/javascript")]);
+    const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
+      import("shiki/core"),
+      import("shiki/engine/javascript")
+    ]);
     return createHighlighterCore({
       themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
-      langs: [import("shiki/langs/html.mjs"), import("shiki/langs/javascript.mjs"), import("shiki/langs/json.mjs"), import("shiki/langs/css.mjs")],
+      langs: [
+        import("shiki/langs/html.mjs"),
+        import("shiki/langs/javascript.mjs"),
+        import("shiki/langs/json.mjs"),
+        import("shiki/langs/css.mjs")
+      ],
       engine: createJavaScriptRegexEngine()
     });
   })();

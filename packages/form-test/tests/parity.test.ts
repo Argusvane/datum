@@ -32,7 +32,11 @@ function step(line: number, status: FormTestStepStatus, extra: Partial<FormTestS
   return { line, status, ...extra };
 }
 
-function result(status: FormTestScenarioResult["status"], steps: FormTestStepResult[] = [], reason?: string): FormTestScenarioResult {
+function result(
+  status: FormTestScenarioResult["status"],
+  steps: FormTestStepResult[] = [],
+  reason?: string
+): FormTestScenarioResult {
   return { name: "s", status, steps, ...(reason !== undefined ? { reason } : {}) };
 }
 
@@ -55,7 +59,10 @@ describe("compareSides", () => {
   });
 
   it("is one-sided when the kernel skipped the scenario as a whole", () => {
-    const parity = compareSides(result("passed", [step(3, "passed")]), result("skipped", [], "waiting on the address rules"));
+    const parity = compareSides(
+      result("passed", [step(3, "passed")]),
+      result("skipped", [], "waiting on the address rules")
+    );
     expect(parity).toEqual({ status: "one-sided", lines: [] });
   });
 
@@ -64,12 +71,20 @@ describe("compareSides", () => {
   });
 
   it("lists the lines two sides judged differently, in source order", () => {
-    const left = result("passed", [step(2, "passed"), step(3, "passed", { code: "a", actual: 1 }), step(4, "failed", { code: "b" })]);
+    const left = result("passed", [
+      step(2, "passed"),
+      step(3, "passed", { code: "a", actual: 1 }),
+      step(4, "failed", { code: "b" })
+    ]);
     const right = result("failed", [step(2, "passed"), step(3, "failed", { code: "a", actual: 2 }), step(4, "passed")]);
     const parity = compareSides(left, right);
     expect(parity.status).toBe("differ");
     expect(parity.lines).toEqual([
-      { line: 3, runtime: { status: "passed", code: "a", actual: 1 }, kernel: { status: "failed", code: "a", actual: 2 } },
+      {
+        line: 3,
+        runtime: { status: "passed", code: "a", actual: 1 },
+        kernel: { status: "failed", code: "a", actual: 2 }
+      },
       { line: 4, runtime: { status: "failed", code: "b" }, kernel: { status: "passed" } }
     ]);
     expect(parity.scenario).toBeUndefined();
@@ -102,7 +117,10 @@ describe("compareSides", () => {
     });
     const reverse = compareSides(result("failed", [step(2, "failed")]), result("error", [], "scenario.driverFailed"));
     expect(reverse.status).toBe("differ");
-    expect(reverse.scenario).toEqual({ runtime: { status: "failed" }, kernel: { status: "error", reason: "scenario.driverFailed" } });
+    expect(reverse.scenario).toEqual({
+      runtime: { status: "failed" },
+      kernel: { status: "error", reason: "scenario.driverFailed" }
+    });
     expect(reverse.lines).toEqual([]);
   });
 
@@ -113,9 +131,15 @@ describe("compareSides", () => {
 
   // Equal statuses are not agreement when the two errors are different faults.
   it("differs when both sides errored for different reasons", () => {
-    const parity = compareSides(result("error", [], "scenario.clockUnset"), result("error", [], "scenario.driverFailed"));
+    const parity = compareSides(
+      result("error", [], "scenario.clockUnset"),
+      result("error", [], "scenario.driverFailed")
+    );
     expect(parity.status).toBe("differ");
-    expect(parity.scenario).toEqual({ runtime: { status: "error", reason: "scenario.clockUnset" }, kernel: { status: "error", reason: "scenario.driverFailed" } });
+    expect(parity.scenario).toEqual({
+      runtime: { status: "error", reason: "scenario.clockUnset" },
+      kernel: { status: "error", reason: "scenario.driverFailed" }
+    });
   });
 
   it("differs when both sides errored on a line with different codes, and agrees on the same code", () => {
@@ -123,7 +147,13 @@ describe("compareSides", () => {
     const failed = result("error", [step(2, "error", { code: "action.failed" })]);
     const parity = compareSides(refused, failed);
     expect(parity.status).toBe("differ");
-    expect(parity.lines).toEqual([{ line: 2, runtime: { status: "error", code: "action.refused" }, kernel: { status: "error", code: "action.failed" } }]);
+    expect(parity.lines).toEqual([
+      {
+        line: 2,
+        runtime: { status: "error", code: "action.refused" },
+        kernel: { status: "error", code: "action.failed" }
+      }
+    ]);
     expect(compareSides(refused, result("error", [step(2, "error", { code: "action.refused" })])).status).toBe("agree");
   });
 
@@ -132,7 +162,9 @@ describe("compareSides", () => {
     const right = result("failed", [step(2, "failed", { code: "action.failed" }), step(3, "passed")]);
     const parity = compareSides(left, right);
     expect(parity.status).toBe("differ");
-    expect(parity.lines).toEqual([{ line: 2, runtime: { status: "ran" }, kernel: { status: "failed", code: "action.failed" } }]);
+    expect(parity.lines).toEqual([
+      { line: 2, runtime: { status: "ran" }, kernel: { status: "failed", code: "action.failed" } }
+    ]);
   });
 });
 
@@ -195,9 +227,7 @@ const kernelHost = createInProcessWasmValidationHost();
 
 // The engine's table of allowed differences. A scenario that skips itself (`skip "reason"`) is
 // one-sided by the same rule, though it is no difference: both sides said nothing.
-const ALLOWED_NAMES = [
-  "a server-only check is not the browser's to judge"
-];
+const ALLOWED_NAMES = ["a server-only check is not the browser's to judge"];
 
 describe("the engine's fixture corpus, read through compareSides", () => {
   it("the allowed names exist in the corpus", () => {
@@ -213,13 +243,21 @@ describe("the engine's fixture corpus, read through compareSides", () => {
       const parsed = kernelParseFormTests(entry.source, formulaFunctionSignatures());
       expect(parsed.problems).toEqual([]);
       const scenario = parsed.scenarios[0]!;
-      const [runtime] = await runFormTestScenarios([scenario], () => createFormTestRuntimeDriver(definition, { makeRuntime }));
-      const [kernel] = await runFormTestScenarios([scenario], () => createFormTestKernelDriver(definition, { host: kernelHost }));
+      const [runtime] = await runFormTestScenarios([scenario], () =>
+        createFormTestRuntimeDriver(definition, { makeRuntime })
+      );
+      const [kernel] = await runFormTestScenarios([scenario], () =>
+        createFormTestKernelDriver(definition, { host: kernelHost })
+      );
       const parity = compareSides(runtime!, kernel!);
       const table = JSON.stringify(parity.lines);
 
       expect(parity.status, `${entry.name}: ${table}`).not.toBe("differ");
-      if (ALLOWED_NAMES.includes(entry.name) || entry.expected.runtime === "skipped" || entry.expected.kernel === "skipped") {
+      if (
+        ALLOWED_NAMES.includes(entry.name) ||
+        entry.expected.runtime === "skipped" ||
+        entry.expected.kernel === "skipped"
+      ) {
         expect(parity.status, entry.name).toBe("one-sided");
       } else {
         expect(parity.status, `${entry.name}: ${table}`).toBe("agree");

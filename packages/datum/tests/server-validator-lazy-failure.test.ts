@@ -56,8 +56,18 @@ function definition(): FormDefinition {
           id: "apply",
           validation: { end: "server" },
           pages: [
-            { id: "about", title: "About you", components: ["resident"], routes: [{ when: eq("resident", "no"), to: "overseas" }, { to: "contact" }] },
-            { id: "overseas", title: "Where you live abroad", components: ["country"], validation: { continue: "page", server: true } },
+            {
+              id: "about",
+              title: "About you",
+              components: ["resident"],
+              routes: [{ when: eq("resident", "no"), to: "overseas" }, { to: "contact" }]
+            },
+            {
+              id: "overseas",
+              title: "Where you live abroad",
+              components: ["country"],
+              validation: { continue: "page", server: true }
+            },
             { id: "contact", title: "How to reach you", components: ["email"] }
           ]
         }
@@ -74,7 +84,10 @@ describe("a server validator chunk that fails to load", () => {
   it("blocks the page check while the chunk is missing, and passes once it arrives", async () => {
     chunk.failures = 2;
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ errors: [] }), { status: 200, headers: { "content-type": "application/json" } }));
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ errors: [] }), { status: 200, headers: { "content-type": "application/json" } })
+    );
     vi.stubGlobal("fetch", fetchMock);
     const element = document.createElement("datum-form") as DatumFormElement;
     element.setAttribute("validate-url", "/api/journey-check");
@@ -98,7 +111,11 @@ describe("a server validator chunk that fails to load", () => {
     root.querySelector<HTMLElement>("[data-journey-continue]")!.click();
     // The failure was forgotten, so the check asks again, fails again, and the person stays put, told.
     await until(() => chunk.imports === 2);
-    await until(() => (root.querySelector("[data-datum-summary] [role=alert]")?.textContent ?? "").includes("We could not check your answers. Try again."));
+    await until(() =>
+      (root.querySelector("[data-datum-summary] [role=alert]")?.textContent ?? "").includes(
+        "We could not check your answers. Try again."
+      )
+    );
     expect(heading(element)).toBe("Where you live abroad");
     expect(fetchMock).not.toHaveBeenCalled();
 

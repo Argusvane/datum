@@ -1,8 +1,24 @@
-import { checkJourneyTree, findingsSummary, indexJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
-import { conditionInWords, indexJourneyForm, pageName, type JourneyFormIndex } from "../form-engine/builder/journey-designer/journey-components.js";
+import {
+  checkJourneyTree,
+  findingsSummary,
+  indexJourneyTree
+} from "../form-engine/builder/journey-designer/journey-checks.js";
+import {
+  conditionInWords,
+  indexJourneyForm,
+  pageName,
+  type JourneyFormIndex
+} from "../form-engine/builder/journey-designer/journey-components.js";
 import { treeFromJourney } from "../form-engine/builder/journey-designer/journey-tree.js";
-import type { JourneyMapCondition, JourneyMapSource, JourneyMapWords } from "../form-engine/builder/journey-map/journey-map-model.js";
-import { conditionTermText, conditionTerms as sharedConditionTerms } from "../form-engine/builder/property-editor/condition-words.js";
+import type {
+  JourneyMapCondition,
+  JourneyMapSource,
+  JourneyMapWords
+} from "../form-engine/builder/journey-map/journey-map-model.js";
+import {
+  conditionTermText,
+  conditionTerms as sharedConditionTerms
+} from "../form-engine/builder/property-editor/condition-words.js";
 import { journeyFlow, type JourneyFlow } from "../form-engine/core/journey/journey-flow.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -43,8 +59,15 @@ export function mapWords(form: ComponentNode, journeyName: string, field = true)
 }
 
 /** The designer's view of `journey` over `form`, as the Journeys mode builds it (the form's ids reserved), and its graph facts. */
-export function mapSource(form: ComponentNode, journey: Journey): { view: JourneyMapSource; flow: JourneyFlow | undefined } {
+export function mapSource(
+  form: ComponentNode,
+  journey: Journey
+): { view: JourneyMapSource; flow: JourneyFlow | undefined } {
   const tree = treeFromJourney(journey, { formIds: [...indexJourneyForm(form, "en").components.keys()] });
-  const view: JourneyMapSource = { tree, index: indexJourneyTree(tree), check: checkJourneyTree(form, tree, journey.id) };
+  const view: JourneyMapSource = {
+    tree,
+    index: indexJourneyTree(tree),
+    check: checkJourneyTree(form, tree, journey.id)
+  };
   return { view, flow: view.check.journey !== undefined ? journeyFlow(view.check.journey) : undefined };
 }

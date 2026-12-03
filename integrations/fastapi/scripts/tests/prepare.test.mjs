@@ -34,7 +34,10 @@ test("every unit it installs is a unit of the root setup script, installed in it
   const all = units();
   for (const unit of UNITS) assert.ok(all.includes(unit), unit);
   const positions = UNITS.map((unit) => all.indexOf(unit));
-  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b)
+  );
   assert.ok(UNITS.indexOf("packages/submissions") < UNITS.indexOf("packages/conformance-suite"));
 });
 

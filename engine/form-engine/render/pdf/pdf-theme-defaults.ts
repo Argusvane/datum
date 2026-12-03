@@ -89,12 +89,53 @@ export const PDF_KERNEL_FALLBACKS = {
     heading: { family: "sans-serif", sizes: [18, 14, 12, 11, 10, 10], bold: true },
     mono: { family: "monospace", size: 9, lineHeight: 1.35 }
   } satisfies PdfTypography as PdfTypography,
-  colors: { text: "#111111", muted: "#555555", border: "#999999", accent: "#1a4480", surface: "#f2f2f2" } satisfies PdfThemeColors as PdfThemeColors,
-  controls: { borderWidth: 0.5, radius: 0, padding: 0, minHeight: 20, valueFrame: "none", selectMark: "none" } satisfies PdfControlSettings as PdfControlSettings,
-  choice: { size: 9, widgetSize: 12, borderWidth: 0.75, radius: 0, markStroke: 1.2, labelGap: 5, optionGap: 2, legendGap: 2, columns: 1 } satisfies PdfChoiceSettings as PdfChoiceSettings,
-  fields: { labelToValue: 1.5, labelToControl: 2, labelToHint: 1.5, hintToControl: 3, hints: "hidden", hintPosition: "afterLabel" } satisfies PdfFieldSettings as PdfFieldSettings,
-  headings: { numbered: false, band: "none", bandPadding: 3, titleRule: false, titleRuleWidth: 1 } satisfies PdfHeadingSettings as PdfHeadingSettings,
-  table: { cellPadding: 4, borderWidth: 0.5, rowMinHeight: 12, headerWeight: 700 } satisfies PdfTableSettings as PdfTableSettings,
+  colors: {
+    text: "#111111",
+    muted: "#555555",
+    border: "#999999",
+    accent: "#1a4480",
+    surface: "#f2f2f2"
+  } satisfies PdfThemeColors as PdfThemeColors,
+  controls: {
+    borderWidth: 0.5,
+    radius: 0,
+    padding: 0,
+    minHeight: 20,
+    valueFrame: "none",
+    selectMark: "none"
+  } satisfies PdfControlSettings as PdfControlSettings,
+  choice: {
+    size: 9,
+    widgetSize: 12,
+    borderWidth: 0.75,
+    radius: 0,
+    markStroke: 1.2,
+    labelGap: 5,
+    optionGap: 2,
+    legendGap: 2,
+    columns: 1
+  } satisfies PdfChoiceSettings as PdfChoiceSettings,
+  fields: {
+    labelToValue: 1.5,
+    labelToControl: 2,
+    labelToHint: 1.5,
+    hintToControl: 3,
+    hints: "hidden",
+    hintPosition: "afterLabel"
+  } satisfies PdfFieldSettings as PdfFieldSettings,
+  headings: {
+    numbered: false,
+    band: "none",
+    bandPadding: 3,
+    titleRule: false,
+    titleRuleWidth: 1
+  } satisfies PdfHeadingSettings as PdfHeadingSettings,
+  table: {
+    cellPadding: 4,
+    borderWidth: 0.5,
+    rowMinHeight: 12,
+    headerWeight: 700
+  } satisfies PdfTableSettings as PdfTableSettings,
   box: { borderWidth: 0.75, padding: 6, radius: 0 } satisfies PdfBoxSettings as PdfBoxSettings,
   panel: { borderWidth: 0.75, radius: 0, padding: 6, headerPadding: 6 } satisfies PdfPanelSettings as PdfPanelSettings,
   list: { indent: 12, gap: 2, bullet: "•" } satisfies PdfListSettings as PdfListSettings,
@@ -171,9 +212,20 @@ export const DEFAULT_PDF_FIELDS: PdfFieldSettings = {
   hintPosition: "afterLabel"
 };
 
-export const DEFAULT_PDF_HEADINGS: PdfHeadingSettings = { numbered: true, band: "surface", bandPadding: 3, titleRule: true, titleRuleWidth: 1 };
+export const DEFAULT_PDF_HEADINGS: PdfHeadingSettings = {
+  numbered: true,
+  band: "surface",
+  bandPadding: 3,
+  titleRule: true,
+  titleRuleWidth: 1
+};
 
-export const DEFAULT_PDF_TABLE: PdfTableSettings = { cellPadding: 4, borderWidth: 0.5, rowMinHeight: 12, headerWeight: 700 };
+export const DEFAULT_PDF_TABLE: PdfTableSettings = {
+  cellPadding: 4,
+  borderWidth: 0.5,
+  rowMinHeight: 12,
+  headerWeight: 700
+};
 
 export const DEFAULT_PDF_BOX: PdfBoxSettings = { borderWidth: 0.75, padding: 6, radius: 2 };
 

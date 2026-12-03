@@ -35,8 +35,16 @@ import { isRecord } from "../../core/util/values.js";
  * the host's catalog, else the authored string. The path is built from the layout's own ids and
  * property names (see pdf-text-addresses.ts); never an index.
  */
-export function layoutText(authored: string | undefined, layoutId: string, propertyPath: string, locale: string, sources: TextSources): string | undefined {
-  return authored === undefined ? undefined : resolveText(authored, pdfLayoutTextAddress(layoutId, propertyPath), locale, sources);
+export function layoutText(
+  authored: string | undefined,
+  layoutId: string,
+  propertyPath: string,
+  locale: string,
+  sources: TextSources
+): string | undefined {
+  return authored === undefined
+    ? undefined
+    : resolveText(authored, pdfLayoutTextAddress(layoutId, propertyPath), locale, sources);
 }
 
 /**
@@ -68,7 +76,19 @@ export function overPageSetting(over: unknown, under: unknown): unknown {
   return merged;
 }
 
-export function readLayoutSetting<T>(layout: PdfGeneratedLayout, key: "page" | "accessibility" | "conformance" | "attachments" | "signature" | "limits" | "renditionDefaults" | "theme" | "name"): T | undefined {
+export function readLayoutSetting<T>(
+  layout: PdfGeneratedLayout,
+  key:
+    | "page"
+    | "accessibility"
+    | "conformance"
+    | "attachments"
+    | "signature"
+    | "limits"
+    | "renditionDefaults"
+    | "theme"
+    | "name"
+): T | undefined {
   const own = (layout as unknown as Record<string, unknown>)[key];
   if (own !== undefined) {
     return own as T;
@@ -135,7 +155,11 @@ function resolveConformanceFor(
   if (!pdfa) {
     return undefined;
   }
-  const resolved: ResolvedPdfConformance = declared ?? { pdfa, attachData: false, attachment: { name: DEFAULT_PDF_ATTACHMENT_NAME } };
+  const resolved: ResolvedPdfConformance = declared ?? {
+    pdfa,
+    attachData: false,
+    attachment: { name: DEFAULT_PDF_ATTACHMENT_NAME }
+  };
   const outputIntent = declared?.outputIntent ?? theme.outputIntent;
   if (isRecord(setting) && setting.attachData === true && pdfAPart(pdfa) !== 3) {
     warnings.push({
@@ -193,7 +217,17 @@ export function documentConformance(
   }
   return {
     ...found.conformance,
-    attachments: [submissionAttachment(root, layout.id, locale, values, found.resolved.attachment, sources, theme.texts.attachmentDescription)]
+    attachments: [
+      submissionAttachment(
+        root,
+        layout.id,
+        locale,
+        values,
+        found.resolved.attachment,
+        sources,
+        theme.texts.attachmentDescription
+      )
+    ]
   };
 }
 
@@ -205,13 +239,22 @@ export function documentConformance(
 export function layoutSelectionWarnings(selection: PdfLayoutSelection, layoutId: string | undefined): PdfWarning[] {
   const warnings: PdfWarning[] = [];
   if (!selection.layout && layoutId !== undefined) {
-    warnings.push({ code: "layout.notFound", message: `The form has no usable PDF layout "${layoutId}"; a layout derived from the form was used.` });
+    warnings.push({
+      code: "layout.notFound",
+      message: `The form has no usable PDF layout "${layoutId}"; a layout derived from the form was used.`
+    });
   }
   for (const failure of selection.failed) {
     warnings.push(
       failure.reason === "invalid"
-        ? { code: "layout.conditionInvalid", message: `The condition of PDF layout "${failure.layoutId}" is not one the evaluator can run; it counted as not holding.` }
-        : { code: "layout.conditionFailed", message: `The condition of PDF layout "${failure.layoutId}" could not be evaluated (${failure.message ?? "unknown error"}); it counted as not holding.` }
+        ? {
+            code: "layout.conditionInvalid",
+            message: `The condition of PDF layout "${failure.layoutId}" is not one the evaluator can run; it counted as not holding.`
+          }
+        : {
+            code: "layout.conditionFailed",
+            message: `The condition of PDF layout "${failure.layoutId}" could not be evaluated (${failure.message ?? "unknown error"}); it counted as not holding.`
+          }
     );
   }
   return warnings;

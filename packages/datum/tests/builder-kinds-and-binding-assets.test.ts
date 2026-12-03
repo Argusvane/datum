@@ -18,7 +18,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const named = (id: string, extra: Partial<LiveBinding> = {}): LiveBinding => ({ id, label: `Label ${id}`, components: {}, ...extra });
+const named = (id: string, extra: Partial<LiveBinding> = {}): LiveBinding => ({
+  id,
+  label: `Label ${id}`,
+  components: {},
+  ...extra
+});
 
 const acmeDate: ComponentDefinition = {
   type: "acme-date",
@@ -30,10 +35,16 @@ const acmeDate: ComponentDefinition = {
 
 function withTypes(definition: FormDefinition, extra: FormDefinition["root"][]): FormDefinition {
   const content = definition.root.children?.content ?? [];
-  return { ...definition, root: { ...definition.root, children: { ...definition.root.children, content: [...content, ...extra] } } };
+  return {
+    ...definition,
+    root: { ...definition.root, children: { ...definition.root.children, content: [...content, ...extra] } }
+  };
 }
 
-async function mounted(definition: FormDefinition, setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
+async function mounted(
+  definition: FormDefinition,
+  setup?: (element: DatumFormBuilderElement) => void
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   setup?.(element);
@@ -62,7 +73,9 @@ describe("<datum-form-builder> writes the definition's kinds map", () => {
     expect(plain.definition).not.toHaveProperty("kinds");
     plain.remove();
     const kinds = { "loaded-date": "date" };
-    const loaded = withTypes({ ...sampleDefinition(), kinds }, [{ id: "when", type: "loaded-date", configuration: { label: "When" } }]);
+    const loaded = withTypes({ ...sampleDefinition(), kinds }, [
+      { id: "when", type: "loaded-date", configuration: { label: "When" } }
+    ]);
     const element = await mounted(loaded);
     // Nothing on the page offers the type: the entry it was loaded with stands, as the same object.
     expect(element.definition.kinds).toBe(kinds);

@@ -83,7 +83,11 @@ function languagePackOf(form: DatumFormElement): LanguagePack | undefined {
 function textsOf(form: DatumFormElement): FormTextResolver {
   const runtime = form.runtime;
   const locale = runtime?.state().locale ?? form.locale ?? "en";
-  return createFormTextResolver(locale, form.texts, undefined, { translations: runtime?.translations(), catalog: runtime?.translationCatalog(), pack: languagePackOf(form) });
+  return createFormTextResolver(locale, form.texts, undefined, {
+    translations: runtime?.translations(),
+    catalog: runtime?.translationCatalog(),
+    pack: languagePackOf(form)
+  });
 }
 
 /**
@@ -326,7 +330,8 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
     id: form.id,
     locksUi: true,
     // `never` withdraws the registration, so it is not connected either.
-    connected: () => form.isConnected && form.features?.includes("agent") === true && form.agentAccessPolicy !== "never",
+    connected: () =>
+      form.isConnected && form.features?.includes("agent") === true && form.agentAccessPolicy !== "never",
     // The page's policy, never `never` here (nothing registers under it): `always` runs the tools
     // whatever the definition says, `definition` lets the form's `agentTools` decide.
     agentAccess: () => (form.agentAccessPolicy === "always" ? "always" : "definition"),
@@ -346,7 +351,8 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
     },
     // The renderer's drawn kit: the loaded journeys kit when `journeys` is allowed, the Noop otherwise
     // (the catalogue reads a journey page only through it, never through journey-render.ts).
-    journeyKit: (): JourneyRenderKit => (allows("journeys") ? form.renderer?.journeyKit : undefined) ?? NoopJourneyRenderKit,
+    journeyKit: (): JourneyRenderKit =>
+      (allows("journeys") ? form.renderer?.journeyKit : undefined) ?? NoopJourneyRenderKit,
     messages: () => form.messages,
     texts: () => form.texts,
     allows,
@@ -375,7 +381,11 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
         layouts: () => form.pdfLayouts(),
         // The two keys the seam admits, and nothing else of the caller's object.
         download: ({ layoutId, locale }) =>
-          form.downloadPdf({ ...(layoutId !== undefined ? { layoutId } : {}), ...(locale !== undefined ? { locale } : {}), agent: true })
+          form.downloadPdf({
+            ...(layoutId !== undefined ? { layoutId } : {}),
+            ...(locale !== undefined ? { locale } : {}),
+            agent: true
+          })
       };
     },
     async submit(options): Promise<FormAgentSubmitOutcome> {
@@ -392,12 +402,20 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
         return undefined;
       }
       const focus = focusIn(form);
-      if (focus === undefined || focus.field === undefined || !(focus.deepest instanceof HTMLElement) || !isCaretControl(focus.deepest)) {
+      if (
+        focus === undefined ||
+        focus.field === undefined ||
+        !(focus.deepest instanceof HTMLElement) ||
+        !isCaretControl(focus.deepest)
+      ) {
         return undefined;
       }
       // The path from the box in the renderer's tree: `closest()` from inside a design-system control's own
       // shadow root (an acme-input) would never reach it.
-      return focus.field.closest<HTMLElement>("[data-value-path]")?.dataset.valuePath ?? focus.field.closest<HTMLElement>("[data-component-id]")?.dataset.componentId;
+      return (
+        focus.field.closest<HTMLElement>("[data-value-path]")?.dataset.valuePath ??
+        focus.field.closest<HTMLElement>("[data-component-id]")?.dataset.componentId
+      );
     },
     painted: () => form.renderer?.painted() ?? Promise.resolve(),
     reveal(componentIds) {
@@ -419,7 +437,9 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
       if (hasFocusWithin()) {
         return;
       }
-      const target = form.renderer?.shadowRoot?.querySelector<HTMLElement>(`[data-component-id="${componentId}"], [data-container-id="${componentId}"]`);
+      const target = form.renderer?.shadowRoot?.querySelector<HTMLElement>(
+        `[data-component-id="${componentId}"], [data-container-id="${componentId}"]`
+      );
       if (target && typeof target.scrollIntoView === "function") {
         target.scrollIntoView({ block: "center" });
       }
@@ -455,7 +475,8 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
         // (a second begin_session that changed the purpose) only redraws the banner:
         // focus already on it stays on the new Stop (show()), and nothing else is moved.
         const active = document.activeElement;
-        const takeFocus = state.resumed !== true && (focusIn(form) !== undefined || active === null || active === document.body);
+        const takeFocus =
+          state.resumed !== true && (focusIn(form) !== undefined || active === null || active === document.body);
         renderer?.toggleAttribute("inert", true);
         const stop = button("stop", texts("agentStop"), () => state.onStop());
         ui.show(texts("agentBanner", { purpose: state.purpose }), [stop]);
@@ -488,7 +509,11 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
       // End moves no focus from elsewhere; focus already on the banner stays on it (show() above).
       // A draft restored during the session adds the catalogue's ended line, worded in
       // the form's language; with nothing after the restore to undo the banner offers Dismiss alone.
-      ui.show(state.summary !== undefined ? texts("agentSessionEnded", { summary: state.summary }) : texts("agentPaused"), buttons, state.restoredNote);
+      ui.show(
+        state.summary !== undefined ? texts("agentSessionEnded", { summary: state.summary }) : texts("agentPaused"),
+        buttons,
+        state.restoredNote
+      );
     },
     settleInput() {
       form.renderer?.settleInput();

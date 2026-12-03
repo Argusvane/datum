@@ -1,5 +1,15 @@
 import type { FormTextCatalog } from "../../core/localization/form-texts.js";
-import type { PrintContent, PrintField, PrintGrid, PrintGroup, PrintModel, PrintNode, PrintNotice, PrintRendition, PrintSection } from "./model.js";
+import type {
+  PrintContent,
+  PrintField,
+  PrintGrid,
+  PrintGroup,
+  PrintModel,
+  PrintNode,
+  PrintNotice,
+  PrintRendition,
+  PrintSection
+} from "./model.js";
 import type { PrintHtmlValue, SafeHtml } from "./safe-html.js";
 
 /**

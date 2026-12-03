@@ -12,9 +12,14 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 const tabs = (element: DatumFormBuilderElement): Array<[string | undefined, string | null, string | null]> =>
-  [...inspector(element).querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => [tab.dataset.inspectorTab, tab.textContent, tab.getAttribute("aria-selected")]);
+  [...inspector(element).querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => [
+    tab.dataset.inspectorTab,
+    tab.textContent,
+    tab.getAttribute("aria-selected")
+  ]);
 
 async function mountOn(id: string): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -37,7 +42,9 @@ describe("inspector tabs", () => {
       ["style", "Style", "false"],
       ["rules", "Logic 1", "false"]
     ]);
-    expect(inspector(element).querySelector('[data-inspector-tab="rules"]')!.getAttribute("aria-label")).toBe("Logic, 1 rule");
+    expect(inspector(element).querySelector('[data-inspector-tab="rules"]')!.getAttribute("aria-label")).toBe(
+      "Logic, 1 rule"
+    );
     expect(inspector(element).querySelector('[role="tablist"]')).not.toBeNull();
   });
 
@@ -64,7 +71,10 @@ describe("inspector tabs", () => {
     expect(inspector(element).querySelector('details[data-inspector-section="content"]')).toBeNull();
     expect(inspector(element).querySelector("[data-saved-as]")).toBeNull();
     expect(inspector(element).querySelector('details[data-inspector-section="print"]')).toBeNull();
-    expect((element.builder!.shadowRoot!.querySelector("datum-builder-properties") as HTMLElement & { inspectorTab: string }).inspectorTab).toBe("style");
+    expect(
+      (element.builder!.shadowRoot!.querySelector("datum-builder-properties") as HTMLElement & { inspectorTab: string })
+        .inspectorTab
+    ).toBe("style");
   });
 
   it("floats in the drawer as cards: the head, the identity rows, then a card per section", async () => {
@@ -175,10 +185,14 @@ describe("the Logic tab's Reads as line", () => {
   it("words a value rule's cases as the Logic workspace does, and a condition as its sentence", async () => {
     const element = await mountOn("fullName");
     // An `if` reads as its cases, the way the Logic list words "Start Full name at …", without that lead.
-    expect(await readsAs(element, "defaultValue", 'if subscribe then "yes" else "no"')).toBe("yes when Subscribe is ticked , otherwise no");
+    expect(await readsAs(element, "defaultValue", 'if subscribe then "yes" else "no"')).toBe(
+      "yes when Subscribe is ticked , otherwise no"
+    );
     element.builder!.controller.discardDraft("fullName");
     // A condition is the Logic list's sentence for it.
-    expect(await readsAs(element, "visibleWhen", "subscribe and country = \"CA\"")).toBe("Subscribe is ticked and Country is CA");
+    expect(await readsAs(element, "visibleWhen", 'subscribe and country = "CA"')).toBe(
+      "Subscribe is ticked and Country is CA"
+    );
   });
 
   it("keeps the printed formula with labels for a value rule that is a bare expression", async () => {
@@ -201,7 +215,10 @@ describe("inspector JSON editing", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
         restore.push(() => delete range[name]);
       }
     }
@@ -218,14 +235,19 @@ describe("inspector JSON editing", () => {
   });
   const controller = (element: DatumFormBuilderElement) => element.builder!.controller;
   /** The box as the markup has it: the textarea the editor mounts over, which edits the same way. */
-  const box = (root: ShadowRoot): HTMLTextAreaElement => root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]")!;
+  const box = (root: ShadowRoot): HTMLTextAreaElement =>
+    root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]")!;
   const typeJson = (root: ShadowRoot, text: string): void => {
     const target = box(root);
     target.value = text;
     target.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   };
   const committedLabel = (element: DatumFormBuilderElement): unknown =>
-    (controller(element).snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as Record<string, unknown>).label;
+    (
+      controller(element)
+        .snapshot()
+        .children!.content!.find((node) => node.id === "fullName")!.configuration as Record<string, unknown>
+    ).label;
 
   async function openJson(root: ShadowRoot): Promise<void> {
     root.querySelector<HTMLButtonElement>("[data-inspector-more]")!.click();
@@ -249,7 +271,9 @@ describe("inspector JSON editing", () => {
     expect(box(inspector(element)).getAttribute("aria-label")).toBe("The component's JSON");
     // The editor takes the box's place once its chunk loads, under the same name.
     await until(() => inspector(element).querySelector(".json-editor .cm-content"));
-    expect(inspector(element).querySelector(".json-editor .cm-content")!.getAttribute("aria-label")).toBe("The component's JSON");
+    expect(inspector(element).querySelector(".json-editor .cm-content")!.getAttribute("aria-label")).toBe(
+      "The component's JSON"
+    );
     expect(box(inspector(element)).hidden).toBe(true);
   });
 
@@ -261,7 +285,9 @@ describe("inspector JSON editing", () => {
     json.configuration.label = "Your name";
     json.configuration.placeholder = "First Last";
     typeJson(root, JSON.stringify(json, null, 2));
-    expect((controller(element).editedNode("fullName")!.configuration as Record<string, unknown>).label).toBe("Your name");
+    expect((controller(element).editedNode("fullName")!.configuration as Record<string, unknown>).label).toBe(
+      "Your name"
+    );
     expect(controller(element).draftProperty("fullName", "placeholder")).toBe("First Last");
     expect(controller(element).hasPendingChanges("fullName")).toBe(true);
     expect(committedLabel(element)).toBe("Full name");
@@ -291,12 +317,16 @@ describe("inspector JSON editing", () => {
     const broken = good.replace('"fullName",', '"fullName"');
     typeJson(root, broken);
     await until(() => root.querySelector('[data-problem="json"]'));
-    expect(root.querySelector('[data-problem="json"]')!.textContent).toMatch(/^Line 3, column 3: Expected a comma or }\.$/);
+    expect(root.querySelector('[data-problem="json"]')!.textContent).toMatch(
+      /^Line 3, column 3: Expected a comma or }\.$/
+    );
     expect(box(root).value).toBe(broken);
     expect(box(root).getAttribute("aria-invalid")).toBe("true");
     expect(box(root).getAttribute("aria-describedby")).toBe("problem-json");
     // The draft keeps the last text that applied.
-    expect((controller(element).editedNode("fullName")!.configuration as Record<string, unknown>).label).toBe("Your name");
+    expect((controller(element).editedNode("fullName")!.configuration as Record<string, unknown>).label).toBe(
+      "Your name"
+    );
     // Apply is never disabled: it says what is wrong and goes to it, and commits nothing.
     const save = root.querySelector<HTMLButtonElement>("[data-inspector-save]")!;
     expect(save.disabled).toBe(false);
@@ -304,7 +334,9 @@ describe("inspector JSON editing", () => {
     root.querySelector<HTMLButtonElement>('[data-inspector-tab="properties"]')!.click();
     root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
     expect(committedLabel(element)).toBe("Full name");
-    expect(root.querySelector<HTMLElement>("[data-inspector-status]")!.textContent).toMatch(/^Not saved: 1 problem\. JSON/);
+    expect(root.querySelector<HTMLElement>("[data-inspector-status]")!.textContent).toMatch(
+      /^Not saved: 1 problem\. JSON/
+    );
     expect(root.querySelector("[data-inspector-more]")!.classList.contains("active")).toBe(true);
     expect(box(root).value).toBe(broken);
   });
@@ -318,8 +350,15 @@ describe("inspector JSON editing", () => {
     const content = (): HTMLElement => root.querySelector<HTMLElement>(".json-editor .cm-content")!;
     content().focus();
     // Typing in the editor: CodeMirror reads the change from its DOM, as it does a keystroke.
-    const text = [...content().querySelectorAll(".cm-line")].flatMap((line) => [...line.childNodes]).find((node) => node.textContent?.includes('"Subscribe"'));
-    const leaf = text?.nodeType === Node.TEXT_NODE ? text : [...(text?.childNodes ?? [])].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes("Subscribe"));
+    const text = [...content().querySelectorAll(".cm-line")]
+      .flatMap((line) => [...line.childNodes])
+      .find((node) => node.textContent?.includes('"Subscribe"'));
+    const leaf =
+      text?.nodeType === Node.TEXT_NODE
+        ? text
+        : [...(text?.childNodes ?? [])].find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes("Subscribe")
+          );
     (leaf as Text).data = (leaf as Text).data.replace("Subscribe", "Subscribed");
     await until(() => controller(element).draftProperty("subscribe", "label") === "Subscribed");
     // The panel repainted around it; the editor is the same one, put back.
@@ -343,7 +382,9 @@ describe("inspector JSON editing", () => {
     await until(() => root.querySelector('[data-problem="json"]'));
     expect(root.querySelector('[data-problem="json"]')!.textContent).toContain("The type cannot change");
     typeJson(root, JSON.stringify({ ...json, children: { content: [] } }, null, 2));
-    await until(() => root.querySelector('[data-problem="json"]')?.textContent?.includes("children are edited on the canvas"));
+    await until(() =>
+      root.querySelector('[data-problem="json"]')?.textContent?.includes("children are edited on the canvas")
+    );
     expect(controller(element).hasPendingChanges("fullName")).toBe(false);
   });
 
@@ -351,11 +392,18 @@ describe("inspector JSON editing", () => {
     const element = await mountOn("subscribe");
     const root = inspector(element);
     await openJson(root);
-    typeJson(root, JSON.stringify({ id: "newsletter", type: "checkbox", configuration: { label: "Send me the newsletter" } }));
+    typeJson(
+      root,
+      JSON.stringify({ id: "newsletter", type: "checkbox", configuration: { label: "Send me the newsletter" } })
+    );
     expect(controller(element).draftId("subscribe")).toBe("newsletter");
     expect(controller(element).draftProperty("subscribe", "label")).toBe("Send me the newsletter");
     root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
-    expect(controller(element).snapshot().children!.content!.some((node) => node.id === "newsletter")).toBe(true);
+    expect(
+      controller(element)
+        .snapshot()
+        .children!.content!.some((node) => node.id === "newsletter")
+    ).toBe(true);
   });
 
   it("Discard puts the draft and the box back as they were", async () => {
@@ -379,7 +427,10 @@ describe("inspector JSON editing", () => {
     const root = inspector(element);
     await openJson(root);
     controller(element).setDraftProperty("subscribe", "label", "Keep me posted");
-    await until(() => (JSON.parse(box(root).value) as { configuration: { label: string } }).configuration.label === "Keep me posted");
+    await until(
+      () =>
+        (JSON.parse(box(root).value) as { configuration: { label: string } }).configuration.label === "Keep me posted"
+    );
   });
 
   it("edits the form's own settings from the Form panel, leaving its children to the canvas", async () => {
@@ -400,7 +451,9 @@ describe("inspector JSON editing", () => {
     expect(controller(element).draftProperty("root", "title")).toBe("Renamed");
     // The root's id stays: the form's id is its identity's, not this node's to change.
     typeJson(form(), JSON.stringify({ ...renamed, id: "other" }));
-    await until(() => form().querySelector('[data-problem="json"]')?.textContent?.includes("The ID cannot change here"));
+    await until(() =>
+      form().querySelector('[data-problem="json"]')?.textContent?.includes("The ID cannot change here")
+    );
     expect(controller(element).draftId("root")).toBe("root");
   });
 });

@@ -1,6 +1,13 @@
 import { basicPrintTheme, BASIC_PRINT_DRAWERS, printHeading } from "./basic.js";
 import { datumPrintTheme } from "./datum.js";
-import { printModelOf, type PrintModel, type PrintNode, type PrintRendition, type PrintSlotPiece, type PrintSource } from "./model.js";
+import {
+  printModelOf,
+  type PrintModel,
+  type PrintNode,
+  type PrintRendition,
+  type PrintSlotPiece,
+  type PrintSource
+} from "./model.js";
 import { escapePrintText, isSafeHtml, joinPrintHtml, printHtml, type SafeHtml } from "./safe-html.js";
 import type { PrintAssets, PrintContext, PrintDrawers, PrintTheme } from "./theme.js";
 
@@ -40,7 +47,11 @@ function cssString(value: string): string {
 
 /** A slot's pieces as margin-box content: each text a CSS string, each counter `counter(page)` or `counter(pages)`. */
 function slotContent(pieces: readonly PrintSlotPiece[]): string {
-  return pieces.map((piece) => ("counter" in piece ? `counter(${piece.counter === "pages" ? "pages" : "page"})` : cssString(piece.text))).join(" ");
+  return pieces
+    .map((piece) =>
+      "counter" in piece ? `counter(${piece.counter === "pages" ? "pages" : "page"})` : cssString(piece.text)
+    )
+    .join(" ");
 }
 
 /** Declarations only: a theme's margin-box rules may not close the box they sit in. */
@@ -76,7 +87,10 @@ export function printPageCss(model: PrintModel, marginBox: string): string {
   marginBoxRule(`bottom-${start}`, model.page.footer?.start);
   marginBoxRule(`bottom-${end}`, model.page.footer?.end);
   const size = model.page.size === "auto" ? "" : `size: ${model.page.size}; `;
-  const scale = Number.isFinite(model.page.scale) && model.page.scale > 0 && model.page.scale !== 1 ? `.datum-print { zoom: ${model.page.scale}; }` : "";
+  const scale =
+    Number.isFinite(model.page.scale) && model.page.scale > 0 && model.page.scale !== 1
+      ? `.datum-print { zoom: ${model.page.scale}; }`
+      : "";
   return `
 @page { ${size}margin: ${model.page.margin}; ${boxes.join(" ")} }
 html, body { margin: 0; padding: 0; background: #fff; color-scheme: light; }
@@ -105,7 +119,9 @@ ${scale}
 export function drawPrintBody(theme: PrintTheme, model: PrintModel): SafeHtml {
   const drawer = <K extends keyof PrintDrawers>(key: K): { draw: PrintDrawers[K]; by: string } => {
     const own = theme.draw[key];
-    return own ? { draw: own as PrintDrawers[K], by: theme.id } : { draw: BASIC_PRINT_DRAWERS[key], by: basicPrintTheme.id };
+    return own
+      ? { draw: own as PrintDrawers[K], by: theme.id }
+      : { draw: BASIC_PRINT_DRAWERS[key], by: basicPrintTheme.id };
   };
   const call = <K extends keyof PrintDrawers>(key: K, args: Parameters<PrintDrawers[K]>): SafeHtml => {
     const { draw, by } = drawer(key);
@@ -116,7 +132,9 @@ export function drawPrintBody(theme: PrintTheme, model: PrintModel): SafeHtml {
       if (thrown instanceof PrintThemeRefusal) {
         throw thrown;
       }
-      throw new PrintThemeRefusal(`the "${key}" drawer of the "${by}" print theme threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`);
+      throw new PrintThemeRefusal(
+        `the "${key}" drawer of the "${by}" print theme threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`
+      );
     }
     if (!isSafeHtml(out)) {
       throw new PrintThemeRefusal(
@@ -154,8 +172,11 @@ export function drawPrintBody(theme: PrintTheme, model: PrintModel): SafeHtml {
         return wrap("run", node, context.drawAll(node.children));
     }
   }
-  const title = model.title !== undefined && model.page.titleOnFirstPage ? call("title", [model.title, context]) : undefined;
-  const notice = model.notice ? printHtml`<div class="datum-print__notice">${call("notice", [model.notice, context])}</div>` : undefined;
+  const title =
+    model.title !== undefined && model.page.titleOnFirstPage ? call("title", [model.title, context]) : undefined;
+  const notice = model.notice
+    ? printHtml`<div class="datum-print__notice">${call("notice", [model.notice, context])}</div>`
+    : undefined;
   return printHtml`<div class="datum-print datum-print--${model.rendition}">${title}${notice}${context.drawAll(model.nodes)}</div>`;
 }
 
@@ -171,7 +192,9 @@ export interface PrintDocumentBuildOptions {
 function absoluteUrl(url: string, base: string | undefined): string | undefined {
   try {
     const resolved = base ? new URL(url, base) : new URL(url);
-    return resolved.protocol === "http:" || resolved.protocol === "https:" || resolved.protocol === "file:" ? resolved.href : undefined;
+    return resolved.protocol === "http:" || resolved.protocol === "https:" || resolved.protocol === "file:"
+      ? resolved.href
+      : undefined;
   } catch {
     return undefined;
   }
@@ -185,13 +208,17 @@ function linksFor(assets: PrintAssets | undefined, base: string | undefined): st
       if (href === undefined) {
         return [];
       }
-      const integrity = typeof source.integrity === "string" && source.integrity !== "" ? ` integrity="${escapePrintText(source.integrity)}" crossorigin="anonymous"` : "";
+      const integrity =
+        typeof source.integrity === "string" && source.integrity !== ""
+          ? ` integrity="${escapePrintText(source.integrity)}" crossorigin="anonymous"`
+          : "";
       return [`<link rel="stylesheet" href="${escapePrintText(href)}"${integrity}>`];
     })
     .join("");
 }
 
-const sheet = (css: string): string => (css.trim() === "" ? "" : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
+const sheet = (css: string): string =>
+  css.trim() === "" ? "" : `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
 
 /**
  * The print document for `model`, drawn by `theme` (the basic theme for what it leaves out).
@@ -247,7 +274,12 @@ export function preparePrint(source: PrintSource, options: PrintDocumentBuildOpt
   // A theme that does not declare the rendition would draw its `answers` shapes over `filled` ones.
   const renditions = theme.renditions ?? DEFAULT_RENDITIONS;
   if (!renditions.includes(source.rendition)) {
-    return { ...basic(), fellBack: [`the "${theme.id}" print theme does not draw the "${source.rendition}" rendition (it declares ${renditions.map((rendition) => `"${rendition}"`).join(", ")})`] };
+    return {
+      ...basic(),
+      fellBack: [
+        `the "${theme.id}" print theme does not draw the "${source.rendition}" rendition (it declares ${renditions.map((rendition) => `"${rendition}"`).join(", ")})`
+      ]
+    };
   }
   let html: string;
   let model: PrintModel;
@@ -270,9 +302,13 @@ export function preparePrint(source: PrintSource, options: PrintDocumentBuildOpt
           selfCheck: (doc: Document): readonly string[] => {
             try {
               const problems = selfCheck.call(theme, doc);
-              return Array.isArray(problems) ? problems.filter((problem): problem is string => typeof problem === "string") : [];
+              return Array.isArray(problems)
+                ? problems.filter((problem): problem is string => typeof problem === "string")
+                : [];
             } catch (thrown) {
-              return [`the self-check of the "${theme.id}" print theme threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`];
+              return [
+                `the self-check of the "${theme.id}" print theme threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`
+              ];
             }
           },
           fallback: basic

@@ -36,10 +36,7 @@ export class StaticDataSourceProvider implements DataSourceProvider {
     }
   }
 
-  public async load(
-    _request: DataSourceRequest,
-    _context: DataSourceContext
-  ): Promise<DataSourceResult> {
+  public async load(_request: DataSourceRequest, _context: DataSourceContext): Promise<DataSourceResult> {
     return {
       items: this.items.map((item) => ({ ...item }))
     };

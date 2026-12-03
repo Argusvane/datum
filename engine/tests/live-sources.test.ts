@@ -15,7 +15,8 @@ import { cleanUp, definitionOf, mounted, settled, wrapper } from "./live-extras-
 
 afterEach(cleanUp);
 
-const definition = () => definitionOf([{ id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }]);
+const definition = () =>
+  definitionOf([{ id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }]);
 
 function sourcesOf(load: DataSourceSet["load"]): DataSourceSet {
   return { has: (id) => id === "cities", ids: () => ["cities"], load };
@@ -36,7 +37,10 @@ describe("live sources", () => {
 
   it("gives a failed source's reason under the field and describes the control by it", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { root } = await mounted(definition(), { dataSources: sourcesOf(async () => Promise.reject(new Error("down"))), features: [createSourcesFeature()] });
+    const { root } = await mounted(definition(), {
+      dataSources: sourcesOf(async () => Promise.reject(new Error("down"))),
+      features: [createSourcesFeature()]
+    });
     const line = note(root) as HTMLElement;
     expect(line.id).toBe(sourceNoteIdOf("city"));
     expect(line.textContent).toBe("The choices could not be loaded.");
@@ -53,7 +57,11 @@ describe("live sources", () => {
     const host = document.createElement("div");
     host.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<Record<string, unknown>>).detail));
     document.body.append(host);
-    const m = await mounted(definition(), { host, dataSources: sourcesOf(async () => Promise.reject(new Error("down"))), features: [createSourcesFeature()] });
+    const m = await mounted(definition(), {
+      host,
+      dataSources: sourcesOf(async () => Promise.reject(new Error("down"))),
+      features: [createSourcesFeature()]
+    });
     m.runtime.setValue("note", "x");
     await settled(m.form);
     expect(heard).toEqual([{ code: "data-source.failed", message: "down", sourceId: "cities", componentId: "city" }]);
@@ -62,7 +70,10 @@ describe("live sources", () => {
   it("says how many of a list cut to the cap are shown", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const items = Array.from({ length: 5001 }, (_, index) => ({ value: String(index), label: `City ${index}` }));
-    const { root } = await mounted(definition(), { dataSources: sourcesOf(async () => ({ items })), features: [createSourcesFeature()] });
+    const { root } = await mounted(definition(), {
+      dataSources: sourcesOf(async () => ({ items })),
+      features: [createSourcesFeature()]
+    });
     expect(note(root)?.textContent).toBe("Showing the first 5000 of 5001 choices.");
     expect(wrapper(root, "city").getAttribute("data-source")).toBe("truncated");
     // A cut list is no failure: the control is not described by the note.
@@ -70,7 +81,11 @@ describe("live sources", () => {
   });
 
   it("shows a status line and marks the field busy while the choices have not arrived", async () => {
-    const loading: LiveFeature = { id: "loading", fieldState: (state: FieldState) => (state.componentId === "city" ? { ...state, source: "loading" as const } : undefined) };
+    const loading: LiveFeature = {
+      id: "loading",
+      fieldState: (state: FieldState) =>
+        state.componentId === "city" ? { ...state, source: "loading" as const } : undefined
+    };
     const { root } = await mounted(definition(), { features: [loading, createSourcesFeature()] });
     const line = note(root) as HTMLElement;
     expect(line.textContent).toBe("Loading the choices…");
@@ -81,7 +96,10 @@ describe("live sources", () => {
 
   it("draws the note inside the field's wrapper, after the adapter's drawing", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { root } = await mounted(definition(), { dataSources: sourcesOf(async () => Promise.reject(new Error("down"))), features: [createSourcesFeature()] });
+    const { root } = await mounted(definition(), {
+      dataSources: sourcesOf(async () => Promise.reject(new Error("down"))),
+      features: [createSourcesFeature()]
+    });
     const box = wrapper(root, "city");
     expect(note(root)?.parentElement).toBe(box);
     expect(box.lastElementChild).toBe(note(root));

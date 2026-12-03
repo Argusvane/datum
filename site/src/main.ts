@@ -25,7 +25,12 @@ function markCurrentPage(): void {
     const target = href.split("/").pop() || "index.html";
     if (target === here) link.setAttribute("aria-current", "page");
     // A link that stands for several pages (Examples, over its sub-pages) is current on each of them; a name ending in * stands for every page that starts with it.
-    else if ((link.dataset.pages ?? "").split(/\s+/).some((page) => (page.endsWith("*") ? here.startsWith(page.slice(0, -1)) : page === here))) link.setAttribute("aria-current", "true");
+    else if (
+      (link.dataset.pages ?? "")
+        .split(/\s+/)
+        .some((page) => (page.endsWith("*") ? here.startsWith(page.slice(0, -1)) : page === here))
+    )
+      link.setAttribute("aria-current", "true");
   });
 }
 

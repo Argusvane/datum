@@ -32,7 +32,11 @@ export function hold(...facts: HeldFact[]): Ticket {
 }
 
 /** `run`, run only while `ticket` holds; otherwise the work is dropped and `dropped` runs, when given. */
-export function whileHeld<A extends unknown[]>(ticket: Ticket, run: (...args: A) => void, dropped?: () => void): (...args: A) => void {
+export function whileHeld<A extends unknown[]>(
+  ticket: Ticket,
+  run: (...args: A) => void,
+  dropped?: () => void
+): (...args: A) => void {
   return (...args) => (ticket() ? run(...args) : dropped?.());
 }
 

@@ -22,7 +22,11 @@ function filesRuntime(values: Record<string, unknown>, pdf?: PdfConfiguration): 
     id: "claim",
     type: "form",
     configuration: { title: "Claim" },
-    children: { content: [{ id: "archive", type: "file", configuration: { label: "Archive", storage: "s3", pdf: { attach: true } } }] }
+    children: {
+      content: [
+        { id: "archive", type: "file", configuration: { label: "Archive", storage: "s3", pdf: { attach: true } } }
+      ]
+    }
   };
   const state: FormState = {
     values,
@@ -47,18 +51,34 @@ function filesRuntime(values: Record<string, unknown>, pdf?: PdfConfiguration): 
 
 function provider(): PdfRenderProvider & { requests: PdfKernelRequest[] } {
   const requests: PdfKernelRequest[] = [];
-  const names = (attachments: Array<{ name: string }> | undefined) => (attachments ? { attachments: attachments.map((entry) => entry.name) } : {});
+  const names = (attachments: Array<{ name: string }> | undefined) =>
+    attachments ? { attachments: attachments.map((entry) => entry.name) } : {};
   return {
     id: "fake",
     abiVersion: "1.0.0",
     requests,
     render: async (request) => {
       requests.push(request);
-      return { bytes: PDF_MAGIC, pageCount: 1, pages: [], warnings: [], providerId: "fake", ...names(request.document.attachments) };
+      return {
+        bytes: PDF_MAGIC,
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake",
+        ...names(request.document.attachments)
+      };
     },
     fill: async (request) => {
       requests.push(request);
-      return { bytes: PDF_MAGIC, pageCount: 1, pages: [], warnings: [], providerId: "fake", fields: [], ...names(request.attachments) };
+      return {
+        bytes: PDF_MAGIC,
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake",
+        fields: [],
+        ...names(request.attachments)
+      };
     }
   };
 }
@@ -66,32 +86,59 @@ function provider(): PdfRenderProvider & { requests: PdfKernelRequest[] } {
 const returning = (length: number) => ({ resolve: async () => new Uint8Array(length) });
 
 const template: PdfConfiguration = {
-  layouts: [{ id: "gov", kind: "template", template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" }, fields: [] }]
+  layouts: [
+    {
+      id: "gov",
+      kind: "template",
+      template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" },
+      fields: []
+    }
+  ]
 };
 
 describe("resolved uploads are checked against their declared size and the budget over their bytes", () => {
   it("leaves out a stored file whose bytes exceed its declared size, within the budget", async () => {
     const fake = provider();
-    const result = await renderFormPdf(filesRuntime({ archive: hosted }), { provider: fake, environment, templates: returning(2048) }, { attachments: { budgetBytes: MIB } });
+    const result = await renderFormPdf(
+      filesRuntime({ archive: hosted }),
+      { provider: fake, environment, templates: returning(2048) },
+      { attachments: { budgetBytes: MIB } }
+    );
     expect(result.warnings).toEqual([expect.objectContaining({ code: "file.sizeMismatch", componentId: "archive" })]);
     const request = fake.requests[0]!;
-    expect(request.op === "render" ? request.document.attachments ?? [] : undefined).toEqual([]);
+    expect(request.op === "render" ? (request.document.attachments ?? []) : undefined).toEqual([]);
   });
 
   it("refuses the document under fail when an under-declared file would take it past the budget", async () => {
     await expect(
-      renderFormPdf(filesRuntime({ archive: hosted }), { provider: provider(), environment, templates: returning(2 * MIB) }, { attachments: { budgetBytes: MIB, onExceeded: "fail" } })
+      renderFormPdf(
+        filesRuntime({ archive: hosted }),
+        { provider: provider(), environment, templates: returning(2 * MIB) },
+        { attachments: { budgetBytes: MIB, onExceeded: "fail" } }
+      )
     ).rejects.toMatchObject({ name: "PdfKernelError", code: "attachment_budget" });
   });
 
   it("refuses the document under fail for a size mismatch inside the budget", async () => {
     await expect(
-      renderFormPdf(filesRuntime({ archive: hosted }), { provider: provider(), environment, templates: returning(11) }, { attachments: { budgetBytes: MIB, onExceeded: "fail" } })
-    ).rejects.toMatchObject({ name: "PdfKernelError", code: "attachment_budget", message: expect.stringContaining("file.sizeMismatch") });
+      renderFormPdf(
+        filesRuntime({ archive: hosted }),
+        { provider: provider(), environment, templates: returning(11) },
+        { attachments: { budgetBytes: MIB, onExceeded: "fail" } }
+      )
+    ).rejects.toMatchObject({
+      name: "PdfKernelError",
+      code: "attachment_budget",
+      message: expect.stringContaining("file.sizeMismatch")
+    });
   });
 
   it("leaves out an under-declared file past the budget under skip", async () => {
-    const result = await renderFormPdf(filesRuntime({ archive: hosted }), { provider: provider(), environment, templates: returning(2 * MIB) }, { attachments: { budgetBytes: MIB } });
+    const result = await renderFormPdf(
+      filesRuntime({ archive: hosted }),
+      { provider: provider(), environment, templates: returning(2 * MIB) },
+      { attachments: { budgetBytes: MIB } }
+    );
     expect(result.warnings.map((warning) => warning.code)).toEqual(["file.sizeMismatch"]);
     expect(result.attachments).toEqual([]);
   });
@@ -99,7 +146,11 @@ describe("resolved uploads are checked against their declared size and the budge
   it("attaches an honest file, keeping its declared size and sending the policy to the kernel", async () => {
     const fake = provider();
     const honest = { ...hosted, size: 2048 };
-    const result = await renderFormPdf(filesRuntime({ archive: honest }), { provider: fake, environment, templates: returning(2048) }, { attachments: { budgetBytes: MIB } });
+    const result = await renderFormPdf(
+      filesRuntime({ archive: honest }),
+      { provider: fake, environment, templates: returning(2048) },
+      { attachments: { budgetBytes: MIB } }
+    );
     expect(result.warnings).toEqual([]);
     expect(result.attachments).toEqual(["scan.bin"]);
     const request = fake.requests[0]!;
@@ -111,13 +162,24 @@ describe("resolved uploads are checked against their declared size and the budge
   });
 
   it("checks a template fill's resolved files the same way and sends it the policy", async () => {
-    const storage = (length: number) => ({ resolve: async (source: { ref?: unknown }) => (source.ref === "u/1" ? new Uint8Array(length) : new Uint8Array(PDF_MAGIC)) });
-    const lying = await renderFormPdf(filesRuntime({ archive: hosted }, template), { provider: provider(), environment, templates: storage(4096) }, { layoutId: "gov" });
+    const storage = (length: number) => ({
+      resolve: async (source: { ref?: unknown }) =>
+        source.ref === "u/1" ? new Uint8Array(length) : new Uint8Array(PDF_MAGIC)
+    });
+    const lying = await renderFormPdf(
+      filesRuntime({ archive: hosted }, template),
+      { provider: provider(), environment, templates: storage(4096) },
+      { layoutId: "gov" }
+    );
     expect(lying.warnings.map((warning) => warning.code)).toEqual(["file.sizeMismatch"]);
     expect(lying.attachments ?? []).toEqual([]);
 
     const fake = provider();
-    const honest = await renderFormPdf(filesRuntime({ archive: { ...hosted, size: 4096 } }, template), { provider: fake, environment, templates: storage(4096) }, { layoutId: "gov", attachments: { budgetBytes: MIB } });
+    const honest = await renderFormPdf(
+      filesRuntime({ archive: { ...hosted, size: 4096 } }, template),
+      { provider: fake, environment, templates: storage(4096) },
+      { layoutId: "gov", attachments: { budgetBytes: MIB } }
+    );
     expect(honest.attachments).toEqual(["scan.bin"]);
     const request = fake.requests[0]!;
     if (request.op !== "fill") {
@@ -140,19 +202,29 @@ describe("enforceAttachmentBudget", () => {
 
   it("charges the decoded bytes of files that carry no declared size, skipping what does not fit", () => {
     const warnings: PdfWarning[] = [];
-    const kept = enforceAttachmentBudget([entry("a.bin", 600), entry("b.bin", 600), entry("c.bin", 300)], { budgetBytes: 1000, onExceeded: "skip" }, (warning) => warnings.push(warning));
+    const kept = enforceAttachmentBudget(
+      [entry("a.bin", 600), entry("b.bin", 600), entry("c.bin", 300)],
+      { budgetBytes: 1000, onExceeded: "skip" },
+      (warning) => warnings.push(warning)
+    );
     expect(kept.map((file) => file.name)).toEqual(["a.bin", "c.bin"]);
     expect(warnings).toEqual([expect.objectContaining({ code: "attachment.skipped", componentId: "archive" })]);
   });
 
   it("refuses under fail when the bytes pass the budget", () => {
-    expect(() => enforceAttachmentBudget([entry("a.bin", 1200)], { budgetBytes: 1000, onExceeded: "fail" }, () => {})).toThrow(
-      expect.objectContaining({ name: "PdfKernelError", code: "attachment_budget" })
-    );
+    expect(() =>
+      enforceAttachmentBudget([entry("a.bin", 1200)], { budgetBytes: 1000, onExceeded: "fail" }, () => {})
+    ).toThrow(expect.objectContaining({ name: "PdfKernelError", code: "attachment_budget" }));
   });
 
   it("keeps entries still waiting for their bytes", () => {
-    const pending: PdfDocumentAttachment = { name: "x", mimeType: "application/zip", relationship: "Supplement", componentId: "archive", source: hosted };
+    const pending: PdfDocumentAttachment = {
+      name: "x",
+      mimeType: "application/zip",
+      relationship: "Supplement",
+      componentId: "archive",
+      source: hosted
+    };
     expect(enforceAttachmentBudget([pending], { budgetBytes: 0, onExceeded: "fail" }, () => {})).toEqual([pending]);
   });
 

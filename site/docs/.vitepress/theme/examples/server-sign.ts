@@ -19,7 +19,12 @@ import {
   type Envelope,
   type PdfSignatureReport
 } from "./server-stand-in";
-import { SIGNER_COMMON_NAME, SIGNER_ORGANIZATION, throwawaySigner, type ThrowawaySigner } from "./throwaway-certificate";
+import {
+  SIGNER_COMMON_NAME,
+  SIGNER_ORGANIZATION,
+  throwawaySigner,
+  type ThrowawaySigner
+} from "./throwaway-certificate";
 import type { ExampleReply, ExampleRequest, ExampleSpec } from "./types";
 
 const SIGN_ENDPOINT = "/api/submissions/sign";
@@ -42,13 +47,20 @@ async function signatureValid(report: PdfSignatureReport): Promise<boolean> {
   const spki = fromBase64(report.signer.publicKey) as BufferSource;
   const data = fromBase64(report.toBeVerified) as BufferSource;
   if (report.signatureAlgorithm === "1.2.840.113549.1.1.11" || report.signatureAlgorithm === "1.2.840.113549.1.1.1") {
-    const key = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const key = await crypto.subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, [
+      "verify"
+    ]);
     return crypto.subtle.verify({ name: "RSASSA-PKCS1-v1_5" }, key, fromBase64(report.signature) as BufferSource, data);
   }
   for (const namedCurve of ["P-256", "P-384"]) {
     try {
       const key = await crypto.subtle.importKey("spki", spki, { name: "ECDSA", namedCurve }, false, ["verify"]);
-      return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, fromBase64(report.signatureP1363 ?? "") as BufferSource, data);
+      return await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        key,
+        fromBase64(report.signatureP1363 ?? "") as BufferSource,
+        data
+      );
     } catch {
       // the other curve
     }
@@ -80,7 +92,13 @@ async function sign(body: string): Promise<ExampleReply> {
     });
     if (!prepared.signing) return failed(new Error("The program prepared no signature"));
     // The one cryptographic step the server keeps for itself: the prepared attributes, signed with its key.
-    const value = new Uint8Array(await crypto.subtle.sign({ name: "RSASSA-PKCS1-v1_5" }, key, fromBase64(prepared.signing.toBeSigned) as BufferSource));
+    const value = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "RSASSA-PKCS1-v1_5" },
+        key,
+        fromBase64(prepared.signing.toBeSigned) as BufferSource
+      )
+    );
     const completed = await provider.complete({
       abi: provider.abiVersion,
       op: "complete",
@@ -106,7 +124,10 @@ async function sign(body: string): Promise<ExampleReply> {
 async function verify(request: ExampleRequest): Promise<ExampleReply> {
   // The posted file's bytes, as they are: the page sends the PDF as application/pdf.
   if (!request.bytes || request.bytes.byteLength === 0) {
-    return { status: 400, body: { error: { code: "bad_request", message: "Post the PDF itself, as application/pdf." } } };
+    return {
+      status: 400,
+      body: { error: { code: "bad_request", message: "Post the PDF itself, as application/pdf." } }
+    };
   }
   const pdf = new Uint8Array(request.bytes);
   const [{ provider }, { certificates }] = await Promise.all([pdfKernel(), serverIdentity()]);

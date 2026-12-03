@@ -9,5 +9,8 @@ import { formTests } from "../../src/vitest.js";
 // config), "every rule is tested" must not read the results before the scenarios have finished and
 // fail.
 describe.concurrent("concurrent", () => {
-  formTests(join(import.meta.dirname, "fixtures/main.json"), { name: "helper project: concurrent coverage", coverage: "fail" });
+  formTests(join(import.meta.dirname, "fixtures/main.json"), {
+    name: "helper project: concurrent coverage",
+    coverage: "fail"
+  });
 });

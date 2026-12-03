@@ -7,7 +7,10 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 import { createFieldConstraintsStage, isEmptyValue } from "../form-engine/validation/core/field-constraints.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
-import { kernelFormTestServerAnswerFor, kernelRunFieldConstraints } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelFormTestServerAnswerFor,
+  kernelRunFieldConstraints
+} from "../form-engine/validation/wasm/portable-kernel.js";
 import { kernelIsEmptyValue } from "../form-engine/core/schema/answer-kinds.js";
 import { journeyEmptyAnswer } from "../form-engine/core/journey/journey-diagnostics.js";
 import { checkboxAnswer, checkboxesAnswer } from "../form-engine/core/state/answer-shape.js";
@@ -17,10 +20,21 @@ function root(children: ComponentNode[]): ComponentNode {
   return { id: "root", type: "form", configuration: {}, children: { content: children } };
 }
 
-const PETS = { options: [{ value: "cat", label: "Cat" }, { value: "dog", label: "Dog" }] };
+const PETS = {
+  options: [
+    { value: "cat", label: "Cat" },
+    { value: "dog", label: "Dog" }
+  ]
+};
 
 function definition(children: ComponentNode[], journey?: FormDefinition["journey"]): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: root(children), ...(journey ? { journey } : {}) } as FormDefinition;
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: root(children),
+    ...(journey ? { journey } : {})
+  } as FormDefinition;
 }
 
 /** A browser: the field-constraints stage (unless `kernelOnly`), and with `sandboxed` the in-process kernel as its sandbox. */
@@ -34,7 +48,10 @@ function runtimeOf(form: FormDefinition, sandboxed = false, kernelOnly = false):
   });
 }
 
-const SUBMIT_CONTEXT = { form: { id: "f", version: "1" }, client: { runtimeVersion: "0", rendererVersion: "0", schemaVersion: "1" } };
+const SUBMIT_CONTEXT = {
+  form: { id: "f", version: "1" },
+  client: { runtimeVersion: "0", rendererVersion: "0", schemaVersion: "1" }
+};
 
 function draftOf(values: Record<string, unknown>): FormDraft {
   return {
@@ -79,7 +96,12 @@ describe("a checkbox's answer is stored in the one shape every surface reads", (
     expect(checkboxesAnswer(["cat"], ["cat", "dog"])).toEqual({ cat: true, dog: false });
     expect(checkboxesAnswer([], ["cat", "dog"])).toEqual({ cat: false, dog: false });
     // A value outside the options is ticked too, and a number picks its text.
-    expect(checkboxesAnswer(["cat", "fish", 3], ["cat", "dog"])).toEqual({ cat: true, dog: false, fish: true, "3": true });
+    expect(checkboxesAnswer(["cat", "fish", 3], ["cat", "dog"])).toEqual({
+      cat: true,
+      dog: false,
+      fish: true,
+      "3": true
+    });
     // An option named `__proto__` is a key like any other.
     expect(Object.keys(checkboxesAnswer(["__proto__"], []) as object)).toEqual(["__proto__"]);
     // A list holding anything else, and every value that is no list, is kept as written.
@@ -112,7 +134,10 @@ describe("a checkbox's answer is stored in the one shape every surface reads", (
     expect(runtime.state().values.pets).toEqual({ cat: false, dog: true });
     // A group whose options are not inline holds the values picked.
     expect(runtime.state().values.tags).toEqual({ red: true });
-    runtime.setValue("items", [{ sku: "A", gift: "true" }, { sku: "B", gift: "false" }]);
+    runtime.setValue("items", [
+      { sku: "A", gift: "true" },
+      { sku: "B", gift: "false" }
+    ]);
     expect(runtime.state().values["items[0].gift"]).toBe(true);
     expect(runtime.state().values["items[1].gift"]).toBe(false);
     runtime.addRow("items", { sku: "C", gift: "true" });
@@ -134,7 +159,9 @@ describe("a checkbox's answer is stored in the one shape every surface reads", (
 
   it("restores a draft's checkbox text and checkbox group list in the stored shapes", async () => {
     const runtime = runtimeOf(SHAPES);
-    const restored = await runtime.hydrateFromDraft(draftOf({ agree: "true", pets: ["dog"], "items[0].gift": "false", "items[0].sku": "A" }));
+    const restored = await runtime.hydrateFromDraft(
+      draftOf({ agree: "true", pets: ["dog"], "items[0].gift": "false", "items[0].sku": "A" })
+    );
     expect(restored.dropped).toEqual([]);
     const values = runtime.state().values;
     expect(values.agree).toBe(true);
@@ -156,9 +183,9 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
   ] as ComponentNode[]);
   const stage = createFieldConstraintsStage(CONSENT);
   const clientCodes = (values: Record<string, unknown>): string[] =>
-    (stage.validate({ formId: "f", values, locale: "en" }) as { errors: Array<{ componentId?: string; code: string }> }).errors.map(
-      (error) => `${error.componentId}:${error.code}`
-    );
+    (
+      stage.validate({ formId: "f", values, locale: "en" }) as { errors: Array<{ componentId?: string; code: string }> }
+    ).errors.map((error) => `${error.componentId}:${error.code}`);
   const kernelCodes = (values: Record<string, unknown>): string[] =>
     kernelRunFieldConstraints(CONSENT, values, "en").map((error) => `${error.componentId}:${error.code}`);
 
@@ -201,7 +228,12 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
     ];
     for (const [value, type] of table) {
       const label = `${JSON.stringify(value)} as ${type}`;
-      const expected = !((type === "checkbox" && value === true) || (type === "checkboxes" && (value as { a?: unknown })?.a === true && !Array.isArray(value)) || type === "text" || type === "select");
+      const expected = !(
+        (type === "checkbox" && value === true) ||
+        (type === "checkboxes" && (value as { a?: unknown })?.a === true && !Array.isArray(value)) ||
+        type === "text" ||
+        type === "select"
+      );
       expect(isEmptyValue(value, type), label).toBe(expected);
       expect(kernelIsEmptyValue(value, type), `${label} (kernel)`).toBe(expected);
       expect(journeyEmptyAnswer(value, type), `${label} (diagnostics)`).toBe(expected);
@@ -209,7 +241,9 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
   });
 
   it("refuses a submit whose required consent box holds 0, with the sandboxed kernel, and accepts one written as the text true", async () => {
-    const form = definition([{ id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }] as ComponentNode[]);
+    const form = definition([
+      { id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }
+    ] as ComponentNode[]);
     const runtime = runtimeOf(form, true);
     runtime.setValue("consent", 0);
     const refused = await runtime.submit("submit", SUBMIT_CONTEXT);
@@ -222,13 +256,18 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
   });
 
   it("has the sandboxed kernel alone refuse a required consent box holding 0 or yes", async () => {
-    const form = definition([{ id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }] as ComponentNode[]);
+    const form = definition([
+      { id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }
+    ] as ComponentNode[]);
     for (const value of [0, "yes"]) {
       const runtime = runtimeOf(form, true, true);
       runtime.setValue("consent", value);
       const refused = await runtime.submit("submit", SUBMIT_CONTEXT);
       expect(refused.accepted, String(value)).toBe(false);
-      expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`), String(value)).toContain("consent:required");
+      expect(
+        runtime.errors().map((error) => `${error.componentId}:${error.code}`),
+        String(value)
+      ).toContain("consent:required");
     }
   });
 });
@@ -258,7 +297,12 @@ describe("a journey's Continue reads a required answer as submit does", () => {
     runtime.setValue("consent", "yes");
     const stayed = await runtime.nextPage();
     expect(stayed).toMatchObject({ ok: false, pageId: "one", reason: "validation" });
-    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`).sort()).toEqual(["consent:required", "name:required"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => `${error.componentId}:${error.code}`)
+        .sort()
+    ).toEqual(["consent:required", "name:required"]);
     runtime.setValue("name", "Ada");
     runtime.setValue("consent", "true");
     await expect(runtime.nextPage()).resolves.toMatchObject({ ok: true, pageId: "check" });

@@ -28,7 +28,8 @@ describe("held work in the renderer", () => {
   it("compares no hand-rolled run counter after a wait: it holds a ticket on it", () => {
     // The capture gives a hand-rolled counter away: `const mine = ++token;`,
     // `const generation = memory.generation;`, `const run = (runs += 1);`.
-    const counter = /\bconst \w+ = (?:\w+\.)*(?:token|generation|\w*(?:Token|Generation|Request|Turn))\s*;|= \+\+[\w.]+|= \([\w.]+ \+= 1\)/;
+    const counter =
+      /\bconst \w+ = (?:\w+\.)*(?:token|generation|\w*(?:Token|Generation|Request|Turn))\s*;|= \+\+[\w.]+|= \([\w.]+ \+= 1\)/;
     const found: string[] = [];
     for (const file of sources(render)) {
       readFileSync(file, "utf8")
@@ -39,6 +40,9 @@ describe("held work in the renderer", () => {
           }
         });
     }
-    expect(found, "hold the counter with `const ticket = hold(newest(owner, slot))` and ask `ticket()` after the wait (core/util/held.ts)").toEqual([]);
+    expect(
+      found,
+      "hold the counter with `const ticket = hold(newest(owner, slot))` and ask `ticket()` after the wait (core/util/held.ts)"
+    ).toEqual([]);
   });
 });

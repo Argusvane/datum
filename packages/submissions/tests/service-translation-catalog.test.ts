@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CanonicalSubmission, FormDefinition, TranslationCatalog, WasmSubmissionContext } from "@argusvane/datum-engine";
+import type {
+  CanonicalSubmission,
+  FormDefinition,
+  TranslationCatalog,
+  WasmSubmissionContext
+} from "@argusvane/datum-engine";
 
 import { InMemorySubmissionStore, createKernelValidator, createSubmissionService } from "../src/index.js";
 
@@ -21,11 +26,16 @@ const FORM: FormDefinition = {
 };
 
 const envelope: CanonicalSubmission = {
-  versionContext: { form: { id: FORM.id, version: FORM.version }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: FORM.id, version: FORM.version },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale: "fr-CA", values: { given: "Ada" } }
 };
 
-async function contextFor(translationCatalog: TranslationCatalog | undefined): Promise<WasmSubmissionContext & { catalog?: unknown }> {
+async function contextFor(
+  translationCatalog: TranslationCatalog | undefined
+): Promise<WasmSubmissionContext & { catalog?: unknown }> {
   const sent: WasmSubmissionContext[] = [];
   const inner = createKernelValidator();
   const service = createSubmissionService({

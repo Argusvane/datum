@@ -56,16 +56,12 @@ export function declaredDefaultLocale(localization: LocalizationConfiguration | 
 }
 
 /** The form's supported locales as objects, blank codes dropped; `[]` when none are declared. */
-export function supportedLocaleEntries(
-  localization: LocalizationConfiguration | undefined
-): SupportedLocale[] {
+export function supportedLocaleEntries(localization: LocalizationConfiguration | undefined): SupportedLocale[] {
   const listed: unknown = localization?.supportedLocales;
   if (!Array.isArray(listed)) {
     return [];
   }
-  return listed
-    .map(normalizeSupportedLocale)
-    .filter((entry) => entry.code.length > 0);
+  return listed.map(normalizeSupportedLocale).filter((entry) => entry.code.length > 0);
 }
 
 /** The codes alone — what `setLocale` checks a request against. */
@@ -79,9 +75,7 @@ export function supportedLocaleCodes(localization: LocalizationConfiguration | u
  * place the label of a locale is decided, so the builder canvas, the inspector and the
  * rendered switcher all agree.
  */
-export function supportedLocaleOptions(
-  localization: LocalizationConfiguration | undefined
-): LocaleOption[] {
+export function supportedLocaleOptions(localization: LocalizationConfiguration | undefined): LocaleOption[] {
   return supportedLocaleEntries(localization).map((entry) => ({
     code: entry.code,
     label: entry.label ?? localeDisplayName(entry.code)
@@ -92,7 +86,13 @@ function canonicalTag(tag: string): string {
   return tag.trim().replace(/_/g, "-").toLowerCase();
 }
 
-const REGION_SCRIPTS: Record<string, string> = { "zh-tw": "hant", "zh-hk": "hant", "zh-mo": "hant", "zh-cn": "hans", "zh-sg": "hans" };
+const REGION_SCRIPTS: Record<string, string> = {
+  "zh-tw": "hant",
+  "zh-hk": "hant",
+  "zh-mo": "hant",
+  "zh-cn": "hans",
+  "zh-sg": "hans"
+};
 
 /** The script a canonical tag spells in: its explicit script subtag, else the one zh regions imply. */
 function scriptOf(tag: string): string | undefined {

@@ -955,7 +955,11 @@ export const DATUM_DRAWN_CONTROLS: Readonly<Required<DatumDrawnControls>> = Obje
 });
 
 /** The classes of the form element: `datum-form`, the dark palette's, and one per drawn control. */
-export function datumFormClass(context: { colorScheme: "light" | "dark" }, drawn: DatumDrawnControls = DATUM_DRAWN_CONTROLS, extra?: string): string {
+export function datumFormClass(
+  context: { colorScheme: "light" | "dark" },
+  drawn: DatumDrawnControls = DATUM_DRAWN_CONTROLS,
+  extra?: string
+): string {
   const resolved = { ...DATUM_DRAWN_CONTROLS, ...drawn };
   return [
     "datum-form",
@@ -997,5 +1001,7 @@ export function datumCss(options: DatumCssOptions = {}): string {
   const light = datumTokenRule(".datum-form", { ...DATUM_TOKENS, ...options.tokens });
   const dark = datumTokenRule(".datum-form.datum-form--dark", { ...DATUM_DARK_TOKENS, ...options.dark });
   const responsive = responsiveTokensCss({ responsiveTokens: options.responsiveTokens });
-  return [DATUM_STYLES, light, dark, ...DATUM_DARK_CSS, responsive, DATUM_CHOICE_CSS, ...(options.css ?? [])].filter((part) => part.trim() !== "").join("\n");
+  return [DATUM_STYLES, light, dark, ...DATUM_DARK_CSS, responsive, DATUM_CHOICE_CSS, ...(options.css ?? [])]
+    .filter((part) => part.trim() !== "")
+    .join("\n");
 }

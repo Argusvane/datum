@@ -1,5 +1,13 @@
 /** Rules of the page's own, run at submit inside the sandbox the form loads beside the bundle. */
-import { SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript, openTag } from "./page";
+import {
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript,
+  openTag
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 /** The program the sandbox runs: a module object whose validators return codes, never text. */

@@ -33,14 +33,30 @@ describe("the bundled datum-host-check", () => {
   });
 
   it("runs the five capabilities against a good host: 21 passed, exit 0", async () => {
-    const result = await run(process.execPath, [bundle, "--endpoint", good.url, "--capabilities", "submissions,submissions-test,forms,assets,flood", "--out", join(work, "report")], { cwd: work });
+    const result = await run(
+      process.execPath,
+      [
+        bundle,
+        "--endpoint",
+        good.url,
+        "--capabilities",
+        "submissions,submissions-test,forms,assets,flood",
+        "--out",
+        join(work, "report")
+      ],
+      { cwd: work }
+    );
     expect(result.stdout).toContain("== PASS: 21 passed, 0 failed, 0 skipped");
     expect(result.stderr).toBe("");
   }, 120_000);
 
   it("exits 3 against nothing and 2 on a usage error, with messages and no stack", async () => {
-    await expect(run(process.execPath, [bundle, "--endpoint", "http://127.0.0.1:9", "--capabilities", "forms"], { cwd: work })).rejects.toMatchObject({ code: 3 });
-    const usage = await run(process.execPath, [bundle, "--capabilities", "forms"], { cwd: work }).catch((error: { code: number; stderr: string }) => error);
+    await expect(
+      run(process.execPath, [bundle, "--endpoint", "http://127.0.0.1:9", "--capabilities", "forms"], { cwd: work })
+    ).rejects.toMatchObject({ code: 3 });
+    const usage = await run(process.execPath, [bundle, "--capabilities", "forms"], { cwd: work }).catch(
+      (error: { code: number; stderr: string }) => error
+    );
     expect(usage).toMatchObject({ code: 2 });
     expect((usage as { stderr: string }).stderr).toContain("--endpoint");
   }, 60_000);

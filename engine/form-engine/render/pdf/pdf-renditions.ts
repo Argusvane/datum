@@ -115,7 +115,10 @@ export interface PdfRenditionContext {
    * the document's dedupe applied. Default description: the label; default relationship:
    * `Supplement`. A plugin rendition's way to attach what it draws.
    */
-  addAttachment(file: FileAttachment, options?: { description?: string; relationship?: PdfAttachmentRelationship }): void;
+  addAttachment(
+    file: FileAttachment,
+    options?: { description?: string; relationship?: PdfAttachmentRelationship }
+  ): void;
 }
 
 export type PdfRenditionRenderer = (node: ComponentNode, context: PdfRenditionContext) => PdfBlock[];

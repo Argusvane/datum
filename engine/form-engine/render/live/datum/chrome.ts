@@ -36,7 +36,8 @@ export const datumChrome: Readonly<Record<string, ChromeAdapter>> = {
     template: (state) => html`<p class="datum-form__chrome-text" data-chrome-part="text">${state.text ?? ""}</p>`
   },
   html: {
-    template: (state) => html`<div class="datum-form__chrome-html datum-form__html" data-chrome-part="html">${unsafeHTML(state.html ?? "")}</div>`
+    template: (state) =>
+      html`<div class="datum-form__chrome-html datum-form__html" data-chrome-part="html">${unsafeHTML(state.html ?? "")}</div>`
   },
   "form-title": {
     template: (state) =>
@@ -45,7 +46,8 @@ export const datumChrome: Readonly<Record<string, ChromeAdapter>> = {
         : headingOf(state.level ?? 1, "datum-form__title datum-form__chrome-title", state.text ?? "", "form-title")
   },
   "form-description": {
-    template: (state) => html`<p class="datum-form__chrome-description" data-chrome-part="form-description">${state.text ?? ""}</p>`
+    template: (state) =>
+      html`<p class="datum-form__chrome-description" data-chrome-part="form-description">${state.text ?? ""}</p>`
   }
 };
 
@@ -53,7 +55,9 @@ export const datumChrome: Readonly<Record<string, ChromeAdapter>> = {
 
 /** Datum's switcher: a labelled `<select>` of the form's locales. A refusal puts the select back to the current locale. */
 export function datumLanguageSwitcher(state: LanguageSwitcherState): TemplateResult {
-  const labelClass = state.hideLabel ? "datum-form__language-switcher-label datum-form__visually-hidden" : "datum-form__language-switcher-label";
+  const labelClass = state.hideLabel
+    ? "datum-form__language-switcher-label datum-form__visually-hidden"
+    : "datum-form__language-switcher-label";
   // A current locale none of the options is shows a blank, never the first language, so choosing that one is still a switch.
   const unlisted = !state.locales.some((entry) => entry.code === state.current);
   return html`<div class="datum-form__language-switcher" data-chrome-part="language-switcher"><label class=${labelClass} for=${state.controlId}>${state.label}</label><select
@@ -68,7 +72,8 @@ export function datumLanguageSwitcher(state: LanguageSwitcherState): TemplateRes
         }
       }}
     >${unlisted ? html`<option value="" disabled hidden selected></option>` : nothing}${state.locales.map(
-      (entry) => html`<option value=${entry.code} lang=${entry.code} ?selected=${entry.code === state.current}>${entry.label}</option>`
+      (entry) =>
+        html`<option value=${entry.code} lang=${entry.code} ?selected=${entry.code === state.current}>${entry.label}</option>`
     )}</select></div>`;
 }
 
@@ -143,11 +148,15 @@ export function createLanguageLinks(options: LanguageLinksOptions = {}): NonNull
     };
     const entries = state.locales.map(entry).filter((view) => view !== nothing);
     const separated = entries.flatMap((view, index) =>
-      index === 0 || !options.separator ? [view] : [html`<span class="datum-form__language-separator" aria-hidden="true">${options.separator}</span>`, view]
+      index === 0 || !options.separator
+        ? [view]
+        : [html`<span class="datum-form__language-separator" aria-hidden="true">${options.separator}</span>`, view]
     );
     const className = `datum-form__language-switcher datum-form__language-links${options.className ? ` ${options.className}` : ""}`;
     return html`<div class=${className} data-chrome-part="language-switcher">${
-      heading ? html`<h2 id=${`${state.controlId}__heading`} class="datum-form__visually-hidden">${state.words("languageSelection")}</h2>` : nothing
+      heading
+        ? html`<h2 id=${`${state.controlId}__heading`} class="datum-form__visually-hidden">${state.words("languageSelection")}</h2>`
+        : nothing
     }${separated}</div>`;
   };
 }

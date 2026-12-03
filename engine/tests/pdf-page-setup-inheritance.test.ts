@@ -33,7 +33,12 @@ describe("a page break with a page setup of its own", () => {
     const layout: PdfGeneratedLayout = {
       id: "g",
       kind: "generated",
-      page: { size: "A4", margins: { top: 36, right: 36, bottom: 36, left: 36 }, header: { height: 30 }, footer: { height: 24 } },
+      page: {
+        size: "A4",
+        margins: { top: 36, right: 36, bottom: 36, left: 36 },
+        header: { height: 30 },
+        footer: { height: 24 }
+      },
       root: {
         id: "document",
         type: "pdf-document",
@@ -41,7 +46,11 @@ describe("a page break with a page setup of its own", () => {
         children: {
           body: [
             { id: "f", type: "pdf-field", configuration: { componentId: "a" } },
-            { id: "brk", type: "pdf-page-break", configuration: { changePage: true, page: { orientation: "landscape", margins: { left: 72 } } } },
+            {
+              id: "brk",
+              type: "pdf-page-break",
+              configuration: { changePage: true, page: { orientation: "landscape", margins: { left: 72 } } }
+            },
             { id: "f2", type: "pdf-field", configuration: { componentId: "a" } }
           ],
           footer: [{ id: "pg", type: "pdf-text", configuration: { text: "Page {{page}} of {{pages}}" } }]
@@ -71,7 +80,11 @@ describe("a PDF theme's page defaults", () => {
   it("reach the derived layout, under the footer band it sets", async () => {
     const model = await buildPdfRenderModel(root, state({ a: "x" }), resolver, {}, { theme });
     expect(model.layoutKind).toBe("derived");
-    expect(model.document!.page).toMatchObject({ size: "Letter", orientation: "landscape", margins: { top: 20, right: 20, bottom: 20, left: 20 } });
+    expect(model.document!.page).toMatchObject({
+      size: "Letter",
+      orientation: "landscape",
+      margins: { top: 20, right: 20, bottom: 20, left: 20 }
+    });
     expect(model.document!.page.footer?.height).toBeGreaterThan(0);
   });
 

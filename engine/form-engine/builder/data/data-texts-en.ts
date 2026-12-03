@@ -101,7 +101,8 @@ export const DATA_EN = {
   "dataModel.goes.other": "{count} components go",
   "dataModel.components.one": "{count} component",
   "dataModel.components.other": "{count} components",
-  "data.import.intro": "Paste a JSON sample of the data the form should produce, or a JSON Schema, or open a file. The form is compared with it, then built from it.",
+  "data.import.intro":
+    "Paste a JSON sample of the data the form should produce, or a JSON Schema, or open a file. The form is compared with it, then built from it.",
   "data.import.input": "JSON sample or JSON Schema",
   "data.import.open": "Open file…",
   "data.import.clear": "Clear",
@@ -129,9 +130,11 @@ export const DATA_EN = {
   "data.import.chip.approx": "≈ approximate",
   "data.import.onlyTab": "Adding fields changes the form: open the form's tab.",
   "data.import.replace.label": "Replace the form's contents",
-  "data.import.confirm.lead": "Replace the form's contents with components built from this model? The form's title, header and footer{buttons} stay; {goes}, with everything inside them.",
+  "data.import.confirm.lead":
+    "Replace the form's contents with components built from this model? The form's title, header and footer{buttons} stay; {goes}, with everything inside them.",
   "data.import.confirm.buttons": " and its closing buttons",
-  "data.import.confirm.undo": "Rules and PDF bindings that name a removed component stop working. Undo takes the whole replacement back.",
+  "data.import.confirm.undo":
+    "Rules and PDF bindings that name a removed component stop working. Undo takes the whole replacement back.",
   "data.import.cancel": "Cancel",
   "data.import.replace": "Replace",
   "data.import.build": "Build form",
@@ -151,26 +154,35 @@ export const DATA_EN = {
   "dataModel.onlyNull": "Every value in the sample is null, so it does not say what kind this is.",
   "dataModel.sample.severalKinds": "The sample holds several kinds of value here ({kinds}).",
   "dataModel.sample.emptyList": "Every list here is empty, so the sample does not say what an entry is.",
-  "dataModel.sample.notObject": "A sample must be a JSON object at the top, such as { \"name\": \"Ada\" }.",
-  "dataModel.pattern.unusable": "The pattern {pattern} is not one the form can check (its expressions use Unicode mode), so it is left out.",
+  "dataModel.sample.notObject": 'A sample must be a JSON object at the top, such as { "name": "Ada" }.',
+  "dataModel.pattern.unusable":
+    "The pattern {pattern} is not one the form can check (its expressions use Unicode mode), so it is left out.",
   "dataModel.ref.notFollowed": "The reference {ref} points outside this schema and is not followed.",
   "dataModel.ref.missing": "The reference {ref} does not point at a schema.",
-  "dataModel.sample.tooBig": "The sample describes more than {max} places. Cut it down to a few representative entries.",
-  "dataModel.schema.tooBig": "The schema describes more than {max} places once its shared $ref definitions are expanded. Cut the schema down or refer to fewer shared definitions.",
+  "dataModel.sample.tooBig":
+    "The sample describes more than {max} places. Cut it down to a few representative entries.",
+  "dataModel.schema.tooBig":
+    "The schema describes more than {max} places once its shared $ref definitions are expanded. Cut the schema down or refer to fewer shared definitions.",
   "dataModel.schema.never": "The schema allows no value here.",
   "dataModel.schema.tooDeep": "The schema nests deeper than a form is read to.",
-  "dataModel.schema.recursive": "The schema refers back to itself here; a form cannot nest without end, so this place is left open.",
+  "dataModel.schema.recursive":
+    "The schema refers back to itself here; a form cannot nest without end, so this place is left open.",
   "dataModel.schema.nullable": "Read OpenAPI's nullable: true as allowing null.",
-  "dataModel.schema.firstChoice": "Only the first of the {count} alternatives {combinator} offers is read: a form field holds one kind of value.",
+  "dataModel.schema.firstChoice":
+    "Only the first of the {count} alternatives {combinator} offers is read: a form field holds one kind of value.",
   "dataModel.schema.severalKinds": "The schema allows several kinds of value here ({kinds}).",
   "dataModel.schema.unchecked": "Not checked by a form: {keywords}.",
-  "dataModel.schema.base64": "Base64 text is read as a file: a file field stores { storage, name, type, size, data }, not the text alone.",
+  "dataModel.schema.base64":
+    "Base64 text is read as a file: a file field stores { storage, name, type, size, data }, not the text alone.",
   "dataModel.schema.tuple": "A list whose entries differ by position cannot be a form field.",
   "dataModel.schema.notObject": "A JSON Schema must be an object.",
-  "dataModel.schema.topObject": "The schema must describe an object at the top: { \"type\": \"object\", \"properties\": { … } }.",
-  "dataModel.schema.partsDisagree": "The parts of this schema ask for different values of {keyword} ({kept} and {other}); a form holds one, so the first is kept.",
+  "dataModel.schema.topObject":
+    'The schema must describe an object at the top: { "type": "object", "properties": { … } }.',
+  "dataModel.schema.partsDisagree":
+    "The parts of this schema ask for different values of {keyword} ({kept} and {other}); a form holds one, so the first is kept.",
   "dataModel.schema.boundsDisagree": "The schema's {low} ({min}) is above its {high} ({max}), so no value meets both.",
-  "dataModel.schema.noCommonChoice": "The parts of this schema allow no value in common, so the first part's choices are kept.",
+  "dataModel.schema.noCommonChoice":
+    "The parts of this schema allow no value in common, so the first part's choices are kept.",
   "dataModel.schema.ignored": "Not read, as a form has nothing to hold them: {keywords}.",
   "schemaRows.type.anyOf": "Any of {count}",
   "schemaRows.type.oneOf": "One of {count}",
@@ -201,23 +213,28 @@ export const DATA_EN = {
   "dataModel.map.kindTime": "time",
   "dataModel.map.kindDateTime": "date-and-time",
   "dataModel.map.asText": "There is no {kind} field: it is stored as text.",
-  "dataModel.map.optionsAsText": "A choice stores its option as text (\"1\", not 1).",
+  "dataModel.map.optionsAsText": 'A choice stores its option as text ("1", not 1).',
   "dataModel.map.boundsHint": "The smallest and largest values guide the box; nothing checks them on submit.",
   "dataModel.map.wholeNumbers": "Whole numbers are not enforced: the number field takes decimals too.",
-  "dataModel.map.requiredCheckbox": "A required checkbox must be ticked, so it is left optional: false is an answer here.",
+  "dataModel.map.requiredCheckbox":
+    "A required checkbox must be ticked, so it is left optional: false is an answer here.",
   "dataModel.map.emptyList": "Nothing says what an entry of this list is, so nothing is built for it.",
   "dataModel.map.listInEntry": "A list inside an entry of another list cannot be built yet.",
   "dataModel.map.listOfLists": "A list of lists has no form field.",
-  "dataModel.map.flags": "Stored as one true or false per choice ({ \"a\": true, \"b\": false }), not as a list of the chosen values.",
+  "dataModel.map.flags":
+    'Stored as one true or false per choice ({ "a": true, "b": false }), not as a list of the chosen values.',
   "dataModel.map.mixedList": "The entries of this list are of several kinds, so nothing is built for it.",
   "dataModel.map.lines": "There is no list-of-text field: the entries go in one text, one per line.",
   "dataModel.map.unknownKind": "The kind of value is not known here, so a text field holds it.",
-  "dataModel.map.rowsDisagree": "The list asks for at least {min} entries and at most {max}, which no list meets; the grid keeps the fewest rows and leaves the most unset.",
+  "dataModel.map.rowsDisagree":
+    "The list asks for at least {min} entries and at most {max}, which no list meets; the grid keeps the fewest rows and leaves the most unset.",
   "dataModel.map.rowsCapped": "A data grid holds at most {cap} rows, so a larger bound on the list is held to {cap}.",
   // The data model's input
   "dataModel.input.tooBig": "This is {kb} KB; up to {mb} MB is read.",
   "dataModel.input.notJson": "This is not valid JSON: {message}",
-  "dataModel.input.formDefinition": "This looks like a Datum form definition. Open on the builder's bar (Open form file) opens it as a form; here it is read as data."
+  "dataModel.input.formDefinition":
+    "This looks like a Datum form definition. Open on the builder's bar (Open form file) opens it as a form; here it is read as data."
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(DATA_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(DATA_EN);

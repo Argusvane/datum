@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import { DatumBuilderElement, type ComponentNode, type DatumFormBuilderElement } from "../src/builder.js";
-import { BuilderController, BuilderPreviewRuntime, type BuilderMode, type BuilderTrySession, type FormDefinition } from "@argusvane/datum-engine";
+import {
+  BuilderController,
+  BuilderPreviewRuntime,
+  type BuilderMode,
+  type BuilderTrySession,
+  type FormDefinition
+} from "@argusvane/datum-engine";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
 import { inSummary } from "./live-dom.js";
@@ -41,7 +47,10 @@ interface CanvasAgentSeams {
   tryNodeIdOf(pageId: string): string | undefined;
   focusedTriedPath(): string | undefined;
   tryChunkState(): "ready" | "loading" | "failed" | "off";
-  agentTryCheck(): Promise<{ problems: Array<{ componentId?: string; label: string; message: string }>; server: string }>;
+  agentTryCheck(): Promise<{
+    problems: Array<{ componentId?: string; label: string; message: string }>;
+    server: string;
+  }>;
   agentTrySubmit(): Promise<{ outcome: string; answers: Record<string, unknown> } | { state: "busy" }>;
   onTrySubmit(listener: (outcome: { outcome: string }) => void): () => void;
   quietTriedPageFocus(): () => void;
@@ -60,7 +69,15 @@ type Canvas = HTMLElement &
     recordTry(listener: (event: unknown) => void): () => void;
     showScenario(
       showing:
-        | { name: string; step: number; steps: number; line: number; values: Record<string, unknown>; onStep(delta: -1 | 1): void; onStop(): void }
+        | {
+            name: string;
+            step: number;
+            steps: number;
+            line: number;
+            values: Record<string, unknown>;
+            onStep(delta: -1 | 1): void;
+            onStop(): void;
+          }
         | undefined
     ): void;
   };
@@ -80,10 +97,11 @@ function heldChunk(): { release(): void; mock(): void } {
   const gate = new Promise<void>((resolve) => (open = resolve));
   return {
     release: open,
-    mock: () => vi.doMock(TRY_MODULE, async () => {
-      await gate;
-      return vi.importActual(TRY_MODULE);
-    })
+    mock: () =>
+      vi.doMock(TRY_MODULE, async () => {
+        await gate;
+        return vi.importActual(TRY_MODULE);
+      })
   };
 }
 
@@ -228,7 +246,9 @@ describe("Try it's chunk", () => {
     try {
       canvas.previewing = true;
       const renderer = root.querySelector("[data-preview]") as HTMLElement & { shadowRoot: ShadowRoot };
-      renderer.dispatchEvent(new CustomEvent("datum-form-action", { detail: { action: "submit" }, bubbles: true, composed: true }));
+      renderer.dispatchEvent(
+        new CustomEvent("datum-form-action", { detail: { action: "submit" }, bubbles: true, composed: true })
+      );
       const before = root.activeElement;
       canvas.previewing = false;
       held.release();
@@ -246,7 +266,11 @@ describe("Try it's chunk", () => {
     element.controller.setTrySubmission({ delayMs: 0, afterAccept: "readonly" });
     const seen: unknown[] = [];
     element.addEventListener("builder-try-submit", (event) => seen.push(event));
-    const renderer = root.querySelector("[data-preview]") as HTMLElement & { notice: unknown; submitting: boolean; mode: string };
+    const renderer = root.querySelector("[data-preview]") as HTMLElement & {
+      notice: unknown;
+      submitting: boolean;
+      mode: string;
+    };
     const held = heldChunk();
     held.mock();
     try {
@@ -357,7 +381,9 @@ describe("the canvas's seams for an agent's Try it", () => {
     expect(canvas.triedRuntime()).toBe(canvas.previewRuntime());
     // No session: ready once the renderer has painted (its paint held here until the case lets
     // it go); pages go by their own ids.
-    const renderer = (canvas.shadowRoot!.querySelector("[data-preview]") as HTMLElement & { painted(): Promise<void> })!;
+    const renderer = (canvas.shadowRoot!.querySelector("[data-preview]") as HTMLElement & {
+      painted(): Promise<void>;
+    })!;
     let paint!: () => void;
     const painting = new Promise<void>((resolve) => (paint = resolve));
     const painted = vi.spyOn(renderer, "painted").mockReturnValue(painting);
@@ -403,7 +429,12 @@ describe("the canvas's seams for an agent's Try it", () => {
     const shellRoot = element.builder!.shadowRoot!;
     const canvas = shellRoot.querySelector("datum-builder-canvas") as Canvas;
     element.mode = "journeys";
-    await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready && canvas.shadowRoot!.querySelector("[data-try-it]"));
+    await until(
+      () =>
+        element.builder!.mode === "journeys" &&
+        element.journeyMode?.ready &&
+        canvas.shadowRoot!.querySelector("[data-try-it]")
+    );
     canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     await canvas.tryReady();
     const journeyRuntime = element.journeyMode!.previewRuntime;
@@ -445,12 +476,19 @@ describe("the canvas's seams for an agent's Try it", () => {
     // The person's server checks, in hand: the server faults Full name, on the journey's first page.
     element.builder!.serverChecks = {
       label: "Sandbox",
-      run: async () => ({ errors: [{ componentId: "fullName", code: "domain", message: "Not on the list.", path: "fullName" }] as never })
+      run: async () => ({
+        errors: [{ componentId: "fullName", code: "domain", message: "Not on the list.", path: "fullName" }] as never
+      })
     };
     // A journey is tried from a step: the Map view has no Try it, and its chunk arriving would end one started over its note.
     element.journeyMode!.view = "step";
     element.mode = "journeys";
-    await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready && canvas.shadowRoot!.querySelector("[data-try-it]"));
+    await until(
+      () =>
+        element.builder!.mode === "journeys" &&
+        element.journeyMode?.ready &&
+        canvas.shadowRoot!.querySelector("[data-try-it]")
+    );
     canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     await canvas.tryReady();
     const panel = canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-panel]")!;
@@ -459,7 +497,11 @@ describe("the canvas's seams for an agent's Try it", () => {
     serverSwitch()!.click();
     await until(() => canvas.tryServerChecks() === "on");
     // The person answered the first page and continued to the second.
-    const runtime = canvas.triedRuntime() as { setValue(path: string, value: unknown): void; nextPage(): Promise<unknown>; journeyView(): { pageId: string } | undefined };
+    const runtime = canvas.triedRuntime() as {
+      setValue(path: string, value: unknown): void;
+      nextPage(): Promise<unknown>;
+      journeyView(): { pageId: string } | undefined;
+    };
     runtime.setValue("fullName", "Ana");
     await runtime.nextPage();
     const renderer = canvas.shadowRoot!.querySelector("[data-preview]") as HTMLElement & { painted(): Promise<void> };
@@ -484,20 +526,32 @@ describe("the canvas's seams for an agent's Try it", () => {
     runtime.setValue("fullName", "Bea");
     await runtime.nextPage();
     await renderer.painted();
-    await until(() => runtime.journeyView()!.pageId === canvas.tryNodeIdOf("contact") && renderer.shadowRoot!.activeElement !== null);
+    await until(
+      () =>
+        runtime.journeyView()!.pageId === canvas.tryNodeIdOf("contact") && renderer.shadowRoot!.activeElement !== null
+    );
   });
 
   it("waits for a mode session's own ready() before it says Try it is ready", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: agentRoot() };
     document.body.append(element);
-    await until(() => element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page"));
+    await until(() =>
+      element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page")
+    );
     const canvas = element.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const sessions: BuilderTrySession[] = [];
     const controller = new BuilderController();
-    controller.setOptions({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] } } });
+    controller.setOptions({
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] }
+      }
+    });
     const surface = document.createElement("div");
     const mode: BuilderMode = {
       id: "pdf",
@@ -600,7 +654,8 @@ describe("the canvas's seams for an agent's Try it", () => {
     await until(() => root.querySelector("[data-try-panel] .try-card"));
     await canvas.tryReady();
     const form = triedForm(root);
-    const box = (id: string): HTMLInputElement | null => form.querySelector<HTMLInputElement>(`[data-component-id="${id}"] input`);
+    const box = (id: string): HTMLInputElement | null =>
+      form.querySelector<HTMLInputElement>(`[data-component-id="${id}"] input`);
     await until(() => box("consent"));
     // The person is in the form tried. The canvas sits inside the builder's shadow root, so the
     // page's active element is the builder: only the walk down through each shadow root finds
@@ -644,7 +699,15 @@ describe("the canvas's seams for an agent's Try it", () => {
     expect(canvas.tryRecording()).toBe(false);
 
     // Show me: on until the panel forgets it.
-    canvas.showScenario({ name: "Happy path", step: 1, steps: 2, line: 1, values: { fullName: "Ana" }, onStep: () => undefined, onStop: () => undefined });
+    canvas.showScenario({
+      name: "Happy path",
+      step: 1,
+      steps: 2,
+      line: 1,
+      values: { fullName: "Ana" },
+      onStep: () => undefined,
+      onStop: () => undefined
+    });
     expect(canvas.tryShowing()).toBe(true);
     canvas.showScenario(undefined);
     expect(canvas.tryShowing()).toBe(false);
@@ -657,7 +720,11 @@ describe("the canvas's seams for an agent's Try it", () => {
       return { label: "Sandbox", run: async () => ({ errors: [] }) };
     };
     const panel = root.querySelector<HTMLElement>("[data-try-panel]")!;
-    await until(() => panel.querySelector<HTMLInputElement>("[data-try-server]") && !panel.querySelector<HTMLInputElement>("[data-try-server]")!.disabled);
+    await until(
+      () =>
+        panel.querySelector<HTMLInputElement>("[data-try-server]") &&
+        !panel.querySelector<HTMLInputElement>("[data-try-server]")!.disabled
+    );
     expect(canvas.tryServerChecks()).toBe("off");
     panel.querySelector<HTMLInputElement>("[data-try-server]")!.click();
     // Loading: the switch is drawn on, and an agent reads it on.

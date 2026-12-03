@@ -1,4 +1,10 @@
-import { kernelContainerBase, kernelEngineKind, kernelIsEngineType, kernelIsKindBase, kernelKindBase } from "../core/schema/component-kinds.js";
+import {
+  kernelContainerBase,
+  kernelEngineKind,
+  kernelIsEngineType,
+  kernelIsKindBase,
+  kernelKindBase
+} from "../core/schema/component-kinds.js";
 import type { ComponentNode } from "../core/schema/types.js";
 
 /**
@@ -22,7 +28,8 @@ import type { ComponentNode } from "../core/schema/types.js";
  * one drawing capabilities are declared per. `group` is a container's, `collection` a
  * repeating section's or a data grid's.
  */
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "multichoice" | "collection" | "file" | "signature" | "group";
+export type FieldKind =
+  "text" | "number" | "date" | "boolean" | "choice" | "multichoice" | "collection" | "file" | "signature" | "group";
 
 /** What a component type is, by {@link kindOf}. */
 export interface KindEntry {
@@ -66,7 +73,10 @@ export function containerBaseOf(type: string, kinds?: Readonly<Record<string, st
  * The engine type a component is drawn as: its container base when it holds children and the
  * map gives it one ({@link containerBaseOf}), else its answer base ({@link baseTypeOf}).
  */
-export function drawnBaseOf(node: Pick<ComponentNode, "type" | "children">, kinds?: Readonly<Record<string, string>> | undefined): string {
+export function drawnBaseOf(
+  node: Pick<ComponentNode, "type" | "children">,
+  kinds?: Readonly<Record<string, string>> | undefined
+): string {
   const answer = kernelKindBase(node.type, kinds);
   return answer === node.type && node.children !== undefined ? kernelContainerBase(node.type, kinds) : answer;
 }
@@ -112,14 +122,21 @@ export function withBaseTypes(root: ComponentNode, kinds: Readonly<Record<string
  * definitions' `base` and a binding's own `kinds`. An engine type and a base the definition's map
  * may not hold (`kernelIsKindBase`) are left out.
  */
-export function offeredKinds(...sources: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>): Record<string, string> {
+export function offeredKinds(
+  ...sources: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const source of sources) {
     if (source === undefined || source === null || typeof source !== "object" || Array.isArray(source)) {
       continue;
     }
     for (const [type, base] of Object.entries(source)) {
-      if (Object.prototype.hasOwnProperty.call(out, type) || kernelIsEngineType(type) || typeof base !== "string" || !kernelIsKindBase(base)) {
+      if (
+        Object.prototype.hasOwnProperty.call(out, type) ||
+        kernelIsEngineType(type) ||
+        typeof base !== "string" ||
+        !kernelIsKindBase(base)
+      ) {
         continue;
       }
       // Defined, not assigned: a type named `__proto__` is an entry, not a prototype.
@@ -134,12 +151,25 @@ export function offeredKinds(...sources: ReadonlyArray<Readonly<Record<string, u
  * plugin's or a binding's tier-2 type, such as `gcds-date` with base `date`). A definition with no
  * string `base` gives no entry, and the first definition of a type wins.
  */
-export function basesOf(definitions: ReadonlyArray<{ readonly type: string; readonly base?: unknown }> | undefined): Record<string, unknown> {
+export function basesOf(
+  definitions: ReadonlyArray<{ readonly type: string; readonly base?: unknown }> | undefined
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const definition of definitions ?? []) {
-    if (definition !== null && typeof definition === "object" && typeof definition.type === "string" && typeof definition.base === "string" && !Object.prototype.hasOwnProperty.call(out, definition.type)) {
+    if (
+      definition !== null &&
+      typeof definition === "object" &&
+      typeof definition.type === "string" &&
+      typeof definition.base === "string" &&
+      !Object.prototype.hasOwnProperty.call(out, definition.type)
+    ) {
       // Defined, not assigned: a type named `__proto__` is an entry, not a prototype.
-      Object.defineProperty(out, definition.type, { value: definition.base, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(out, definition.type, {
+        value: definition.base,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     }
   }
   return out;
@@ -185,14 +215,23 @@ export function definitionKindsFor(
   current?: Readonly<Record<string, string>> | undefined
 ): Record<string, string> | undefined {
   const out: Record<string, string> = {};
-  const held = current !== undefined && current !== null && typeof current === "object" && !Array.isArray(current) ? current : undefined;
+  const held =
+    current !== undefined && current !== null && typeof current === "object" && !Array.isArray(current)
+      ? current
+      : undefined;
   for (const type of typesUsed(root)) {
     if (kernelIsEngineType(type)) {
       continue;
     }
-    const fromOffer = offered !== undefined && Object.prototype.hasOwnProperty.call(offered, type) ? offered[type] : undefined;
+    const fromOffer =
+      offered !== undefined && Object.prototype.hasOwnProperty.call(offered, type) ? offered[type] : undefined;
     const fromCurrent = held !== undefined && Object.prototype.hasOwnProperty.call(held, type) ? held[type] : undefined;
-    const base = typeof fromOffer === "string" && kernelIsKindBase(fromOffer) ? fromOffer : typeof fromCurrent === "string" && kernelIsKindBase(fromCurrent) ? fromCurrent : undefined;
+    const base =
+      typeof fromOffer === "string" && kernelIsKindBase(fromOffer)
+        ? fromOffer
+        : typeof fromCurrent === "string" && kernelIsKindBase(fromCurrent)
+          ? fromCurrent
+          : undefined;
     if (base !== undefined) {
       Object.defineProperty(out, type, { value: base, enumerable: true, writable: true, configurable: true });
     }

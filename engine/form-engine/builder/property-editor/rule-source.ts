@@ -11,8 +11,15 @@ import type { RunScope } from "../../core/expressions/expression.js";
  * when given, else the built-ins alone, so a call to a plugin function parses only for a caller
  * that knows the host's functions.
  */
-export function ruleExpression(source: unknown, signatures?: readonly FormulaFunctionSignature[]): Expression | undefined {
-  return kernelRuleExpression(source, kernelParseFormula, signatures !== undefined ? [...signatures] : formulaFunctionSignatures());
+export function ruleExpression(
+  source: unknown,
+  signatures?: readonly FormulaFunctionSignature[]
+): Expression | undefined {
+  return kernelRuleExpression(
+    source,
+    kernelParseFormula,
+    signatures !== undefined ? [...signatures] : formulaFunctionSignatures()
+  );
 }
 
 /** Where a stored rule runs; `"both"` when it says nothing. */

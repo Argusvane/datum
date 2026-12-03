@@ -37,8 +37,19 @@ function twoJourneys(): FormDefinition {
     },
     journey: {
       journeys: [
-        { id: "intake", name: "Step by step", pages: [{ id: "about", title: "About you", components: ["fullName"] }, { id: "reach", title: "Reach you", components: ["email"] }] },
-        { id: "quick", name: "Quick apply", pages: [{ id: "all", title: "Everything", components: ["fullName", "email"] }] }
+        {
+          id: "intake",
+          name: "Step by step",
+          pages: [
+            { id: "about", title: "About you", components: ["fullName"] },
+            { id: "reach", title: "Reach you", components: ["email"] }
+          ]
+        },
+        {
+          id: "quick",
+          name: "Quick apply",
+          pages: [{ id: "all", title: "Everything", components: ["fullName", "email"] }]
+        }
       ]
     }
   } as unknown as FormDefinition;

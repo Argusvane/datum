@@ -78,7 +78,12 @@ function definitionWith(when?: string): FormDefinition {
         kind: "generated",
         name: "Letter",
         ...(when !== undefined ? { when } : {}),
-        root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: { body: [], header: [], footer: [] }
+        }
       }
     ],
     defaultLayout: "letter"
@@ -89,11 +94,16 @@ function definitionWith(when?: string): FormDefinition {
   return definition;
 }
 
-async function mount(setup: (element: DatumFormBuilderElement) => void, definition = definitionWith()): Promise<{ element: DatumFormBuilderElement; errors: string[] }> {
+async function mount(
+  setup: (element: DatumFormBuilderElement) => void,
+  definition = definitionWith()
+): Promise<{ element: DatumFormBuilderElement; errors: string[] }> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   const errors: string[] = [];
-  element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+  element.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string }>).detail.message)
+  );
   setup(element);
   document.body.append(element);
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
@@ -136,7 +146,7 @@ describe("a failed mode chunk, on retry", { timeout: 20000 }, () => {
     // It arrives: the card goes, the mode is registered.
     second.resolve();
     await until(() => element.journeyMode !== undefined);
-    expect(root.querySelector('[data-mode-status]')?.hasAttribute("hidden")).toBe(true);
+    expect(root.querySelector("[data-mode-status]")?.hasAttribute("hidden")).toBe(true);
   });
 
   it("the PDF side fails the same way: datum-error, a Retry card, and Retry registers the mode", async () => {
@@ -156,7 +166,7 @@ describe("a failed mode chunk, on retry", { timeout: 20000 }, () => {
     retry.click();
     await until(() => element.pdfMode !== undefined);
     expect(control.pdfCalls).toBeGreaterThan(asked);
-    expect(root.querySelector('[data-mode-status]')?.hasAttribute("hidden")).toBe(true);
+    expect(root.querySelector("[data-mode-status]")?.hasAttribute("hidden")).toBe(true);
   });
 
   it("is not fetched again by unrelated flushes, only by Retry or a reconnect", async () => {

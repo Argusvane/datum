@@ -4,7 +4,11 @@ import type { PdfBlock, PdfDocument, PdfFontResource, PdfKernelEnv } from "@argu
 import { PDF_KERNEL_FALLBACKS, PLAIN_PDF_THEME, resolvePdfTheme } from "@argusvane/datum-engine/render";
 import { loadFontPack } from "../src/fonts.js";
 
-export const ENV: PdfKernelEnv = { createdAt: "2026-09-05T10:11:12.000Z", documentId: "fixture-doc", producer: "Datum tests" };
+export const ENV: PdfKernelEnv = {
+  createdAt: "2026-09-05T10:11:12.000Z",
+  documentId: "fixture-doc",
+  producer: "Datum tests"
+};
 
 export const PDF_MAGIC = "%PDF-";
 
@@ -64,8 +68,14 @@ export async function extractText(bytes: Uint8Array): Promise<string[]> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { createRequire } = await import("node:module");
   const { dirname, join } = await import("node:path");
-  const standardFontDataUrl = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, disableFontFace: true, standardFontDataUrl });
+  const standardFontDataUrl =
+    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    useSystemFonts: false,
+    disableFontFace: true,
+    standardFontDataUrl
+  });
   const pdf = await task.promise;
   const pages: string[] = [];
   for (let index = 1; index <= pdf.numPages; index += 1) {
@@ -138,13 +148,23 @@ export async function widgetsShown(bytes: Uint8Array): Promise<Array<{ page: num
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { createRequire } = await import("node:module");
   const { dirname, join } = await import("node:path");
-  const standardFontDataUrl = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, disableFontFace: true, standardFontDataUrl });
+  const standardFontDataUrl =
+    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    useSystemFonts: false,
+    disableFontFace: true,
+    standardFontDataUrl
+  });
   const pdf = await task.promise;
   const shown: Array<{ page: number; name: string; value: unknown }> = [];
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index);
-    for (const annotation of (await page.getAnnotations()) as Array<{ subtype: string; fieldName?: string; fieldValue?: unknown }>) {
+    for (const annotation of (await page.getAnnotations()) as Array<{
+      subtype: string;
+      fieldName?: string;
+      fieldValue?: unknown;
+    }>) {
       if (annotation.subtype === "Widget") {
         shown.push({ page: index, name: annotation.fieldName ?? "", value: annotation.fieldValue });
       }
@@ -160,4 +180,5 @@ export async function reload(bytes: Uint8Array): Promise<PDFDocument> {
 }
 
 /** A 1×1 red PNG. */
-export const RED_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+export const RED_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";

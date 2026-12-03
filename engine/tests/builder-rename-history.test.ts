@@ -16,10 +16,18 @@ const DEFS: ComponentDefinition[] = [
   holder("container"),
   holder("fieldset"),
   holder("dataGrid"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 const make = (content: ComponentNode[] = []) =>
-  new BuilderController({ componentDefinitions: DEFS, initialRoot: { id: "root", type: "form", configuration: {}, children: { content } } });
+  new BuilderController({
+    componentDefinitions: DEFS,
+    initialRoot: { id: "root", type: "form", configuration: {}, children: { content } }
+  });
 const find = (node: ComponentNode | undefined, id: string): ComponentNode | undefined => {
   if (!node) {
     return undefined;
@@ -37,7 +45,13 @@ const find = (node: ComponentNode | undefined, id: string): ComponentNode | unde
   }
   return undefined;
 };
-const grid = (id: string, path = id): ComponentNode => ({ id, type: "dataGrid", configuration: {}, collection: { collectionPath: path }, children: { content: [] } });
+const grid = (id: string, path = id): ComponentNode => ({
+  id,
+  type: "dataGrid",
+  configuration: {},
+  collection: { collectionPath: path },
+  children: { content: [] }
+});
 const section = (): ComponentNode => ({
   id: "rs",
   type: "container",

@@ -51,22 +51,38 @@ function matchesGolden(file: string, extended: boolean): void {
 reportSeedOnFailure(import.meta.url);
 
 describe(seeded("the controller's rewrites on the reference index"), () => {
-  it.skipIf(FRESH_SEED)(`match the recorded run of the code before it: ${SEEDS} seeds × ${STEPS} edits`, () => {
-    matchesGolden(GOLDEN, false);
-  }, 120_000);
+  it.skipIf(FRESH_SEED)(
+    `match the recorded run of the code before it: ${SEEDS} seeds × ${STEPS} edits`,
+    () => {
+      matchesGolden(GOLDEN, false);
+    },
+    120_000
+  );
 
-  it.skipIf(FRESH_SEED)(`match the recorded run of the code before it with copies, languages and open designers: ${SEEDS} seeds × ${STEPS} edits`, () => {
-    matchesGolden(EXTENDED_GOLDEN, true);
-  }, 180_000);
+  it.skipIf(FRESH_SEED)(
+    `match the recorded run of the code before it with copies, languages and open designers: ${SEEDS} seeds × ${STEPS} edits`,
+    () => {
+      matchesGolden(EXTENDED_GOLDEN, true);
+    },
+    180_000
+  );
 
-  it.runIf(FRESH_SEED)(`hold their invariants on fresh seeds: ${runsOf(SEEDS)} seeds × ${STEPS} edits, plain and extended`, () => {
-    const problems: string[] = [];
-    for (let at = 0; at < runsOf(SEEDS); at += 1) {
-      const seed = seedFor(at + 1);
-      for (const extended of [false, true]) {
-        problems.push(...controllerFuzzProblems(seed, STEPS, extended).map((problem) => `controllerFuzz(${seed}, ${STEPS}, ${extended}): ${problem}`));
+  it.runIf(FRESH_SEED)(
+    `hold their invariants on fresh seeds: ${runsOf(SEEDS)} seeds × ${STEPS} edits, plain and extended`,
+    () => {
+      const problems: string[] = [];
+      for (let at = 0; at < runsOf(SEEDS); at += 1) {
+        const seed = seedFor(at + 1);
+        for (const extended of [false, true]) {
+          problems.push(
+            ...controllerFuzzProblems(seed, STEPS, extended).map(
+              (problem) => `controllerFuzz(${seed}, ${STEPS}, ${extended}): ${problem}`
+            )
+          );
+        }
       }
-    }
-    expect(problems).toEqual([]);
-  }, 600_000);
+      expect(problems).toEqual([]);
+    },
+    600_000
+  );
 });

@@ -303,7 +303,10 @@ function reviewProblems(value: unknown, where: string): string[] {
   }
   const problems: string[] = [];
   const labels = value.labels;
-  if (labels !== undefined && (!isRecord(labels) || Object.keys(labels).some((key) => typeof labels[key] !== "string"))) {
+  if (
+    labels !== undefined &&
+    (!isRecord(labels) || Object.keys(labels).some((key) => typeof labels[key] !== "string"))
+  ) {
     problems.push(`${where}.review.labels must map component ids to text`);
   }
   if (value.emptyOptional !== undefined && value.emptyOptional !== "notProvided" && value.emptyOptional !== "omit") {
@@ -339,7 +342,11 @@ function presentationNodeProblems(entry: Record<string, unknown>, at: string): s
     }
     const configuration = node.configuration;
     if (node.type === PRESENTATION_REFERENCE_TYPE) {
-      if (!isRecord(configuration) || typeof configuration.componentId !== "string" || configuration.componentId === "") {
+      if (
+        !isRecord(configuration) ||
+        typeof configuration.componentId !== "string" ||
+        configuration.componentId === ""
+      ) {
         problems.push(`${where} needs the id of the form component it shows (configuration.componentId)`);
       }
       if (node.children !== undefined) {
@@ -356,7 +363,11 @@ function presentationNodeProblems(entry: Record<string, unknown>, at: string): s
     if (node.rules !== undefined && !isRecord(node.rules)) {
       problems.push(`${where} rules must be an object`);
     }
-    if (isRecord(configuration) && configuration.fills !== undefined && (typeof configuration.fills !== "string" || configuration.fills === "")) {
+    if (
+      isRecord(configuration) &&
+      configuration.fills !== undefined &&
+      (typeof configuration.fills !== "string" || configuration.fills === "")
+    ) {
       problems.push(`${where} fills must be the id of a form field`);
     }
     if (node.type === PRESENTATION_VALUE_TYPE) {
@@ -465,7 +476,9 @@ export function validateJourneyShape(value: unknown, options: { allowRepeatedPag
       }
       if (page.when !== undefined) {
         // A page has no condition of its own; branching is a route on the page before it.
-        problems.push(`${at} has a when, but a page has no condition of its own; branch with a route on the page before it`);
+        problems.push(
+          `${at} has a when, but a page has no condition of its own; branch with a route on the page before it`
+        );
       }
       if (page.routes !== undefined) {
         if (!Array.isArray(page.routes)) {
@@ -484,7 +497,10 @@ export function validateJourneyShape(value: unknown, options: { allowRepeatedPag
       problems.push(...reviewProblems(page.review, at));
     });
   }
-  if (value.offPathValues !== undefined && !HIDDEN_VALUE_BEHAVIORS.includes(value.offPathValues as HiddenValueBehavior)) {
+  if (
+    value.offPathValues !== undefined &&
+    !HIDDEN_VALUE_BEHAVIORS.includes(value.offPathValues as HiddenValueBehavior)
+  ) {
     problems.push(`${where} offPathValues must be "retain", "clear" or "exclude-from-submission"`);
   }
   if (value.progress !== undefined && value.progress !== "none" && value.progress !== "count") {
@@ -504,9 +520,7 @@ export function readJourneys(definition: { journey?: unknown } | undefined): Jou
   if (!isRecord(configuration) || !Array.isArray(configuration.journeys)) {
     return [];
   }
-  return configuration.journeys.filter(
-    (journey): journey is Journey => validateJourneyShape(journey).length === 0
-  );
+  return configuration.journeys.filter((journey): journey is Journey => validateJourneyShape(journey).length === 0);
 }
 
 /** The definition's journey block, read tolerantly: unusable journeys dropped, bad keys ignored. */
@@ -527,7 +541,11 @@ export function readJourneyConfiguration(definition: { journey?: unknown } | und
 /** The `defaultJourneyId` a definition names, when it is a string. */
 export function readDefaultJourneyId(definition: { journey?: unknown } | undefined): string | undefined {
   const configuration = definition?.journey;
-  if (!isRecord(configuration) || typeof configuration.defaultJourneyId !== "string" || configuration.defaultJourneyId === "") {
+  if (
+    !isRecord(configuration) ||
+    typeof configuration.defaultJourneyId !== "string" ||
+    configuration.defaultJourneyId === ""
+  ) {
     return undefined;
   }
   return configuration.defaultJourneyId;
@@ -537,10 +555,7 @@ export function readDefaultJourneyId(definition: { journey?: unknown } | undefin
  * The journey asked for by id, else the definition's default, else the first declared.
  * `undefined` when the definition declares none, or names one it does not have.
  */
-export function findJourney(
-  definition: { journey?: unknown } | undefined,
-  journeyId?: string
-): Journey | undefined {
+export function findJourney(definition: { journey?: unknown } | undefined, journeyId?: string): Journey | undefined {
   const journeys = readJourneys(definition);
   if (journeyId !== undefined) {
     return journeys.find((journey) => journey.id === journeyId);
@@ -562,9 +577,7 @@ export function findJourney(
  */
 export type JourneyHostChoice = string | undefined;
 
-export type JourneySelection =
-  | { kind: "journey"; journeyId: string }
-  | { kind: "form" };
+export type JourneySelection = { kind: "journey"; journeyId: string } | { kind: "form" };
 
 export interface JourneySelectionResult {
   selection: JourneySelection;
@@ -698,4 +711,3 @@ export function journeyPageFormIds(page: { components?: readonly JourneyPageEntr
 export function journeyHasOwnNodes(journey: Journey): boolean {
   return journey.pages.some((page) => (page.components ?? []).some((entry) => typeof entry !== "string"));
 }
-

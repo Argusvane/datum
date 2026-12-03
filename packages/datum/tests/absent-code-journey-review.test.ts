@@ -10,7 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * builds the form with its list. Only the review chunk's module is made to fail.
  */
 
-const chunks = vi.hoisted(() => ({ reviewFailure: undefined as unknown, reviewImports: 0, reviewReads: 0, engineImports: 0 }));
+const chunks = vi.hoisted(() => ({
+  reviewFailure: undefined as unknown,
+  reviewImports: 0,
+  reviewReads: 0,
+  engineImports: 0
+}));
 vi.mock("../src/journey-review-chunk.js", async (importActual) => {
   chunks.reviewImports += 1;
   if (chunks.reviewFailure !== undefined) {
@@ -35,7 +40,12 @@ vi.mock("../src/journey-engine-chunk.js", async (importActual) => {
 
 import "../src/form.js";
 import type { DatumErrorDetail, DatumFormElement, DatumFormReadyDetail } from "../src/form.js";
-import { EagerJourneyRenderKit, createJourneyRenderKit, type FormDefinition, type JourneyPage } from "@argusvane/datum-engine";
+import {
+  EagerJourneyRenderKit,
+  createJourneyRenderKit,
+  type FormDefinition,
+  type JourneyPage
+} from "@argusvane/datum-engine";
 
 import { journeyTitleOf, until } from "./helpers.js";
 
@@ -71,10 +81,13 @@ function listen<T>(element: HTMLElement, type: string): T[] {
   return seen;
 }
 
-const card = (element: DatumFormElement): HTMLElement | null => element.shadowRoot!.querySelector<HTMLElement>("[data-journeys-error]");
+const card = (element: DatumFormElement): HTMLElement | null =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-journeys-error]");
 const shadow = (element: DatumFormElement): ShadowRoot | null | undefined => element.renderer?.shadowRoot;
-const heading = (element: DatumFormElement): string | undefined => journeyTitleOf(shadow(element)?.querySelector<HTMLElement>("[data-journey-heading]"));
-const list = (element: DatumFormElement): HTMLElement | null | undefined => shadow(element)?.querySelector<HTMLElement>("[data-journey-review]");
+const heading = (element: DatumFormElement): string | undefined =>
+  journeyTitleOf(shadow(element)?.querySelector<HTMLElement>("[data-journey-heading]"));
+const list = (element: DatumFormElement): HTMLElement | null | undefined =>
+  shadow(element)?.querySelector<HTMLElement>("[data-journey-review]");
 
 /** Every draw of the renderer's shadow root: whether the Check answers heading was ever drawn without its list. */
 function watchForEmptyCheck(element: DatumFormElement): { emptyDraws: number; stop(): void } {
@@ -151,7 +164,9 @@ describe("<datum-form> when the Check answers chunk cannot be imported", () => {
   it("leaves the journeys card and one datum-error naming the Check answers page; Retry builds the form, and its Check answers page draws its list on the first draw", async () => {
     const element = document.createElement("datum-form");
     element.definition = journeyForm(true);
-    chunks.reviewFailure = new TypeError("Failed to fetch dynamically imported module: /datum-form-journey-review-chunk-abc.js");
+    chunks.reviewFailure = new TypeError(
+      "Failed to fetch dynamically imported module: /datum-form-journey-review-chunk-abc.js"
+    );
     const errors = listen<DatumErrorDetail>(element, "datum-error");
     const ready = listen<DatumFormReadyDetail>(element, "datum-ready");
     document.body.append(element);

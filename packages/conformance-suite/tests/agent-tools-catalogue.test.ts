@@ -18,7 +18,13 @@ import {
 import { agentBuilder } from "@argusvane/datum-engine/tests/fixtures/agent-builder";
 import { AGENT_SINGLE_FORM, agentRuntime } from "@argusvane/datum-engine/tests/fixtures/agent-form";
 
-import { compareAgentCatalogues, compareAgentDocs, compareToolDump, type AgentToolsGolden, type GoldenTool } from "../src/host-check/agent-tools/compare.js";
+import {
+  compareAgentCatalogues,
+  compareAgentDocs,
+  compareToolDump,
+  type AgentToolsGolden,
+  type GoldenTool
+} from "../src/host-check/agent-tools/compare.js";
 import { PACKAGE_ROOT, REPO_ROOT } from "./helpers/paths.js";
 
 /**
@@ -29,10 +35,20 @@ import { PACKAGE_ROOT, REPO_ROOT } from "./helpers/paths.js";
  */
 const golden = JSON.parse(readFileSync(join(PACKAGE_ROOT, "golden", "agent-tools.json"), "utf8")) as AgentToolsGolden;
 
-function rowOf(tool: Pick<AgentTool, "name" | "title" | "description" | "inputSchema" | "annotations"> & Partial<Pick<AgentTool, "allowedWhileStopped" | "readActions" | "answersWhenOff" | "inputBytes">>): GoldenTool {
-  const out: GoldenTool = { name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: { ...tool.annotations } };
+function rowOf(
+  tool: Pick<AgentTool, "name" | "title" | "description" | "inputSchema" | "annotations"> &
+    Partial<Pick<AgentTool, "allowedWhileStopped" | "readActions" | "answersWhenOff" | "inputBytes">>
+): GoldenTool {
+  const out: GoldenTool = {
+    name: tool.name,
+    title: tool.title,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    annotations: { ...tool.annotations }
+  };
   if (tool.allowedWhileStopped !== undefined) out.allowedWhileStopped = tool.allowedWhileStopped;
-  if (tool.readActions !== undefined) out.readActions = { key: tool.readActions.key, values: [...tool.readActions.values] };
+  if (tool.readActions !== undefined)
+    out.readActions = { key: tool.readActions.key, values: [...tool.readActions.values] };
   if (tool.answersWhenOff !== undefined) out.answersWhenOff = tool.answersWhenOff;
   if (tool.inputBytes !== undefined) out.inputBytes = tool.inputBytes;
   return out;
@@ -48,7 +64,14 @@ function liveCatalogues(): AgentToolsGolden {
     form: createFormAgentTools(runtimeAgentHost(agentRuntime(AGENT_SINGLE_FORM))).tools.map(rowOf),
     // end_session alone is allowed while stopped (registrar sessionWrappers keeps that in a private spec); stated as the script states it.
     session: SESSION_TOOL_NAMES.map((name) =>
-      rowOf({ name, title: SESSION_TOOL_TEXTS[name].title, description: SESSION_TOOL_TEXTS[name].description, inputSchema: schemas[name], annotations: SESSION_TOOL_ANNOTATIONS, ...(name === "end_session" ? { allowedWhileStopped: true } : {}) })
+      rowOf({
+        name,
+        title: SESSION_TOOL_TEXTS[name].title,
+        description: SESSION_TOOL_TEXTS[name].description,
+        inputSchema: schemas[name],
+        annotations: SESSION_TOOL_ANNOTATIONS,
+        ...(name === "end_session" ? { allowedWhileStopped: true } : {})
+      })
     ),
     builder: agentBuilder({ id: "contact-request" }).catalogue.tools.map(rowOf)
   };
@@ -124,7 +147,13 @@ describe("the live catalogues against the golden", () => {
   it("report a missing tool, an extra one, a moved one, a schema, a hint, a flag and a toolset", () => {
     const live = liveCatalogues();
     const want = copyOf(golden);
-    want.form.push({ name: "invented", title: "x", description: "x", inputSchema: { type: "object" }, annotations: {} });
+    want.form.push({
+      name: "invented",
+      title: "x",
+      description: "x",
+      inputSchema: { type: "object" },
+      annotations: {}
+    });
     expect(compareAgentCatalogues(want, live)).toEqual([{ kind: "missing-tool", catalogue: "form", tool: "invented" }]);
     expect(compareAgentCatalogues(live, want)).toEqual([{ kind: "extra-tool", catalogue: "form", tool: "invented" }]);
 
@@ -133,7 +162,10 @@ describe("the live catalogues against the golden", () => {
     expect(compareAgentCatalogues(moved, live).map((finding) => finding.kind)).toEqual(["order"]);
 
     const schema = copyOf(golden);
-    (toolOf(schema, "set_answers").inputSchema as { properties: Record<string, unknown> }).properties["extra"] = { type: "string", description: "x" };
+    (toolOf(schema, "set_answers").inputSchema as { properties: Record<string, unknown> }).properties["extra"] = {
+      type: "string",
+      description: "x"
+    };
     expect(compareAgentCatalogues(schema, live)).toMatchObject([{ kind: "input-schema", tool: "set_answers" }]);
 
     const hint = copyOf(golden);
@@ -142,7 +174,9 @@ describe("the live catalogues against the golden", () => {
 
     const flag = copyOf(golden);
     delete toolOf(flag, "describe_form").answersWhenOff;
-    expect(compareAgentCatalogues(flag, live)).toMatchObject([{ kind: "flag", tool: "describe_form", field: "answersWhenOff" }]);
+    expect(compareAgentCatalogues(flag, live)).toMatchObject([
+      { kind: "flag", tool: "describe_form", field: "answersWhenOff" }
+    ]);
 
     // Each flag is read on its own: a flag dropped from the golden, or changed in it, is one finding naming it.
     for (const [tool, field] of [
@@ -157,7 +191,9 @@ describe("the live catalogues against the golden", () => {
     }
     const bytes = copyOf(golden);
     toolOf(bytes, "add_components").inputBytes = 1;
-    expect(compareAgentCatalogues(bytes, live)).toMatchObject([{ kind: "flag", tool: "add_components", field: "inputBytes", expected: 1 }]);
+    expect(compareAgentCatalogues(bytes, live)).toMatchObject([
+      { kind: "flag", tool: "add_components", field: "inputBytes", expected: 1 }
+    ]);
 
     const toolset = copyOf(golden);
     toolset.toolsets.builder = "datum-builder/2";
@@ -182,26 +218,51 @@ describe("docs/reference/agent-tools.md against the golden", () => {
   it("finds a missing section, a changed description and a documented tool the catalogues do not have", () => {
     expect(compareAgentDocs(golden, markdown.replace("\n### `describe_form`\n", "\n### `describe_forms`\n"))).toEqual(
       expect.arrayContaining([
-        { kind: "doc-section", catalogue: "form", tool: "describe_form", field: "section", expected: "### `describe_form`" },
-        { kind: "doc-section", catalogue: "form", tool: "describe_forms", field: "extra-section", got: "describe_forms" }
+        {
+          kind: "doc-section",
+          catalogue: "form",
+          tool: "describe_form",
+          field: "section",
+          expected: "### `describe_form`"
+        },
+        {
+          kind: "doc-section",
+          catalogue: "form",
+          tool: "describe_forms",
+          field: "extra-section",
+          got: "describe_forms"
+        }
       ])
     );
     const title = toolOf(golden, "get_answers").title;
     const retitled = compareAgentDocs(golden, markdown.replace(`- Title: ${title}\n`, "- Title: Something else\n"));
-    expect(retitled.filter((finding) => finding.tool === "get_answers")).toMatchObject([{ kind: "doc-section", field: "title", expected: title }]);
+    expect(retitled.filter((finding) => finding.tool === "get_answers")).toMatchObject([
+      { kind: "doc-section", field: "title", expected: title }
+    ]);
     // The first json fence of a section is the input schema: breaking it (here, a property renamed) is a finding.
     const start = markdown.indexOf("\n### `get_answers`\n");
     const fenceAt = markdown.indexOf("```json\n", start);
     const broken = `${markdown.slice(0, fenceAt)}\`\`\`json\n{ "type": "string" }\n\`\`\`${markdown.slice(markdown.indexOf("\n```", fenceAt + 8) + 4)}`;
-    expect(compareAgentDocs(golden, broken).filter((finding) => finding.tool === "get_answers")).toMatchObject([{ kind: "doc-section", field: "input-schema" }]);
+    expect(compareAgentDocs(golden, broken).filter((finding) => finding.tool === "get_answers")).toMatchObject([
+      { kind: "doc-section", field: "input-schema" }
+    ]);
     const description = toolOf(golden, "get_answers").description;
     const reworded = compareAgentDocs(golden, markdown.replace(`\n> ${description}\n`, "\n> something else\n"));
-    expect(reworded.filter((finding) => finding.tool === "get_answers")).toMatchObject([{ kind: "doc-section", field: "description" }]);
+    expect(reworded.filter((finding) => finding.tool === "get_answers")).toMatchObject([
+      { kind: "doc-section", field: "description" }
+    ]);
   });
 });
 
 describe("a page's tool dump against the golden", () => {
-  const asDump = (tools: GoldenTool[]) => tools.map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations }));
+  const asDump = (tools: GoldenTool[]) =>
+    tools.map((tool) => ({
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      annotations: tool.annotations
+    }));
   const formPage = [...golden.form, ...golden.session];
   const builderPage = [...golden.builder, ...golden.session];
 
@@ -212,7 +273,11 @@ describe("a page's tool dump against the golden", () => {
   });
 
   it("reads a schema given as JSON text (a browser's getTools()) and a title left empty", () => {
-    const dump = asDump(formPage).map((tool) => ({ ...tool, inputSchema: JSON.stringify(tool.inputSchema), title: "" }));
+    const dump = asDump(formPage).map((tool) => ({
+      ...tool,
+      inputSchema: JSON.stringify(tool.inputSchema),
+      title: ""
+    }));
     expect(compareToolDump(golden, dump)).toEqual([]);
   });
 
@@ -222,7 +287,10 @@ describe("a page's tool dump against the golden", () => {
   });
 
   it("reports a form page missing the session pair, and a name no catalogue has", () => {
-    const dump = [...asDump(golden.form), { name: "fill_everything", description: "x", inputSchema: { type: "object" } }];
+    const dump = [
+      ...asDump(golden.form),
+      { name: "fill_everything", description: "x", inputSchema: { type: "object" } }
+    ];
     const kinds = compareToolDump(golden, dump).map((finding) => `${finding.kind}:${finding.tool}`);
     expect(kinds).toEqual(["missing-tool:begin_session", "missing-tool:end_session", "extra-tool:fill_everything"]);
   });
@@ -236,7 +304,12 @@ describe("a page's tool dump against the golden", () => {
       if (tool.name === "check") return { ...tool, annotations: { ...tool.annotations, readOnlyHint: false } };
       return tool;
     });
-    expect(compareToolDump(golden, dump).map((finding) => `${finding.kind}:${finding.tool}`)).toEqual(["description:describe_form", "input-schema:get_answers", "annotations:check", "title:set_answers"]);
+    expect(compareToolDump(golden, dump).map((finding) => `${finding.kind}:${finding.tool}`)).toEqual([
+      "description:describe_form",
+      "input-schema:get_answers",
+      "annotations:check",
+      "title:set_answers"
+    ]);
   });
 
   it("holds a dump with neither entry point to account", () => {
@@ -244,7 +317,11 @@ describe("a page's tool dump against the golden", () => {
       { kind: "missing-tool", catalogue: "form", tool: "describe_form" },
       { kind: "missing-tool", catalogue: "builder", tool: "describe_builder" }
     ]);
-    expect(compareToolDump(golden, [{ name: "other" }]).map((finding) => finding.kind)).toEqual(["missing-tool", "missing-tool", "extra-tool"]);
+    expect(compareToolDump(golden, [{ name: "other" }]).map((finding) => finding.kind)).toEqual([
+      "missing-tool",
+      "missing-tool",
+      "extra-tool"
+    ]);
     expect(compareToolDump(golden, ["x", 4]).filter((finding) => finding.kind === "extra-tool")).toHaveLength(2);
   });
 });

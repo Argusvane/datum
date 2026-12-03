@@ -6,7 +6,13 @@
  * this reader is the PDF service's alone (check-bundles guard 08 holds it out of the entry and
  * its core chunk).
  */
-import { PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES, isRect, signatureCertifyOf, signatureCommitmentOf, signatureSubFilterOf } from "./pdf-layout-read.js";
+import {
+  PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES,
+  isRect,
+  signatureCertifyOf,
+  signatureCommitmentOf,
+  signatureSubFilterOf
+} from "./pdf-layout-read.js";
 import type { PdfSignatureAppearanceConfiguration, PdfSignatureConfiguration } from "./pdf-layout-read.js";
 import { isRecord } from "../util/values.js";
 
@@ -68,7 +74,12 @@ export function resolvePdfSignatureConfiguration(value: unknown): PdfSignatureCo
   if (typeof value.required === "boolean") {
     out.required = value.required;
   }
-  if (typeof value.placeholderBytes === "number" && Number.isInteger(value.placeholderBytes) && value.placeholderBytes > 0 && value.placeholderBytes <= PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES) {
+  if (
+    typeof value.placeholderBytes === "number" &&
+    Number.isInteger(value.placeholderBytes) &&
+    value.placeholderBytes > 0 &&
+    value.placeholderBytes <= PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES
+  ) {
     out.placeholderBytes = value.placeholderBytes;
   }
   return out;

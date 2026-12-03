@@ -116,12 +116,18 @@ export function readPrintConfiguration(configuration: unknown): ResolvedPrintCon
   const footer = isRecord(record.footer) ? record.footer : {};
   return {
     renditions,
-    defaultRendition: isPrintRendition(record.defaultRendition) && renditions.includes(record.defaultRendition) ? record.defaultRendition : renditions[0]!,
+    defaultRendition:
+      isPrintRendition(record.defaultRendition) && renditions.includes(record.defaultRendition)
+        ? record.defaultRendition
+        : renditions[0]!,
     titleOnFirstPage: readFlag(record.titleOnFirstPage, fallback.titleOnFirstPage),
     scale: readScale(record.scale),
     journeyPageBreaks: readFlag(record.journeyPageBreaks, fallback.journeyPageBreaks),
     header: { start: readSlot(header.start, fallback.header.start), end: readSlot(header.end, fallback.header.end) },
-    footer: { start: readSlot(footer.start, fallback.footer.start), end: typeof footer.end === "string" ? footer.end : undefined }
+    footer: {
+      start: readSlot(footer.start, fallback.footer.start),
+      end: typeof footer.end === "string" ? footer.end : undefined
+    }
   };
 }
 
@@ -162,7 +168,10 @@ function readScale(value: unknown): number {
  * when it says nothing) and the one a print without a rendition asks for, read from the form as
  * it stands. With no runtime, or one whose form cannot be read, the defaults.
  */
-export function printRenditionsOf(runtime: { formRoot(): { configuration?: unknown } | undefined } | undefined): { offered: PrintRendition[]; default: PrintRendition } {
+export function printRenditionsOf(runtime: { formRoot(): { configuration?: unknown } | undefined } | undefined): {
+  offered: PrintRendition[];
+  default: PrintRendition;
+} {
   let configuration: unknown;
   try {
     configuration = runtime?.formRoot()?.configuration;

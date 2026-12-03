@@ -32,7 +32,12 @@ export const pluginExample: ExampleSpec = {
     const asPlugin = options.wiring === "plugin";
     const element = onForm
       ? `    <datum-form id="survey" src="${SURVEY_URL}"></datum-form>`
-      : openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="${SURVEY_URL}"`]) + `\n    </datum-form-builder>`;
+      : openTag("datum-form-builder", [
+          `id="builder"`,
+          `layout="contained"`,
+          `style="height: ${BUILDER_HEIGHT}px"`,
+          `src="${SURVEY_URL}"`
+        ]) + `\n    </datum-form-builder>`;
     const target = onForm ? "survey" : "builder";
     const script = [
       `// The bundle exports what a component type is built from, and the page's plugin registry.`,
@@ -60,11 +65,11 @@ export const pluginExample: ExampleSpec = {
       `    template: (state, on) => {`,
       `      const max = Number(state.model.node.configuration.max) || 5;`,
       "      const stars = Array.from({ length: max }, (_, index) =>",
-      "        html`<button type=\"button\" class=${index < Number(state.answer) ? \"star-rating__star is-on\" : \"star-rating__star\"} aria-label=${`${index + 1} of ${max}`} @click=${() => on.input(index + 1)}>★</button>`",
+      '        html`<button type="button" class=${index < Number(state.answer) ? "star-rating__star is-on" : "star-rating__star"} aria-label=${`${index + 1} of ${max}`} @click=${() => on.input(index + 1)}>★</button>`',
       "      );",
-      "      return html`<div class=\"star-rating\" role=\"group\" aria-labelledby=${state.labelId}>",
-      "        <span class=\"star-rating__label\" id=${state.labelId}>${state.label}</span>",
-      "        <span class=\"star-rating__stars\">${stars}</span>",
+      '      return html`<div class="star-rating" role="group" aria-labelledby=${state.labelId}>',
+      '        <span class="star-rating__label" id=${state.labelId}>${state.label}</span>',
+      '        <span class="star-rating__stars">${stars}</span>',
       "      </div>`;",
       `    }`,
       `  }),`,
@@ -97,6 +102,10 @@ export const pluginExample: ExampleSpec = {
         `${target}.componentDefinitions = [rating];`
       );
     }
-    return htmlDocument(onForm ? "Customer survey" : "Survey builder", bundleTags(bundle), [element, ``, moduleScript(script)]);
+    return htmlDocument(onForm ? "Customer survey" : "Survey builder", bundleTags(bundle), [
+      element,
+      ``,
+      moduleScript(script)
+    ]);
   }
 };

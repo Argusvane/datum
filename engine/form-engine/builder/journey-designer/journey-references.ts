@@ -28,7 +28,12 @@
  * Static and free of work at import.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE, type Journey, type JourneyPageEntry } from "../../core/schema/journey.js";
+import {
+  PRESENTATION_REFERENCE_TYPE,
+  PRESENTATION_VALUE_TYPE,
+  type Journey,
+  type JourneyPageEntry
+} from "../../core/schema/journey.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { formulaReadsField } from "../formula/rename.js";
 import { OWN_RULE_KEYS, isScopedPath, renameConditionPaths, renameEntry } from "./journey-config-rename.js";
@@ -39,7 +44,12 @@ import { isRecord } from "../../core/util/values.js";
 
 // The configuration-level rename lives in an eager module of its own, so the builder
 // follows a rename into the definition's journeys without the Journeys mode's chunk.
-export { renameConditionPaths, renameJourneyReferences, renamePathSegment, renameReferencesInConfiguration } from "./journey-config-rename.js";
+export {
+  renameConditionPaths,
+  renameJourneyReferences,
+  renamePathSegment,
+  renameReferencesInConfiguration
+} from "./journey-config-rename.js";
 
 /**
  * Every id a node of a presentation's own carries, in every journey the
@@ -110,7 +120,11 @@ export function conditionReadsComponent(condition: unknown, id: string): boolean
   if (condition.kind === "path" && typeof condition.path === "string") {
     return !isScopedPath(condition.path) && journeyLeadingSegment(condition.path) === id;
   }
-  if (condition.kind === undefined && typeof condition.formula === "string" && formulaReadsField(condition.formula, id)) {
+  if (
+    condition.kind === undefined &&
+    typeof condition.formula === "string" &&
+    formulaReadsField(condition.formula, id)
+  ) {
     return true;
   }
   return Object.values(condition).some((item) => typeof item !== "string" && conditionReadsComponent(item, id));
@@ -177,7 +191,9 @@ export interface JourneyTreeRename {
 
 /** The edits that rename the paths a node of the journey's own reads in its rules (`visibleWhen` and the rest) from `from` to `to`. */
 function ownRuleRenames(node: ComponentNode, from: string, to: string): JourneyTreeRename[] {
-  const rules: Record<string, unknown> | undefined = isRecord(node.rules) ? (node.rules as Record<string, unknown>) : undefined;
+  const rules: Record<string, unknown> | undefined = isRecord(node.rules)
+    ? (node.rules as Record<string, unknown>)
+    : undefined;
   const out: JourneyTreeRename[] = [];
   for (const key of OWN_RULE_KEYS) {
     const rule = rules?.[key];
@@ -223,7 +239,12 @@ function formRenamesOf(node: ComponentNode, from: string, to: string): JourneyTr
     const edit = renameJourneyEdit(node, reference, from, to);
     if (edit) {
       const [where, ...property] = edit.path;
-      out.push({ nodeId: node.id, property: property.join("."), value: edit.value, ...(where === "rules" ? { rules: true as const } : {}) });
+      out.push({
+        nodeId: node.id,
+        property: property.join("."),
+        value: edit.value,
+        ...(where === "rules" ? { rules: true as const } : {})
+      });
     }
   }
   return out;
@@ -238,7 +259,11 @@ function formRenamesOf(node: ComponentNode, from: string, to: string): JourneyTr
  */
 function treeNodeReferences(node: ComponentNode): Reference[] {
   const out: Reference[] = [];
-  const site = (path: readonly PathSegment[], extra: Partial<ReferenceSite> = {}): ReferenceSite => ({ document: "journeys", path, ...extra });
+  const site = (path: readonly PathSegment[], extra: Partial<ReferenceSite> = {}): ReferenceSite => ({
+    document: "journeys",
+    path,
+    ...extra
+  });
   if (!DESIGNER_FRAME_TYPES.includes(node.type)) {
     ownedNodeReferences(node as unknown as Record<string, unknown>, [], site, out);
     return out;
@@ -248,11 +273,19 @@ function treeNodeReferences(node: ComponentNode): Reference[] {
   const labels = isRecord(review) ? review.labels : undefined;
   if (node.type === "journey-page" && isRecord(labels)) {
     for (const key of Object.keys(labels)) {
-      out.push({ kind: "journey-review-label", site: site(["configuration", "review", "labels", key]), target: { type: "component", id: key } });
+      out.push({
+        kind: "journey-review-label",
+        site: site(["configuration", "review", "labels", key]),
+        target: { type: "component", id: key }
+      });
     }
   }
   if (configuration.when !== undefined) {
-    out.push({ kind: "journey-route-when", site: site(["configuration", "when"]), target: { type: "condition", source: configuration.when } });
+    out.push({
+      kind: "journey-route-when",
+      site: site(["configuration", "when"]),
+      target: { type: "condition", source: configuration.when }
+    });
   }
   return out;
 }
@@ -276,7 +309,10 @@ function ownRenamesOf(node: ComponentNode, from: string, to: string): JourneyTre
     return out;
   }
   const configuration = isRecord(node.configuration) ? node.configuration : {};
-  if (node.type === PRESENTATION_VALUE_TYPE && (isRecord(configuration.value) || typeof configuration.value === "string")) {
+  if (
+    node.type === PRESENTATION_VALUE_TYPE &&
+    (isRecord(configuration.value) || typeof configuration.value === "string")
+  ) {
     const value = renameConditionPaths(configuration.value, from, to);
     if (value !== configuration.value) {
       out.push({ nodeId: node.id, property: "value", value });
@@ -303,18 +339,31 @@ export interface JourneyTreeEdit {
  * edit puts the root's slots back with every rename made in its own place, as the catalog's
  * rename makes them.
  */
-export function journeyRenameEdits(root: ComponentNode, kind: "form" | "own", from: string, to: string): JourneyTreeEdit[] {
-  const renamesOf = (node: ComponentNode): JourneyTreeRename[] => (kind === "form" ? formRenamesOf : ownRenamesOf)(node, from, to);
+export function journeyRenameEdits(
+  root: ComponentNode,
+  kind: "form" | "own",
+  from: string,
+  to: string
+): JourneyTreeEdit[] {
+  const renamesOf = (node: ComponentNode): JourneyTreeRename[] =>
+    (kind === "form" ? formRenamesOf : ownRenamesOf)(node, from, to);
   const nodes = treeNodes(root);
   if (new Set(nodes.map((node) => node.id)).size === nodes.length) {
-    return nodes.flatMap(renamesOf).map((edit) => ({ componentId: edit.nodeId, propertyPath: edit.property, value: edit.value, ...(edit.rules ? { target: "rules" as const } : {}) }));
+    return nodes.flatMap(renamesOf).map((edit) => ({
+      componentId: edit.nodeId,
+      propertyPath: edit.property,
+      value: edit.value,
+      ...(edit.rules ? { target: "rules" as const } : {})
+    }));
   }
   const copy = structuredClone(root);
   let changed = false;
   for (const node of treeNodes(copy)) {
     for (const edit of renamesOf(node)) {
       changed = true;
-      let target = edit.rules ? ((node.rules ??= {}) as Record<string, unknown>) : (node.configuration = isRecord(node.configuration) ? node.configuration : {});
+      let target = edit.rules
+        ? ((node.rules ??= {}) as Record<string, unknown>)
+        : (node.configuration = isRecord(node.configuration) ? node.configuration : {});
       // A dotted property (`review.labels`) is a path, as `setProperties` reads it.
       const parts = edit.property.split(".");
       const last = parts.pop()!;

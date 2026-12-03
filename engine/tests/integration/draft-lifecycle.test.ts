@@ -9,7 +9,10 @@ import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { parseDraftFile, serializeDraftFile } from "../../form-engine/persistence/file-draft/draft-file.js";
 import type { DraftStore, FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { BrowserLocalDraftStore, type StorageLike } from "../../form-engine/persistence/local-storage/browser-local-draft-store.js";
+import {
+  BrowserLocalDraftStore,
+  type StorageLike
+} from "../../form-engine/persistence/local-storage/browser-local-draft-store.js";
 import { ServerDraftStore, type DraftServerApi } from "../../form-engine/persistence/server/server-draft-store.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 
@@ -182,8 +185,12 @@ describe("draft lifecycle integration", () => {
         draftCompatibilityPolicy: { allowedFormVersions }
       });
     };
-    await expect(readerWith([versionContext.formVersion]).hydrateFromDraft(draft)).rejects.toThrow(/form version 0\.9\.0/);
-    await expect(readerWith(["0.9.0", versionContext.formVersion]).hydrateFromDraft(draft)).resolves.toEqual({ dropped: [] });
+    await expect(readerWith([versionContext.formVersion]).hydrateFromDraft(draft)).rejects.toThrow(
+      /form version 0\.9\.0/
+    );
+    await expect(readerWith(["0.9.0", versionContext.formVersion]).hydrateFromDraft(draft)).resolves.toEqual({
+      dropped: []
+    });
   });
 
   describe("journeys", () => {
@@ -250,7 +257,9 @@ describe("draft lifecycle integration", () => {
       expect(reader.journeyView()).toMatchObject({ journeyId: "signup", pageId: "reach", completed: ["who"] });
       // The empty email on the page resumed is not complained about before the person acts.
       expect(reader.errors()).toEqual([]);
-      expect(pages).toEqual([{ journeyId: "signup", fromPageId: "who", toPageId: "reach", direction: "resume", index: 1, total: 3 }]);
+      expect(pages).toEqual([
+        { journeyId: "signup", fromPageId: "who", toPageId: "reach", direction: "resume", index: 1, total: 3 }
+      ]);
       // And it goes on from there.
       expect((await reader.nextPage()).reason).toBe("validation");
       reader.setValue("email", "ada@example.org");
@@ -272,7 +281,10 @@ describe("draft lifecycle integration", () => {
       expect(reader.errors().map((error) => error.componentId)).toEqual(["name"]);
 
       // A page past the furthest one completed is not where the person resumes.
-      const ahead = { ...persisted, state: { ...persisted.state, journey: { id: "signup", page: "call", completed: [] } } };
+      const ahead = {
+        ...persisted,
+        state: { ...persisted.state, journey: { id: "signup", page: "call", completed: [] } }
+      };
       const clamped = journeyRuntime(store);
       await clamped.hydrateFromDraft(ahead);
       expect(clamped.journeyView()).toMatchObject({ pageId: "who", completed: [] });
@@ -320,13 +332,22 @@ describe("draft lifecycle integration", () => {
       await writer.saveDraft("j3");
       const persisted = await store.load("j3");
 
-      const parsed = parseDraftFile(serializeDraftFile({ ...persisted, state: { ...persisted.state, journey: { id: "signup", page: "reach", completed: ["who"] } } }));
+      const parsed = parseDraftFile(
+        serializeDraftFile({
+          ...persisted,
+          state: { ...persisted.state, journey: { id: "signup", page: "reach", completed: ["who"] } }
+        })
+      );
       expect(parsed.state.journey).toEqual({ id: "signup", page: "reach", completed: ["who"] });
 
       // A server's verdict an earlier draft file kept is dropped: a draft never vouches for answers.
       const vouching = JSON.parse(serializeDraftFile(persisted)) as { state: Record<string, unknown> };
       vouching.state.journey = { id: "signup", page: "reach", completed: ["who"], clean: { who: "abc" } };
-      expect(parseDraftFile(JSON.stringify(vouching)).state.journey).toEqual({ id: "signup", page: "reach", completed: ["who"] });
+      expect(parseDraftFile(JSON.stringify(vouching)).state.journey).toEqual({
+        id: "signup",
+        page: "reach",
+        completed: ["who"]
+      });
 
       const damaged = JSON.parse(serializeDraftFile(persisted)) as { state: Record<string, unknown> };
       damaged.state.journey = { id: "signup", completed: "who" };
@@ -389,12 +410,27 @@ describe("draft lifecycle: presentations", () => {
     const persisted = await store.load("p1");
     // The own answers are the person's and stay with the draft; `written` is the journey's note
     // of which field it worked out — no verdict, and no answer of its own.
-    expect(persisted.values).toEqual({ email: "ada@example.org", "@apply.m1": 20000, "@apply.m2": 40000, annual_income: 60000 });
-    expect(persisted.state.journey).toEqual({ id: "apply", page: "income", completed: ["details"], written: { annual_income: 60000 } });
+    expect(persisted.values).toEqual({
+      email: "ada@example.org",
+      "@apply.m1": 20000,
+      "@apply.m2": 40000,
+      annual_income: 60000
+    });
+    expect(persisted.state.journey).toEqual({
+      id: "apply",
+      page: "income",
+      completed: ["details"],
+      written: { annual_income: 60000 }
+    });
 
     const reader = presentationRuntime(store);
     await reader.hydrateFromDraft(persisted);
-    expect(reader.journeyView()).toMatchObject({ journeyId: "apply", pageId: "income", path: ["details", "income", "assist"], completed: ["details"] });
+    expect(reader.journeyView()).toMatchObject({
+      journeyId: "apply",
+      pageId: "income",
+      path: ["details", "income", "assist"],
+      completed: ["details"]
+    });
     expect(reader.errors()).toEqual([]);
     expect(reader.presentationValues()).toEqual({ m1: 20000, m2: 40000 });
     expect(reader.state().values.annual_income).toBe(60000);
@@ -412,34 +448,37 @@ describe("draft lifecycle: presentations", () => {
     expect((await store.load("p2")).state.journey).toEqual({ id: "apply", page: "income", completed: ["details"] });
   });
 
-  it.each(stores)("restores what the worked-out values wrote, so a resume whose sources are no longer answered clears the value the page wrote: %s", async (_label, makeStore) => {
-    const store = makeStore();
-    const writer = presentationRuntime(store);
-    writer.setValue("email", "ada@example.org");
-    writer.setValue("@apply.m1", 20000);
-    writer.setValue("@apply.m2", 40000);
-    await writer.nextPage();
-    await writer.saveDraft("gone");
-    const persisted = await store.load("gone");
-    // The own answers are gone by the time it is resumed (a host's hook, a hand-edited file):
-    // the page's sources are empty, and the value it holds is the one the page itself wrote.
-    const emptied = structuredClone(persisted);
-    delete emptied.values["@apply.m1"];
-    delete emptied.values["@apply.m2"];
-    const reader = presentationRuntime(store);
-    await reader.hydrateFromDraft(emptied);
-    expect(reader.state().values.annual_income).toBeUndefined();
-    expect(reader.state().journey?.written).toBeUndefined();
+  it.each(stores)(
+    "restores what the worked-out values wrote, so a resume whose sources are no longer answered clears the value the page wrote: %s",
+    async (_label, makeStore) => {
+      const store = makeStore();
+      const writer = presentationRuntime(store);
+      writer.setValue("email", "ada@example.org");
+      writer.setValue("@apply.m1", 20000);
+      writer.setValue("@apply.m2", 40000);
+      await writer.nextPage();
+      await writer.saveDraft("gone");
+      const persisted = await store.load("gone");
+      // The own answers are gone by the time it is resumed (a host's hook, a hand-edited file):
+      // the page's sources are empty, and the value it holds is the one the page itself wrote.
+      const emptied = structuredClone(persisted);
+      delete emptied.values["@apply.m1"];
+      delete emptied.values["@apply.m2"];
+      const reader = presentationRuntime(store);
+      await reader.hydrateFromDraft(emptied);
+      expect(reader.state().values.annual_income).toBeUndefined();
+      expect(reader.state().journey?.written).toBeUndefined();
 
-    // The same through the draft file.
-    const file = JSON.parse(serializeDraftFile(persisted)) as { values: Record<string, unknown> };
-    delete file.values["@apply.m1"];
-    delete file.values["@apply.m2"];
-    const fromFile = presentationRuntime(store);
-    await fromFile.hydrateFromDraft(parseDraftFile(JSON.stringify(file)));
-    expect(fromFile.state().values.annual_income).toBeUndefined();
-    expect(fromFile.state().journey?.written).toBeUndefined();
-  });
+      // The same through the draft file.
+      const file = JSON.parse(serializeDraftFile(persisted)) as { values: Record<string, unknown> };
+      delete file.values["@apply.m1"];
+      delete file.values["@apply.m2"];
+      const fromFile = presentationRuntime(store);
+      await fromFile.hydrateFromDraft(parseDraftFile(JSON.stringify(file)));
+      expect(fromFile.state().values.annual_income).toBeUndefined();
+      expect(fromFile.state().journey?.written).toBeUndefined();
+    }
+  );
 
   it("keeps a drafted answer nobody worked out: no `written`, so empty sources clear nothing", async () => {
     const store = new InMemoryDraftStore();
@@ -473,13 +512,22 @@ describe("draft lifecycle: presentations", () => {
     await writer.saveDraft("p4");
     const persisted = await store.load("p4");
     const file = serializeDraftFile(persisted);
-    expect(parseDraftFile(file).state.journey).toEqual({ id: "apply", page: "details", completed: [], written: { annual_income: 700 } });
+    expect(parseDraftFile(file).state.journey).toEqual({
+      id: "apply",
+      page: "details",
+      completed: [],
+      written: { annual_income: 700 }
+    });
     expect(parseDraftFile(file).values).toEqual({ "@apply.m3": 700, annual_income: 700 });
 
     for (const bad of ["yes", ["annual_income"], null, {}]) {
       const damaged = JSON.parse(file) as { state: { journey: Record<string, unknown> } };
       damaged.state.journey.written = bad;
-      expect(parseDraftFile(JSON.stringify(damaged)).state.journey, JSON.stringify(bad)).toEqual({ id: "apply", page: "details", completed: [] });
+      expect(parseDraftFile(JSON.stringify(damaged)).state.journey, JSON.stringify(bad)).toEqual({
+        id: "apply",
+        page: "details",
+        completed: []
+      });
     }
     // A draft handed straight to the runtime with a damaged note resumes all the same.
     const odd = structuredClone(persisted);

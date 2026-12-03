@@ -9,17 +9,40 @@ import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
 
 /** An area's id is the layout's; the designer's root is its own, and never takes an area's id. */
 
-const FORM: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } };
-const INSPECTION: PdfTemplateInfo = { pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false };
+const FORM: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+};
+const INSPECTION: PdfTemplateInfo = {
+  pageCount: 1,
+  pages: [{ index: 1, width: 612, height: 792 }],
+  fields: [],
+  hasXfa: false,
+  encrypted: false
+};
 const TEMPLATE = { storage: "url", name: "paper.pdf", type: "application/pdf", size: 3072, ref: "/paper.pdf" } as const;
 
 function area(id: string): PdfTemplateArea {
-  return { id, page: 1, rect: { x: 10, y: 10, width: 100, height: 20 }, source: { kind: "component", componentId: "name" } };
+  return {
+    id,
+    page: 1,
+    rect: { x: 10, y: 10, width: 100, height: 20 },
+    source: { kind: "component", componentId: "name" }
+  };
 }
 
 describe("a template area whose id is the designer root's", () => {
   it("keeps the area its own node, edited and saved under its id", () => {
-    const layout: PdfTemplateLayout = { id: "paper", kind: "template", template: TEMPLATE as never, fields: [], areas: [area("template"), area("template-root")], options: { flatten: true } };
+    const layout: PdfTemplateLayout = {
+      id: "paper",
+      kind: "template",
+      template: TEMPLATE as never,
+      fields: [],
+      areas: [area("template"), area("template-root")],
+      options: { flatten: true }
+    };
     const designer = createPdfTemplateDesigner({ layout, inspection: INSPECTION, formRoot: FORM });
     const controller = new BuilderController(designer.builderOptions);
     const root = controller.snapshot();

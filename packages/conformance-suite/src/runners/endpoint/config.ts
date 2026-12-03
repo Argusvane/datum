@@ -6,7 +6,10 @@ import type { EndpointConfig } from "./endpoint-runner.js";
  * `DATUM_SC_AUTH` (a header line); none of them is ever printed. Throws {@link UsageError} for
  * a configuration that cannot work.
  */
-export function endpointConfigFrom(options: CliOptions, env: Record<string, string | undefined> = process.env): EndpointConfig {
+export function endpointConfigFrom(
+  options: CliOptions,
+  env: Record<string, string | undefined> = process.env
+): EndpointConfig {
   if (options.endpoint === undefined) {
     throw new UsageError(`${options.endpointFlags[0] ?? "an endpoint flag"} needs --endpoint <url>`);
   }
@@ -23,7 +26,9 @@ export function endpointConfigFrom(options: CliOptions, env: Record<string, stri
     throw new UsageError("--endpoint must not carry credentials; pass --auth-header, --cookie or DATUM_SC_AUTH");
   }
   if (options.form === undefined || options.form === "") {
-    throw new UsageError("--endpoint needs --form <id>: the id of the installed fixture form (`datum-security-check fixture` prints it)");
+    throw new UsageError(
+      "--endpoint needs --form <id>: the id of the installed fixture form (`datum-security-check fixture` prints it)"
+    );
   }
   const headers: Record<string, string> = {};
   const lines = [...options.headers];

@@ -29,7 +29,11 @@ function listen<T>(element: HTMLElement, name: string): T[] {
   return seen;
 }
 
-async function typedForm(): Promise<{ element: DatumFormElement; ready: DatumFormReadyDetail[]; submits: DatumFormSubmitDetail[] }> {
+async function typedForm(): Promise<{
+  element: DatumFormElement;
+  ready: DatumFormReadyDetail[];
+  submits: DatumFormSubmitDetail[];
+}> {
   const element = document.createElement("datum-form") as DatumFormElement;
   element.dataSources = { countries: COUNTRIES };
   element.definition = sampleDefinition();
@@ -46,8 +50,14 @@ async function typedForm(): Promise<{ element: DatumFormElement; ready: DatumFor
 /** Each setting that rebuilds the runtime, set to something new. */
 const REBUILDS: Array<[string, (element: DatumFormElement) => void]> = [
   ["dataSources", (element) => (element.dataSources = { countries: [...COUNTRIES] })],
-  ["the data-sources attribute", (element) => element.setAttribute("data-sources", JSON.stringify({ countries: COUNTRIES }))],
-  ["translations", (element) => (element.translations = { "fr-CA": { components: { fullName: { label: "Nom" } } } } as never)],
+  [
+    "the data-sources attribute",
+    (element) => element.setAttribute("data-sources", JSON.stringify({ countries: COUNTRIES }))
+  ],
+  [
+    "translations",
+    (element) => (element.translations = { "fr-CA": { components: { fullName: { label: "Nom" } } } } as never)
+  ],
   ["draft", (element) => (element.draft = "intake")],
   ["the draft-store attribute", (element) => element.setAttribute("draft-store", "local")],
   ["componentDefinitions", (element) => (element.componentDefinitions = [])],

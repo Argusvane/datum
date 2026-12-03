@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { FormState } from "../form-engine/core/state/form-state.js";
-import { DEFAULT_PDF_AREA_DRAW, type PdfGeneratedLayout, type PdfTemplateLayout,
+import {
+  DEFAULT_PDF_AREA_DRAW,
+  type PdfGeneratedLayout,
+  type PdfTemplateLayout,
   builtinProfileSource
 } from "../form-engine/core/schema/pdf-layout.js";
 import type { DataSourceResolver } from "../form-engine/render/core/component-options.js";
@@ -112,7 +115,12 @@ function root(): ComponentNode {
 const resolver: DataSourceResolver = {
   resolveDataSource: async ({ componentId }) =>
     componentId === "country"
-      ? { items: [{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }] }
+      ? {
+          items: [
+            { value: "CA", label: "Canada" },
+            { value: "FR", label: "France" }
+          ]
+        }
       : undefined
 };
 
@@ -122,7 +130,10 @@ function blocksOf(document: PdfDocument | undefined): PdfBlock[] {
   return out;
 }
 
-function byKind<K extends PdfBlock["kind"]>(document: PdfDocument | undefined, kind: K): Array<Extract<PdfBlock, { kind: K }>> {
+function byKind<K extends PdfBlock["kind"]>(
+  document: PdfDocument | undefined,
+  kind: K
+): Array<Extract<PdfBlock, { kind: K }>> {
   return blocksOf(document).filter((block): block is Extract<PdfBlock, { kind: K }> => block.kind === kind);
 }
 
@@ -141,7 +152,10 @@ describe("buildPdfRenderModel — derived layout", () => {
       fr: {
         form: { title: entry("Admission des clients", "Customer Intake") },
         components: {
-          who: { label: entry("À propos de vous", "About you"), tabs: { contact: { label: entry("Coordonnées", "Contact") } } },
+          who: {
+            label: entry("À propos de vous", "About you"),
+            tabs: { contact: { label: entry("Coordonnées", "Contact") } }
+          },
           items: { label: entry("Articles", "Items") }
         }
       }
@@ -188,7 +202,10 @@ describe("buildPdfRenderModel — derived layout", () => {
       ["all", true, 2]
     ]);
     const grid = tables[0]!;
-    expect(grid.rows[0]!.cells.map((cell) => cell.blocks.map((block) => block.componentId))).toEqual([["firstName"], ["lastName"]]);
+    expect(grid.rows[0]!.cells.map((cell) => cell.blocks.map((block) => block.componentId))).toEqual([
+      ["firstName"],
+      ["lastName"]
+    ]);
     const items = tables[1]!;
     expect(items.header?.cells.map((cell) => textOf(cell.blocks[0]))).toEqual(["SKU", "Qty"]);
     expect(items.rows.map((row) => row.cells.map((cell) => textOf(cell.blocks[0])))).toEqual([
@@ -196,7 +213,11 @@ describe("buildPdfRenderModel — derived layout", () => {
       ["B-2", "5"]
     ]);
 
-    const labelValues = byKind(document, "labelValue").map((block) => [block.label, runsText(block.value), block.arrangement]);
+    const labelValues = byKind(document, "labelValue").map((block) => [
+      block.label,
+      runsText(block.value),
+      block.arrangement
+    ]);
     expect(labelValues).toEqual([
       ["First name", "Ada", "stacked"],
       ["Last name", "Lovelace", "stacked"],
@@ -214,7 +235,9 @@ describe("buildPdfRenderModel — derived layout", () => {
     expect(byKind(document, "checklist")[0]?.items[1]).not.toHaveProperty("description");
     expect(byKind(document, "checkmark")[0]).toMatchObject({ label: "I agree", checked: true });
 
-    const componentIds = blocksOf(document).map((block) => block.componentId).filter(Boolean);
+    const componentIds = blocksOf(document)
+      .map((block) => block.componentId)
+      .filter(Boolean);
     expect(componentIds).not.toContain("secret");
     expect(componentIds).not.toContain("send");
 
@@ -225,8 +248,15 @@ describe("buildPdfRenderModel — derived layout", () => {
     expect(footerTable.kind).toBe("table");
     expect(footerTable.borders).toBe("none");
     expect(footerTable.rows[0]!.cells).toHaveLength(2);
-    expect(footerTable.rows[0]!.cells[0]!.blocks[0]).toMatchObject({ kind: "paragraph", runs: [{ text: "Customer Intake" }] });
-    expect(footerTable.rows[0]!.cells[1]!.blocks[0]).toMatchObject({ kind: "paragraph", runs: [{ text: "Page " }, { token: "pageNumber" }, { text: " of " }, { token: "pageCount" }], style: { align: "end" } });
+    expect(footerTable.rows[0]!.cells[0]!.blocks[0]).toMatchObject({
+      kind: "paragraph",
+      runs: [{ text: "Customer Intake" }]
+    });
+    expect(footerTable.rows[0]!.cells[1]!.blocks[0]).toMatchObject({
+      kind: "paragraph",
+      runs: [{ text: "Page " }, { token: "pageNumber" }, { text: " of " }, { token: "pageCount" }],
+      style: { align: "end" }
+    });
     expect(model.warnings).toEqual([]);
   });
 
@@ -260,30 +290,43 @@ describe("buildPdfRenderModel — derived layout", () => {
     expect(blocks.map((block) => block.kind)).toEqual(["labelValue", "labelValue", "widget"]);
     expect(blocks[0]).toMatchObject({ arrangement: "ruled", lines: 1, label: "First name" });
     expect(blocks[1]).toMatchObject({ arrangement: "ruled", lines: 3 });
-    expect(blocks[2]).toMatchObject({ field: { name: "agree", kind: "checkbox", value: true }, labelPosition: "after" });
+    expect(blocks[2]).toMatchObject({
+      field: { name: "agree", kind: "checkbox", value: true },
+      labelPosition: "after"
+    });
   });
 
   it("makes a fillable form: widgets named by value path, options carried, one field per bound component", async () => {
-    const model = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: {
-        id: "fill",
-        kind: "generated",
-        renditionDefaults: { "*": "field" },
-        root: {
-          id: "document",
-          type: "pdf-document",
-          configuration: {},
-          children: {
-            body: [
-              { id: "a", type: "pdf-field", configuration: { componentId: "country" } },
-              { id: "b", type: "pdf-field", configuration: { componentId: "prefs" } },
-              { id: "c", type: "pdf-field", configuration: { componentId: "firstName", widgetName: "applicant.first" } },
-              { id: "d", type: "pdf-field", configuration: { componentId: "who" } }
-            ]
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: {
+          id: "fill",
+          kind: "generated",
+          renditionDefaults: { "*": "field" },
+          root: {
+            id: "document",
+            type: "pdf-document",
+            configuration: {},
+            children: {
+              body: [
+                { id: "a", type: "pdf-field", configuration: { componentId: "country" } },
+                { id: "b", type: "pdf-field", configuration: { componentId: "prefs" } },
+                {
+                  id: "c",
+                  type: "pdf-field",
+                  configuration: { componentId: "firstName", widgetName: "applicant.first" }
+                },
+                { id: "d", type: "pdf-field", configuration: { componentId: "who" } }
+              ]
+            }
           }
         }
       }
-    });
+    );
     const widgets = byKind(model.document, "widget");
     expect(widgets.map((widget) => [widget.field.name, widget.field.kind, widget.field.value])).toEqual([
       ["country", "dropdown", "CA"],
@@ -313,16 +356,31 @@ describe("buildPdfRenderModel — authored layout", () => {
     id: "letter",
     kind: "generated",
     name: "Confirmation letter",
-    page: { size: "A4", orientation: "landscape", margins: { top: 40, right: 40, bottom: 40, left: 40 }, header: { height: 30 } },
+    page: {
+      size: "A4",
+      orientation: "landscape",
+      margins: { top: 40, right: 40, bottom: 40, left: 40 },
+      header: { height: 30 }
+    },
     accessibility: { tagged: false, lang: "fr-CA", title: "Letter" },
     root: {
       id: "document",
       type: "pdf-document",
       configuration: {},
       children: {
-        header: [{ id: "h", type: "pdf-text", configuration: { text: "{{firstName}} — page {{page}}/{{pages}}", variant: "muted" } }],
+        header: [
+          {
+            id: "h",
+            type: "pdf-text",
+            configuration: { text: "{{firstName}} — page {{page}}/{{pages}}", variant: "muted" }
+          }
+        ],
         body: [
-          { id: "t", type: "pdf-text", configuration: { text: "Dear {{firstName}} {{lastName}} from {{country}},", variant: "h2" } },
+          {
+            id: "t",
+            type: "pdf-text",
+            configuration: { text: "Dear {{firstName}} {{lastName}} from {{country}},", variant: "h2" }
+          },
           {
             id: "s",
             type: "pdf-section",
@@ -335,8 +393,16 @@ describe("buildPdfRenderModel — authored layout", () => {
                   configuration: { collectionPath: "items", keepRowTogether: true },
                   children: {
                     row: [
-                      { id: "rt", type: "pdf-text", configuration: { text: "{{rowNumber}}. {{row.sku}} × {{row.qty}}" } },
-                      { id: "rf", type: "pdf-field", configuration: { componentId: "qty", label: "Quantity", rendition: "field" } }
+                      {
+                        id: "rt",
+                        type: "pdf-text",
+                        configuration: { text: "{{rowNumber}}. {{row.sku}} × {{row.qty}}" }
+                      },
+                      {
+                        id: "rf",
+                        type: "pdf-field",
+                        configuration: { componentId: "qty", label: "Quantity", rendition: "field" }
+                      }
                     ]
                   }
                 },
@@ -356,8 +422,16 @@ describe("buildPdfRenderModel — authored layout", () => {
           },
           { id: "rule", type: "pdf-rule", configuration: { thickness: 2 } },
           { id: "sp", type: "pdf-spacer", configuration: { height: 20 } },
-          { id: "img", type: "pdf-image", configuration: { src: "data:image/png;base64,iVBORw0KGgo=", alt: "Logo", width: 100 } },
-          { id: "brk", type: "pdf-page-break", configuration: { changePage: true, page: { size: "A4", orientation: "portrait" } } },
+          {
+            id: "img",
+            type: "pdf-image",
+            configuration: { src: "data:image/png;base64,iVBORw0KGgo=", alt: "Logo", width: 100 }
+          },
+          {
+            id: "brk",
+            type: "pdf-page-break",
+            configuration: { changePage: true, page: { size: "A4", orientation: "portrait" } }
+          },
           {
             id: "box",
             type: "pdf-box",
@@ -365,7 +439,20 @@ describe("buildPdfRenderModel — authored layout", () => {
             children: { content: [{ id: "bx", type: "pdf-text", configuration: { text: "Ref {{host.reference}}" } }] }
           },
           { id: "missing", type: "pdf-field", configuration: { componentId: "nope" } },
-          { id: "expr", type: "pdf-text", configuration: { expression: { kind: "call", name: "concat", args: [{ kind: "path", path: "firstName" }, { kind: "literal", value: "!" }] } } }
+          {
+            id: "expr",
+            type: "pdf-text",
+            configuration: {
+              expression: {
+                kind: "call",
+                name: "concat",
+                args: [
+                  { kind: "path", path: "firstName" },
+                  { kind: "literal", value: "!" }
+                ]
+              }
+            }
+          }
         ]
       }
     }
@@ -390,10 +477,16 @@ describe("buildPdfRenderModel — authored layout", () => {
   };
 
   it("renders templates, sections, repeats, bound tables, decorations, anchored boxes and expressions", async () => {
-    const model = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: authored,
-      hostContext: { reference: "R-42" }
-    });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: authored,
+        hostContext: { reference: "R-42" }
+      }
+    );
     const document = model.document!;
     expect(document.page).toMatchObject({ size: "A4", orientation: "landscape", header: { height: 30 } });
     expect(document.metadata).toEqual({ title: "Letter", lang: "fr-CA", textDirection: "ltr" });
@@ -423,8 +516,14 @@ describe("buildPdfRenderModel — authored layout", () => {
     expect(table).toMatchObject({ borders: "horizontal", repeatHeader: true });
     expect(table.kind === "table" && table.header!.cells.every((cell) => cell.header)).toBe(true);
     expect(table.kind === "table" && table.rows.map((row) => row.cells.map((cell) => cell.blocks[0]))).toMatchObject([
-      [{ kind: "paragraph", runs: [{ text: "A-1" }] }, { kind: "labelValue", label: "", value: [{ text: "2" }] }],
-      [{ kind: "paragraph", runs: [{ text: "B-2" }] }, { kind: "labelValue", label: "", value: [{ text: "5" }] }]
+      [
+        { kind: "paragraph", runs: [{ text: "A-1" }] },
+        { kind: "labelValue", label: "", value: [{ text: "2" }] }
+      ],
+      [
+        { kind: "paragraph", runs: [{ text: "B-2" }] },
+        { kind: "labelValue", label: "", value: [{ text: "5" }] }
+      ]
     ]);
 
     const kinds = document.blocks.map((block) => block.kind);
@@ -448,13 +547,25 @@ describe("buildPdfRenderModel — authored layout", () => {
 
   it("resolves a layout's texts for the locale from the form's map: a heading, a text, an alt, the document title", async () => {
     // The map's `fr` serves a form in `fr-CA`, as it does for the form's own texts.
-    const model = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr-CA", translations }, { layout: authored });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr-CA", translations },
+      { layout: authored }
+    );
     expect(model.document!.blocks[0]).toMatchObject({ runs: [{ text: "Cher Ada," }] });
     expect(model.document!.blocks[1]).toMatchObject({ kind: "heading", runs: [{ text: "Commande" }] });
     expect(byKind(model.document, "image").map((image) => image.alt)).toEqual(["Logo de l'entreprise"]);
     expect(model.document!.metadata.title).toBe("Lettre");
     // A language the map lacks, and a render with no map at all, keep the strings as authored.
-    const english = await buildPdfRenderModel(root(), state(), resolver, { locale: "en", translations }, { layout: authored });
+    const english = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "en", translations },
+      { layout: authored }
+    );
     expect(english.document!.blocks[0]).toMatchObject({ runs: [{ text: "Dear Ada Lovelace from Canada," }] });
     expect(english.document!.metadata.title).toBe("Letter");
     const bare = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr" }, { layout: authored });
@@ -463,13 +574,31 @@ describe("buildPdfRenderModel — authored layout", () => {
 
   it("falls back to the layout's name for the document title, and the host's catalog wins over the map", async () => {
     const named: PdfGeneratedLayout = { ...authored, accessibility: { tagged: false } };
-    const fromMap = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr-CA", translations }, { layout: named });
+    const fromMap = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr-CA", translations },
+      { layout: named }
+    );
     expect(fromMap.document!.metadata.title).toBe("Lettre de confirmation");
     const translationCatalog = { fr: { pdf: { letter: { name: "Courrier" } } } };
     // The host's entry for the exact language wins over the map's `fr`.
-    const hosted = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr-CA", translations, translationCatalog: { "fr-CA": translationCatalog.fr } }, { layout: named });
+    const hosted = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr-CA", translations, translationCatalog: { "fr-CA": translationCatalog.fr } },
+      { layout: named }
+    );
     expect(hosted.document!.metadata.title).toBe("Courrier");
-    const overridden = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr", translations, translationCatalog }, { layout: named });
+    const overridden = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr", translations, translationCatalog },
+      { layout: named }
+    );
     expect(overridden.document!.metadata.title).toBe("Courrier");
   });
 
@@ -477,10 +606,28 @@ describe("buildPdfRenderModel — authored layout", () => {
     const odd: PdfGeneratedLayout = {
       ...authored,
       accessibility: { tagged: false },
-      root: { ...authored.root, children: { ...authored.root.children, body: [{ id: "name", type: "pdf-text", configuration: { text: "Hello" } }] } }
+      root: {
+        ...authored.root,
+        children: {
+          ...authored.root.children,
+          body: [{ id: "name", type: "pdf-text", configuration: { text: "Hello" } }]
+        }
+      }
     };
-    const map: FormTranslations = { fr: { pdf: { letter: { name: entry("Lettre", "Confirmation letter"), nodes: { name: { text: entry("Bonjour", "Hello") } } } } } };
-    const model = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr", translations: map }, { layout: odd });
+    const map: FormTranslations = {
+      fr: {
+        pdf: {
+          letter: { name: entry("Lettre", "Confirmation letter"), nodes: { name: { text: entry("Bonjour", "Hello") } } }
+        }
+      }
+    };
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr", translations: map },
+      { layout: odd }
+    );
     expect(model.document!.blocks[0]).toMatchObject({ runs: [{ text: "Bonjour" }] });
     expect(model.document!.metadata.title).toBe("Lettre");
   });
@@ -542,20 +689,38 @@ describe("buildPdfRenderModel — authored layout", () => {
     const pdf = { layouts: [authored], defaultLayoutId: "letter" };
     const byDefault = await buildPdfRenderModel(root(), state(), resolver, {}, { pdf });
     expect(byDefault).toMatchObject({ layoutId: "letter", layoutChoice: "default" });
-    expect(await buildPdfRenderModel(root(), state(), resolver, {}, { pdf, layoutId: "letter" })).toMatchObject({ layoutKind: "generated", layoutChoice: "asked" });
+    expect(await buildPdfRenderModel(root(), state(), resolver, {}, { pdf, layoutId: "letter" })).toMatchObject({
+      layoutKind: "generated",
+      layoutChoice: "asked"
+    });
     const missing = await buildPdfRenderModel(root(), state(), resolver, {}, { pdf, layoutId: "zzz" });
     expect(missing).toMatchObject({ layoutKind: "derived", layoutChoice: "derived" });
     // What was used is the derived layout, not the default.
-    expect(missing.warnings[0]).toEqual({ code: "layout.notFound", message: 'The form has no usable PDF layout "zzz"; a layout derived from the form was used.' });
+    expect(missing.warnings[0]).toEqual({
+      code: "layout.notFound",
+      message: 'The form has no usable PDF layout "zzz"; a layout derived from the form was used.'
+    });
     // A layout the form has but cannot render reads the same: an explicit id never guesses.
-    const broken = await buildPdfRenderModel(root(), state(), resolver, {}, { pdf: { layouts: [authored, { id: "broken", kind: "generated" } as unknown as PdfGeneratedLayout] }, layoutId: "broken" });
+    const broken = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        pdf: { layouts: [authored, { id: "broken", kind: "generated" } as unknown as PdfGeneratedLayout] },
+        layoutId: "broken"
+      }
+    );
     expect(broken).toMatchObject({ layoutKind: "derived", layoutChoice: "derived" });
     expect(broken.warnings[0]?.code).toBe("layout.notFound");
   });
 });
 
 describe("buildPdfRenderModel — rendition ladder", () => {
-  const layoutWith = (renditionDefaults?: Record<string, string>, binding?: Record<string, unknown>): PdfGeneratedLayout => ({
+  const layoutWith = (
+    renditionDefaults?: Record<string, string>,
+    binding?: Record<string, unknown>
+  ): PdfGeneratedLayout => ({
     id: "l",
     kind: "generated",
     ...(renditionDefaults ? { renditionDefaults } : {}),
@@ -563,12 +728,19 @@ describe("buildPdfRenderModel — rendition ladder", () => {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "f", type: "pdf-field", configuration: { componentId: "firstName", ...(binding ?? {}) } }] }
+      children: {
+        body: [{ id: "f", type: "pdf-field", configuration: { componentId: "firstName", ...(binding ?? {}) } }]
+      }
     }
   });
 
   it("orders binding > instance > layout defaults > theme > definition default", async () => {
-    const themed: PdfThemeDefinition = { id: "corp", version: "1.0.0", target: "pdf", pdf: { components: { text: { rendition: "ruled" } } } };
+    const themed: PdfThemeDefinition = {
+      id: "corp",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { components: { text: { rendition: "ruled" } } }
+    };
     const instanceRoot = root();
     // The first name asks for a widget on its own configuration.
     const form = JSON.parse(JSON.stringify(instanceRoot)) as ComponentNode;
@@ -578,18 +750,41 @@ describe("buildPdfRenderModel — rendition ladder", () => {
     const themeOnly = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), theme: themed });
     expect(themeOnly.document!.blocks[0]).toMatchObject({ kind: "labelValue", arrangement: "ruled" });
 
-    const layoutOverTheme = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith({ text: "text" }), theme: themed });
+    const layoutOverTheme = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith({ text: "text" }), theme: themed }
+    );
     expect(layoutOverTheme.document!.blocks[0]).toMatchObject({ kind: "labelValue", arrangement: "stacked" });
 
-    const instanceOverLayout = await buildPdfRenderModel(form, state(), resolver, {}, { layout: layoutWith({ text: "text" }), theme: themed });
+    const instanceOverLayout = await buildPdfRenderModel(
+      form,
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith({ text: "text" }), theme: themed }
+    );
     expect(instanceOverLayout.document!.blocks[0]).toMatchObject({ kind: "widget" });
 
-    const bindingOverAll = await buildPdfRenderModel(form, state(), resolver, {}, { layout: layoutWith({ text: "text" }, { rendition: "ruled" }), theme: themed });
+    const bindingOverAll = await buildPdfRenderModel(
+      form,
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith({ text: "text" }, { rendition: "ruled" }), theme: themed }
+    );
     expect(bindingOverAll.document!.blocks[0]).toMatchObject({ kind: "labelValue", arrangement: "ruled" });
   });
 
   it("renders under the theme a generated layout names, found through resolveTheme", async () => {
-    const themed: PdfThemeDefinition = { id: "corp", version: "1.0.0", target: "pdf", pdf: { components: { text: { rendition: "ruled" } } } };
+    const themed: PdfThemeDefinition = {
+      id: "corp",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { components: { text: { rendition: "ruled" } } }
+    };
     const resolveTheme = (id: string) => (id === "corp" ? themed : undefined);
     const layout: PdfGeneratedLayout = { ...layoutWith(), theme: "corp" };
 
@@ -601,20 +796,39 @@ describe("buildPdfRenderModel — rendition ladder", () => {
     // The root's configuration.theme is where the designer writes it; it counts the same.
     const onRoot: PdfGeneratedLayout = layoutWith();
     onRoot.root.configuration = { theme: "corp" };
-    expect((await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot, resolveTheme })).themeId).toBe("corp");
+    expect((await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot, resolveTheme })).themeId).toBe(
+      "corp"
+    );
   });
 
   it("lets the call's themeId win over the layout's theme, and warns about an unknown id", async () => {
-    const corp: PdfThemeDefinition = { id: "corp", version: "1.0.0", target: "pdf", pdf: { components: { text: { rendition: "ruled" } } } };
+    const corp: PdfThemeDefinition = {
+      id: "corp",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { components: { text: { rendition: "ruled" } } }
+    };
     const plain: PdfThemeDefinition = { id: "plain", version: "1.0.0", target: "pdf" };
     const resolveTheme = (id: string) => [corp, plain].find((theme) => theme.id === id);
     const layout: PdfGeneratedLayout = { ...layoutWith(), theme: "corp" };
 
-    const overridden = await buildPdfRenderModel(root(), state(), resolver, {}, { layout, themeId: "plain", resolveTheme });
+    const overridden = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout, themeId: "plain", resolveTheme }
+    );
     expect(overridden.themeId).toBe("plain");
     expect(overridden.document!.blocks[0]).toMatchObject({ kind: "labelValue", arrangement: "stacked" });
 
-    const unknown = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layoutWith(), theme: "zzz" }, theme: plain, resolveTheme });
+    const unknown = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layoutWith(), theme: "zzz" }, theme: plain, resolveTheme }
+    );
     expect(unknown.themeId).toBe("plain");
     expect(unknown.warnings[0]).toMatchObject({ code: "theme.notFound", message: expect.stringContaining('"zzz"') });
 
@@ -624,45 +838,88 @@ describe("buildPdfRenderModel — rendition ladder", () => {
   });
 
   it("falls to the PDF theme the form's binding suggests when nothing names a PDF theme, and never derives one from a form look", async () => {
-    const shipped: PdfThemeDefinition = { id: "acme", version: "1.0.0", target: "pdf", pdf: { colors: { accent: "#abcdef" } } };
+    const shipped: PdfThemeDefinition = {
+      id: "acme",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { colors: { accent: "#abcdef" } }
+    };
 
     // The suggestion as the theme object itself.
-    const byObject = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), binding: { id: "acme", pdfTheme: shipped } });
+    const byObject = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(), binding: { id: "acme", pdfTheme: shipped } }
+    );
     expect(byObject.themeId).toBe("acme");
     expect(byObject.document!.colors.accent).toBe("#abcdef");
     expect(byObject.warnings).toEqual([]);
 
     // The suggestion as an id the host's registry holds.
-    const byRegistry = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: layoutWith(),
-      binding: { id: "acme", pdfTheme: "acme" },
-      resolveTheme: (id: string) => (id === "acme" ? shipped : undefined)
-    });
+    const byRegistry = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: layoutWith(),
+        binding: { id: "acme", pdfTheme: "acme" },
+        resolveTheme: (id: string) => (id === "acme" ? shipped : undefined)
+      }
+    );
     expect(byRegistry.document!.colors.accent).toBe("#abcdef");
 
     // A binding that suggests none leaves the engine's own PDF theme.
-    const none = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), binding: { id: "datum" } });
+    const none = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(), binding: { id: "datum" } }
+    );
     expect(none.themeId).toBe("datum-pdf");
 
     // The host's own PDF theme still outranks the suggestion.
-    const host: PdfThemeDefinition = { id: "host", version: "1.0.0", target: "pdf", pdf: { colors: { accent: "#000000" } } };
-    const byHost = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), theme: host, binding: { id: "acme", pdfTheme: shipped } });
+    const host: PdfThemeDefinition = {
+      id: "host",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { colors: { accent: "#000000" } }
+    };
+    const byHost = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(), theme: host, binding: { id: "acme", pdfTheme: shipped } }
+    );
     expect(byHost.themeId).toBe("host");
   });
 
   it("warns about a rendition the type does not offer and falls through", async () => {
-    const model = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(undefined, { rendition: "hologram" }) });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(undefined, { rendition: "hologram" }) }
+    );
     expect(model.document!.blocks[0]).toMatchObject({ kind: "labelValue", arrangement: "stacked" });
-    expect(model.warnings).toEqual([
-      expect.objectContaining({ code: "rendition.unknown", componentId: "firstName" })
-    ]);
+    expect(model.warnings).toEqual([expect.objectContaining({ code: "rendition.unknown", componentId: "firstName" })]);
   });
 
   it("uses a plugin's rendition for a type it does not own, and a definition's own renditions first", async () => {
     const plugins = new PdfRenditionRegistry();
     plugins.register({
       componentType: "text",
-      rendition: { id: "shout", render: (_node, context) => [{ id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "SHOUT" }] }] }
+      rendition: {
+        id: "shout",
+        render: (_node, context) => [
+          { id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "SHOUT" }] }
+        ]
+      }
     });
     const components = new ComponentRegistry();
     components.register({
@@ -672,12 +929,25 @@ describe("buildPdfRenderModel — rendition ladder", () => {
       capabilities: [],
       pdf: {
         defaultRendition: "whisper",
-        renditions: [{ id: "whisper", render: (_node, context) => [{ id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "whisper" }] }] }]
+        renditions: [
+          {
+            id: "whisper",
+            render: (_node, context) => [
+              { id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "whisper" }] }
+            ]
+          }
+        ]
       }
     });
     const renditions = createPdfRenditionResolver({ components, renditions: plugins });
 
-    const shout = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(undefined, { rendition: "shout" }), renditions });
+    const shout = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(undefined, { rendition: "shout" }), renditions }
+    );
     expect(shout.document!.blocks[0]).toMatchObject({ runs: [{ text: "SHOUT" }] });
     const whisper = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), renditions });
     expect(whisper.document!.blocks[0]).toMatchObject({ runs: [{ text: "whisper" }] });
@@ -685,9 +955,21 @@ describe("buildPdfRenderModel — rendition ladder", () => {
   });
 
   it("honours a binding's label override, hidden label and the instance's exclusion", async () => {
-    const labelled = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(undefined, { label: "Given name" }) });
+    const labelled = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(undefined, { label: "Given name" }) }
+    );
     expect(labelled.document!.blocks[0]).toMatchObject({ label: "Given name" });
-    const hidden = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(undefined, { hideLabel: true }) });
+    const hidden = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutWith(undefined, { hideLabel: true }) }
+    );
     expect(hidden.document!.blocks[0]).toMatchObject({ label: "" });
 
     const form = root();
@@ -699,7 +981,18 @@ describe("buildPdfRenderModel — rendition ladder", () => {
 
   it("drops a component a rule hides, following the effective state", async () => {
     const effectiveStates = new Map([
-      ["firstName", { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false }]
+      [
+        "firstName",
+        {
+          visible: false,
+          disabled: false,
+          readonly: false,
+          runValidation: false,
+          requiredApplies: false,
+          submitValue: false,
+          clearValue: false
+        }
+      ]
     ]);
     const model = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates }, { layout: layoutWith() });
     expect(model.document!.blocks).toEqual([]);
@@ -707,7 +1000,15 @@ describe("buildPdfRenderModel — rendition ladder", () => {
 });
 
 describe("buildPdfRenderModel — unknown components", () => {
-  const HIDDEN = { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false };
+  const HIDDEN = {
+    visible: false,
+    disabled: false,
+    readonly: false,
+    runValidation: false,
+    requiredApplies: false,
+    submitValue: false,
+    clearValue: false
+  };
   const form = (): ComponentNode => ({
     id: "root",
     type: "form",
@@ -764,30 +1065,54 @@ describe("buildPdfRenderModel — unknown components", () => {
     expect(unknownOf(model.warnings)).toEqual(["stars", "card", "sku", "ghost"]);
     expect(model.warnings.find((warning) => warning.componentId === "stars")).toMatchObject({
       code: "component.unknown",
-      message: 'Component "stars" has type "rating", which offers no PDF rendition here; the generic "text" rendition was used.'
+      message:
+        'Component "stars" has type "rating", which offers no PDF rendition here; the generic "text" rendition was used.'
     });
-    expect(model.warnings.find((warning) => warning.componentId === "card")?.message).toContain('the generic "group" rendition');
+    expect(model.warnings.find((warning) => warning.componentId === "card")?.message).toContain(
+      'the generic "group" rendition'
+    );
     expect(byKind(model.document, "labelValue").map((block) => block.componentId)).toEqual(["stars", "note", "stars"]);
     expect(byKind(model.document, "group").map((block) => block.componentId)).toEqual(["card"]);
     expect(blocksOf(model.document).some((block) => block.componentId === "ghost")).toBe(false);
   });
 
   it("says nothing under ignore", async () => {
-    const model = await buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("stars", "card", "items"), unknownComponents: "ignore" });
+    const model = await buildPdfRenderModel(
+      form(),
+      state(values),
+      resolver,
+      {},
+      { layout: layout("stars", "card", "items"), unknownComponents: "ignore" }
+    );
     expect(unknownOf(model.warnings)).toEqual([]);
     expect(byKind(model.document, "labelValue").map((block) => block.componentId)).toEqual(["stars", "note"]);
   });
 
   it("refuses under fail — a hidden component too, an excluded one not", async () => {
     await expect(
-      buildPdfRenderModel(form(), state(values), resolver, { effectiveStates: new Map([["ghost", HIDDEN]]) }, { layout: layout("note", "ghost"), unknownComponents: "fail" })
+      buildPdfRenderModel(
+        form(),
+        state(values),
+        resolver,
+        { effectiveStates: new Map([["ghost", HIDDEN]]) },
+        { layout: layout("note", "ghost"), unknownComponents: "fail" }
+      )
     ).rejects.toMatchObject({
       name: "PdfKernelError",
       code: "unknown_component",
-      message: 'Component "ghost" has type "rating", which offers no PDF rendition here; register one for the type or set unknownComponents to "warn" or "ignore".'
+      message:
+        'Component "ghost" has type "rating", which offers no PDF rendition here; register one for the type or set unknownComponents to "warn" or "ignore".'
     });
-    await expect(buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("items"), unknownComponents: "fail" })).rejects.toMatchObject({ code: "unknown_component", message: expect.stringContaining('"sku"') });
-    const excluded = await buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("note", "gone"), unknownComponents: "fail" });
+    await expect(
+      buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("items"), unknownComponents: "fail" })
+    ).rejects.toMatchObject({ code: "unknown_component", message: expect.stringContaining('"sku"') });
+    const excluded = await buildPdfRenderModel(
+      form(),
+      state(values),
+      resolver,
+      {},
+      { layout: layout("note", "gone"), unknownComponents: "fail" }
+    );
     expect(excluded.warnings).toEqual([]);
   });
 
@@ -795,7 +1120,12 @@ describe("buildPdfRenderModel — unknown components", () => {
     const plugins = new PdfRenditionRegistry();
     plugins.register({
       componentType: "rating",
-      rendition: { id: "stars", render: (_node, context) => [{ id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "****" }] }] }
+      rendition: {
+        id: "stars",
+        render: (_node, context) => [
+          { id: (context as { nextId(): string }).nextId(), kind: "paragraph", runs: [{ text: "****" }] }
+        ]
+      }
     });
     const components = new ComponentRegistry();
     components.register({
@@ -803,12 +1133,31 @@ describe("buildPdfRenderModel — unknown components", () => {
       version: "1.0.0",
       createDefault: () => ({ id: "c", type: "wizard-card", configuration: {} }),
       capabilities: [],
-      pdf: { defaultRendition: "group", renditions: [{ id: "group", render: (_node, context) => (context as { children(): PdfBlock[] }).children() }] }
+      pdf: {
+        defaultRendition: "group",
+        renditions: [{ id: "group", render: (_node, context) => (context as { children(): PdfBlock[] }).children() }]
+      }
     });
-    const pluginOnly = await buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("stars", "card"), renditions: createPdfRenditionResolver({ renditions: plugins }) });
+    const pluginOnly = await buildPdfRenderModel(
+      form(),
+      state(values),
+      resolver,
+      {},
+      { layout: layout("stars", "card"), renditions: createPdfRenditionResolver({ renditions: plugins }) }
+    );
     expect(unknownOf(pluginOnly.warnings)).toEqual(["card"]);
     expect(byKind(pluginOnly.document, "paragraph").map((block) => runsText(block.runs))).toEqual(["****"]);
-    const both = await buildPdfRenderModel(form(), state(values), resolver, {}, { layout: layout("stars", "card"), renditions: createPdfRenditionResolver({ components, renditions: plugins }), unknownComponents: "fail" });
+    const both = await buildPdfRenderModel(
+      form(),
+      state(values),
+      resolver,
+      {},
+      {
+        layout: layout("stars", "card"),
+        renditions: createPdfRenditionResolver({ components, renditions: plugins }),
+        unknownComponents: "fail"
+      }
+    );
     expect(unknownOf(both.warnings)).toEqual([]);
   });
 
@@ -820,7 +1169,13 @@ describe("buildPdfRenderModel — unknown components", () => {
       fields: [{ pdfField: "Stars", source: { kind: "component", componentId: "stars" } }],
       options: {}
     };
-    const model = await buildPdfRenderModel(form(), state(values), resolver, {}, { layout: template, unknownComponents: "fail" });
+    const model = await buildPdfRenderModel(
+      form(),
+      state(values),
+      resolver,
+      {},
+      { layout: template, unknownComponents: "fail" }
+    );
     expect(model.fill!.values).toEqual({ Stars: "4" });
     expect(model.warnings).toEqual([]);
   });
@@ -831,10 +1186,22 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
     new Map(
       ids.map((id) => [
         id,
-        { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false }
+        {
+          visible: false,
+          disabled: false,
+          readonly: false,
+          runValidation: false,
+          requiredApplies: false,
+          submitValue: false,
+          clearValue: false
+        }
       ])
     );
-  const field = (id: string, componentId: string): ComponentNode => ({ id, type: "pdf-field", configuration: { componentId } });
+  const field = (id: string, componentId: string): ComponentNode => ({
+    id,
+    type: "pdf-field",
+    configuration: { componentId }
+  });
   const text = (id: string, value: string): ComponentNode => ({ id, type: "pdf-text", configuration: { text: value } });
   const spacer = (id: string): ComponentNode => ({ id, type: "pdf-spacer", configuration: { height: 8 } });
   const layout = (...body: ComponentNode[]): PdfGeneratedLayout => ({
@@ -851,11 +1218,21 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
 
   it("leaves out a section whose every field a rule hides, heading included; keeps one with content, or one not marked", async () => {
     const doc = layout(
-      section("gone", "Gone", true, [field("f1", "firstName"), { id: "hr", type: "pdf-rule", configuration: {} }, spacer("gap")]),
+      section("gone", "Gone", true, [
+        field("f1", "firstName"),
+        { id: "hr", type: "pdf-rule", configuration: {} },
+        spacer("gap")
+      ]),
       section("kept", "Kept", true, [field("f2", "lastName")]),
       section("unmarked", "Not marked", false, [field("f3", "firstName")])
     );
-    const model = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName") }, { layout: doc });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { effectiveStates: hidden("firstName") },
+      { layout: doc }
+    );
     const top = model.document!.blocks;
     expect(top.map((block) => block.kind)).toEqual(["heading", "group", "heading", "group"]);
     expect(byKind(model.document, "heading").map((block) => runsText(block.runs))).toEqual(["Kept", "Not marked"]);
@@ -867,9 +1244,21 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
     // The grid's own heading is content of its own; hidden, only its cells are left to count.
     const grid: ComponentNode = { id: "g", type: "pdf-field", configuration: { componentId: "grid", hideLabel: true } };
     const doc = layout(section("s", "Name", true, [grid]));
-    const empty = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName", "lastName") }, { layout: doc });
+    const empty = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { effectiveStates: hidden("firstName", "lastName") },
+      { layout: doc }
+    );
     expect(empty.document!.blocks).toEqual([]);
-    const filled = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName") }, { layout: doc });
+    const filled = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { effectiveStates: hidden("firstName") },
+      { layout: doc }
+    );
     expect(byKind(filled.document, "heading").map((block) => runsText(block.runs))).toEqual(["Name"]);
     expect(byKind(filled.document, "table").length).toBe(1);
   });
@@ -886,26 +1275,50 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
       box("pinned", [field("f", "firstName")], { anchor: { page: "first", x: 10, y: 10, width: 100, height: 40 } }),
       box("filled", [text("t", "Office use only")])
     );
-    const model = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName") }, { layout: doc });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { effectiveStates: hidden("firstName") },
+      { layout: doc }
+    );
     expect(model.document!.blocks.map((block) => block.kind)).toEqual(["box"]);
     expect(textOf(childBlocks(model.document!.blocks[0])[0])).toBe("Office use only");
     expect(model.document!.anchored).toEqual([]);
   });
 
   it("drops a table with no collection rows, or a grid whose body cells are all empty; captions never keep it, an unmarked one stays", async () => {
-    const table = (id: string, config: Record<string, unknown>, cells: Record<string, ComponentNode[]>): ComponentNode => ({
+    const table = (
+      id: string,
+      config: Record<string, unknown>,
+      cells: Record<string, ComponentNode[]>
+    ): ComponentNode => ({
       id,
       type: "pdf-table",
       configuration: { rows: 2, columns: 1, header: true, ...config },
       children: cells
     });
     const doc = layout(
-      table("rows", { collectionPath: "nothing", skipWhenEmpty: true }, { r1c1: [text("c1", "Caption")], r2c1: [text("cell", "{{row.sku}}")] }),
-      table("fixed", { skipWhenEmpty: true }, { r1c1: [text("c2", "Caption")], r2c1: [field("f", "firstName"), spacer("gap")] }),
+      table(
+        "rows",
+        { collectionPath: "nothing", skipWhenEmpty: true },
+        { r1c1: [text("c1", "Caption")], r2c1: [text("cell", "{{row.sku}}")] }
+      ),
+      table(
+        "fixed",
+        { skipWhenEmpty: true },
+        { r1c1: [text("c2", "Caption")], r2c1: [field("f", "firstName"), spacer("gap")] }
+      ),
       table("filled", { skipWhenEmpty: true }, { r1c1: [text("c3", "Caption")], r2c1: [text("note", "Present")] }),
       table("unmarked", {}, { r1c1: [text("c4", "Caption")], r2c1: [field("f2", "firstName")] })
     );
-    const model = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName") }, { layout: doc });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { effectiveStates: hidden("firstName") },
+      { layout: doc }
+    );
     expect(model.document!.blocks.map((block) => block.kind)).toEqual(["table", "table"]);
     expect(byKind(model.document, "table").map((block) => [block.header !== undefined, block.rows.length])).toEqual([
       [true, 1],
@@ -914,7 +1327,9 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
   });
 
   it("leaves out a derived section whose fields a rule hides, rather than an orphan heading", async () => {
-    const model = await buildPdfRenderModel(root(), state(), resolver, { effectiveStates: hidden("firstName", "lastName") });
+    const model = await buildPdfRenderModel(root(), state(), resolver, {
+      effectiveStates: hidden("firstName", "lastName")
+    });
     expect(byKind(model.document, "heading").map((block) => [block.level, runsText(block.runs)])).toEqual([
       [1, "Customer Intake"],
       [2, "About you"],
@@ -938,11 +1353,19 @@ describe("buildPdfRenderModel — template layout", () => {
       { pdfField: "IsFrance", source: { kind: "component", componentId: "country" }, checkedValue: "FR" },
       { pdfField: "AgreeOption", source: { kind: "component", componentId: "agree" }, checkedValue: "Yes" },
       { pdfField: "Notes", source: { kind: "path", path: "notes" } },
-      { pdfField: "Total", source: { kind: "expression", expression: "`items[0].qty` + `items[1].qty`" }, format: { kind: "number", pattern: "2" } },
+      {
+        pdfField: "Total",
+        source: { kind: "expression", expression: "`items[0].qty` + `items[1].qty`" },
+        format: { kind: "number", pattern: "2" }
+      },
       { pdfField: "Const", source: { kind: "literal", value: 7 } },
       { pdfField: "Hidden", source: { kind: "component", componentId: "secret" } },
       { pdfField: "Missing", source: { kind: "component", componentId: "ghost" } },
-      { pdfField: "AgreeText", source: { kind: "component", componentId: "agree" }, format: { kind: "boolean", pattern: "Oui|Non" } }
+      {
+        pdfField: "AgreeText",
+        source: { kind: "component", componentId: "agree" },
+        format: { kind: "boolean", pattern: "Oui|Non" }
+      }
     ],
     options: { flatten: true }
   };
@@ -984,23 +1407,44 @@ describe("buildPdfRenderModel — template layout", () => {
         { pdfField: "topmostSubform[0].Page1[0].Name[0]", source: { kind: "template", text: "Dear {{firstName}}" } },
         { pdfField: "Other", source: { kind: "template", text: "Hello {{lastName}}" } }
       ],
-      areas: [{ id: "note", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "template", text: "Signed {{firstName}}" } }]
+      areas: [
+        {
+          id: "note",
+          page: 1,
+          rect: { x: 0, y: 0, width: 10, height: 10 },
+          source: { kind: "template", text: "Signed {{firstName}}" }
+        }
+      ]
     };
     const translations: FormTranslations = {
       fr: {
         pdf: {
           gov: {
             // The field's name keeps its dots and brackets as one key; the second field has no entry.
-            fields: { "topmostSubform[0].Page1[0].Name[0]": { text: entry("Chère {{firstName}}", "Dear {{firstName}}") } },
+            fields: {
+              "topmostSubform[0].Page1[0].Name[0]": { text: entry("Chère {{firstName}}", "Dear {{firstName}}") }
+            },
             areas: { note: { text: entry("Signé {{firstName}}", "Signed {{firstName}}") } }
           }
         }
       }
     };
-    const model = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr-CA", translations }, { layout: greeting });
+    const model = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr-CA", translations },
+      { layout: greeting }
+    );
     expect(model.fill!.values).toEqual({ "topmostSubform[0].Page1[0].Name[0]": "Chère Ada", Other: "Hello Lovelace" });
     expect(model.fill!.areas[0]!.value).toBe("Signé Ada");
-    const english = await buildPdfRenderModel(root(), state(), resolver, { locale: "en", translations }, { layout: greeting });
+    const english = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "en", translations },
+      { layout: greeting }
+    );
     expect(english.fill!.values).toMatchObject({ "topmostSubform[0].Page1[0].Name[0]": "Dear Ada" });
   });
 
@@ -1009,27 +1453,117 @@ describe("buildPdfRenderModel — template layout", () => {
       ...template,
       fields: [],
       areas: [
-        { id: "name", label: "Full name", page: 1, rect: { x: 60, y: 40, width: 200, height: 14 }, source: { kind: "template", text: "{{firstName}} {{lastName}}" } },
-        { id: "isCanada", page: 1, rect: { x: 60, y: 60, width: 12, height: 12 }, source: { kind: "component", componentId: "country" }, checkedValue: "CA", draw: { kind: "check" } },
-        { id: "total", page: 2, rect: { x: 60, y: 80, width: 80, height: 14 }, source: { kind: "expression", expression: "`items[0].qty` + `items[1].qty`" }, format: { kind: "number", pattern: "1" }, draw: { align: "end", fontSize: 12, bold: true } },
-        { id: "hidden", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "component", componentId: "secret" } },
-        { id: "ghost", label: "Nobody", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "component", componentId: "ghost" } },
-        { id: "fixed", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "literal", value: "RECEIVED" }, draw: { valign: "middle", padding: 0, wrap: false, color: "#ff0000" } },
-        { id: "fillable", label: "Applicant", page: 1, rect: { x: 0, y: 20, width: 10, height: 10 }, source: { kind: "component", componentId: "country" }, field: { required: true } }
+        {
+          id: "name",
+          label: "Full name",
+          page: 1,
+          rect: { x: 60, y: 40, width: 200, height: 14 },
+          source: { kind: "template", text: "{{firstName}} {{lastName}}" }
+        },
+        {
+          id: "isCanada",
+          page: 1,
+          rect: { x: 60, y: 60, width: 12, height: 12 },
+          source: { kind: "component", componentId: "country" },
+          checkedValue: "CA",
+          draw: { kind: "check" }
+        },
+        {
+          id: "total",
+          page: 2,
+          rect: { x: 60, y: 80, width: 80, height: 14 },
+          source: { kind: "expression", expression: "`items[0].qty` + `items[1].qty`" },
+          format: { kind: "number", pattern: "1" },
+          draw: { align: "end", fontSize: 12, bold: true }
+        },
+        {
+          id: "hidden",
+          page: 1,
+          rect: { x: 0, y: 0, width: 10, height: 10 },
+          source: { kind: "component", componentId: "secret" }
+        },
+        {
+          id: "ghost",
+          label: "Nobody",
+          page: 1,
+          rect: { x: 0, y: 0, width: 10, height: 10 },
+          source: { kind: "component", componentId: "ghost" }
+        },
+        {
+          id: "fixed",
+          page: 1,
+          rect: { x: 0, y: 0, width: 10, height: 10 },
+          source: { kind: "literal", value: "RECEIVED" },
+          draw: { valign: "middle", padding: 0, wrap: false, color: "#ff0000" }
+        },
+        {
+          id: "fillable",
+          label: "Applicant",
+          page: 1,
+          rect: { x: 0, y: 20, width: 10, height: 10 },
+          source: { kind: "component", componentId: "country" },
+          field: { required: true }
+        }
       ]
     };
     const model = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: withAreas });
     expect(model.fill!.values).toEqual({});
     expect(model.fill!.areas).toEqual([
-      { id: "name", label: "Full name", page: 1, rect: { x: 60, y: 40, width: 200, height: 14 }, value: "Ada Lovelace", draw: DEFAULT_PDF_AREA_DRAW },
-      { id: "isCanada", page: 1, rect: { x: 60, y: 60, width: 12, height: 12 }, value: "CA", draw: { ...DEFAULT_PDF_AREA_DRAW, kind: "check" } },
-      { id: "total", page: 2, rect: { x: 60, y: 80, width: 80, height: 14 }, value: "7.0", draw: { ...DEFAULT_PDF_AREA_DRAW, align: "end", fontSize: 12, bold: true } },
+      {
+        id: "name",
+        label: "Full name",
+        page: 1,
+        rect: { x: 60, y: 40, width: 200, height: 14 },
+        value: "Ada Lovelace",
+        draw: DEFAULT_PDF_AREA_DRAW
+      },
+      {
+        id: "isCanada",
+        page: 1,
+        rect: { x: 60, y: 60, width: 12, height: 12 },
+        value: "CA",
+        draw: { ...DEFAULT_PDF_AREA_DRAW, kind: "check" }
+      },
+      {
+        id: "total",
+        page: 2,
+        rect: { x: 60, y: 80, width: 80, height: 14 },
+        value: "7.0",
+        draw: { ...DEFAULT_PDF_AREA_DRAW, align: "end", fontSize: 12, bold: true }
+      },
       { id: "hidden", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: null, draw: DEFAULT_PDF_AREA_DRAW },
-      { id: "ghost", label: "Nobody", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: null, draw: DEFAULT_PDF_AREA_DRAW },
-      { id: "fixed", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: "RECEIVED", draw: { ...DEFAULT_PDF_AREA_DRAW, valign: "middle", padding: 0, wrap: false, color: "#ff0000" } },
-      { id: "fillable", label: "Applicant", page: 1, rect: { x: 0, y: 20, width: 10, height: 10 }, value: "CA", draw: DEFAULT_PDF_AREA_DRAW, field: { name: "Applicant", required: true, readOnly: false, tooltip: "Applicant" } }
+      {
+        id: "ghost",
+        label: "Nobody",
+        page: 1,
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+        value: null,
+        draw: DEFAULT_PDF_AREA_DRAW
+      },
+      {
+        id: "fixed",
+        page: 1,
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+        value: "RECEIVED",
+        draw: { ...DEFAULT_PDF_AREA_DRAW, valign: "middle", padding: 0, wrap: false, color: "#ff0000" }
+      },
+      {
+        id: "fillable",
+        label: "Applicant",
+        page: 1,
+        rect: { x: 0, y: 20, width: 10, height: 10 },
+        value: "CA",
+        draw: DEFAULT_PDF_AREA_DRAW,
+        field: { name: "Applicant", required: true, readOnly: false, tooltip: "Applicant" }
+      }
     ]);
-    expect(model.warnings).toEqual([expect.objectContaining({ code: "mapping.unresolved", componentId: "ghost", message: expect.stringContaining('Area "Nobody"') })]);
+    expect(model.warnings).toEqual([
+      expect.objectContaining({
+        code: "mapping.unresolved",
+        componentId: "ghost",
+        message: expect.stringContaining('Area "Nobody"')
+      })
+    ]);
   });
 });
 
@@ -1053,63 +1587,151 @@ describe("buildPdfRenderModel — conformance", () => {
     expect(none.document!.conformance).toBeUndefined();
     expect(none.document!.accessibility).toEqual({ tagged: true, displayDocTitle: true });
 
-    const own = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layoutWith(), conformance: { pdfa: "2u" } } });
+    const own = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layoutWith(), conformance: { pdfa: "2u" } } }
+    );
     expect(own.document!.conformance).toEqual({ pdfa: "2u" });
 
     const onRoot: PdfGeneratedLayout = layoutWith();
     onRoot.root.configuration = { conformance: { pdfa: "3B" } };
-    expect((await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot })).document!.conformance).toEqual({ pdfa: "3b" });
+    expect(
+      (await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot })).document!.conformance
+    ).toEqual({ pdfa: "3b" });
   });
 
   it("falls back to the theme's level and output intent tier by tier, the layout's own winning", async () => {
-    const themed: PdfThemeDefinition = { id: "archive", version: "1.0.0", target: "pdf", pdf: { pdfa: "2b", outputIntent: { profile, identifier: "Org RGB" } } };
+    const themed: PdfThemeDefinition = {
+      id: "archive",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { pdfa: "2b", outputIntent: { profile, identifier: "Org RGB" } }
+    };
     const fromTheme = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: layoutWith(), theme: themed });
-    expect(fromTheme.document!.conformance).toEqual({ pdfa: "2b", outputIntent: { profile: { data: "AAAA" }, identifier: "Org RGB", info: "Org RGB" } });
-
-    const levelOnly = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layoutWith(), conformance: { pdfa: "3u" } }, theme: themed });
-    expect(levelOnly.document!.conformance).toEqual({ pdfa: "3u", outputIntent: { profile: { data: "AAAA" }, identifier: "Org RGB", info: "Org RGB" } });
-
-    const intentToo = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: { ...layoutWith(), conformance: { pdfa: "3u", outputIntent: { profile: hosted, info: "The org's press", registry: "http://www.color.org" } } },
-      theme: themed
+    expect(fromTheme.document!.conformance).toEqual({
+      pdfa: "2b",
+      outputIntent: { profile: { data: "AAAA" }, identifier: "Org RGB", info: "Org RGB" }
     });
+
+    const levelOnly = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layoutWith(), conformance: { pdfa: "3u" } }, theme: themed }
+    );
+    expect(levelOnly.document!.conformance).toEqual({
+      pdfa: "3u",
+      outputIntent: { profile: { data: "AAAA" }, identifier: "Org RGB", info: "Org RGB" }
+    });
+
+    const intentToo = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: {
+          ...layoutWith(),
+          conformance: {
+            pdfa: "3u",
+            outputIntent: { profile: hosted, info: "The org's press", registry: "http://www.color.org" }
+          }
+        },
+        theme: themed
+      }
+    );
     // A host-storage profile waits for the host; its identifier comes from the file name.
     expect(intentToo.document!.conformance).toEqual({
       pdfa: "3u",
-      outputIntent: { profile: { source: hosted }, identifier: "org", info: "The org's press", registry: "http://www.color.org" }
+      outputIntent: {
+        profile: { source: hosted },
+        identifier: "org",
+        info: "The org's press",
+        registry: "http://www.color.org"
+      }
     });
   });
 
   it("names a built-in profile's condition from the kernel's table, and passes the envelope through for the kernel to resolve", async () => {
-    const cmyk = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: { ...layoutWith(), conformance: { pdfa: "2b", outputIntent: { profile: builtinProfileSource("cmyk") } } }
-    });
+    const cmyk = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: {
+          ...layoutWith(),
+          conformance: { pdfa: "2b", outputIntent: { profile: builtinProfileSource("cmyk") } }
+        }
+      }
+    );
     expect(cmyk.document!.conformance).toEqual({
       pdfa: "2b",
       outputIntent: {
-        profile: { source: { storage: "builtin", ref: "cmyk", name: "CGATS TR 001 compatible.icc", type: "application/vnd.iccprofile", size: 8464 } },
+        profile: {
+          source: {
+            storage: "builtin",
+            ref: "cmyk",
+            name: "CGATS TR 001 compatible.icc",
+            type: "application/vnd.iccprofile",
+            size: 8464
+          }
+        },
         identifier: "CGATS TR 001",
         info: "CGATS TR 001 (U.S. Web Coated SWOP), compact compatible profile",
         registry: "http://www.color.org"
       }
     });
     // Its own names win, and naming the condition drops the registry the built-in would have claimed.
-    const named = await buildPdfRenderModel(root(), state(), resolver, {}, {
-      layout: { ...layoutWith(), conformance: { pdfa: "2b", outputIntent: { profile: builtinProfileSource("gray"), identifier: "House grey" } } }
+    const named = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      {
+        layout: {
+          ...layoutWith(),
+          conformance: { pdfa: "2b", outputIntent: { profile: builtinProfileSource("gray"), identifier: "House grey" } }
+        }
+      }
+    );
+    expect(named.document!.conformance!.outputIntent).toEqual({
+      profile: { source: builtinProfileSource("gray") },
+      identifier: "House grey",
+      info: "House grey"
     });
-    expect(named.document!.conformance!.outputIntent).toEqual({ profile: { source: builtinProfileSource("gray") }, identifier: "House grey", info: "House grey" });
   });
 
   it("attaches the submission under part 3 as stable-key JSON with the configured name and localized description, and warns under part 2", async () => {
-    const translations: FormTranslations = { fr: { pdf: { [layoutWith().id]: { conformance: { attachment: { description: entry("Réponses", "Answers") } } } } } };
-    const attached = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr", translations }, {
-      layout: { ...layoutWith(), conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json", description: "Answers" } } }
-    });
+    const translations: FormTranslations = {
+      fr: { pdf: { [layoutWith().id]: { conformance: { attachment: { description: entry("Réponses", "Answers") } } } } }
+    };
+    const attached = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr", translations },
+      {
+        layout: {
+          ...layoutWith(),
+          conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json", description: "Answers" } }
+        }
+      }
+    );
     const conformance = attached.document!.conformance!;
     expect(conformance.pdfa).toBe("3b");
     expect(conformance.attachments).toHaveLength(1);
     const [attachment] = conformance.attachments!;
-    expect(attachment).toMatchObject({ name: "answers.json", mimeType: "application/json", description: "Réponses", relationship: "Data" });
+    expect(attachment).toMatchObject({
+      name: "answers.json",
+      mimeType: "application/json",
+      description: "Réponses",
+      relationship: "Data"
+    });
     const payload = stored(attachment!.data);
     expect(payload).toMatchObject({ form: "root", layout: layoutWith().id, locale: "fr" });
     expect((payload.values as Record<string, unknown>).firstName).toBe("Ada");
@@ -1117,12 +1739,27 @@ describe("buildPdfRenderModel — conformance", () => {
     expect(Object.keys(payload)).toEqual(["form", "layout", "locale", "values"]);
     expect(Object.keys(payload.values as object)).toEqual([...Object.keys(payload.values as object)].sort());
 
-    const refused = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layoutWith(), conformance: { pdfa: "2b", attachData: true } } });
+    const refused = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layoutWith(), conformance: { pdfa: "2b", attachData: true } } }
+    );
     expect(refused.document!.conformance).toEqual({ pdfa: "2b" });
     expect(refused.warnings).toEqual([expect.objectContaining({ code: "pdfa.attachments" })]);
 
-    const defaults = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layoutWith(), conformance: { pdfa: "3u", attachData: true } } });
-    expect(defaults.document!.conformance!.attachments![0]).toMatchObject({ name: "submission.json", description: "Submission data" });
+    const defaults = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layoutWith(), conformance: { pdfa: "3u", attachData: true } } }
+    );
+    expect(defaults.document!.conformance!.attachments![0]).toMatchObject({
+      name: "submission.json",
+      description: "Submission data"
+    });
   });
 
   it("carries a template layout's claim into the fill plan, without an output intent — the template keeps its own", async () => {
@@ -1134,12 +1771,20 @@ describe("buildPdfRenderModel — conformance", () => {
       conformance: { pdfa: "3b", attachData: true, outputIntent: { profile } }
     };
     const model = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: template });
-    expect(model.fill!.conformance).toMatchObject({ pdfa: "3b", attachments: [expect.objectContaining({ name: "submission.json" })] });
+    expect(model.fill!.conformance).toMatchObject({
+      pdfa: "3b",
+      attachments: [expect.objectContaining({ name: "submission.json" })]
+    });
     expect(model.fill!.conformance!.outputIntent).toBeUndefined();
     expect(model.warnings).toEqual([expect.objectContaining({ code: "pdfa.outputIntent" })]);
 
     // A theme's intent is for the documents it generates: no word about it under a template.
-    const themed: PdfThemeDefinition = { id: "archive", version: "1.0.0", target: "pdf", pdf: { pdfa: "2b", outputIntent: { profile } } };
+    const themed: PdfThemeDefinition = {
+      id: "archive",
+      version: "1.0.0",
+      target: "pdf",
+      pdf: { pdfa: "2b", outputIntent: { profile } }
+    };
     const { conformance: _own, ...unclaimed } = template;
     const quiet = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: unclaimed, theme: themed });
     expect(quiet.fill!.conformance).toEqual({ pdfa: "2b" });
@@ -1165,7 +1810,11 @@ describe("buildPdfRenderModel — attachments", () => {
       configuration: { title: "Claim" },
       children: {
         content: [
-          { id: "doc", type: "file", configuration: { label: "Supporting document", storage: "base64", pdf: { attach: true }, ...configuration } },
+          {
+            id: "doc",
+            type: "file",
+            configuration: { label: "Supporting document", storage: "base64", pdf: { attach: true }, ...configuration }
+          },
           { id: "photos", type: "file", configuration: { label: "Photos", storage: "base64", multiple: true } },
           { id: "secretFile", type: "file", configuration: { label: "Secret", hidden: true, pdf: { attach: true } } },
           {
@@ -1196,7 +1845,12 @@ describe("buildPdfRenderModel — attachments", () => {
   };
 
   function layoutOf(body: ComponentNode[], extra: Partial<PdfGeneratedLayout> = {}): PdfGeneratedLayout {
-    return { id: "claims", kind: "generated", root: { id: "document", type: "pdf-document", configuration: {}, children: { body } }, ...extra };
+    return {
+      id: "claims",
+      kind: "generated",
+      root: { id: "document", type: "pdf-document", configuration: {}, children: { body } },
+      ...extra
+    };
   }
 
   const field = (id: string, componentId: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
@@ -1206,20 +1860,43 @@ describe("buildPdfRenderModel — attachments", () => {
   });
 
   it("embeds a file component's uploads when its instance says so, described by its label, whatever rendition draws it", async () => {
-    const model = await buildPdfRenderModel(claims({ pdf: { attach: true, rendition: "image" } }), state(claimValues), resolver, {}, {
-      layout: layoutOf([field("f1", "doc"), field("f2", "photos")])
-    });
+    const model = await buildPdfRenderModel(
+      claims({ pdf: { attach: true, rendition: "image" } }),
+      state(claimValues),
+      resolver,
+      {},
+      {
+        layout: layoutOf([field("f1", "doc"), field("f2", "photos")])
+      }
+    );
     expect(model.warnings).toEqual([]);
     expect(model.document!.attachments).toEqual([
-      { name: "scan.pdf", mimeType: "application/pdf", description: "Supporting document", relationship: "Supplement", componentId: "doc", data: "JVBERg==" }
+      {
+        name: "scan.pdf",
+        mimeType: "application/pdf",
+        description: "Supporting document",
+        relationship: "Supplement",
+        componentId: "doc",
+        data: "JVBERg=="
+      }
     ]);
     expect(byKind(model.document, "image")).toHaveLength(0);
   });
 
   it("lets a binding decide either way, and embeds a file once however many bindings draw it", async () => {
-    const bound = await buildPdfRenderModel(claims(), state(claimValues), resolver, {}, {
-      layout: layoutOf([field("f1", "photos", { attach: true, label: "Pictures" }), field("f2", "photos", { attach: true }), field("f3", "doc", { attach: false })])
-    });
+    const bound = await buildPdfRenderModel(
+      claims(),
+      state(claimValues),
+      resolver,
+      {},
+      {
+        layout: layoutOf([
+          field("f1", "photos", { attach: true, label: "Pictures" }),
+          field("f2", "photos", { attach: true }),
+          field("f3", "doc", { attach: false })
+        ])
+      }
+    );
     expect(bound.document!.attachments!.map((entry) => [entry.name, entry.componentId, entry.description])).toEqual([
       ["photo.png", "photos", "Pictures"],
       ["scan.pdf", "photos", "Pictures"]
@@ -1228,45 +1905,101 @@ describe("buildPdfRenderModel — attachments", () => {
 
   it("attaches nothing for a hidden or excluded component, or one whose value holds no file", async () => {
     const tree = claims({ pdf: { attach: true, exclude: true } });
-    const model = await buildPdfRenderModel(tree, state({ ...claimValues, photos: "not a file" }), resolver, {}, {
-      layout: layoutOf([field("f1", "doc"), field("f2", "secretFile"), field("f3", "photos", { attach: true })])
-    });
+    const model = await buildPdfRenderModel(
+      tree,
+      state({ ...claimValues, photos: "not a file" }),
+      resolver,
+      {},
+      {
+        layout: layoutOf([field("f1", "doc"), field("f2", "secretFile"), field("f3", "photos", { attach: true })])
+      }
+    );
     expect(model.document!.attachments).toBeUndefined();
   });
 
   it("gathers each row's files through a repeat, and through a collection drawn as a table", async () => {
-    const repeated = await buildPdfRenderModel(claims(), state(claimValues), resolver, {}, {
-      layout: layoutOf([
-        { id: "rep", type: "pdf-repeat", configuration: { collectionPath: "items" }, children: { row: [field("rf", "receipt")] } }
-      ])
-    });
+    const repeated = await buildPdfRenderModel(
+      claims(),
+      state(claimValues),
+      resolver,
+      {},
+      {
+        layout: layoutOf([
+          {
+            id: "rep",
+            type: "pdf-repeat",
+            configuration: { collectionPath: "items" },
+            children: { row: [field("rf", "receipt")] }
+          }
+        ])
+      }
+    );
     expect(repeated.document!.attachments!.map((entry) => entry.name)).toEqual(["receipt-a.jpg", "receipt-b.jpg"]);
 
-    const tabled = await buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: layoutOf([field("f1", "items")]) });
+    const tabled = await buildPdfRenderModel(
+      claims(),
+      state(claimValues),
+      resolver,
+      {},
+      { layout: layoutOf([field("f1", "items")]) }
+    );
     expect(tabled.document!.attachments!.map((entry) => entry.name)).toEqual(["receipt-a.jpg", "receipt-b.jpg"]);
 
     const derived = await buildPdfRenderModel(claims(), state(claimValues), resolver);
-    expect(derived.document!.attachments!.map((entry) => entry.name)).toEqual(["scan.pdf", "receipt-a.jpg", "receipt-b.jpg"]);
+    expect(derived.document!.attachments!.map((entry) => entry.name)).toEqual([
+      "scan.pdf",
+      "receipt-a.jpg",
+      "receipt-b.jpg"
+    ]);
   });
 
   it("carries a hosted file as its envelope for the host to resolve", async () => {
-    const model = await buildPdfRenderModel(claims(), state({ ...claimValues, doc: hosted }), resolver, {}, { layout: layoutOf([field("f1", "doc")]) });
+    const model = await buildPdfRenderModel(
+      claims(),
+      state({ ...claimValues, doc: hosted }),
+      resolver,
+      {},
+      { layout: layoutOf([field("f1", "doc")]) }
+    );
     expect(model.document!.attachments).toEqual([
-      { name: "big.zip", mimeType: "application/zip", description: "Supporting document", relationship: "Supplement", componentId: "doc", source: hosted }
+      {
+        name: "big.zip",
+        mimeType: "application/zip",
+        description: "Supporting document",
+        relationship: "Supplement",
+        componentId: "doc",
+        source: hosted
+      }
     ]);
   });
 
   it("applies the layout's budget — skipping with a warning, or refusing — and lets the call override it", async () => {
     const body = [field("f1", "doc"), field("f2", "photos", { attach: true })];
-    const skipped = await buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: layoutOf(body, { attachments: { budgetMb: 70 / (1024 * 1024) } }) });
+    const skipped = await buildPdfRenderModel(
+      claims(),
+      state(claimValues),
+      resolver,
+      {},
+      { layout: layoutOf(body, { attachments: { budgetMb: 70 / (1024 * 1024) } }) }
+    );
     expect(skipped.document!.attachments!.map((entry) => entry.name)).toEqual(["scan.pdf"]);
-    expect(skipped.warnings).toEqual([{ code: "attachment.skipped", componentId: "photos", message: expect.stringContaining('"photo.png"') }]);
+    expect(skipped.warnings).toEqual([
+      { code: "attachment.skipped", componentId: "photos", message: expect.stringContaining('"photo.png"') }
+    ]);
 
     const onRoot = layoutOf(body);
     onRoot.root.configuration = { attachments: { budgetMb: 70 / (1024 * 1024), onExceeded: "fail" } };
-    await expect(buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: onRoot })).rejects.toMatchObject({ name: "PdfKernelError", code: "attachment_budget" });
+    await expect(
+      buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: onRoot })
+    ).rejects.toMatchObject({ name: "PdfKernelError", code: "attachment_budget" });
 
-    const raised = await buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: onRoot, attachments: { budgetBytes: 1024, onExceeded: "skip" } });
+    const raised = await buildPdfRenderModel(
+      claims(),
+      state(claimValues),
+      resolver,
+      {},
+      { layout: onRoot, attachments: { budgetBytes: 1024, onExceeded: "skip" } }
+    );
     expect(raised.document!.attachments!.map((entry) => entry.name)).toEqual(["scan.pdf", "photo.png"]);
     expect(raised.warnings).toEqual([]);
   });
@@ -1287,7 +2020,13 @@ describe("buildPdfRenderModel — attachments", () => {
     ]);
 
     await expect(
-      buildPdfRenderModel(claims(), state(claimValues), resolver, {}, { layout: { ...template, attachments: { budgetMb: 0, onExceeded: "fail" } } })
+      buildPdfRenderModel(
+        claims(),
+        state(claimValues),
+        resolver,
+        {},
+        { layout: { ...template, attachments: { budgetMb: 0, onExceeded: "fail" } } }
+      )
     ).rejects.toMatchObject({ name: "PdfKernelError", code: "attachment_budget" });
   });
 });
@@ -1298,7 +2037,11 @@ describe("buildPdfRenderModel — signatures", () => {
     kind: "generated",
     root: { id: "document", type: "pdf-document", configuration, children: { body } }
   });
-  const block = (id: string, configuration: Record<string, unknown>): ComponentNode => ({ id, type: "pdf-signature", configuration });
+  const block = (id: string, configuration: Record<string, unknown>): ComponentNode => ({
+    id,
+    type: "pdf-signature",
+    configuration
+  });
 
   it("makes a signature block a named signature widget with its caption, or a line to sign on", async () => {
     const layout = layoutWith([
@@ -1309,7 +2052,9 @@ describe("buildPdfRenderModel — signatures", () => {
     const model = await buildPdfRenderModel(root(), state({ firstName: "Ada" }), resolver, {}, { layout });
     expect(model.warnings).toEqual([]);
     const widgets = byKind(model.document, "widget");
-    expect(widgets.map((widget) => [widget.field.name, widget.field.kind, widget.label, widget.width, widget.height])).toEqual([
+    expect(
+      widgets.map((widget) => [widget.field.name, widget.field.kind, widget.label, widget.width, widget.height])
+    ).toEqual([
       ["server-signature", "signature", "Certified by Ada", 200, 56],
       ["bare", "signature", undefined, undefined, 40]
     ]);
@@ -1327,24 +2072,64 @@ describe("buildPdfRenderModel — signatures", () => {
 
   it("carries the layout's signature settings, the reason localized, from its own key or the document node", async () => {
     const layout = layoutWith([block("sig", { fieldName: "server-signature" })]);
-    const settings = { field: "server-signature", certify: "noChanges", reason: "Submitted through the web form", timestamp: true, required: true, appearance: { fontSize: 9 } };
-    const own = await buildPdfRenderModel(root(), state(), resolver, {}, { layout: { ...layout, signature: settings } as PdfGeneratedLayout });
-    expect(own.document!.signature).toEqual({ field: "server-signature", certify: "noChanges", reason: "Submitted through the web form", timestamp: true, required: true, appearance: { fontSize: 9 } });
+    const settings = {
+      field: "server-signature",
+      certify: "noChanges",
+      reason: "Submitted through the web form",
+      timestamp: true,
+      required: true,
+      appearance: { fontSize: 9 }
+    };
+    const own = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      {},
+      { layout: { ...layout, signature: settings } as PdfGeneratedLayout }
+    );
+    expect(own.document!.signature).toEqual({
+      field: "server-signature",
+      certify: "noChanges",
+      reason: "Submitted through the web form",
+      timestamp: true,
+      required: true,
+      appearance: { fontSize: 9 }
+    });
     expect(own.warnings).toEqual([]);
 
-    const translations: FormTranslations = { fr: { pdf: { [layout.id]: { signature: { reason: entry("Soumis par le formulaire", "Submitted through the web form") } } } } };
-    const french = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr", translations }, { layout: { ...layout, signature: settings } as PdfGeneratedLayout });
+    const translations: FormTranslations = {
+      fr: {
+        pdf: {
+          [layout.id]: { signature: { reason: entry("Soumis par le formulaire", "Submitted through the web form") } }
+        }
+      }
+    };
+    const french = await buildPdfRenderModel(
+      root(),
+      state(),
+      resolver,
+      { locale: "fr", translations },
+      { layout: { ...layout, signature: settings } as PdfGeneratedLayout }
+    );
     expect(french.document!.signature!.reason).toBe("Soumis par le formulaire");
 
-    const onRoot = layoutWith([block("sig", { fieldName: "server-signature" })], { signature: { certify: "formFilling", subFilter: "adbe.pkcs7.detached", bogus: 1 } });
-    expect((await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot })).document!.signature).toEqual({ certify: "formFilling", subFilter: "adbe.pkcs7.detached" });
+    const onRoot = layoutWith([block("sig", { fieldName: "server-signature" })], {
+      signature: { certify: "formFilling", subFilter: "adbe.pkcs7.detached", bogus: 1 }
+    });
+    expect((await buildPdfRenderModel(root(), state(), resolver, {}, { layout: onRoot })).document!.signature).toEqual({
+      certify: "formFilling",
+      subFilter: "adbe.pkcs7.detached"
+    });
 
     const none = await buildPdfRenderModel(root(), state(), resolver, {}, { layout });
     expect(none.document!.signature).toBeUndefined();
   });
 
   it("warns when the layout names a field no signature block makes", async () => {
-    const layout = { ...layoutWith([block("sig", { fieldName: "other" })]), signature: { field: "server-signature" } } as PdfGeneratedLayout;
+    const layout = {
+      ...layoutWith([block("sig", { fieldName: "other" })]),
+      signature: { field: "server-signature" }
+    } as PdfGeneratedLayout;
     const model = await buildPdfRenderModel(root(), state(), resolver, {}, { layout });
     expect(model.warnings.map((warning) => warning.code)).toEqual(["signature.fieldMissing"]);
     expect(model.document!.signature).toEqual({ field: "server-signature" });
@@ -1395,53 +2180,116 @@ describe("buildPdfRenderModel — layouts chosen by the answers", () => {
     expect(french$).toMatchObject({ layoutId: "french", layoutKind: "generated", layoutChoice: "condition" });
     const byDefault = await buildPdfRenderModel(root(), state({ agree: false }), resolver, {}, { pdf });
     expect(byDefault).toMatchObject({ layoutId: "standard", layoutChoice: "default" });
-    const fallback = await buildPdfRenderModel(root(), state({ agree: false }), resolver, {}, { pdf: { layouts: pdf.layouts } });
+    const fallback = await buildPdfRenderModel(
+      root(),
+      state({ agree: false }),
+      resolver,
+      {},
+      { pdf: { layouts: pdf.layouts } }
+    );
     expect(fallback).toMatchObject({ layoutId: "standard", layoutChoice: "fallback" });
-    const asked = await buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf, layoutId: "standard" });
+    const asked = await buildPdfRenderModel(
+      root(),
+      state({ country: "FR" }),
+      resolver,
+      {},
+      { pdf, layoutId: "standard" }
+    );
     expect(asked).toMatchObject({ layoutId: "standard", layoutChoice: "asked" });
     const given = await buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf, layout: standard });
     expect(given).toMatchObject({ layoutId: "standard", layoutChoice: "given" });
     const derived = await buildPdfRenderModel(root(), state(), resolver, {}, {});
     expect(derived).toMatchObject({ layoutKind: "derived", layoutChoice: "derived" });
-    expect([byCondition, french$, byDefault, fallback, asked, given, derived].every((model) => model.warnings.every((warning) => !warning.code.startsWith("layout.")))).toBe(true);
+    expect(
+      [byCondition, french$, byDefault, fallback, asked, given, derived].every((model) =>
+        model.warnings.every((warning) => !warning.code.startsWith("layout."))
+      )
+    ).toBe(true);
   });
 
   it("chooses over selectionValues when given, and prints the state's values all the same", async () => {
     // The raw state still holds an answer the submittable view leaves out (an abandoned branch):
     // the choice reads the submittable view, what prints is the state.
-    const model = await buildPdfRenderModel(root(), state({ country: "FR", agree: false }), resolver, {}, { pdf, selectionValues: { country: "CA", agree: false } });
+    const model = await buildPdfRenderModel(
+      root(),
+      state({ country: "FR", agree: false }),
+      resolver,
+      {},
+      { pdf, selectionValues: { country: "CA", agree: false } }
+    );
     expect(model).toMatchObject({ layoutId: "standard", layoutChoice: "default" });
-    const chosen = await buildPdfRenderModel(root(), state({ agree: false }), resolver, {}, { pdf, selectionValues: { country: "FR" } });
+    const chosen = await buildPdfRenderModel(
+      root(),
+      state({ agree: false }),
+      resolver,
+      {},
+      { pdf, selectionValues: { country: "FR" } }
+    );
     expect(chosen).toMatchObject({ layoutId: "french", layoutChoice: "condition" });
   });
 
   it("warns layout.conditionInvalid for a when it cannot run and layout.conditionFailed for one that throws, counting each as not holding", async () => {
     // A misspelt tree is a condition the evaluator cannot run; a string is a formula
     // of formulas, and one the parser rejects is dropped at compile time with its own warning.
-    const odd = { ...french, id: "odd", when: { kind: "binary", operator: "equals", left: { kind: "path", path: "country" }, right: { kind: "literal", value: "FR" } } as unknown as NonNullable<PdfGeneratedLayout["when"]> };
+    const odd = {
+      ...french,
+      id: "odd",
+      when: {
+        kind: "binary",
+        operator: "equals",
+        left: { kind: "path", path: "country" },
+        right: { kind: "literal", value: "FR" }
+      } as unknown as NonNullable<PdfGeneratedLayout["when"]>
+    };
     const written = { ...french, id: "written", when: "country is FR" };
     const throwing: PdfGeneratedLayout = {
       ...french,
       id: "throwing",
       when: 'notes.deep = "x"'
     };
-    const model = await buildPdfRenderModel(root(), state({ agree: false }), resolver, {}, {
-      pdf: { layouts: [standard, odd, written, throwing, french], defaultLayoutId: "standard" },
-      // The `written` formula does not parse: under the default (fail) that refuses, so
-      // this case pins what the explicit warn opt-in does with it.
-      formulaErrors: "warn",
-      // An answer that cannot be read: reading `notes.deep` throws inside the evaluator (a
-      // function call never does: it is no answer, and a comparison over a non-number is no
-      // answer too). Under a key the form defines (`notes`): a key no component owns is not read
-      // at all.
-      selectionValues: { country: "FR", notes: new Proxy({}, { getOwnPropertyDescriptor: () => { throw new Error("unwritable"); } }) }
-    });
+    const model = await buildPdfRenderModel(
+      root(),
+      state({ agree: false }),
+      resolver,
+      {},
+      {
+        pdf: { layouts: [standard, odd, written, throwing, french], defaultLayoutId: "standard" },
+        // The `written` formula does not parse: under the default (fail) that refuses, so
+        // this case pins what the explicit warn opt-in does with it.
+        formulaErrors: "warn",
+        // An answer that cannot be read: reading `notes.deep` throws inside the evaluator (a
+        // function call never does: it is no answer, and a comparison over a non-number is no
+        // answer too). Under a key the form defines (`notes`): a key no component owns is not read
+        // at all.
+        selectionValues: {
+          country: "FR",
+          notes: new Proxy(
+            {},
+            {
+              getOwnPropertyDescriptor: () => {
+                throw new Error("unwritable");
+              }
+            }
+          )
+        }
+      }
+    );
     expect(model).toMatchObject({ layoutId: "french", layoutChoice: "condition" });
     expect(model.warnings.filter((warning) => warning.code.startsWith("layout."))).toEqual([
-      { code: "layout.conditionInvalid", message: 'The condition of PDF layout "odd" is not one the evaluator can run; it counted as not holding.' },
-      { code: "layout.conditionFailed", message: expect.stringMatching(/^The condition of PDF layout "throwing" could not be evaluated \(.+\); it counted as not holding\.$/) }
+      {
+        code: "layout.conditionInvalid",
+        message: 'The condition of PDF layout "odd" is not one the evaluator can run; it counted as not holding.'
+      },
+      {
+        code: "layout.conditionFailed",
+        message: expect.stringMatching(
+          /^The condition of PDF layout "throwing" could not be evaluated \(.+\); it counted as not holding\.$/
+        )
+      }
     ]);
-    expect(model.warnings.filter((warning) => warning.code === "formula.invalid")).toEqual([{ code: "formula.invalid", message: expect.stringContaining("pdf:written") }]);
+    expect(model.warnings.filter((warning) => warning.code === "formula.invalid")).toEqual([
+      { code: "formula.invalid", message: expect.stringContaining("pdf:written") }
+    ]);
   });
 });
 
@@ -1464,14 +2312,32 @@ describe("buildPdfRenderModel — riskyPatterns", () => {
   const pdfWith = { layouts: [standard, riskyLayout, french], defaultLayoutId: "standard" };
 
   it("refuses a literal risky matches pattern in a layout condition under the default policy, as pattern.risky", async () => {
-    await expect(buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith })).rejects.toMatchObject({ code: "formula_invalid" });
-    await expect(buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith })).rejects.toThrow(/\(F\+\)\+\$/);
+    await expect(
+      buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith })
+    ).rejects.toMatchObject({ code: "formula_invalid" });
+    await expect(buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith })).rejects.toThrow(
+      /\(F\+\)\+\$/
+    );
   });
 
   it("drops the rule with a formula.invalid warning under warn, and compiles it when the host allows risky patterns", async () => {
-    const warned = await buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith, formulaErrors: "warn" });
-    expect(warned.warnings.filter((warning) => warning.code === "formula.invalid")).toEqual([{ code: "formula.invalid", message: expect.stringContaining("pdf:risky") }]);
-    const allowed = await buildPdfRenderModel(root(), state({ country: "FR" }), resolver, {}, { pdf: pdfWith, riskyPatterns: "allow" });
+    const warned = await buildPdfRenderModel(
+      root(),
+      state({ country: "FR" }),
+      resolver,
+      {},
+      { pdf: pdfWith, formulaErrors: "warn" }
+    );
+    expect(warned.warnings.filter((warning) => warning.code === "formula.invalid")).toEqual([
+      { code: "formula.invalid", message: expect.stringContaining("pdf:risky") }
+    ]);
+    const allowed = await buildPdfRenderModel(
+      root(),
+      state({ country: "FR" }),
+      resolver,
+      {},
+      { pdf: pdfWith, riskyPatterns: "allow" }
+    );
     expect(allowed.warnings.filter((warning) => warning.code === "formula.invalid")).toEqual([]);
     expect(allowed).toMatchObject({ layoutId: "french" });
   });
@@ -1482,7 +2348,9 @@ describe("buildPdfRenderModel — answers as the envelope carries them", () => {
     const printed = async (notes: unknown, qty: unknown) => {
       const model = await buildPdfRenderModel(root(), state({ notes, "items[1].qty": qty }), resolver);
       const labelValues = byKind(model.document, "labelValue").map((block) => [block.label, runsText(block.value)]);
-      const rows = byKind(model.document, "table")[1]!.rows.map((row) => row.cells.map((cell) => textOf(cell.blocks[0])));
+      const rows = byKind(model.document, "table")[1]!.rows.map((row) =>
+        row.cells.map((cell) => textOf(cell.blocks[0]))
+      );
       return { labelValues, rows };
     };
     // What a server holds once the submission has crossed the wire as JSON: null.
@@ -1526,14 +2394,21 @@ describe("buildPdfRenderModel — a data grid", () => {
     };
   }
 
-  const rowsOf = (table: Extract<PdfBlock, { kind: "table" }>) => table.rows.map((row) => row.cells.map((cell) => textOf(cell.blocks[0])));
+  const rowsOf = (table: Extract<PdfBlock, { kind: "table" }>) =>
+    table.rows.map((row) => row.cells.map((cell) => textOf(cell.blocks[0])));
 
   it("prints as a table by default: a header from the children's labels, one kept-together row per entry, no unknown-component warning", async () => {
     const model = await buildPdfRenderModel(gridForm(), state(), resolver);
     const tables = byKind(model.document, "table");
     expect(tables).toHaveLength(1);
     const table = tables[0]!;
-    expect(table).toMatchObject({ role: "Table", repeatHeader: true, borders: "all", componentId: "lines", caption: "Line items" });
+    expect(table).toMatchObject({
+      role: "Table",
+      repeatHeader: true,
+      borders: "all",
+      componentId: "lines",
+      caption: "Line items"
+    });
     expect(table.header?.cells.map((cell) => textOf(cell.blocks[0]))).toEqual(["SKU", "Qty"]);
     expect(rowsOf(table)).toEqual([
       ["A-1", "2"],
@@ -1557,15 +2432,25 @@ describe("buildPdfRenderModel — a data grid", () => {
       }
     };
     const form = gridForm({ emptyText: "No lines yet", addLabel: "Add line", rowLabel: "Line" });
-    const french = await buildPdfRenderModel(form, { ...state(), locale: "fr-CA" }, resolver, { locale: "fr-CA", translations });
+    const french = await buildPdfRenderModel(form, { ...state(), locale: "fr-CA" }, resolver, {
+      locale: "fr-CA",
+      translations
+    });
     expect(byKind(french.document, "table")[0]).toMatchObject({ componentId: "lines", caption: "Lignes de commande" });
     // Another language keeps the string.
     const english = await buildPdfRenderModel(form, state(), resolver, { locale: "en-CA", translations });
     expect(byKind(english.document, "table")[0]).toMatchObject({ caption: "Line items" });
     // The sections rendition heads its rows as the screen does: the grid's rowLabel, worded for
     // the language, else the engine's "Row n".
-    const rowTranslations: FormTranslations = { "fr-CA": { components: { lines: { rowLabel: entry("Ligne {{n}}", "Line {{n}}") } } } };
-    const sections = await buildPdfRenderModel(gridForm({ rowLabel: "Line {{n}}", pdf: { rendition: "sections" } }), { ...state(), locale: "fr-CA" }, resolver, { locale: "fr-CA", translations: rowTranslations });
+    const rowTranslations: FormTranslations = {
+      "fr-CA": { components: { lines: { rowLabel: entry("Ligne {{n}}", "Line {{n}}") } } }
+    };
+    const sections = await buildPdfRenderModel(
+      gridForm({ rowLabel: "Line {{n}}", pdf: { rendition: "sections" } }),
+      { ...state(), locale: "fr-CA" },
+      resolver,
+      { locale: "fr-CA", translations: rowTranslations }
+    );
     expect(byKind(sections.document, "heading").map(textOf)).toEqual(expect.arrayContaining(["Ligne 1", "Ligne 2"]));
     const unlabelled = await buildPdfRenderModel(gridForm({ pdf: { rendition: "sections" } }), state(), resolver);
     expect(byKind(unlabelled.document, "heading").map(textOf)).toEqual(expect.arrayContaining(["Row 1", "Row 2"]));
@@ -1574,7 +2459,10 @@ describe("buildPdfRenderModel — a data grid", () => {
     for (const key of ["items[0].sku", "items[0].qty", "items[1].sku", "items[1].qty"]) {
       delete noRows.values[key];
     }
-    const empty = await buildPdfRenderModel(form, { ...noRows, locale: "fr-CA" }, resolver, { locale: "fr-CA", translations });
+    const empty = await buildPdfRenderModel(form, { ...noRows, locale: "fr-CA" }, resolver, {
+      locale: "fr-CA",
+      translations
+    });
     expect(byKind(empty.document, "table")[0]!.rows).toEqual([]);
     const everything = JSON.stringify([french.document, empty.document]);
     for (const word of ["Aucune ligne", "No lines yet", "Ajouter une ligne", "Add line"]) {
@@ -1585,7 +2473,20 @@ describe("buildPdfRenderModel — a data grid", () => {
   it("prints rows stored whole as a list the way it prints flat keys, and a data key is read from its own place in the row", async () => {
     const form = gridForm();
     form.children!.content![0]!.children!.content![1]!.configuration = { label: "Qty", dataKey: "quantity" };
-    const whole = await buildPdfRenderModel(form, state({ "items[0].sku": undefined, "items[0].qty": undefined, "items[1].sku": undefined, "items[1].qty": undefined, items: [{ sku: "C-3", quantity: 7 }, { sku: "D-4", quantity: 8 }] }), resolver);
+    const whole = await buildPdfRenderModel(
+      form,
+      state({
+        "items[0].sku": undefined,
+        "items[0].qty": undefined,
+        "items[1].sku": undefined,
+        "items[1].qty": undefined,
+        items: [
+          { sku: "C-3", quantity: 7 },
+          { sku: "D-4", quantity: 8 }
+        ]
+      }),
+      resolver
+    );
     expect(rowsOf(byKind(whole.document, "table")[0]!)).toEqual([
       ["C-3", "7"],
       ["D-4", "8"]
@@ -1605,14 +2506,28 @@ describe("buildPdfRenderModel — a data grid", () => {
       configuration: { label: "Where", dataKey: "address" },
       children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
     });
-    const model = await buildPdfRenderModel(form, state({ "items[0].address.city": "Ottawa", "items[1].address.city": "Hull" }), resolver);
+    const model = await buildPdfRenderModel(
+      form,
+      state({ "items[0].address.city": "Ottawa", "items[1].address.city": "Hull" }),
+      resolver
+    );
     const table = byKind(model.document, "table")[0]!;
     expect(table.header?.cells.map((cell) => textOf(cell.blocks[0]))).toEqual(["SKU", "Qty", "City"]);
     expect(rowsOf(table).map((row) => row[2])).toEqual(["Ottawa", "Hull"]);
   });
 
   it("draws an empty row as a blank table row and a grid with no rows as a header alone", async () => {
-    const blank = await buildPdfRenderModel(gridForm(), state({ items: [{}, { sku: "Z" }], "items[0].sku": undefined, "items[0].qty": undefined, "items[1].sku": undefined, "items[1].qty": undefined }), resolver);
+    const blank = await buildPdfRenderModel(
+      gridForm(),
+      state({
+        items: [{}, { sku: "Z" }],
+        "items[0].sku": undefined,
+        "items[0].qty": undefined,
+        "items[1].sku": undefined,
+        "items[1].qty": undefined
+      }),
+      resolver
+    );
     expect(rowsOf(byKind(blank.document, "table")[0]!)).toEqual([
       ["", ""],
       ["Z", ""]
@@ -1620,14 +2535,30 @@ describe("buildPdfRenderModel — a data grid", () => {
     // Rows drawn with nothing answered yet hold their keys as `undefined` in a live form's state
     // and each prints as a blank row, as the server's PDF of the posted `items: [{}, {}]`
     // does; one between two answered rows is not folded into the next.
-    const drawn = await buildPdfRenderModel(gridForm(), state({ "items[0].sku": undefined, "items[0].qty": undefined, "items[1].sku": undefined, "items[1].qty": undefined }), resolver);
+    const drawn = await buildPdfRenderModel(
+      gridForm(),
+      state({
+        "items[0].sku": undefined,
+        "items[0].qty": undefined,
+        "items[1].sku": undefined,
+        "items[1].qty": undefined
+      }),
+      resolver
+    );
     expect(rowsOf(byKind(drawn.document, "table")[0]!)).toEqual([
       ["", ""],
       ["", ""]
     ]);
     const middle = await buildPdfRenderModel(
       gridForm(),
-      state({ "items[0].sku": "A", "items[0].qty": undefined, "items[1].sku": undefined, "items[1].qty": undefined, "items[2].sku": "C", "items[2].qty": undefined }),
+      state({
+        "items[0].sku": "A",
+        "items[0].qty": undefined,
+        "items[1].sku": undefined,
+        "items[1].qty": undefined,
+        "items[2].sku": "C",
+        "items[2].qty": undefined
+      }),
       resolver
     );
     expect(rowsOf(byKind(middle.document, "table")[0]!)).toEqual([
@@ -1649,7 +2580,11 @@ describe("buildPdfRenderModel — a data grid", () => {
     const groups = byKind(stacked.document, "group").filter((block) => block.role === "Sect");
     expect(groups).toHaveLength(2);
     expect(groups.map((group) => textOf(group.blocks[0]))).toEqual(["Row 1", "Row 2"]);
-    expect(groups[1]!.blocks.filter((block) => block.kind === "labelValue").map((block) => [block.label, runsText(block.value)])).toEqual([
+    expect(
+      groups[1]!.blocks
+        .filter((block) => block.kind === "labelValue")
+        .map((block) => [block.label, runsText(block.value)])
+    ).toEqual([
       ["SKU", "B-2"],
       ["Qty", "5"]
     ]);
@@ -1660,21 +2595,51 @@ describe("buildPdfRenderModel — a data grid", () => {
   });
 
   it("lets a layout's binding, the instance or renditionDefaults pick either rendition over the grid's own layout", async () => {
-    const layoutFor = (configuration: Record<string, unknown>, renditionDefaults?: Record<string, string>): PdfGeneratedLayout => ({
+    const layoutFor = (
+      configuration: Record<string, unknown>,
+      renditionDefaults?: Record<string, string>
+    ): PdfGeneratedLayout => ({
       id: "g",
       kind: "generated",
       ...(renditionDefaults ? { renditionDefaults } : {}),
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "b", type: "pdf-field", configuration: { componentId: "lines", ...configuration } }], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "b", type: "pdf-field", configuration: { componentId: "lines", ...configuration } }],
+          header: [],
+          footer: []
+        }
+      }
     });
-    const bound = await buildPdfRenderModel(gridForm({ layout: "stacked" }), state(), resolver, {}, { layout: layoutFor({ rendition: "table" }) });
+    const bound = await buildPdfRenderModel(
+      gridForm({ layout: "stacked" }),
+      state(),
+      resolver,
+      {},
+      { layout: layoutFor({ rendition: "table" }) }
+    );
     expect(byKind(bound.document, "table")).toHaveLength(1);
-    const defaults = await buildPdfRenderModel(gridForm(), state(), resolver, {}, { layout: layoutFor({}, { dataGrid: "sections" }) });
+    const defaults = await buildPdfRenderModel(
+      gridForm(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutFor({}, { dataGrid: "sections" }) }
+    );
     expect(byKind(defaults.document, "table")).toHaveLength(0);
     expect(byKind(defaults.document, "group").filter((block) => block.role === "Sect")).toHaveLength(2);
     const instance = await buildPdfRenderModel(gridForm({ pdf: { rendition: "sections" } }), state(), resolver);
     expect(byKind(instance.document, "table")).toHaveLength(0);
     // A rendition the collection set lacks is skipped quietly for a wildcard: the grid still prints as its default.
-    const wildcard = await buildPdfRenderModel(gridForm(), state(), resolver, {}, { layout: layoutFor({}, { "*": "field" }) });
+    const wildcard = await buildPdfRenderModel(
+      gridForm(),
+      state(),
+      resolver,
+      {},
+      { layout: layoutFor({}, { "*": "field" }) }
+    );
     expect(byKind(wildcard.document, "table")).toHaveLength(1);
   });
 
@@ -1682,6 +2647,8 @@ describe("buildPdfRenderModel — a data grid", () => {
     const form = gridForm();
     form.children!.content!.push({ id: "mystery", type: "mystery", configuration: { label: "Mystery" } });
     const model = await buildPdfRenderModel(form, state(), resolver);
-    expect(model.warnings.map((warning) => [warning.code, warning.componentId])).toEqual([["component.unknown", "mystery"]]);
+    expect(model.warnings.map((warning) => [warning.code, warning.componentId])).toEqual([
+      ["component.unknown", "mystery"]
+    ]);
   });
 });

@@ -55,9 +55,7 @@ function stableObject(input: unknown): unknown {
     // the sandbox kernel's (`kernelSortKeys`): the browser, the sandbox program, the PHP port
     // and the Data tab must all digest the same bytes, and ICU collation (`localeCompare`)
     // orders upper and lower case, punctuation and astral-plane keys differently from it.
-    const entries = Object.entries(input as Record<string, unknown>).sort(([a], [b]) =>
-      a < b ? -1 : a > b ? 1 : 0
-    );
+    const entries = Object.entries(input as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
     return Object.fromEntries(entries.map(([key, value]) => [key, stableObject(value)]));
   }
@@ -65,9 +63,7 @@ function stableObject(input: unknown): unknown {
   return input;
 }
 
-export function canonicalizeSubmission(
-  submission: CanonicalSubmission
-): CanonicalSubmission {
+export function canonicalizeSubmission(submission: CanonicalSubmission): CanonicalSubmission {
   return stableObject(submission) as CanonicalSubmission;
 }
 
@@ -94,7 +90,8 @@ export function signedCanonicalOf(
 ): string {
   const envelope = "payload" in document ? document.payload : document;
   const { signatures: _signatures, ...unsigned } = envelope;
-  const part = scope === "values" ? unsigned.submission.values : scope === "submission" ? unsigned.submission : unsigned;
+  const part =
+    scope === "values" ? unsigned.submission.values : scope === "submission" ? unsigned.submission : unsigned;
   const words = signingStatementOf(statement);
   return canonicalizeJcs(words === undefined ? part : { document: part, statement: words });
 }
@@ -104,7 +101,10 @@ export function signedCanonicalOf(
  * with {@link readSigningFormat}. Nothing when neither is a format this engine signs under: such
  * a signature is invalid, since no verifier can rebuild what it covers.
  */
-export function signatureFormatOf(document: CanonicalSubmission | SignedSubmissionDocument, signature: Pick<SignatureResult, "format"> | undefined): SubmissionSigningFormat | undefined {
+export function signatureFormatOf(
+  document: CanonicalSubmission | SignedSubmissionDocument,
+  signature: Pick<SignatureResult, "format"> | undefined
+): SubmissionSigningFormat | undefined {
   return readSigningFormat(signature?.format ?? ("payload" in document ? document.format : undefined));
 }
 
@@ -112,7 +112,10 @@ export function signatureFormatOf(document: CanonicalSubmission | SignedSubmissi
  * The exact text one delivered signature covers: its own format's scope, and its own
  * statement. Nothing when its format is unreadable ({@link signatureFormatOf}).
  */
-export function signedCanonicalForSignature(document: CanonicalSubmission | SignedSubmissionDocument, signature: Pick<SignatureResult, "format" | "statement">): string | undefined {
+export function signedCanonicalForSignature(
+  document: CanonicalSubmission | SignedSubmissionDocument,
+  signature: Pick<SignatureResult, "format" | "statement">
+): string | undefined {
   const format = signatureFormatOf(document, signature);
   return format === undefined ? undefined : signedCanonicalOf(document, format.scope, signature.statement);
 }

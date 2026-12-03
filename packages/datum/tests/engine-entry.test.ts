@@ -19,11 +19,25 @@ let out: string;
 
 beforeAll(() => {
   out = mkdtempSync(join(tmpdir(), "datum-engine-entry-"));
-  execFileSync(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "build", "--mode", "engine", "--outDir", out, "--emptyOutDir", "--logLevel", "error"], {
-    cwd: root,
-    env: { ...process.env, DATUM_BUNDLE_FORMAT: "es" },
-    stdio: "pipe"
-  });
+  execFileSync(
+    process.execPath,
+    [
+      join(root, "node_modules", "vite", "bin", "vite.js"),
+      "build",
+      "--mode",
+      "engine",
+      "--outDir",
+      out,
+      "--emptyOutDir",
+      "--logLevel",
+      "error"
+    ],
+    {
+      cwd: root,
+      env: { ...process.env, DATUM_BUNDLE_FORMAT: "es" },
+      stdio: "pipe"
+    }
+  );
 }, 120_000);
 
 afterAll(() => {
@@ -33,7 +47,11 @@ afterAll(() => {
 /** Runs `script` as an ES module in a plain node process with the built entry's URL as `ENGINE`. */
 function runInNode(script: string): string {
   const engine = pathToFileURL(join(out, "datum-engine.js")).href;
-  return execFileSync(process.execPath, ["--input-type=module", "-e", `const ENGINE = ${JSON.stringify(engine)};\n${script}`], { encoding: "utf8", stdio: "pipe" });
+  return execFileSync(
+    process.execPath,
+    ["--input-type=module", "-e", `const ENGINE = ${JSON.stringify(engine)};\n${script}`],
+    { encoding: "utf8", stdio: "pipe" }
+  );
 }
 
 describe("datum-engine.js", () => {
@@ -225,7 +243,11 @@ describe("datum-engine.js", () => {
         journeyId: "apply",
         formId: "benefit-check",
         values: { fullName: "Ada Lovelace", children: 0 },
-        document: { formId: "benefit-check", journey: { id: "apply" }, values: { fullName: "Ada Lovelace", children: 0 } },
+        document: {
+          formId: "benefit-check",
+          journey: { id: "apply" },
+          values: { fullName: "Ada Lovelace", children: 0 }
+        },
         signal: true
       },
       {
@@ -234,7 +256,11 @@ describe("datum-engine.js", () => {
         journeyId: "apply",
         formId: "benefit-check",
         values: { fullName: "Ada Lovelace", children: 2 },
-        document: { formId: "benefit-check", journey: { id: "apply" }, values: { fullName: "Ada Lovelace", children: 2 } },
+        document: {
+          formId: "benefit-check",
+          journey: { id: "apply" },
+          values: { fullName: "Ada Lovelace", children: 2 }
+        },
         signal: true
       }
     ]);

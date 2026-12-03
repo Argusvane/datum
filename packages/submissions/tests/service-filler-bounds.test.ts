@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "@argusvane/datum-engine";
 
-import { InMemorySubmissionStore, MAX_BODY_DEPTH, createKernelValidator, createSubmissionService, statusOf, type SubmissionValidator } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  MAX_BODY_DEPTH,
+  createKernelValidator,
+  createSubmissionService,
+  statusOf,
+  type SubmissionValidator
+} from "../src/index.js";
 import { createQuickJsValidator } from "../src/node.js";
 
 /**
@@ -15,10 +22,23 @@ const FORM: FormDefinition = {
   id: "f",
   version: "1",
   schemaVersion: "1",
-  root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { required: true } }, { id: "upload", type: "file", configuration: {} }] } }
+  root: {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        { id: "name", type: "text", configuration: { required: true } },
+        { id: "upload", type: "file", configuration: {} }
+      ]
+    }
+  }
 };
 const env = (values: Record<string, unknown>) => ({
-  versionContext: { form: { id: "f", version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "f", version: "1" },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale: "en", values }
 });
 /** A list nested `depth` levels, built without recursion. */
@@ -59,18 +79,40 @@ describe("the filler's bounds at the submissions service", () => {
       const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
       await service.register(FORM);
       for (const depth of [400, 200_000]) {
-        const outcome = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(depth) }) as never }).then(() => "judged", refusal);
+        const outcome = await service
+          .receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(depth) }) as never })
+          .then(() => "judged", refusal);
         seen.push(`${label} ${depth} ${outcome}`);
       }
-      const bare = await service.receive({ submissionKey: crypto.randomUUID(), formId: "f", formVersion: "1", values: { name: "a", deep: nested(200_000) } }).then(() => "judged", refusal);
+      const bare = await service
+        .receive({
+          submissionKey: crypto.randomUUID(),
+          formId: "f",
+          formVersion: "1",
+          values: { name: "a", deep: nested(200_000) }
+        })
+        .then(() => "judged", refusal);
       seen.push(`${label} bare ${bare}`);
       // The envelope's own levels (the body, submission, values) and the answer's stay inside the bound.
-      const inside = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 4) }) as never });
+      const inside = await service.receive({
+        submissionKey: crypto.randomUUID(),
+        document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 4) }) as never
+      });
       seen.push(`${label} inside ${inside.record.status}`);
       // The bound itself: three envelope levels over the answer's, so a body of exactly
       // MAX_BODY_DEPTH levels is judged and one level more is the filler's 400.
-      const atBound = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 3) }) as never }).then((result) => result.record.status, refusal);
-      const pastBound = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 2) }) as never }).then((result) => result.record.status, refusal);
+      const atBound = await service
+        .receive({
+          submissionKey: crypto.randomUUID(),
+          document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 3) }) as never
+        })
+        .then((result) => result.record.status, refusal);
+      const pastBound = await service
+        .receive({
+          submissionKey: crypto.randomUUID(),
+          document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 2) }) as never
+        })
+        .then((result) => result.record.status, refusal);
       seen.push(`${label} at ${atBound}`, `${label} past ${pastBound}`);
     });
     // The bound sits under the sandbox's 320-level request limit with room for the context's own levels.
@@ -91,12 +133,19 @@ describe("the filler's bounds at the submissions service", () => {
     const refusing: SubmissionValidator = {
       id: "refusing",
       validate: async () => {
-        throw Object.assign(new Error("The request nests deeper than 320 levels; the sandbox refuses it before parsing"), { code: "request_refused" });
+        throw Object.assign(
+          new Error("The request nests deeper than 320 levels; the sandbox refuses it before parsing"),
+          { code: "request_refused" }
+        );
       }
     };
     const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator: refusing });
     await service.register(FORM);
-    expect(await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a" }) as never }).then(() => "judged", refusal)).toBe("bad_document:400");
+    expect(
+      await service
+        .receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a" }) as never })
+        .then(() => "judged", refusal)
+    ).toBe("bad_document:400");
   });
 
   it("judges a body of about 900 KB (an attachment inline) under the default QuickJS budget, on a worker and on the calling thread", async () => {
@@ -106,8 +155,17 @@ describe("the filler's bounds at the submissions service", () => {
         const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
         await service.register(FORM);
         const data = "A".repeat(900 * 1024);
-        const upload = { storage: "inline", name: "scan.pdf", type: "application/pdf", size: Math.floor((data.length * 3) / 4), data };
-        const received = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "Ada", upload }) as never });
+        const upload = {
+          storage: "inline",
+          name: "scan.pdf",
+          type: "application/pdf",
+          size: Math.floor((data.length * 3) / 4),
+          data
+        };
+        const received = await service.receive({
+          submissionKey: crypto.randomUUID(),
+          document: env({ name: "Ada", upload }) as never
+        });
         expect(received.record.status, `worker ${String(worker)}`).toBe("accepted");
       } finally {
         await validator.dispose();
@@ -116,7 +174,10 @@ describe("the filler's bounds at the submissions service", () => {
   }, 120_000);
 
   it("answers only public, check and inspect: the test op is refused as bad_document", async () => {
-    const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
+    const service = createSubmissionService({
+      store: new InMemorySubmissionStore(),
+      validator: createKernelValidator()
+    });
     await service.register(FORM);
     await expect(service.inspect("f@1", "test" as never)).rejects.toMatchObject({ code: "bad_document" });
     await expect(service.inspect("f@1", "check")).resolves.toMatchObject({ ok: true, op: "check" });
@@ -124,7 +185,10 @@ describe("the filler's bounds at the submissions service", () => {
 
   it("refuses to bind a program older than the ABI this package speaks, on a worker and on the calling thread", async () => {
     for (const worker of [true, false]) {
-      await expect(createQuickJsValidator({ worker, program: STALE }), `worker ${String(worker)}`).rejects.toMatchObject({ code: "abi_mismatch" });
+      await expect(
+        createQuickJsValidator({ worker, program: STALE }),
+        `worker ${String(worker)}`
+      ).rejects.toMatchObject({ code: "abi_mismatch" });
     }
   }, 60_000);
 });

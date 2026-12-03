@@ -8,7 +8,14 @@ import { EagerJourneyRenderKit } from "../form-engine/render/core/journey-render
 import { buildReviewModel, type ReviewRow } from "../form-engine/render/core/journey-review.js";
 import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-render-bridge.js";
 import { answerTextOf } from "../form-engine/render/print/field-answer.js";
-import { buildPrintDocument, buildPrintModel, printAnswerText, type PrintField, type PrintModel, type PrintNode } from "../form-engine/render/print/index.js";
+import {
+  buildPrintDocument,
+  buildPrintModel,
+  printAnswerText,
+  type PrintField,
+  type PrintModel,
+  type PrintNode
+} from "../form-engine/render/print/index.js";
 import type { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { definitionOf, runtimeOf } from "./live-chrome-harness.js";
 
@@ -19,7 +26,13 @@ import { definitionOf, runtimeOf } from "./live-chrome-harness.js";
  */
 
 function definition(children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: children } }, ...extra } as FormDefinition;
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: children } },
+    ...extra
+  } as FormDefinition;
 }
 
 async function printOf(runtime: FormRuntime, rendition: "answers" | "filled" = "answers"): Promise<PrintModel> {
@@ -27,7 +40,8 @@ async function printOf(runtime: FormRuntime, rendition: "answers" | "filled" = "
 }
 
 function fieldOf(model: PrintModel, id: string): PrintField {
-  const walk = (nodes: readonly PrintNode[]): PrintNode[] => nodes.flatMap((node) => [node, ...("children" in node ? walk(node.children) : [])]);
+  const walk = (nodes: readonly PrintNode[]): PrintNode[] =>
+    nodes.flatMap((node) => [node, ...("children" in node ? walk(node.children) : [])]);
   return walk(model.nodes).find((node): node is PrintField => node.kind === "field" && node.id === id)!;
 }
 
@@ -76,7 +90,12 @@ describe("a choice no option lists", () => {
 
 describe("an answer of spaces alone", () => {
   it("prints Not answered", async () => {
-    const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }, { id: "notes", type: "textarea", configuration: { label: "Notes" } }]));
+    const runtime = runtimeOf(
+      definition([
+        { id: "name", type: "text", configuration: { label: "Name" } },
+        { id: "notes", type: "textarea", configuration: { label: "Notes" } }
+      ])
+    );
     runtime.setValue("name", "   ");
     runtime.setValue("notes", " \n\t ");
     const model = await printOf(runtime);
@@ -88,15 +107,33 @@ describe("an answer of spaces alone", () => {
   });
 
   it("is a required answer missing on Check answers, with an Enter link", async () => {
-    const journey = { id: "apply", pages: [{ id: "one", title: "You", components: ["name"] }, { id: "check", kind: "review", title: "Check", components: [] }] } as Journey;
-    const runtime = runtimeOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }], { journey: { journeys: [journey] } }));
+    const journey = {
+      id: "apply",
+      pages: [
+        { id: "one", title: "You", components: ["name"] },
+        { id: "check", kind: "review", title: "Check", components: [] }
+      ]
+    } as Journey;
+    const runtime = runtimeOf(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }], {
+        journey: { journeys: [journey] }
+      })
+    );
     runtime.startJourney("apply");
     runtime.setValue("name", "Ada");
     expect((await runtime.nextPage()).pageId).toBe("check");
     runtime.setValue("name", "   ");
     const output = await buildRuntimeRenderOutput(runtime, "interactive", { journeyKit: EagerJourneyRenderKit });
-    const review = buildReviewModel({ view: runtime.journeyView()!, components: output.components, locale: "en", sources: {}, text: createFormTextResolver("en") })!;
-    const row = review.sections.flatMap((section) => section.items).find((item): item is ReviewRow => item.kind === "row" && item.componentId === "name");
+    const review = buildReviewModel({
+      view: runtime.journeyView()!,
+      components: output.components,
+      locale: "en",
+      sources: {},
+      text: createFormTextResolver("en")
+    })!;
+    const row = review.sections
+      .flatMap((section) => section.items)
+      .find((item): item is ReviewRow => item.kind === "row" && item.componentId === "name");
     expect(row).toMatchObject({ status: "missing", value: "" });
     expect(row?.enter?.pageId).toBe("one");
   });
@@ -107,7 +144,10 @@ describe("a lone checkbox", () => {
     const runtime = runtimeOf(definition([{ id: "agree", type: "checkbox", configuration: { label: "I agree" } }]));
     // The value as read, whatever writing it would have made of it.
     for (const stored of ["true", 1, "on", "yes", false, "false"]) {
-      expect(await answerOf(runtime, "agree", "checkbox", { stored }), String(stored)).toEqual({ text: "", empty: true });
+      expect(await answerOf(runtime, "agree", "checkbox", { stored }), String(stored)).toEqual({
+        text: "",
+        empty: true
+      });
     }
     runtime.setValue("agree", true);
     expect(fieldOf(await printOf(runtime), "agree").empty).toBe(false);
@@ -118,7 +158,11 @@ describe("a lone checkbox", () => {
 describe("a secret's answer", () => {
   for (const [name, node, kinds] of [
     ["a password type", { id: "pw", type: "password", configuration: { label: "Password" } }, undefined],
-    ["a password type read as text", { id: "pw", type: "password", configuration: { label: "Password" } }, { password: "text" }]
+    [
+      "a password type read as text",
+      { id: "pw", type: "password", configuration: { label: "Password" } },
+      { password: "text" }
+    ]
   ] as Array<[string, ComponentNode, Record<string, string> | undefined]>) {
     it(`prints as a mask: ${name}`, async () => {
       const runtime = runtimeOf(definition([node], kinds ? { kinds } : {}));

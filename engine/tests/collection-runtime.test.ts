@@ -33,8 +33,6 @@ describe("collection runtime", () => {
     const context = runtime.rowContext("addresses", 0);
     expect(context.rowData.city).toBe("Montreal");
 
-    expect(CollectionRuntime.buildItemPath("addresses", 0, "postalCode")).toBe(
-      "addresses[0].postalCode"
-    );
+    expect(CollectionRuntime.buildItemPath("addresses", 0, "postalCode")).toBe("addresses[0].postalCode");
   });
 });

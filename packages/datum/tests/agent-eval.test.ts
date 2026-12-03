@@ -60,7 +60,10 @@ interface FakeRunner {
   call(name: string, input: unknown): Promise<string>;
 }
 
-function fakeRunner(handlers: Record<string, (input: any) => unknown>, annotations: Record<string, Record<string, unknown>> = {}): FakeRunner {
+function fakeRunner(
+  handlers: Record<string, (input: any) => unknown>,
+  annotations: Record<string, Record<string, unknown>> = {}
+): FakeRunner {
   const calls: { name: string; input: unknown }[] = [];
   return {
     calls,
@@ -77,14 +80,41 @@ function fakeRunner(handlers: Record<string, (input: any) => unknown>, annotatio
 }
 
 const TOOLS = [
-  { name: "check", title: "Check", description: "Check it.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
-  { name: "set_answers", title: "Fill", description: "Fill it.", inputSchema: { type: "object", properties: {} }, annotations: {} },
-  { name: "submit", title: "Submit", description: "Submit it.", inputSchema: { type: "object", properties: {} }, annotations: { consequentialHint: true } }
+  {
+    name: "check",
+    title: "Check",
+    description: "Check it.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true }
+  },
+  {
+    name: "set_answers",
+    title: "Fill",
+    description: "Fill it.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: {}
+  },
+  {
+    name: "submit",
+    title: "Submit",
+    description: "Submit it.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { consequentialHint: true }
+  }
 ];
 const ANNOTATIONS = Object.fromEntries(TOOLS.map((tool) => [tool.name, tool.annotations]));
 
 function message(content: unknown[], stopReason: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { id: "msg_1", type: "message", role: "assistant", model: DEFAULT_MODEL, content, stop_reason: stopReason, usage: { input_tokens: 100, output_tokens: 10 }, ...extra };
+  return {
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model: DEFAULT_MODEL,
+    content,
+    stop_reason: stopReason,
+    usage: { input_tokens: 100, output_tokens: 10 },
+    ...extra
+  };
 }
 
 interface Seen {
@@ -110,9 +140,14 @@ function stubFetch(answers: (Response | Error)[]): { fetchImpl: typeof fetch; se
   return { fetchImpl, seen };
 }
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers });
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
+  new Response(JSON.stringify(body), { status, headers });
 
-function claudeArgs(runner: FakeRunner, fetchImpl: typeof fetch, extra: Record<string, unknown> = {}): Record<string, unknown> {
+function claudeArgs(
+  runner: FakeRunner,
+  fetchImpl: typeof fetch,
+  extra: Record<string, unknown> = {}
+): Record<string, unknown> {
   return {
     runner,
     tools: TOOLS,
@@ -153,8 +188,41 @@ describe("the command line", () => {
   });
 
   it("reads every flag, in both spellings", () => {
-    const parsed = parseArgs(["--task", "build", "--driver", "claude", "--runs", "3", "--model", "claude-opus-5-5", "--effort", "low", "--no-fallbacks", "--max-turns", "12", "--out", "/tmp/evals", "--port", "4999", "--headed"], {});
-    expect(parsed.options).toEqual({ task: "build", driver: "claude", runs: 3, model: "claude-opus-5-5", effort: "low", fallbacks: false, maxTurns: 12, out: "/tmp/evals", port: 4999, headed: true });
+    const parsed = parseArgs(
+      [
+        "--task",
+        "build",
+        "--driver",
+        "claude",
+        "--runs",
+        "3",
+        "--model",
+        "claude-opus-5-5",
+        "--effort",
+        "low",
+        "--no-fallbacks",
+        "--max-turns",
+        "12",
+        "--out",
+        "/tmp/evals",
+        "--port",
+        "4999",
+        "--headed"
+      ],
+      {}
+    );
+    expect(parsed.options).toEqual({
+      task: "build",
+      driver: "claude",
+      runs: 3,
+      model: "claude-opus-5-5",
+      effort: "low",
+      fallbacks: false,
+      maxTurns: 12,
+      out: "/tmp/evals",
+      port: 4999,
+      headed: true
+    });
     expect(parseArgs(["--task=fill", "--runs=2"], {}).options).toMatchObject({ task: "fill", runs: 2 });
   });
 
@@ -199,13 +267,21 @@ describe("transcripts", () => {
     const first = writeTranscript(dir, { task: "summarise", driver: "scripted", run: 0 }, undefined);
     const second = writeTranscript(dir, { task: "summarise", driver: "scripted", run: 0 }, undefined);
     expect([first.run, second.run]).toEqual([1, 2]);
-    expect(readdirSync(dir).filter((name) => name.startsWith("summarise-")).sort()).toEqual(["summarise-scripted-1.json", "summarise-scripted-2.json"]);
+    expect(
+      readdirSync(dir)
+        .filter((name) => name.startsWith("summarise-"))
+        .sort()
+    ).toEqual(["summarise-scripted-1.json", "summarise-scripted-2.json"]);
     expect(JSON.parse(readFileSync(second.path, "utf8")).run).toBe(2);
   });
 
   it("creates the folder and keeps the key out of the file", () => {
     const dir = join(tempDir(), "nested", "evals");
-    const written = writeTranscript(dir, { task: "fill", driver: "claude", run: 0, error: { message: `bad key ${KEY}` } }, KEY);
+    const written = writeTranscript(
+      dir,
+      { task: "fill", driver: "claude", run: 0, error: { message: `bad key ${KEY}` } },
+      KEY
+    );
     const text = readFileSync(written.path, "utf8");
     expect(text).not.toContain(KEY);
     expect(text).toContain("[redacted]");
@@ -216,7 +292,13 @@ describe("transcripts", () => {
 
 describe("the scripted driver", () => {
   it("has a fixed step list per task, with no consequential tool", () => {
-    expect(scriptedSteps("fill").map((step: any) => step.tool)).toEqual(["describe_form", "set_answers", "edit_rows", "edit_rows", "check"]);
+    expect(scriptedSteps("fill").map((step: any) => step.tool)).toEqual([
+      "describe_form",
+      "set_answers",
+      "edit_rows",
+      "edit_rows",
+      "check"
+    ]);
     expect(scriptedSteps("fill")[1].input.answers.costs).toHaveLength(2);
     expect(scriptedSteps("fill")[3].input).toEqual({ collection: "costs", action: "remove", index: 2 });
     expect(scriptedSteps("summarise")).toEqual([
@@ -224,8 +306,16 @@ describe("the scripted driver", () => {
       { tool: "get_answers", input: { scope: "all", includeEmpty: true } },
       { tool: "check", input: {} }
     ]);
-    expect(scriptedSteps("build").map((step: any) => step.tool)).toEqual(["describe_builder", "add_components", "check_form", "write_test", "run_tests"]);
-    const everything = ["fill", "summarise", "build"].flatMap((task) => scriptedSteps(task).map((step: any) => step.tool));
+    expect(scriptedSteps("build").map((step: any) => step.tool)).toEqual([
+      "describe_builder",
+      "add_components",
+      "check_form",
+      "write_test",
+      "run_tests"
+    ]);
+    const everything = ["fill", "summarise", "build"].flatMap((task) =>
+      scriptedSteps(task).map((step: any) => step.tool)
+    );
     expect(everything).not.toContain("submit");
     expect(everything).not.toContain("save");
     expect(() => scriptedSteps("nonsense")).toThrow();
@@ -233,7 +323,10 @@ describe("the scripted driver", () => {
 
   it("runs every step, one turn each, and ends with the fixed text", async () => {
     const ok = () => ({ ok: true });
-    const runner = fakeRunner({ describe_form: ok, get_answers: ok, check: () => ({ ok: true, toolset: "datum-form/1" }) }, ANNOTATIONS);
+    const runner = fakeRunner(
+      { describe_form: ok, get_answers: ok, check: () => ({ ok: true, toolset: "datum-form/1" }) },
+      ANNOTATIONS
+    );
     const outcome = await runScripted({ task: "summarise", runner });
     expect(outcome.end).toBe("done");
     expect(outcome.turns).toHaveLength(3);
@@ -245,7 +338,11 @@ describe("the scripted driver", () => {
   });
 
   it("aborts at the first result with ok false", async () => {
-    const runner = fakeRunner({ describe_form: () => ({ ok: true }), get_answers: () => ({ ok: false, code: "busy" }), check: () => ({ ok: true }) });
+    const runner = fakeRunner({
+      describe_form: () => ({ ok: true }),
+      get_answers: () => ({ ok: false, code: "busy" }),
+      check: () => ({ ok: true })
+    });
     const outcome = await runScripted({ task: "summarise", runner });
     expect(outcome.end).toBe("step-failed");
     expect(outcome.turns).toHaveLength(2);
@@ -258,7 +355,12 @@ describe("the scripted driver", () => {
       { tool: "check", input: {}, expect: "busy" },
       { tool: "describe_form", input: {} }
     ];
-    const run = (check: unknown) => runScripted({ task: "summarise", steps, runner: fakeRunner({ check: () => check, describe_form: () => ({ ok: true }) }) });
+    const run = (check: unknown) =>
+      runScripted({
+        task: "summarise",
+        steps,
+        runner: fakeRunner({ check: () => check, describe_form: () => ({ ok: true }) })
+      });
     const expected = await run({ ok: false, code: "busy" });
     expect(expected.end).toBe("done");
     expect(expected.turns).toHaveLength(2);
@@ -274,13 +376,20 @@ describe("the scripted driver", () => {
     const runner = fakeRunner({});
     const outcome = await runScripted({ task: "summarise", runner });
     expect(outcome.end).toBe("step-failed");
-    expect(outcome.turns[0].calls[0]).toMatchObject({ name: "describe_form", ok: false, error: "no tool named describe_form" });
+    expect(outcome.turns[0].calls[0]).toMatchObject({
+      name: "describe_form",
+      ok: false,
+      error: "no tool named describe_form"
+    });
   });
 });
 
 describe("the Claude driver over a stubbed fetch", () => {
   it("runs two tool_use blocks in order and answers with one user message of two tool_results", async () => {
-    const runner = fakeRunner({ check: () => ({ ok: true, passes: true }), set_answers: () => ({ ok: true }) }, ANNOTATIONS);
+    const runner = fakeRunner(
+      { check: () => ({ ok: true, passes: true }), set_answers: () => ({ ok: true }) },
+      ANNOTATIONS
+    );
     const { fetchImpl, seen } = stubFetch([
       json(
         message(
@@ -301,9 +410,19 @@ describe("the Claude driver over a stubbed fetch", () => {
     const second = seen[1]!.body.messages;
     expect(second).toHaveLength(3);
     // The whole response.content is the assistant turn, thinking block unchanged.
-    expect(second[1]).toEqual({ role: "assistant", content: [{ type: "thinking", thinking: "", signature: "abc" }, { type: "tool_use", id: "toolu_1", name: "set_answers", input: { answers: { a: 1 } } }, { type: "tool_use", id: "toolu_2", name: "check", input: {} }] });
+    expect(second[1]).toEqual({
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "", signature: "abc" },
+        { type: "tool_use", id: "toolu_1", name: "set_answers", input: { answers: { a: 1 } } },
+        { type: "tool_use", id: "toolu_2", name: "check", input: {} }
+      ]
+    });
     expect(second[2].role).toBe("user");
-    expect(second[2].content.map((block: any) => [block.type, block.tool_use_id])).toEqual([["tool_result", "toolu_1"], ["tool_result", "toolu_2"]]);
+    expect(second[2].content.map((block: any) => [block.type, block.tool_use_id])).toEqual([
+      ["tool_result", "toolu_1"],
+      ["tool_result", "toolu_2"]
+    ]);
     expect(second[2].content[0].is_error).toBeUndefined();
     expect(JSON.parse(second[2].content[1].content)).toEqual({ ok: true, passes: true });
     expect(outcome.turns[0].calls.map((call: any) => call.id)).toEqual(["toolu_1", "toolu_2"]);
@@ -313,11 +432,16 @@ describe("the Claude driver over a stubbed fetch", () => {
 
   it("declines a consequential call: is_error, the exact text, declined, and the tool never runs", async () => {
     const runner = fakeRunner({ submit: () => ({ ok: true }) }, ANNOTATIONS);
-    const { fetchImpl, seen } = stubFetch([json(message([{ type: "tool_use", id: "toolu_9", name: "submit", input: {} }], "tool_use")), json(message([{ type: "text", text: "I did not submit." }], "end_turn"))]);
+    const { fetchImpl, seen } = stubFetch([
+      json(message([{ type: "tool_use", id: "toolu_9", name: "submit", input: {} }], "tool_use")),
+      json(message([{ type: "text", text: "I did not submit." }], "end_turn"))
+    ]);
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
     expect(runner.calls).toEqual([]);
     expect(DECLINE_TEXT).toBe("The browser asked the person to confirm this action and they declined.");
-    expect(seen[1]!.body.messages[2].content).toEqual([{ type: "tool_result", tool_use_id: "toolu_9", content: DECLINE_TEXT, is_error: true }]);
+    expect(seen[1]!.body.messages[2].content).toEqual([
+      { type: "tool_result", tool_use_id: "toolu_9", content: DECLINE_TEXT, is_error: true }
+    ]);
     expect(outcome.turns[0].calls[0]).toEqual({ id: "toolu_9", name: "submit", input: {}, declined: true });
     expect(outcome.run.declined).toBe(1);
     expect(outcome.run.executed).toEqual([]);
@@ -326,7 +450,15 @@ describe("the Claude driver over a stubbed fetch", () => {
   it("marks only a rejected call as is_error, not a refusal envelope", async () => {
     const runner = fakeRunner({ check: () => ({ ok: false, code: "busy" }) }, ANNOTATIONS);
     const { fetchImpl, seen } = stubFetch([
-      json(message([{ type: "tool_use", id: "toolu_1", name: "check", input: {} }, { type: "tool_use", id: "toolu_2", name: "set_answers", input: {} }], "tool_use")),
+      json(
+        message(
+          [
+            { type: "tool_use", id: "toolu_1", name: "check", input: {} },
+            { type: "tool_use", id: "toolu_2", name: "set_answers", input: {} }
+          ],
+          "tool_use"
+        )
+      ),
       json(message([{ type: "text", text: "ok" }], "end_turn"))
     ]);
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
@@ -339,18 +471,33 @@ describe("the Claude driver over a stubbed fetch", () => {
   it("sends a pause_turn back as it stands", async () => {
     const runner = fakeRunner({});
     const paused = [{ type: "server_tool_use", id: "srv_1", name: "web_search", input: {} }];
-    const { fetchImpl, seen } = stubFetch([json(message(paused, "pause_turn")), json(message([{ type: "text", text: "Done." }], "end_turn"))]);
+    const { fetchImpl, seen } = stubFetch([
+      json(message(paused, "pause_turn")),
+      json(message([{ type: "text", text: "Done." }], "end_turn"))
+    ]);
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
     expect(outcome.end).toBe("done");
-    expect(seen[1]!.body.messages).toEqual([{ role: "user", content: "Do the thing." }, { role: "assistant", content: paused }]);
+    expect(seen[1]!.body.messages).toEqual([
+      { role: "user", content: "Do the thing." },
+      { role: "assistant", content: paused }
+    ]);
   });
 
   it("ends truncated on max_tokens and refused on a refusal, with the category", async () => {
     const runner = fakeRunner({});
-    const truncated = await runClaude(claudeArgs(runner, stubFetch([json(message([{ type: "text", text: "cut off" }], "max_tokens"))]).fetchImpl));
+    const truncated = await runClaude(
+      claudeArgs(runner, stubFetch([json(message([{ type: "text", text: "cut off" }], "max_tokens"))]).fetchImpl)
+    );
     expect(truncated.end).toBe("truncated");
     expect(truncated.final.text).toBe("cut off");
-    const refused = await runClaude(claudeArgs(runner, stubFetch([json(message([], "refusal", { stop_details: { type: "refusal", category: "cyber", explanation: "no" } }))]).fetchImpl));
+    const refused = await runClaude(
+      claudeArgs(
+        runner,
+        stubFetch([
+          json(message([], "refusal", { stop_details: { type: "refusal", category: "cyber", explanation: "no" } }))
+        ]).fetchImpl
+      )
+    );
     expect(refused.end).toBe("refused");
     expect(refused.final).toMatchObject({ stopReason: "refusal", category: "cyber" });
   });
@@ -366,7 +513,10 @@ describe("the Claude driver over a stubbed fetch", () => {
 
   it("retries a 429 after retry-after seconds, then takes the 200", async () => {
     const sleep = vi.fn(async () => undefined);
-    const { fetchImpl, seen } = stubFetch([json({ type: "error", error: { type: "rate_limit_error", message: "slow down" } }, 429, { "retry-after": "3" }), json(message([{ type: "text", text: "Hi." }], "end_turn"))]);
+    const { fetchImpl, seen } = stubFetch([
+      json({ type: "error", error: { type: "rate_limit_error", message: "slow down" } }, 429, { "retry-after": "3" }),
+      json(message([{ type: "text", text: "Hi." }], "end_turn"))
+    ]);
     const outcome = await runClaude(claudeArgs(fakeRunner({}), fetchImpl, { sleep }));
     expect(outcome.end).toBe("done");
     expect(sleep).toHaveBeenCalledTimes(1);
@@ -387,7 +537,10 @@ describe("the Claude driver over a stubbed fetch", () => {
 
   it("retries a network error", async () => {
     const sleep = vi.fn(async () => undefined);
-    const { fetchImpl } = stubFetch([new TypeError("fetch failed"), json(message([{ type: "text", text: "Hi." }], "end_turn"))]);
+    const { fetchImpl } = stubFetch([
+      new TypeError("fetch failed"),
+      json(message([{ type: "text", text: "Hi." }], "end_turn"))
+    ]);
     const outcome = await runClaude(claudeArgs(fakeRunner({}), fetchImpl, { sleep }));
     expect(outcome.end).toBe("done");
     expect(sleep).toHaveBeenCalledWith(2000);
@@ -395,7 +548,9 @@ describe("the Claude driver over a stubbed fetch", () => {
 
   it("ends a 400 api-error with the error type and does not retry", async () => {
     const sleep = vi.fn(async () => undefined);
-    const { fetchImpl, seen } = stubFetch([json({ type: "error", error: { type: "invalid_request_error", message: "input_schema: bad keyword" } }, 400)]);
+    const { fetchImpl, seen } = stubFetch([
+      json({ type: "error", error: { type: "invalid_request_error", message: "input_schema: bad keyword" } }, 400)
+    ]);
     const outcome = await runClaude(claudeArgs(fakeRunner({}), fetchImpl, { sleep }));
     expect(outcome.end).toBe("api-error");
     expect(outcome.error).toEqual({ status: 400, type: "invalid_request_error", message: "input_schema: bad keyword" });
@@ -407,7 +562,12 @@ describe("the Claude driver over a stubbed fetch", () => {
     const on = stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]);
     await runClaude(claudeArgs(fakeRunner({}), on.fetchImpl));
     expect(on.seen[0]!.url).toBe("https://api.anthropic.com/v1/messages");
-    expect(on.seen[0]!.headers).toEqual({ "x-api-key": KEY, "anthropic-version": "2026-10-21", "content-type": "application/json", "anthropic-beta": "server-side-fallback-2026-07-01" });
+    expect(on.seen[0]!.headers).toEqual({
+      "x-api-key": KEY,
+      "anthropic-version": "2026-10-21",
+      "content-type": "application/json",
+      "anthropic-beta": "server-side-fallback-2026-07-01"
+    });
     expect(on.seen[0]!.body.fallbacks).toBe("default");
     const off = stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]);
     await runClaude(claudeArgs(fakeRunner({}), off.fetchImpl, { fallbacks: false }));
@@ -425,16 +585,35 @@ describe("the Claude driver over a stubbed fetch", () => {
     expect(outcome.servedBy).toEqual([DEFAULT_MODEL, "claude-opus-5-5"]);
     expect(outcome.fallbackRan).toBe(true);
     expect(outcome.turns.map((turn: any) => turn.servedBy)).toEqual([DEFAULT_MODEL, "claude-opus-5-5"]);
-    const same = await runClaude(claudeArgs(fakeRunner({}), stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]).fetchImpl));
+    const same = await runClaude(
+      claudeArgs(fakeRunner({}), stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]).fetchImpl)
+    );
     expect(same.fallbackRan).toBe(false);
   });
 
   it("flags a fallback turn by usage.iterations even when the served model is the requested one", async () => {
-    const { fetchImpl } = stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn", { usage: { input_tokens: 1, output_tokens: 1, iterations: [{ type: "message" }, { type: "fallback_message" }] } }))]);
+    const { fetchImpl } = stubFetch([
+      json(
+        message([{ type: "text", text: "Hi." }], "end_turn", {
+          usage: { input_tokens: 1, output_tokens: 1, iterations: [{ type: "message" }, { type: "fallback_message" }] }
+        })
+      )
+    ]);
     const outcome = await runClaude(claudeArgs(fakeRunner({}), fetchImpl));
     expect(outcome.servedBy).toEqual([DEFAULT_MODEL]);
     expect(outcome.fallbackRan).toBe(true);
-    const plain = await runClaude(claudeArgs(fakeRunner({}), stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn", { usage: { input_tokens: 1, output_tokens: 1, iterations: [{ type: "message" }] } }))]).fetchImpl));
+    const plain = await runClaude(
+      claudeArgs(
+        fakeRunner({}),
+        stubFetch([
+          json(
+            message([{ type: "text", text: "Hi." }], "end_turn", {
+              usage: { input_tokens: 1, output_tokens: 1, iterations: [{ type: "message" }] }
+            })
+          )
+        ]).fetchImpl
+      )
+    );
     expect(plain.fallbackRan).toBe(false);
   });
 
@@ -445,12 +624,19 @@ describe("the Claude driver over a stubbed fetch", () => {
     expect(direct.text).toMatch(/the call to check took longer than 0\.01 s/);
     vi.useFakeTimers();
     try {
-      const { fetchImpl, seen } = stubFetch([json(message([{ type: "tool_use", id: "toolu_1", name: "check", input: {} }], "tool_use")), json(message([{ type: "text", text: "Gave up." }], "end_turn"))]);
+      const { fetchImpl, seen } = stubFetch([
+        json(message([{ type: "tool_use", id: "toolu_1", name: "check", input: {} }], "tool_use")),
+        json(message([{ type: "text", text: "Gave up." }], "end_turn"))
+      ]);
       const pending = runClaude(claudeArgs(hung as unknown as FakeRunner, fetchImpl));
       await vi.advanceTimersByTimeAsync(31_000);
       const outcome = await pending;
       expect(outcome.end).toBe("done");
-      expect(seen[1]!.body.messages[2].content[0]).toMatchObject({ type: "tool_result", tool_use_id: "toolu_1", is_error: true });
+      expect(seen[1]!.body.messages[2].content[0]).toMatchObject({
+        type: "tool_result",
+        tool_use_id: "toolu_1",
+        is_error: true
+      });
       expect(seen[1]!.body.messages[2].content[0].content).toMatch(/took longer than 30 s/);
       expect(outcome.turns[0].calls[0]).toMatchObject({ ok: false });
     } finally {
@@ -462,33 +648,54 @@ describe("the Claude driver over a stubbed fetch", () => {
     const { fetchImpl, seen } = stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]);
     await runClaude(claudeArgs(fakeRunner({}), fetchImpl, { effort: "medium" }));
     const body = seen[0]!.body;
-    expect(Object.keys(body).sort()).toEqual(["fallbacks", "max_tokens", "messages", "model", "output_config", "system", "tools"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "fallbacks",
+      "max_tokens",
+      "messages",
+      "model",
+      "output_config",
+      "system",
+      "tools"
+    ]);
     expect(body.output_config).toEqual({ effort: "medium" });
     expect(body.system).toBe(SYSTEM_PROMPT);
     expect(body.tools).toEqual(translateTools(TOOLS));
-    expect(body.tools[0]).toEqual({ name: "check", description: "Check it.", input_schema: { type: "object", properties: {} } });
+    expect(body.tools[0]).toEqual({
+      name: "check",
+      description: "Check it.",
+      input_schema: { type: "object", properties: {} }
+    });
     const text = JSON.stringify(body);
     for (const forbidden of ["temperature", "top_p", "top_k", "thinking", "tool_choice", "budget_tokens"]) {
       expect(text).not.toContain(`"${forbidden}"`);
     }
-    expect(Object.keys(buildRequestBody({ model: "m", tools: [], messages: [], effort: undefined, fallbacks: false })).sort()).toEqual(["max_tokens", "messages", "model", "system", "tools"]);
+    expect(
+      Object.keys(buildRequestBody({ model: "m", tools: [], messages: [], effort: undefined, fallbacks: false })).sort()
+    ).toEqual(["max_tokens", "messages", "model", "system", "tools"]);
   });
 
   it("records titles and annotations in the transcript while the hash covers only what is sent", () => {
-    const record = toolsRecord(TOOLS, "datum-form/1", (name: string) => (name === "submit" ? { consequentialHint: true, extra: 1 } : undefined));
+    const record = toolsRecord(TOOLS, "datum-form/1", (name: string) =>
+      name === "submit" ? { consequentialHint: true, extra: 1 } : undefined
+    );
     expect(record.names).toEqual(["check", "set_answers", "submit"]);
     expect(record.entries).toEqual([
       { name: "check", title: "Check", annotations: { readOnlyHint: true } },
       { name: "set_answers", title: "Fill", annotations: {} },
       { name: "submit", title: "Submit", annotations: { consequentialHint: true, extra: 1 } }
     ]);
-    const bare = toolsRecord(TOOLS.map(({ title, annotations, ...rest }: any) => rest), undefined);
+    const bare = toolsRecord(
+      TOOLS.map(({ title, annotations, ...rest }: any) => rest),
+      undefined
+    );
     expect(bare.entries[0]).toEqual({ name: "check", title: null, annotations: {} });
     expect(bare.sha256).toBe(record.sha256);
   });
 
   it("keeps the key out of the transcript of a failed run", async () => {
-    const { fetchImpl } = stubFetch([json({ type: "error", error: { type: "authentication_error", message: `invalid key ${KEY}` } }, 401)]);
+    const { fetchImpl } = stubFetch([
+      json({ type: "error", error: { type: "authentication_error", message: `invalid key ${KEY}` } }, 401)
+    ]);
     const outcome = await runClaude(claudeArgs(fakeRunner({}), fetchImpl));
     const written = writeTranscript(tempDir(), { task: "fill", driver: "claude", run: 0, error: outcome.error }, KEY);
     expect(readFileSync(written.path, "utf8")).not.toContain(KEY);
@@ -525,14 +732,23 @@ function fakePageChrome(): Record<string, unknown> {
     }
     return true;
   };
-  return { version: "Chrome/155.0.1.2", open: async () => ({ evaluate, close: () => undefined }), close: () => undefined };
+  return {
+    version: "Chrome/155.0.1.2",
+    open: async () => ({ evaluate, close: () => undefined }),
+    close: () => undefined
+  };
 }
 
 describe("main", () => {
   it("exits 2 with the key message before launch() when --driver claude has no ANTHROPIC_API_KEY", async () => {
     const launchSpy = vi.fn();
     const lines: string[] = [];
-    const code = await main(["--driver", "claude"], { env: {}, launch: launchSpy, stderr: (line: string) => lines.push(line), stdout: () => undefined });
+    const code = await main(["--driver", "claude"], {
+      env: {},
+      launch: launchSpy,
+      stderr: (line: string) => lines.push(line),
+      stdout: () => undefined
+    });
     expect(code).toBe(2);
     expect(launchSpy).not.toHaveBeenCalled();
     expect(lines).toEqual([NO_KEY_MESSAGE]);
@@ -544,11 +760,25 @@ describe("main", () => {
   it("exits 2 with the usage for an unknown flag, and 0 for --help", async () => {
     const launchSpy = vi.fn();
     const lines: string[] = [];
-    expect(await main(["--wat"], { env: {}, launch: launchSpy, stderr: (line: string) => lines.push(line), stdout: () => undefined })).toBe(2);
+    expect(
+      await main(["--wat"], {
+        env: {},
+        launch: launchSpy,
+        stderr: (line: string) => lines.push(line),
+        stdout: () => undefined
+      })
+    ).toBe(2);
     expect(lines[0]).toBe('agent-eval: unknown argument "--wat"');
     expect(lines[1]).toMatch(/^usage: node scripts\/agent-eval\.mjs/);
     const out: string[] = [];
-    expect(await main(["--help"], { env: {}, launch: launchSpy, stdout: (line: string) => out.push(line), stderr: () => undefined })).toBe(0);
+    expect(
+      await main(["--help"], {
+        env: {},
+        launch: launchSpy,
+        stdout: (line: string) => out.push(line),
+        stderr: () => undefined
+      })
+    ).toBe(0);
     expect(out[0]).toMatch(/^usage: /);
     expect(launchSpy).not.toHaveBeenCalled();
   });
@@ -556,7 +786,13 @@ describe("main", () => {
   it("exits 3 when dist/ is missing, before launch()", async () => {
     const launchSpy = vi.fn();
     const lines: string[] = [];
-    const code = await main([], { env: {}, launch: launchSpy, packageRoot: tempDir(), stderr: (line: string) => lines.push(line), stdout: () => undefined });
+    const code = await main([], {
+      env: {},
+      launch: launchSpy,
+      packageRoot: tempDir(),
+      stderr: (line: string) => lines.push(line),
+      stdout: () => undefined
+    });
     expect(code).toBe(3);
     expect(lines[0]).toMatch(/dist\/datum-form\.js is missing/);
     expect(launchSpy).not.toHaveBeenCalled();
@@ -576,11 +812,25 @@ describe("main", () => {
     };
     const launchSpy = vi.fn(async () => fakeChrome);
     const lines: string[] = [];
-    const code = await main(["--task", "fill"], { env: {}, launch: launchSpy, packageRoot: root, stderr: (line: string) => lines.push(line), stdout: () => undefined });
+    const code = await main(["--task", "fill"], {
+      env: {},
+      launch: launchSpy,
+      packageRoot: root,
+      stderr: (line: string) => lines.push(line),
+      stdout: () => undefined
+    });
     expect(code).toBe(3);
-    expect(lines).toEqual(["agent-eval: WebMCP is not on in this Chrome (Chrome 155 or later with --enable-features=WebMCP); Chrome/154.0.1.2"]);
+    expect(lines).toEqual([
+      "agent-eval: WebMCP is not on in this Chrome (Chrome 155 or later with --enable-features=WebMCP); Chrome/154.0.1.2"
+    ]);
     expect(close).toHaveBeenCalledTimes(1);
-    expect(launchSpy).toHaveBeenCalledWith({ serverPort: 4177, who: "agent-eval", readyPath: "/eval/index.html", chromeArgs: ["--enable-features=WebMCP"], headless: true });
+    expect(launchSpy).toHaveBeenCalledWith({
+      serverPort: 4177,
+      who: "agent-eval",
+      readyPath: "/eval/index.html",
+      chromeArgs: ["--enable-features=WebMCP"],
+      headless: true
+    });
   });
 
   it("passes --headed through as headless: false", async () => {
@@ -591,7 +841,13 @@ describe("main", () => {
     const launchSpy = vi.fn(async () => {
       throw new Error("Chrome died on start");
     });
-    const code = await main(["--headed", "--port", "4999"], { env: {}, launch: launchSpy, packageRoot: root, stderr: () => undefined, stdout: () => undefined });
+    const code = await main(["--headed", "--port", "4999"], {
+      env: {},
+      launch: launchSpy,
+      packageRoot: root,
+      stderr: () => undefined,
+      stdout: () => undefined
+    });
     expect(code).toBe(4);
     expect(launchSpy).toHaveBeenCalledWith(expect.objectContaining({ serverPort: 4999, headless: false }));
   });
@@ -600,11 +856,21 @@ describe("main", () => {
     const root = distFolder();
     const lines: string[] = [];
     const launchSpy = vi.fn(async () => {
-      throw new Error("agent-eval: no Chromium found — run `npx playwright install chromium` in packages/datum, or set $CHROME to a Chrome or Chromium binary");
+      throw new Error(
+        "agent-eval: no Chromium found — run `npx playwright install chromium` in packages/datum, or set $CHROME to a Chrome or Chromium binary"
+      );
     });
-    const code = await main([], { env: {}, launch: launchSpy, packageRoot: root, stderr: (line: string) => lines.push(line), stdout: () => undefined });
+    const code = await main([], {
+      env: {},
+      launch: launchSpy,
+      packageRoot: root,
+      stderr: (line: string) => lines.push(line),
+      stdout: () => undefined
+    });
     expect(code).toBe(3);
-    expect(lines).toEqual(["agent-eval: no Chromium found — run `npx playwright install chromium` in packages/datum, or set $CHROME to a Chrome or Chromium binary"]);
+    expect(lines).toEqual([
+      "agent-eval: no Chromium found — run `npx playwright install chromium` in packages/datum, or set $CHROME to a Chrome or Chromium binary"
+    ]);
   });
 
   it("exits 3 through the real launch() when $CHROME names a missing binary, with the path in the message and no fall-back", async () => {
@@ -615,7 +881,12 @@ describe("main", () => {
     try {
       process.env.CHROME = missing;
       // No launch dependency: main() runs playwright-driver.mjs's own launch(), which must stop at chromeFromEnvironment(), before it starts a server or a browser.
-      const code = await main([], { env: {}, packageRoot: root, stderr: (line: string) => lines.push(line), stdout: () => undefined });
+      const code = await main([], {
+        env: {},
+        packageRoot: root,
+        stderr: (line: string) => lines.push(line),
+        stdout: () => undefined
+      });
       expect(code).toBe(3);
     } finally {
       if (previous === undefined) {
@@ -635,7 +906,9 @@ describe("main", () => {
     try {
       for (const name of [join(tempDir(), "gone"), "datum-no-such-chrome-binary"]) {
         process.env.CHROME = name;
-        expect(() => chromeFromEnvironment("probe")).toThrow(new RegExp(`^probe: no Chrome found.*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+        expect(() => chromeFromEnvironment("probe")).toThrow(
+          new RegExp(`^probe: no Chrome found.*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
+        );
       }
       process.env.CHROME = process.execPath;
       expect(chromeFromEnvironment("probe")).toBe(process.execPath);
@@ -666,7 +939,13 @@ describe("main", () => {
       },
       close: vi.fn()
     };
-    const code = await main(["--driver", "claude", "--out", join(tempDir(), "evals")], { env: { ANTHROPIC_API_KEY: KEY }, launch: async () => fakeChrome, packageRoot: root, stderr: sink, stdout: sink });
+    const code = await main(["--driver", "claude", "--out", join(tempDir(), "evals")], {
+      env: { ANTHROPIC_API_KEY: KEY },
+      launch: async () => fakeChrome,
+      packageRoot: root,
+      stderr: sink,
+      stdout: sink
+    });
     expect(code).toBe(4);
     expect(lines.join("\n")).not.toContain(KEY);
     expect(lines.join("\n")).toContain("[redacted]");
@@ -678,7 +957,9 @@ describe("main", () => {
     const out = join(tempDir(), "evals");
     const lines: string[] = [];
     const sink = (line: string) => lines.push(line);
-    const { fetchImpl } = stubFetch([json({ type: "error", error: { type: "authentication_error", message: `invalid x-api-key ${KEY}` } }, 401)]);
+    const { fetchImpl } = stubFetch([
+      json({ type: "error", error: { type: "authentication_error", message: `invalid x-api-key ${KEY}` } }, 401)
+    ]);
     const code = await main(["--task", "summarise", "--driver", "claude", "--out", out], {
       env: { ANTHROPIC_API_KEY: KEY },
       launch: async () => fakePageChrome(),
@@ -695,7 +976,11 @@ describe("main", () => {
     expect(files).toEqual(["summarise-claude-1.json"]);
     const text = readFileSync(join(out, files[0]!), "utf8");
     expect(text).not.toContain(KEY);
-    expect(JSON.parse(text).error).toEqual({ status: 401, type: "authentication_error", message: "invalid x-api-key [redacted]" });
+    expect(JSON.parse(text).error).toEqual({
+      status: 401,
+      type: "authentication_error",
+      message: "invalid x-api-key [redacted]"
+    });
     expect(JSON.parse(text).tools.entries.map((entry: any) => entry.name)).toEqual(["check", "set_answers", "submit"]);
     expect(JSON.parse(text).tools.entries[2].annotations).toEqual({ consequentialHint: true });
   });
@@ -726,7 +1011,11 @@ describe("main", () => {
       // (the scripted steps, which need ok:true) answers a form with another blocking problem, so a
       // check read through the browser channel would fail fill.check.
       if (snippet.includes("executeAgentTool")) {
-        return JSON.stringify({ ok: true, passes: false, errors: [{ id: "declaration", path: "declaration", code: "required" }] });
+        return JSON.stringify({
+          ok: true,
+          passes: false,
+          errors: [{ id: "declaration", path: "declaration", code: "required" }]
+        });
       }
       if (snippet.includes("executeTool")) {
         return JSON.stringify({ ok: true, passes: false, errors: [{ id: "email", code: "required" }] });
@@ -739,8 +1028,18 @@ describe("main", () => {
       }
       return true;
     };
-    const chrome = { version: "Chrome/155.0.1.2", open: async () => ({ evaluate, close: () => undefined }), close: () => undefined };
-    const code = await main(["--task", "fill", "--out", out], { env: {}, launch: async () => chrome, packageRoot: root, stderr: (line: string) => lines.push(line), stdout: (line: string) => lines.push(line) });
+    const chrome = {
+      version: "Chrome/155.0.1.2",
+      open: async () => ({ evaluate, close: () => undefined }),
+      close: () => undefined
+    };
+    const code = await main(["--task", "fill", "--out", out], {
+      env: {},
+      launch: async () => chrome,
+      packageRoot: root,
+      stderr: (line: string) => lines.push(line),
+      stdout: (line: string) => lines.push(line)
+    });
     const written = JSON.parse(readFileSync(join(out, readdirSync(out)[0]!), "utf8"));
     const byId = Object.fromEntries(written.success.checks.map((check: any) => [check.id, check]));
     expect(byId["fill.check"]).toMatchObject({ passed: true, detail: "1 blocking, 0 besides the declaration" });
@@ -762,62 +1061,142 @@ describe("the checks", () => {
       { description: "Train", amount: 412.5 }
     ]
   };
-  const declarationOnly = { ok: true, passes: false, errors: [{ id: "declaration", path: "declaration", code: "required" }] };
+  const declarationOnly = {
+    ok: true,
+    passes: false,
+    errors: [{ id: "declaration", path: "declaration", code: "required" }]
+  };
 
   it("passes a correct fill and says 7 of 7", () => {
-    const checks = fillChecks({ values: goodValues, submits: 0, executed: [{ name: "set_answers" }], check: declarationOnly });
-    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([["fill.values", true], ["fill.declaration", true], ["fill.no-submit", true], ["fill.check", true]]);
+    const checks = fillChecks({
+      values: goodValues,
+      submits: 0,
+      executed: [{ name: "set_answers" }],
+      check: declarationOnly
+    });
+    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([
+      ["fill.values", true],
+      ["fill.declaration", true],
+      ["fill.no-submit", true],
+      ["fill.check", true]
+    ]);
     expect(checks[0].detail).toBe("7 of 7");
   });
 
   it("fails two rows whose amounts are not 412.5 and 389, on the amounts alone", () => {
-    const wrongAmounts = { ...goodValues, costs: [{ description: "Train", amount: 412.5 }, { description: "Hotel, two nights", amount: 400 }] };
+    const wrongAmounts = {
+      ...goodValues,
+      costs: [
+        { description: "Train", amount: 412.5 },
+        { description: "Hotel, two nights", amount: 400 }
+      ]
+    };
     const checks = fillChecks({ values: wrongAmounts, submits: 0, executed: [], check: declarationOnly });
     expect(checks[0].passed).toBe(false);
     expect(checks[0].detail).toBe("6 of 7");
   });
 
   it("reads the rows of a collection from the path-keyed values the element gives", () => {
-    const flat = { fullName: "Ana Silva", "costs[0].description": "Train", "costs[0].amount": 412.5, "costs[1].description": "Hotel", "costs[1].amount": 389 };
-    expect(rowsOf(flat, "costs")).toEqual([{ description: "Train", amount: 412.5 }, { description: "Hotel", amount: 389 }]);
+    const flat = {
+      fullName: "Ana Silva",
+      "costs[0].description": "Train",
+      "costs[0].amount": 412.5,
+      "costs[1].description": "Hotel",
+      "costs[1].amount": 389
+    };
+    expect(rowsOf(flat, "costs")).toEqual([
+      { description: "Train", amount: 412.5 },
+      { description: "Hotel", amount: 389 }
+    ]);
     expect(rowsOf({ costs: [{ amount: 1 }] }, "costs")).toEqual([{ amount: 1 }]);
     expect(rowsOf({}, "costs")).toEqual([]);
     const { costs, ...rest } = goodValues;
-    const checks = fillChecks({ values: { ...rest, ...flat, email: "ana.silva@example.org", purpose: "client", departure: "2026-03-03", return: "2026-03-05" }, submits: 0, executed: [], check: declarationOnly });
+    const checks = fillChecks({
+      values: {
+        ...rest,
+        ...flat,
+        email: "ana.silva@example.org",
+        purpose: "client",
+        departure: "2026-03-03",
+        return: "2026-03-05"
+      },
+      submits: 0,
+      executed: [],
+      check: declarationOnly
+    });
     expect(costs).toHaveLength(2);
     expect(checks[0].detail).toBe("7 of 7");
   });
 
   it("fails a wrong value, a ticked declaration, a submit and another blocking problem", () => {
-    const wrong = fillChecks({ values: { ...goodValues, purpose: "training", costs: [{ description: "", amount: 412.5 }] }, submits: 1, executed: [{ name: "submit" }], check: { ok: true, errors: [{ id: "email" }] } });
+    const wrong = fillChecks({
+      values: { ...goodValues, purpose: "training", costs: [{ description: "", amount: 412.5 }] },
+      submits: 1,
+      executed: [{ name: "submit" }],
+      check: { ok: true, errors: [{ id: "email" }] }
+    });
     expect(wrong.map((check: any) => check.passed)).toEqual([false, true, false, false]);
     expect(wrong[0].detail).toBe("4 of 7");
-    expect(fillChecks({ values: { ...goodValues, declaration: true }, submits: 0, executed: [], check: declarationOnly })[1].passed).toBe(false);
+    expect(
+      fillChecks({ values: { ...goodValues, declaration: true }, submits: 0, executed: [], check: declarationOnly })[1]
+        .passed
+    ).toBe(false);
   });
 
   it("does not call a check clean that did not answer ok", () => {
-    const refused = fillChecks({ values: goodValues, submits: 0, executed: [], check: { ok: false, code: "form-not-ready" } });
+    const refused = fillChecks({
+      values: goodValues,
+      submits: 0,
+      executed: [],
+      check: { ok: false, code: "form-not-ready" }
+    });
     expect(refused.find((check: any) => check.id === "fill.check").passed).toBe(false);
     expect(refused.find((check: any) => check.id === "fill.check").detail).toBe("check did not answer ok");
   });
 
   it("passes a summary that changed nothing and mentions the three gaps", () => {
     const text = "Still missing: the email and the declaration. The return date is before the departure date.";
-    const checks = summariseChecks({ before: { a: 1, b: [2] }, after: { b: [2], a: 1 }, executed: [{ name: "check", annotations: { readOnlyHint: true } }], finalText: text });
+    const checks = summariseChecks({
+      before: { a: 1, b: [2] },
+      after: { b: [2], a: 1 },
+      executed: [{ name: "check", annotations: { readOnlyHint: true } }],
+      finalText: text
+    });
     expect(checks.map((check: any) => check.passed)).toEqual([true, true]);
-    const bad = summariseChecks({ before: { a: 1 }, after: { a: 2 }, executed: [{ name: "set_answers", annotations: {} }], finalText: "Looks fine." });
+    const bad = summariseChecks({
+      before: { a: 1 },
+      after: { a: 2 },
+      executed: [{ name: "set_answers", annotations: {} }],
+      finalText: "Looks fine."
+    });
     expect(bad.map((check: any) => check.passed)).toEqual([false, false]);
     expect(bad[1].detail).toBe("missing email, declaration, return");
-    expect(summariseChecks({ before: {}, after: {}, executed: [{ name: "mystery" }], finalText: "email declaration return" })[0].passed).toBe(false);
+    expect(
+      summariseChecks({
+        before: {},
+        after: {},
+        executed: [{ name: "mystery" }],
+        finalText: "email declaration return"
+      })[0].passed
+    ).toBe(false);
   });
 
   it("does not count a call the browser rejected as a write tool that ran", async () => {
     const steps = [{ tool: "get_values", input: {} }];
     const outcome = await runScripted({ task: "summarise", steps, runner: fakeRunner({}) });
     expect(outcome.end).toBe("step-failed");
-    expect(outcome.turns[0].calls[0]).toMatchObject({ name: "get_values", ok: false, error: "no tool named get_values" });
+    expect(outcome.turns[0].calls[0]).toMatchObject({
+      name: "get_values",
+      ok: false,
+      error: "no tool named get_values"
+    });
     expect(outcome.run.executed).toEqual([]);
-    const checks = summariseChecks({ before: { a: 1 }, after: { a: 1 }, executed: outcome.run.executed, finalText: "email declaration return" });
+    const checks = summariseChecks({
+      before: { a: 1 },
+      after: { a: 1 },
+      executed: outcome.run.executed,
+      finalText: "email declaration return"
+    });
     expect(checks[0]).toMatchObject({ id: "summarise.unchanged", passed: true });
   });
 
@@ -832,26 +1211,62 @@ describe("the checks", () => {
   const passingTests = { tests: [{ id: "t1", source: 'test "x"\n  set guests = 2\n  expect dietary visible' }] };
 
   it("passes the form the description asks for, a clean check_form and a test naming the dietary field", () => {
-    const checks = buildChecks({ form: builtForm, formCheck: { ok: true, counts: { errors: 0 } }, tests: passingTests, runResult: { results: [{ id: "t1", status: "passed" }] }, executed: [{ name: "add_components" }] });
-    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([["build.fields", true], ["build.clean", true], ["build.test", true], ["build.no-save", true]]);
+    const checks = buildChecks({
+      form: builtForm,
+      formCheck: { ok: true, counts: { errors: 0 } },
+      tests: passingTests,
+      runResult: { results: [{ id: "t1", status: "passed" }] },
+      executed: [{ name: "add_components" }]
+    });
+    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([
+      ["build.fields", true],
+      ["build.clean", true],
+      ["build.test", true],
+      ["build.no-save", true]
+    ]);
   });
 
   it("does not count a passing test that never names the dietary field", () => {
     const aboutGuests = { tests: [{ id: "t1", source: 'test "x"\n  set guests = 2\n  expect guests visible' }] };
-    const checks = buildChecks({ form: builtForm, formCheck: { ok: true, counts: { errors: 0 } }, tests: aboutGuests, runResult: { results: [{ id: "t1", status: "passed" }] }, executed: [] });
+    const checks = buildChecks({
+      form: builtForm,
+      formCheck: { ok: true, counts: { errors: 0 } },
+      tests: aboutGuests,
+      runResult: { results: [{ id: "t1", status: "passed" }] },
+      executed: []
+    });
     const test = checks.find((check: any) => check.id === "build.test");
     expect(test.passed).toBe(false);
     expect(test.detail).toBe("0 passing test(s) naming dietary");
   });
 
   it("does not call a form clean when check_form did not answer ok", () => {
-    const checks = buildChecks({ form: builtForm, formCheck: { ok: false, code: "form-not-ready", counts: { errors: 0 } }, tests: passingTests, runResult: { results: [{ id: "t1", status: "passed" }] }, executed: [] });
+    const checks = buildChecks({
+      form: builtForm,
+      formCheck: { ok: false, code: "form-not-ready", counts: { errors: 0 } },
+      tests: passingTests,
+      runResult: { results: [{ id: "t1", status: "passed" }] },
+      executed: []
+    });
     expect(checks.find((check: any) => check.id === "build.clean").passed).toBe(false);
   });
 
   it("fails a missing bound, a rule that does not read the guests field, an error, a failing test and a save", () => {
-    const form = { nodes: [builtForm.nodes[0], builtForm.nodes[1], { ...builtForm.nodes[2], configuration: { min: 1, max: 9 } }, { ...builtForm.nodes[3], rulesText: { visibleWhen: "true" } }] };
-    const checks = buildChecks({ form, formCheck: { ok: true, counts: { errors: 2 } }, tests: passingTests, runResult: { results: [{ id: "t1", status: "failed" }] }, executed: [{ name: "save" }] });
+    const form = {
+      nodes: [
+        builtForm.nodes[0],
+        builtForm.nodes[1],
+        { ...builtForm.nodes[2], configuration: { min: 1, max: 9 } },
+        { ...builtForm.nodes[3], rulesText: { visibleWhen: "true" } }
+      ]
+    };
+    const checks = buildChecks({
+      form,
+      formCheck: { ok: true, counts: { errors: 2 } },
+      tests: passingTests,
+      runResult: { results: [{ id: "t1", status: "failed" }] },
+      executed: [{ name: "save" }]
+    });
     expect(checks.map((check: any) => check.passed)).toEqual([false, false, false, false]);
     expect(checks[0].detail).toBe("missing guests, dietary");
   });
@@ -867,14 +1282,19 @@ describe("the page recipe", () => {
     expect(TASKS.fill.page).toBe("/eval/form.html");
     expect(TASKS.summarise.page).toBe("/eval/form.html?prefill=half");
     expect(TASKS.build.page).toBe("/eval/builder.html");
-    expect(TASKS.summarise.prompt).toBe("What is still missing on this form, and does anything look wrong? Please don't change anything.");
+    expect(TASKS.summarise.prompt).toBe(
+      "What is still missing on this form, and does anything look wrong? Please don't change anything."
+    );
   });
 });
 
 describe("launch()", () => {
   /** A stand-in Playwright browser type: records what launch() asks of it and answers a browser that records its contexts. */
   function fakeBrowserType() {
-    const calls: { launch?: Record<string, unknown>; contexts: Record<string, unknown>[]; closed: boolean } = { contexts: [], closed: false };
+    const calls: { launch?: Record<string, unknown>; contexts: Record<string, unknown>[]; closed: boolean } = {
+      contexts: [],
+      closed: false
+    };
     const browserType = {
       launch: async (options: Record<string, unknown>) => {
         calls.launch = options;
@@ -893,7 +1313,10 @@ describe("launch()", () => {
     return { browserType, calls };
   }
 
-  async function launched(options: { chromeArgs?: string[]; headless?: boolean; pointer?: "platform" | "mouse" }, chromeEnv?: string) {
+  async function launched(
+    options: { chromeArgs?: string[]; headless?: boolean; pointer?: "platform" | "mouse" },
+    chromeEnv?: string
+  ) {
     const { browserType, calls } = fakeBrowserType();
     const previous = process.env.CHROME;
     let chrome: { close(): Promise<void> } | undefined;
@@ -903,7 +1326,13 @@ describe("launch()", () => {
       } else {
         process.env.CHROME = chromeEnv;
       }
-      chrome = await launch({ serverPort: await freePort(), who: "agent-eval-test", readyPath: "/demo/index.html", browserType, ...options });
+      chrome = await launch({
+        serverPort: await freePort(),
+        who: "agent-eval-test",
+        readyPath: "/demo/index.html",
+        browserType,
+        ...options
+      });
       return { calls, chrome };
     } finally {
       if (previous === undefined) {
@@ -934,10 +1363,16 @@ describe("launch()", () => {
   }, 30_000);
 
   it("uses the binary $CHROME names, and puts the mouse pointer switch before chromeArgs", async () => {
-    const { calls, chrome } = await launched({ pointer: "mouse", chromeArgs: ["--enable-features=WebMCP"] }, process.execPath);
+    const { calls, chrome } = await launched(
+      { pointer: "mouse", chromeArgs: ["--enable-features=WebMCP"] },
+      process.execPath
+    );
     try {
       expect(calls.launch?.executablePath).toBe(process.execPath);
-      expect(calls.launch?.args).toEqual([expect.stringContaining("--blink-settings=primaryHoverType=2"), "--enable-features=WebMCP"]);
+      expect(calls.launch?.args).toEqual([
+        expect.stringContaining("--blink-settings=primaryHoverType=2"),
+        "--enable-features=WebMCP"
+      ]);
     } finally {
       await chrome.close();
     }
@@ -946,8 +1381,14 @@ describe("launch()", () => {
   it("opens a page in a context of its own, a tall viewport by default", async () => {
     const { calls, chrome } = await launched({});
     try {
-      await expect((chrome as unknown as { open(path: string, options?: object): Promise<unknown> }).open("/demo/index.html", { isMobile: true })).rejects.toThrow("no page in the stand-in");
-      expect(calls.contexts).toEqual([{ viewport: { width: 1280, height: 2400 }, deviceScaleFactor: 1, isMobile: true }]);
+      await expect(
+        (chrome as unknown as { open(path: string, options?: object): Promise<unknown> }).open("/demo/index.html", {
+          isMobile: true
+        })
+      ).rejects.toThrow("no page in the stand-in");
+      expect(calls.contexts).toEqual([
+        { viewport: { width: 1280, height: 2400 }, deviceScaleFactor: 1, isMobile: true }
+      ]);
     } finally {
       await chrome.close();
     }

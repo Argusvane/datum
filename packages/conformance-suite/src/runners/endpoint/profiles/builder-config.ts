@@ -6,7 +6,10 @@ import { DEFAULT_BUILDER_MAX_REQUESTS, DEFAULT_BUILDER_MAX_SAVES, type BuilderCo
  * environment (`DATUM_SC_COOKIE`, `DATUM_SC_AUTH`); none of them is ever printed. Throws
  * {@link UsageError} for a configuration that cannot work.
  */
-export function builderConfigFrom(options: CliOptions, env: Record<string, string | undefined> = process.env): BuilderConfig {
+export function builderConfigFrom(
+  options: CliOptions,
+  env: Record<string, string | undefined> = process.env
+): BuilderConfig {
   if (options.endpoint === undefined) {
     throw new UsageError("--builder needs --endpoint <url>");
   }
@@ -41,7 +44,9 @@ export function builderConfigFrom(options: CliOptions, env: Record<string, strin
   }
   if (!options.dryRun) {
     if (!options.allowWrites) {
-      throw new UsageError("--builder creates, fills and deletes a form on the server: it needs --allow-writes (--dry-run prints what it would send and sends nothing)");
+      throw new UsageError(
+        "--builder creates, fills and deletes a form on the server: it needs --allow-writes (--dry-run prints what it would send and sends nothing)"
+      );
     }
   }
   return {

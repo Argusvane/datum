@@ -25,6 +25,8 @@ export function hideConstructedSheets(): () => void {
  */
 export function rootCss(root: Document | ShadowRoot): string {
   const elements = Array.from(root.querySelectorAll("style"), (style) => style.textContent ?? "");
-  const adopted = Array.from(root.adoptedStyleSheets ?? [], (sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n"));
+  const adopted = Array.from(root.adoptedStyleSheets ?? [], (sheet) =>
+    Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n")
+  );
   return [...elements, ...adopted].join("\n");
 }

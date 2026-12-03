@@ -117,7 +117,9 @@ export function readDraftJourney(value: unknown): FormDraftJourney | undefined {
     id: record.id,
     page: record.page,
     // An entry that is no page id is dropped, not the list: the pages it does name stay done.
-    completed: Array.isArray(record.completed) ? record.completed.filter((entry): entry is string => typeof entry === "string") : []
+    completed: Array.isArray(record.completed)
+      ? record.completed.filter((entry): entry is string => typeof entry === "string")
+      : []
   };
   // What the journey's worked-out values had written: the runtime's bookkeeping,
   // kept when it is a record of any size; anything else costs only a recomputation.

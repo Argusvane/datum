@@ -26,7 +26,13 @@ import { HTMLElementBase, canDefineCustomElements } from "../../render/web-compo
 import { defaultHiddenValueBehaviorFor, type HiddenValueBehavior } from "../../core/state/effective-state.js";
 import type { FormDefinition } from "../../core/schema/types.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
-import { dataModelExample, dataModelFromForm, dataModelToJsonSchema, indexDataModel, type DataModelNode } from "../data-model/index.js";
+import {
+  dataModelExample,
+  dataModelFromForm,
+  dataModelToJsonSchema,
+  indexDataModel,
+  type DataModelNode
+} from "../data-model/index.js";
 import { buildSchemaTable, filterSchemaRows, type SchemaRow, type SchemaTable } from "./schema-rows.js";
 import {
   DATA_MODEL_IMPORT_FOCUS_KEYS,
@@ -136,8 +142,12 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       controller?.requestLeave(() => controller.select(undefined));
     },
     grabLabel: (tall) => this.t(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"),
-    opener: () => (this.sheetRowId ? this.root.querySelector<HTMLElement>(`[data-data-row="${this.sheetRowId.replace(/["\\]/g, "\\$&")}"]`) : null),
-    firstControl: (sheet) => sheet.querySelector<HTMLElement>("[data-data-key], [data-data-hidden], [data-data-close], [data-data-discard]")
+    opener: () =>
+      this.sheetRowId
+        ? this.root.querySelector<HTMLElement>(`[data-data-row="${this.sheetRowId.replace(/["\\]/g, "\\$&")}"]`)
+        : null,
+    firstControl: (sheet) =>
+      sheet.querySelector<HTMLElement>("[data-data-key], [data-data-hidden], [data-data-close], [data-data-discard]")
   });
 
   private importOn = true;
@@ -253,7 +263,9 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       return;
     }
     this.sheetReported = open;
-    this.dispatchEvent(new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
+    );
   }
 
   /** The answer the editor shows: the selection, when it is one of the table's rows. */
@@ -322,8 +334,13 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     }
     const definition = this.definitionSource?.();
     const locale = this.localeValue ?? controller.currentLocale();
-    this.table = buildSchemaTable(controller.previewSnapshot(), { locale, words: this.words, ...(definition ? { definition } : {}) });
-    const known = this.filter === "all" || [...this.table.steps, ...this.table.pages].some((entry) => entry.id === this.filter);
+    this.table = buildSchemaTable(controller.previewSnapshot(), {
+      locale,
+      words: this.words,
+      ...(definition ? { definition } : {})
+    });
+    const known =
+      this.filter === "all" || [...this.table.steps, ...this.table.pages].some((entry) => entry.id === this.filter);
     if (!known) {
       this.filter = "all";
     }
@@ -349,7 +366,11 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     this.paintImport();
     const source = this.root.querySelector<HTMLElement>("[data-json-view]");
     if (source) {
-      mountJsonViewerAfter(source, { label: this.t(this.view === "schema" ? "data.json.schema.label" : "data.json.example.label") }, () => undefined);
+      mountJsonViewerAfter(
+        source,
+        { label: this.t(this.view === "schema" ? "data.json.schema.label" : "data.json.example.label") },
+        () => undefined
+      );
     }
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
     if (dialog && !dialog.open && typeof dialog.showModal === "function") {
@@ -374,7 +395,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
             views.length === 0
               ? ""
               : `<div class="seg" role="group" aria-label="${esc(this.t("data.views.label"))}">${views
-                  .map((entry) => `<button type="button" class="seg-btn" data-data-view="${entry.id}" aria-pressed="${this.view === entry.id}">${esc(entry.label)}</button>`)
+                  .map(
+                    (entry) =>
+                      `<button type="button" class="seg-btn" data-data-view="${entry.id}" aria-pressed="${this.view === entry.id}">${esc(entry.label)}</button>`
+                  )
                   .join("")}</div>`
           }
           ${this.importOn ? `<button type="button" class="btn small" data-data-import aria-haspopup="dialog">${esc(this.t("data.import.button"))}</button>` : ""}
@@ -387,8 +411,14 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     if (table.steps.length === 0 && table.pages.length === 0) {
       return "";
     }
-    const chips = [{ id: "all", label: this.t(table.steps.length > 0 ? "data.filter.allSteps" : "data.filter.allFields") }, ...table.steps]
-      .map((entry) => `<button type="button" class="chip-btn" data-data-filter="${esc(entry.id)}" aria-pressed="${this.filter === entry.id}">${esc(entry.label)}</button>`)
+    const chips = [
+      { id: "all", label: this.t(table.steps.length > 0 ? "data.filter.allSteps" : "data.filter.allFields") },
+      ...table.steps
+    ]
+      .map(
+        (entry) =>
+          `<button type="button" class="chip-btn" data-data-filter="${esc(entry.id)}" aria-pressed="${this.filter === entry.id}">${esc(entry.label)}</button>`
+      )
       .join("");
     const groups = new Map<string, Array<{ id: string; label: string }>>();
     for (const page of table.pages) {
@@ -397,11 +427,16 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     }
     const pageSelect =
       table.pages.length > 0
-        ? `<label class="page-filter"><span>${esc(this.t("data.filter.page"))}</span><select data-data-page-filter><option value="">${esc(this.t("data.filter.anyPage"))}</option>${[...groups]
+        ? `<label class="page-filter"><span>${esc(this.t("data.filter.page"))}</span><select data-data-page-filter><option value="">${esc(this.t("data.filter.anyPage"))}</option>${[
+            ...groups
+          ]
             .map(
               ([group, pages]) =>
                 `<optgroup label="${esc(group)}">${pages
-                  .map((page) => `<option value="${esc(page.id)}"${this.filter === page.id ? " selected" : ""}>${esc(page.label)}</option>`)
+                  .map(
+                    (page) =>
+                      `<option value="${esc(page.id)}"${this.filter === page.id ? " selected" : ""}>${esc(page.label)}</option>`
+                  )
                   .join("")}</optgroup>`
             )
             .join("")}</select></label>`
@@ -425,7 +460,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
           .map(
             (row) => `<tr${row.componentId === selected ? ' class="selected" aria-current="true"' : ""}>
               <th scope="row"><button type="button" class="row-link" data-data-row="${esc(row.componentId)}">${esc(row.label)}</button>${row.badges
-                .map((badge) => `<span class="badge badge--${badge.kind}"${badge.kind === "warning" ? ` title="${esc(badge.text)}"` : ""}>${esc(badge.kind === "warning" ? this.t("data.badge.checkKey") : badge.text)}</span>`)
+                .map(
+                  (badge) =>
+                    `<span class="badge badge--${badge.kind}"${badge.kind === "warning" ? ` title="${esc(badge.text)}"` : ""}>${esc(badge.kind === "warning" ? this.t("data.badge.checkKey") : badge.text)}</span>`
+                )
                 .join("")}</th>
               <td><code>${esc(row.path)}</code></td>
               <td>${esc(row.typeText)}</td>
@@ -450,7 +488,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     const controller = this.ctrl!;
     // The journeys say which answers a path may pass over, and so are not always required.
     const journeys = this.definitionSource?.()?.journey?.journeys;
-    const model = dataModelFromForm(controller.previewSnapshot(), { locale: this.localeValue ?? controller.currentLocale(), ...(journeys ? { journeys } : {}) });
+    const model = dataModelFromForm(controller.previewSnapshot(), {
+      locale: this.localeValue ?? controller.currentLocale(),
+      ...(journeys ? { journeys } : {})
+    });
     return this.view === "schema" ? dataModelToJsonSchema(model) : dataModelExample(model);
   }
 
@@ -468,12 +509,15 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   private editorHtml(row: SchemaRow): string {
     const controller = this.ctrl!;
     const id = row.componentId;
-    const typeLabel = controller.componentTypes().find((entry) => entry.type === row.componentType)?.label ?? row.componentType;
+    const typeLabel =
+      controller.componentTypes().find((entry) => entry.type === row.componentType)?.label ?? row.componentType;
     const step = row.stepId ? this.table!.steps.find((entry) => entry.id === `step:${row.stepId}`)?.label : undefined;
     const offersKey = controller.offersDataKey(row.componentType);
     const key = controller.draftProperty(id, DATA_KEY_PROPERTY);
     const keyProblems = controller.problemsOf(id).filter((problem) => problem.target === DATA_KEY_PROPERTY);
-    const hidden = (controller.draftProperty(id, "hiddenValueBehavior") as HiddenValueBehavior | undefined) ?? this.defaultHiddenOf(id);
+    const hidden =
+      (controller.draftProperty(id, "hiddenValueBehavior") as HiddenValueBehavior | undefined) ??
+      this.defaultHiddenOf(id);
     const excluded = controller.draftProperty(id, "pdf.exclude") === true;
     const dirty = controller.hasPendingChanges(id);
     return `<section class="data-editor card-stack" aria-labelledby="data-editor-title" data-data-editor>
@@ -516,13 +560,19 @@ export class DatumBuilderDataElement extends HTMLElementBase {
 
   /** What the server checks of the answer when the form is sent, in words (the fold's rules). */
   private checksText(row: SchemaRow): string {
-    const model = dataModelFromForm(this.ctrl!.previewSnapshot(), { locale: this.localeValue ?? this.ctrl!.currentLocale() });
+    const model = dataModelFromForm(this.ctrl!.previewSnapshot(), {
+      locale: this.localeValue ?? this.ctrl!.currentLocale()
+    });
     const node: DataModelNode | undefined = indexDataModel(model).get(row.path);
     const parts: string[] = [];
     if (row.required === "yes") {
       parts.push(this.t("data.checks.required"));
     } else if (row.required === "when") {
-      parts.push(this.t("data.checks.requiredWhen", { when: `${row.requiredText.charAt(0).toLowerCase()}${row.requiredText.slice(1)}` }));
+      parts.push(
+        this.t("data.checks.requiredWhen", {
+          when: `${row.requiredText.charAt(0).toLowerCase()}${row.requiredText.slice(1)}`
+        })
+      );
     } else if (row.required === "calculated") {
       parts.push(this.t("data.checks.calculated"));
     }
@@ -551,13 +601,16 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       return "";
     }
     const problems = controller.problemsOf(subject.componentId).map((problem) => problem.message);
-    return unsavedChangesPromptHtml({
-      componentId: subject.componentId,
-      label: subject.label,
-      action: held.action,
-      blocked: problems.length > 0,
-      ...(problems.length > 0 ? { problems } : {})
-    }, this.words.options());
+    return unsavedChangesPromptHtml(
+      {
+        componentId: subject.componentId,
+        label: subject.label,
+        action: held.action,
+        blocked: problems.length > 0,
+        ...(problems.length > 0 ? { problems } : {})
+      },
+      this.words.options()
+    );
   }
 
   /** After a keystroke: Saves to, the key's problem, "Not applied" and the buttons, in place. */
@@ -575,7 +628,9 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     const problems = controller.problemsOf(id).filter((problem) => problem.target === DATA_KEY_PROPERTY);
     const slot = this.root.querySelector<HTMLElement>("[data-data-key-problem]");
     if (slot) {
-      slot.innerHTML = problems.map((problem) => `<p class="problem" id="data-key-problem">${esc(problem.message)}</p>`).join("");
+      slot.innerHTML = problems
+        .map((problem) => `<p class="problem" id="data-key-problem">${esc(problem.message)}</p>`)
+        .join("");
     }
     const box = this.root.querySelector<HTMLInputElement>("[data-data-key]");
     if (box) {
@@ -764,7 +819,11 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     }
     if (data.dataHidden !== undefined && event.type === "change") {
       // The key the inspector's "When hidden" and the Logic workspace write: only a choice other than the default is stored.
-      controller.setDraftProperty(id, "hiddenValueBehavior", target.value === this.defaultHiddenOf(id) ? undefined : target.value);
+      controller.setDraftProperty(
+        id,
+        "hiddenValueBehavior",
+        target.value === this.defaultHiddenOf(id) ? undefined : target.value
+      );
       return;
     }
     if (data.dataPdf !== undefined && event.type === "change") {
@@ -850,13 +909,23 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     // The unsaved-edits prompt a build raised, answered and gone: focus back into the dialog,
     // the one place the page lets it be.
     if (!this.root.querySelector("dialog[data-prompt]") && !dialog.contains(this.root.activeElement)) {
-      dialog.querySelector<HTMLElement>("[data-model-add]:not([disabled]), [data-model-build]:not([disabled]), [data-model-input]")?.focus();
+      dialog
+        .querySelector<HTMLElement>(
+          "[data-model-add]:not([disabled]), [data-model-build]:not([disabled]), [data-model-input]"
+        )
+        ?.focus();
     }
   }
 
   /** A build ran: the page hears of it, the dialog closes, and the schema says what changed. */
   private onBuilt(detail: BuilderDataModelApplyDetail, message: string): void {
-    this.dispatchEvent(new CustomEvent<BuilderDataModelApplyDetail>("builder-data-model-apply", { detail, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent<BuilderDataModelApplyDetail>("builder-data-model-apply", {
+        detail,
+        bubbles: true,
+        composed: true
+      })
+    );
     this.importer.statusText = "";
     this.notice = message;
     this.closeImport();
@@ -881,7 +950,8 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     for (const attribute of active.getAttributeNames()) {
       if (attribute.startsWith("data-data") || attribute.startsWith("data-unsaved")) {
         const value = active.getAttribute(attribute);
-        const extra = active instanceof HTMLInputElement && active.type === "radio" ? `[value="${quoteAttr(active.value)}"]` : "";
+        const extra =
+          active instanceof HTMLInputElement && active.type === "radio" ? `[value="${quoteAttr(active.value)}"]` : "";
         const text = active instanceof HTMLInputElement && active.type === "text";
         return {
           selector: `[${attribute}${value ? `="${quoteAttr(value)}"` : ""}]${extra}`,

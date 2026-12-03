@@ -121,14 +121,30 @@ export function computeEffectiveStates(
  * hides a field as a tree would, and the render model reads the compiled layouts. `functions`
  * is the program's registry of plugin functions (`__datum_pdf_register`).
  */
-export async function buildFromInputs(inputs: PdfDocumentInputs, renditions?: PdfRenditionResolver, functions?: PdfFormulaFunctions): Promise<PdfRenderModel> {
+export async function buildFromInputs(
+  inputs: PdfDocumentInputs,
+  renditions?: PdfRenditionResolver,
+  functions?: PdfFormulaFunctions
+): Promise<PdfRenderModel> {
   // The definition's `kinds` map reads a plugin's or a binding's type as its base from here on:
   // the effective states and the render model below see the compiled tree with base types.
   // The layout handed over is compiled once, by the render model below, which reads it as authored.
-  const compiled = compilePdfDefinition(inputs.form, inputs.pdf, undefined, { formulaErrors: inputs.formulaErrors, functions, riskyPatterns: inputs.riskyPatterns, kinds: inputs.kinds });
+  const compiled = compilePdfDefinition(inputs.form, inputs.pdf, undefined, {
+    formulaErrors: inputs.formulaErrors,
+    functions,
+    riskyPatterns: inputs.riskyPatterns,
+    kinds: inputs.kinds
+  });
   const effectiveStates = inputs.effectiveStates
     ? new Map(Object.entries(inputs.effectiveStates))
-    : computeEffectiveStates(compiled.root, inputs.values, inputs.locale, inputs.hostContext ?? {}, inputs.today, functions);
+    : computeEffectiveStates(
+        compiled.root,
+        inputs.values,
+        inputs.locale,
+        inputs.hostContext ?? {},
+        inputs.today,
+        functions
+      );
   const model = await buildPdfRenderModel(
     compiled.root,
     stateFrom(inputs),

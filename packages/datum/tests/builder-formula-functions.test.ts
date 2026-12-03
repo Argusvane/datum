@@ -51,7 +51,8 @@ function feeDefinition(): ReturnType<typeof sampleDefinition> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const logic = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-logic")!.shadowRoot!;
+const logic = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-logic")!.shadowRoot!;
 const fire = (target: Element, type: "input" | "change"): void => {
   target.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
 };
@@ -69,7 +70,11 @@ const variableRefs = (element: DatumFormBuilderElement): string[] => {
   if (element.builder!.panel !== "variables") {
     shell(element).querySelector<HTMLButtonElement>('[data-strip] [data-panel="variables"]')!.click();
   }
-  return [...shell(element).querySelector("datum-builder-variables-panel")!.shadowRoot!.querySelectorAll<HTMLElement>("[data-variable]")].map((row) => row.dataset.variable!);
+  return [
+    ...shell(element)
+      .querySelector("datum-builder-variables-panel")!
+      .shadowRoot!.querySelectorAll<HTMLElement>("[data-variable]")
+  ].map((row) => row.dataset.variable!);
 };
 
 describe("plugin formula functions in the builder", () => {
@@ -87,7 +92,9 @@ describe("plugin formula functions in the builder", () => {
     expect(variableRefs(plain).some((ref) => ref.startsWith("shout("))).toBe(false);
     const wired = await mount((el) => {
       el.formulaFunctions = {
-        table: () => [{ name: "shout", params: ["text"], returns: "text", summary: "Loud.", example: "shout(a)", plugin: "p" }],
+        table: () => [
+          { name: "shout", params: ["text"], returns: "text", summary: "Loud.", example: "shout(a)", plugin: "p" }
+        ],
         signatures: () => [{ name: "shout", min: 1, max: 1 }]
       };
     });
@@ -99,8 +106,12 @@ describe("plugin formula functions in the builder", () => {
       el.plugins = [SHOUT_PLUGIN];
     });
     element.builder!.setWorkspace("logic");
-    await until(() => shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]"));
-    const logic = shell(element).querySelector("datum-builder-logic") as unknown as { functionRows(): Array<{ name: string; plugin?: string }> };
+    await until(() =>
+      shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]")
+    );
+    const logic = shell(element).querySelector("datum-builder-logic") as unknown as {
+      functionRows(): Array<{ name: string; plugin?: string }>;
+    };
     const row = logic.functionRows().find((entry) => entry.name === "shout");
     expect(row?.plugin).toBe("shout-plugin");
   });
@@ -113,8 +124,9 @@ describe("plugin formula functions in the builder", () => {
     element.builder!.setWorkspace("logic");
     await until(() => logic(element).querySelector("[data-logic-rule], [data-logic-new]"));
     // The plain box: the editor's chunk is kept out, since jsdom can type into a textarea only.
-    (shell(element).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<never> }).formulaEditorLoader = () =>
-      Promise.reject(new Error("offline"));
+    (
+      shell(element).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<never> }
+    ).formulaEditorLoader = () => Promise.reject(new Error("offline"));
     logic(element).querySelector<HTMLButtonElement>("[data-logic-new]")!.click();
     logic(element).querySelector<HTMLButtonElement>('[data-logic-new-kind="calculate"]')!.click();
     const select = logic(element).querySelector<HTMLSelectElement>("[data-logic-target]")!;
@@ -124,7 +136,9 @@ describe("plugin formula functions in the builder", () => {
     const box = logic(element).querySelector<HTMLTextAreaElement>(".formula-textarea")!;
     box.value = "double(employees)";
     fire(box, "input");
-    const readsAs = [...logic(element).querySelector("[data-logic-reads]")!.children].map((token) => token.textContent).join(" ");
+    const readsAs = [...logic(element).querySelector("[data-logic-reads]")!.children]
+      .map((token) => token.textContent)
+      .join(" ");
     expect(readsAs).toBe("Calculate Fee as double( Employees )");
     const employees = logic(element).querySelector<HTMLInputElement>('[data-logic-try="employees"]')!;
     employees.value = "21";
@@ -140,7 +154,9 @@ describe("plugin formula functions in the builder", () => {
       el.definition = definition;
       el.plugins = [DOUBLE_PLUGIN];
     });
-    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as { preview?: { setValue(id: string, value: unknown): void; state(): { values: Record<string, unknown> } } };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as {
+      preview?: { setValue(id: string, value: unknown): void; state(): { values: Record<string, unknown> } };
+    };
     await until(() => canvas.preview);
     canvas.preview!.setValue("employees", 21);
     expect(canvas.preview!.state().values.fee).toBe(42);
@@ -160,7 +176,9 @@ describe("plugin formula functions in the builder", () => {
     await until(() => properties().querySelector("[data-inspector-delete]"));
     properties().querySelector<HTMLButtonElement>("[data-inspector-delete]")!.click();
     const dialog = properties().querySelector<HTMLElement>("[data-delete-prompt]")!;
-    const lines = [...dialog.querySelectorAll<HTMLElement>("[data-confirm-dependents] li")].map((line) => line.textContent);
+    const lines = [...dialog.querySelectorAll<HTMLElement>("[data-confirm-dependents] li")].map(
+      (line) => line.textContent
+    );
     expect(lines).toEqual(["Test “twice” reads it and will fail (tests are never changed)"]);
   });
 

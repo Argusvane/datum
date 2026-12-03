@@ -64,7 +64,21 @@ const FULL_SIZES = new Set(["wide", "short"]);
 const PHONE_SIZES = new Set(["phone", "phone-small", "phone-box"]);
 /** The Tests states run at the phone tiers too: the sheet over the form, and the bar's Stop recording. */
 const PHONE_EXTRA_STATES = ["tests-panel", "tests-recording"];
-const CORE_STATES = ["canvas", "selected", "panel-components", "panel-outline", "logic", "logic-rule", "data", "data-row", "journeys-overview", "pdf-overview", "journeys-designer", "pdf-designer", "try-it"];
+const CORE_STATES = [
+  "canvas",
+  "selected",
+  "panel-components",
+  "panel-outline",
+  "logic",
+  "logic-rule",
+  "data",
+  "data-row",
+  "journeys-overview",
+  "pdf-overview",
+  "journeys-designer",
+  "pdf-designer",
+  "try-it"
+];
 /**
  * The canvas against the browser's own accessibility tree (Chromium's, through a protocol session on the
  * page: Playwright has no call for the tree itself). Every node's grip must be in the tree; no control
@@ -76,13 +90,23 @@ async function treeProblems(page) {
   await cdp.send("DOM.enable");
   const { nodes: dom } = await cdp.send("DOM.getFlattenedDocument", { depth: -1, pierce: true });
   const { nodes: ax } = await cdp.send("Accessibility.getFullAXTree");
-  const byBackend = new Map(ax.filter((node) => node.backendDOMNodeId !== undefined).map((node) => [node.backendDOMNodeId, node]));
-  const attributes = (node) => Object.fromEntries((node.attributes ?? []).reduce((pairs, value, index, all) => (index % 2 === 0 ? [...pairs, [value, all[index + 1]]] : pairs), []));
+  const byBackend = new Map(
+    ax.filter((node) => node.backendDOMNodeId !== undefined).map((node) => [node.backendDOMNodeId, node])
+  );
+  const attributes = (node) =>
+    Object.fromEntries(
+      (node.attributes ?? []).reduce(
+        (pairs, value, index, all) => (index % 2 === 0 ? [...pairs, [value, all[index + 1]]] : pairs),
+        []
+      )
+    );
   const classes = (node) => new Set((attributes(node).class ?? "").split(/\s+/));
   const children = new Map();
-  for (const node of dom) if (node.parentId !== undefined) children.set(node.parentId, [...(children.get(node.parentId) ?? []), node]);
+  for (const node of dom)
+    if (node.parentId !== undefined) children.set(node.parentId, [...(children.get(node.parentId) ?? []), node]);
   const inTree = (node) => byBackend.has(node.backendNodeId) && !byBackend.get(node.backendNodeId).ignored;
-  const nameOf = (node) => attributes(node)["data-component-id"] ?? attributes(node)["data-container-id"] ?? node.nodeName.toLowerCase();
+  const nameOf = (node) =>
+    attributes(node)["data-component-id"] ?? attributes(node)["data-container-id"] ?? node.nodeName.toLowerCase();
   const problems = [];
   const dbNodes = dom.filter((node) => node.nodeType === 1 && classes(node).has("db-node"));
   for (const node of dbNodes) {
@@ -90,10 +114,13 @@ async function treeProblems(page) {
     const grip = kids.find((kid) => classes(kid).has("db-handle"));
     if (!grip || !inTree(grip)) problems.push(`the node ${nameOf(node)} has no grip in the accessibility tree`);
     if (classes(node).has("db-node--container")) {
-      const shell = kids.find((kid) => kid.nodeType === 1 && !classes(kid).has("db-handle") && !classes(kid).has("db-tag"));
+      const shell = kids.find(
+        (kid) => kid.nodeType === 1 && !classes(kid).has("db-handle") && !classes(kid).has("db-tag")
+      );
       const shown = shell && (inTree(shell) || (children.get(shell.nodeId) ?? []).some(inTree));
       if (!shown) problems.push(`the container ${nameOf(node)} has no shell in the accessibility tree`);
-      else if (shell.nodeName === "FIELDSET" && byBackend.get(shell.backendNodeId)?.role?.value !== "group") problems.push(`the container ${nameOf(node)} is a fieldset that is not a group in the tree`);
+      else if (shell.nodeName === "FIELDSET" && byBackend.get(shell.backendNodeId)?.role?.value !== "group")
+        problems.push(`the container ${nameOf(node)} is a fieldset that is not a group in the tree`);
     }
   }
   const leaves = dom.filter((node) => node.nodeType === 1 && classes(node).has("db-leaf"));
@@ -102,7 +129,10 @@ async function treeProblems(page) {
   const below = (node) => (children.get(node.nodeId) ?? []).flatMap((kid) => [kid, ...below(kid)]);
   for (const leaf of leaves) {
     for (const control of below(leaf).filter((node) => controls.has(node.nodeName))) {
-      if (inTree(control)) problems.push(`a ${control.nodeName.toLowerCase()} inside the inert leaf of ${nameOf(byId.get(leaf.parentId) ?? leaf)} is in the accessibility tree`);
+      if (inTree(control))
+        problems.push(
+          `a ${control.nodeName.toLowerCase()} inside the inert leaf of ${nameOf(byId.get(leaf.parentId) ?? leaf)} is in the accessibility tree`
+        );
     }
   }
   return { problems, nodes: dbNodes.length, leaves: leaves.length };
@@ -135,7 +165,10 @@ const PERF_FORMS = [50, 200];
  */
 const holdClock = () => {
   const spin = ["-e", "for(;;){}"];
-  const child = process.platform === "win32" ? spawn(process.execPath, spin, { stdio: "ignore" }) : spawn("nice", ["-n", "20", process.execPath, ...spin], { stdio: "ignore" });
+  const child =
+    process.platform === "win32"
+      ? spawn(process.execPath, spin, { stdio: "ignore" })
+      : spawn("nice", ["-n", "20", process.execPath, ...spin], { stdio: "ignore" });
   child.on("error", () => {});
   const stop = () => {
     child.kill("SIGKILL");
@@ -150,7 +183,9 @@ const holdClock = () => {
   process.on("exit", stop);
   process.on("SIGINT", interrupted);
   process.on("SIGTERM", interrupted);
-  console.log("perf    holding the CPU clock with one idle-priority busy process while timing: an idle core downclocks between samples, which splits short medians in two");
+  console.log(
+    "perf    holding the CPU clock with one idle-priority busy process while timing: an idle core downclocks between samples, which splits short medians in two"
+  );
   return stop;
 };
 /**
@@ -175,7 +210,11 @@ if (!existsSync(join(root, "node_modules", "axe-core", "axe.min.js"))) {
 let exitCode = 0;
 let chrome;
 try {
-  chrome = await launch({ serverPort: Number(process.env.PORT ?? 4176), who: "builder-browser", readyPath: "/visual/builder.html?driver" });
+  chrome = await launch({
+    serverPort: Number(process.env.PORT ?? 4176),
+    who: "builder-browser",
+    readyPath: "/visual/builder.html?driver"
+  });
 } catch (error) {
   console.error(`builder-browser: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(2);
@@ -195,17 +234,30 @@ try {
         isMobile: size.width < 600,
         reducedMotion: "reduce"
       });
-      await waitFor(() => page.evaluate("!!window.__ready"), { what: "the builder workbench (see console for errors)", every: 200, who: "builder-browser" });
+      await waitFor(() => page.evaluate("!!window.__ready"), {
+        what: "the builder workbench (see console for errors)",
+        every: 200,
+        who: "builder-browser"
+      });
       pages.set(size.id, page);
     }
     return pages.get(size.id);
   };
   const probe = await chrome.open("/visual/builder.html?driver", { viewport: { width: 1440, height: 1000 } });
-  await waitFor(() => probe.evaluate("!!window.__ready"), { what: "the builder workbench (see console for errors)", every: 200, who: "builder-browser" });
-  const sizes = (await probe.evaluate("window.__sizes()")).filter((size) => onlySizes.length === 0 || onlySizes.includes(size.id));
-  const states = (await probe.evaluate("window.__states()")).map((state) => state.id).filter((id) => onlyStates.length === 0 || onlyStates.includes(id));
+  await waitFor(() => probe.evaluate("!!window.__ready"), {
+    what: "the builder workbench (see console for errors)",
+    every: 200,
+    who: "builder-browser"
+  });
+  const sizes = (await probe.evaluate("window.__sizes()")).filter(
+    (size) => onlySizes.length === 0 || onlySizes.includes(size.id)
+  );
+  const states = (await probe.evaluate("window.__states()"))
+    .map((state) => state.id)
+    .filter((id) => onlyStates.length === 0 || onlyStates.includes(id));
   await probe.close();
-  const mount = async (page, state, size) => page.evaluate(`window.__mount(${JSON.stringify({ state, size: size.id })})`);
+  const mount = async (page, state, size) =>
+    page.evaluate(`window.__mount(${JSON.stringify({ state, size: size.id })})`);
   const wide = sizes.find((size) => size.id === "wide") ?? sizes[0];
 
   // The timings first, on a page of their own: after the visual pass the CPU runs slower (see
@@ -220,13 +272,17 @@ try {
         if (fields === PERF_FORMS[0]) await page.evaluate(`window.__perf(${JSON.stringify({ fields, samples: 5 })})`);
         result.perf[fields] = await page.evaluate(`window.__perf(${JSON.stringify({ fields })})`);
         const { keystroke, commit } = result.perf[fields];
-        console.log(`perf    ${String(fields).padStart(3)} fields: keystroke median ${keystroke.median} ms (p90 ${keystroke.p90}), commit median ${commit.median} ms (p90 ${commit.p90})`);
+        console.log(
+          `perf    ${String(fields).padStart(3)} fields: keystroke median ${keystroke.median} ms (p90 ${keystroke.p90}), commit median ${commit.median} ms (p90 ${commit.p90})`
+        );
       }
       for (const tier of PERF_LANGUAGES) {
         const key = `languages-${tier.fields}`;
         result.perf[key] = await page.evaluate(`window.__perfLanguages(${JSON.stringify(tier)})`);
         const { rows, firstOpen, open, keystroke, search } = result.perf[key];
-        console.log(`perf    ${key} (${rows} rows): first open ${firstOpen.median} ms, open median ${open.median} ms (p90 ${open.p90}), cell keystroke median ${keystroke.median} ms (p90 ${keystroke.p90}), search median ${search.median} ms (p90 ${search.p90})`);
+        console.log(
+          `perf    ${key} (${rows} rows): first open ${firstOpen.median} ms, open median ${open.median} ms (p90 ${open.p90}), cell keystroke median ${keystroke.median} ms (p90 ${keystroke.p90}), search median ${search.median} ms (p90 ${search.p90})`
+        );
       }
     } finally {
       releaseClock();
@@ -239,7 +295,12 @@ try {
     for (const size of sizes) {
       const page = await pageAt(size);
       result.visual[size.id] = {};
-      for (const state of states.filter((id) => FULL_SIZES.has(size.id) || CORE_STATES.includes(id) || (PHONE_SIZES.has(size.id) && (id.startsWith("phone-") || PHONE_EXTRA_STATES.includes(id))))) {
+      for (const state of states.filter(
+        (id) =>
+          FULL_SIZES.has(size.id) ||
+          CORE_STATES.includes(id) ||
+          (PHONE_SIZES.has(size.id) && (id.startsWith("phone-") || PHONE_EXTRA_STATES.includes(id)))
+      )) {
         const rect = await mount(page, state, size);
         if (!rect) {
           result.visual[size.id][state] = "unavailable";
@@ -248,7 +309,18 @@ try {
         await page.evaluate("window.scrollTo(0, 0)");
         const clip = rect.width > 0 && rect.height > 0 ? rect : { x: 0, y: 0, width: size.width, height: size.height };
         const shot = async () =>
-          (await page.pw.screenshot({ type: "png", animations: "disabled", clip: { x: clip.x, y: clip.y, width: Math.min(clip.width, size.width), height: Math.min(clip.height, size.height) } })).toString("base64");
+          (
+            await page.pw.screenshot({
+              type: "png",
+              animations: "disabled",
+              clip: {
+                x: clip.x,
+                y: clip.y,
+                width: Math.min(clip.width, size.width),
+                height: Math.min(clip.height, size.height)
+              }
+            })
+          ).toString("base64");
         // A stable-frame check: capture until two shots 100 ms apart are byte-equal (an async PDF preview,
         // a late paint), for up to 3 s; the last shot is kept either way.
         let data = await shot();
@@ -280,7 +352,9 @@ try {
     const phone = sizes.find((size) => size.id === "phone");
     if (phone) {
       const phonePage = await pageAt(phone);
-      for (const state of states.filter((id) => CORE_STATES.includes(id) || id.startsWith("phone-") || PHONE_EXTRA_STATES.includes(id))) {
+      for (const state of states.filter(
+        (id) => CORE_STATES.includes(id) || id.startsWith("phone-") || PHONE_EXTRA_STATES.includes(id)
+      )) {
         if (!(await mount(phonePage, state, phone))) continue;
         result.axe[`phone:${state}`] = await phonePage.evaluate("window.__axe()");
       }
@@ -319,19 +393,31 @@ try {
     const page = await pageAt(wide);
     await mount(page, "selected", wide);
     const edit = await page.evaluate("window.__inertChecks({ preview: false })");
-    const tree = await treeProblems(page).catch((error) => ({ problems: [`the accessibility tree could not be read: ${error.message}`], nodes: 0, leaves: 0 }));
+    const tree = await treeProblems(page).catch((error) => ({
+      problems: [`the accessibility tree could not be read: ${error.message}`],
+      nodes: 0,
+      leaves: 0
+    }));
     await mount(page, "selected", wide);
     const preview = await page.evaluate("window.__inertChecks({ preview: true })");
     result.inert = { edit, preview, tree };
     const problems = [...tree.problems];
     if (edit.fields === 0) problems.push("no field node on the edit canvas to check");
-    if (edit.fieldsWithoutInertLeaf.length > 0) problems.push(`field leaves without inert in edit mode: ${edit.fieldsWithoutInertLeaf.join(", ")}`);
-    if (edit.inertOutsideLeaves.length > 0) problems.push(`inert on something that is not a field's leaf: ${edit.inertOutsideLeaves.join(", ")}`);
+    if (edit.fieldsWithoutInertLeaf.length > 0)
+      problems.push(`field leaves without inert in edit mode: ${edit.fieldsWithoutInertLeaf.join(", ")}`);
+    if (edit.inertOutsideLeaves.length > 0)
+      problems.push(`inert on something that is not a field's leaf: ${edit.inertOutsideLeaves.join(", ")}`);
     if (edit.containers === 0) problems.push("no container node on the edit canvas to check");
-    if (edit.inertContainers.length > 0) problems.push(`container shells inside inert: ${edit.inertContainers.join(", ")}`);
-    if (edit.nodesOutsideTree.length > 0) problems.push(`nodes out of the accessibility tree (inert or hidden ancestors): ${edit.nodesOutsideTree.join(", ")}`);
-    if (edit.nodesWithoutTabindex.length > 0) problems.push(`nodes without the canvas's tabindex model: ${edit.nodesWithoutTabindex.join(", ")}`);
-    if (edit.focusableInLeaves > 0) problems.push(`${edit.focusableInLeaves} control(s) inside an inert leaf took focus`);
+    if (edit.inertContainers.length > 0)
+      problems.push(`container shells inside inert: ${edit.inertContainers.join(", ")}`);
+    if (edit.nodesOutsideTree.length > 0)
+      problems.push(
+        `nodes out of the accessibility tree (inert or hidden ancestors): ${edit.nodesOutsideTree.join(", ")}`
+      );
+    if (edit.nodesWithoutTabindex.length > 0)
+      problems.push(`nodes without the canvas's tabindex model: ${edit.nodesWithoutTabindex.join(", ")}`);
+    if (edit.focusableInLeaves > 0)
+      problems.push(`${edit.focusableInLeaves} control(s) inside an inert leaf took focus`);
     if (!preview.previewing) problems.push("the canvas did not enter preview");
     if (preview.inertCount > 0) problems.push(`${preview.inertCount} element(s) are inert in the preview`);
     if (preview.fields === 0) problems.push("no field drawn in the preview to check");
@@ -339,7 +425,9 @@ try {
       console.error(`inert   ${problem}`);
       exitCode = 1;
     }
-    console.log(`inert   edit: ${edit.fields - edit.fieldsWithoutInertLeaf.length} of ${edit.fields} field leaves inert, ${edit.containers} container shells live; preview: ${preview.inertCount} inert ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`);
+    console.log(
+      `inert   edit: ${edit.fields - edit.fieldsWithoutInertLeaf.length} of ${edit.fields} field leaves inert, ${edit.containers} container shells live; preview: ${preview.inertCount} inert ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`
+    );
   }
 
   // The canvas's tags: a container's type chip never meets the text of a legend or
@@ -351,14 +439,20 @@ try {
     await mount(page, "datagrid", wide);
     const chips = await page.evaluate("window.__chipChecks()");
     result.chips = chips;
-    const problems = [...chips.chipOverHeading, ...chips.hiddenTagOffEdge.map((entry) => `hidden tag off its node's top edge: ${entry}`), ...chips.hiddenTagNoPointer.map((id) => `hidden tag takes no pointer: ${id}`)];
+    const problems = [
+      ...chips.chipOverHeading,
+      ...chips.hiddenTagOffEdge.map((entry) => `hidden tag off its node's top edge: ${entry}`),
+      ...chips.hiddenTagNoPointer.map((id) => `hidden tag takes no pointer: ${id}`)
+    ];
     if (chips.chips === 0) problems.push("no container type chip on the canvas to check");
     if (chips.hiddenTags === 0) problems.push("no hidden tag on the canvas to check");
     for (const problem of problems) {
       console.error(`chips   ${problem}`);
       exitCode = 1;
     }
-    console.log(`chips   ${chips.chips} type chip(s) clear of ${chips.containers} container(s)' headings, ${chips.hiddenTags} hidden tag(s) on their edge ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`);
+    console.log(
+      `chips   ${chips.chips} type chip(s) clear of ${chips.containers} container(s)' headings, ${chips.hiddenTags} hidden tag(s) on their edge ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`
+    );
   }
 
   // The phone's sheets: the inspector's body must stay usable at the smallest tier, the
@@ -380,13 +474,19 @@ try {
       const problems = [];
       if (edit) {
         if (edit.grab && edit.grab.height < 44) problems.push(`the handle is ${edit.grab.height} px tall (44 wanted)`);
-        if (edit.inspectorBody && edit.inspectorBody.height < 150) problems.push(`the inspector's body shows ${edit.inspectorBody.height} px (150 wanted)`);
-        if (size.id === "phone-small" && !edit.tall) problems.push("the inspector's sheet does not open tall at 320x568");
-        if (edit.scrimTouchAction !== "none") problems.push(`the scrim's touch-action is ${edit.scrimTouchAction} (none wanted)`);
-        if (size.layout === "contained" && !edit.bodyScrollLocked) problems.push("the page is not scroll-locked under the sheet in the contained layout");
+        if (edit.inspectorBody && edit.inspectorBody.height < 150)
+          problems.push(`the inspector's body shows ${edit.inspectorBody.height} px (150 wanted)`);
+        if (size.id === "phone-small" && !edit.tall)
+          problems.push("the inspector's sheet does not open tall at 320x568");
+        if (edit.scrimTouchAction !== "none")
+          problems.push(`the scrim's touch-action is ${edit.scrimTouchAction} (none wanted)`);
+        if (size.layout === "contained" && !edit.bodyScrollLocked)
+          problems.push("the page is not scroll-locked under the sheet in the contained layout");
       }
-      if (dragged && dragged.dragged.length === 0) problems.push("a held drag on the handle left the sheet where it was");
-      if (results && results.dragged.length === 0) problems.push("a held touch drag left the results sheet where it was");
+      if (dragged && dragged.dragged.length === 0)
+        problems.push("a held drag on the handle left the sheet where it was");
+      if (results && results.dragged.length === 0)
+        problems.push("a held touch drag left the results sheet where it was");
       for (const problem of problems) {
         console.error(`sheets  ${size.id}: ${problem}`);
         exitCode = 1;
@@ -433,7 +533,10 @@ if (check) {
     for (const [state, after] of Object.entries(captures)) {
       const prior = before[state];
       if (after === "unavailable" || prior === "unavailable") {
-        if (after !== prior) platformBound.push(`visual ${sizeId}/${state}: ${prior ?? "no baseline"} → ${after === "unavailable" ? "unavailable" : "captured"}`);
+        if (after !== prior)
+          platformBound.push(
+            `visual ${sizeId}/${state}: ${prior ?? "no baseline"} → ${after === "unavailable" ? "unavailable" : "captured"}`
+          );
         continue;
       }
       const why = drift(prior, after);
@@ -445,17 +548,22 @@ if (check) {
     const before = new Set((committed.axe?.[state] ?? []).map(key));
     const now = new Set(after.map(key));
     for (const entry of now) if (!before.has(entry)) binding.push(`axe ${state}: new violation ${entry}`);
-    for (const entry of before) if (!now.has(entry)) advisory.push(`axe ${state}: fixed ${entry} (rewrite the baseline to keep it fixed)`);
+    for (const entry of before)
+      if (!now.has(entry)) advisory.push(`axe ${state}: fixed ${entry} (rewrite the baseline to keep it fixed)`);
   }
   if (result.keyboard.length > 0) {
     const before = committed.keyboard ?? [];
     const first = result.keyboard.findIndex((stop, index) => stop !== before[index]);
-    if (first >= 0) binding.push(`keyboard: Tab ${first + 1} lands on ${result.keyboard[first]} (was ${before[first] ?? "nothing"})`);
+    if (first >= 0)
+      binding.push(`keyboard: Tab ${first + 1} lands on ${result.keyboard[first]} (was ${before[first] ?? "nothing"})`);
   }
   if ((result.keyboardPhone ?? []).length > 0) {
     const before = committed.keyboardPhone ?? [];
     const first = result.keyboardPhone.findIndex((stop, index) => stop !== before[index]);
-    if (first >= 0) binding.push(`keyboard (phone): Tab ${first + 1} lands on ${result.keyboardPhone[first]} (was ${before[first] ?? "nothing"})`);
+    if (first >= 0)
+      binding.push(
+        `keyboard (phone): Tab ${first + 1} lands on ${result.keyboardPhone[first]} (was ${before[first] ?? "nothing"})`
+      );
   }
   for (const [fields, after] of Object.entries(result.perf)) {
     // Every timed kind the tier reports (keystroke and commit for a form; open, keystroke and search for the
@@ -464,15 +572,22 @@ if (check) {
       const before = committed.perf?.[fields]?.[kind];
       if (!before) continue;
       const limit = before.median * PERF_SLACK.factor + PERF_SLACK.ms;
-      if (after[kind].median > limit) platformBound.push(`perf ${fields} fields, ${kind}: median ${after[kind].median} ms over ${Math.round(limit * 10) / 10} (baseline ${before.median})`);
+      if (after[kind].median > limit)
+        platformBound.push(
+          `perf ${fields} fields, ${kind}: median ${after[kind].median} ms over ${Math.round(limit * 10) / 10} (baseline ${before.median})`
+        );
     }
   }
 
   if (advisory.length > 0) {
-    console.log(`\nbuilder-browser: advisory${samePlatform ? "" : ` (baseline written on ${committed.platform}, this is ${process.platform})`}:\n${advisory.map((line) => `  ${line}`).join("\n")}`);
+    console.log(
+      `\nbuilder-browser: advisory${samePlatform ? "" : ` (baseline written on ${committed.platform}, this is ${process.platform})`}:\n${advisory.map((line) => `  ${line}`).join("\n")}`
+    );
   }
   if (binding.length > 0) {
-    console.error(`\nbuilder-browser: differs from visual/builder-baseline/baseline.json — look under ${outDir}, then \`npm run builder:browser\` to accept:\n${binding.map((line) => `  ${line}`).join("\n")}`);
+    console.error(
+      `\nbuilder-browser: differs from visual/builder-baseline/baseline.json — look under ${outDir}, then \`npm run builder:browser\` to accept:\n${binding.map((line) => `  ${line}`).join("\n")}`
+    );
     exitCode = 1;
   } else {
     console.log("\nbuilder-browser: matches visual/builder-baseline/baseline.json");
@@ -482,6 +597,8 @@ if (check) {
   writeFileSync(baselinePath, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`\nbuilder-browser: baseline → visual/builder-baseline/baseline.json; PNGs under ${outDir}`);
 } else {
-  console.log(`\nbuilder-browser: a partial run (--only, --size, --state) never rewrites the baseline; results in ${candidatePath}`);
+  console.log(
+    `\nbuilder-browser: a partial run (--only, --size, --state) never rewrites the baseline; results in ${candidatePath}`
+  );
 }
 process.exit(exitCode);

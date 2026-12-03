@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { TestsRecordEvent } from "../form-engine/builder/form-tests/tests-model.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
 import { parseComponentPath } from "../form-engine/core/tree/component-path.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -33,10 +37,26 @@ function form(): ComponentNode {
         {
           id: "contact_method",
           type: "select",
-          configuration: { label: "How to reach you", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] }
+          configuration: {
+            label: "How to reach you",
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
         },
-        { id: "phone", type: "text", configuration: { label: "Phone" }, rules: { visibleWhen: 'contact_method = "phone"', requiredWhen: 'contact_method = "phone"' } },
-        { id: "greeting", type: "text", configuration: { label: "Greeting" }, rules: { value: '"Hello " & full_name' } },
+        {
+          id: "phone",
+          type: "text",
+          configuration: { label: "Phone" },
+          rules: { visibleWhen: 'contact_method = "phone"', requiredWhen: 'contact_method = "phone"' }
+        },
+        {
+          id: "greeting",
+          type: "text",
+          configuration: { label: "Greeting" },
+          rules: { value: '"Hello " & full_name' }
+        },
         { id: "applicant", type: "text", configuration: { label: "Applicant", dataKey: "applicant_name" } },
         {
           id: "items",
@@ -71,7 +91,14 @@ function mount(): { canvas: DatumBuilderCanvasElement; controller: BuilderContro
 }
 
 /** Starts a recording and waits for the Try it chunk to draw the bar's control. */
-async function recording(): Promise<{ canvas: DatumBuilderCanvasElement; controller: BuilderController; root: ShadowRoot; events: TestsRecordEvent[]; stop: () => void; changes: Array<boolean | "ready"> }> {
+async function recording(): Promise<{
+  canvas: DatumBuilderCanvasElement;
+  controller: BuilderController;
+  root: ShadowRoot;
+  events: TestsRecordEvent[];
+  stop: () => void;
+  changes: Array<boolean | "ready">;
+}> {
   const mounted = mount();
   // `ready` is the start's second word, when the Try it chunk arrived after Record.
   const changes: Array<boolean | "ready"> = [];
@@ -106,9 +133,15 @@ async function settledLeave(): Promise<void> {
 }
 
 /** The canvas's preview renderer and its first control of `path` (inside the field's wrapper, the DOM contract), drawn by the real draw. */
-async function controlOf(root: ShadowRoot, path: string): Promise<{ renderer: HTMLElement; control: HTMLInputElement }> {
+async function controlOf(
+  root: ShadowRoot,
+  path: string
+): Promise<{ renderer: HTMLElement; control: HTMLInputElement }> {
   const renderer = root.querySelector<HTMLElement>("[data-preview]")!;
-  const control = await until(() => renderer.shadowRoot?.querySelector<HTMLInputElement>(`[data-value-path="${path}"] input`), `the ${path} input`);
+  const control = await until(
+    () => renderer.shadowRoot?.querySelector<HTMLInputElement>(`[data-value-path="${path}"] input`),
+    `the ${path} input`
+  );
   return { renderer, control };
 }
 
@@ -150,7 +183,12 @@ describe("Record on the canvas", () => {
     preview.setValue("contact_method", "phone");
     expect(events).toEqual([{ kind: "set", componentId: "full_name", path: "full_name", value: "Ada" }]);
     await leaveControl(root);
-    expect(events.at(-1)).toEqual({ kind: "set", componentId: "contact_method", path: "contact_method", value: "phone" });
+    expect(events.at(-1)).toEqual({
+      kind: "set",
+      componentId: "contact_method",
+      path: "contact_method",
+      value: "phone"
+    });
     // Left again with nothing new: no line.
     await leaveControl(root);
     expect(events).toHaveLength(2);
@@ -211,11 +249,32 @@ describe("Record on the canvas", () => {
     const preview = canvas.previewRuntime()!;
     const bus = preview.events();
     preview.setValue("full_name", "Ada");
-    bus.publish({ id: "c1", type: FormEventType.COMPONENT_COMMITTED, timestamp: 0, source: "runtime", formId: "f", path: parseComponentPath("full_name"), data: { value: "Ada" } });
+    bus.publish({
+      id: "c1",
+      type: FormEventType.COMPONENT_COMMITTED,
+      timestamp: 0,
+      source: "runtime",
+      formId: "f",
+      path: parseComponentPath("full_name"),
+      data: { value: "Ada" }
+    });
     expect(events).toEqual([{ kind: "set", componentId: "full_name", path: "full_name", value: "Ada" }]);
     preview.setValue("contact_method", "email");
-    bus.publish({ id: "c2", type: FormEventType.COMPONENT_CHANGED, timestamp: 0, source: "runtime", formId: "f", path: parseComponentPath("contact_method"), data: { value: "email" } });
-    expect(events.at(-1)).toEqual({ kind: "set", componentId: "contact_method", path: "contact_method", value: "email" });
+    bus.publish({
+      id: "c2",
+      type: FormEventType.COMPONENT_CHANGED,
+      timestamp: 0,
+      source: "runtime",
+      formId: "f",
+      path: parseComponentPath("contact_method"),
+      data: { value: "email" }
+    });
+    expect(events.at(-1)).toEqual({
+      kind: "set",
+      componentId: "contact_method",
+      path: "contact_method",
+      value: "email"
+    });
   });
 
   it("reports a journey's moves by their direction: Continue, Back, a jump; a held-back Continue too", async () => {
@@ -223,18 +282,42 @@ describe("Record on the canvas", () => {
     const preview = canvas.previewRuntime()!;
     const bus = preview.events();
     const page = (direction: string, toPageId: string): void =>
-      bus.publish({ id: direction, type: FormEventType.PAGE_CHANGED, timestamp: 0, source: "runtime", formId: "f", data: { journeyId: "j", fromPageId: "a", toPageId, direction, index: 0, total: 3 } });
+      bus.publish({
+        id: direction,
+        type: FormEventType.PAGE_CHANGED,
+        timestamp: 0,
+        source: "runtime",
+        formId: "f",
+        data: { journeyId: "j", fromPageId: "a", toPageId, direction, index: 0, total: 3 }
+      });
     preview.setValue("full_name", "Ada");
     page("forward", "b");
     // What was typed before Continue comes first.
-    expect(events).toEqual([{ kind: "set", componentId: "full_name", path: "full_name", value: "Ada" }, { kind: "continue" }]);
+    expect(events).toEqual([
+      { kind: "set", componentId: "full_name", path: "full_name", value: "Ada" },
+      { kind: "continue" }
+    ]);
     page("back", "a");
     page("jump", "c");
     page("start", "a");
     page("error", "b");
     expect(events.slice(2)).toEqual([{ kind: "back" }, { kind: "goTo", page: "c" }]);
-    bus.publish({ id: "blocked", type: FormEventType.PAGE_BLOCKED, timestamp: 0, source: "runtime", formId: "f", data: { journeyId: "j", fromPageId: "a", reason: "validation" } });
-    bus.publish({ id: "pending", type: FormEventType.PAGE_BLOCKED, timestamp: 0, source: "runtime", formId: "f", data: { journeyId: "j", fromPageId: "a", reason: "pending" } });
+    bus.publish({
+      id: "blocked",
+      type: FormEventType.PAGE_BLOCKED,
+      timestamp: 0,
+      source: "runtime",
+      formId: "f",
+      data: { journeyId: "j", fromPageId: "a", reason: "validation" }
+    });
+    bus.publish({
+      id: "pending",
+      type: FormEventType.PAGE_BLOCKED,
+      timestamp: 0,
+      source: "runtime",
+      formId: "f",
+      data: { journeyId: "j", fromPageId: "a", reason: "pending" }
+    });
     expect(events.slice(4)).toEqual([{ kind: "continue" }]);
     void root;
   });
@@ -243,9 +326,19 @@ describe("Record on the canvas", () => {
     const { canvas, events } = await recording();
     const preview = canvas.previewRuntime()!;
     const bus = preview.events();
-    const view = { members: ["contact_method", "full_name"], pageOf: { full_name: "a", contact_method: "a", other: "b" } };
+    const view = {
+      members: ["contact_method", "full_name"],
+      pageOf: { full_name: "a", contact_method: "a", other: "b" }
+    };
     const change = (toPageId: string): void =>
-      bus.publish({ id: `change-${toPageId}`, type: FormEventType.PAGE_CHANGED, timestamp: 0, source: "runtime", formId: "f", data: { journeyId: "j", fromPageId: "check", toPageId, direction: "change", index: 0, total: 3 } });
+      bus.publish({
+        id: `change-${toPageId}`,
+        type: FormEventType.PAGE_CHANGED,
+        timestamp: 0,
+        source: "runtime",
+        formId: "f",
+        data: { journeyId: "j", fromPageId: "check", toPageId, direction: "change", index: 0, total: 3 }
+      });
     (preview as unknown as { journeyView: () => unknown }).journeyView = () => view;
     change("a");
     expect(events).toEqual([{ kind: "change", path: "contact_method" }]);
@@ -261,18 +354,36 @@ describe("Record on the canvas", () => {
     await until(() => root.querySelector<HTMLButtonElement>("[data-try-check]"), "Check now");
     preview.setValue("full_name", "Ada");
     root.querySelector<HTMLButtonElement>("[data-try-check]")!.click();
-    expect(events).toEqual([{ kind: "set", componentId: "full_name", path: "full_name", value: "Ada" }, { kind: "check" }]);
-    const submitted = new Promise<void>((resolve) => canvas.addEventListener("builder-try-submit", () => resolve(), { once: true }));
-    root.querySelector("[data-preview]")!.dispatchEvent(new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } }));
+    expect(events).toEqual([
+      { kind: "set", componentId: "full_name", path: "full_name", value: "Ada" },
+      { kind: "check" }
+    ]);
+    const submitted = new Promise<void>((resolve) =>
+      canvas.addEventListener("builder-try-submit", () => resolve(), { once: true })
+    );
+    root
+      .querySelector("[data-preview]")!
+      .dispatchEvent(
+        new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } })
+      );
     await submitted;
     expect(events.at(-1)).toEqual({ kind: "submit", accepted: true });
     expect(canvas.assertSnapshot()?.lastSubmit).toBe("accepted");
     // A required field emptied: the checks refuse, nothing sent, not accepted.
     preview.setValue("full_name", "");
-    const refused = new Promise<void>((resolve) => canvas.addEventListener("builder-try-submit", () => resolve(), { once: true }));
-    root.querySelector("[data-preview]")!.dispatchEvent(new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } }));
+    const refused = new Promise<void>((resolve) =>
+      canvas.addEventListener("builder-try-submit", () => resolve(), { once: true })
+    );
+    root
+      .querySelector("[data-preview]")!
+      .dispatchEvent(
+        new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } })
+      );
     await refused;
-    expect(events.slice(-2)).toEqual([{ kind: "clear", componentId: "full_name", path: "full_name" }, { kind: "submit", accepted: false }]);
+    expect(events.slice(-2)).toEqual([
+      { kind: "clear", componentId: "full_name", path: "full_name" },
+      { kind: "submit", accepted: false }
+    ]);
     expect(canvas.assertSnapshot()?.lastSubmit).toBe("refused");
   });
 
@@ -282,8 +393,14 @@ describe("Record on the canvas", () => {
     controller.setTrySubmission({ delayMs: 200, outcome: "accept" });
     const preview = canvas.previewRuntime()!;
     preview.setValue("full_name", "Ada");
-    const submitted = new Promise<void>((resolve) => canvas.addEventListener("builder-try-submit", () => resolve(), { once: true }));
-    root.querySelector("[data-preview]")!.dispatchEvent(new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } }));
+    const submitted = new Promise<void>((resolve) =>
+      canvas.addEventListener("builder-try-submit", () => resolve(), { once: true })
+    );
+    root
+      .querySelector("[data-preview]")!
+      .dispatchEvent(
+        new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } })
+      );
     const renderer = root.querySelector("[data-preview]") as unknown as { submitting?: boolean };
     await until(() => renderer.submitting === true, "Submitting…");
     // Typed during "Submitting…" and left: held for the submit's line.
@@ -457,7 +574,12 @@ describe("Record tells a repaint's focus move from leaving the control", () => {
     expect(events).toHaveLength(1);
     focused(renderer).blur();
     await leaveControl(root);
-    expect(events.at(-1)).toEqual({ kind: "set", componentId: "contact_method", path: "contact_method", value: "phone" });
+    expect(events.at(-1)).toEqual({
+      kind: "set",
+      componentId: "contact_method",
+      path: "contact_method",
+      value: "phone"
+    });
   });
 
   it("settles an answer two ticks after focus leaves the control for nothing", async () => {
@@ -559,15 +681,35 @@ describe("Assert this on the canvas", () => {
     preview.setErrors([{ id: "e1", code: "required", componentId: "full_name", stage: "try", source: "client" }]);
     const snapshot = canvas.assertSnapshot()!;
     const byPath = new Map(snapshot.fields.map((field) => [field.path, field]));
-    expect([...byPath.keys()]).toEqual(["full_name", "contact_method", "phone", "greeting", "applicant_name", "items[0].qty"]);
-    expect(byPath.get("full_name")).toEqual({ componentId: "full_name", path: "full_name", label: "Full name", visible: true, required: true, enabled: true, readonly: false, errors: ["required"], value: undefined });
+    expect([...byPath.keys()]).toEqual([
+      "full_name",
+      "contact_method",
+      "phone",
+      "greeting",
+      "applicant_name",
+      "items[0].qty"
+    ]);
+    expect(byPath.get("full_name")).toEqual({
+      componentId: "full_name",
+      path: "full_name",
+      label: "Full name",
+      visible: true,
+      required: true,
+      enabled: true,
+      readonly: false,
+      errors: ["required"],
+      value: undefined
+    });
     expect(byPath.get("phone")).toMatchObject({ visible: true, required: true, errors: [] });
     expect(byPath.get("applicant_name")).toMatchObject({ componentId: "applicant", value: "Grace" });
     expect(byPath.get("items[0].qty")).toMatchObject({ componentId: "qty", label: "Quantity", value: 2 });
     expect(snapshot.page).toBeUndefined();
     expect(snapshot.lastSubmit).toBeUndefined();
     preview.setValue("contact_method", "email");
-    expect(canvas.assertSnapshot()!.fields.find((field) => field.path === "phone")).toMatchObject({ visible: false, required: false });
+    expect(canvas.assertSnapshot()!.fields.find((field) => field.path === "phone")).toMatchObject({
+      visible: false,
+      required: false
+    });
     void root;
   });
 

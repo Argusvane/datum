@@ -45,12 +45,22 @@ import { bytesDigest, submissionDigest } from "./digest.js";
 import type { SubmissionPdfRenderer } from "./pdf/pdf-renderer.js";
 import { SUBMISSION_ATTACHMENT_NAME, buildSubmissionAttachment } from "./pdf/submission-attachment.js";
 import { recordValuesOf } from "./record-values.js";
-import { bestTemplateLayout, extractFromAttachment, extractFromTemplateFields, type ExtractedSubmission } from "./pdf/extract.js";
+import {
+  bestTemplateLayout,
+  extractFromAttachment,
+  extractFromTemplateFields,
+  type ExtractedSubmission
+} from "./pdf/extract.js";
 import { aggregate, type AggregateResult, type AggregateSpec } from "./aggregate/aggregate.js";
 import { walkValueFields } from "./aggregate/field-index.js";
 import { recordsToCsv, recordsToJson } from "./export/csv.js";
 import { parseSubmissionDocument, type ParsedSubmissionDocument } from "./signatures/document.js";
-import { inspectEnvelopeSignatures, summarize, type EnvelopeSignatureReport, type EnvelopeVerifierDeps } from "./signatures/envelope.js";
+import {
+  inspectEnvelopeSignatures,
+  summarize,
+  type EnvelopeSignatureReport,
+  type EnvelopeVerifierDeps
+} from "./signatures/envelope.js";
 import { inspectPdfSignatures, type PdfSignatureReportSet } from "./signatures/pdf.js";
 import type { SubmissionStore } from "./store/submission-store.js";
 import {
@@ -260,7 +270,8 @@ export interface DocumentInspection {
   carriesSubmission?: boolean;
 }
 
-export type InspectDocumentInput = { kind: "json"; text: string } | { kind: "pdf"; bytes: Uint8Array; fileName?: string };
+export type InspectDocumentInput =
+  { kind: "json"; text: string } | { kind: "pdf"; bytes: Uint8Array; fileName?: string };
 
 export interface ImportResult {
   record: SubmissionRecord;
@@ -281,7 +292,11 @@ export interface SubmissionService {
    * explicit opt-in, registers and lists the
    * problems on the entry (`formulaProblems`).
    */
-  register(definition: FormDefinition, settings?: Partial<SubmissionSettings>, options?: RegisterOptions): Promise<FormCatalogEntry>;
+  register(
+    definition: FormDefinition,
+    settings?: Partial<SubmissionSettings>,
+    options?: RegisterOptions
+  ): Promise<FormCatalogEntry>;
   /**
    * What a host serves to a browser for this form: the definition as registered without its
    * `server-secret` rules. `judge` (receive and validate) still uses the full one, so a secret
@@ -334,12 +349,19 @@ export interface SubmissionService {
   /** Statistics over a form's records (accepted ones unless the spec says otherwise). */
   aggregate(key: CatalogKey, spec?: AggregateSpec): Promise<AggregateResult>;
   /** A form's accepted records as a file: CSV with a column per field, or JSON. */
-  exportRecords(key: CatalogKey, format: "csv" | "json", options?: { includeRejected?: boolean }): Promise<{ text: string; fileName: string; mimeType: string }>;
+  exportRecords(
+    key: CatalogKey,
+    format: "csv" | "json",
+    options?: { includeRejected?: boolean }
+  ): Promise<{ text: string; fileName: string; mimeType: string }>;
 
   /** The server's PDF for a record, or nothing when it has none. */
   getPdf(id: string): Promise<{ bytes: Uint8Array; fileName: string; mimeType: string } | undefined>;
   /** A server PDF back into a record: its `record.json`, else its template fields through a registered layout's mapping. */
-  importPdf(bytes: Uint8Array, options?: { fileName?: string; source?: SubmissionSource; formKey?: CatalogKey }): Promise<ImportResult>;
+  importPdf(
+    bytes: Uint8Array,
+    options?: { fileName?: string; source?: SubmissionSource; formKey?: CatalogKey }
+  ): Promise<ImportResult>;
   inspectRecord(id: string): Promise<RecordInspection>;
   inspectDocument(input: InspectDocumentInput): Promise<DocumentInspection>;
 
@@ -411,9 +433,23 @@ function policyOf(definition: FormDefinition, settings: SubmissionSettings): For
  * A compiled copy of a definition and what did not parse in it. Never changes the definition:
  * the copy shares what it does not rewrite, so nothing here is written to.
  */
-function compileDefinition(definition: FormDefinition, riskyPatterns?: "refuse" | "allow"): { compiled: FormDefinition; problems: FormulaProblem[] } {
-  const result = kernelCompileDefinition(definition.root, definition.journey, definition.pdf, kernelParseFormula, formulaFunctionSignatures(), riskyPatterns);
-  const { root, journey, pdf } = result.definition as { root: FormDefinition["root"]; journey: FormDefinition["journey"]; pdf: FormDefinition["pdf"] };
+function compileDefinition(
+  definition: FormDefinition,
+  riskyPatterns?: "refuse" | "allow"
+): { compiled: FormDefinition; problems: FormulaProblem[] } {
+  const result = kernelCompileDefinition(
+    definition.root,
+    definition.journey,
+    definition.pdf,
+    kernelParseFormula,
+    formulaFunctionSignatures(),
+    riskyPatterns
+  );
+  const { root, journey, pdf } = result.definition as {
+    root: FormDefinition["root"];
+    journey: FormDefinition["journey"];
+    pdf: FormDefinition["pdf"];
+  };
   const compiled: FormDefinition = {
     ...definition,
     root,
@@ -429,7 +465,11 @@ function compileDefinition(definition: FormDefinition, riskyPatterns?: "refuse" 
  * the answer holds a structure refusal; otherwise returns the structure warnings. The formula
  * findings of the same answer are not used here: `register` reads them from its own compile.
  */
-function checkStructure(definition: FormDefinition, settings: Partial<SubmissionSettings> | undefined, options: RegisterOptions): DefinitionProblem[] {
+function checkStructure(
+  definition: FormDefinition,
+  settings: Partial<SubmissionSettings> | undefined,
+  options: RegisterOptions
+): DefinitionProblem[] {
   const hostPolicy = settings?.validation?.formulaErrors;
   const risky = settings?.validation?.riskyPatterns;
   const answer = runInspect(
@@ -445,21 +485,39 @@ function checkStructure(definition: FormDefinition, settings: Partial<Submission
     [...FORMULA_FUNCTION_NAMES]
   );
   if (!answer.ok) {
-    throw new SubmissionServiceError("invalid_definition", `The definition cannot be registered: ${answer.error.message}`);
+    throw new SubmissionServiceError(
+      "invalid_definition",
+      `The definition cannot be registered: ${answer.error.message}`
+    );
   }
   if (answer.op === "check" && answer.structure.length > 0) {
-    const shown = answer.structure.slice(0, 10).map((problem) => `${problem.where === "" ? problem.code : `${problem.code} at ${problem.where}`}: ${problem.message ?? ""}`.trim());
+    const shown = answer.structure
+      .slice(0, 10)
+      .map((problem) =>
+        `${problem.where === "" ? problem.code : `${problem.code} at ${problem.where}`}: ${problem.message ?? ""}`.trim()
+      );
     const more = answer.structure.length > shown.length ? ` (and ${answer.structure.length - shown.length} more)` : "";
-    throw new SubmissionServiceError("invalid_definition", `The definition has ${answer.structure.length} structure problem${answer.structure.length === 1 ? "" : "s"}: ${shown.join("; ")}${more}`);
+    throw new SubmissionServiceError(
+      "invalid_definition",
+      `The definition has ${answer.structure.length} structure problem${answer.structure.length === 1 ? "" : "s"}: ${shown.join("; ")}${more}`
+    );
   }
   return answer.op === "check" ? answer.structureWarnings : [];
 }
 
-function mergeSettings(base: SubmissionSettings, patch: Partial<SubmissionSettings> | SettingsPatch | undefined): SubmissionSettings {
+function mergeSettings(
+  base: SubmissionSettings,
+  patch: Partial<SubmissionSettings> | SettingsPatch | undefined
+): SubmissionSettings {
   if (!patch) {
     return structuredClone(base);
   }
-  const pdf = patch.pdf === null ? undefined : patch.pdf ? { enabled: false, sign: false, attachSubmission: true, ...(base.pdf ?? {}), ...patch.pdf } : base.pdf;
+  const pdf =
+    patch.pdf === null
+      ? undefined
+      : patch.pdf
+        ? { enabled: false, sign: false, attachSubmission: true, ...(base.pdf ?? {}), ...patch.pdf }
+        : base.pdf;
   return {
     validation: { ...base.validation, ...(patch.validation ?? {}) },
     ...(pdf ? { pdf } : {}),
@@ -544,7 +602,9 @@ function submissionKeyOf(input: ReceiveInput): string {
  */
 function refuseCheckRequest(input: ReceiveInput): void {
   const asks = (value: unknown): boolean =>
-    value !== null && typeof value === "object" && ((value as { scope?: unknown }).scope !== undefined || (value as { pageId?: unknown }).pageId !== undefined);
+    value !== null &&
+    typeof value === "object" &&
+    ((value as { scope?: unknown }).scope !== undefined || (value as { pageId?: unknown }).pageId !== undefined);
   if (asks(input) || ("document" in input && asks(input.document))) {
     throw new SubmissionServiceError(
       "bad_document",
@@ -557,7 +617,10 @@ function refuseCheckRequest(input: ReceiveInput): void {
 function checkScopeOf(input: ValidateInput): { kind: ServerValidationScope["kind"]; pageId?: string } {
   const { scope, pageId } = input as { scope?: unknown; pageId?: unknown };
   if (scope !== undefined && scope !== "page" && scope !== "journey") {
-    throw new SubmissionServiceError("bad_document", `A check's scope is "page" or "journey", not ${JSON.stringify(scope)}.`);
+    throw new SubmissionServiceError(
+      "bad_document",
+      `A check's scope is "page" or "journey", not ${JSON.stringify(scope)}.`
+    );
   }
   if (scope === "page") {
     if (typeof pageId !== "string" || pageId.length === 0) {
@@ -599,7 +662,11 @@ function pageScope(
   root: ComponentNode,
   journey: Journey,
   pageId: string
-): { componentIds: string[]; holds: (error: WasmValidationError) => boolean; upTo: (values: Record<string, unknown>) => Record<string, unknown> } {
+): {
+  componentIds: string[];
+  holds: (error: WasmValidationError) => boolean;
+  upTo: (values: Record<string, unknown>) => Record<string, unknown>;
+} {
   const ownership = journeyOwnership(root, journey);
   const onPage = new Set<string>();
   for (const componentId of ownership.order) {
@@ -625,9 +692,17 @@ function pageScope(
       const kept: Record<string, unknown> = {};
       for (const key of Object.keys(values)) {
         const owners = journeyPagesOfKey(ownership, key);
-        const later = owners !== undefined && owners.length > 0 && owners.every((owner) => (pageIndex.get(owner) ?? -1) > checkedAt);
+        const later =
+          owners !== undefined &&
+          owners.length > 0 &&
+          owners.every((owner) => (pageIndex.get(owner) ?? -1) > checkedAt);
         if (!later) {
-          Object.defineProperty(kept, key, { value: values[key], enumerable: true, writable: true, configurable: true });
+          Object.defineProperty(kept, key, {
+            value: values[key],
+            enumerable: true,
+            writable: true,
+            configurable: true
+          });
         }
       }
       return kept;
@@ -684,7 +759,10 @@ function checkDelivered(document: unknown): void {
   if ("payload" in record) {
     const extra = Object.keys(record).filter((key) => key !== "payload" && key !== "signatures" && key !== "format");
     if (extra.length > 0) {
-      throw new SubmissionServiceError("bad_document", `A signed document holds only format, payload and signatures, not ${extra.map((key) => JSON.stringify(key)).join(", ")}.`);
+      throw new SubmissionServiceError(
+        "bad_document",
+        `A signed document holds only format, payload and signatures, not ${extra.map((key) => JSON.stringify(key)).join(", ")}.`
+      );
     }
     if (!Array.isArray(record.signatures)) {
       throw new SubmissionServiceError("bad_document", "A signed document must list its signatures.");
@@ -697,13 +775,17 @@ function checkDelivered(document: unknown): void {
   // The envelope itself: the service reads versionContext.form and submission.values.
   const form = isRecord(envelope) && isRecord(envelope.versionContext) ? envelope.versionContext.form : undefined;
   if (!isRecord(form) || typeof form.id !== "string" || typeof form.version !== "string") {
-    throw new SubmissionServiceError("bad_document", "A submission names its form: versionContext.form.id and version.");
+    throw new SubmissionServiceError(
+      "bad_document",
+      "A submission names its form: versionContext.form.id and version."
+    );
   }
   const submission = (envelope as { submission?: unknown }).submission;
   if (!isRecord(submission) || !isRecord(submission.values)) {
     throw new SubmissionServiceError("bad_document", "A submission holds its answers as submission.values.");
   }
-  const locale = submission !== null && typeof submission === "object" ? (submission as { locale?: unknown }).locale : undefined;
+  const locale =
+    submission !== null && typeof submission === "object" ? (submission as { locale?: unknown }).locale : undefined;
   if (locale !== undefined && (typeof locale !== "string" || !LOCALE_TAG.test(locale))) {
     throw new SubmissionServiceError("bad_document", "The locale is a short language tag.");
   }
@@ -736,7 +818,10 @@ function compareVersions(a: string, b: string): number | undefined {
 
 export function createSubmissionService(deps: SubmissionServiceDeps): SubmissionService {
   if (deps.validator.id === "kernel") {
-    warnDevelopmentOnly("The in-process kernel validator (createKernelValidator)", "Bind a QuickJS host instead: createQuickJsValidator from @argusvane/datum-submissions/node.");
+    warnDevelopmentOnly(
+      "The in-process kernel validator (createKernelValidator)",
+      "Bind a QuickJS host instead: createQuickJsValidator from @argusvane/datum-submissions/node."
+    );
   }
   const clock = deps.clock ?? (() => new Date());
   const ids = deps.ids ?? (() => globalThis.crypto.randomUUID());
@@ -745,10 +830,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
   async function entryFor(formId: string, formVersion: string): Promise<FormCatalogEntry> {
     const entry = await store.getCatalogEntry(catalogKeyOf(formId, formVersion));
     if (!entry) {
-      throw new SubmissionServiceError("unknown_form", `No form "${formId}" version ${formVersion} is registered here.`);
+      throw new SubmissionServiceError(
+        "unknown_form",
+        `No form "${formId}" version ${formVersion} is registered here.`
+      );
     }
     if (entry.supersededBy !== undefined && entry.open !== true) {
-      throw new SubmissionServiceError("version_superseded", `Form "${formId}" version ${formVersion} was superseded by version ${entry.supersededBy}.`);
+      throw new SubmissionServiceError(
+        "version_superseded",
+        `Form "${formId}" version ${formVersion} was superseded by version ${entry.supersededBy}.`
+      );
     }
     return entry;
   }
@@ -762,9 +853,17 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     }
     const text = JSON.stringify(body) ?? "";
     // A UTF-8 byte count is never below the UTF-16 length, and at most three times it.
-    const bytes = text.length > maxBodyBytes ? text.length : text.length * 3 <= maxBodyBytes ? 0 : new TextEncoder().encode(text).length;
+    const bytes =
+      text.length > maxBodyBytes
+        ? text.length
+        : text.length * 3 <= maxBodyBytes
+          ? 0
+          : new TextEncoder().encode(text).length;
     if (bytes > maxBodyBytes) {
-      throw new SubmissionServiceError("payload_too_large", `The body is larger than the ${maxBodyBytes} bytes this server accepts.`);
+      throw new SubmissionServiceError(
+        "payload_too_large",
+        `The body is larger than the ${maxBodyBytes} bytes this server accepts.`
+      );
     }
   }
 
@@ -776,7 +875,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // The whole delivery is measured, not only its answers: a bare delivery's locale and journey id
     // are as free as its values. Its depth first: the size check
     // stringifies it.
-    const body = "document" in input ? input.document : { formId: input.formId, formVersion: input.formVersion, values: input.values, locale: input.locale, journeyId: input.journeyId };
+    const body =
+      "document" in input
+        ? input.document
+        : {
+            formId: input.formId,
+            formVersion: input.formVersion,
+            values: input.values,
+            locale: input.locale,
+            journeyId: input.journeyId
+          };
     checkBodyDepth(body);
     checkBodySize(body);
   }
@@ -786,7 +894,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     if ("document" in input) {
       checkDelivered(input.document);
       const envelope = submissionEnvelopeOf(input.document);
-      return { entry: await entryFor(envelope.versionContext.form.id, envelope.versionContext.form.version), document: input.document };
+      return {
+        entry: await entryFor(envelope.versionContext.form.id, envelope.versionContext.form.version),
+        document: input.document
+      };
     }
     if (input.locale !== undefined && (typeof input.locale !== "string" || !LOCALE_TAG.test(input.locale))) {
       throw new SubmissionServiceError("bad_document", "The locale is a short language tag.");
@@ -816,12 +927,18 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // (`outcome_too_large`, a 503 with the other failed runs) and not as an outage of the
       // validator.
       if (step === "The sandbox" && (error as { code?: unknown } | null)?.code === "outcome_too_large") {
-        throw new SubmissionServiceError("outcome_too_large", "The answers produce a verdict larger than this server will judge (outcome.tooLarge).");
+        throw new SubmissionServiceError(
+          "outcome_too_large",
+          "The answers produce a verdict larger than this server will judge (outcome.tooLarge)."
+        );
       }
       // The sandbox refusing the request before it parsed it (nested or long past its limits) is the
       // same: the body's depth is bounded before this, so what is left to refuse is the filler's.
       if (step === "The sandbox" && (error as { code?: unknown } | null)?.code === "request_refused") {
-        throw new SubmissionServiceError("bad_document", `The answers are more than the sandbox reads: ${error instanceof Error ? error.message : String(error)}`);
+        throw new SubmissionServiceError(
+          "bad_document",
+          `The answers are more than the sandbox reads: ${error instanceof Error ? error.message : String(error)}`
+        );
       }
       throw new SubmissionServiceError(
         "validator_unavailable",
@@ -894,14 +1011,24 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       compiledJourney = typeof journeyId === "string" ? findJourney(compiled, journeyId) : undefined;
       if (!journey || !compiledJourney) {
         return {
-          errors: [{ code: "journey.unknown", stage: "journey", source: "server", parameters: { journey: typeof journeyId === "string" ? journeyId : String(journeyId) } }]
+          errors: [
+            {
+              code: "journey.unknown",
+              stage: "journey",
+              source: "server",
+              parameters: { journey: typeof journeyId === "string" ? journeyId : String(journeyId) }
+            }
+          ]
         };
       }
     }
     let page: ReturnType<typeof pageScope> | undefined;
     if (scope.kind === "page") {
       if (!journey) {
-        throw new SubmissionServiceError("bad_document", "A page check names the journey its answers were given through (journeyId).");
+        throw new SubmissionServiceError(
+          "bad_document",
+          "A page check names the journey its answers were given through (journeyId)."
+        );
       }
       const pageId = scope.pageId as string;
       if (!journey.pages.some((candidate) => candidate.id === pageId)) {
@@ -955,7 +1082,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     }
 
     const hostCatalog = deps.translationCatalog;
-    const context: WasmSubmissionContext & { today?: string; formulaErrors?: FormulaErrorPolicy; riskyPatterns?: "refuse" | "allow" } = {
+    const context: WasmSubmissionContext & {
+      today?: string;
+      formulaErrors?: FormulaErrorPolicy;
+      riskyPatterns?: "refuse" | "allow";
+    } = {
       formId: definition.id,
       form: definition.root,
       ...(definition.translations !== undefined ? { translations: definition.translations } : {}),
@@ -963,7 +1094,12 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(definition.kinds !== undefined ? { kinds: definition.kinds } : {}),
       // Beside the definition's map, never merged into it: the
       // kernel reads the catalog rung first, so the two stay apart on the wire.
-      ...(hostCatalog !== null && typeof hostCatalog === "object" && !Array.isArray(hostCatalog) && Object.keys(hostCatalog).length > 0 ? { catalog: hostCatalog } : {}),
+      ...(hostCatalog !== null &&
+      typeof hostCatalog === "object" &&
+      !Array.isArray(hostCatalog) &&
+      Object.keys(hostCatalog).length > 0
+        ? { catalog: hostCatalog }
+        : {}),
       values: envelope.submission.values,
       locale: envelope.submission.locale,
       ...(options.document !== undefined ? { document: options.document } : {}),
@@ -982,10 +1118,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // other than a verdict (a `null`, `{}`, a string, `errors` that is no list) is as
     // unavailable as one that throws, so the caller sees `validator_unavailable` (503), never a
     // raw TypeError from reading `errors` off it, and nothing is kept either way.
-    const outcome: WasmSubmissionOutcome & { clockDependent?: string[]; serverRules?: string[]; visibilitySkipped?: string[] } = await unlessUnavailable("The sandbox", async () => {
+    const outcome: WasmSubmissionOutcome & {
+      clockDependent?: string[];
+      serverRules?: string[];
+      visibilitySkipped?: string[];
+    } = await unlessUnavailable("The sandbox", async () => {
       const answer: unknown = await deps.validator.validate(context);
       if (!isSubmissionOutcome(answer)) {
-        throw new Error(`it answered ${answer === null ? "null" : Array.isArray(answer) ? "a list" : `a ${typeof answer}`} that is not a verdict`);
+        throw new Error(
+          `it answered ${answer === null ? "null" : Array.isArray(answer) ? "a list" : `a ${typeof answer}`} that is not a verdict`
+        );
       }
       return answer;
     });
@@ -994,7 +1136,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // the run's own (a 503 on the wire), never a rejection the filler could fix.
     const failedRun = outcome.errors.find((error) => RUN_FAILED_CODES.has(error.code));
     if (failedRun !== undefined) {
-      throw new SubmissionServiceError(failedRun.code as RunFailedCode, `The sandbox's run failed (${failedRun.code}), so the answers could not be judged.`);
+      throw new SubmissionServiceError(
+        failedRun.code as RunFailedCode,
+        `The sandbox's run failed (${failedRun.code}), so the answers could not be judged.`
+      );
     }
     // The sandbox named the document it was handed: its digest must be the one this
     // server takes, else the verdict is for some other document.
@@ -1046,10 +1191,18 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(trace ? { trace } : {}),
       values: judged,
       ...(withheld.length > 0 ? { withheld } : {}),
-      ...(Array.isArray(outcome.clientDerived) && outcome.clientDerived.length > 0 ? { clientDerived: [...outcome.clientDerived] } : {}),
-      ...(Array.isArray(outcome.clockDependent) && outcome.clockDependent.length > 0 ? { clockDependent: [...outcome.clockDependent] } : {}),
-      ...(Array.isArray(outcome.serverRules) && outcome.serverRules.length > 0 ? { serverRules: [...outcome.serverRules] } : {}),
-      ...(Array.isArray(outcome.visibilitySkipped) && outcome.visibilitySkipped.length > 0 ? { visibilitySkipped: [...outcome.visibilitySkipped] } : {})
+      ...(Array.isArray(outcome.clientDerived) && outcome.clientDerived.length > 0
+        ? { clientDerived: [...outcome.clientDerived] }
+        : {}),
+      ...(Array.isArray(outcome.clockDependent) && outcome.clockDependent.length > 0
+        ? { clockDependent: [...outcome.clockDependent] }
+        : {}),
+      ...(Array.isArray(outcome.serverRules) && outcome.serverRules.length > 0
+        ? { serverRules: [...outcome.serverRules] }
+        : {}),
+      ...(Array.isArray(outcome.visibilitySkipped) && outcome.visibilitySkipped.length > 0
+        ? { visibilitySkipped: [...outcome.visibilitySkipped] }
+        : {})
     };
   }
 
@@ -1064,12 +1217,17 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
 
   async function pdfSignatures(bytes: Uint8Array, expectedDigest?: string): Promise<PdfSignatureReportSet> {
     if (!deps.pdf) {
-      throw new SubmissionServiceError("pdf_unavailable", "This server has no PDF renderer, so it cannot read PDF signatures.");
+      throw new SubmissionServiceError(
+        "pdf_unavailable",
+        "This server has no PDF renderer, so it cannot read PDF signatures."
+      );
     }
     const own = deps.keys ? (await deps.keys.certificate())?.der : undefined;
     return inspectPdfSignatures(bytes, {
       verify: (data) => deps.pdf!.verify(data),
-      ...(own ? { own, trusted: [own, ...(deps.trustedCertificates ?? [])] } : { trusted: [...(deps.trustedCertificates ?? [])] }),
+      ...(own
+        ? { own, trusted: [own, ...(deps.trustedCertificates ?? [])] }
+        : { trusted: [...(deps.trustedCertificates ?? [])] }),
       ...(deps.subtle ? { subtle: deps.subtle } : {}),
       clock,
       ...(expectedDigest ? { expectedDigest } : {})
@@ -1108,7 +1266,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // And the host context it was judged with, so a layout's `host.` reads agree with it too.
       ...(hostContext !== undefined ? { hostContext } : {}),
       formulaErrors: policyOf(entry.definition, entry.settings),
-      ...(entry.settings.validation.riskyPatterns !== undefined ? { riskyPatterns: entry.settings.validation.riskyPatterns } : {}),
+      ...(entry.settings.validation.riskyPatterns !== undefined
+        ? { riskyPatterns: entry.settings.validation.riskyPatterns }
+        : {}),
       ...(settings.layoutId ? { layoutId: settings.layoutId } : {}),
       // The answers the verdict judged, not the delivered ones: an answer the fold withheld was
       // never validated, and the server does not print (or sign) it.
@@ -1168,14 +1328,24 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const { compiled, formulaProblems, ...rest } = entry;
     // A secret value written in the journeys or PDF layouts: the compiled copy holds it as a
     // bare tree, so it is compiled again from the public definition.
-    const misplaced = kernelHoldsSecretSource(entry.definition.journey) || kernelHoldsSecretSource(entry.definition.pdf);
+    const misplaced =
+      kernelHoldsSecretSource(entry.definition.journey) || kernelHoldsSecretSource(entry.definition.pdf);
     return {
       ...rest,
       definition: publicDefinition(entry.definition),
       ...(compiled !== undefined
-        ? { compiled: misplaced ? publicDefinition(compileDefinition(publicDefinition(entry.definition), entry.settings.validation.riskyPatterns).compiled) : publicDefinition(compiled) }
+        ? {
+            compiled: misplaced
+              ? publicDefinition(
+                  compileDefinition(publicDefinition(entry.definition), entry.settings.validation.riskyPatterns)
+                    .compiled
+                )
+              : publicDefinition(compiled)
+          }
         : {}),
-      ...(formulaProblems !== undefined ? { formulaProblems: kernelRedactSecretProblems(formulaProblems, entry.definition.root, misplaced) } : {}),
+      ...(formulaProblems !== undefined
+        ? { formulaProblems: kernelRedactSecretProblems(formulaProblems, entry.definition.root, misplaced) }
+        : {}),
       settings: { ...entry.settings, validation }
     };
   }
@@ -1191,7 +1361,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
             details: [
               { label: "Record", value: record.id },
               { label: "Digest", value: `${record.digest.slice(0, 16)}…` },
-              ...(record.pdf ? [{ label: "PDF", value: `${record.pdf.fileName}${record.pdf.signed ? " (signed by the server)" : ""}` }] : [])
+              ...(record.pdf
+                ? [
+                    {
+                      label: "PDF",
+                      value: `${record.pdf.fileName}${record.pdf.signed ? " (signed by the server)" : ""}`
+                    }
+                  ]
+                : [])
             ]
           }
         : {})
@@ -1217,7 +1394,12 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const { settings } = entry;
 
     // Before anything is digested or written: a hook that throws leaves no record behind.
-    const verdict = await judge(entry, envelope, { kind: "submission" }, { document, ...(hostContext !== undefined ? { hostContext } : {}) });
+    const verdict = await judge(
+      entry,
+      envelope,
+      { kind: "submission" },
+      { document, ...(hostContext !== undefined ? { hostContext } : {}) }
+    );
     // Warnings do not refuse a submission; only a blocking error does.
     const accepted = !blocks(verdict.errors);
     const id = ids();
@@ -1250,7 +1432,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         ...(record.logs ?? []),
         {
           level: "warn",
-          message: "values.withheld: answers the fold withheld are kept in the delivered document but not in the record's values",
+          message:
+            "values.withheld: answers the fold withheld are kept in the delivered document but not in the record's values",
           data: { fields: verdict.withheld }
         }
       ];
@@ -1264,7 +1447,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         ...(record.logs ?? []),
         {
           level: "info",
-          message: "values.client-derived: answers worked out in the browser are kept as sent, held to the form's rules but not recomputed here",
+          message:
+            "values.client-derived: answers worked out in the browser are kept as sent, held to the form's rules but not recomputed here",
           data: { fields: verdict.clientDerived }
         }
       ];
@@ -1281,10 +1465,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         }
         if (result.warnings.length > 0 && !record.pdf) {
           // No PDF to hang the warnings on: they go in the record's log instead.
-          record.logs = [...(record.logs ?? []), ...result.warnings.map((message) => ({ level: "warn" as const, message }))];
+          record.logs = [
+            ...(record.logs ?? []),
+            ...result.warnings.map((message) => ({ level: "warn" as const, message }))
+          ];
         }
       } catch (error) {
-        record.logs = [...(record.logs ?? []), { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }];
+        record.logs = [
+          ...(record.logs ?? []),
+          { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }
+        ];
       }
     }
 
@@ -1319,7 +1509,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // A new version supersedes every earlier one of the form id; one registered after a newer
       // version is itself superseded by it. Versions that do
       // not parse as numbers fall back to registration order: the new key is the newer.
-      const siblings = existing === undefined ? (await store.listCatalog()).filter((other) => other.formId === definition.id && other.key !== key) : [];
+      const siblings =
+        existing === undefined
+          ? (await store.listCatalog()).filter((other) => other.formId === definition.id && other.key !== key)
+          : [];
       let supersededBy = existing?.supersededBy;
       const older: FormCatalogEntry[] = [];
       for (const other of siblings) {
@@ -1369,7 +1562,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // The `test` op runs every scenario of the form in process, with no budget: it is not one of
       // the three questions a host serves.
       if (op !== "public" && op !== "check" && op !== "inspect") {
-        throw new SubmissionServiceError("bad_document", `"${String(op)}" is not a question this service answers: ask public, check or inspect.`);
+        throw new SubmissionServiceError(
+          "bad_document",
+          `"${String(op)}" is not a question this service answers: ask public, check or inspect.`
+        );
       }
       const entry = await store.getCatalogEntry(key);
       if (!entry) {
@@ -1382,7 +1578,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           op,
           definition: entry.definition,
           ...(hostPolicy !== undefined ? { formulaErrors: hostPolicy } : {}),
-          ...(entry.settings.validation.riskyPatterns !== undefined ? { riskyPatterns: entry.settings.validation.riskyPatterns } : {})
+          ...(entry.settings.validation.riskyPatterns !== undefined
+            ? { riskyPatterns: entry.settings.validation.riskyPatterns }
+            : {})
         },
         formulaFunctionSignatures(),
         [...FORMULA_FUNCTION_NAMES]
@@ -1424,15 +1622,21 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         const left = (await store.listCatalog()).filter((other) => other.formId === gone.formId);
         const pointing = left.filter((other) => other.supersededBy === gone.formVersion);
         if (pointing.length > 0) {
-          let current = left.filter((other) => other.supersededBy === undefined || other.supersededBy === gone.formVersion).at(-1)!;
-          for (const other of left.filter((candidate) => candidate.supersededBy === undefined || candidate.supersededBy === gone.formVersion)) {
+          let current = left
+            .filter((other) => other.supersededBy === undefined || other.supersededBy === gone.formVersion)
+            .at(-1)!;
+          for (const other of left.filter(
+            (candidate) => candidate.supersededBy === undefined || candidate.supersededBy === gone.formVersion
+          )) {
             if ((compareVersions(other.formVersion, current.formVersion) ?? 0) > 0) {
               current = other;
             }
           }
           for (const other of pointing) {
             const { supersededBy: _gone, ...rest } = other;
-            await store.putCatalogEntry(other.key === current.key ? rest : { ...rest, supersededBy: current.formVersion });
+            await store.putCatalogEntry(
+              other.key === current.key ? rest : { ...rest, supersededBy: current.formVersion }
+            );
           }
         }
       }
@@ -1462,8 +1666,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         }
         // The store's answer is checked, not trusted: a store that ignores the filter would
         // otherwise hand back some other delivery's record and this one would be lost.
-        const kept = (await store.listRecords({ filter: { formKey, status: "accepted", submissionKey }, limit: 1 })).items.find(
-          (record) => record.submissionKey === submissionKey && record.status === "accepted" && record.formId === entry.formId && record.formVersion === entry.formVersion
+        const kept = (
+          await store.listRecords({ filter: { formKey, status: "accepted", submissionKey }, limit: 1 })
+        ).items.find(
+          (record) =>
+            record.submissionKey === submissionKey &&
+            record.status === "accepted" &&
+            record.formId === entry.formId &&
+            record.formVersion === entry.formVersion
         );
         if (kept !== undefined) {
           if (kept.digest !== digest) {
@@ -1491,7 +1701,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       measureBody(input);
       const hostContext = plainHostContext(options.hostContext);
       const { entry, document } = await documentOf(input);
-      const verdict = await judge(entry, submissionEnvelopeOf(document), scope, { trace: true, document, ...(hostContext !== undefined ? { hostContext } : {}) });
+      const verdict = await judge(entry, submissionEnvelopeOf(document), scope, {
+        trace: true,
+        document,
+        ...(hostContext !== undefined ? { hostContext } : {})
+      });
       return {
         accepted: !blocks(verdict.errors),
         errors: hostErrorsOf(verdict.errors),
@@ -1525,10 +1739,18 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       if (!entry) {
         throw new SubmissionServiceError("unknown_form", `No form "${key}" is registered here.`);
       }
-      const all = await store.listRecords({ filter: { formKey: key, ...(options.includeRejected ? {} : { status: "accepted" }) }, limit: 100_000, order: "asc" });
+      const all = await store.listRecords({
+        filter: { formKey: key, ...(options.includeRejected ? {} : { status: "accepted" }) },
+        limit: 100_000,
+        order: "asc"
+      });
       const stem = `${entry.formId.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "form"}-${entry.formVersion}-submissions`;
       return format === "csv"
-        ? { text: recordsToCsv(all.items, walkValueFields(entry.definition)), fileName: `${stem}.csv`, mimeType: "text/csv" }
+        ? {
+            text: recordsToCsv(all.items, walkValueFields(entry.definition)),
+            fileName: `${stem}.csv`,
+            mimeType: "text/csv"
+          }
         : { text: recordsToJson(all.items), fileName: `${stem}.json`, mimeType: "application/json" };
     },
 
@@ -1543,7 +1765,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
 
     async importPdf(bytes, options = {}) {
       if (!deps.pdf) {
-        throw new SubmissionServiceError("pdf_unavailable", "This server has no PDF renderer, so it cannot read a PDF.");
+        throw new SubmissionServiceError(
+          "pdf_unavailable",
+          "This server has no PDF renderer, so it cannot read a PDF."
+        );
       }
       const info = await deps.pdf.inspect(bytes, { attachments: "data" });
       let extracted = extractFromAttachment(info);
@@ -1552,7 +1777,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
       if (!extracted) {
         // No record.json: a template layout of a registered form whose fields this PDF has.
-        const candidates = options.formKey ? [await store.getCatalogEntry(options.formKey)].filter((entry): entry is FormCatalogEntry => entry !== undefined) : (await store.listCatalog()).filter((entry) => entry.supersededBy === undefined || entry.open === true);
+        const candidates = options.formKey
+          ? [await store.getCatalogEntry(options.formKey)].filter(
+              (entry): entry is FormCatalogEntry => entry !== undefined
+            )
+          : (await store.listCatalog()).filter((entry) => entry.supersededBy === undefined || entry.open === true);
         let best: { entry: FormCatalogEntry; layout: ReturnType<typeof bestTemplateLayout> } | undefined;
         for (const entry of candidates) {
           const match = bestTemplateLayout(info, entry);
@@ -1573,7 +1802,12 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const notes = [...extracted.notes];
       const digest = extracted.digest;
       if (digest) {
-        const records = (await store.listRecords({ filter: { formKey: catalogKeyOf(extracted.formId, extracted.formVersion) }, limit: 5000 })).items;
+        const records = (
+          await store.listRecords({
+            filter: { formKey: catalogKeyOf(extracted.formId, extracted.formVersion) },
+            limit: 5000
+          })
+        ).items;
         const same = findByDigest(records, digest);
         if (same) {
           notes.push(`a record with the same digest is already here: ${same.id}`);
@@ -1594,10 +1828,24 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const submissionKey = `pdf:${bytesDigest(bytes)}`;
       const received = extracted.document
         ? await service.receive({ document: extracted.document, submissionKey }, { source })
-        : await service.receive({ formId: extracted.formId, formVersion: extracted.formVersion, values: extracted.values ?? {}, ...(extracted.locale ? { locale: extracted.locale } : {}), submissionKey }, { source });
+        : await service.receive(
+            {
+              formId: extracted.formId,
+              formVersion: extracted.formVersion,
+              values: extracted.values ?? {},
+              ...(extracted.locale ? { locale: extracted.locale } : {}),
+              submissionKey
+            },
+            { source }
+          );
       const record: SubmissionRecord = {
         ...received.record,
-        importedFrom: { ...(options.fileName ? { fileName: options.fileName } : {}), sha256: bytesDigest(bytes), method: extracted.method, ...(signatureStatus ? { signatureStatus } : {}) }
+        importedFrom: {
+          ...(options.fileName ? { fileName: options.fileName } : {}),
+          sha256: bytesDigest(bytes),
+          method: extracted.method,
+          ...(signatureStatus ? { signatureStatus } : {})
+        }
       };
       if (!record.pdf) {
         // The form renders no PDF of its own: keep the one that came in, so the record shows what it was read from.
@@ -1616,11 +1864,20 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           warnings: []
         };
         if (signatureStatus) {
-          record.signatures = { envelope: record.signatures?.envelope ?? summarize([]), pdf: (await pdfSignatures(bytes, digest)).summary };
+          record.signatures = {
+            envelope: record.signatures?.envelope ?? summarize([]),
+            pdf: (await pdfSignatures(bytes, digest)).summary
+          };
         }
       }
       await store.putRecord(record);
-      return { record, method: extracted.method, ...(received.receipt ? { receipt: received.receipt } : {}), errors: received.errors, notes };
+      return {
+        record,
+        method: extracted.method,
+        ...(received.receipt ? { receipt: received.receipt } : {}),
+        errors: received.errors,
+        notes
+      };
     },
 
     async inspectRecord(id) {
@@ -1648,7 +1905,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           // The PDF's own digest of its `submission.json` is a record's digest: find it without reading the file back.
           match = findByDigest((await store.listRecords({ limit: 5000 })).items, carries.sha256Hex);
           if (match) {
-            report.attachments = report.attachments.map((attachment) => (attachment === carries ? { ...attachment, matchesRecordDigest: true } : attachment));
+            report.attachments = report.attachments.map((attachment) =>
+              attachment === carries ? { ...attachment, matchesRecordDigest: true } : attachment
+            );
           }
         }
         return {
@@ -1656,7 +1915,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           pdf: report,
           carriesSubmission: carries !== undefined,
           ...(carries ? { digest: carries.sha256Hex } : {}),
-          ...(match ? { recordId: match.id, formKey: catalogKeyOf(match.formId, match.formVersion), registered: true } : {})
+          ...(match
+            ? { recordId: match.id, formKey: catalogKeyOf(match.formId, match.formVersion), registered: true }
+            : {})
         };
       }
       let parsed: ParsedSubmissionDocument;
@@ -1676,7 +1937,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         ? findByDigest((await store.listRecords({ filter: { formKey }, limit: 5000 })).items, digest)
         : undefined;
       const report = await envelopeSignatures(parsed.document);
-      return { kind: parsed.kind, formKey, registered, digest, ...(match ? { recordId: match.id } : {}), envelope: report };
+      return {
+        kind: parsed.kind,
+        formKey,
+        registered,
+        digest,
+        ...(match ? { recordId: match.id } : {}),
+        envelope: report
+      };
     },
 
     async serverCertificate() {

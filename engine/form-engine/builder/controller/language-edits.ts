@@ -7,7 +7,11 @@
  */
 import { kernelStructureLocaleMax } from "../../core/expressions/definition-structure.js";
 import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
-import { declaredDefaultLocale, localeDisplayName, supportedLocaleEntries } from "../../core/localization/supported-locales.js";
+import {
+  declaredDefaultLocale,
+  localeDisplayName,
+  supportedLocaleEntries
+} from "../../core/localization/supported-locales.js";
 import type { LocalizationConfiguration } from "../../core/schema/types.js";
 
 /** The locale the default strings are taken to be in: the form's default, else the runtime's `en`. */
@@ -28,10 +32,17 @@ const LOCALE_CODE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
  * table (a host's catalog or the builder's own language), the agent's tool through
  * {@link languageCodeProblem}. `value` is the code as trimmed.
  */
-export type LanguageCodeIssue = { code: "empty" } | { code: "pattern"; value: string } | { code: "tooLong"; value: string; max: number } | { code: "taken"; value: string };
+export type LanguageCodeIssue =
+  | { code: "empty" }
+  | { code: "pattern"; value: string }
+  | { code: "tooLong"; value: string; max: number }
+  | { code: "taken"; value: string };
 
 /** Why `code` cannot be added as a new language, or `undefined` when it can. */
-export function languageCodeIssue(code: string, config: LocalizationConfiguration | undefined): LanguageCodeIssue | undefined {
+export function languageCodeIssue(
+  code: string,
+  config: LocalizationConfiguration | undefined
+): LanguageCodeIssue | undefined {
   const trimmed = code.trim();
   if (trimmed.length === 0) {
     return { code: "empty" };
@@ -73,7 +84,11 @@ function languageCodeIssueEnglish(issue: LanguageCodeIssue): string {
  * The configuration with `code` added, under the label typed, else the language's own name
  * (none when Intl cannot name it). The first language added becomes the default.
  */
-export function withLanguageAdded(config: LocalizationConfiguration | undefined, code: string, label: string): LocalizationConfiguration {
+export function withLanguageAdded(
+  config: LocalizationConfiguration | undefined,
+  code: string,
+  label: string
+): LocalizationConfiguration {
   const current = config ?? {};
   const supported = supportedLocaleEntries(current);
   const trimmedCode = code.trim();
@@ -87,7 +102,10 @@ export function withLanguageAdded(config: LocalizationConfiguration | undefined,
 }
 
 /** The configuration without `code`; a default that goes follows to the first language left. */
-export function withLanguageRemoved(config: LocalizationConfiguration | undefined, code: string): LocalizationConfiguration {
+export function withLanguageRemoved(
+  config: LocalizationConfiguration | undefined,
+  code: string
+): LocalizationConfiguration {
   const current = config ?? {};
   const supported = supportedLocaleEntries(current).filter((entry) => entry.code !== code);
   const next: LocalizationConfiguration = { ...current, supportedLocales: supported };
@@ -103,21 +121,34 @@ export function withLanguageRemoved(config: LocalizationConfiguration | undefine
 }
 
 /** The configuration with `code` named `label` (blank: unnamed, its own name stands in). */
-export function withLanguageLabel(config: LocalizationConfiguration | undefined, code: string, label: string): LocalizationConfiguration {
+export function withLanguageLabel(
+  config: LocalizationConfiguration | undefined,
+  code: string,
+  label: string
+): LocalizationConfiguration {
   const current = config ?? {};
   return {
     ...current,
-    supportedLocales: supportedLocaleEntries(current).map((entry) => (entry.code === code ? (label.trim() ? { code, label: label.trim() } : { code }) : entry))
+    supportedLocales: supportedLocaleEntries(current).map((entry) =>
+      entry.code === code ? (label.trim() ? { code, label: label.trim() } : { code }) : entry
+    )
   };
 }
 
 /** The configuration starting in `code`. */
-export function withDefaultLanguage(config: LocalizationConfiguration | undefined, code: string): LocalizationConfiguration {
+export function withDefaultLanguage(
+  config: LocalizationConfiguration | undefined,
+  code: string
+): LocalizationConfiguration {
   return { ...(config ?? {}), defaultLocale: code };
 }
 
 /** Why `to` cannot replace the code `from`, or `undefined` when it can: the code is checked as a new one is, among the others. */
-export function languageRenameIssue(from: string, to: string, config: LocalizationConfiguration | undefined): LanguageCodeIssue | undefined {
+export function languageRenameIssue(
+  from: string,
+  to: string,
+  config: LocalizationConfiguration | undefined
+): LanguageCodeIssue | undefined {
   if (to.trim() === from) {
     return undefined;
   }
@@ -125,7 +156,11 @@ export function languageRenameIssue(from: string, to: string, config: Localizati
 }
 
 /** {@link languageRenameIssue} in English, for the agent's tool. */
-export function languageRenameProblem(from: string, to: string, config: LocalizationConfiguration | undefined): string | undefined {
+export function languageRenameProblem(
+  from: string,
+  to: string,
+  config: LocalizationConfiguration | undefined
+): string | undefined {
   const issue = languageRenameIssue(from, to, config);
   return issue === undefined ? undefined : languageCodeIssueEnglish(issue);
 }
@@ -135,7 +170,11 @@ export function languageRenameProblem(from: string, to: string, config: Localiza
  * place in the list, and as the default when it was. The translations written under the old
  * code move with it (`BuilderController.localizationActions.renameLocale`).
  */
-export function withLanguageRenamed(config: LocalizationConfiguration | undefined, from: string, to: string): LocalizationConfiguration {
+export function withLanguageRenamed(
+  config: LocalizationConfiguration | undefined,
+  from: string,
+  to: string
+): LocalizationConfiguration {
   const current = config ?? {};
   const code = to.trim();
   const entries = supportedLocaleEntries(current);
@@ -144,7 +183,9 @@ export function withLanguageRenamed(config: LocalizationConfiguration | undefine
     supportedLocales: entries.map((entry) => (entry.code === from ? { ...entry, code } : entry)),
     // The implicit default ("en" when none is written) renames with the language too, so the
     // form does not keep starting in a code it no longer declares.
-    ...(entries.some((entry) => entry.code === from) && sameLocale(effectiveDefaultLocale(current), from) ? { defaultLocale: code } : {})
+    ...(entries.some((entry) => entry.code === from) && sameLocale(effectiveDefaultLocale(current), from)
+      ? { defaultLocale: code }
+      : {})
   };
 }
 

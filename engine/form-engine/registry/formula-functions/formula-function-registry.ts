@@ -40,7 +40,9 @@ export class FormulaFunctionRegistry {
       throw new Error(`Formula function from plugin "${pluginId}" needs a name of letters, digits and underscores`);
     }
     if (RESERVED_NAMES.has(name)) {
-      throw new Error(`Formula function "${name}" from plugin "${pluginId}" uses a reserved name and cannot be registered`);
+      throw new Error(
+        `Formula function "${name}" from plugin "${pluginId}" uses a reserved name and cannot be registered`
+      );
     }
     if (typeof contribution.evaluate !== "function") {
       throw new Error(`Formula function "${name}" from plugin "${pluginId}" needs an evaluate function`);

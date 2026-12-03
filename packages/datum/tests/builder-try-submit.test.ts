@@ -45,7 +45,8 @@ function formRoot(): ComponentNode {
 
 type Canvas = HTMLElement & { previewing: boolean; serverChecks: unknown };
 
-const canvasEl = (element: DatumBuilderElement): Canvas => element.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
+const canvasEl = (element: DatumBuilderElement): Canvas =>
+  element.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
 const canvas = (element: DatumBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
 const renderer = (element: DatumBuilderElement) =>
   canvas(element).querySelector("[data-preview]") as HTMLElement & {
@@ -53,7 +54,15 @@ const renderer = (element: DatumBuilderElement) =>
     submitting: boolean;
     submittingPlacement: string[] | undefined;
     texts: { submitting?: string } | undefined;
-    notice: { kind?: string; title?: string; message?: string; placement?: string[]; details?: Array<{ label: string; value: string }> } | undefined;
+    notice:
+      | {
+          kind?: string;
+          title?: string;
+          message?: string;
+          placement?: string[];
+          details?: Array<{ label: string; value: string }>;
+        }
+      | undefined;
     shadowRoot: ShadowRoot;
   };
 
@@ -61,7 +70,9 @@ async function mount(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot: formRoot() };
   document.body.append(element);
-  await until(() => element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page"));
+  await until(() =>
+    element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page")
+  );
   return element;
 }
 
@@ -79,18 +90,27 @@ async function typeName(element: DatumBuilderElement, value: string): Promise<vo
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-  await until(() => element.controller && (canvasEl(element) as unknown as { previewRuntime(): { state(): { values: Record<string, unknown> } } }).previewRuntime().state().values.fullName === value);
+  await until(
+    () =>
+      element.controller &&
+      (canvasEl(element) as unknown as { previewRuntime(): { state(): { values: Record<string, unknown> } } })
+        .previewRuntime()
+        .state().values.fullName === value
+  );
 }
 
 async function pressSubmit(element: DatumBuilderElement): Promise<void> {
-  const button = (): HTMLElement | null => renderer(element).shadowRoot.querySelector<HTMLElement>('[data-button-action="submit"]');
+  const button = (): HTMLElement | null =>
+    renderer(element).shadowRoot.querySelector<HTMLElement>('[data-button-action="submit"]');
   await until(() => button());
   button()!.click();
 }
 
 function submits(element: DatumBuilderElement): BuilderTrySubmitDetail[] {
   const seen: BuilderTrySubmitDetail[] = [];
-  element.addEventListener("builder-try-submit", (event) => seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+  element.addEventListener("builder-try-submit", (event) =>
+    seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+  );
   return seen;
 }
 
@@ -101,9 +121,12 @@ describe("Submitting in Try it, on the Settings panel", () => {
     expect(section.querySelector("h3")!.textContent).toBe("Submitting in Try it");
     expect(section.textContent).toContain("a stand-in for the page's server. The form keeps none of it.");
     // After Language, before Data sources.
-    const sections = [...element.shadowRoot!.querySelectorAll<HTMLElement>("[data-settings-panel] .settings-section")].map((entry) => entry.querySelector("h3")!.textContent);
+    const sections = [
+      ...element.shadowRoot!.querySelectorAll<HTMLElement>("[data-settings-panel] .settings-section")
+    ].map((entry) => entry.querySelector("h3")!.textContent);
     expect(sections).toEqual(["Language", "Submitting in Try it", "Host values", "Data sources"]);
-    const control = <T extends HTMLElement>(path: string): T => section.querySelector<T>(`[data-try-setting="${path}"]`)!;
+    const control = <T extends HTMLElement>(path: string): T =>
+      section.querySelector<T>(`[data-try-setting="${path}"]`)!;
     expect(control<HTMLSelectElement>("outcome").value).toBe("accept");
     expect(control<HTMLInputElement>("delayMs").value).toBe("800");
     expect(control<HTMLInputElement>("receipt.title").value).toBe("Thank you");
@@ -161,7 +184,9 @@ describe("Submit in Try it", () => {
     expect(renderer(element).notice).toBeUndefined();
     expect(renderer(element).submitting).toBe(false);
     await until(() => renderer(element).shadowRoot.querySelector("[data-datum-summary] [role=alert]"));
-    expect(renderer(element).shadowRoot.querySelector('[data-component-id="fullName"]')!.textContent).toMatch(/required/i);
+    expect(renderer(element).shadowRoot.querySelector('[data-component-id="fullName"]')!.textContent).toMatch(
+      /required/i
+    );
     expect(panel.querySelector("[data-try-submit]")!.textContent).toContain("1 problem");
     expect(panel.querySelector<HTMLElement>(".try-problem")!.dataset.tryGoto).toBe("fullName");
 
@@ -172,7 +197,12 @@ describe("Submit in Try it", () => {
 
   it("shows Submitting… for the delay, then the receipt with a reference made from the pattern", async () => {
     const element = await mount();
-    element.controller.setTrySubmission({ delayMs: 60, statusText: "Sending now", statusPlacement: ["bottom"], receipt: { referencePattern: "REF-{n}", placement: ["top", "bottom"] } });
+    element.controller.setTrySubmission({
+      delayMs: 60,
+      statusText: "Sending now",
+      statusPlacement: ["bottom"],
+      receipt: { referencePattern: "REF-{n}", placement: ["top", "bottom"] }
+    });
     const seen = submits(element);
     const { panel } = await trying(element);
     await typeName(element, "Ada");
@@ -192,7 +222,11 @@ describe("Submit in Try it", () => {
     expect(notice.placement).toEqual(["top", "bottom"]);
     expect(notice.details![0]!.label).toBe("Confirmation number");
     expect(notice.details![0]!.value).toMatch(/^REF-\d{6}$/);
-    expect(seen[0]).toEqual({ outcome: "accepted", answers: { fullName: "Ada" }, reference: notice.details![0]!.value });
+    expect(seen[0]).toEqual({
+      outcome: "accepted",
+      answers: { fullName: "Ada" },
+      reference: notice.details![0]!.value
+    });
     await until(() => renderer(element).shadowRoot.querySelector("[role=status][tabindex='-1']"));
     expect(panel.querySelector("[data-try-submit]")!.textContent).toContain(`Accepted · ${notice.details![0]!.value}`);
     expect(panel.querySelector("[data-try-submit] time")).not.toBeNull();
@@ -226,17 +260,27 @@ describe("Submit in Try it", () => {
     await until(() => seen.length === 1);
     expect(seen[0]!.outcome).toBe("refused");
     expect(renderer(element).notice).toBeUndefined();
-    const preview = (canvasEl(element) as unknown as { previewRuntime(): { errors(): Array<{ componentId?: string; message?: string; source: string }> } }).previewRuntime();
+    const preview = (
+      canvasEl(element) as unknown as {
+        previewRuntime(): { errors(): Array<{ componentId?: string; message?: string; source: string }> };
+      }
+    ).previewRuntime();
     expect(preview.errors()).toEqual([expect.objectContaining({ message: "Not today.", source: "server" })]);
     expect(preview.errors()[0]!.componentId).toBeUndefined();
-    await until(() => renderer(element).shadowRoot.querySelector("[data-datum-summary] [role=alert]")?.textContent?.includes("Not today."));
+    await until(() =>
+      renderer(element)
+        .shadowRoot.querySelector("[data-datum-summary] [role=alert]")
+        ?.textContent?.includes("Not today.")
+    );
     expect(panel.querySelector("[data-try-submit]")!.textContent).toContain("Refused");
 
     element.controller.setTrySubmission({ outcome: "fail" });
     await pressSubmit(element);
     await until(() => seen.length === 2);
     expect(seen[1]!.outcome).toBe("failed");
-    expect(preview.errors()).toEqual([expect.objectContaining({ message: "The form could not be sent. Try again.", source: "server" })]);
+    expect(preview.errors()).toEqual([
+      expect.objectContaining({ message: "The form could not be sent. Try again.", source: "server" })
+    ]);
     expect(panel.querySelector("[data-try-submit]")!.textContent).toContain("Could not be sent");
   });
 
@@ -267,7 +311,13 @@ describe("Submit in Try it", () => {
     const element = await mount();
     const seen = submits(element);
     await until(() => renderer(element).shadowRoot.querySelector('[data-button-action="submit"]'));
-    renderer(element).dispatchEvent(new CustomEvent("datum-form-action", { detail: { componentId: "submit", action: "submit" }, bubbles: true, composed: true }));
+    renderer(element).dispatchEvent(
+      new CustomEvent("datum-form-action", {
+        detail: { componentId: "submit", action: "submit" },
+        bubbles: true,
+        composed: true
+      })
+    );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(seen).toEqual([]);
   });
@@ -287,7 +337,9 @@ describe("WebAssembly validation in Try it", () => {
   it("says so, its toggle disabled, when the page provides none", async () => {
     const { panel } = await trying();
     expect(panel.querySelector("[data-try-wasm]")!.textContent).toContain("WebAssembly validation");
-    expect(toggle(panel).closest("label")!.textContent).toContain("Run the WebAssembly validator (the server's checks)");
+    expect(toggle(panel).closest("label")!.textContent).toContain(
+      "Run the WebAssembly validator (the server's checks)"
+    );
     expect(toggle(panel).disabled).toBe(true);
     expect(toggle(panel).checked).toBe(false);
     expect(status(panel)).toBe("Not available: the page provides no WebAssembly validator.");
@@ -311,7 +363,12 @@ describe("WebAssembly validation in Try it", () => {
     await until(() => status(panel) === "Loading the WebAssembly validator…");
     expect(toggle(panel).disabled).toBe(true);
     release();
-    await until(() => status(panel) === "Ready: Kernel." && [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") && !panel.textContent!.includes("Checking…"));
+    await until(
+      () =>
+        status(panel) === "Ready: Kernel." &&
+        [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") &&
+        !panel.textContent!.includes("Checking…")
+    );
     expect(toggle(panel).checked).toBe(true);
     expect(calls).toEqual([{}]);
     // Off and on again: no second load.
@@ -359,9 +416,15 @@ describe("WebAssembly validation in Try it", () => {
     const { panel } = await trying(element);
     expect(status(panel)).toBe("Ready: Test sandbox.");
     toggle(panel).click();
-    await until(() => [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") && !panel.textContent!.includes("Checking…"));
+    await until(
+      () =>
+        [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") &&
+        !panel.textContent!.includes("Checking…")
+    );
     expect(calls).toEqual([{}]);
-    expect([...panel.querySelectorAll<HTMLElement>(".try-problem")].map((entry) => entry.dataset.tryGoto)).toContain("fullName");
+    expect([...panel.querySelectorAll<HTMLElement>(".try-problem")].map((entry) => entry.dataset.tryGoto)).toContain(
+      "fullName"
+    );
   });
 });
 
@@ -435,14 +498,28 @@ function fakeTryMode(options: FakeOptions = {}): FakeTryMode {
   const controller = new BuilderController();
   controller.setOptions({
     initialRoot: layoutRoot(),
-    componentTypes: [{ type: "text", label: "Note" }, { type: "note-card", label: "Note card" }],
+    componentTypes: [
+      { type: "text", label: "Note" },
+      { type: "note-card", label: "Note card" }
+    ],
     componentDefinitions: [NOTE_CARD],
     binding: MODE_BINDING,
     canvasComponents: { "note-card": NOTE_CARD_FACE }
   });
   const surface = document.createElement("div");
   surface.setAttribute("data-fake-surface", "");
-  const fake: FakeTryMode = { mode: undefined as unknown as BuilderMode, controller, surface, seeds: [], sessions: [], actions: [], previews: [], contexts: [], problems: [], marks: [] };
+  const fake: FakeTryMode = {
+    mode: undefined as unknown as BuilderMode,
+    controller,
+    surface,
+    seeds: [],
+    sessions: [],
+    actions: [],
+    previews: [],
+    contexts: [],
+    problems: [],
+    marks: []
+  };
   const session = options.session ?? "yes";
   fake.mode = {
     id: options.id ?? "pdf",
@@ -451,41 +528,49 @@ function fakeTryMode(options: FakeOptions = {}): FakeTryMode {
     activate: async (context: BuilderModeContext) => {
       await options.activate;
       const zooms = options.surfaceZoom;
-      context.showCanvasSurface(surface, zooms ? { tryable: true, zoomable: true, zoom: (to) => void zooms.push(to) } : { tryable: true });
+      context.showCanvasSurface(
+        surface,
+        zooms ? { tryable: true, zoomable: true, zoom: (to) => void zooms.push(to) } : { tryable: true }
+      );
     },
     tryIt: {
-      ...(session === "none" ? {} : { session: (answers: Record<string, unknown>) => {
-        if (session === "throws") {
-          throw new Error("no session today");
-        }
-        fake.seeds.push(answers);
-        const runtime = new BuilderPreviewRuntime(formRoot());
-        for (const [key, value] of Object.entries(answers)) {
-          runtime.setValue(key, value);
-        }
-        const made = {
-          runtime,
-          disposed: false,
-          restarts: 0,
-          answers: () => Object.fromEntries(Object.entries(runtime.state().values).filter(([, value]) => value !== undefined)),
-          submit: async () => {
-            if (fake.marks.length > 0) {
-              runtime.setErrors(fake.marks);
+      ...(session === "none"
+        ? {}
+        : {
+            session: (answers: Record<string, unknown>) => {
+              if (session === "throws") {
+                throw new Error("no session today");
+              }
+              fake.seeds.push(answers);
+              const runtime = new BuilderPreviewRuntime(formRoot());
+              for (const [key, value] of Object.entries(answers)) {
+                runtime.setValue(key, value);
+              }
+              const made = {
+                runtime,
+                disposed: false,
+                restarts: 0,
+                answers: () =>
+                  Object.fromEntries(Object.entries(runtime.state().values).filter(([, value]) => value !== undefined)),
+                submit: async () => {
+                  if (fake.marks.length > 0) {
+                    runtime.setErrors(fake.marks);
+                  }
+                  return { problems: fake.problems };
+                },
+                refresh: () => undefined,
+                restart: () => {
+                  made.restarts += 1;
+                  runtime.clearValues();
+                },
+                dispose: () => {
+                  made.disposed = true;
+                }
+              };
+              fake.sessions.push(made);
+              return made;
             }
-            return { problems: fake.problems };
-          },
-          refresh: () => undefined,
-          restart: () => {
-            made.restarts += 1;
-            runtime.clearValues();
-          },
-          dispose: () => {
-            made.disposed = true;
-          }
-        };
-        fake.sessions.push(made);
-        return made;
-      } }),
+          }),
       pdf: {
         label: () => "Letter · A4",
         preview: async (runtime, context) => {
@@ -493,7 +578,8 @@ function fakeTryMode(options: FakeOptions = {}): FakeTryMode {
           fake.contexts.push(context);
         }
       },
-      cards: (view) => `<section class="try-card" data-fake-card><p>${view.answered ?? 0} tried</p><button type="button" class="btn" data-try-mode-action="restart">Restart</button></section>`,
+      cards: (view) =>
+        `<section class="try-card" data-fake-card><p>${view.answered ?? 0} tried</p><button type="button" class="btn" data-try-mode-action="restart">Restart</button></section>`,
       onTryClick: (action) => {
         fake.actions.push(action);
       }
@@ -502,11 +588,15 @@ function fakeTryMode(options: FakeOptions = {}): FakeTryMode {
   return fake;
 }
 
-const wrapOf = (element: DatumBuilderElement): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>("[data-shell=wrap]")!;
+const wrapOf = (element: DatumBuilderElement): HTMLElement =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-shell=wrap]")!;
 // The bar's "‹ Journeys" / "‹ Layouts": hidden by the wrap's stylesheet, not by script, while Try it is on.
-const backOf = (element: DatumBuilderElement): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>("[data-overview-back]")!;
-const shared = (element: DatumBuilderElement) => (canvasEl(element) as unknown as { previewRuntime(): BuilderPreviewRuntime }).previewRuntime();
-const drawn = (element: DatumBuilderElement, id: string): boolean => renderer(element).shadowRoot.querySelector(`[data-component-id="${id}"]`) !== null;
+const backOf = (element: DatumBuilderElement): HTMLElement =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-overview-back]")!;
+const shared = (element: DatumBuilderElement) =>
+  (canvasEl(element) as unknown as { previewRuntime(): BuilderPreviewRuntime }).previewRuntime();
+const drawn = (element: DatumBuilderElement, id: string): boolean =>
+  renderer(element).shadowRoot.querySelector(`[data-component-id="${id}"]`) !== null;
 
 /** The builder on the fake mode's document, with Ada typed into the form beforehand. */
 async function onFakeMode(options: FakeOptions = {}): Promise<{ element: DatumBuilderElement; fake: FakeTryMode }> {
@@ -534,7 +624,8 @@ function typeInto(element: DatumBuilderElement, value: string): void {
   input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
 }
 
-const rendererOf = (element: DatumBuilderElement) => renderer(element) as unknown as { runtime: unknown; drawnBinding: LiveBinding };
+const rendererOf = (element: DatumBuilderElement) =>
+  renderer(element) as unknown as { runtime: unknown; drawnBinding: LiveBinding };
 
 describe("Try it in a mode", () => {
   it("draws the form over the mode's session, the mode's PDF card and cards first, and puts the mode's tree back after", async () => {
@@ -633,9 +724,21 @@ describe("Try it in a mode", () => {
     const seen = submits(element);
     const panel = await tryOnFakeMode(element);
     panel.querySelector<HTMLInputElement>("[data-try-server]")!.click();
-    await until(() => !panel.textContent!.includes("Checking…") && panel.querySelector<HTMLInputElement>("[data-try-server]")!.checked);
+    await until(
+      () =>
+        !panel.textContent!.includes("Checking…") && panel.querySelector<HTMLInputElement>("[data-try-server]")!.checked
+    );
     fake.problems = [{ componentId: "fullName", label: "Full name", message: "Required." }];
-    fake.marks = [{ id: "journey_0", code: "required", componentId: "fullName", message: "Required.", stage: "client", source: "client" } as FormError];
+    fake.marks = [
+      {
+        id: "journey_0",
+        code: "required",
+        componentId: "fullName",
+        message: "Required.",
+        stage: "client",
+        source: "client"
+      } as FormError
+    ];
     await pressSubmit(element);
     await until(() => seen.length === 1);
     const errors = fake.sessions[0]!.runtime.errors().map((error) => `${error.componentId}|${error.code}`);
@@ -660,7 +763,11 @@ describe("Try it in a mode", () => {
     panel.querySelector<HTMLElement>("[data-try-clear]")!.click();
     expect(shared(element).state().values).toEqual({});
     expect(panel.querySelector("[data-try-data]")!.textContent).toBe("{}");
-    await until(() => renderer(element).shadowRoot.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')?.value === "");
+    await until(
+      () =>
+        renderer(element).shadowRoot.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')?.value ===
+        ""
+    );
   });
 
   it("offers Try it in the palette on a designer's document, through the unsaved-edits guard", async () => {
@@ -672,9 +779,13 @@ describe("Try it in a mode", () => {
     const input = palette.querySelector<HTMLInputElement>("[data-palette-input]")!;
     input.value = "Try it";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    const labels = [...palette.querySelectorAll<HTMLElement>("[data-palette-option] .palette-label")].map((label) => label.textContent);
+    const labels = [...palette.querySelectorAll<HTMLElement>("[data-palette-option] .palette-label")].map(
+      (label) => label.textContent
+    );
     expect(labels[0]).toBe("Try it: preview the form");
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }));
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true })
+    );
     // Held: the draft is asked about first.
     expect(fake.controller.unsavedChangesPrompt()?.action).toBe("leave");
     expect(canvasEl(element).previewing).toBe(false);
@@ -705,7 +816,16 @@ describe("Try it in a mode", () => {
         id,
         kind: "generated",
         name: id,
-        root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] } },
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: {
+            body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }],
+            header: [],
+            footer: []
+          }
+        },
         ...(when ? { when } : {})
       }) as PdfGeneratedLayout;
     const element = await mount();
@@ -719,14 +839,22 @@ describe("Try it in a mode", () => {
     const provider = {
       id: "fake",
       abiVersion: "1.0.0",
-      render: async () => ({ bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" })
+      render: async () => ({
+        bytes: new TextEncoder().encode("%PDF-fake"),
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake"
+      })
     } as unknown as PdfRenderProvider;
     element.tryPdf = { provider };
     const names: string[] = [];
     Object.defineProperty(URL, "createObjectURL", { value: () => "blob:try", configurable: true, writable: true });
     Object.defineProperty(URL, "revokeObjectURL", { value: () => undefined, configurable: true, writable: true });
     const opened = vi.spyOn(window, "open").mockImplementation(() => null);
-    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
       names.push(this.download);
     });
     try {
@@ -736,7 +864,10 @@ describe("Try it in a mode", () => {
         await until(() => names.length === count && !panel.querySelector("[data-try-pdf][aria-busy]"));
       };
       // Like every other builder preview, Try it's PDF pins formulaErrors "warn".
-      const printed = vi.spyOn(renderer(element) as unknown as { renderPdf(options?: unknown): Promise<unknown> }, "renderPdf");
+      const printed = vi.spyOn(
+        renderer(element) as unknown as { renderPdf(options?: unknown): Promise<unknown> },
+        "renderPdf"
+      );
       await preview(1);
       expect(printed).toHaveBeenCalledWith(expect.objectContaining({ formulaErrors: "warn" }));
       expect(names[0]).toContain("-plain-");
@@ -782,7 +913,9 @@ describe("Try it in a mode", () => {
     session.runtime.setValue("fullName", undefined);
     canvasEl(element).previewing = false;
     await until(() => drawn(element, "note"));
-    expect("fullName" in shared(element).state().values && shared(element).state().values.fullName !== undefined).toBe(false);
+    expect("fullName" in shared(element).state().values && shared(element).state().values.fullName !== undefined).toBe(
+      false
+    );
     await new Promise((resolve) => setTimeout(resolve, 400));
     // Back in Try it: the results are the form's, never the designer's required Note.
     await tryOnFakeMode(element);
@@ -883,12 +1016,15 @@ describe("Try it in a mode", () => {
 
   it("keeps Cmd+Z in a field of the tried form the field's own; elsewhere on the canvas it undoes the designer", async () => {
     const { element, fake } = await onFakeMode();
-    const label = (): unknown => (fake.controller.snapshot().children!.content![0]!.configuration as Record<string, unknown>).label;
+    const label = (): unknown =>
+      (fake.controller.snapshot().children!.content![0]!.configuration as Record<string, unknown>).label;
     fake.controller.setProperty("note", "label", "Edited");
     expect(label()).toBe("Edited");
     const panel = await tryOnFakeMode(element);
     const undoKey = (target: EventTarget, key = "z"): void => {
-      target.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey: true, bubbles: true, composed: true, cancelable: true }));
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key, metaKey: true, bubbles: true, composed: true, cancelable: true })
+      );
     };
     const box = renderer(element).shadowRoot.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
     undoKey(box);
@@ -905,7 +1041,9 @@ describe("Try it in a mode", () => {
     const listen = (event: Event): void => void heard.push(event.type);
     element.addEventListener("datum-locale-applied", listen);
     try {
-      renderer(element).dispatchEvent(new CustomEvent("datum-locale-applied", { detail: { locale: "fr-CA" }, bubbles: true, composed: true }));
+      renderer(element).dispatchEvent(
+        new CustomEvent("datum-locale-applied", { detail: { locale: "fr-CA" }, bubbles: true, composed: true })
+      );
       expect(heard).toEqual([]);
       expect(element.controller.currentLocale()).toBe("en");
       expect(fake.controller.currentLocale()).toBe("en");

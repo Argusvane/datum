@@ -38,7 +38,11 @@ export function loadJsonViewer(): Promise<typeof import("./json-viewer.js")> {
  * its live text, and its caret when it has focus, carry over. Nothing happens when `source`
  * has left the page by then: the panel repainted and will mount its own.
  */
-export function mountJsonViewerAfter(source: HTMLElement, options: JsonViewerOptions, mounted: (viewer: JsonViewer) => void): void {
+export function mountJsonViewerAfter(
+  source: HTMLElement,
+  options: JsonViewerOptions,
+  mounted: (viewer: JsonViewer) => void
+): void {
   void loadJsonViewer().then(
     ({ mountJsonViewer }) => {
       if (!source.isConnected) {
@@ -69,7 +73,11 @@ export function mountJsonViewerAfter(source: HTMLElement, options: JsonViewerOpt
         new CustomEvent("datum-error", {
           bubbles: true,
           composed: true,
-          detail: { code: "file.unavailable", message: "The JSON editor didn't load. The plain text view still works.", cause }
+          detail: {
+            code: "file.unavailable",
+            message: "The JSON editor didn't load. The plain text view still works.",
+            cause
+          }
         })
       );
     }

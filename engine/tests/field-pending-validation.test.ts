@@ -6,7 +6,11 @@ import { SubmissionModeRegistry } from "../form-engine/core/submission/submissio
 import { ValidationPipeline, type ValidationStageEvent } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { PathValidationRuns } from "../form-engine/runtime/browser/path-validation-runs.js";
-import { FormEventType, type ValidationCompletedEventData, type ValidationPendingChangedEventData } from "../form-engine/core/events/event-types.js";
+import {
+  FormEventType,
+  type ValidationCompletedEventData,
+  type ValidationPendingChangedEventData
+} from "../form-engine/core/events/event-types.js";
 import { FormStateStore } from "../form-engine/core/state/form-state.js";
 import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-render-bridge.js";
 import { JsonWasmAbi } from "../form-engine/validation/wasm/wasm-validation-host.js";
@@ -32,7 +36,10 @@ const NO_ERRORS: ValidationResult = { errors: [] };
  * An async stage declaring `email`, answering each call with the next promise the test queued:
  * the contexts it was handed are kept, so a test can read their signals.
  */
-function emailCheck(): { stage: ValidationStage; calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }> } {
+function emailCheck(): {
+  stage: ValidationStage;
+  calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }>;
+} {
   const calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }> = [];
   return {
     calls,
@@ -51,7 +58,9 @@ function emailCheck(): { stage: ValidationStage; calls: Array<{ context: Validat
 }
 
 function takenError(): ValidationResult {
-  return { errors: [{ code: "email.taken", componentId: "email", path: "email", stage: "email-taken", source: "custom" }] };
+  return {
+    errors: [{ code: "email.taken", componentId: "email", path: "email", stage: "email-taken", source: "custom" }]
+  };
 }
 
 function form(): FormDefinition {
@@ -80,7 +89,12 @@ function runtimeWith(stages: ValidationStage[], definition: FormDefinition = for
  * ("commitAfterError") checks a field only once it shows an error, so the field is first given
  * one the way a host's server would (`setErrors`); the check then replaces what it finds.
  */
-function checkPath(runtime: FormRuntime, path: string, onCompleted: (errorCount: number) => void = () => {}, answerAfterError?: string): Promise<unknown> {
+function checkPath(
+  runtime: FormRuntime,
+  path: string,
+  onCompleted: (errorCount: number) => void = () => {},
+  answerAfterError?: string
+): Promise<unknown> {
   runtime.setErrors([{ code: "shown.before", componentId: path, path }]);
   if (answerAfterError !== undefined) {
     // The error stands while its answers do; a newer answer lets the check take it back.
@@ -96,9 +110,16 @@ function checkPath(runtime: FormRuntime, path: string, onCompleted: (errorCount:
 }
 
 /** The codes of the errors the runtime shows now, the setup's "shown.before" left out. */
-const shownCodes = (runtime: FormRuntime): string[] => runtime.errors().map((error) => error.code).filter((code) => code !== "shown.before");
+const shownCodes = (runtime: FormRuntime): string[] =>
+  runtime
+    .errors()
+    .map((error) => error.code)
+    .filter((code) => code !== "shown.before");
 
-const VERSION = { form: { id: "f", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+const VERSION = {
+  form: { id: "f", version: "1" },
+  client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+};
 
 describe("ValidationPipeline per-stage reports and runFor", () => {
   const sync = (id: string, code: string): ValidationStage => ({
@@ -156,10 +177,18 @@ describe("ValidationPipeline per-stage reports and runFor", () => {
     const later: string[] = [];
     const pipeline = new ValidationPipeline([
       { id: "ignores", version: "1", kind: "async", paths: () => ["email"], validate: () => ignoring.promise },
-      { id: "later", version: "1", kind: "async", paths: () => ["email"], validate: async () => (later.push("ran"), NO_ERRORS) }
+      {
+        id: "later",
+        version: "1",
+        kind: "async",
+        paths: () => ["email"],
+        validate: async () => (later.push("ran"), NO_ERRORS)
+      }
     ]);
     const events: ValidationStageEvent[] = [];
-    const running = pipeline.runFor({ formId: "f", values: {}, signal: controller.signal }, "email", { onStage: (event) => events.push(event) });
+    const running = pipeline.runFor({ formId: "f", values: {}, signal: controller.signal }, "email", {
+      onStage: (event) => events.push(event)
+    });
     await flush();
     controller.abort();
     ignoring.resolve(takenError());
@@ -191,9 +220,17 @@ describe("ValidationPipeline per-stage reports and runFor", () => {
   it("reports a stage that throws as settled and failed before the error leaves the run", async () => {
     const events: ValidationStageEvent[] = [];
     const pipeline = new ValidationPipeline([
-      { id: "broken", version: "1", kind: "async", paths: () => ["email"], validate: async () => Promise.reject(new Error("down")) }
+      {
+        id: "broken",
+        version: "1",
+        kind: "async",
+        paths: () => ["email"],
+        validate: async () => Promise.reject(new Error("down"))
+      }
     ]);
-    await expect(pipeline.run({ formId: "f", values: {} }, { onStage: (event) => events.push(event) })).rejects.toThrow("down");
+    await expect(pipeline.run({ formId: "f", values: {} }, { onStage: (event) => events.push(event) })).rejects.toThrow(
+      "down"
+    );
     expect(events.at(-1)).toMatchObject({ phase: "settle", stageId: "broken", failed: true });
   });
 });
@@ -251,7 +288,11 @@ describe("PathValidationRuns tokens", () => {
     );
     await flush();
     expect(firstSignal?.aborted).toBe(false);
-    const second = runs.run("email", async () => "fresh", () => {});
+    const second = runs.run(
+      "email",
+      async () => "fresh",
+      () => {}
+    );
     expect(firstSignal?.aborted).toBe(true);
     await expect(first).resolves.toEqual({ current: false });
     await expect(second).resolves.toEqual({ current: true, result: "fresh" });
@@ -277,7 +318,11 @@ describe("FormRuntime per-field pending state", () => {
     const check = emailCheck();
     const runtime = runtimeWith([check.stage]);
     const changes: ValidationPendingChangedEventData[] = [];
-    runtime.events().subscribe(FormEventType.VALIDATION_PENDING_CHANGED, (event) => changes.push(event.data as ValidationPendingChangedEventData));
+    runtime
+      .events()
+      .subscribe(FormEventType.VALIDATION_PENDING_CHANGED, (event) =>
+        changes.push(event.data as ValidationPendingChangedEventData)
+      );
     runtime.setValue("email", "ada@example.org");
 
     const out = checkPath(runtime, "email");

@@ -10,15 +10,23 @@ import { builtProgram } from "./helpers/programs.js";
  */
 // The DEF class has its own test (definition-vectors.test.ts).
 const programVectors = VECTORS.filter((vector) => vector.applies.program !== false && vector.class !== "definition");
-const ids = (filter: (vector: (typeof programVectors)[number]) => boolean): string[] => programVectors.filter(filter).map((vector) => vector.id);
+const ids = (filter: (vector: (typeof programVectors)[number]) => boolean): string[] =>
+  programVectors.filter(filter).map((vector) => vector.id);
 
 describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
   it("passes every enforced, non-heavy vector; an advisory vector may only warn, and the known gaps are the ones pinned here", async () => {
-    const wanted = ids((vector) => vector.gate.status !== "pending" && (vector.applies.program as { heavy?: boolean }).heavy !== true && /^(RES|OPT|FIL|CTX|CAN|SEC)-/.test(vector.id));
+    const wanted = ids(
+      (vector) =>
+        vector.gate.status !== "pending" &&
+        (vector.applies.program as { heavy?: boolean }).heavy !== true &&
+        /^(RES|OPT|FIL|CTX|CAN|SEC)-/.test(vector.id)
+    );
     const report = await runSuite({ program: builtProgram(), only: wanted });
     expect(report.results).toHaveLength(wanted.length);
     const advisory = new Set(ids((vector) => vector.gate.status === "advisory"));
-    const odd = report.results.filter((result) => result.status !== "PASS" && !(advisory.has(result.id) && result.status === "WARN"));
+    const odd = report.results.filter(
+      (result) => result.status !== "PASS" && !(advisory.has(result.id) && result.status === "WARN")
+    );
     expect(odd.map((result) => `${result.id} ${result.status}: ${result.notes ?? ""}`)).toEqual([]);
     // A known gap (S4, author-side): `inspect` lists the function names of secret rules.
     expect(report.results.filter((result) => result.status === "WARN").map((result) => result.id)).toEqual(["SEC-04"]);
@@ -28,14 +36,21 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
     for (const id of ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "REC-12", "JRN-07"]) {
       expect(VECTORS.find((vector) => vector.id === id)?.gate.status, id).toBe("enforced");
     }
-    const blocked = Object.fromEntries(VECTORS.filter((vector) => vector.gate.status === "pending").map((vector) => [vector.id, vector.gate.status === "pending" ? vector.gate.blockedBy : ""]));
+    const blocked = Object.fromEntries(
+      VECTORS.filter((vector) => vector.gate.status === "pending").map((vector) => [
+        vector.id,
+        vector.gate.status === "pending" ? vector.gate.blockedBy : ""
+      ])
+    );
     expect(Object.keys(blocked)).toEqual(["PAR-06"]);
   });
 
   it("runs the data grid's row count and the definition rows as enforced on the program built from source, and they PASS", async () => {
     expect(programVectors.filter((vector) => vector.gate.status === "pending").map((vector) => vector.id)).toEqual([]);
     const grid = await runSuite({ program: builtProgram(), only: ["OPT-14"] });
-    expect(grid.results.map((result) => `${result.id} ${result.status} ${result.gate}`)).toEqual(["OPT-14 PASS enforced"]);
+    expect(grid.results.map((result) => `${result.id} ${result.status} ${result.gate}`)).toEqual([
+      "OPT-14 PASS enforced"
+    ]);
     expect(grid.results[0]?.variants?.map((variant) => `${variant.id} ${variant.status}`)).toEqual([
       "empty-rows-count PASS",
       "one-empty-row PASS",
@@ -48,10 +63,14 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
       "hidden-grid-own-maximum-not-checked PASS"
     ]);
     // DEF-13 (9,000 duplicate ids, a 1 s bound) is left to definition-vectors.test.ts: a loaded machine interrupts it (a known flake of that bound, not of the gate).
-    const definition = VECTORS.filter((vector) => vector.class === "definition" && vector.applies.program !== false && vector.id !== "DEF-13").map((vector) => vector.id);
+    const definition = VECTORS.filter(
+      (vector) => vector.class === "definition" && vector.applies.program !== false && vector.id !== "DEF-13"
+    ).map((vector) => vector.id);
     expect(definition.length).toBeGreaterThan(0);
     const report = await runSuite({ program: builtProgram(), only: definition });
-    expect(report.results.map((result) => `${result.id} ${result.status}`)).toEqual(definition.map((id) => `${id} PASS`));
+    expect(report.results.map((result) => `${result.id} ${result.status}`)).toEqual(
+      definition.map((id) => `${id} PASS`)
+    );
     expect(report.results.every((result) => result.gate === "enforced")).toBe(true);
   }, 120_000);
 

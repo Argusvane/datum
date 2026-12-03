@@ -23,9 +23,7 @@ export function evaluateDraftCompatibility(
   const issues: string[] = [];
 
   if (policy.allowedFormVersions && !policy.allowedFormVersions.includes(draft.formVersion)) {
-    issues.push(
-      `draft form version ${draft.formVersion} is not in [${policy.allowedFormVersions.join(", ")}]`
-    );
+    issues.push(`draft form version ${draft.formVersion} is not in [${policy.allowedFormVersions.join(", ")}]`);
   }
 
   if (draft.runtime.schemaVersion !== runtime.schemaVersion) {

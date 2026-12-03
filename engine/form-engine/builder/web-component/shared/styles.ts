@@ -828,8 +828,17 @@ export const CANVAS_PANEL_STYLES = `
  * overhangs the sheet but is drawn whole from one palette (surface-hover, line-card).
  */
 const SHEET_CHROME_TOKENS = [
-  "db-accent", "db-accent-soft", "db-accent-text", "db-focus", "db-surface", "db-surface-sunken", "db-surface-hover",
-  "db-ink", "db-ink-muted", "db-line-input", "db-line-card"
+  "db-accent",
+  "db-accent-soft",
+  "db-accent-text",
+  "db-focus",
+  "db-surface",
+  "db-surface-sunken",
+  "db-surface-hover",
+  "db-ink",
+  "db-ink-muted",
+  "db-line-input",
+  "db-line-card"
 ] as const;
 
 /**

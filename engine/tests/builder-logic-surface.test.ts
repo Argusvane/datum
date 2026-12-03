@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -37,7 +40,13 @@ function formRoot(): ComponentNode {
         {
           id: "rating",
           type: "radio",
-          configuration: { label: "Rating", options: [{ value: "1", label: "One" }, { value: "2", label: "Two" }] }
+          configuration: {
+            label: "Rating",
+            options: [
+              { value: "1", label: "One" },
+              { value: "2", label: "Two" }
+            ]
+          }
         },
         { id: "r", type: "text", configuration: { label: "R" }, rules: { visibleWhen: 'rating = "2"' } },
         { id: "zip", type: "text", configuration: { label: "Zip" } },
@@ -72,7 +81,11 @@ interface LogicSurface extends HTMLElement {
   discardPending(): void;
 }
 
-async function mountInLogic(): Promise<{ element: DatumBuilderElement; surface: LogicSurface; ctrl: BuilderController }> {
+async function mountInLogic(): Promise<{
+  element: DatumBuilderElement;
+  surface: LogicSurface;
+  ctrl: BuilderController;
+}> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = {
     initialRoot: formRoot(),
@@ -84,9 +97,15 @@ async function mountInLogic(): Promise<{ element: DatumBuilderElement; surface: 
   };
   element.setAttribute("features", "minimal logic");
   document.body.append(element);
-  await until(() => element.shadowRoot?.querySelector("datum-builder-logic") || element.shadowRoot?.querySelector("[data-tests-panel-item], .canvas"));
+  await until(
+    () =>
+      element.shadowRoot?.querySelector("datum-builder-logic") ||
+      element.shadowRoot?.querySelector("[data-tests-panel-item], .canvas")
+  );
   element.setWorkspace("logic");
-  await until(() => element.shadowRoot?.querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]"));
+  await until(() =>
+    element.shadowRoot?.querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]")
+  );
   const surface = element.shadowRoot!.querySelector("datum-builder-logic") as LogicSurface;
   // The box stays the textarea: the CodeMirror chunk never lands.
   surface.formulaEditorLoader = () => new Promise<never>(() => undefined);
@@ -94,9 +113,12 @@ async function mountInLogic(): Promise<{ element: DatumBuilderElement; surface: 
 }
 
 const inside = (surface: LogicSurface): ShadowRoot => surface.shadowRoot!;
-const editorKind = (surface: LogicSurface): string | null | undefined => inside(surface).querySelector("[data-logic-editor]")?.getAttribute("data-logic-kind");
-const box = (surface: LogicSurface): HTMLTextAreaElement => inside(surface).querySelector<HTMLTextAreaElement>("[data-logic-formula-slot] textarea")!;
-const prompt = (surface: LogicSurface): HTMLDialogElement | null => inside(surface).querySelector<HTMLDialogElement>("dialog[data-prompt]");
+const editorKind = (surface: LogicSurface): string | null | undefined =>
+  inside(surface).querySelector("[data-logic-editor]")?.getAttribute("data-logic-kind");
+const box = (surface: LogicSurface): HTMLTextAreaElement =>
+  inside(surface).querySelector<HTMLTextAreaElement>("[data-logic-formula-slot] textarea")!;
+const prompt = (surface: LogicSurface): HTMLDialogElement | null =>
+  inside(surface).querySelector<HTMLDialogElement>("dialog[data-prompt]");
 
 function node(ctrl: BuilderController, id: string): ComponentNode {
   const content = ctrl.snapshot().children?.content ?? [];
@@ -129,7 +151,9 @@ function chooseTarget(surface: LogicSurface, componentId: string): void {
 }
 
 function tryAnswer(surface: LogicSurface, componentId: string, value: string): string {
-  const field = inside(surface).querySelector<HTMLInputElement | HTMLSelectElement>(`[data-logic-try="${componentId}"]`)!;
+  const field = inside(surface).querySelector<HTMLInputElement | HTMLSelectElement>(
+    `[data-logic-try="${componentId}"]`
+  )!;
   field.value = value;
   field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
   return inside(surface).querySelector("[data-logic-try-result]")!.textContent ?? "";
@@ -139,7 +163,9 @@ describe("a hide rule's box", () => {
   it("opens the condition inside not(…) as written, a quote escaped in a text included", async () => {
     // An escaped quote does not end the text, so the bracket after it is still inside it.
     const { surface, ctrl } = await mountInLogic();
-    ctrl.setProperties([{ componentId: "x", propertyPath: "visibleWhen", value: 'not(a  =  "say \\"(")', target: "rules" }]);
+    ctrl.setProperties([
+      { componentId: "x", propertyPath: "visibleWhen", value: 'not(a  =  "say \\"(")', target: "rules" }
+    ]);
     openCard(surface, "form:x:visibleWhen");
     expect(editorKind(surface)).toBe("hide");
     expect(box(surface).value).toBe('a  =  "say \\"("');
@@ -251,7 +277,8 @@ describe("the surface's own switch prompt", () => {
 });
 
 describe("a new rule on a field that already has one", () => {
-  const problemText = (surface: LogicSurface): HTMLElement => inside(surface).querySelector<HTMLElement>("[data-logic-problem]")!;
+  const problemText = (surface: LogicSurface): HTMLElement =>
+    inside(surface).querySelector<HTMLElement>("[data-logic-problem]")!;
 
   it("opens the field's rule when nothing else was typed", async () => {
     const { surface } = await mountInLogic();
@@ -288,11 +315,22 @@ describe("a rule calling one of the host's plugin functions", () => {
     const invalid = (): Element | null => inside(surface).querySelector('[data-logic-diagnostic="formula-invalid"]');
     await until(() => invalid());
     element.formulaFunctions = {
-      table: () => [{ name: "isPrime", params: ["n"], returns: "boolean", summary: "Whether n is prime.", example: "isPrime(7)", plugin: "maths" }],
+      table: () => [
+        {
+          name: "isPrime",
+          params: ["n"],
+          returns: "boolean",
+          summary: "Whether n is prime.",
+          example: "isPrime(7)",
+          plugin: "maths"
+        }
+      ],
       signatures: () => [{ name: "isPrime", min: 1, max: 1 }]
     } as never;
     await until(() => !invalid());
-    expect(inside(surface).querySelector('[data-logic-rule="form:y:visibleWhen"]')?.textContent).toMatch(/isPrime\(\s*Age\s*\)/);
+    expect(inside(surface).querySelector('[data-logic-rule="form:y:visibleWhen"]')?.textContent).toMatch(
+      /isPrime\(\s*Age\s*\)/
+    );
   });
 
   it("is read anew when the same live registry gains or loses the function", async () => {

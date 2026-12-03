@@ -82,7 +82,8 @@ function stripSecret(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   const out: Record<string, unknown> = {};
   for (const [key, member] of Object.entries(value)) {
-    if (member !== null && typeof member === "object" && (member as Record<string, unknown>)["run"] === "server-secret") continue;
+    if (member !== null && typeof member === "object" && (member as Record<string, unknown>)["run"] === "server-secret")
+      continue;
     out[key] = stripSecret(member);
   }
   return out;
@@ -94,7 +95,8 @@ function judge(values: Record<string, unknown>): { field: string; code: string }
   const name = values["name"];
   if (typeof name !== "string" || name === "") errors.push({ field: "name", code: "required" });
   else if (name.length > 40) errors.push({ field: "name", code: "maxLength" });
-  if (typeof values["code"] !== "string" || !/^[A-Z]{2}\d{4}$/.test(values["code"] as string)) errors.push({ field: "code", code: "pattern" });
+  if (typeof values["code"] !== "string" || !/^[A-Z]{2}\d{4}$/.test(values["code"] as string))
+    errors.push({ field: "code", code: "pattern" });
   return errors;
 }
 
@@ -112,7 +114,14 @@ export function dryRunReport(
   return {
     outcome: rejected ? "rejected" : "accepted",
     stage: rejected ? "sandbox" : null,
-    errors: errors.map((error) => ({ field: error.field, code: error.code, message: null, severity: "error", stage: null, source: null })),
+    errors: errors.map((error) => ({
+      field: error.field,
+      code: error.code,
+      message: null,
+      severity: "error",
+      stage: null,
+      source: null
+    })),
     sent: values,
     values: "values" in extra ? extra.values : rejected ? null : values,
     clientDerived: [],
@@ -135,7 +144,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   let addressed = 0;
   const addressLimit = options.addressLimit ?? 200;
   const version = options.fixtureVersion ?? "1";
-  const publicCopy = { ...stripSecret(fixture) as Record<string, unknown>, version };
+  const publicCopy = { ...(stripSecret(fixture) as Record<string, unknown>), version };
   const publicText = JSON.stringify(publicCopy);
   const etag = `"${createHash("sha256").update(publicText).digest("hex")}"`;
   const token = randomUUID();
@@ -163,11 +172,18 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   }
 
   /** The host context fixture, judged under the role the test provider reads from the header (none: no context). */
-  function hostContextAnswer(path: string, values: Record<string, unknown>, parsed: Record<string, unknown>, headers: IncomingMessage["headers"], response: ServerResponse): void {
+  function hostContextAnswer(
+    path: string,
+    values: Record<string, unknown>,
+    parsed: Record<string, unknown>,
+    headers: IncomingMessage["headers"],
+    response: ServerResponse
+  ): void {
     const role = headers["x-datum-test-role"];
     const errors: { field: string; code: string }[] = [];
     if (typeof values["name"] !== "string" || values["name"] === "") errors.push({ field: "name", code: "required" });
-    if (role === "admin" && (typeof values["admin_note"] !== "string" || values["admin_note"] === "")) errors.push({ field: "admin_note", code: "required" });
+    if (role === "admin" && (typeof values["admin_note"] !== "string" || values["admin_note"] === ""))
+      errors.push({ field: "admin_note", code: "required" });
     if (path === "/api/submissions/validate") {
       json(response, 200, { accepted: errors.length === 0, errors });
       return;
@@ -176,7 +192,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       // The host-shown field is stored only when a context shows it; whatever the client wrote under `host` never counts.
       const kept: Record<string, unknown> = { name: values["name"] };
       if (role === "admin" && values["admin_note"] !== undefined) kept["admin_note"] = values["admin_note"];
-      json(response, 200, dryRunReport(values, errors, { values: kept, visibilitySkipped: role === undefined ? ["admin_note"] : [] }));
+      json(
+        response,
+        200,
+        dryRunReport(values, errors, { values: kept, visibilitySkipped: role === undefined ? ["admin_note"] : [] })
+      );
       return;
     }
     if (typeof parsed["submissionKey"] !== "string") {
@@ -187,7 +207,13 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       json(response, 422, { errors });
       return;
     }
-    json(response, 200, { status: "accepted", id: randomUUID(), reference: "HC-1", digest: createHash("sha256").update(JSON.stringify(parsed)).digest("hex"), handled: false });
+    json(response, 200, {
+      status: "accepted",
+      id: randomUUID(),
+      reference: "HC-1",
+      digest: createHash("sha256").update(JSON.stringify(parsed)).digest("hex"),
+      handled: false
+    });
   }
 
   function route({ method, target, headers, body }: SeenRequest, response: ServerResponse): void {
@@ -211,7 +237,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       }
     }
     if (method === "GET" && path === "/") {
-      response.writeHead(200, { "Content-Type": "text/html", ...(options.csrf === true ? { "Set-Cookie": `XSRF-TOKEN=${token}; Path=/` } : {}) });
+      response.writeHead(200, {
+        "Content-Type": "text/html",
+        ...(options.csrf === true ? { "Set-Cookie": `XSRF-TOKEN=${token}; Path=/` } : {})
+      });
       response.end("<html></html>");
       return;
     }
@@ -247,7 +276,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       response.end(publicText);
       return;
     }
-    if (method === "POST" && (path === "/api/submissions" || path === "/api/submissions/validate" || path === "/api/submissions/test")) {
+    if (
+      method === "POST" &&
+      (path === "/api/submissions" || path === "/api/submissions/validate" || path === "/api/submissions/test")
+    ) {
       if (!(headers["content-type"] ?? "").startsWith("application/json")) {
         error(response, 415, "unsupported_media_type");
         return;
@@ -274,7 +306,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 400, "bad_document");
         return;
       }
-      const document = (parsed["document"] ?? parsed) as { versionContext?: { form?: { id?: string; version?: string } }; submission?: { values?: Record<string, unknown> } };
+      const document = (parsed["document"] ?? parsed) as {
+        versionContext?: { form?: { id?: string; version?: string } };
+        submission?: { values?: Record<string, unknown> };
+      };
       const form = document.versionContext?.form;
       if (options.hostContext === true && form?.id === HOST_CONTEXT_FORM) {
         hostContextAnswer(path, document.submission?.values ?? {}, parsed, headers, response);
@@ -296,7 +331,12 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       const submissionKey = parsed["submissionKey"];
-      if (path === "/api/submissions" && (parsed["document"] === undefined || typeof submissionKey !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(submissionKey))) {
+      if (
+        path === "/api/submissions" &&
+        (parsed["document"] === undefined ||
+          typeof submissionKey !== "string" ||
+          !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(submissionKey))
+      ) {
         error(response, 400, "bad_document");
         return;
       }
@@ -306,7 +346,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       if (path === "/api/submissions/test") {
-        json(response, 200, dryRunReport(document.submission?.values ?? {}, errors, { values: golden.controls["CTL-01"]?.values }));
+        json(
+          response,
+          200,
+          dryRunReport(document.submission?.values ?? {}, errors, { values: golden.controls["CTL-01"]?.values })
+        );
         return;
       }
       // A known key is answered before the document is judged: the conflict even for a document the form refuses.
@@ -330,7 +374,12 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       return;
     }
     if (method === "GET" && path === "/datum/assets/host.json") {
-      json(response, 200, { buildId: BUILD, assetsBase: `/datum/assets/${BUILD}`, apiBase: "/api", csrf: { headerName: null } });
+      json(response, 200, {
+        buildId: BUILD,
+        assetsBase: `/datum/assets/${BUILD}`,
+        apiBase: "/api",
+        csrf: { headerName: null }
+      });
       return;
     }
     if (method === "GET" && path === "/datum/assets/datum-host.js") {
@@ -341,9 +390,16 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     const asset = /^\/datum\/assets\/([^/]+)\/(.+)$/.exec(path);
     if (method === "GET" && asset !== null && asset[1] === BUILD) {
       const file = asset[2] as string;
-      const served = ["datum-form.js", "datum-wasm.js", ...(options.builderEnabled === true ? ["datum-builder.js"] : [])];
+      const served = [
+        "datum-form.js",
+        "datum-wasm.js",
+        ...(options.builderEnabled === true ? ["datum-builder.js"] : [])
+      ];
       if (served.includes(file)) {
-        response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "public, max-age=31536000, immutable" });
+        response.writeHead(200, {
+          "Content-Type": "text/javascript",
+          "Cache-Control": "public, max-age=31536000, immutable"
+        });
         response.end(`// ${file}`);
         return;
       }

@@ -29,16 +29,33 @@ function withGroup(): FormDefinition {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const canvasEl = (element: DatumFormBuilderElement) => shell(element).querySelector("datum-builder-canvas")! as HTMLElement & { previewing: boolean; runAction(action: string): void };
+const canvasEl = (element: DatumFormBuilderElement) =>
+  shell(element).querySelector("datum-builder-canvas")! as HTMLElement & {
+    previewing: boolean;
+    runAction(action: string): void;
+  };
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const pane = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>(".canvas-page")!;
-const form = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
-const zone = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!;
-const action = (element: DatumFormBuilderElement, id: string): HTMLButtonElement => canvas(element).querySelector<HTMLButtonElement>(`[data-selection-action="${id}"]`)!;
-const said = (element: DatumFormBuilderElement): string => canvas(element).querySelector<HTMLElement>("[data-canvas-announce]")!.textContent ?? "";
+const pane = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>(".canvas-page")!;
+const form = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
+const zone = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!;
+const action = (element: DatumFormBuilderElement, id: string): HTMLButtonElement =>
+  canvas(element).querySelector<HTMLButtonElement>(`[data-selection-action="${id}"]`)!;
+const said = (element: DatumFormBuilderElement): string =>
+  canvas(element).querySelector<HTMLElement>("[data-canvas-announce]")!.textContent ?? "";
 const childIds = (element: DatumFormBuilderElement, parentId = "root"): string[] => {
-  const find = (node: { id: string; children?: Record<string, Array<{ id: string }>> }): { id: string; children?: Record<string, Array<{ id: string }>> } | undefined =>
-    node.id === parentId ? node : Object.values(node.children ?? {}).flat().map((child) => find(child as never)).find(Boolean);
+  const find = (node: {
+    id: string;
+    children?: Record<string, Array<{ id: string }>>;
+  }): { id: string; children?: Record<string, Array<{ id: string }>> } | undefined =>
+    node.id === parentId
+      ? node
+      : Object.values(node.children ?? {})
+          .flat()
+          .map((child) => find(child as never))
+          .find(Boolean);
   return (find(element.builder!.controller.snapshot() as never)?.children?.content ?? []).map((child) => child.id);
 };
 const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
@@ -47,9 +64,12 @@ const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}): 
   return event;
 };
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-const marker = (element: DatumFormBuilderElement): HTMLElement | null => form(element).querySelector<HTMLElement>(".db-marker");
+const marker = (element: DatumFormBuilderElement): HTMLElement | null =>
+  form(element).querySelector<HTMLElement>(".db-marker");
 const box = (element: DatumFormBuilderElement, id: string): HTMLElement =>
-  [...form(element).querySelectorAll<HTMLElement>(".db-node[data-component-id]")].find((node) => node.dataset.componentId === id)!;
+  [...form(element).querySelectorAll<HTMLElement>(".db-node[data-component-id]")].find(
+    (node) => node.dataset.componentId === id
+  )!;
 
 /** M on the canvas. The first one on a canvas loads the mover's chunk, so this waits until the canvas has spoken. */
 async function startMoving(element: DatumFormBuilderElement): Promise<void> {
@@ -85,7 +105,9 @@ describe("the selection bar's Move to...", () => {
     const element = await mount();
     await selected(element, "country");
     const bar = canvas(element).querySelector<HTMLElement>("[data-selection-bar]")!;
-    expect([...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.dataset.selectionAction)).toEqual(["up", "down", "move", "duplicate", "logic", "delete"]);
+    expect(
+      [...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.dataset.selectionAction)
+    ).toEqual(["up", "down", "move", "duplicate", "logic", "delete"]);
     expect(action(element, "move").getAttribute("aria-label")).toBe("Move to…");
     expect(action(element, "move").getAttribute("data-tip")).toBe("Move to… (M)");
     expect(action(element, "move").disabled).toBe(false);
@@ -99,7 +121,10 @@ describe("the selection bar's Move to...", () => {
     expect(dialog.querySelector("h4")!.textContent).toBe("Move “Country”");
     const target = dialog.querySelector<HTMLSelectElement>("[data-move-target]")!;
     const position = dialog.querySelector<HTMLSelectElement>("[data-move-position]")!;
-    expect([...target.options].map((option) => option.textContent)).toEqual(["Top level (where it is now)", "  Address"]);
+    expect([...target.options].map((option) => option.textContent)).toEqual([
+      "Top level (where it is now)",
+      "  Address"
+    ]);
     expect([...position.options].map((option) => option.textContent)).toEqual([
       "First",
       "After Full name",
@@ -168,7 +193,9 @@ describe("the keyboard move mode", () => {
     const undoable = controller.canUndo();
 
     await startMoving(element);
-    expect(said(element)).toBe("Moving Country. Arrow keys choose a place, Enter moves it there, Escape cancels. Top level, position 3 of 6");
+    expect(said(element)).toBe(
+      "Moving Country. Arrow keys choose a place, Enter moves it there, Escape cancels. Top level, position 3 of 6"
+    );
     expect(box(element, "country").classList.contains("db-dragging")).toBe(true);
     // The drag's marker, where it is now: before Subscribe.
     expect((marker(element)!.nextElementSibling as HTMLElement).dataset.componentId).toBe("subscribe");
@@ -316,7 +343,8 @@ describe("moving a question between journey pages", () => {
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     await modesReady(element);
     element.mode = "journeys";
-    const sheet = (): ShadowRoot | undefined => (canvasEl(element) as unknown as { previewRoot(): ShadowRoot | undefined }).previewRoot();
+    const sheet = (): ShadowRoot | undefined =>
+      (canvasEl(element) as unknown as { previewRoot(): ShadowRoot | undefined }).previewRoot();
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
     // A question is moved from the Step view, where it is drawn as the field it is.
     element.journeyMode!.view = "step";
@@ -360,14 +388,25 @@ describe("the keyboard move mode across steps and held moves", () => {
       configuration: {},
       children: {
         content: [
-          { id: "about", type: "step", configuration: { label: "About" }, children: { content: [{ id: "given", type: "text", configuration: { label: "Given" } }] } },
-          { id: "business", type: "step", configuration: { label: "Business" }, children: { content: [{ id: "legal", type: "text", configuration: { label: "Legal" } }] } }
+          {
+            id: "about",
+            type: "step",
+            configuration: { label: "About" },
+            children: { content: [{ id: "given", type: "text", configuration: { label: "Given" } }] }
+          },
+          {
+            id: "business",
+            type: "step",
+            configuration: { label: "Business" },
+            children: { content: [{ id: "legal", type: "text", configuration: { label: "Legal" } }] }
+          }
         ]
       }
     });
     return definition;
   }
-  const stepPanel = (element: DatumFormBuilderElement, id: string): HTMLElement => form(element).querySelector<HTMLElement>(`[data-step-panel="${id}"]`)!;
+  const stepPanel = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+    form(element).querySelector<HTMLElement>(`[data-step-panel="${id}"]`)!;
 
   it("puts the component's own step back on Escape after the walk opened another", async () => {
     const element = await mount(withSteps());

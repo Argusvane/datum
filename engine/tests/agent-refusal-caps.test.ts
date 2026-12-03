@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { agentBuilder } from "./fixtures/agent-builder.js";
-import { PROBLEM_CAP, RESULT_BYTE_LIMIT, RESULT_STRING_CAP, WARNING_CAP, capRefusal, capWarnings, jsonByteLength } from "../form-engine/agent/result-caps.js";
+import {
+  PROBLEM_CAP,
+  RESULT_BYTE_LIMIT,
+  RESULT_STRING_CAP,
+  WARNING_CAP,
+  capRefusal,
+  capWarnings,
+  jsonByteLength
+} from "../form-engine/agent/result-caps.js";
 
 describe("refusals and warnings stay under the result cap", () => {
   it("a bad-input refusal keeps its code and the first problems, counts the rest", async () => {
@@ -62,7 +70,14 @@ describe("refusals and warnings stay under the result cap", () => {
 
   it("capRefusal cuts long strings, then drops details, but never the code", () => {
     const long = "k".repeat(200_000);
-    const cut: any = capRefusal({ ok: false, code: "unknown-field", message: long, hint: "h", retryable: false, details: { key: long } });
+    const cut: any = capRefusal({
+      ok: false,
+      code: "unknown-field",
+      message: long,
+      hint: "h",
+      retryable: false,
+      details: { key: long }
+    });
     expect(cut.code).toBe("unknown-field");
     expect(jsonByteLength(cut)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
     const wide: any = capRefusal({

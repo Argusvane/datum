@@ -7,7 +7,13 @@ import { catalogKey } from "../http.js";
 import { observe } from "../wire.js";
 import { observeBuilder } from "./builder-observe.js";
 import { submissionsProfile } from "./submissions.js";
-import { BuilderSetupError, type BuilderCtx, type BuilderHost, type HostResult, type StoredForm } from "./builder-types.js";
+import {
+  BuilderSetupError,
+  type BuilderCtx,
+  type BuilderHost,
+  type HostResult,
+  type StoredForm
+} from "./builder-types.js";
 
 /**
  * `@argusvane/datum-submissions` as a builder host (`SUBMISSION_ROUTES`):
@@ -34,7 +40,11 @@ export const submissionsBuilderHost: BuilderHost = {
         return false;
       }
       const path = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : url.pathname;
-      if (method === "POST" && url.search === "" && (path === "/api/forms" || path === "/api/submissions" || path === "/api/submissions/validate")) {
+      if (
+        method === "POST" &&
+        url.search === "" &&
+        (path === "/api/forms" || path === "/api/submissions" || path === "/api/submissions/validate")
+      ) {
         return true;
       }
       const tracked = new Set<string>([keyOf(ctx.formId, ctx.formVersion), ...ctx.keys]);
@@ -95,7 +105,11 @@ export const submissionsBuilderHost: BuilderHost = {
   },
 
   async readBack(ctx, label) {
-    const response = await ctx.client.send({ method: "GET", url: `${formUrl(ctx)}/inspect?op=public`, label: label.startsWith("page ") ? label : `page ${label}` });
+    const response = await ctx.client.send({
+      method: "GET",
+      url: `${formUrl(ctx)}/inspect?op=public`,
+      label: label.startsWith("page ") ? label : `page ${label}`
+    });
     const definition = (response.json as { definition?: unknown } | undefined)?.definition;
     if (response.status !== 200 || definition === undefined) {
       return undefined;
@@ -104,7 +118,12 @@ export const submissionsBuilderHost: BuilderHost = {
   },
 
   async readPublic(ctx, label) {
-    const response = await ctx.client.send({ method: "GET", url: `${formUrl(ctx)}/definition`, anonymous: true, label: `page public ${label}` });
+    const response = await ctx.client.send({
+      method: "GET",
+      url: `${formUrl(ctx)}/definition`,
+      anonymous: true,
+      label: `page public ${label}`
+    });
     if (response.status !== 200 || !response.jsonOk) {
       return { unreadable: `GET /api/forms/<key>/definition answered HTTP ${response.status}` };
     }
@@ -112,8 +131,14 @@ export const submissionsBuilderHost: BuilderHost = {
   },
 
   async readCheck(ctx, label) {
-    const response = await ctx.client.send({ method: "GET", url: `${formUrl(ctx)}/inspect?op=check`, label: `page check ${label}` });
-    return response.status === 200 && response.jsonOk ? { answer: response.json } : { unreadable: `GET /api/forms/<key>/inspect?op=check answered HTTP ${response.status}` };
+    const response = await ctx.client.send({
+      method: "GET",
+      url: `${formUrl(ctx)}/inspect?op=check`,
+      label: `page check ${label}`
+    });
+    return response.status === 200 && response.jsonOk
+      ? { answer: response.json }
+      : { unreadable: `GET /api/forms/<key>/inspect?op=check answered HTTP ${response.status}` };
   },
 
   async validate(ctx, label): Promise<HostResult> {
@@ -121,7 +146,9 @@ export const submissionsBuilderHost: BuilderHost = {
       method: "POST",
       url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/submissions/validate`,
       headers: { "content-type": "application/json" },
-      body: submissionsProfile.checkBody({ formId: ctx.formId, formVersion: ctx.formVersion } as never, { values: validValues() as Json }),
+      body: submissionsProfile.checkBody({ formId: ctx.formId, formVersion: ctx.formVersion } as never, {
+        values: validValues() as Json
+      }),
       label
     });
     return { response, observation: observe(response) };
@@ -132,7 +159,9 @@ export const submissionsBuilderHost: BuilderHost = {
       method: "POST",
       url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/submissions`,
       headers: { "content-type": "application/json" },
-      body: submissionsProfile.submitBody({ formId: ctx.formId, formVersion: ctx.formVersion } as never, { values: validValues() as Json }),
+      body: submissionsProfile.submitBody({ formId: ctx.formId, formVersion: ctx.formVersion } as never, {
+        values: validValues() as Json
+      }),
       label
     });
     if (response.status === 200) {
@@ -145,19 +174,29 @@ export const submissionsBuilderHost: BuilderHost = {
     const keys = [...new Set([keyOf(ctx.formId, ctx.formVersion), ...ctx.keys])];
     const failed: string[] = [];
     for (const key of keys) {
-      const response = await ctx.client.send({ method: "DELETE", url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/forms/${encodeURIComponent(key)}?cascade=true`, label: "delete form" });
+      const response = await ctx.client.send({
+        method: "DELETE",
+        url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/forms/${encodeURIComponent(key)}?cascade=true`,
+        label: "delete form"
+      });
       if (response.status !== 204 && response.status !== 404) {
         failed.push(`${key} (HTTP ${response.status})`);
       }
     }
     const remedy = keys.map((key) => `DELETE /api/forms/${encodeURIComponent(key)}?cascade=true`).join("; ");
-    return failed.length === 0 ? { complete: true, detail: `deleted ${keys.length} catalogue entr${keys.length === 1 ? "y" : "ies"}`, remedy } : { complete: false, detail: `could not delete ${failed.join(", ")}`, remedy };
+    return failed.length === 0
+      ? { complete: true, detail: `deleted ${keys.length} catalogue entr${keys.length === 1 ? "y" : "ies"}`, remedy }
+      : { complete: false, detail: `could not delete ${failed.join(", ")}`, remedy };
   },
 
   async isGone(ctx) {
     const keys = [keyOf(ctx.formId, ctx.formVersion), ...ctx.keys];
     for (const key of new Set(keys)) {
-      const response = await ctx.client.send({ method: "GET", url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/forms/${encodeURIComponent(key)}/definition`, label: "page definition after delete" });
+      const response = await ctx.client.send({
+        method: "GET",
+        url: `${ctx.config.baseUrl.replace(/\/+$/, "")}/api/forms/${encodeURIComponent(key)}/definition`,
+        label: "page definition after delete"
+      });
       if (response.status !== 404) {
         return false;
       }

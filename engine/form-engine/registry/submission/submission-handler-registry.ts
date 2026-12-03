@@ -7,9 +7,7 @@ export class SubmissionHandlerRegistry {
   public register(definition: SubmissionHandlerDefinition): void {
     const list = this.handlers.get(definition.id) ?? [];
     if (list.some((entry) => entry.version === definition.version)) {
-      throw new Error(
-        `Submission handler ${definition.id}@${definition.version} is already registered`
-      );
+      throw new Error(`Submission handler ${definition.id}@${definition.version} is already registered`);
     }
     list.push(definition);
     list.sort((a, b) => compareVersions(a.version, b.version));

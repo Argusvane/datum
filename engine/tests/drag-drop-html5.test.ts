@@ -119,11 +119,12 @@ describe("builder html5 drag-drop mapping", () => {
 
     const inserted = editor.componentTree().find("email");
     expect(inserted?.type).toBe("text");
-    expect(editor.componentTree().childrenOf("root", "content").map((child) => child.id)).toEqual([
-      "firstName",
-      "lastName",
-      "email"
-    ]);
+    expect(
+      editor
+        .componentTree()
+        .childrenOf("root", "content")
+        .map((child) => child.id)
+    ).toEqual(["firstName", "lastName", "email"]);
   });
 
   it("returns undefined for malformed payload", () => {

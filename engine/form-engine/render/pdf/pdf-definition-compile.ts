@@ -67,11 +67,26 @@ export function compilePdfDefinition(
   // here on: every rendition, value format and unknown-component check below switches on types,
   // and prints a `gcds-date` as the date it is. A tree the map renames nothing in is kept as is.
   root = withBaseTypes(root, options.kinds);
-  const compiled = kernelCompileDefinition(root, undefined, pdf, kernelParseFormula, signatures, options.riskyPatterns, options.recompile === true);
+  const compiled = kernelCompileDefinition(
+    root,
+    undefined,
+    pdf,
+    kernelParseFormula,
+    signatures,
+    options.riskyPatterns,
+    options.recompile === true
+  );
   const problems = [...compiled.problems];
   let compiledLayout = layout;
   if (layout) {
-    const one = kernelCompileDefinition(root, undefined, { layouts: [layout] }, kernelParseFormula, signatures, options.riskyPatterns);
+    const one = kernelCompileDefinition(
+      root,
+      undefined,
+      { layouts: [layout] },
+      kernelParseFormula,
+      signatures,
+      options.riskyPatterns
+    );
     compiledLayout = (one.definition.pdf as { layouts: PdfLayoutDocument[] }).layouts[0];
     problems.push(...one.problems.filter((problem) => !problem.where.startsWith("rules:")));
   }
@@ -87,7 +102,11 @@ export function compilePdfDefinition(
     policy === "warn"
       ? problems.map((problem) => {
           const componentId = problemComponentId(problem);
-          return { code: "formula.invalid", message: problemMessage(problem), ...(componentId !== undefined ? { componentId } : {}) };
+          return {
+            code: "formula.invalid",
+            message: problemMessage(problem),
+            ...(componentId !== undefined ? { componentId } : {})
+          };
         })
       : [];
   return {

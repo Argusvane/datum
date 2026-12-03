@@ -8,10 +8,7 @@ export const DEFAULT_SOURCE_PROPERTY_PATH = "data.sourceId";
 export const ANSWERS_FREE_PROPERTY_PATH = "data.answersFree";
 
 /** The data source id a configuration names at `path`, or `undefined` when it names none. */
-export function readSourceId(
-  configuration: unknown,
-  path: string = DEFAULT_SOURCE_PROPERTY_PATH
-): string | undefined {
+export function readSourceId(configuration: unknown, path: string = DEFAULT_SOURCE_PROPERTY_PATH): string | undefined {
   let cursor: unknown = configuration;
   for (const part of path.split(".")) {
     if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)) {
@@ -35,9 +32,7 @@ export interface DataSourceCapabilityOptions {
  * (`dataSources` / `dataSourceIds`), and is a plain text box when it wired none. The field
  * lands in the inspector's Data section beside inline options (`createInlineOptionsCapability`).
  */
-export function createDataSourceCapability(
-  options: DataSourceCapabilityOptions = {}
-): CapabilityDefinition {
+export function createDataSourceCapability(options: DataSourceCapabilityOptions = {}): CapabilityDefinition {
   const sourcePropertyPath = options.sourcePropertyPath ?? DEFAULT_SOURCE_PROPERTY_PATH;
 
   return {

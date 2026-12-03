@@ -10,7 +10,15 @@
  * script wires its own alert role (`error`) and status role (`success`) and a tabindex on its box,
  * which the renderer finds and focuses after a validation that found errors.
  */
-import type { FormNoticeState, LanguageSwitcherState, LiveBinding, PageState, RequiredNoteState, SummaryEntry, SummaryState } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  FormNoticeState,
+  LanguageSwitcherState,
+  LiveBinding,
+  PageState,
+  RequiredNoteState,
+  SummaryEntry,
+  SummaryState
+} from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { cls, headingAt } from "./shared.js";
 
@@ -46,12 +54,19 @@ export function createForm(lit: Lit) {
   /** The host's receipt: `qc-notice` by kind, the kind said once for assistive technology. The echo copy at the other end is inert and hidden from it. */
   const notice = (state: FormNoticeState): TemplateResult => {
     const kindWord = state.kindWord !== "" ? html`<span class="qc-sr-only">${state.kindWord}</span>` : nothing;
-    const title = state.title !== undefined ? headingAt(lit, state.headingLevel, { className: "datum-qc-notice-heading" }, html`${kindWord}${state.title}`) : nothing;
-    const body = html`${title}${state.message !== undefined ? html`<p>${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : state.title === undefined ? kindWord : nothing}${state.details.length > 0
-      ? html`<dl class="datum-qc-receipt-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-      : nothing}`;
+    const title =
+      state.title !== undefined
+        ? headingAt(lit, state.headingLevel, { className: "datum-qc-notice-heading" }, html`${kindWord}${state.title}`)
+        : nothing;
+    const body = html`${title}${state.message !== undefined ? html`<p>${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : state.title === undefined ? kindWord : nothing}${
+      state.details.length > 0
+        ? html`<dl class="datum-qc-receipt-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+        : nothing
+    }`;
     const callout = html`<qc-notice type=${NOTICE_TYPES[state.kind]}>${body}</qc-notice>`;
-    return state.echo ? html`<div class="datum-qc-receipt" inert aria-hidden="true">${callout}</div>` : html`<div class="datum-qc-receipt" role=${state.assertive ? "alert" : "status"}>${callout}</div>`;
+    return state.echo
+      ? html`<div class="datum-qc-receipt" inert aria-hidden="true">${callout}</div>`
+      : html`<div class="datum-qc-receipt" role=${state.assertive ? "alert" : "status"}>${callout}</div>`;
   };
 
   /** "Required fields are marked with an asterisk (*)." with the mark set apart in the toolkit's red, as the fields carry it. */
@@ -83,17 +98,28 @@ export function createForm(lit: Lit) {
   /** A journey page: the progress caption and heading (the page's own heading, which takes focus after a page change), then the toolkit's buttons. */
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
-      html`${p.progress !== undefined && p.progress !== "" ? html`<p class="qc-description datum-qc-progress" data-journey-progress>${p.progress}</p>` : nothing}${p.title !== ""
-        ? headingAt(lit, p.headingLevel, { id: p.headingId, className: "datum-qc-page-title", focusable: true, journey: true }, p.title)
-        : nothing}${p.description !== undefined && p.description !== "" ? html`<p class="datum-qc-page-description">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
+      html`${p.progress !== undefined && p.progress !== "" ? html`<p class="qc-description datum-qc-progress" data-journey-progress>${p.progress}</p>` : nothing}${
+        p.title !== ""
+          ? headingAt(
+              lit,
+              p.headingLevel,
+              { id: p.headingId, className: "datum-qc-page-title", focusable: true, journey: true },
+              p.title
+            )
+          : nothing
+      }${p.description !== undefined && p.description !== "" ? html`<p class="datum-qc-page-description">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // Busy is aria-disabled with the toolkit's disabled look, never `disabled`: the button keeps the focus it was pressed with.
     actions: (p: PageState): TemplateResult => html`<div class="qc-button-group datum-qc-page-actions">
-        ${p.back !== undefined
-          ? html`<button type="button" class=${cls("qc-button", "qc-secondary", p.busy && "qc-disabled")} data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</button>`
-          : nothing}
-        ${p.next !== undefined
-          ? html`<button type="button" class=${cls("qc-button", "qc-primary", p.busy && "qc-disabled")} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</button>`
-          : nothing}
+        ${
+          p.back !== undefined
+            ? html`<button type="button" class=${cls("qc-button", "qc-secondary", p.busy && "qc-disabled")} data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</button>`
+            : nothing
+        }
+        ${
+          p.next !== undefined
+            ? html`<button type="button" class=${cls("qc-button", "qc-primary", p.busy && "qc-disabled")} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</button>`
+            : nothing
+        }
       </div>
       ${p.checking !== undefined && p.checking !== "" ? html`<p class="qc-description" role="status" aria-live="polite" data-journey-checking>${p.checking}</p>` : nothing}`
   };

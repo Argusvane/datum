@@ -100,7 +100,9 @@ interface TitleDraft {
 /** A tab's caption as a page's title; its translations live at `components › <container> › tabs › <tab id> › label`. */
 function tabTitle(container: ComponentNode, tabId: string, label: unknown): TitleDraft | undefined {
   const title = worded(label);
-  return title !== undefined ? { title, from: { kind: "components", owner: container.id, path: ["tabs", tabId, "label"] } } : undefined;
+  return title !== undefined
+    ? { title, from: { kind: "components", owner: container.id, path: ["tabs", tabId, "label"] } }
+    : undefined;
 }
 
 /**

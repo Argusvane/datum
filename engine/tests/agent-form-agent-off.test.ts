@@ -72,7 +72,11 @@ const OTHER_CALLS: Array<[string, Row]> = [
  */
 function countedSetup(definition: FormDefinition) {
   const runtime = agentRuntime(definition);
-  const host = runtimeAgentHost(runtime, { journeyKit: EagerJourneyRenderKit, agentAccess: "definition", pdf: { layouts: TRAVEL_CLAIM_LAYOUTS } });
+  const host = runtimeAgentHost(runtime, {
+    journeyKit: EagerJourneyRenderKit,
+    agentAccess: "definition",
+    pdf: { layouts: TRAVEL_CLAIM_LAYOUTS }
+  });
   const renderOptions = vi.spyOn(host, "renderOptions");
   const journeyKit = vi.spyOn(host, "journeyKit");
   const ran: string[] = [];
@@ -150,7 +154,17 @@ describe("a sealed form (agent-access definition)", () => {
     const setup = countedSetup(withAgentTools(TRAVEL_CLAIM_FORM, undefined));
     const described = (await setup.registrar.execute("describe_form", {})) as unknown as Row;
     expect(described).toMatchObject({ ok: true, agentAccess: "off", guidance: [UNSET_GUIDANCE] });
-    expect(Object.keys(described).sort()).toEqual(["agentAccess", "form", "guidance", "locale", "ok", "revision", "title", "tool", "toolset"]);
+    expect(Object.keys(described).sort()).toEqual([
+      "agentAccess",
+      "form",
+      "guidance",
+      "locale",
+      "ok",
+      "revision",
+      "title",
+      "tool",
+      "toolset"
+    ]);
     for (const [name, input] of OTHER_CALLS) {
       expect(await setup.registrar.execute(name, input), name).toMatchObject({
         ok: false,
@@ -186,7 +200,9 @@ describe("a sealed form (agent-access definition)", () => {
     expect(await setup.ok("describe_form")).toMatchObject({ title: "Note de frais", locale: "fr", agentAccess: "off" });
     const unlabelled = withAgentTools(TRAVEL_CLAIM_FORM, "off");
     delete (unlabelled.root.configuration as Row).label;
-    expect(await agentSetup(unlabelled, { agentAccess: "definition" }).ok("describe_form")).toMatchObject({ title: "travel-claim" });
+    expect(await agentSetup(unlabelled, { agentAccess: "definition" }).ok("describe_form")).toMatchObject({
+      title: "travel-claim"
+    });
   });
 });
 
@@ -209,7 +225,14 @@ describe("a live form", () => {
   });
 
   it("the default node host (no option) is live over every fixture", async () => {
-    for (const definition of [AGENT_JOURNEY_FORM, AGENT_STEPS_FORM, AGENT_SIGNING_BUTTON_FORM, AGENT_PARTICIPANTS_FORM, AGENT_SINGLE_FORM, TRAVEL_CLAIM_FORM]) {
+    for (const definition of [
+      AGENT_JOURNEY_FORM,
+      AGENT_STEPS_FORM,
+      AGENT_SIGNING_BUTTON_FORM,
+      AGENT_PARTICIPANTS_FORM,
+      AGENT_SINGLE_FORM,
+      TRAVEL_CLAIM_FORM
+    ]) {
       const setup = agentSetup(definition);
       expect(setup.host.agentAccess?.(), definition.id).toBe("always");
       expect(setup.registration.access(), definition.id).toEqual({ state: "live" });
@@ -221,32 +244,66 @@ describe("a live form", () => {
 describe("the two-form listing", () => {
   it("lists a sealed form with its title, the counts zeroed, state off and by; form-required and form-unknown list the same rows", async () => {
     const registrar = createAgentRegistrar();
-    const open = runtimeAgentHost(agentRuntime(withAgentTools(TRAVEL_CLAIM_FORM, "allowed")), { id: "travel-claim", agentAccess: "definition", journeyKit: EagerJourneyRenderKit });
-    const closed = runtimeAgentHost(agentRuntime(withAgentTools(AGENT_SINGLE_FORM, "off")), { id: "declaration", agentAccess: "definition", journeyKit: EagerJourneyRenderKit });
+    const open = runtimeAgentHost(agentRuntime(withAgentTools(TRAVEL_CLAIM_FORM, "allowed")), {
+      id: "travel-claim",
+      agentAccess: "definition",
+      journeyKit: EagerJourneyRenderKit
+    });
+    const closed = runtimeAgentHost(agentRuntime(withAgentTools(AGENT_SINGLE_FORM, "off")), {
+      id: "declaration",
+      agentAccess: "definition",
+      journeyKit: EagerJourneyRenderKit
+    });
     registrar.registerForm({ host: open, catalogue: createFormAgentTools, signal: new AbortController().signal });
     registrar.registerForm({ host: closed, catalogue: createFormAgentTools, signal: new AbortController().signal });
     const listing = (await registrar.execute("describe_form", {})) as unknown as Row;
     const rows = listing.forms as Row[];
-    expect(rows[0]).toMatchObject({ form: "travel-claim", formId: "travel-claim", title: "Agent travel-claim", session: false });
+    expect(rows[0]).toMatchObject({
+      form: "travel-claim",
+      formId: "travel-claim",
+      title: "Agent travel-claim",
+      session: false
+    });
     expect(rows[0]).not.toHaveProperty("state");
-    expect(rows[1]).toEqual({ form: "declaration", title: "Agent single", fields: 0, pages: 0, locale: "", session: false, state: "off", by: "author" });
+    expect(rows[1]).toEqual({
+      form: "declaration",
+      title: "Agent single",
+      fields: 0,
+      pages: 0,
+      locale: "",
+      session: false,
+      state: "off",
+      by: "author"
+    });
     const required = (await registrar.execute("set_answers", { answers: { traveller: "Ana" } })) as AgentRefusal;
     expect(required.code).toBe("form-required");
     expect((required.details as Row).forms).toEqual(rows);
-    const unknown = (await registrar.execute("set_answers", { form: "nope", answers: { traveller: "Ana" } })) as AgentRefusal;
+    const unknown = (await registrar.execute("set_answers", {
+      form: "nope",
+      answers: { traveller: "Ana" }
+    })) as AgentRefusal;
     expect(unknown.code).toBe("form-unknown");
     expect((unknown.details as Row).forms).toEqual(rows);
     // By handle: the sealed one refuses, the live one writes; a session on the sealed one is refused.
-    expect(((await registrar.execute("set_answers", { form: "declaration", answers: { name: "Ana" } })) as AgentRefusal).code).toBe("agent-off");
-    expect(((await registrar.execute("begin_session", { form: "declaration", purpose: "Fill it" })) as AgentRefusal).code).toBe("agent-off");
-    expect((await registrar.execute("set_answers", { form: "travel-claim", answers: { traveller: "Ana" } })).ok).toBe(true);
+    expect(
+      ((await registrar.execute("set_answers", { form: "declaration", answers: { name: "Ana" } })) as AgentRefusal).code
+    ).toBe("agent-off");
+    expect(
+      ((await registrar.execute("begin_session", { form: "declaration", purpose: "Fill it" })) as AgentRefusal).code
+    ).toBe("agent-off");
+    expect((await registrar.execute("set_answers", { form: "travel-claim", answers: { traveller: "Ana" } })).ok).toBe(
+      true
+    );
   });
 });
 
 describe("gate order and flips", () => {
   it("judges readiness first: a loading sealed form answers form-not-ready, retryable", async () => {
     let build: "loading" | "ready" = "loading";
-    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), { agentAccess: "definition", host: { buildState: () => build } });
+    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), {
+      agentAccess: "definition",
+      host: { buildState: () => build }
+    });
     const loading = await setup.refused("set_answers", { answers: { traveller: "Ana" } });
     expect(loading).toMatchObject({ code: "form-not-ready", retryable: true, details: { state: "loading" } });
     expect((await setup.refused("describe_form")).code).toBe("form-not-ready");
@@ -266,7 +323,8 @@ describe("gate order and flips", () => {
     // runtimeReplaced bumped once and ended the session; the flip bumped once more and found no session.
     expect(setup.registration.revision()).toBe(before + 2);
     const ends = setup.host.calls.filter(
-      (call) => call.method === "emit" && call.args[0] === "datum-agent-session" && (call.args[1] as Row).phase === "end"
+      (call) =>
+        call.method === "emit" && call.args[0] === "datum-agent-session" && (call.args[1] as Row).phase === "end"
     );
     expect(ends.map((call) => (call.args[1] as Row).reason)).toEqual(["rebuilt"]);
     const sealed = await setup.ok("describe_form");
@@ -288,7 +346,9 @@ describe("gate order and flips", () => {
 
   it("a host policy flip (always ↔ definition) through accessChanged() needs no rebuild", async () => {
     let policy: "always" | "definition" = "always";
-    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), { hostOverrides: { agentAccess: () => policy } });
+    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), {
+      hostOverrides: { agentAccess: () => policy }
+    });
     const runtime = setup.host.runtime();
     expect((await setup.ok("describe_form")).agentAccess).toBe("on");
     policy = "definition";
@@ -324,12 +384,22 @@ describe("gate order and flips", () => {
 describe("provenance on a sealed form (the engine half)", () => {
   it("every write tool refused leaves no journal entry, no agent mark and involved false", async () => {
     let policy: "always" | "definition" = "definition";
-    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), { drafts: {}, host: { pdf: { layouts: TRAVEL_CLAIM_LAYOUTS } }, hostOverrides: { agentAccess: () => policy } });
+    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), {
+      drafts: {},
+      host: { pdf: { layouts: TRAVEL_CLAIM_LAYOUTS } },
+      hostOverrides: { agentAccess: () => policy }
+    });
     for (const [name, input] of OTHER_CALLS) {
       expect((await setup.execute(name, input)).ok, name).toBe(false);
     }
     expect(setup.runtime.formValues().traveller).toBeUndefined();
-    expect(setup.registration.provenance("page")).toMatchObject({ involved: false, paths: [], tables: [], sessions: 0, sessionOpen: false });
+    expect(setup.registration.provenance("page")).toMatchObject({
+      involved: false,
+      paths: [],
+      tables: [],
+      sessions: 0,
+      sessionOpen: false
+    });
     // Live again (the host enforces): the journal is empty and no answer is marked as the agent's.
     policy = "always";
     setup.registration.accessChanged();
@@ -340,7 +410,9 @@ describe("provenance on a sealed form (the engine half)", () => {
 
   it("a registration live then sealed keeps its account (involved, paths)", async () => {
     let policy: "always" | "definition" = "always";
-    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), { hostOverrides: { agentAccess: () => policy } });
+    const setup = agentSetup(withAgentTools(TRAVEL_CLAIM_FORM, "off"), {
+      hostOverrides: { agentAccess: () => policy }
+    });
     await setup.ok("set_answers", { answers: { traveller: "Ana Silva" } });
     const live = setup.registration.provenance("page");
     expect(live).toMatchObject({ involved: true, paths: ["traveller"] });

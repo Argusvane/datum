@@ -19,13 +19,30 @@ const PKG = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("licenceProblem", () => {
   it("allows the permissive identifiers and the expressions built from them", () => {
-    for (const licence of [...ALLOWED_LICENCES, "(MIT OR Apache-2.0)", "Apache-2.0 AND MIT", "Apache-2.0 OR BSD-3-Clause", "(BSD-2-Clause AND (ISC OR MIT))", "Apache-2.0 WITH LLVM-exception"]) {
+    for (const licence of [
+      ...ALLOWED_LICENCES,
+      "(MIT OR Apache-2.0)",
+      "Apache-2.0 AND MIT",
+      "Apache-2.0 OR BSD-3-Clause",
+      "(BSD-2-Clause AND (ISC OR MIT))",
+      "Apache-2.0 WITH LLVM-exception"
+    ]) {
       expect(licenceProblem("some-package", licence), licence).toBeNull();
     }
   });
 
   it("fails a copyleft, a non-commercial and an unknown licence with the package's name and version", () => {
-    for (const licence of ["GPL-3.0", "GPL-2.0-or-later", "AGPL-3.0-only", "LGPL-2.1", "SSPL-1.0", "CC-BY-NC-4.0", "MPL-2.0", "SEE LICENSE IN LICENSE", "Custom"]) {
+    for (const licence of [
+      "GPL-3.0",
+      "GPL-2.0-or-later",
+      "AGPL-3.0-only",
+      "LGPL-2.1",
+      "SSPL-1.0",
+      "CC-BY-NC-4.0",
+      "MPL-2.0",
+      "SEE LICENSE IN LICENSE",
+      "Custom"
+    ]) {
       const problem = licenceProblem("left-pad-gpl", licence, "1.2.3");
       expect(problem, licence).toContain("left-pad-gpl 1.2.3");
       expect(problem, licence).toContain(`"${licence}"`);
@@ -49,8 +66,18 @@ describe("licenceProblem", () => {
     expect(licenceProblem("certifi", "MPL-2.0")).toBeNull();
     expect(licenceProblem("another-mpl-package", "MPL-2.0")).not.toBeNull();
     expect(licenceProblem("certifi", "GPL-3.0")).not.toBeNull();
-    expect(licenceProblem("pdf.js standard fonts (Liberation Sans, four unmodified TrueType faces), bundled data of pdf.js 6.5.438", "GPL-2.0-only with the Liberation font exception (Red Hat's licence text)")).toBeNull();
-    expect(licenceProblem("pdf.js standard fonts (Liberation Sans, four unmodified TrueType faces), bundled data of pdf.js 6.5.438 and a GPL tool", "GPL-2.0-only with the Liberation font exception (Red Hat's licence text)")).not.toBeNull();
+    expect(
+      licenceProblem(
+        "pdf.js standard fonts (Liberation Sans, four unmodified TrueType faces), bundled data of pdf.js 6.5.438",
+        "GPL-2.0-only with the Liberation font exception (Red Hat's licence text)"
+      )
+    ).toBeNull();
+    expect(
+      licenceProblem(
+        "pdf.js standard fonts (Liberation Sans, four unmodified TrueType faces), bundled data of pdf.js 6.5.438 and a GPL tool",
+        "GPL-2.0-only with the Liberation font exception (Red Hat's licence text)"
+      )
+    ).not.toBeNull();
     expect(licenceProblem("some-gpl-font", "GPL-2.0-only with the Liberation font exception")).not.toBeNull();
   });
 
@@ -86,13 +113,28 @@ describe("a bundle that carries a package under a copyleft licence", () => {
 });
 
 describe("the bundles built today", () => {
-  const distLicenceFiles = [PKG, join(PKG, "..", "form-test"), join(PKG, "..", "conformance-suite"), join(PKG, "..", "pdf-kernel"), join(PKG, "..", "..", "plugins", "icons-fontawesome")]
+  const distLicenceFiles = [
+    PKG,
+    join(PKG, "..", "form-test"),
+    join(PKG, "..", "conformance-suite"),
+    join(PKG, "..", "pdf-kernel"),
+    join(PKG, "..", "..", "plugins", "icons-fontawesome")
+  ]
     .map((folder) => join(folder, "dist"))
     .filter((dist) => existsSync(dist))
-    .flatMap((dist) => readdirSync(dist).filter((name) => name.endsWith(".LICENSE.txt")).map((name) => join(dist, name)));
+    .flatMap((dist) =>
+      readdirSync(dist)
+        .filter((name) => name.endsWith(".LICENSE.txt"))
+        .map((name) => join(dist, name))
+    );
 
   it.skipIf(distLicenceFiles.length === 0)("carry only packages on the allow-list", () => {
-    const problems = distLicenceFiles.flatMap((file) => parseLicenceFile(readFileSync(file, "utf8")).flatMap((pkg: { name: string; version: string; license: string }) => licenceProblem(pkg.name, pkg.license, pkg.version) ?? []));
+    const problems = distLicenceFiles.flatMap((file) =>
+      parseLicenceFile(readFileSync(file, "utf8")).flatMap(
+        (pkg: { name: string; version: string; license: string }) =>
+          licenceProblem(pkg.name, pkg.license, pkg.version) ?? []
+      )
+    );
     expect(problems).toEqual([]);
   });
 });

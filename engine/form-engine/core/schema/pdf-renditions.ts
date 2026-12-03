@@ -26,7 +26,10 @@ const TEXT: PdfRenditionCatalogEntry = { id: "text", label: "Text — the label 
 const FIELD: PdfRenditionCatalogEntry = { id: "field", label: "Field — fillable in a PDF viewer" };
 const RULED: PdfRenditionCatalogEntry = { id: "ruled", label: "Ruled — a blank line to write on" };
 const CHECKMARK: PdfRenditionCatalogEntry = { id: "checkmark", label: "Check mark — a box, ticked when true" };
-const CHECKLIST: PdfRenditionCatalogEntry = { id: "checklist", label: "Checklist — every option, the chosen ones ticked" };
+const CHECKLIST: PdfRenditionCatalogEntry = {
+  id: "checklist",
+  label: "Checklist — every option, the chosen ones ticked"
+};
 const IMAGE: PdfRenditionCatalogEntry = { id: "image", label: "Image — the picture itself" };
 const LINE: PdfRenditionCatalogEntry = { id: "line", label: "Line — a signature line" };
 const NONE: PdfRenditionCatalogEntry = { id: "none", label: "Nothing" };
@@ -120,7 +123,10 @@ export function pdfRenditionCatalogFor(
   if (options.collection) {
     return PDF_COLLECTION_RENDITIONS;
   }
-  return PDF_RENDITION_CATALOG[componentType] ?? (options.hasChildren ? PDF_GENERIC_CONTAINER_RENDITIONS : PDF_GENERIC_LEAF_RENDITIONS);
+  return (
+    PDF_RENDITION_CATALOG[componentType] ??
+    (options.hasChildren ? PDF_GENERIC_CONTAINER_RENDITIONS : PDF_GENERIC_LEAF_RENDITIONS)
+  );
 }
 
 /**

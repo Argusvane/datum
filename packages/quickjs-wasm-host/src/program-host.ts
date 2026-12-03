@@ -136,7 +136,11 @@ const hostModules = new WeakMap<QuickJsProgramHost, Promise<QuickJSWASMModule>>(
  * true only when the host's interrupt handler ended the work (the deadline passed), and a guest
  * that throws an error named or worded "interrupted" is typed by `fallbackCode` like any other.
  */
-export function toExecutionError(detail: unknown, fallbackCode: QuickJsExecutionErrorCode, interrupted = false): QuickJsExecutionError {
+export function toExecutionError(
+  detail: unknown,
+  fallbackCode: QuickJsExecutionErrorCode,
+  interrupted = false
+): QuickJsExecutionError {
   const dumped = detail as { name?: unknown; message?: unknown } | undefined;
   const name = typeof dumped?.name === "string" ? dumped.name : "";
   const message = typeof dumped?.message === "string" ? dumped.message : String(detail);
@@ -155,7 +159,10 @@ export function toExecutionError(detail: unknown, fallbackCode: QuickJsExecution
  * not end a string). Linear in the argument, a few milliseconds per megabyte; the kernel's own
  * `JSON.parse` would cost that anyway. Throws `request_refused` past either limit.
  */
-export function assertRequestWithinLimits(argument: string, limits: Pick<QuickJsProgramLimits, "maxRequestDepth" | "maxRequestLength">): void {
+export function assertRequestWithinLimits(
+  argument: string,
+  limits: Pick<QuickJsProgramLimits, "maxRequestDepth" | "maxRequestLength">
+): void {
   if (argument.length > limits.maxRequestLength) {
     throw new QuickJsExecutionError(
       "request_refused",
@@ -206,7 +213,10 @@ export interface QuickJsProgramHostOptions {
 /** The slice of quickjs-emscripten 0.32.0's runtime {@link QuickJsProgramHost.runJobs} reaches into (all `protected` there). */
 interface JobRunnerInternals {
   module: { _malloc(bytes: number): number; _free(pointer: number): void; HEAPU8: Uint8Array };
-  ffi: { QTS_ExecutePendingJob(runtime: number, maxJobs: number, contextOut: number): number; QTS_FreeValuePointerRuntime(runtime: number, value: number): void };
+  ffi: {
+    QTS_ExecutePendingJob(runtime: number, maxJobs: number, contextOut: number): number;
+    QTS_FreeValuePointerRuntime(runtime: number, value: number): void;
+  };
   rt: { value: number };
 }
 
@@ -274,7 +284,11 @@ export class QuickJsProgramHost {
   }
 
   /** Evaluates a program and keeps its completion value as a handle the caller disposes. */
-  public evaluateHandle(code: string, label = "program", failureCode: QuickJsExecutionErrorCode = "compile_error"): QuickJSHandle {
+  public evaluateHandle(
+    code: string,
+    label = "program",
+    failureCode: QuickJsExecutionErrorCode = "compile_error"
+  ): QuickJSHandle {
     return this.withDeadline(() => {
       const result = this.vm.evalCode(code, label);
       if ("error" in result && result.error) {
@@ -291,7 +305,11 @@ export class QuickJsProgramHost {
    * evaluates: the call and the reading of an error it throws both run with the interrupt handler
    * set. Returns the result as a handle the caller disposes; a guest error is typed with `failureCode`.
    */
-  public callHandle(fn: QuickJSHandle, args: readonly QuickJSHandle[], failureCode: QuickJsExecutionErrorCode = "runtime_error"): QuickJSHandle {
+  public callHandle(
+    fn: QuickJSHandle,
+    args: readonly QuickJSHandle[],
+    failureCode: QuickJsExecutionErrorCode = "runtime_error"
+  ): QuickJSHandle {
     return this.withDeadline(() => {
       const result = this.vm.callFunction(fn, this.vm.undefined, ...args);
       if ("error" in result && result.error) {
@@ -419,8 +437,16 @@ export class QuickJsProgramHost {
   private runJobs(): number {
     const internals = this.runtime as unknown as JobRunnerInternals;
     const { module, ffi, rt } = internals;
-    if (typeof module?._malloc !== "function" || typeof module?._free !== "function" || typeof ffi?.QTS_ExecutePendingJob !== "function" || typeof rt?.value !== "number") {
-      throw new QuickJsExecutionError("runtime_error", "The quickjs-emscripten runtime no longer exposes the job runner's internals; update QuickJsProgramHost.runJobs for this version");
+    if (
+      typeof module?._malloc !== "function" ||
+      typeof module?._free !== "function" ||
+      typeof ffi?.QTS_ExecutePendingJob !== "function" ||
+      typeof rt?.value !== "number"
+    ) {
+      throw new QuickJsExecutionError(
+        "runtime_error",
+        "The quickjs-emscripten runtime no longer exposes the job runner's internals; update QuickJsProgramHost.runJobs for this version"
+      );
     }
     const contextOut = module._malloc(4);
     if (contextOut === 0) {
@@ -488,9 +514,15 @@ export class QuickJsProgramHost {
         }
         if (this.runJobs() === 0 && !this.runtime.hasPendingJob()) {
           if (this.deadlineHit) {
-            throw new QuickJsExecutionError("interrupted", "Sandbox evaluation interrupted: the deadline passed while the program's jobs ran");
+            throw new QuickJsExecutionError(
+              "interrupted",
+              "Sandbox evaluation interrupted: the deadline passed while the program's jobs ran"
+            );
           }
-          throw new QuickJsExecutionError("never_settles", "The program's promise stays pending with no jobs left to run; it awaits something the sandbox cannot provide");
+          throw new QuickJsExecutionError(
+            "never_settles",
+            "The program's promise stays pending with no jobs left to run; it awaits something the sandbox cannot provide"
+          );
         }
       }
     } finally {

@@ -16,7 +16,15 @@ import type { BuilderFeature } from "../../form-engine/builder/web-component/bui
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../form-engine/core/schema/data-grid.js";
-import { agentBuilder, contactRequestController, contactRequestRoot, uiStub, type AgentBuilder, type UiStub, type UiStubState } from "./agent-builder.js";
+import {
+  agentBuilder,
+  contactRequestController,
+  contactRequestRoot,
+  uiStub,
+  type AgentBuilder,
+  type UiStub,
+  type UiStubState
+} from "./agent-builder.js";
 import { fakeTryIt, type FakeTryIt, type FakeTryItState } from "./agent-builder-adapters.js";
 import { AGENT_JOURNEY_FORM, agentRuntime } from "./agent-form.js";
 
@@ -73,7 +81,11 @@ export function tryPage(options: TryPageOptions = {}): TryPage {
   stub.state.trying = initial;
   stub.state.tryIt = tryIt.adapter;
   Object.assign(stub.ui, options.ui ?? {});
-  const builder = agentBuilder({ controller, ui: stub, ...(options.featureOn !== undefined ? { featureOn: options.featureOn } : {}) });
+  const builder = agentBuilder({
+    controller,
+    ui: stub,
+    ...(options.featureOn !== undefined ? { featureOn: options.featureOn } : {})
+  });
   return { builder, controller, stub, tryIt };
 }
 
@@ -111,7 +123,9 @@ export function guardedRoot(): ComponentNode {
 
 /** A journey form (default: the form-tests journey) with its pages renamed `n-<page>`: the node ids its preview runs them under. */
 export function journeyUnderNodes(source: FormDefinition = AGENT_JOURNEY_FORM): FormDefinition {
-  const definition = structuredClone(source) as FormDefinition & { journey: { journeys: Array<{ pages: Array<{ id: string; routes?: Array<{ to: string }> }> }> } };
+  const definition = structuredClone(source) as FormDefinition & {
+    journey: { journeys: Array<{ pages: Array<{ id: string; routes?: Array<{ to: string }> }> }> };
+  };
   for (const journey of definition.journey.journeys) {
     for (const page of journey.pages) {
       page.id = `n-${page.id}`;
@@ -141,7 +155,11 @@ export interface JourneyTryPageOptions extends TryPageOptions {
 export function journeyTryPage(options: JourneyTryPageOptions = {}): JourneyTryPage {
   const source = options.journey ?? AGENT_JOURNEY_FORM;
   const first = (source.journey?.journeys ?? [])[0] as { id: string; pages: Array<{ id: string }> } | undefined;
-  const page = tryPage({ ...options, tryIt: { where: { workspace: "journeys", journeyId: first?.id ?? "main" }, ...options.tryIt }, stub: { workspace: "journeys", mode: "journeys", ...options.stub } });
+  const page = tryPage({
+    ...options,
+    tryIt: { where: { workspace: "journeys", journeyId: first?.id ?? "main" }, ...options.tryIt },
+    stub: { workspace: "journeys", mode: "journeys", ...options.stub }
+  });
   const journey = agentRuntime(journeyUnderNodes(source));
   for (const { id } of first?.pages ?? []) {
     page.tryIt.state.pages.set(`n-${id}`, id);

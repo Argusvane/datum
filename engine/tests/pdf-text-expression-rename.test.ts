@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { missingLayoutBindings } from "../form-engine/builder/pdf-designer/layout-bindings.js";
-import { followRenameInLayoutTree, renamePdfLayoutConditions } from "../form-engine/builder/pdf-designer/layout-conditions.js";
+import {
+  followRenameInLayoutTree,
+  renamePdfLayoutConditions
+} from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import { createPdfDesigner } from "../form-engine/builder/pdf-designer/pdf-designer.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -22,7 +25,12 @@ const FORM: ComponentNode = {
   }
 };
 
-const TOTAL = { kind: "arithmetic", operator: "multiply", left: { kind: "path", path: "qty" }, right: { kind: "path", path: "price" } };
+const TOTAL = {
+  kind: "arithmetic",
+  operator: "multiply",
+  left: { kind: "path", path: "qty" },
+  right: { kind: "path", path: "price" }
+};
 
 function layout(): PdfGeneratedLayout {
   return {
@@ -32,19 +40,27 @@ function layout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "total", type: "pdf-text", configuration: { text: "Total", expression: TOTAL } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "total", type: "pdf-text", configuration: { text: "Total", expression: TOTAL } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
 
-const expressionOf = (root: ComponentNode): unknown => (root.children!.body![0]!.configuration as { expression: unknown }).expression;
+const expressionOf = (root: ComponentNode): unknown =>
+  (root.children!.body![0]!.configuration as { expression: unknown }).expression;
 
 describe("a pdf-text expression", () => {
   it("follows a rename in the catalog", () => {
     const configuration: PdfConfiguration = { layouts: [layout()] };
     const result = renamePdfLayoutConditions(configuration, "qty", "quantity");
     expect(result.renamed).toEqual(["record"]);
-    expect(expressionOf((result.configuration.layouts![0] as PdfGeneratedLayout).root)).toEqual({ ...TOTAL, left: { kind: "path", path: "quantity" } });
+    expect(expressionOf((result.configuration.layouts![0] as PdfGeneratedLayout).root)).toEqual({
+      ...TOTAL,
+      left: { kind: "path", path: "quantity" }
+    });
     // One that names no such field is the same object.
     expect(renamePdfLayoutConditions(configuration, "other", "else").configuration).toBe(configuration);
   });
@@ -58,7 +74,11 @@ describe("a pdf-text expression", () => {
     const drafted = { kind: "path", path: "qty" };
     controller.setDraftProperty("total", "expression", drafted);
     followRenameInLayoutTree(controller, "qty", "count");
-    expect(expressionOf(controller.snapshot())).toEqual({ ...TOTAL, left: { kind: "path", path: "count" }, right: { kind: "path", path: "unitPrice" } });
+    expect(expressionOf(controller.snapshot())).toEqual({
+      ...TOTAL,
+      left: { kind: "path", path: "count" },
+      right: { kind: "path", path: "unitPrice" }
+    });
     expect(controller.draftProperty("total", "expression")).toEqual({ kind: "path", path: "count" });
   });
 

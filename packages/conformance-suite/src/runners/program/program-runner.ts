@@ -64,7 +64,10 @@ export class ProgramRunner {
   private goldenFile: string;
   private goldenNote: string | undefined;
 
-  constructor(private readonly config: ProgramRunConfig, golden: { golden: GoldenFile; file: string; warning?: string }) {
+  constructor(
+    private readonly config: ProgramRunConfig,
+    golden: { golden: GoldenFile; file: string; warning?: string }
+  ) {
     this.golden = golden.golden;
     this.goldenFile = golden.file;
     this.goldenNote = golden.warning;
@@ -110,10 +113,17 @@ export class ProgramRunner {
       bannerAbi: program.bannerAbi ?? null,
       detectedAbi: detected ?? null,
       abiFloor: this.config.abiFloor,
-      abiOk: detected !== undefined && detected.split(".")[0] === this.config.abiFloor.split(".")[0] && abiAtLeast(detected, this.config.abiFloor),
+      abiOk:
+        detected !== undefined &&
+        detected.split(".")[0] === this.config.abiFloor.split(".")[0] &&
+        abiAtLeast(detected, this.config.abiFloor),
       manifestAbi: this.config.manifestAbi ?? null,
       budgetProfile: this.config.budgetProfile,
-      golden: { file: `abi-${this.goldenFile}.json`, abi: this.golden.abi, ...(this.goldenNote !== undefined ? { note: this.goldenNote } : {}) },
+      golden: {
+        file: `abi-${this.goldenFile}.json`,
+        abi: this.golden.abi,
+        ...(this.goldenNote !== undefined ? { note: this.goldenNote } : {})
+      },
       startupError: this.startupError ?? null
     };
   }
@@ -133,17 +143,47 @@ export class ProgramRunner {
     };
     const expectedText = describeExpectation(vector.expect, CUSTOM_PREDICATES);
     if (applies === false) {
-      return { ...base, status: "SKIP", expected: expectedText, observed: null, durationMs: 0, limitMs: null, notes: "does not apply to a program file" };
+      return {
+        ...base,
+        status: "SKIP",
+        expected: expectedText,
+        observed: null,
+        durationMs: 0,
+        limitMs: null,
+        notes: "does not apply to a program file"
+      };
     }
     if (applies.heavy === true && this.config.heavy !== true) {
-      return { ...base, status: "SKIP", expected: expectedText, observed: null, durationMs: 0, limitMs: null, notes: "heavy vector; run with --heavy or --gate full" };
+      return {
+        ...base,
+        status: "SKIP",
+        expected: expectedText,
+        observed: null,
+        durationMs: 0,
+        limitMs: null,
+        notes: "heavy vector; run with --heavy or --gate full"
+      };
     }
     if (this.startupError !== undefined && vector.class !== "abi") {
-      return { ...base, status: "ERROR", expected: expectedText, observed: null, durationMs: 0, limitMs: null, notes: `the program did not start: ${this.startupError}` };
+      return {
+        ...base,
+        status: "ERROR",
+        expected: expectedText,
+        observed: null,
+        durationMs: 0,
+        limitMs: null,
+        notes: `the program did not start: ${this.startupError}`
+      };
     }
     const vectorGate = vector.gate;
     const rows = [
-      { id: "(base)", fixture: vector.fixture, input: vector.input, expect: applies.expect ?? vector.expect, gate: vectorGate },
+      {
+        id: "(base)",
+        fixture: vector.fixture,
+        input: vector.input,
+        expect: applies.expect ?? vector.expect,
+        gate: vectorGate
+      },
       ...(vector.variants ?? []).map((variant) => ({
         id: variant.id,
         fixture: { ...vector.fixture, ...variant.fixture } as Fixture,
@@ -153,8 +193,21 @@ export class ProgramRunner {
       }))
     ];
     // Under qjs-wasi every call is a guest of its own, with its own clock: no row needs the worker host.
-    if (this.config.engine === undefined && rows.some((row) => row.fixture.host === "worker") && (await loadWorkerModule()) === undefined) {
-      return { ...base, status: "SKIP", expected: expectedText, observed: null, durationMs: 0, limitMs: null, notes: "needs the Node worker host (@argusvane/datum-quickjs-wasm-host/worker), which this build cannot reach (the bundled command line keeps it external); run from the repository with npm run check:source" };
+    if (
+      this.config.engine === undefined &&
+      rows.some((row) => row.fixture.host === "worker") &&
+      (await loadWorkerModule()) === undefined
+    ) {
+      return {
+        ...base,
+        status: "SKIP",
+        expected: expectedText,
+        observed: null,
+        durationMs: 0,
+        limitMs: null,
+        notes:
+          "needs the Node worker host (@argusvane/datum-quickjs-wasm-host/worker), which this build cannot reach (the bundled command line keeps it external); run from the repository with npm run check:source"
+      };
     }
     const started = performance.now();
     const variants: VariantResult[] = [];
@@ -170,7 +223,9 @@ export class ProgramRunner {
       }
       // The heap recycler is the quickjs-emscripten host's: under qjs-wasi no module outlives its call, so there is nothing to recycle.
       if (this.config.engine !== undefined && row.fixture.hostOptions?.recycleHeapBytes !== undefined) {
-        skippedRows.push(`${row.id}: the heap recycler belongs to the quickjs-emscripten host; under qjs-wasi every call runs in a fresh instance`);
+        skippedRows.push(
+          `${row.id}: the heap recycler belongs to the quickjs-emscripten host; under qjs-wasi every call runs in a fresh instance`
+        );
         continue;
       }
       const outcome = await this.runRow(vector, row.fixture, row.input);
@@ -203,7 +258,15 @@ export class ProgramRunner {
       }
     }
     if (rowStatuses.length === 0) {
-      return { ...base, status: "SKIP", expected: expectedText, observed: null, durationMs: 0, limitMs: null, notes: skippedRows.join("; ") };
+      return {
+        ...base,
+        status: "SKIP",
+        expected: expectedText,
+        observed: null,
+        durationMs: 0,
+        limitMs: null,
+        notes: skippedRows.join("; ")
+      };
     }
     const status = combineStatuses(rowStatuses);
     return {
@@ -225,7 +288,10 @@ export class ProgramRunner {
       return vector.limits.programMs;
     }
     if (vector.limits.programBudgetMultiple !== undefined) {
-      const budget = this.nodeBudget(vector) ?? fixture.hostOptions?.maxEvalMs ?? (this.config.engine !== undefined ? QJS_WASI_BUDGET_MS : PROFILE_BUDGET_MS[this.config.budgetProfile]);
+      const budget =
+        this.nodeBudget(vector) ??
+        fixture.hostOptions?.maxEvalMs ??
+        (this.config.engine !== undefined ? QJS_WASI_BUDGET_MS : PROFILE_BUDGET_MS[this.config.budgetProfile]);
       return vector.limits.programBudgetMultiple * budget;
     }
     return null;
@@ -244,24 +310,46 @@ export class ProgramRunner {
       ...(fixture.host !== undefined ? { host: fixture.host } : {}),
       ...(this.config.freezeIntrinsics === false ? { freezeIntrinsics: false } : {}),
       ...(maxEvalMs !== undefined ? { maxEvalMs } : {}),
-      ...(fixture.hostOptions?.memoryLimitBytes !== undefined ? { memoryLimitBytes: fixture.hostOptions.memoryLimitBytes } : {}),
-      ...(fixture.hostOptions?.recycleHeapBytes !== undefined ? { recycleHeapBytes: fixture.hostOptions.recycleHeapBytes } : {}),
+      ...(fixture.hostOptions?.memoryLimitBytes !== undefined
+        ? { memoryLimitBytes: fixture.hostOptions.memoryLimitBytes }
+        : {}),
+      ...(fixture.hostOptions?.recycleHeapBytes !== undefined
+        ? { recycleHeapBytes: fixture.hostOptions.recycleHeapBytes }
+        : {}),
       ...(this.config.engine !== undefined ? { engine: this.config.engine } : {})
     });
   }
 
   /** One row (the vector's base input or a variant) on a fresh sandbox. */
-  private async runRow(vector: Vector, fixture: Fixture, input: VectorInput): Promise<{ observation: Observation; elapsedMs: number }> {
+  private async runRow(
+    vector: Vector,
+    fixture: Fixture,
+    input: VectorInput
+  ): Promise<{ observation: Observation; elapsedMs: number }> {
     let session: ProgramSession;
     try {
       const nodeBudget = this.nodeBudget(vector);
-      session = await this.open(nodeBudget === undefined ? fixture : { ...fixture, hostOptions: { ...fixture.hostOptions, maxEvalMs: nodeBudget } });
+      session = await this.open(
+        nodeBudget === undefined
+          ? fixture
+          : { ...fixture, hostOptions: { ...fixture.hostOptions, maxEvalMs: nodeBudget } }
+      );
     } catch (error) {
       // A plugin that stops the sandbox from starting is an observation (ISO-05 expects it).
       if (error instanceof StartupError) {
-        return { observation: { kind: "refusal", refusal: "other", code: error.code, detail: error.message }, elapsedMs: 0 };
+        return {
+          observation: { kind: "refusal", refusal: "other", code: error.code, detail: error.message },
+          elapsedMs: 0
+        };
       }
-      return { observation: { kind: "refusal", refusal: "other", detail: error instanceof Error ? error.message : String(error) }, elapsedMs: 0 };
+      return {
+        observation: {
+          kind: "refusal",
+          refusal: "other",
+          detail: error instanceof Error ? error.message : String(error)
+        },
+        elapsedMs: 0
+      };
     }
     try {
       const done = await this.execute(session, vector, fixture, input);
@@ -275,7 +363,12 @@ export class ProgramRunner {
     }
   }
 
-  private async execute(session: ProgramSession, vector: Vector, fixture: Fixture, input: VectorInput): Promise<{ observation: Observation; elapsedMs: number }> {
+  private async execute(
+    session: ProgramSession,
+    vector: Vector,
+    fixture: Fixture,
+    input: VectorInput
+  ): Promise<{ observation: Observation; elapsedMs: number }> {
     switch (input.kind) {
       case "series": {
         let last: RunOutput | undefined;
@@ -286,8 +379,15 @@ export class ProgramRunner {
           elapsedMs += done.elapsedMs;
           last = { observation: done.observation, elapsedMs: done.elapsedMs };
           if (input.compareSteps === true) {
-            const text = done.observation.kind === "answer" ? JSON.stringify(done.observation.json) : JSON.stringify(done.observation);
-            stepDigests.push({ bytes: Buffer.byteLength(text, "utf8"), sha256: createHash("sha256").update(text, "utf8").digest("hex"), kind: done.observation.kind });
+            const text =
+              done.observation.kind === "answer"
+                ? JSON.stringify(done.observation.json)
+                : JSON.stringify(done.observation);
+            stepDigests.push({
+              bytes: Buffer.byteLength(text, "utf8"),
+              sha256: createHash("sha256").update(text, "utf8").digest("hex"),
+              kind: done.observation.kind
+            });
           }
         }
         if (last === undefined) {
@@ -316,7 +416,10 @@ export class ProgramRunner {
       }
       case "inspect": {
         // Text requests carry a definition as JSON text (a `__proto__` key and duplicate keys survive); objects are serialized here.
-        const text = input.requestText !== undefined ? this.fillRequestText(input.requestText, fixture) : JSON.stringify(this.substituteTokens(resolveGenerators(input.request as Json)));
+        const text =
+          input.requestText !== undefined
+            ? this.fillRequestText(input.requestText, fixture)
+            : JSON.stringify(this.substituteTokens(resolveGenerators(input.request as Json)));
         const output = await session.inspect(text);
         return { observation: output.observation, elapsedMs: output.elapsedMs };
       }
@@ -406,7 +509,10 @@ export class ProgramRunner {
       priorMajor: () => `${Number(major) - 1}.9.0`,
       baseTypes: () => JSON.stringify(baseTypes())
     };
-    return template.replace(/\$(definition|detected|floor|nextMinor|nextMajor|priorMajor|baseTypes)\b/g, (_match, name: string) => (tokens[name] as () => string)());
+    return template.replace(
+      /\$(definition|detected|floor|nextMinor|nextMajor|priorMajor|baseTypes)\b/g,
+      (_match, name: string) => (tokens[name] as () => string)()
+    );
   }
 
   /** Fills `$floor`, `$detected`, `$nextMinor`, `$nextMajor` and `$priorMajor` anywhere in an inspect request. */
@@ -439,7 +545,11 @@ export class ProgramRunner {
 /** An ABI serialization failure (external data too deep or too big) as the refusal it is. */
 function serializationRefusal(error: unknown): Observation {
   const detail = error instanceof Error ? error.message : String(error);
-  const refusal = /deeper|depth|nest|cycle/i.test(detail) ? "too_deep" : /more than|in all|too (?:large|big)|size/i.test(detail) ? "too_large" : "other";
+  const refusal = /deeper|depth|nest|cycle/i.test(detail)
+    ? "too_deep"
+    : /more than|in all|too (?:large|big)|size/i.test(detail)
+      ? "too_large"
+      : "other";
   return { kind: "refusal", refusal, code: "serialize", detail };
 }
 

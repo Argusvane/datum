@@ -18,7 +18,13 @@ import { isScopedExpressionPath } from "../../core/expressions/condition-shape.j
 import type { Expression } from "../../core/expressions/expression.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature, FormulaParseResult } from "../../core/expressions/formula-types.js";
-import { builderText, formulaErrorText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import {
+  builderText,
+  formulaErrorText,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
 import type { FormulaFunctionRow, FormulaSnippet } from "./feel-functions.js";
 import { feelName } from "./feel-functions.js";
 import { isKnownFormulaPath, isKnownFormulaPathIn, suggestFormulaField, type FormulaField } from "./formula-fields.js";
@@ -123,7 +129,11 @@ const MAX_SUGGESTED_PROBLEMS = 20;
 function hyphenSplit(path: string, fields: readonly FormulaField[]): { left: string; right: string } | undefined {
   let at = path.indexOf("-");
   while (at > 0) {
-    if (at + 1 < path.length && isKnownFormulaPathIn(path, 0, at, fields) && isKnownFormulaPathIn(path, at + 1, path.length, fields)) {
+    if (
+      at + 1 < path.length &&
+      isKnownFormulaPathIn(path, 0, at, fields) &&
+      isKnownFormulaPathIn(path, at + 1, path.length, fields)
+    ) {
       return { left: path.slice(0, at), right: path.slice(at + 1) };
     }
     at = path.indexOf("-", at + 1);
@@ -144,7 +154,12 @@ export function formulaEditorState(text: string, options: FormulaStateOptions): 
   const parsed = kernelParseFormula(text, [...options.signatures]);
   const problems: FormulaEditorProblem[] = [];
   if (!parsed.ok) {
-    problems.push({ kind: "parse", message: formulaErrorText(parsed.code, parsed.params, words), start: parsed.start, end: parsed.end });
+    problems.push({
+      kind: "parse",
+      message: formulaErrorText(parsed.code, parsed.params, words),
+      start: parsed.start,
+      end: parsed.end
+    });
     return { parsed, problems };
   }
   const reported = new Set<string>();
@@ -183,11 +198,21 @@ export function formulaEditorState(text: string, options: FormulaStateOptions): 
   }
   const expression = parsed.expression;
   if (expression !== undefined && options.condition === true && kernelConditionKind(expression) === "other") {
-    problems.push({ kind: "lint", message: builderText("formula.lint.notBoolean", undefined, words), start: 0, end: text.length });
+    problems.push({
+      kind: "lint",
+      message: builderText("formula.lint.notBoolean", undefined, words),
+      start: 0,
+      end: text.length
+    });
   }
   if (expression !== undefined && options.riskyPatterns !== "allow") {
     for (const pattern of riskyLiteralsIn(expression)) {
-      problems.push({ kind: "lint", message: builderText("formula.err.pattern.risky", { pattern }, words), start: 0, end: text.length });
+      problems.push({
+        kind: "lint",
+        message: builderText("formula.err.pattern.risky", { pattern }, words),
+        start: 0,
+        end: text.length
+      });
     }
   }
   problems.sort((a, b) => a.start - b.start);
@@ -242,7 +267,6 @@ export function riskyLiteralsIn(expression: Expression): string[] {
   return found;
 }
 
-
 const BLANK = /\$\{(\d+)\}/g;
 
 /** The built-in blanks' names in the builder's words; a host's snippet names pass through as they are. */
@@ -263,7 +287,10 @@ const BLANK_KEYS: Readonly<Record<string, BuilderTextKey>> = {
  * `snippet.insert` with its blanks filled by their names, and the span of the first blank, so
  * the caret can select it. A blank with no name reads as `…`.
  */
-export function snippetInsertion(snippet: FormulaSnippet, words?: BuilderTextOptions): { text: string; selectStart: number; selectEnd: number } {
+export function snippetInsertion(
+  snippet: FormulaSnippet,
+  words?: BuilderTextOptions
+): { text: string; selectStart: number; selectEnd: number } {
   let selectStart = -1;
   let selectEnd = -1;
   let text = "";

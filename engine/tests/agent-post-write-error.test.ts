@@ -20,7 +20,11 @@ describe("an error after a builder write landed", () => {
       write(edits);
       throw new Error("tree view gone");
     });
-    const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "E-mail" }] }));
+    const refused = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "E-mail" }]
+      })
+    );
     expect(refused).toMatchObject({
       code: "internal",
       retryable: false,
@@ -39,7 +43,11 @@ describe("an error after a builder write landed", () => {
       throw new Error("inspector gone");
     });
     const refused = refusalOf(await builder.execute("get_component", { componentId: "email" }));
-    expect(refused).toMatchObject({ code: "internal", message: "inspector gone", details: { message: "inspector gone" } });
+    expect(refused).toMatchObject({
+      code: "internal",
+      message: "inspector gone",
+      details: { message: "inspector gone" }
+    });
     expect(refused.details).not.toHaveProperty("changed");
   });
 });

@@ -9,7 +9,12 @@ import { VECTOR_SET_ID, DEFAULT_ABI_FLOOR } from "../src/version.js";
 import { runSuite } from "../src/run.js";
 import { builtProgram } from "./helpers/programs.js";
 import { configFor, statusOf } from "./helpers/endpoint.js";
-import { startReferenceServer, type FaultAnswer, type ParsedRequest, type ReferenceServer } from "./helpers/reference-submissions-server.js";
+import {
+  startReferenceServer,
+  type FaultAnswer,
+  type ParsedRequest,
+  type ReferenceServer
+} from "./helpers/reference-submissions-server.js";
 
 /**
  * The decided items as enforced vectors, and the vectors added for
@@ -38,9 +43,26 @@ describe("the catalogue with the decided items enforced", () => {
   });
 
   it("runs the ISO-04 / RES-02 / RES-19 / RES-20 rows against the program built from source", async () => {
-    const report = await runSuite({ program: builtProgram(), only: ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "FIL-01"], gate: "release" });
-    expect(report.results.map((result) => `${result.id} ${result.status}`)).toEqual(["ISO-04 PASS", "RES-02 PASS", "RES-19 PASS", "RES-20 PASS", "OPT-11 PASS", "OPT-12 PASS", "OPT-13 PASS", "FIL-01 PASS"]);
-    expect(report.results.find((result) => result.id === "RES-20")?.observed).toMatchObject({ kind: "refusal", refusal: "too_large", code: "outcome_too_large" });
+    const report = await runSuite({
+      program: builtProgram(),
+      only: ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "FIL-01"],
+      gate: "release"
+    });
+    expect(report.results.map((result) => `${result.id} ${result.status}`)).toEqual([
+      "ISO-04 PASS",
+      "RES-02 PASS",
+      "RES-19 PASS",
+      "RES-20 PASS",
+      "OPT-11 PASS",
+      "OPT-12 PASS",
+      "OPT-13 PASS",
+      "FIL-01 PASS"
+    ]);
+    expect(report.results.find((result) => result.id === "RES-20")?.observed).toMatchObject({
+      kind: "refusal",
+      refusal: "too_large",
+      code: "outcome_too_large"
+    });
   }, 120_000);
 });
 
@@ -52,25 +74,59 @@ describe("REC-16, SEC-05 and the replay row against the reference service", () =
   });
   const run = async (fault: ((request: ParsedRequest) => FaultAnswer | undefined) | undefined, only: string[]) => {
     server = await startReferenceServer(fault !== undefined ? { fault } : {});
-    return runEndpoint(configFor(server.url, { vectors: VECTORS.filter((vector) => only.includes(vector.id)), allowWrites: true, fixtureAcknowledged: true }));
+    return runEndpoint(
+      configFor(server.url, {
+        vectors: VECTORS.filter((vector) => only.includes(vector.id)),
+        allowWrites: true,
+        fixtureAcknowledged: true
+      })
+    );
   };
   // REC-05 names another form; the control rows of the preflight never do.
   const namesOtherForm = (request: ParsedRequest): boolean => {
-    const form = (request.json as { document?: { versionContext?: { form?: { id?: unknown } } } } | undefined)?.document?.versionContext?.form;
+    const form = (request.json as { document?: { versionContext?: { form?: { id?: unknown } } } } | undefined)?.document
+      ?.versionContext?.form;
     return request.method === "POST" && form !== undefined && form.id !== "datum-security-suite";
   };
 
   it("SEC-05 sees a framework's HTML 415", async () => {
-    const result = await run((request) => (request.method === "POST" && request.headers["content-type"] === "text/plain" ? { status: 415, contentType: "text/html", body: "<html>Unsupported Media Type</html>" } : undefined), ["REC-10", "SEC-05"]);
+    const result = await run(
+      (request) =>
+        request.method === "POST" && request.headers["content-type"] === "text/plain"
+          ? { status: 415, contentType: "text/html", body: "<html>Unsupported Media Type</html>" }
+          : undefined,
+      ["REC-10", "SEC-05"]
+    );
     expect(statusOf(result.results, "SEC-05")).toBe("FAIL");
   });
 
   it("REC-16 is SKIP when no 503 was met, PASS for a typed server.busy, and WARN for a bare 503 page", async () => {
     expect(result503(await run(undefined, ["REC-05", "REC-16"]))).toMatch(/no 503 was met/);
-    const typed = await run((request) => (namesOtherForm(request) ? { status: 503, contentType: "application/json", body: JSON.stringify({ errors: [{ field: null, code: "server.busy" }] }) } : undefined), ["REC-05", "REC-16"]);
+    const typed = await run(
+      (request) =>
+        namesOtherForm(request)
+          ? {
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({ errors: [{ field: null, code: "server.busy" }] })
+            }
+          : undefined,
+      ["REC-05", "REC-16"]
+    );
     expect(statusOf(typed.results, "REC-16")).toBe("PASS");
-    expect(typed.results.find((entry) => entry.id === "REC-16")?.observed).toMatchObject({ kind: "refusal", refusal: "unavailable", http: 503, code: "server.busy" });
-    const untyped = await run((request) => (namesOtherForm(request) ? { status: 503, contentType: "text/html", body: "<html>Service Unavailable</html>" } : undefined), ["REC-05", "REC-16"]);
+    expect(typed.results.find((entry) => entry.id === "REC-16")?.observed).toMatchObject({
+      kind: "refusal",
+      refusal: "unavailable",
+      http: 503,
+      code: "server.busy"
+    });
+    const untyped = await run(
+      (request) =>
+        namesOtherForm(request)
+          ? { status: 503, contentType: "text/html", body: "<html>Service Unavailable</html>" }
+          : undefined,
+      ["REC-05", "REC-16"]
+    );
     expect(statusOf(untyped.results, "REC-16")).toBe("WARN");
   }, 60_000);
 
@@ -80,4 +136,5 @@ describe("REC-16, SEC-05 and the replay row against the reference service", () =
   });
 });
 
-const result503 = (result: { results: { id: string; notes?: string; status: string }[] }): string | undefined => result.results.find((entry) => entry.id === "REC-16")?.notes;
+const result503 = (result: { results: { id: string; notes?: string; status: string }[] }): string | undefined =>
+  result.results.find((entry) => entry.id === "REC-16")?.notes;

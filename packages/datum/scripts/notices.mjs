@@ -50,8 +50,17 @@ const SOURCES = [...BUNDLES, "datum-pdf-program"];
  * chunks of the form and the builder, the PDF module and the page imagery module; the programs
  * module is the PDF program.
  */
-const UI = [["datum-form", "core"], ["datum-builder", "core"], ["datum-wasm", "core"]];
-const PDF = [["datum-form", "pdf"], ["datum-builder", "pdf"], ["datum-pdf", "pdf"], ["datum-pdf-pages", "pdf"]];
+const UI = [
+  ["datum-form", "core"],
+  ["datum-builder", "core"],
+  ["datum-wasm", "core"]
+];
+const PDF = [
+  ["datum-form", "pdf"],
+  ["datum-builder", "pdf"],
+  ["datum-pdf", "pdf"],
+  ["datum-pdf-pages", "pdf"]
+];
 const PROGRAMS = [["datum-pdf-program", "core"]];
 
 const HOSTS = {
@@ -62,18 +71,27 @@ const HOSTS = {
   },
   fastapi: {
     file: join(repo, "integrations", "fastapi", "scripts", "notices.json"),
-    modules: { "argusvane-datum-programs": PROGRAMS, "argusvane-datum-assets-ui": UI, "argusvane-datum-assets-pdf": PDF },
+    modules: {
+      "argusvane-datum-programs": PROGRAMS,
+      "argusvane-datum-assets-ui": UI,
+      "argusvane-datum-assets-pdf": PDF
+    },
     extra: () => ({ kind: "vendored" })
   }
 };
 
 /** The icon set's plugin bundle is built in its own package; its one package is read from that package's lockfile. */
-const PLUGIN = { bundle: "datum-icons-fontawesome", name: "@fortawesome/free-solid-svg-icons", lockfile: join(repo, "plugins", "icons-fontawesome", "package-lock.json") };
+const PLUGIN = {
+  bundle: "datum-icons-fontawesome",
+  name: "@fortawesome/free-solid-svg-icons",
+  lockfile: join(repo, "plugins", "icons-fontawesome", "package-lock.json")
+};
 
 const problems = [];
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const safeName = (name) => name.replace(/^@/, "").replace("/", "__");
-const textPathOf = (pkg) => join("packages", "datum", "notices", "licenses", `${safeName(pkg.name)}-${pkg.version}.txt`);
+const textPathOf = (pkg) =>
+  join("packages", "datum", "notices", "licenses", `${safeName(pkg.name)}-${pkg.version}.txt`);
 
 // ---- what the builds say ------------------------------------------------------------------
 
@@ -95,7 +113,9 @@ for (const bundle of SOURCES) {
 if (existsSync(PLUGIN.lockfile)) {
   const entry = readJson(PLUGIN.lockfile).packages?.[`node_modules/${PLUGIN.name}`];
   if (entry) {
-    bundles.set(PLUGIN.bundle, [{ name: PLUGIN.name, version: entry.version, license: entry.license ?? "UNKNOWN", scopes: ["core"], text: "" }]);
+    bundles.set(PLUGIN.bundle, [
+      { name: PLUGIN.name, version: entry.version, license: entry.license ?? "UNKNOWN", scopes: ["core"], text: "" }
+    ]);
   } else {
     problems.push(`${relative(repo, PLUGIN.lockfile)} has no entry for ${PLUGIN.name}`);
   }
@@ -126,7 +146,8 @@ for (const [bundle, packages] of bundles) {
     }
   }
 }
-const byName = (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true });
+const byName = (a, b) =>
+  a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true });
 
 /** The packages a host module ships, once each. */
 function packagesOf(spec) {
@@ -148,7 +169,9 @@ const expected = new Map();
 
 const code = (text) => `\`${text}\``;
 const bundledTable = () => {
-  const rows = [...catalogue.values()].sort(byName).map((pkg) => `| ${code(pkg.name)} | ${pkg.version} | ${pkg.license} | ${pkg.bundles.map(code).join(", ")} |`);
+  const rows = [...catalogue.values()]
+    .sort(byName)
+    .map((pkg) => `| ${code(pkg.name)} | ${pkg.version} | ${pkg.license} | ${pkg.bundles.map(code).join(", ")} |`);
   return ["| Package | Version | Licence | Carried by |", "|---|---|---|---|", ...rows].join("\n");
 };
 const moduleTable = (modules, label) => {
@@ -159,7 +182,9 @@ const moduleTable = (modules, label) => {
     }
   }
   rows.sort((a, b) => byName(a.pkg, b.pkg) || a.module.localeCompare(b.module));
-  const lines = rows.map(({ pkg, module }) => `| ${code(pkg.name)} ${pkg.version} | ${code(module)} | ${pkg.license} |`);
+  const lines = rows.map(
+    ({ pkg, module }) => `| ${code(pkg.name)} ${pkg.version} | ${code(module)} | ${pkg.license} |`
+  );
   return [`| Package | ${label} | Licence |`, "|---|---|---|", ...lines].join("\n");
 };
 
@@ -190,7 +215,15 @@ for (const [host, { file, modules, extra }] of Object.entries(HOSTS)) {
     const generated = packagesOf(spec).map((pkg) => {
       const textFile = textPathOf(pkg).split("\\").join("/");
       expected.set(join(repo, textFile), `${pkg.text}\n`);
-      return { name: pkg.name, version: pkg.version, license: pkg.license, source: `https://www.npmjs.com/package/${pkg.name}/v/${pkg.version}`, ...extra(), textFile, generated: true };
+      return {
+        name: pkg.name,
+        version: pkg.version,
+        license: pkg.license,
+        source: `https://www.npmjs.com/package/${pkg.name}/v/${pkg.version}`,
+        ...extra(),
+        textFile,
+        generated: true
+      };
     });
     notices.modules[module] = [...hand, ...generated];
   }
@@ -203,9 +236,21 @@ for (const [host, { file, modules, extra }] of Object.entries(HOSTS)) {
 function pins() {
   const pdfjs = readJson(join(pkgRoot, "package-lock.json")).packages?.["node_modules/pdfjs-dist"]?.version;
   const dejavu = readJson(join(pkgRoot, "package-lock.json")).packages?.["node_modules/dejavu-fonts-ttf"]?.version;
-  const quickjs = readJson(join(repo, "integrations", "fastapi", "packages", "argusvane-datum-qjs-wasm", "src", "datum_qjs_wasm", "runtime.json")).qjsVersion;
+  const quickjs = readJson(
+    join(
+      repo,
+      "integrations",
+      "fastapi",
+      "packages",
+      "argusvane-datum-qjs-wasm",
+      "src",
+      "datum_qjs_wasm",
+      "runtime.json"
+    )
+  ).qjsVersion;
   const bom = readFileSync(join(repo, "integrations", "jvm", "datum-bom", "pom.xml"), "utf8");
-  const property = (name) => new RegExp(`<${name.replace(/\./g, "\\.")}>([^<]+)</${name.replace(/\./g, "\\.")}>`).exec(bom)?.[1];
+  const property = (name) =>
+    new RegExp(`<${name.replace(/\./g, "\\.")}>([^<]+)</${name.replace(/\./g, "\\.")}>`).exec(bom)?.[1];
   // [label, version, the pattern a sentence of the markdown gives it, the start of a row's name]
   return [
     ["pdf.js", pdfjs, /pdf\.js (\d+\.\d+\.\d+)/g, "pdf.js"],
@@ -226,7 +271,10 @@ for (const [label, version, pattern, rowPrefix] of pins()) {
   }
   // The markdown names a version in a sentence; a row of notices.json in its version field and,
   // for the pdf.js data folders, in its name too.
-  const texts = [["THIRD_PARTY_NOTICES.md", expected.get(mdFile)], ...Object.values(HOSTS).map(({ file }) => [relative(repo, file), expected.get(file)])];
+  const texts = [
+    ["THIRD_PARTY_NOTICES.md", expected.get(mdFile)],
+    ...Object.values(HOSTS).map(({ file }) => [relative(repo, file), expected.get(file)])
+  ];
   for (const [where, text] of texts) {
     for (const match of text.matchAll(pattern)) {
       if (!versionMatchesPin(match[1], version)) {
@@ -239,7 +287,9 @@ for (const [label, version, pattern, rowPrefix] of pins()) {
       for (const row of rows.filter((entry) => entry.generated !== true && entry.name.startsWith(rowPrefix))) {
         // A row may carry a longer version than the pin (a suffix after a dot), never a different one.
         if (!versionMatchesPin(version, row.version)) {
-          problems.push(`${relative(repo, file)}: ${module}: "${row.name}" is ${row.version} where the pin says ${version}`);
+          problems.push(
+            `${relative(repo, file)}: ${module}: "${row.name}" is ${row.version} where the pin says ${version}`
+          );
         }
       }
     }
@@ -248,7 +298,12 @@ for (const [label, version, pattern, rowPrefix] of pins()) {
 
 // ---- write or compare --------------------------------------------------------------------------
 
-const onDisk = (dir) => (existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".txt")).map((name) => join(dir, name)) : []);
+const onDisk = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".txt"))
+        .map((name) => join(dir, name))
+    : [];
 const wanted = new Set([...expected.keys()].filter((file) => file.startsWith(licencesDir)));
 const stale = onDisk(licencesDir).filter((file) => !wanted.has(file));
 
@@ -261,22 +316,30 @@ if (mode === "write") {
     for (const file of stale) {
       rmSync(file);
     }
-    console.log(`notices: wrote ${expected.size} file${expected.size === 1 ? "" : "s"}${stale.length > 0 ? `, removed ${stale.length} stale licence text${stale.length === 1 ? "" : "s"}` : ""}`);
+    console.log(
+      `notices: wrote ${expected.size} file${expected.size === 1 ? "" : "s"}${stale.length > 0 ? `, removed ${stale.length} stale licence text${stale.length === 1 ? "" : "s"}` : ""}`
+    );
   }
 } else {
   for (const [file, text] of expected) {
     if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
-      problems.push(`${relative(repo, file)} is out of date: run npm run notices in packages/datum (after npm run build)`);
+      problems.push(
+        `${relative(repo, file)} is out of date: run npm run notices in packages/datum (after npm run build)`
+      );
     }
   }
   for (const file of stale) {
     problems.push(`${relative(repo, file)} is a licence text no row points at: run npm run notices in packages/datum`);
   }
   if (problems.length === 0) {
-    console.log(`notices: ${expected.size} generated file${expected.size === 1 ? "" : "s"} match the build, ${catalogue.size} bundled package${catalogue.size === 1 ? "" : "s"}`);
+    console.log(
+      `notices: ${expected.size} generated file${expected.size === 1 ? "" : "s"} match the build, ${catalogue.size} bundled package${catalogue.size === 1 ? "" : "s"}`
+    );
   }
 }
 if (problems.length > 0) {
-  console.error(`notices: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
+  console.error(
+    `notices: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`
+  );
   process.exit(1);
 }

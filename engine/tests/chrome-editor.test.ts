@@ -35,7 +35,10 @@ const PARTS: FormChromePart[] = [
 const ROOT: ComponentNode = {
   id: "root",
   type: "form",
-  configuration: { title: "Intake", chrome: { header: PARTS, footer: [{ id: "contact", type: "text", text: "Contact us" }] } },
+  configuration: {
+    title: "Intake",
+    chrome: { header: PARTS, footer: [{ id: "contact", type: "text", text: "Contact us" }] }
+  },
   children: { content: [] }
 };
 
@@ -65,18 +68,19 @@ describe("inspector model — the form root's header and footer", () => {
         { id: "notepad", label: "Notepad" }
       ]
     });
-    expect(themed.sections.find((entry) => entry.id === "chrome")?.fields[0]?.choices.map((choice) => choice.label)).toEqual([
-      "Not set (the host's frame)",
-      "Seamless (no frame)",
-      "Outlined",
-      "Card",
-      "Notepad"
-    ]);
+    expect(
+      themed.sections.find((entry) => entry.id === "chrome")?.fields[0]?.choices.map((choice) => choice.label)
+    ).toEqual(["Not set (the host's frame)", "Seamless (no frame)", "Outlined", "Card", "Notepad"]);
     expect(section?.fields[1]?.chromeEditor).toEqual({ region: "header", parts: PARTS });
     expect(section?.fields[2]?.chromeEditor?.parts).toEqual([{ id: "contact", type: "text", text: "Contact us" }]);
     // A root with no chrome still offers the rows, empty.
     const bare = buildInspectorModel({ id: "root", type: "form", configuration: {} });
-    expect(bare.sections.find((entry) => entry.id === "chrome")?.fields.slice(1).map((field) => field.chromeEditor?.parts)).toEqual([[], []]);
+    expect(
+      bare.sections
+        .find((entry) => entry.id === "chrome")
+        ?.fields.slice(1)
+        .map((field) => field.chromeEditor?.parts)
+    ).toEqual([[], []]);
   });
 
   it("draws each region's row as a summary and a button that opens the Header & footer panel on it", () => {
@@ -90,14 +94,17 @@ describe("inspector model — the form root's header and footer", () => {
       isRoot: true
     });
     expect(html).toContain("<span data-chrome-count>Group (Image, Language switcher), Form title, HTML</span>");
-    expect(html).toContain('data-chrome-open="header" title="Open the Header &amp; footer panel">Edit header…</button>');
+    expect(html).toContain(
+      'data-chrome-open="header" title="Open the Header &amp; footer panel">Edit header…</button>'
+    );
     expect(html).toContain("<span data-chrome-count>Text</span>");
-    expect(html).toContain('data-chrome-open="footer" title="Open the Header &amp; footer panel">Edit footer…</button>');
+    expect(html).toContain(
+      'data-chrome-open="footer" title="Open the Header &amp; footer panel">Edit footer…</button>'
+    );
     // Nothing edits the parts here any more: the dialog is gone with its protocol.
     expect(html).not.toContain("data-chrome-edit");
     expect(html).not.toContain("data-chrome-dialog");
   });
-
 });
 
 describe("chrome parts editor — working copy helpers", () => {
@@ -135,32 +142,48 @@ describe("Header & footer panel — a region's editor markup", () => {
     const html = chromeRegionEditorHtml("header", PARTS);
     // The section names its region: the same row keys serve both regions, and the section
     // around a control is what tells the header's first part from the footer's.
-    expect(html).toContain('<section class="db-chrome-region" data-chrome-region="header" aria-labelledby="chrome-header-title">');
+    expect(html).toContain(
+      '<section class="db-chrome-region" data-chrome-region="header" aria-labelledby="chrome-header-title">'
+    );
     expect(html).toContain('<h4 class="db-chrome-region__title" id="chrome-header-title">Header</h4>');
     // The group: its own boxes, then its parts nested with keys under it.
     expect(html).toContain('data-chrome-part-row="0"');
-    expect(html).toContain('<select data-chrome-row="0" data-chrome-field="type" aria-label="Part"><option value="form-title">');
+    expect(html).toContain(
+      '<select data-chrome-row="0" data-chrome-field="type" aria-label="Part"><option value="form-title">'
+    );
     expect(html).toContain('<option value="group" selected>Group (parts side by side)</option>');
     expect(html).toContain('data-chrome-row="0" data-chrome-field="justify"');
     expect(html).toContain('data-chrome-list="0"');
     expect(html).toContain('data-chrome-part-row="0.0"');
     expect(html).toContain('data-chrome-row="0.0" data-chrome-field="src" aria-label="Image URL" value="/logo-en.svg"');
     // The image address and the switcher's label are plain strings: a language's own wording is Languages'.
-    expect(html).toContain('data-chrome-row="0.1" data-chrome-field="label" aria-label="Label (default: Language)" value="Language"');
+    expect(html).toContain(
+      'data-chrome-row="0.1" data-chrome-field="label" aria-label="Label (default: Language)" value="Language"'
+    );
     // A nested part has no place of its own (the group spreads its parts) and cannot be a group.
     expect(html).not.toContain('data-chrome-row="0.0" data-chrome-field="align"');
-    expect(html).toMatch(/data-chrome-row="0\.0" data-chrome-field="type" aria-label="Part">(?:(?!value="group").)*<\/select>/);
+    expect(html).toMatch(
+      /data-chrome-row="0\.0" data-chrome-field="type" aria-label="Part">(?:(?!value="group").)*<\/select>/
+    );
     expect(html).toContain('data-chrome-add-type="0"');
     expect(html).toContain('data-chrome-add="0">Add to group</button>');
     // Top-level parts: place, order, remove; the first cannot move up, the last cannot move down.
     expect(html).toContain('data-chrome-row="2" data-chrome-field="align"');
     expect(html).toContain('<option value="center" selected>Center</option>');
-    expect(html).toContain('data-chrome-move="0:-1" aria-label="Move part 1 up" data-tip="Move up" data-tip-side="top" disabled');
-    expect(html).toContain('data-chrome-move="2:1" aria-label="Move part 3 down" data-tip="Move down" data-tip-side="top" disabled');
+    expect(html).toContain(
+      'data-chrome-move="0:-1" aria-label="Move part 1 up" data-tip="Move up" data-tip-side="top" disabled'
+    );
+    expect(html).toContain(
+      'data-chrome-move="2:1" aria-label="Move part 3 down" data-tip="Move down" data-tip-side="top" disabled'
+    );
     expect(html).toContain('data-chrome-remove="1"');
     // The html part's box escapes its markup; the form-title part offers a level.
-    expect(html).toContain('<textarea data-chrome-row="2" data-chrome-field="html" aria-label="HTML" rows="3">&lt;p&gt;Fill in &lt;b&gt;every&lt;/b&gt; field.&lt;/p&gt;</textarea>');
-    expect(html).toContain('data-chrome-row="1" data-chrome-field="level" aria-label="Level"><option value="" selected>Default (h1)</option>');
+    expect(html).toContain(
+      '<textarea data-chrome-row="2" data-chrome-field="html" aria-label="HTML" rows="3">&lt;p&gt;Fill in &lt;b&gt;every&lt;/b&gt; field.&lt;/p&gt;</textarea>'
+    );
+    expect(html).toContain(
+      'data-chrome-row="1" data-chrome-field="level" aria-label="Level"><option value="" selected>Default (h1)</option>'
+    );
     expect(html).toContain('data-chrome-add-type=""');
     expect(html).toContain('data-chrome-add="">Add part</button>');
     // No dialog, no Apply: the parts go to the draft as they are edited.
@@ -180,7 +203,12 @@ describe("Header & footer panel — a region's editor markup", () => {
 
 describe("builder preview runtime — the form's locales for the canvas's chrome", () => {
   it("answers the renderer's localization() from the option, so an authored switcher previews", () => {
-    let locales: LocalizationConfiguration | undefined = { supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français" }] };
+    let locales: LocalizationConfiguration | undefined = {
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr-CA", label: "Français" }
+      ]
+    };
     const preview = new BuilderPreviewRuntime(ROOT, { localization: () => locales });
     expect(preview.localization()).toEqual(locales);
     // Read when asked, not copied at construction: the Form panel's Save changes the block.
@@ -202,14 +230,24 @@ function controllerFor(root: ComponentNode): BuilderController {
         createDefault: () => ({ id: "root", type: "form", configuration: {} }),
         children: { slots: [{ id: "content", multiple: true }] }
       },
-      { type: "text", version: "1.0.0", capabilities: [], createDefault: () => ({ id: "text", type: "text", configuration: {} }) }
+      {
+        type: "text",
+        version: "1.0.0",
+        capabilities: [],
+        createDefault: () => ({ id: "text", type: "text", configuration: {} })
+      }
     ]
   });
 }
 
 describe("builder controller — the Frame picker's Not set", () => {
   it("takes chrome.frame out of the definition, and chrome with it when nothing else is in it", () => {
-    const ctrl = controllerFor({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } });
+    const ctrl = controllerFor({
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [] }
+    });
     ctrl.setDraftProperty("root", "chrome.frame", "outlined");
     expect(ctrl.commitDraft("root")).toBe(true);
     expect(ctrl.snapshot().configuration).toEqual({ title: "Intake", chrome: { frame: "outlined" } });
@@ -225,7 +263,10 @@ describe("builder controller — the Frame picker's Not set", () => {
   });
 
   it("keeps the header and footer when only the frame goes", () => {
-    const ctrl = controllerFor({ ...ROOT, configuration: { ...(ROOT.configuration as object), chrome: { header: PARTS, frame: "paper" } } });
+    const ctrl = controllerFor({
+      ...ROOT,
+      configuration: { ...(ROOT.configuration as object), chrome: { header: PARTS, frame: "paper" } }
+    });
     ctrl.setDraftProperty("root", "chrome.frame", "");
     ctrl.commitDraft("root");
     const chrome = (ctrl.snapshot().configuration as { chrome?: Record<string, unknown> }).chrome;
@@ -233,8 +274,13 @@ describe("builder controller — the Frame picker's Not set", () => {
     expect(chrome && "frame" in chrome).toBe(false);
   });
 
-  it("writes \"\" as it is for any other property that holds a value; over an unset one it is no edit", () => {
-    const ctrl = controllerFor({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } });
+  it('writes "" as it is for any other property that holds a value; over an unset one it is no edit', () => {
+    const ctrl = controllerFor({
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [] }
+    });
     ctrl.setDraftProperty("root", "title", "");
     expect(ctrl.draftProperty("root", "title")).toBe("");
     const unset = controllerFor({ id: "root", type: "form", configuration: {}, children: { content: [] } });
@@ -257,7 +303,12 @@ describe("builder controller — draft paths into lists", () => {
           createDefault: () => ({ id: "root", type: "form", configuration: {} }),
           children: { slots: [{ id: "content", multiple: true }] }
         },
-        { type: "text", version: "1.0.0", capabilities: [], createDefault: () => ({ id: "text", type: "text", configuration: {} }) }
+        {
+          type: "text",
+          version: "1.0.0",
+          capabilities: [],
+          createDefault: () => ({ id: "text", type: "text", configuration: {} })
+        }
       ]
     });
     expect(ctrl.draftProperty("root", "chrome.header.0.parts.0.alt")).toBe("Acme");

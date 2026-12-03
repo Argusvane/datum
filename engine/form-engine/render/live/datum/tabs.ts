@@ -57,7 +57,10 @@ export function createDatumTabsAdapter(options: DatumTabsOptions = {}): TabsAdap
         s.legend !== undefined
           ? html`<p id=${legendId} class=${classes("datum-form__tabs-legend", s.hideLegend && "datum-form__visually-hidden")}>${s.legend}</p>`
           : nothing;
-      const hint = s.hint !== undefined ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description datum-form__tabs-description">${s.hint}</p>` : nothing;
+      const hint =
+        s.hint !== undefined
+          ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description datum-form__tabs-description">${s.hint}</p>`
+          : nothing;
       if (s.narrow) {
         return html`<div class=${classes("datum-form__tabs", "datum-form__tabs--responsive", ...s.classNames)} data-tabs-view="contents">
           ${legend}${hint}${heading(level, { className: "datum-form__tabs-title" }, s.words("tabsContents"))}
@@ -75,7 +78,8 @@ export function createDatumTabsAdapter(options: DatumTabsOptions = {}): TabsAdap
             )}
           </ul>
           ${s.tabs.map(
-            (tab) => html`<div class="datum-form__tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id}>${heading(level, { className: "datum-form__tabpanel-heading", focusable: true }, tab.label)}${tab.content}</div>`
+            (tab) =>
+              html`<div class="datum-form__tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id}>${heading(level, { className: "datum-form__tabpanel-heading", focusable: true }, tab.label)}${tab.content}</div>`
           )}
         </div>`;
       }

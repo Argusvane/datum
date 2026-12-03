@@ -27,7 +27,10 @@ function layout(id: string, text: string): PdfGeneratedLayout {
       configuration: {},
       children: {
         header: [{ id: `${id}-head`, type: "pdf-text", configuration: { text: "Header text" } }],
-        body: [{ id: `${id}-name`, type: "pdf-field", configuration: { componentId: "fullName" } }, { id: `${id}-text`, type: "pdf-text", configuration: { text } }],
+        body: [
+          { id: `${id}-name`, type: "pdf-field", configuration: { componentId: "fullName" } },
+          { id: `${id}-text`, type: "pdf-text", configuration: { text } }
+        ],
         footer: [{ id: `${id}-foot`, type: "pdf-text", configuration: { text: "Footer text" } }]
       }
     }
@@ -44,7 +47,10 @@ const templateLayout = (): PdfTemplateLayout => ({
 
 async function mountWithLayouts(): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
-  element.definition = { ...sampleDefinition(), pdf: { layouts: [layout("letter", "Original"), templateLayout()], defaultLayoutId: "letter" } };
+  element.definition = {
+    ...sampleDefinition(),
+    pdf: { layouts: [layout("letter", "Original"), templateLayout()], defaultLayoutId: "letter" }
+  };
   document.body.append(element);
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
   await modesReady(element);
@@ -63,7 +69,12 @@ const face = (element: DatumFormBuilderElement): string =>
 
 async function openLayout(element: DatumFormBuilderElement, id: string): Promise<void> {
   expect(openDocument(element, id)).toBe(true);
-  await until(() => element.builder!.mode === "pdf" && element.builder!.activeController.snapshot().type === "pdf-document" && previewRoot(element)?.querySelector(".datum-pdf-sheet"));
+  await until(
+    () =>
+      element.builder!.mode === "pdf" &&
+      element.builder!.activeController.snapshot().type === "pdf-document" &&
+      previewRoot(element)?.querySelector(".datum-pdf-sheet")
+  );
 }
 
 describe("a drop on the PDF sheet", () => {
@@ -74,13 +85,18 @@ describe("a drop on the PDF sheet", () => {
     const sheet = previewRoot(element);
     const zoneOf = (slot: string): HTMLElement =>
       sheet.querySelector<HTMLElement>(`[data-dropzone][data-parent-id="document"][data-slot-id="${slot}"]`)!;
-    const payload = { kind: "template-component", component: { id: "note", type: "pdf-text", configuration: { text: "Reviewed" } } };
+    const payload = {
+      kind: "template-component",
+      component: { id: "note", type: "pdf-text", configuration: { text: "Reviewed" } }
+    };
     const drag = (type: string): DragEvent => builderDrag(type, payload, { position: 999, effectAllowed: "copy" });
 
     // The footer band's label is outside the band's zone. A drag over it used to fall through to
     // the root's first zone in document order, the header band, so the footer could take a drop
     // only over a component already inside it.
-    const footerLabel = sheet.querySelector<HTMLElement>(".datum-pdf-page__band--footer > .datum-pdf-page__band-label")!;
+    const footerLabel = sheet.querySelector<HTMLElement>(
+      ".datum-pdf-page__band--footer > .datum-pdf-page__band-label"
+    )!;
     expect(footerLabel).toBeTruthy();
     const overLabel = drag("dragover");
     footerLabel.dispatchEvent(overLabel);
@@ -125,7 +141,9 @@ describe("moving between documents with an unsaved edit", () => {
     expect(element.builder!.mode).toBe("pdf");
 
     // The draft was saved into the layout it belonged to, and the definition carries it.
-    const letter = (element.definition.pdf!.layouts![0] as PdfGeneratedLayout).root.children!.body!.find((node) => node.id === "letter-text")!;
+    const letter = (element.definition.pdf!.layouts![0] as PdfGeneratedLayout).root.children!.body!.find(
+      (node) => node.id === "letter-text"
+    )!;
     expect(letter.configuration).toMatchObject({ text: "Reviewed by nobody" });
     await openLayout(element, "letter");
     await until(() => previewRoot(element).textContent!.includes("Reviewed by nobody"));

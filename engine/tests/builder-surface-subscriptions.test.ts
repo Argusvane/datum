@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { defineBuilderData, DATUM_BUILDER_DATA_TAG } from "../form-engine/builder/data/data-surface.js";
-import { defineLanguagesSurface, DATUM_BUILDER_LANGUAGES_TAG } from "../form-engine/builder/languages/languages-surface.js";
+import {
+  defineLanguagesSurface,
+  DATUM_BUILDER_LANGUAGES_TAG
+} from "../form-engine/builder/languages/languages-surface.js";
 import { defineBuilderLogic, DATUM_BUILDER_LOGIC_TAG } from "../form-engine/builder/logic/logic-surface.js";
 import { defineBuilderOverview, DATUM_BUILDER_OVERVIEW_TAG } from "../form-engine/builder/overview/overview-surface.js";
 import { languagesController } from "./fixtures/builder-languages.js";
@@ -67,7 +70,9 @@ describe.each([
 
   /** A change the way the controller announces one, without depending on which edit makes it. */
   const announce = (controller: BuilderController): void => {
-    (controller as unknown as { emit(type: string, event: { reason: string }): void }).emit("change", { reason: "edit" });
+    (controller as unknown as { emit(type: string, event: { reason: string }): void }).emit("change", {
+      reason: "edit"
+    });
   };
 
   it("listens once while connected", () => {

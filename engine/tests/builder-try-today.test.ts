@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { CanvasScenarioShowing } from "../form-engine/builder/form-tests/tests-model.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /**
@@ -24,7 +28,16 @@ function mount(): { canvas: DatumBuilderCanvasElement; controller: BuilderContro
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "recent", type: "text", configuration: { label: "Recent" }, rules: { visibleWhen: 'today() >= @"2020-01-01"' } }] }
+      children: {
+        content: [
+          {
+            id: "recent",
+            type: "text",
+            configuration: { label: "Recent" },
+            rules: { visibleWhen: 'today() >= @"2020-01-01"' }
+          }
+        ]
+      }
     } as ComponentNode
   });
   const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
@@ -54,7 +67,16 @@ describe("Try it's calendar day", () => {
     const { canvas } = mount();
     const preview = canvas.previewRuntime()!;
     canvas.previewing = true;
-    const showing = { name: "Old day", step: 1, steps: 1, line: 1, values: {}, givens: { today: "2019-06-01" }, onStep: vi.fn(), onStop: vi.fn() } as unknown as CanvasScenarioShowing;
+    const showing = {
+      name: "Old day",
+      step: 1,
+      steps: 1,
+      line: 1,
+      values: {},
+      givens: { today: "2019-06-01" },
+      onStep: vi.fn(),
+      onStop: vi.fn()
+    } as unknown as CanvasScenarioShowing;
     canvas.showScenario(showing);
     expect(preview.today()).toBe("2019-06-01");
     expect(preview.effectiveStatesMap().get("recent")?.visible).toBe(false);

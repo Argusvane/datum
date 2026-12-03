@@ -7,9 +7,32 @@
 type Token = [cls: string | null, text: string];
 
 const KEYWORDS = new Set([
-  "async", "await", "const", "let", "var", "function", "return", "if", "else", "new", "import",
-  "export", "from", "for", "of", "while", "try", "catch", "throw", "class", "this", "true", "false",
-  "null", "undefined", "typeof"
+  "async",
+  "await",
+  "const",
+  "let",
+  "var",
+  "function",
+  "return",
+  "if",
+  "else",
+  "new",
+  "import",
+  "export",
+  "from",
+  "for",
+  "of",
+  "while",
+  "try",
+  "catch",
+  "throw",
+  "class",
+  "this",
+  "true",
+  "false",
+  "null",
+  "undefined",
+  "typeof"
 ]);
 
 function escape(text: string): string {

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import type { ComponentNode, ComponentRules, FormDefinition } from "../form-engine/core/schema/types.js";
-import type { FormulaFunctionSignature, FormulaParseResult, FormulaProblem } from "../form-engine/core/expressions/formula-types.js";
+import type {
+  FormulaFunctionSignature,
+  FormulaParseResult,
+  FormulaProblem
+} from "../form-engine/core/expressions/formula-types.js";
 import {
   kernelCompileRulesOf,
   COMPILE_FUNCTIONS,
@@ -57,7 +61,14 @@ const stubParser: FormulaParser = (text): FormulaParseResult => {
   }
   const bad = text.indexOf("!!");
   if (bad >= 0) {
-    return { ok: false, code: "unexpected", params: { token: "!!" }, message: "Unexpected !!", start: bad, end: bad + 2 };
+    return {
+      ok: false,
+      code: "unexpected",
+      params: { token: "!!" },
+      message: "Unexpected !!",
+      start: bad,
+      end: bad + 2
+    };
   }
   const match = /^([\w.]+)\s*=\s*"([^"]*)"$/.exec(trimmed);
   if (match) {
@@ -71,7 +82,11 @@ const stubParser: FormulaParser = (text): FormulaParseResult => {
     };
     return { ok: true, expression, paths: [{ path, start: 0, end: path.length }] };
   }
-  return { ok: true, expression: { kind: "path", path: trimmed }, paths: [{ path: trimmed, start: 0, end: trimmed.length }] };
+  return {
+    ok: true,
+    expression: { kind: "path", path: trimmed },
+    paths: [{ path: trimmed, start: 0, end: trimmed.length }]
+  };
 };
 
 const signatures: FormulaFunctionSignature[] = [{ name: "upper", min: 1, max: 1 }];
@@ -184,12 +199,28 @@ describe("kernelCompileRulesOf", () => {
     expect(kernelCompileRulesOf(null, "rules:f", true, kernelParseFormula, formulaFunctionSignatures(), [])).toBeNull();
     for (const rules of [[], "visible", 7]) {
       problems.length = 0;
-      const kept = kernelCompileRulesOf(rules, "rules:f", true, kernelParseFormula, formulaFunctionSignatures(), problems);
+      const kept = kernelCompileRulesOf(
+        rules,
+        "rules:f",
+        true,
+        kernelParseFormula,
+        formulaFunctionSignatures(),
+        problems
+      );
       expect(kept).toBe(rules);
-      expect(problems.map((problem) => [problem.where, problem.code, problem.params?.key])).toEqual([["rules:f", "invalidRule", "rules"]]);
+      expect(problems.map((problem) => [problem.where, problem.code, problem.params?.key])).toEqual([
+        ["rules:f", "invalidRule", "rules"]
+      ]);
     }
     problems.length = 0;
-    const compiled = kernelCompileRulesOf({ visibleWhen: "a = 1" }, "rules:f", true, kernelParseFormula, formulaFunctionSignatures(), problems);
+    const compiled = kernelCompileRulesOf(
+      { visibleWhen: "a = 1" },
+      "rules:f",
+      true,
+      kernelParseFormula,
+      formulaFunctionSignatures(),
+      problems
+    );
     expect(problems).toEqual([]);
     expect((compiled as Record<string, unknown>).visibleWhen).toMatchObject({ kind: "binary", operator: "eq" });
   });
@@ -235,7 +266,11 @@ describe("kernelCompileRules", () => {
       true
     );
     expect(problems).toEqual([]);
-    expect(compiled).toEqual({ visibleWhen: emailPath, requiredWhen: emailPath, value: { expression: emailPath, run: "server-secret" } });
+    expect(compiled).toEqual({
+      visibleWhen: emailPath,
+      requiredWhen: emailPath,
+      value: { expression: emailPath, run: "server-secret" }
+    });
     expect(compiled.requiredWhen).toBe(emailPath);
   });
 
@@ -251,15 +286,37 @@ describe("kernelCompileRules", () => {
     );
     expect(Object.keys(compiled)).toEqual(["visibleWhen"]);
     expect(problems).toEqual([
-      { where: "rules:f:requiredWhen", code: "unexpected", message: "Unexpected !!", params: { token: "!!" }, start: 5, end: 7, text: "name !! here" },
-      { where: "rules:f:value", code: "unexpected", message: "Unexpected !!", params: { token: "!!" }, start: 2, end: 4, text: "x !!" }
+      {
+        where: "rules:f:requiredWhen",
+        code: "unexpected",
+        message: "Unexpected !!",
+        params: { token: "!!" },
+        start: 5,
+        end: 7,
+        text: "name !! here"
+      },
+      {
+        where: "rules:f:value",
+        code: "unexpected",
+        message: "Unexpected !!",
+        params: { token: "!!" },
+        start: 2,
+        end: 4,
+        text: "x !!"
+      }
     ]);
   });
 
   it("drops a blank formula, a null or undefined rule and an unknown run word without a problem", () => {
     const problems: FormulaProblem[] = [];
     const compiled = kernelCompileRules(
-      { visibleWhen: "  ", requiredWhen: null, enabledWhen: undefined, readonlyWhen: { formula: "   " }, value: { formula: "email", run: "nowhere" } },
+      {
+        visibleWhen: "  ",
+        requiredWhen: null,
+        enabledWhen: undefined,
+        readonlyWhen: { formula: "   " },
+        value: { formula: "email", run: "nowhere" }
+      },
       "rules:f",
       true,
       stubParser,
@@ -339,7 +396,9 @@ describe("kernelCompileRules", () => {
       enabledWhen: { expression: emailPath, run: "both" },
       readonlyWhen: emailPath
     });
-    expect(problems.map((problem) => [problem.where, problem.code, problem.params, problem.start, problem.end, problem.text])).toEqual([
+    expect(
+      problems.map((problem) => [problem.where, problem.code, problem.params, problem.start, problem.end, problem.text])
+    ).toEqual([
       ["journey:j:node:n:visibleWhen", "runScope", { key: "visibleWhen", run: "server" }, 0, 5, "email"],
       ["journey:j:node:n:value", "runScope", { key: "value", run: "server-secret" }, 0, 5, "email"]
     ]);
@@ -364,7 +423,9 @@ describe("kernelCompileRules", () => {
       filter: { expression: emailPath, run: "both" },
       navigationGating: { expression: emailPath, run: "browser" }
     });
-    expect(problems.map((problem) => [problem.where, problem.code, problem.params, problem.start, problem.end, problem.text])).toEqual([
+    expect(
+      problems.map((problem) => [problem.where, problem.code, problem.params, problem.start, problem.end, problem.text])
+    ).toEqual([
       ["rules:f:defaultValue", "runScope", { key: "defaultValue", run: "server" }, 0, 5, "email"],
       ["rules:f:filter", "runScope", { key: "filter", run: "server-secret" }, 0, 5, "email"]
     ]);
@@ -387,13 +448,20 @@ function definitionFixture(): FormDefinition {
     configuration: { title: "Fixture" },
     children: {
       default: [
-        field("email", { rules: { visibleWhen: "session", requiredWhen: { formula: "email !! x", run: "server" } } as unknown as ComponentRules }),
+        field("email", {
+          rules: {
+            visibleWhen: "session",
+            requiredWhen: { formula: "email !! x", run: "server" }
+          } as unknown as ComponentRules
+        }),
         {
           id: "group",
           type: "fieldset",
           configuration: {},
           rules: { visibleWhen: "email" },
-          children: { default: [field("name", { rules: { value: { formula: "upper !! name" } } as unknown as ComponentRules })] }
+          children: {
+            default: [field("name", { rules: { value: { formula: "upper !! name" } } as unknown as ComponentRules })]
+          }
         }
       ]
     }
@@ -417,7 +485,9 @@ function definitionFixture(): FormDefinition {
                   id: "box",
                   type: "fieldset",
                   configuration: {},
-                  children: { default: [{ id: "total", type: "journey-value", configuration: { to: "name", value: "nested !!" } }] }
+                  children: {
+                    default: [{ id: "total", type: "journey-value", configuration: { to: "name", value: "nested !!" } }]
+                  }
                 },
                 { id: "worked", type: "journey-value", configuration: { to: "name", value: "email" } }
               ],
@@ -439,7 +509,14 @@ function definitionFixture(): FormDefinition {
             { name: "a", source: { kind: "component", componentId: "email" } },
             { name: "b", source: { kind: "expression", expression: "field !!" } }
           ],
-          areas: [{ id: "area", page: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, source: { kind: "expression", expression: { formula: "area !!" } } }]
+          areas: [
+            {
+              id: "area",
+              page: 1,
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+              source: { kind: "expression", expression: { formula: "area !!" } }
+            }
+          ]
         }
       ]
     }
@@ -450,7 +527,13 @@ describe("kernelCompileDefinition", () => {
   it("compiles every site into a copy and leaves the inputs untouched", () => {
     const definition = definitionFixture();
     const before = snapshot(definition);
-    const compiled = kernelCompileDefinition(definition.root, definition.journey, definition.pdf, stubParser, signatures);
+    const compiled = kernelCompileDefinition(
+      definition.root,
+      definition.journey,
+      definition.pdf,
+      stubParser,
+      signatures
+    );
     expect(snapshot(definition)).toBe(before);
     const { root, journey, pdf } = compiled.definition;
     expect(root).not.toBe(definition.root);
@@ -481,7 +564,12 @@ describe("kernelCompileDefinition", () => {
     expect(routes[1]).toEqual({ to: "end" });
     expect(routes[2]).toEqual({
       to: "start",
-      when: { kind: "binary", operator: "eq", left: { kind: "path", path: "session" }, right: { kind: "literal", value: "both" } }
+      when: {
+        kind: "binary",
+        operator: "eq",
+        left: { kind: "path", path: "session" },
+        right: { kind: "literal", value: "both" }
+      }
     });
 
     const compiledPdf = pdf as { layouts: Array<Record<string, unknown>> };
@@ -496,7 +584,13 @@ describe("kernelCompileDefinition", () => {
 
   it("lists the problems in document order with where, span and text", () => {
     const definition = definitionFixture();
-    const compiled = kernelCompileDefinition(definition.root, definition.journey, definition.pdf, stubParser, signatures);
+    const compiled = kernelCompileDefinition(
+      definition.root,
+      definition.journey,
+      definition.pdf,
+      stubParser,
+      signatures
+    );
     expect(compiled.problems.map((problem) => [problem.where, problem.start, problem.end, problem.text])).toEqual([
       ["rules:email:requiredWhen", 6, 8, "email !! x"],
       ["rules:name:value", 6, 8, "upper !! name"],
@@ -520,7 +614,8 @@ describe("kernelCompileDefinition", () => {
       const compiled = kernelCompileDefinition(field("email"), journey, undefined, stubParser, signatures);
       expect(compiled.problems, JSON.stringify(when)).toEqual([]);
       expect(compiled.warnings, JSON.stringify(when)).toEqual([]);
-      const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
+      const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+        .journeys[0]!.pages[0]!;
       expect(page.when, JSON.stringify(when)).toEqual(when);
     }
   });
@@ -542,9 +637,17 @@ describe("kernelCompileDefinition", () => {
     for (let level = 0; level < 3000; level += 1) {
       deep = { id: `layer_${level}`, type: "fieldset", configuration: {}, children: { content: [deep] } };
     }
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { default: [deep, field("after", { rules: { value: "after !!" } as unknown as ComponentRules })] } };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { default: [deep, field("after", { rules: { value: "after !!" } as unknown as ComponentRules })] }
+    };
     const compiled = kernelCompileDefinition(root, undefined, undefined, stubParser, signatures);
-    expect(compiled.problems.map((problem) => problem.where)).toEqual(["rules:bottom:visibleWhen", "rules:after:value"]);
+    expect(compiled.problems.map((problem) => problem.where)).toEqual([
+      "rules:bottom:visibleWhen",
+      "rules:after:value"
+    ]);
     let node: ComponentNode | undefined = compiled.definition.root.children?.default?.[0];
     let depth = 0;
     while (node !== undefined && node.id !== "bottom") {
@@ -568,7 +671,12 @@ describe("kernelCompileDefinition", () => {
             type: "fieldset",
             configuration: {},
             rules: { visibleWhen: "a !!" } as unknown as ComponentRules,
-            children: { default: [field("a1", { rules: { visibleWhen: "a1 !!" } as unknown as ComponentRules }), field("a2", { rules: { visibleWhen: "a2 !!" } as unknown as ComponentRules })] }
+            children: {
+              default: [
+                field("a1", { rules: { visibleWhen: "a1 !!" } as unknown as ComponentRules }),
+                field("a2", { rules: { visibleWhen: "a2 !!" } as unknown as ComponentRules })
+              ]
+            }
           },
           field("b", { rules: { visibleWhen: "b !!" } as unknown as ComponentRules })
         ],
@@ -584,18 +692,27 @@ describe("kernelCompileDefinition", () => {
       "rules:c:visibleWhen"
     ]);
     expect(compiled.definition.root.children?.first?.map((node) => node.id)).toEqual(["a", "b"]);
-    expect(compiled.definition.root.children?.first?.[0]?.children?.default?.map((node) => node.id)).toEqual(["a1", "a2"]);
+    expect(compiled.definition.root.children?.first?.[0]?.children?.default?.map((node) => node.id)).toEqual([
+      "a1",
+      "a2"
+    ]);
   });
 
   it("walks a journey's own layout 3,000 deep with an explicit stack and compiles the bottom node", () => {
-    let deep: Record<string, unknown> = { id: "bottom", type: "text", configuration: { fills: "email" }, rules: { visibleWhen: "own !!" } };
+    let deep: Record<string, unknown> = {
+      id: "bottom",
+      type: "text",
+      configuration: { fills: "email" },
+      rules: { visibleWhen: "own !!" }
+    };
     for (let level = 0; level < 3000; level += 1) {
       deep = { id: `layer_${level}`, type: "fieldset", configuration: {}, children: { content: [deep] } };
     }
     const journey = { journeys: [{ id: "deep", pages: [{ id: "p", components: [deep, "email"] }] }] };
     const compiled = kernelCompileDefinition(field("email"), journey, undefined, stubParser, signatures);
     expect(compiled.problems.map((problem) => problem.where)).toEqual(["journey:deep:node:bottom:visibleWhen"]);
-    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<{ components: unknown[] }> }> }).journeys[0]!.pages[0]!;
+    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<{ components: unknown[] }> }> })
+      .journeys[0]!.pages[0]!;
     let node = page.components[0] as Record<string, unknown> | undefined;
     let depth = 0;
     while (node !== undefined && node.id !== "bottom") {
@@ -620,8 +737,15 @@ describe("run scopes outside a form component's five kernel rules", () => {
         configuration: {},
         children: {
           default: [
-            field("ok", { rules: { visibleWhen: { formula: "email", run: "server" }, value: { formula: "email", run: "server-secret" } } as unknown as ComponentRules }),
-            field("bo", { rules: { defaultValue: { formula: "email", run: "server-secret" } } as unknown as ComponentRules })
+            field("ok", {
+              rules: {
+                visibleWhen: { formula: "email", run: "server" },
+                value: { formula: "email", run: "server-secret" }
+              } as unknown as ComponentRules
+            }),
+            field("bo", {
+              rules: { defaultValue: { formula: "email", run: "server-secret" } } as unknown as ComponentRules
+            })
           ]
         }
       },
@@ -633,8 +757,20 @@ describe("run scopes outside a form component's five kernel rules", () => {
               {
                 id: "p",
                 components: [
-                  { id: "own", type: "text", configuration: {}, rules: { visibleWhen: { formula: "email", run: "server-secret" }, requiredWhen: { formula: "email", run: "browser" } } },
-                  { id: "worked", type: "journey-value", configuration: { to: "email", value: { formula: "email", run: "server" } } }
+                  {
+                    id: "own",
+                    type: "text",
+                    configuration: {},
+                    rules: {
+                      visibleWhen: { formula: "email", run: "server-secret" },
+                      requiredWhen: { formula: "email", run: "browser" }
+                    }
+                  },
+                  {
+                    id: "worked",
+                    type: "journey-value",
+                    configuration: { to: "email", value: { formula: "email", run: "server" } }
+                  }
                 ],
                 routes: [{ to: "p", when: { formula: "email", run: "server" } }]
               }
@@ -650,7 +786,14 @@ describe("run scopes outside a form component's five kernel rules", () => {
             when: { formula: "email", run: "server-secret" },
             template: { kind: "inline", data: "" },
             fields: [{ name: "a", source: { kind: "expression", expression: { formula: "email", run: "server" } } }],
-            areas: [{ id: "area", page: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, source: { kind: "expression", expression: { formula: "email", run: "server-secret" } } }]
+            areas: [
+              {
+                id: "area",
+                page: 1,
+                rect: { x: 0, y: 0, width: 1, height: 1 },
+                source: { kind: "expression", expression: { formula: "email", run: "server-secret" } }
+              }
+            ]
           }
         ]
       }
@@ -660,7 +803,13 @@ describe("run scopes outside a form component's five kernel rules", () => {
   it("accepts server scopes on a form component's five rules only, reporting runScope everywhere else and running the rule on both sides", () => {
     const definition = scoped();
     const before = snapshot(definition);
-    const compiled = kernelCompileDefinition(definition.root, definition.journey, definition.pdf, stubParser, signatures);
+    const compiled = kernelCompileDefinition(
+      definition.root,
+      definition.journey,
+      definition.pdf,
+      stubParser,
+      signatures
+    );
     expect(snapshot(definition)).toBe(before);
     expect(compiled.problems.map((problem) => [problem.where, problem.code, problem.params])).toEqual([
       ["rules:bo:defaultValue", "runScope", { key: "defaultValue", run: "server-secret" }],
@@ -672,25 +821,58 @@ describe("run scopes outside a form component's five kernel rules", () => {
       ["pdf:l:area:0", "runScope", { key: "expression", run: "server-secret" }]
     ]);
     const ok = compiled.definition.root.children!.default![0]!;
-    expect(ok.rules).toEqual({ visibleWhen: { expression: emailPath, run: "server" }, value: { expression: emailPath, run: "server-secret" } });
+    expect(ok.rules).toEqual({
+      visibleWhen: { expression: emailPath, run: "server" },
+      value: { expression: emailPath, run: "server-secret" }
+    });
     const bo = compiled.definition.root.children!.default![1]!;
     expect(bo.rules).toEqual({ defaultValue: { expression: emailPath, run: "both" } });
-    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
+    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+      .journeys[0]!.pages[0]!;
     const entries = page.components as Array<Record<string, unknown>>;
-    expect(entries[0]!.rules).toEqual({ visibleWhen: { expression: emailPath, run: "both" }, requiredWhen: { expression: emailPath, run: "browser" } });
+    expect(entries[0]!.rules).toEqual({
+      visibleWhen: { expression: emailPath, run: "both" },
+      requiredWhen: { expression: emailPath, run: "browser" }
+    });
     expect(entries[1]!.configuration).toEqual({ to: "email", value: emailPath });
     expect((page.routes as Array<Record<string, unknown>>)[0]).toEqual({ to: "p", when: emailPath });
     const layout = (compiled.definition.pdf as { layouts: Array<Record<string, unknown>> }).layouts[0]!;
     expect(layout.when).toEqual(emailPath);
-    expect((layout.fields as Array<{ source: unknown }>)[0]!.source).toEqual({ kind: "expression", expression: emailPath });
-    expect((layout.areas as Array<{ source: unknown }>)[0]!.source).toEqual({ kind: "expression", expression: emailPath });
+    expect((layout.fields as Array<{ source: unknown }>)[0]!.source).toEqual({
+      kind: "expression",
+      expression: emailPath
+    });
+    expect((layout.areas as Array<{ source: unknown }>)[0]!.source).toEqual({
+      kind: "expression",
+      expression: emailPath
+    });
   });
 
   it("keeps a when, a worked-out value or a source that is of no shape as written, reported as invalidRule", () => {
     const journey = {
-      journeys: [{ id: "j", pages: [{ id: "p", components: [{ id: "w", type: "journey-value", configuration: { to: "email", value: 5 } }], routes: [{ to: "p", when: {} }] }] }]
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            {
+              id: "p",
+              components: [{ id: "w", type: "journey-value", configuration: { to: "email", value: 5 } }],
+              routes: [{ to: "p", when: {} }]
+            }
+          ]
+        }
+      ]
     };
-    const pdf = { layouts: [{ id: "l", kind: "generated", when: [emailPath], fields: [{ name: "a", source: { kind: "expression", expression: 1 } }] }] };
+    const pdf = {
+      layouts: [
+        {
+          id: "l",
+          kind: "generated",
+          when: [emailPath],
+          fields: [{ name: "a", source: { kind: "expression", expression: 1 } }]
+        }
+      ]
+    };
     const compiled = kernelCompileDefinition(field("email"), journey, pdf, stubParser, signatures);
     expect(compiled.problems.map((problem) => [problem.where, problem.code, problem.params])).toEqual([
       ["journey:j:node:w", "invalidRule", { key: "value", got: "number" }],
@@ -698,7 +880,8 @@ describe("run scopes outside a form component's five kernel rules", () => {
       ["pdf:l", "invalidRule", { key: "when", got: "array" }],
       ["pdf:l:field:0", "invalidRule", { key: "expression", got: "number" }]
     ]);
-    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
+    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+      .journeys[0]!.pages[0]!;
     expect((page.components as Array<Record<string, unknown>>)[0]!.configuration).toEqual({ to: "email", value: 5 });
     expect((page.routes as Array<Record<string, unknown>>)[0]).toEqual({ to: "p", when: {} });
     const layout = (compiled.definition.pdf as { layouts: Array<Record<string, unknown>> }).layouts[0]!;
@@ -707,10 +890,19 @@ describe("run scopes outside a form component's five kernel rules", () => {
   });
 
   it("a cleared when (null) and a blank formula are dropped from the copy without a problem", () => {
-    const journey = { journeys: [{ id: "j", pages: [{ id: "p", components: [], routes: [{ to: "p", when: "  " }] }] }] };
-    const compiled = kernelCompileDefinition(field("email"), journey, { layouts: [{ id: "l", kind: "generated", when: null }] }, stubParser, signatures);
+    const journey = {
+      journeys: [{ id: "j", pages: [{ id: "p", components: [], routes: [{ to: "p", when: "  " }] }] }]
+    };
+    const compiled = kernelCompileDefinition(
+      field("email"),
+      journey,
+      { layouts: [{ id: "l", kind: "generated", when: null }] },
+      stubParser,
+      signatures
+    );
     expect(compiled.problems).toEqual([]);
-    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
+    const page = (compiled.definition.journey as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+      .journeys[0]!.pages[0]!;
     expect("when" in page).toBe(false);
     expect((page.routes as Array<Record<string, unknown>>)[0]).toEqual({ to: "p" });
     expect("when" in (compiled.definition.pdf as { layouts: Array<Record<string, unknown>> }).layouts[0]!).toBe(false);
@@ -729,13 +921,19 @@ describe("run scopes outside a form component's five kernel rules", () => {
     const journeyText = JSON.stringify(served.journey);
     const pdfText = JSON.stringify(served.pdf);
     expect(journeyText + pdfText).not.toContain("server-secret");
-    const page = (served.journey as unknown as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!.pages[0]!;
+    const page = (served.journey as unknown as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+      .journeys[0]!.pages[0]!;
     expect("when" in page).toBe(false);
-    expect((page.components as Array<Record<string, unknown>>)[0]!.rules).toEqual({ requiredWhen: { formula: "email", run: "browser" } });
+    expect((page.components as Array<Record<string, unknown>>)[0]!.rules).toEqual({
+      requiredWhen: { formula: "email", run: "browser" }
+    });
     expect(page.routes).toEqual([{ to: "p", when: { formula: "email", run: "server" } }]);
     const layout = (served.pdf as unknown as { layouts: Array<Record<string, unknown>> }).layouts[0]!;
     expect("when" in layout).toBe(false);
-    expect((layout.fields as Array<{ source: unknown }>)[0]!.source).toEqual({ kind: "expression", expression: { formula: "email", run: "server" } });
+    expect((layout.fields as Array<{ source: unknown }>)[0]!.source).toEqual({
+      kind: "expression",
+      expression: { formula: "email", run: "server" }
+    });
     expect((layout.areas as Array<{ source: unknown }>)[0]!.source).toEqual({ kind: "expression" });
     expect(kernelHoldsSecretSource(definition.journey)).toBe(true);
     expect(kernelHoldsSecretSource(served.journey)).toBe(false);
@@ -751,7 +949,9 @@ describe("run scopes outside a form component's five kernel rules", () => {
   });
 
   it("the strip copies a 3,000-deep tree and keeps non-rule keys under rules as written", () => {
-    let deep: ComponentNode = field("bottom", { rules: { value: { formula: "a", run: "server-secret" }, note: "kept" } as unknown as ComponentRules });
+    let deep: ComponentNode = field("bottom", {
+      rules: { value: { formula: "a", run: "server-secret" }, note: "kept" } as unknown as ComponentRules
+    });
     for (let level = 0; level < 3000; level += 1) {
       deep = { id: `layer_${level}`, type: "fieldset", configuration: {}, children: { content: [deep] } };
     }
@@ -777,8 +977,16 @@ describe("with the real parser", () => {
       problems
     );
     expect(Object.keys(compiled).sort()).toEqual(["value", "visibleWhen"]);
-    expect(compiled.visibleWhen).toEqual({ kind: "binary", operator: "gte", left: { kind: "path", path: "age" }, right: { kind: "literal", value: 18 } });
-    expect(compiled.value).toEqual({ expression: { kind: "call", name: "upper", args: [{ kind: "path", path: "name" }] }, run: "server" });
+    expect(compiled.visibleWhen).toEqual({
+      kind: "binary",
+      operator: "gte",
+      left: { kind: "path", path: "age" },
+      right: { kind: "literal", value: 18 }
+    });
+    expect(compiled.value).toEqual({
+      expression: { kind: "call", name: "upper", args: [{ kind: "path", path: "name" }] },
+      run: "server"
+    });
     expect(problems).toHaveLength(1);
     expect(problems[0]?.where).toBe("rules:f:requiredWhen");
     expect(problems[0]?.text).toBe("upper(");
@@ -876,21 +1084,103 @@ describe("a secret value where no server scope is allowed is not served (SEC-06)
       id: "f",
       version: "1",
       schemaVersion: "1",
-      root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "t", type: "text", configuration: {} }] }, ...root },
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "t", type: "text", configuration: {} }] },
+        ...root
+      },
       ...extra
     } as unknown as FormDefinition;
   }
   const served = (definition: FormDefinition): string => JSON.stringify(publicDefinition(definition));
 
   it.each([
-    ["a journey page when", formWith({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })],
-    ["a journey route when", formWith({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }] } })],
-    ["a journey-value value", formWith({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: [{ id: "v", type: "journey-value", configuration: { to: "t", value: secret } }] }] }] } })],
-    ["an own node rule", formWith({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: [{ id: "o", type: "text", configuration: {}, rules: { visibleWhen: secret } }] }] }] } })],
+    [
+      "a journey page when",
+      formWith({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })
+    ],
+    [
+      "a journey route when",
+      formWith({
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }]
+        }
+      })
+    ],
+    [
+      "a journey-value value",
+      formWith({
+        journey: {
+          journeys: [
+            {
+              id: "j",
+              pages: [
+                { id: "p", components: [{ id: "v", type: "journey-value", configuration: { to: "t", value: secret } }] }
+              ]
+            }
+          ]
+        }
+      })
+    ],
+    [
+      "an own node rule",
+      formWith({
+        journey: {
+          journeys: [
+            {
+              id: "j",
+              pages: [
+                { id: "p", components: [{ id: "o", type: "text", configuration: {}, rules: { visibleWhen: secret } }] }
+              ]
+            }
+          ]
+        }
+      })
+    ],
     ["a PDF layout when", formWith({ pdf: { layouts: [{ id: "l", kind: "generated", when: secret }] } })],
-    ["a PDF field expression", formWith({ pdf: { layouts: [{ id: "l", kind: "template", fields: [{ pdfField: "a", source: { kind: "expression", expression: secret } }] }] } })],
-    ["a children slot that is not a list", formWith({}, { children: { content: [], weird: { id: "w", type: "text", configuration: {}, rules: { requiredWhen: secret } } } })],
-    ["a children slot nested in a slot that is not a list", formWith({}, { children: { weird: { id: "w", type: "container", children: { more: { id: "x", type: "text", rules: { visibleWhen: secret } } } } } })]
+    [
+      "a PDF field expression",
+      formWith({
+        pdf: {
+          layouts: [
+            {
+              id: "l",
+              kind: "template",
+              fields: [{ pdfField: "a", source: { kind: "expression", expression: secret } }]
+            }
+          ]
+        }
+      })
+    ],
+    [
+      "a children slot that is not a list",
+      formWith(
+        {},
+        {
+          children: {
+            content: [],
+            weird: { id: "w", type: "text", configuration: {}, rules: { requiredWhen: secret } }
+          }
+        }
+      )
+    ],
+    [
+      "a children slot nested in a slot that is not a list",
+      formWith(
+        {},
+        {
+          children: {
+            weird: {
+              id: "w",
+              type: "container",
+              children: { more: { id: "x", type: "text", rules: { visibleWhen: secret } } }
+            }
+          }
+        }
+      )
+    ]
   ])("%s", (_name, definition) => {
     const before = snapshot(definition);
     expect(served(definition)).not.toContain("ZZMARK");
@@ -916,7 +1206,8 @@ describe("a secret value where no server scope is allowed is not served (SEC-06)
     expect(kernelIsJourney(author)).toBe(false);
     expect(readJourneys(definition)).toEqual([]);
     for (const copy of [publicDefinition(definition), kernelPublicDefinition(definition)]) {
-      const served = (copy.journey as unknown as { journeys: Array<{ pages: Array<Record<string, unknown>> }> }).journeys[0]!;
+      const served = (copy.journey as unknown as { journeys: Array<{ pages: Array<Record<string, unknown>> }> })
+        .journeys[0]!;
       expect(served.pages[1]).toEqual({ id: "q", components: ["t"], when: null });
       expect(validateJourneyShape(served)).toEqual(validateJourneyShape(author));
       expect(kernelIsJourney(served)).toBe(false);
@@ -924,7 +1215,9 @@ describe("a secret value where no server scope is allowed is not served (SEC-06)
       expect(JSON.stringify(copy)).not.toContain("ZZMARK");
     }
     // Nothing else gains a placeholder: a page with no when, a stripped route when, a page that is not a record.
-    const plain = kernelStripSecretJourney({ journeys: [{ id: "j", pages: [{ id: "p", routes: [{ to: "$end", when: secret }] }, 3] }, "x"] });
+    const plain = kernelStripSecretJourney({
+      journeys: [{ id: "j", pages: [{ id: "p", routes: [{ to: "$end", when: secret }] }, 3] }, "x"]
+    });
     expect(plain).toEqual({ journeys: [{ id: "j", pages: [{ id: "p", routes: [{ to: "$end" }] }, 3] }, "x"] });
     expect(kernelStripSecretJourney("x")).toBe("x");
   });
@@ -976,7 +1269,9 @@ describe("plugin function names in trees", () => {
     expect(isEvaluableExpression({ kind: "call", name: "len", args: [{ kind: "path", path: "x" }] })).toBe(true);
     expect(isExpression(call)).toBe(false);
     expect(isExpression(call, ["postcodeRegion"])).toBe(true);
-    expect(isExpression({ kind: "if", cases: [{ when: call, then: call }], else: call }, new Set(["postcodeRegion"]))).toBe(true);
+    expect(
+      isExpression({ kind: "if", cases: [{ when: call, then: call }], else: call }, new Set(["postcodeRegion"]))
+    ).toBe(true);
     expect(isExpression({ kind: "if", cases: [{ when: call, then: call }], else: call })).toBe(false);
   });
 });
@@ -988,8 +1283,19 @@ describe("kernelCompileDefinition: parse refusals reported like arity", () => {
     ["x < 1e999", "numberTooLarge"],
     ["x in [1...2]", "intervalDots"]
   ])("%s is a %s problem at its site", (formula, code) => {
-    const root = { id: "form", type: "form", configuration: {}, children: { default: [{ id: "f", type: "text", configuration: {}, rules: { visibleWhen: formula } }] } } as unknown as ComponentNode;
-    const compiled = kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, formulaFunctionSignatures());
+    const root = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: { default: [{ id: "f", type: "text", configuration: {}, rules: { visibleWhen: formula } }] }
+    } as unknown as ComponentNode;
+    const compiled = kernelCompileDefinition(
+      root,
+      undefined,
+      undefined,
+      kernelParseFormula,
+      formulaFunctionSignatures()
+    );
     expect(compiled.problems).toMatchObject([{ where: "rules:f:visibleWhen", code, text: formula }]);
     expect(compiled.problems[0]?.start).toBeTypeOf("number");
   });
@@ -999,9 +1305,20 @@ describe("kernelCompileDefinition: parse refusals reported like arity", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { default: [{ id: "f", type: "text", configuration: {}, rules: { visibleWhen: 'dateDiff(a, b, "years") > 1 and dateAdd(a, 1, unit) != null' } }] }
+      children: {
+        default: [
+          {
+            id: "f",
+            type: "text",
+            configuration: {},
+            rules: { visibleWhen: 'dateDiff(a, b, "years") > 1 and dateAdd(a, 1, unit) != null' }
+          }
+        ]
+      }
     } as unknown as ComponentNode;
-    expect(kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, formulaFunctionSignatures()).problems).toEqual([]);
+    expect(
+      kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, formulaFunctionSignatures()).problems
+    ).toEqual([]);
   });
 });
 
@@ -1049,7 +1366,10 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
     ["somePlugin(a)", "unknown"]
   ])("reads %s as %s", (formula, kind) => {
     // A plugin function name needs a signature to parse.
-    const parsed = kernelParseFormula(formula, [...formulaFunctionSignatures(), { name: "somePlugin", min: 0, max: 5 }]);
+    const parsed = kernelParseFormula(formula, [
+      ...formulaFunctionSignatures(),
+      { name: "somePlugin", min: 0, max: 5 }
+    ]);
     expect(parsed.ok, formula).toBe(true);
     expect(kernelConditionKind(parsed.ok ? parsed.expression : undefined), formula).toBe(kind);
   });
@@ -1065,11 +1385,11 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
     "sum(items)",
     "today()",
     "age(dob)",
-    "split(a, \",\")",
+    'split(a, ",")',
     "selected(group)",
     "if a then 1 else 2",
     "if a then true else 1",
-    "if a then b > 1 else \"x\""
+    'if a then b > 1 else "x"'
   ])("reads %s as other", (formula) => {
     expect(kindOf(formula), formula).toBe("other");
   });
@@ -1082,12 +1402,18 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
     expect(kernelConditionKind(tree)).toBe("boolean");
     let chain: Expression = { kind: "path", path: "a0" };
     for (let i = 1; i < 20000; i += 1) {
-      chain = { kind: "arithmetic", operator: "add", left: chain, right: { kind: "path", path: `a${i}` } } as Expression;
+      chain = {
+        kind: "arithmetic",
+        operator: "add",
+        left: chain,
+        right: { kind: "path", path: `a${i}` }
+      } as Expression;
     }
     expect(kernelConditionKind(chain)).toBe("other");
   });
 
-  const ruleSite = (id: string, rules: Record<string, unknown>): ComponentNode => ({ id, type: "text", configuration: {}, rules } as unknown as ComponentNode);
+  const ruleSite = (id: string, rules: Record<string, unknown>): ComponentNode =>
+    ({ id, type: "text", configuration: {}, rules }) as unknown as ComponentNode;
 
   it("warns, in document order, for every condition site that comes to something else, and leaves problems alone", () => {
     const root = {
@@ -1096,8 +1422,19 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
       configuration: {},
       children: {
         default: [
-          ruleSite("a", { visibleWhen: "len(name)", requiredWhen: "name = \"x\"", enabledWhen: { formula: "1 + 1", run: "both" }, readonlyWhen: "consent", value: "len(name)" }),
-          { id: "g", type: "container", configuration: {}, children: { default: [ruleSite("b", { navigationGating: '"yes"' })] } },
+          ruleSite("a", {
+            visibleWhen: "len(name)",
+            requiredWhen: 'name = "x"',
+            enabledWhen: { formula: "1 + 1", run: "both" },
+            readonlyWhen: "consent",
+            value: "len(name)"
+          }),
+          {
+            id: "g",
+            type: "container",
+            configuration: {},
+            children: { default: [ruleSite("b", { navigationGating: '"yes"' })] }
+          },
           ruleSite("c", { visibleWhen: "5" })
         ]
       }
@@ -1107,16 +1444,37 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
         {
           id: "j",
           pages: [
-            { id: "p1", components: [], routes: [{ to: "p2", when: "name + 1" }, { to: "p3", when: "empty(name)" }, { to: "p3", when: "name" }] },
-            { id: "p2", components: [{ id: "own", type: "journey-value", configuration: {}, rules: { visibleWhen: "sum(items)" } }], routes: [{ to: "$end", when: "upper(name)" }] }
+            {
+              id: "p1",
+              components: [],
+              routes: [
+                { to: "p2", when: "name + 1" },
+                { to: "p3", when: "empty(name)" },
+                { to: "p3", when: "name" }
+              ]
+            },
+            {
+              id: "p2",
+              components: [
+                { id: "own", type: "journey-value", configuration: {}, rules: { visibleWhen: "sum(items)" } }
+              ],
+              routes: [{ to: "$end", when: "upper(name)" }]
+            }
           ]
         }
       ]
     };
-    const pdf = { layouts: [{ id: "l1", when: "2" }, { id: "l2", when: "name = \"x\"" }] };
+    const pdf = {
+      layouts: [
+        { id: "l1", when: "2" },
+        { id: "l2", when: 'name = "x"' }
+      ]
+    };
     const compiled = kernelCompileDefinition(root, journey, pdf, kernelParseFormula, formulaFunctionSignatures());
     expect(compiled.problems).toEqual([]);
-    expect((compiled.warnings ?? []).map((w) => `${w.where} ${w.code} ${w.severity} ${JSON.stringify(w.params)}`)).toEqual([
+    expect(
+      (compiled.warnings ?? []).map((w) => `${w.where} ${w.code} ${w.severity} ${JSON.stringify(w.params)}`)
+    ).toEqual([
       'rules:a:visibleWhen condition.notBoolean warning {"key":"visibleWhen"}',
       'rules:a:enabledWhen condition.notBoolean warning {"key":"enabledWhen"}',
       'rules:b:navigationGating condition.notBoolean warning {"key":"navigationGating"}',
@@ -1128,7 +1486,9 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
       'journey:j:page:p2:route:0 condition.notBoolean warning {"key":"when"}',
       'pdf:l1 condition.notBoolean warning {"key":"when"}'
     ]);
-    expect(kernelConditionWarnings(compiled.definition.root, compiled.definition.journey, compiled.definition.pdf)).toEqual(compiled.warnings);
+    expect(
+      kernelConditionWarnings(compiled.definition.root, compiled.definition.journey, compiled.definition.pdf)
+    ).toEqual(compiled.warnings);
     expect(COMPILE_FUNCTIONS).toContain(kernelConditionWarnings);
     expect(COMPILE_FUNCTIONS).toContain(kernelConditionKind);
   });
@@ -1138,9 +1498,26 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { default: [ruleSite("a", { visibleWhen: "name = \"x\"", requiredWhen: "consent", enabledWhen: "coalesce(a, true)", value: "len(name)", defaultValue: "1" }), ruleSite("b", { visibleWhen: "len(" })] }
+      children: {
+        default: [
+          ruleSite("a", {
+            visibleWhen: 'name = "x"',
+            requiredWhen: "consent",
+            enabledWhen: "coalesce(a, true)",
+            value: "len(name)",
+            defaultValue: "1"
+          }),
+          ruleSite("b", { visibleWhen: "len(" })
+        ]
+      }
     } as unknown as ComponentNode;
-    const compiled = kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, formulaFunctionSignatures());
+    const compiled = kernelCompileDefinition(
+      root,
+      undefined,
+      undefined,
+      kernelParseFormula,
+      formulaFunctionSignatures()
+    );
     expect(compiled.warnings).toEqual([]);
     expect(compiled.problems).toHaveLength(1);
   });
@@ -1276,7 +1653,9 @@ describe("kernelRegexRisky", () => {
     const started = Date.now();
     for (const pattern of ["\\u{41", "[\\u{41]", "\\u{", "a\\u{41", "(\\u{41)+", "\\u{}", "\\u{4g}"]) {
       expect(kernelRegexRisky(pattern)).toBe(false);
-      expect(kernelRegexEscape(pattern, pattern.indexOf("\\"), false)?.next ?? 99).toBeGreaterThan(pattern.indexOf("\\"));
+      expect(kernelRegexEscape(pattern, pattern.indexOf("\\"), false)?.next ?? 99).toBeGreaterThan(
+        pattern.indexOf("\\")
+      );
     }
     expect(kernelRegexRisky("\\u{41}+")).toBe(false);
     expect(Date.now() - started).toBeLessThan(1000);
@@ -1284,7 +1663,44 @@ describe("kernelRegexRisky", () => {
 
   // The parse advances on every source (fuzz of tokens that could hang the reader, bounded).
   it(seeded("answers every random source made of pattern tokens"), () => {
-    const tokens = ["\\u{41", "\\u{", "\\u0041", "[", "]", "[^", "(", ")", "(?:", "(?i:", "(?<n>", "(?=", "?", "+", "*", "{", "}", "{2,3}", "{1,", "\\p{L}", "\\p{", "\\k<n>", "\\k<", "|", "a", "b", "\\d", "\\w", ",", "1", "\\", "^", "$", ".", "-", "\\1"];
+    const tokens = [
+      "\\u{41",
+      "\\u{",
+      "\\u0041",
+      "[",
+      "]",
+      "[^",
+      "(",
+      ")",
+      "(?:",
+      "(?i:",
+      "(?<n>",
+      "(?=",
+      "?",
+      "+",
+      "*",
+      "{",
+      "}",
+      "{2,3}",
+      "{1,",
+      "\\p{L}",
+      "\\p{",
+      "\\k<n>",
+      "\\k<",
+      "|",
+      "a",
+      "b",
+      "\\d",
+      "\\w",
+      ",",
+      "1",
+      "\\",
+      "^",
+      "$",
+      ".",
+      "-",
+      "\\1"
+    ];
     let state = seedFor(12345);
     const next = (): number => {
       state = (state * 1664525 + 1013904223) % 4294967296;
@@ -1303,19 +1719,19 @@ describe("kernelRegexRisky", () => {
   });
 
   // Regexp modifiers parse as groups; a source the reader cannot follow is risky when the engine reads it.
-  it.each([
-    "^(?i:(a+)+)$",
-    "^(a+)+(?i:b)?$",
-    "^(?-i:(a+)+)$",
-    "^(?is-m:(\\w+\\s?)+)$",
-    "^(?i:a)(?<n>(a+)+)$"
-  ])("flags %s, which the parser alone could not read as a pattern", (pattern) => {
-    expect(kernelRegexRisky(pattern)).toBe(true);
-  });
+  it.each(["^(?i:(a+)+)$", "^(a+)+(?i:b)?$", "^(?-i:(a+)+)$", "^(?is-m:(\\w+\\s?)+)$", "^(?i:a)(?<n>(a+)+)$"])(
+    "flags %s, which the parser alone could not read as a pattern",
+    (pattern) => {
+      expect(kernelRegexRisky(pattern)).toBe(true);
+    }
+  );
 
-  it.each(["^(?i:abc)$", "^(?-i:[a-z]+)$", "^(?i:a|b)+$", "^(?s:.)$", "^(?i:[a-z]+)-(?i:\\d+)$"])("does not flag the linear pattern %s with modifier groups", (pattern) => {
-    expect(kernelRegexRisky(pattern)).toBe(false);
-  });
+  it.each(["^(?i:abc)$", "^(?-i:[a-z]+)$", "^(?i:a|b)+$", "^(?s:.)$", "^(?i:[a-z]+)-(?i:\\d+)$"])(
+    "does not flag the linear pattern %s with modifier groups",
+    (pattern) => {
+      expect(kernelRegexRisky(pattern)).toBe(false);
+    }
+  );
 
   // Repeats with a bound that varies, and chains of overlapping unbounded repeats.
   it.each([
@@ -1382,7 +1798,14 @@ describe("kernelRegexRisky", () => {
     expect(kernelRegexRisky(pattern)).toBe(false);
   });
 
-  it.each(["^(\\p{L}+)+$", "^(?:\\p{L}+\\p{Lu}?)+$", "^(?:[\\p{L}\\p{N}]+\\p{Nd}?)+$", "^(\\P{L}+)+$", "^(\\p{Script=Latin}+)+$", "^(?:\\p{L}+[ ]?)+$"])("still flags the overlapping property pattern %s", (pattern) => {
+  it.each([
+    "^(\\p{L}+)+$",
+    "^(?:\\p{L}+\\p{Lu}?)+$",
+    "^(?:[\\p{L}\\p{N}]+\\p{Nd}?)+$",
+    "^(\\P{L}+)+$",
+    "^(\\p{Script=Latin}+)+$",
+    "^(?:\\p{L}+[ ]?)+$"
+  ])("still flags the overlapping property pattern %s", (pattern) => {
     expect(kernelRegexRisky(pattern)).toBe(true);
   });
 
@@ -1395,15 +1818,34 @@ describe("kernelRegexRisky", () => {
 
 describe("kernelCompileDefinition: the riskyPatterns policy", () => {
   const formRoot = (visibleWhen: string): ComponentNode =>
-    ({ id: "form", type: "form", configuration: {}, children: { default: [{ id: "f", type: "text", configuration: {}, rules: { visibleWhen } }] } }) as unknown as ComponentNode;
+    ({
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: { default: [{ id: "f", type: "text", configuration: {}, rules: { visibleWhen } }] }
+    }) as unknown as ComponentNode;
   const compile = (formula: string, policy?: unknown) =>
-    kernelCompileDefinition(formRoot(formula), undefined, undefined, kernelParseFormula, formulaFunctionSignatures(), policy);
+    kernelCompileDefinition(
+      formRoot(formula),
+      undefined,
+      undefined,
+      kernelParseFormula,
+      formulaFunctionSignatures(),
+      policy
+    );
 
   it("refuses a literal risky matches pattern by default, at the word matches, naming the pattern", () => {
     const formula = 'name != "" and matches(name, "(a+)+$")';
     const compiled = compile(formula);
     expect(compiled.problems).toMatchObject([
-      { where: "rules:f:visibleWhen", code: "pattern.risky", params: { pattern: "(a+)+$" }, start: formula.indexOf("matches"), end: formula.indexOf("matches") + 7, text: formula }
+      {
+        where: "rules:f:visibleWhen",
+        code: "pattern.risky",
+        params: { pattern: "(a+)+$" },
+        start: formula.indexOf("matches"),
+        end: formula.indexOf("matches") + 7,
+        text: formula
+      }
     ]);
     expect(compiled.problems[0]?.message).toContain("(a+)+$");
     // The rule is dropped, as one that does not parse is.
@@ -1412,7 +1854,9 @@ describe("kernelCompileDefinition: the riskyPatterns policy", () => {
 
   it("finds it nested in calls, ifs and logic, and 'refuse' reads as the default", () => {
     expect(compile('if matches(a, "(x*)*") then true else false', "refuse").problems).toHaveLength(1);
-    expect(compile('not (b = 1 or upper(a) = "x" or sum(1, if c then matches(a, "(.+)+") else false) > 0)').problems).toHaveLength(1);
+    expect(
+      compile('not (b = 1 or upper(a) = "x" or sum(1, if c then matches(a, "(.+)+") else false) > 0)').problems
+    ).toHaveLength(1);
     expect(compile('matches(a, "(x+)+")', "anything else").problems).toHaveLength(1);
   });
 
@@ -1420,52 +1864,129 @@ describe("kernelCompileDefinition: the riskyPatterns policy", () => {
     const formula = 'matches(name, "(a+)+$")';
     const allowed = compile(formula, "allow");
     expect(allowed.problems).toEqual([]);
-    expect((allowed.definition.root.children?.default?.[0] as ComponentNode).rules?.visibleWhen).toMatchObject({ kind: "call", name: "matches" });
+    expect((allowed.definition.root.children?.default?.[0] as ComponentNode).rules?.visibleWhen).toMatchObject({
+      kind: "call",
+      name: "matches"
+    });
     expect(compile('matches(name, "[A-Z]\\d+")').problems).toEqual([]);
     expect(compile("matches(name, pattern)").problems).toEqual([]);
     expect(compile('contains(name, "(a+)+")').problems).toEqual([]);
   });
 
   it("applies to journeys and PDF layouts, and to a compiled layout's tree read again", () => {
-    const journey = { journeys: [{ id: "j", pages: [{ id: "p", components: [], routes: [{ to: "$end", when: 'matches(a, "(a+)+")' }] }] }] };
+    const journey = {
+      journeys: [
+        { id: "j", pages: [{ id: "p", components: [], routes: [{ to: "$end", when: 'matches(a, "(a+)+")' }] }] }
+      ]
+    };
     const pdf = { layouts: [{ id: "l", when: 'matches(a, "(a*)*")' }] };
-    const compiled = kernelCompileDefinition(formRoot("true"), journey, pdf, kernelParseFormula, formulaFunctionSignatures());
-    expect(compiled.problems.map((problem) => `${problem.where} ${problem.code}`)).toEqual(["journey:j:page:p:route:0 pattern.risky", "pdf:l pattern.risky"]);
+    const compiled = kernelCompileDefinition(
+      formRoot("true"),
+      journey,
+      pdf,
+      kernelParseFormula,
+      formulaFunctionSignatures()
+    );
+    expect(compiled.problems.map((problem) => `${problem.where} ${problem.code}`)).toEqual([
+      "journey:j:page:p:route:0 pattern.risky",
+      "pdf:l pattern.risky"
+    ]);
     // A compiled layout's tree compiled again (the PDF render's read) is looked at too.
-    const tree = { kind: "call", name: "matches", args: [{ kind: "path", path: "a" }, { kind: "literal", value: "(a+)+" }] } as Expression;
-    const treed = kernelCompileDefinition(formRoot("true"), undefined, { layouts: [{ id: "l", when: tree }] }, kernelParseFormula, formulaFunctionSignatures(), undefined, true);
+    const tree = {
+      kind: "call",
+      name: "matches",
+      args: [
+        { kind: "path", path: "a" },
+        { kind: "literal", value: "(a+)+" }
+      ]
+    } as Expression;
+    const treed = kernelCompileDefinition(
+      formRoot("true"),
+      undefined,
+      { layouts: [{ id: "l", when: tree }] },
+      kernelParseFormula,
+      formulaFunctionSignatures(),
+      undefined,
+      true
+    );
     expect(treed.problems.map((problem) => `${problem.where} ${problem.code}`)).toEqual(["pdf:l pattern.risky"]);
     expect((treed.definition.pdf as { layouts: { when?: unknown }[] }).layouts[0]?.when).toBeUndefined();
-    expect(kernelCompileDefinition(formRoot("true"), undefined, { layouts: [{ id: "l", when: tree }] }, kernelParseFormula, formulaFunctionSignatures(), "allow", true).problems).toEqual([]);
+    expect(
+      kernelCompileDefinition(
+        formRoot("true"),
+        undefined,
+        { layouts: [{ id: "l", when: tree }] },
+        kernelParseFormula,
+        formulaFunctionSignatures(),
+        "allow",
+        true
+      ).problems
+    ).toEqual([]);
   });
 });
 
 // Gaps in the regex reader: code points, short group repeats, the cubic email shape, the time budget.
 describe("kernelRegexRisky: code points, short group repeats, the cubic email shape, the step budget", () => {
   // A quantifier binds to the whole astral character, however it is written.
-  it.each(["^(😀+)+$", "^(😀*)*$", "^(\\ud83d\\ude00+)+$", "^(😀|\\u{1F600})+$", "^(?:[😀-😅]+)+$", "^(\\u{1F600}+)+$"])("flags the astral shape %s", (pattern) => {
+  it.each([
+    "^(😀+)+$",
+    "^(😀*)*$",
+    "^(\\ud83d\\ude00+)+$",
+    "^(😀|\\u{1F600})+$",
+    "^(?:[😀-😅]+)+$",
+    "^(\\u{1F600}+)+$"
+  ])("flags the astral shape %s", (pattern) => {
     expect(kernelRegexRisky(pattern)).toBe(true);
   });
 
-  it.each(["^😀+$", "^(😀|😁)+$", "^[😀-😅]+$", "^(?:😀 ?)+$", "^\\ud83d\\ude00+$", "^(😀\\d)+$"])("does not flag the linear astral pattern %s", (pattern) => {
-    expect(kernelRegexRisky(pattern)).toBe(false);
-  });
+  it.each(["^😀+$", "^(😀|😁)+$", "^[😀-😅]+$", "^(?:😀 ?)+$", "^\\ud83d\\ude00+$", "^(😀\\d)+$"])(
+    "does not flag the linear astral pattern %s",
+    (pattern) => {
+      expect(kernelRegexRisky(pattern)).toBe(false);
+    }
+  );
 
   // A group repeated 3 to 7 times is a polynomial of that degree when it holds an unbounded repeat.
-  it.each(["^(a+){7}$", "^(a+){2,7}$", "^(.*a){7}$", "^(\\d+\\d?){1,7}$", "^(a*){5}b", "^(\\w+\\s?){1,7}$", "^(?:a+){3}$"])("flags the short group repeat %s", (pattern) => {
+  it.each([
+    "^(a+){7}$",
+    "^(a+){2,7}$",
+    "^(.*a){7}$",
+    "^(\\d+\\d?){1,7}$",
+    "^(a*){5}b",
+    "^(\\w+\\s?){1,7}$",
+    "^(?:a+){3}$"
+  ])("flags the short group repeat %s", (pattern) => {
     expect(kernelRegexRisky(pattern)).toBe(true);
   });
 
-  it.each(["^(\\d{1,3}\\.){3}\\d{1,3}$", "^([a-z]{1,8}-){2,5}[a-z]+$", "^(\\d{3}-?){3}$", "^(a|b){3,7}$", "^(a|a){3}$", "^([A-Z][a-z]*){1,4}$", "^(\\d+,){2,5}\\d+$", "(a+){2}"])("does not flag the bounded or delimited group repeat %s", (pattern) => {
+  it.each([
+    "^(\\d{1,3}\\.){3}\\d{1,3}$",
+    "^([a-z]{1,8}-){2,5}[a-z]+$",
+    "^(\\d{3}-?){3}$",
+    "^(a|b){3,7}$",
+    "^(a|a){3}$",
+    "^([A-Z][a-z]*){1,4}$",
+    "^(\\d+,){2,5}\\d+$",
+    "(a+){2}"
+  ])("does not flag the bounded or delimited group repeat %s", (pattern) => {
     expect(kernelRegexRisky(pattern)).toBe(false);
   });
 
   // Three unbounded repeats where the last meets only the end are cubic on text that fails there.
-  it.each(["^\\S+@\\S+\\.\\S+$", ".+@.+\\..+", "^.*a.*a.*$", "^\\w+\\s?\\w+\\s?\\w+$"])("flags the chain whose last repeat meets the end %s", (pattern) => {
-    expect(kernelRegexRisky(pattern)).toBe(true);
-  });
+  it.each(["^\\S+@\\S+\\.\\S+$", ".+@.+\\..+", "^.*a.*a.*$", "^\\w+\\s?\\w+\\s?\\w+$"])(
+    "flags the chain whose last repeat meets the end %s",
+    (pattern) => {
+      expect(kernelRegexRisky(pattern)).toBe(true);
+    }
+  );
 
-  it.each(["^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", "\\s*[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\s*", ".+@.+\\.com", "^[a-z]+@\\d+\\.[a-z]+$", "^\\S+@[a-z]+\\.[a-z]+$"])("does not flag the stricter email %s", (pattern) => {
+  it.each([
+    "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+    "\\s*[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\s*",
+    ".+@.+\\.com",
+    "^[a-z]+@\\d+\\.[a-z]+$",
+    "^\\S+@[a-z]+\\.[a-z]+$"
+  ])("does not flag the stricter email %s", (pattern) => {
     expect(kernelRegexRisky(pattern)).toBe(false);
   });
 
@@ -1473,12 +1994,31 @@ describe("kernelRegexRisky: code points, short group repeats, the cubic email sh
   // classes (1,300 characters) used 22,000 steps and the whole 250 ms interrupt in QuickJS.
   it("reads a source in at most 3,000 steps: a small alternation passes, a 150-way one is risky", () => {
     expect(kernelRegexStepsMax()).toBe(3000);
-    const alternation = (count: number): string => "^(" + Array.from({ length: count }, (_, i) => "[" + String.fromCharCode(0x4e00 + i * 3) + "-" + String.fromCharCode(0x4e00 + i * 3 + 1) + "]").join("|") + ")+$";
+    const alternation = (count: number): string =>
+      "^(" +
+      Array.from(
+        { length: count },
+        (_, i) => "[" + String.fromCharCode(0x4e00 + i * 3) + "-" + String.fromCharCode(0x4e00 + i * 3 + 1) + "]"
+      ).join("|") +
+      ")+$";
     expect(kernelRegexRisky(alternation(40))).toBe(false);
     expect(kernelRegexRisky(alternation(150))).toBe(true);
     // Property sets weigh more than a pair of characters: a few passes, a stack of them runs out.
     expect(kernelRegexRisky("^\\p{L}+(?: \\p{L}+)*$")).toBe(false);
-    const heavy = "^(?:" + Array.from({ length: 8 }, (_, k) => "[" + Array.from({ length: 40 }, (_, i) => String.fromCharCode(0x4e00 + k * 1000 + i * 3) + "-" + String.fromCharCode(0x4e00 + k * 1000 + i * 3 + 1)).join("") + "]").join("|") + ")+$";
+    const heavy =
+      "^(?:" +
+      Array.from(
+        { length: 8 },
+        (_, k) =>
+          "[" +
+          Array.from(
+            { length: 40 },
+            (_, i) =>
+              String.fromCharCode(0x4e00 + k * 1000 + i * 3) + "-" + String.fromCharCode(0x4e00 + k * 1000 + i * 3 + 1)
+          ).join("") +
+          "]"
+      ).join("|") +
+      ")+$";
     expect(heavy.length).toBeLessThan(2000);
     expect(kernelRegexRisky(heavy)).toBe(true);
   });
@@ -1500,14 +2040,22 @@ describe("a data grid's bound formulas in the compile", () => {
       rules,
       children: { content: [{ id: "qty", type: "number", configuration: {} }] }
     }) as unknown as ComponentNode;
-  const formOf = (...children: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } });
+  const formOf = (...children: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: children }
+  });
 
   it("compiles minRows and maxRows to trees, server scopes allowed, as the kernel-applied keys", () => {
     expect(kernelIsServerRuleKey("minRows")).toBe(true);
     expect(kernelIsServerRuleKey("maxRows")).toBe(true);
     expect(kernelIsRuleKey("minRows")).toBe(true);
     const compiled = kernelCompileDefinition(
-      formOf({ id: "people", type: "number", configuration: {} }, grid({ minRows: "people", maxRows: { formula: "people + 2", run: "server" } })),
+      formOf(
+        { id: "people", type: "number", configuration: {} },
+        grid({ minRows: "people", maxRows: { formula: "people + 2", run: "server" } })
+      ),
       undefined,
       undefined,
       parse,
@@ -1524,7 +2072,12 @@ describe("a data grid's bound formulas in the compile", () => {
     const root = formOf(grid({ minRows: "3 +" }));
     const compiled = kernelCompileDefinition(root, undefined, undefined, parse, formulaFunctionSignatures());
     expect(compiled.problems.map((problem) => problem.where)).toEqual(["rules:lines:minRows"]);
-    expect(kernelProblemRunsOnServer({ nodeById: { lines: root.children?.content?.[0] as ComponentNode } }, "rules:lines:minRows")).toBe(true);
+    expect(
+      kernelProblemRunsOnServer(
+        { nodeById: { lines: root.children?.content?.[0] as ComponentNode } },
+        "rules:lines:minRows"
+      )
+    ).toBe(true);
   });
 
   it("warns rule.unsupportedScope for a bound that reads row., wherever it reads it", () => {
@@ -1536,9 +2089,9 @@ describe("a data grid's bound formulas in the compile", () => {
       formulaFunctionSignatures()
     );
     expect(compiled.problems).toEqual([]);
-    expect((compiled.warnings ?? []).map((w) => `${w.where} ${w.code} ${w.severity} ${JSON.stringify(w.params)}`)).toEqual([
-      'rules:lines:minRows rule.unsupportedScope warning {"key":"minRows"}'
-    ]);
+    expect(
+      (compiled.warnings ?? []).map((w) => `${w.where} ${w.code} ${w.severity} ${JSON.stringify(w.params)}`)
+    ).toEqual(['rules:lines:minRows rule.unsupportedScope warning {"key":"minRows"}']);
     expect(kernelConditionWarnings(compiled.definition.root, undefined, undefined)).toEqual(compiled.warnings);
   });
 
@@ -1548,7 +2101,13 @@ describe("a data grid's bound formulas in the compile", () => {
     expect(kernelTreeReadsRow({ kind: "path", path: "row" })).toBe(true);
     expect(kernelTreeReadsRow({ kind: "path", path: "rows.qty" })).toBe(false);
     expect(kernelTreeReadsRow({ kind: "call", name: "max", args: [{ kind: "literal", value: 1 }, row] })).toBe(true);
-    expect(kernelTreeReadsRow({ kind: "if", cases: [{ when: { kind: "literal", value: true }, then: { kind: "literal", value: 1 } }], else: row })).toBe(true);
+    expect(
+      kernelTreeReadsRow({
+        kind: "if",
+        cases: [{ when: { kind: "literal", value: true }, then: { kind: "literal", value: 1 } }],
+        else: row
+      })
+    ).toBe(true);
     expect(kernelTreeReadsRow({ kind: "literal", value: { kind: "path", path: "row.qty" } })).toBe(false);
     expect(kernelTreeReadsRow(undefined)).toBe(false);
     expect(COMPILE_FUNCTIONS).toContain(kernelTreeReadsRow);
@@ -1556,7 +2115,10 @@ describe("a data grid's bound formulas in the compile", () => {
 
   it("strips a server-secret bound from the public copy", () => {
     const root = formOf(grid({ minRows: { formula: "3", run: "server-secret" }, maxRows: "9" }));
-    const rules = (kernelStripSecretRules(root).children?.content?.[0] as ComponentNode).rules as Record<string, unknown>;
+    const rules = (kernelStripSecretRules(root).children?.content?.[0] as ComponentNode).rules as Record<
+      string,
+      unknown
+    >;
     expect(rules).toEqual({ maxRows: "9" });
   });
 

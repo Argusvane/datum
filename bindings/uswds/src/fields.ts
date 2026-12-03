@@ -46,10 +46,12 @@ import type { Lit, TemplateResult } from "../../../engine/form-engine/render/liv
 import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 
 /** A class list from names, skipping empty ones. */
-export const cls = (...names: ReadonlyArray<string | false | undefined>): string => names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
+export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
+  names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
 
 /** `aria-describedby` from the ids that exist (the state's own list), else no attribute. */
-export const describedByOf = (ids: readonly string[] | undefined): string | undefined => (ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined);
+export const describedByOf = (ids: readonly string[] | undefined): string | undefined =>
+  ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined;
 
 /** The first control of a field, for a summary link: USWDS's guidance links an error to the control. */
 export function firstControl(field: HTMLElement): HTMLElement | null {
@@ -91,7 +93,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   /** USWDS's asterisk, `abbr[title=required]` (usa-address-form.twig), the form's `required` word. */
   const requiredMark = (s: Pick<FieldState, "required" | "words">): View => {
     const mark = s.required ? s.words("required") : "";
-    return mark === "" ? nothing : html` <abbr title=${s.words("requiredTitle")} class="usa-hint usa-hint--required">${mark}</abbr>`;
+    return mark === ""
+      ? nothing
+      : html` <abbr title=${s.words("requiredTitle")} class="usa-hint usa-hint--required">${mark}</abbr>`;
   };
 
   const label = (s: FieldState, invalid: boolean): View =>
@@ -101,11 +105,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     html`<legend id=${s.labelId} class=${cls("usa-legend", s.hideLabel && "usa-sr-only")}>${s.label}${requiredMark(s)}</legend>`;
 
   const hint = (s: FieldState): View =>
-    s.hint !== undefined && s.hint !== "" ? html`<span id=${ifDefined(s.hintId)} class="usa-hint">${s.hint}</span>` : nothing;
+    s.hint !== undefined && s.hint !== ""
+      ? html`<span id=${ifDefined(s.hintId)} class="usa-hint">${s.hint}</span>`
+      : nothing;
 
   /** usa-error-message with the `role="alert"` USWDS's templates give it (usa-input.twig, the form patterns). */
   const error = (s: FieldState): View =>
-    s.errors.length === 0 || s.errorId === undefined ? nothing : html`<span id=${s.errorId} class="usa-error-message" role="alert">${s.errors.join("; ")}</span>`;
+    s.errors.length === 0 || s.errorId === undefined
+      ? nothing
+      : html`<span id=${s.errorId} class="usa-error-message" role="alert">${s.errors.join("; ")}</span>`;
 
   /**
    * Warnings and info, in USWDS's own slim alerts and never in its error styling. Both sit under
@@ -115,7 +123,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     s.notices.length === 0 || s.noticeId === undefined
       ? nothing
       : html`<div id=${s.noticeId} class="datum-usa-notices" data-notices>${s.notices.map(
-          (notice) => html`<div class=${`usa-alert usa-alert--${notice.severity} usa-alert--slim`} data-severity=${notice.severity}><div class="usa-alert__body"><p class="usa-alert__text"><span class="usa-sr-only">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</p></div></div>`
+          (notice) =>
+            html`<div class=${`usa-alert usa-alert--${notice.severity} usa-alert--slim`} data-severity=${notice.severity}><div class="usa-alert__body"><p class="usa-alert__text"><span class="usa-sr-only">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</p></div></div>`
         )}</div>`;
 
   /**
@@ -138,10 +147,13 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const textField = (s: TextFieldState, control: View): TemplateResult => {
     const invalid = invalidOf(s);
     const group = html`<div class=${groupClass(invalid)}>${label(s, invalid)}${hint(s)}${error(s)}${control}${notices(s)}</div>`;
-    return s.characterCount === undefined ? group : html`<div class="usa-character-count">${group}${count(s.characterCount)}</div>`;
+    return s.characterCount === undefined
+      ? group
+      : html`<div class="usa-character-count">${group}${count(s.characterCount)}</div>`;
   };
 
-  const spellcheck = (value: boolean | undefined): string | undefined => (value === undefined ? undefined : String(value));
+  const spellcheck = (value: boolean | undefined): string | undefined =>
+    value === undefined ? undefined : String(value);
   const flag = (on: boolean): "true" | typeof nothing => (on ? "true" : nothing);
 
   /** A box's affixes, as usa-input-group holds them. */
@@ -152,7 +164,11 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** A box inside an input group carries no error border of its own: the group draws it. */
   const boxClass = (s: TextFieldState, base: string): string =>
-    cls(base, s.characterCount !== undefined && "usa-character-count__field", invalidOf(s) && s.prefix === undefined && s.suffix === undefined && "usa-input--error");
+    cls(
+      base,
+      s.characterCount !== undefined && "usa-character-count__field",
+      invalidOf(s) && s.prefix === undefined && s.suffix === undefined && "usa-input--error"
+    );
 
   // ── Text ───────────────────────────────────────────────────────────────────────────────────
 
@@ -161,7 +177,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     name: "uswds-text",
     // USWDS's alert, input group and character-count markup are drawn as the DS writes them; its tooltip is a script's.
     // The count is drawn as USWDS's script leaves it, with the renderer counting and announcing (`countsCharacters: "renderer"`).
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -200,7 +225,14 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const textarea: FieldAdapter<TextareaFieldState> = {
     kind: "field",
     name: "uswds-textarea",
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -249,7 +281,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "uswds-number",
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       const whole = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0;
@@ -293,7 +333,13 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const select: FieldAdapter<SelectFieldState> = {
     kind: "field",
     name: "uswds-select",
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const invalid = s.errors.length > 0;
       return html`<div class=${groupClass(invalid)}>
@@ -324,7 +370,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** An option's help, inside its label as USWDS writes `usa-radio__label-description`. */
   const optionHint = (option: ChoiceOption, kind: "radio" | "checkbox"): View =>
-    option.hint !== undefined && option.hintId !== undefined ? html`<span id=${option.hintId} class=${`usa-${kind}__label-description`}>${option.hint}</span>` : nothing;
+    option.hint !== undefined && option.hintId !== undefined
+      ? html`<span id=${option.hintId} class=${`usa-${kind}__label-description`}>${option.hint}</span>`
+      : nothing;
 
   /** The fieldset a choice group draws: legend, hint, error, the items, notices. While read-only the renderer gives a radio group the `radiogroup` role. */
   const choiceGroup = (s: FieldState, items: View): TemplateResult => {
@@ -367,7 +415,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     },
     // The checked radio, else the first: where a summary link to a group lands. (One selector list would
     // match the first radio in tree order whichever is checked.)
-    focusTarget: (field) => field.querySelector<HTMLElement>("input.usa-radio__input:checked") ?? field.querySelector<HTMLElement>("input.usa-radio__input")
+    focusTarget: (field) =>
+      field.querySelector<HTMLElement>("input.usa-radio__input:checked") ??
+      field.querySelector<HTMLElement>("input.usa-radio__input")
   };
 
   const checkboxes: FieldAdapter<CheckboxesFieldState> = {
@@ -453,7 +503,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   };
 
   const readParts = (group: Element | null): DateParts => {
-    const read = (part: Part): string => group?.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
+    const read = (part: Part): string =>
+      group?.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
     return { year: read("year"), month: read("month"), day: read("day") };
   };
 
@@ -464,7 +515,10 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     template(s, on) {
       const invalid = s.errors.length > 0;
       const report = (event: Event, interim: boolean): void => {
-        on.parts(readParts((event.currentTarget as Element).closest(".usa-memorable-date")), interim ? { interim: true } : undefined);
+        on.parts(
+          readParts((event.currentTarget as Element).closest(".usa-memorable-date")),
+          interim ? { interim: true } : undefined
+        );
       };
       // An invalid date marks the boxes that need work: those it lacks, else every box.
       const marked = (part: Part): boolean => invalid && (s.missingParts.length === 0 || s.missingParts.includes(part));
@@ -477,8 +531,10 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       };
       // The select's options are 1 to 12, unpadded, as USWDS writes them; the stored month may be padded.
       const month = s.parts.month === "" ? "" : String(Number(s.parts.month) || s.parts.month);
-      const partHint = (part: Part): View => html`<span class="usa-hint usa-sr-only" id="${s.id}-${part}-hint">${s.words(PART_HINT[part])}</span>`;
-      const partLabel = (part: Part): View => html`<label class="usa-label" for="${s.id}__${part}">${s.words(PART_WORD[part])}</label>`;
+      const partHint = (part: Part): View =>
+        html`<span class="usa-hint usa-sr-only" id="${s.id}-${part}-hint">${s.words(PART_HINT[part])}</span>`;
+      const partLabel = (part: Part): View =>
+        html`<label class="usa-label" for="${s.id}__${part}">${s.words(PART_WORD[part])}</label>`;
       const monthBox = html`<div class="usa-form-group usa-form-group--month usa-form-group--select">
         ${partLabel("month")}${partHint("month")}
         <select
@@ -523,14 +579,21 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       </div>`;
     },
     // The first box the date still lacks, in the order the boxes stand (month, day, year): where a summary link to a date lands.
-    focusTarget: (field, s) => datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="month"]')
+    focusTarget: (field, s) =>
+      datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="month"]')
   };
 
   // ── Button ─────────────────────────────────────────────────────────────────────────────────
 
   /** Datum's variants in USWDS's: secondary is the outline button, danger USWDS's red `secondary`, dark and light its gray `base`. */
   const buttonVariant = (variant: string | undefined): string | false =>
-    variant === "secondary" || variant === "light" ? "usa-button--outline" : variant === "danger" || variant === "warning" ? "usa-button--secondary" : variant === "dark" ? "usa-button--base" : false;
+    variant === "secondary" || variant === "light"
+      ? "usa-button--outline"
+      : variant === "danger" || variant === "warning"
+        ? "usa-button--secondary"
+        : variant === "dark"
+          ? "usa-button--base"
+          : false;
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

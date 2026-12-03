@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { createAddPopover, layoutNameForFile } from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
 import { createPdfBuilderMode } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import { defineBuilderOverview, type DatumBuilderOverviewElement } from "../form-engine/builder/overview/overview-surface.js";
+import {
+  defineBuilderOverview,
+  type DatumBuilderOverviewElement
+} from "../form-engine/builder/overview/overview-surface.js";
 import type { PdfConfiguration, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
@@ -35,7 +38,17 @@ const FORM: ComponentNode = {
   children: {
     content: [
       { id: "name", type: "text", configuration: { label: "Name" } },
-      { id: "colour", type: "radio", configuration: { label: "Colour", options: [{ value: "red", label: "Red" }, { value: "green", label: "Green" }] } },
+      {
+        id: "colour",
+        type: "radio",
+        configuration: {
+          label: "Colour",
+          options: [
+            { value: "red", label: "Red" },
+            { value: "green", label: "Green" }
+          ]
+        }
+      },
       { id: "phone", type: "text", configuration: { label: "Phone" } },
       { id: "submit", type: "button", configuration: { label: "Send", action: "submit" } }
     ]
@@ -46,8 +59,23 @@ const FIELDS: PdfTemplateInfo = {
   pageCount: 1,
   pages: [{ index: 1, width: 612, height: 792 }],
   fields: [
-    { name: "Name", kind: "text", page: 1, rect: { x: 10, y: 700, width: 100, height: 14 }, readOnly: false, required: false },
-    { name: "Colour", kind: "radio", page: 1, rect: { x: 10, y: 600, width: 12, height: 12 }, options: ["1", "2"], readOnly: false, required: false }
+    {
+      name: "Name",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 700, width: 100, height: 14 },
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Colour",
+      kind: "radio",
+      page: 1,
+      rect: { x: 10, y: 600, width: 12, height: 12 },
+      options: ["1", "2"],
+      readOnly: false,
+      required: false
+    }
   ],
   hasXfa: false,
   encrypted: false
@@ -60,15 +88,32 @@ const TEMPLATE = { storage: "base64", name: "paper.pdf", type: "application/pdf"
 async function open(inspection: PdfTemplateInfo, fields: PdfTemplateLayout["fields"] = []) {
   const form = new BuilderController({ initialRoot: structuredClone(FORM) });
   const layout: PdfTemplateLayout = { id: "paper", kind: "template", template: TEMPLATE, fields };
-  const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => inspection, render: async () => ({}) } as unknown as PdfRenderProvider;
-  const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+  const provider = {
+    id: "fake",
+    abiVersion: "1.0.0",
+    inspect: async () => inspection,
+    render: async () => ({})
+  } as unknown as PdfRenderProvider;
+  const mode = createPdfBuilderMode({
+    formRoot: () => structuredClone(form.snapshot()),
+    form: () => form,
+    runtime: () => ({}) as RenderableRuntime,
+    pdf: { layouts: [layout], defaultLayoutId: "paper" },
+    support: { provider }
+  });
   let surface: HTMLElement | undefined;
   const host = document.createElement("div");
   document.body.append(host);
-  const context = { host, root: host.attachShadow({ mode: "open" }), showCanvasSurface: (next: HTMLElement | undefined) => (surface = next), holdForInspector: (run: () => void) => (run(), true) };
+  const context = {
+    host,
+    root: host.attachShadow({ mode: "open" }),
+    showCanvasSurface: (next: HTMLElement | undefined) => (surface = next),
+    holdForInspector: (run: () => void) => (run(), true)
+  };
   await mode.activate!(context);
   await until(() => mode.templateDesigner?.inspection !== undefined && surface !== undefined);
-  const bar = (selector: string): HTMLButtonElement => (mode.barActions ?? []).find((button) => button.matches(selector)) as HTMLButtonElement;
+  const bar = (selector: string): HTMLButtonElement =>
+    (mode.barActions ?? []).find((button) => button.matches(selector)) as HTMLButtonElement;
   return { form, mode, surface: () => surface!, bar };
 }
 
@@ -99,7 +144,9 @@ describe("the note after Suggest mappings", () => {
 
     const text = surface().querySelector("[data-template-summary-text]")!.textContent!;
     // Name is not placed (nothing reads it), Phone is: the note follows the tree as it stands, not the guess.
-    expect(text).toBe('2 PDF fields mapped (none new). 1 form field not placed on this PDF: "Name". 1 option mismatch: "Colour".');
+    expect(text).toBe(
+      '2 PDF fields mapped (none new). 1 form field not placed on this PDF: "Name". 1 option mismatch: "Colour".'
+    );
   });
 
   it("is dismissed with its own button and stays dismissed until the next suggestion", async () => {
@@ -144,7 +191,9 @@ describe("a PDF with no fillable fields", () => {
 });
 
 describe("naming a layout when it is made", () => {
-  const FILE = new File([new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n")], "customer_intake-v2.pdf", { type: "application/pdf" });
+  const FILE = new File([new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n")], "customer_intake-v2.pdf", {
+    type: "application/pdf"
+  });
 
   function popover(extra: { copyName?: () => string | undefined } = {}) {
     const host = document.createElement("div");
@@ -209,7 +258,10 @@ describe("naming a layout when it is made", () => {
     const { host, made, input } = popover();
     const file = host.querySelector<HTMLInputElement>("[data-add-file]")!;
     // jsdom's File has no arrayBuffer(); give it one over the same bytes, as browsers do.
-    Object.defineProperty(FILE, "arrayBuffer", { configurable: true, value: async () => new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n").buffer });
+    Object.defineProperty(FILE, "arrayBuffer", {
+      configurable: true,
+      value: async () => new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n").buffer
+    });
     Object.defineProperty(file, "files", { value: [FILE] });
     file.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => input());
@@ -281,7 +333,11 @@ describe("naming a layout when it is made", () => {
   });
 
   it("makes the layout through the mode under the confirmed name", async () => {
-    const mode = createPdfBuilderMode({ formRoot: () => structuredClone(FORM), runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [] } });
+    const mode = createPdfBuilderMode({
+      formRoot: () => structuredClone(FORM),
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [] }
+    });
     const host = document.createElement("div");
     host.append(...(mode.overlays ?? []));
     document.body.append(host);
@@ -317,7 +373,11 @@ describe("the PDF layouts overview and a deleted field", () => {
           id: "document",
           type: "pdf-document",
           configuration: {},
-          children: { body: [{ id: "f1", type: "pdf-field", configuration: { componentId: "colour" } }], header: [], footer: [] }
+          children: {
+            body: [{ id: "f1", type: "pdf-field", configuration: { componentId: "colour" } }],
+            header: [],
+            footer: []
+          }
         }
       }
     ]
@@ -332,7 +392,8 @@ describe("the PDF layouts overview and a deleted field", () => {
     element.controller = form;
     element.section = "pdf";
     const root = element.shadowRoot!;
-    const problems = () => [...root.querySelectorAll("[data-overview-problem]")].map((item) => item.textContent!.replace(/^!/, ""));
+    const problems = () =>
+      [...root.querySelectorAll("[data-overview-problem]")].map((item) => item.textContent!.replace(/^!/, ""));
     const section = () => root.querySelector(".section-head .status")!.textContent!.replace(/^!/, "");
     return { form, problems, section, root };
   }
@@ -347,10 +408,17 @@ describe("the PDF layouts overview and a deleted field", () => {
     const element = document.createElement("datum-builder-overview") as DatumBuilderOverviewElement;
     document.body.append(element);
     element.definition = () =>
-      ({ id: "claim", version: "1", root: form.snapshot(), pdf, localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } }) as unknown as FormDefinition;
+      ({
+        id: "claim",
+        version: "1",
+        root: form.snapshot(),
+        pdf,
+        localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
+      }) as unknown as FormDefinition;
     element.controller = form;
     element.section = "pdf";
-    const names = (): string[] => [...element.shadowRoot!.querySelectorAll(".out-card strong")].map((item) => item.textContent!);
+    const names = (): string[] =>
+      [...element.shadowRoot!.querySelectorAll(".out-card strong")].map((item) => item.textContent!);
     expect(names()).toEqual(["Paper claim", "Summary"]);
     form.setOptions({ locale: "fr" });
     expect(names()).toEqual(["Dossier papier", "Summary"]);
@@ -368,7 +436,9 @@ describe("the PDF layouts overview and a deleted field", () => {
     form.remove("phone");
     expect(problems()).toEqual(['Field "phone" is not in the form']);
     expect(section()).toBe("1 problem");
-    const card = [...root.querySelectorAll(".out-card")].find((item) => item.querySelector("strong")!.textContent === "Paper claim")!;
+    const card = [...root.querySelectorAll(".out-card")].find(
+      (item) => item.querySelector("strong")!.textContent === "Paper claim"
+    )!;
     expect(card.querySelector("[data-overview-problem]")!.textContent).toContain('Field "phone" is not in the form');
 
     // A generated layout's field binds by id as well.

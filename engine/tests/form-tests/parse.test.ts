@@ -70,7 +70,14 @@ describe("the header, skip and comments", () => {
 
   it("ignores comments, blank lines and indentation, and keeps a hash inside a string", () => {
     const result = parse(
-      ['# a file comment', '', 'test "a # not a comment"   # trailing', '    set   x   =   "has # inside"  # note', '\t\t', '  continue # go'].join("\n")
+      [
+        "# a file comment",
+        "",
+        'test "a # not a comment"   # trailing',
+        '    set   x   =   "has # inside"  # note',
+        "\t\t",
+        "  continue # go"
+      ].join("\n")
     );
     expect(result.problems).toEqual([]);
     expect(result.scenarios[0]!.name).toBe("a # not a comment");
@@ -82,7 +89,13 @@ describe("the header, skip and comments", () => {
 
   it("reads keywords in any case but keeps names as written", () => {
     const result = parse(
-      ['TEST "Mixed"', 'Given TODAY = @"2026-01-01"', 'GIVEN Host.Role = "admin"', 'SET Age = 3', 'Expect AGE VISIBLE'].join("\n")
+      [
+        'TEST "Mixed"',
+        'Given TODAY = @"2026-01-01"',
+        'GIVEN Host.Role = "admin"',
+        "SET Age = 3",
+        "Expect AGE VISIBLE"
+      ].join("\n")
     );
     expect(result.problems).toEqual([]);
     expect(result.scenarios[0]!.givens).toEqual([
@@ -133,7 +146,7 @@ describe("givens", () => {
         "given journey = main",
         'given host.role = "admin"',
         'given options for province = ("ON", "QC")',
-        'given options for items[0].kind = ()'
+        "given options for items[0].kind = ()"
       )
     ).toEqual([
       { kind: "given", key: "today", value: "2026-03-14", line: 2 },
@@ -185,18 +198,35 @@ describe("actions", () => {
     ['set born = @"2000-02-29"', { kind: "set", path: "born", value: "2000-02-29", line: 2 }],
     ['set topics = ("a", "b")', { kind: "set", path: "topics", value: ["a", "b"], line: 2 }],
     ["set topics = ()", { kind: "set", path: "topics", value: [], line: 2 }],
-    ['set grid = (("a", 1), (true, null))', { kind: "set", path: "grid", value: [["a", 1], [true, null]], line: 2 }],
+    [
+      'set grid = (("a", 1), (true, null))',
+      {
+        kind: "set",
+        path: "grid",
+        value: [
+          ["a", 1],
+          [true, null]
+        ],
+        line: 2
+      }
+    ],
     ['set q = "line\\nbreak \\"quoted\\""', { kind: "set", path: "q", value: 'line\nbreak "quoted"', line: 2 }],
     ["set x=5", { kind: "set", path: "x", value: 5, line: 2 }],
-    ['set items[0].qty = 3', { kind: "set", path: "items[0].qty", value: 3, line: 2 }],
+    ["set items[0].qty = 3", { kind: "set", path: "items[0].qty", value: 3, line: 2 }],
     ['set a.b.c = "deep"', { kind: "set", path: "a.b.c", value: "deep", line: 2 }],
     ['set @pres.field = "x"', { kind: "set", path: "@pres.field", value: "x", line: 2 }],
     ["clear name", { kind: "clear", path: "name", line: 2 }],
     ["clear items[2].qty", { kind: "clear", path: "items[2].qty", line: 2 }],
     ["add row to items", { kind: "addRow", path: "items", line: 2 }],
     ["add row to a.items", { kind: "addRow", path: "a.items", line: 2 }],
-    ['add row to items with qty = 2, label = "x"', { kind: "addRow", path: "items", values: { qty: 2, label: "x" }, line: 2 }],
-    ["add row to items with address.city = 'Ottawa'", { kind: "addRow", path: "items", values: { "address.city": "Ottawa" }, line: 2 }],
+    [
+      'add row to items with qty = 2, label = "x"',
+      { kind: "addRow", path: "items", values: { qty: 2, label: "x" }, line: 2 }
+    ],
+    [
+      "add row to items with address.city = 'Ottawa'",
+      { kind: "addRow", path: "items", values: { "address.city": "Ottawa" }, line: 2 }
+    ],
     ["remove row 0 of items", { kind: "removeRow", path: "items", index: 0, line: 2 }],
     ["remove row 12 of group.items", { kind: "removeRow", path: "group.items", index: 12, line: 2 }],
     ["continue", { kind: "continue", line: 2 }],
@@ -214,7 +244,7 @@ describe("actions", () => {
   });
 
   it("builds an add-row record without a prototype, so a key named __proto__ is just a key", () => {
-    const [step] = steps('add row to items with __proto__ = 1, constructor = 2');
+    const [step] = steps("add row to items with __proto__ = 1, constructor = 2");
     expect(step!.kind).toBe("addRow");
     const values = (step as { values: Record<string, unknown> }).values;
     expect(Object.keys(values)).toEqual(["__proto__", "constructor"]);
@@ -235,10 +265,16 @@ describe("expectations", () => {
     ["expect no errors", { kind: "expectNoError", line: 2 }],
     ["expect no error on email", { kind: "expectNoError", path: "email", line: 2 }],
     ["expect error on email", { kind: "expectError", path: "email", line: 2 }],
-    ["expect error on items[0].qty: required", { kind: "expectError", path: "items[0].qty", code: "required", line: 2 }],
+    [
+      "expect error on items[0].qty: required",
+      { kind: "expectError", path: "items[0].qty", code: "required", line: 2 }
+    ],
     ["expect error on email:format.email", { kind: "expectError", path: "email", code: "format.email", line: 2 }],
     ["expect error on email : rows.min", { kind: "expectError", path: "email", code: "rows.min", line: 2 }],
-    ['expect message on email = "Enter an email."', { kind: "expectMessage", path: "email", message: "Enter an email.", line: 2 }],
+    [
+      'expect message on email = "Enter an email."',
+      { kind: "expectMessage", path: "email", message: "Enter an email.", line: 2 }
+    ],
     ["expect page = review", { kind: "expectPage", page: "review", line: 2 }],
     ["expect path = (start, review, done)", { kind: "expectPath", pages: ["start", "review", "done"], line: 2 }],
     ["expect path = ()", { kind: "expectPath", pages: [], line: 2 }],
@@ -278,14 +314,20 @@ describe("expectations", () => {
 
   it("reads expect-like words as a field when the words after them say so", () => {
     // `accepted`, `page`, `path` and `layout` are verdict and journey words only in their own shapes.
-    expect(steps("expect accepted visible")).toEqual([{ kind: "expectState", path: "accepted", state: "visible", line: 2 }]);
+    expect(steps("expect accepted visible")).toEqual([
+      { kind: "expectState", path: "accepted", state: "visible", line: 2 }
+    ]);
     expect(steps("expect page != 3")).toEqual([{ kind: "expectValue", path: "page", op: "ne", value: 3, line: 2 }]);
-    expect(steps("expect submitted visible")).toEqual([{ kind: "expectState", path: "submitted", state: "visible", line: 2 }]);
+    expect(steps("expect submitted visible")).toEqual([
+      { kind: "expectState", path: "submitted", state: "visible", line: 2 }
+    ]);
     expect(steps("expect layout != 1")).toEqual([{ kind: "expectValue", path: "layout", op: "ne", value: 1, line: 2 }]);
   });
 
   it("reads a backticked page, layout or path before one literal as that field's value check, and anything else as a formula", () => {
-    expect(steps('expect `page` = ("a", "b")', "expect `Layout` != 1", "expect `path` = 2 + 1", "expect `pager` = 1")).toEqual([
+    expect(
+      steps('expect `page` = ("a", "b")', "expect `Layout` != 1", "expect `path` = 2 + 1", "expect `pager` = 1")
+    ).toEqual([
       { kind: "expectValue", path: "page", op: "eq", value: ["a", "b"], line: 2 },
       { kind: "expectValue", path: "Layout", op: "ne", value: 1, line: 3 },
       expect.objectContaining({ kind: "expectFormula", formula: "`path` = 2 + 1", line: 4 }),
@@ -371,7 +413,7 @@ describe("refs", () => {
   it("lists every name in source order with its span and line", () => {
     const source = [
       'test "mixed"',
-      'given journey = main',
+      "given journey = main",
       "given host.role = 1",
       "set items[0].qty = 2",
       "add row to items",
@@ -412,7 +454,12 @@ describe("refs", () => {
     const result = parse(source);
     expect(result.problems).toEqual([]);
     const refs = result.scenarios[0]!.refs;
-    expect(refs.map((r) => `${r.kind}:${r.text}`)).toEqual(["collection:items", "rowKey:qty", "rowKey:address.city", "collection:items"]);
+    expect(refs.map((r) => `${r.kind}:${r.text}`)).toEqual([
+      "collection:items",
+      "rowKey:qty",
+      "rowKey:address.city",
+      "collection:items"
+    ]);
     expect(refs.map((r) => r.collection)).toEqual([undefined, "items", "items", undefined]);
     for (const ref of refs) {
       expect(source.slice(ref.span.start, ref.span.end)).toBe(ref.text);
@@ -478,7 +525,9 @@ describe("problems", () => {
     const long = parse('test "t"\n' + "# x".repeat(70000));
     expect(long.ok).toBe(false);
     expect(long.scenarios).toEqual([]);
-    expect(long.problems).toEqual([{ code: "tooLong", line: 1, start: 0, end: 9 + 3 * 70000, params: { max: 200000 } }]);
+    expect(long.problems).toEqual([
+      { code: "tooLong", line: 1, start: 0, end: 9 + 3 * 70000, params: { max: 200000 } }
+    ]);
     // At the limit it still parses.
     expect(parse(`test "t"\n#${"x".repeat(200000 - 11)}`).ok).toBe(true);
   });
@@ -488,9 +537,27 @@ describe("problems", () => {
     covered.add("stepOutsideTest");
     covered.add("tooLong");
     const all: FormTestProblemCode[] = [
-      "unknownStatement", "expectedName", "duplicateName", "expectedPath", "expectedValue", "expectedPage", "expectedNumber", "expectedEquals",
-      "expectedKeyword", "badState", "badCode", "badGiven", "givenAfterStep", "duplicateGiven", "skipAfterStep",
-      "stepOutsideTest", "unterminatedString", "unclosedList", "badFormula", "trailingText", "tooLong"
+      "unknownStatement",
+      "expectedName",
+      "duplicateName",
+      "expectedPath",
+      "expectedValue",
+      "expectedPage",
+      "expectedNumber",
+      "expectedEquals",
+      "expectedKeyword",
+      "badState",
+      "badCode",
+      "badGiven",
+      "givenAfterStep",
+      "duplicateGiven",
+      "skipAfterStep",
+      "stepOutsideTest",
+      "unterminatedString",
+      "unclosedList",
+      "badFormula",
+      "trailingText",
+      "tooLong"
     ];
     for (const code of all) {
       expect(covered.has(code), code).toBe(true);
@@ -527,9 +594,16 @@ describe("problems", () => {
   });
 
   it("keys duplicate givens by host name and options path", () => {
-    expect(body('given host.a = 1', 'given host.b = 2', 'given options for x = (1)', 'given options for y = (1)').problems).toEqual([]);
-    expect(problem(body("given host.a = 1", "given host.a = 2"))).toMatchObject({ code: "duplicateGiven", params: { key: "host.a" } });
-    expect(problem(body("given options for x = (1)", "given options for x = (2)"))).toMatchObject({ code: "duplicateGiven" });
+    expect(
+      body("given host.a = 1", "given host.b = 2", "given options for x = (1)", "given options for y = (1)").problems
+    ).toEqual([]);
+    expect(problem(body("given host.a = 1", "given host.a = 2"))).toMatchObject({
+      code: "duplicateGiven",
+      params: { key: "host.a" }
+    });
+    expect(problem(body("given options for x = (1)", "given options for x = (2)"))).toMatchObject({
+      code: "duplicateGiven"
+    });
   });
 
   it("refuses a second skip, and a skip after a given", () => {
@@ -555,7 +629,15 @@ describe("problems", () => {
   });
 
   it("refuses a path that is not the engine's syntax", () => {
-    for (const line of ["set a..b = 1", "set a[x] = 1", "set a.[0] = 1", "set a. = 1", "set a b = 1", "clear .a", "clear a.@b"]) {
+    for (const line of [
+      "set a..b = 1",
+      "set a[x] = 1",
+      "set a.[0] = 1",
+      "set a. = 1",
+      "set a b = 1",
+      "clear .a",
+      "clear a.@b"
+    ]) {
       expect(problem(body(line)).code, line).toMatch(/^(expectedPath|expectedEquals)$/);
     }
     expect(problem(body("remove row -1 of items")).code).toBe("expectedNumber");
@@ -565,12 +647,39 @@ describe("problems", () => {
 
   it("explains each code with a sentence", () => {
     const codes: FormTestProblemCode[] = [
-      "unknownStatement", "expectedName", "duplicateName", "expectedPath", "expectedValue", "expectedPage", "expectedNumber", "expectedEquals",
-      "expectedKeyword", "badState", "badCode", "badGiven", "givenAfterStep", "duplicateGiven", "skipAfterStep",
-      "stepOutsideTest", "unterminatedString", "unclosedList", "badFormula", "trailingText", "tooLong"
+      "unknownStatement",
+      "expectedName",
+      "duplicateName",
+      "expectedPath",
+      "expectedValue",
+      "expectedPage",
+      "expectedNumber",
+      "expectedEquals",
+      "expectedKeyword",
+      "badState",
+      "badCode",
+      "badGiven",
+      "givenAfterStep",
+      "duplicateGiven",
+      "skipAfterStep",
+      "stepOutsideTest",
+      "unterminatedString",
+      "unclosedList",
+      "badFormula",
+      "trailingText",
+      "tooLong"
     ];
     for (const code of codes) {
-      const sentence = kernelFormTestMessage(code, { word: "w", token: "t", expected: "to", code: "c", key: "k", formulaCode: "badChar", char: "~", max: 200000 });
+      const sentence = kernelFormTestMessage(code, {
+        word: "w",
+        token: "t",
+        expected: "to",
+        code: "c",
+        key: "k",
+        formulaCode: "badChar",
+        char: "~",
+        max: 200000
+      });
       expect(sentence.length, code).toBeGreaterThan(10);
       expect(sentence, code).not.toBe(kernelFormTestMessage("nonsense", undefined));
     }
@@ -603,7 +712,12 @@ describe("statement order and the language edges", () => {
   });
 
   it("does not trust a __proto__ given key or a constructor path", () => {
-    const result = body("given host.__proto__ = 1", "given host.constructor = 2", "set constructor = 3", "set __proto__ = 4");
+    const result = body(
+      "given host.__proto__ = 1",
+      "given host.constructor = 2",
+      "set constructor = 3",
+      "set __proto__ = 4"
+    );
     expect(result.problems).toEqual([]);
     expect(result.scenarios[0]!.givens).toHaveLength(2);
     expect(problem(body("given host.constructor = 1", "given host.constructor = 2")).code).toBe("duplicateGiven");
@@ -655,7 +769,7 @@ describe("a formula's scope reads are not field refs", () => {
   });
 
   it("a nested host key keeps its dots", () => {
-    expect(refs('expect host.limits.max > 1').map((ref) => `${ref.kind}:${ref.text}`)).toEqual(["host:limits.max"]);
+    expect(refs("expect host.limits.max > 1").map((ref) => `${ref.kind}:${ref.text}`)).toEqual(["host:limits.max"]);
   });
 
   it("row. and ancestor. reads name no field and note no ref", () => {
@@ -664,7 +778,10 @@ describe("a formula's scope reads are not field refs", () => {
   });
 
   it("a field read beside a scope read is still a path ref", () => {
-    expect(refs('expect total > 1 and host.role = "a"').map((ref) => `${ref.kind}:${ref.text}`)).toEqual(["path:total", "host:role"]);
+    expect(refs('expect total > 1 and host.role = "a"').map((ref) => `${ref.kind}:${ref.text}`)).toEqual([
+      "path:total",
+      "host:role"
+    ]);
   });
 });
 

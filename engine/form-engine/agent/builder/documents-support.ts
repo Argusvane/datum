@@ -24,7 +24,10 @@ const DEFAULT_KEYS: Readonly<Record<DocumentSide, readonly string[]>> = {
 };
 
 /** The declared default of a catalog as written: a key present only when the configuration declares it. */
-export function declaredDefaults(side: DocumentSide, configuration: JourneyConfiguration | PdfConfiguration | undefined): Record<string, unknown> {
+export function declaredDefaults(
+  side: DocumentSide,
+  configuration: JourneyConfiguration | PdfConfiguration | undefined
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const record = (configuration ?? {}) as Record<string, unknown>;
   for (const key of DEFAULT_KEYS[side]) {
@@ -36,7 +39,11 @@ export function declaredDefaults(side: DocumentSide, configuration: JourneyConfi
 }
 
 /** `next` with the declared default put back exactly as `defaults` holds it (a key absent there is deleted). */
-export function withDefaults(side: DocumentSide, next: Record<string, unknown>, defaults: Record<string, unknown>): void {
+export function withDefaults(
+  side: DocumentSide,
+  next: Record<string, unknown>,
+  defaults: Record<string, unknown>
+): void {
   for (const key of DEFAULT_KEYS[side]) {
     if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== undefined) {
       next[key] = defaults[key];
@@ -66,7 +73,9 @@ export function nonEmptyAnswer(value: unknown): boolean {
     return !Number.isNaN(value);
   }
   if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some((inner) => inner === true || (inner !== false && nonEmptyAnswer(inner)));
+    return Object.values(value as Record<string, unknown>).some(
+      (inner) => inner === true || (inner !== false && nonEmptyAnswer(inner))
+    );
   }
   return true;
 }

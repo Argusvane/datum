@@ -21,8 +21,18 @@ const steps: ComponentNode = {
   configuration: { label: "Steps" },
   children: {
     content: [
-      { id: "s1", type: "step", configuration: { label: "One" }, children: { content: [{ id: "x", type: "text", configuration: { label: "X", required: true } }] } },
-      { id: "s2", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "y", type: "text", configuration: { label: "Y", required: true } }] } }
+      {
+        id: "s1",
+        type: "step",
+        configuration: { label: "One" },
+        children: { content: [{ id: "x", type: "text", configuration: { label: "X", required: true } }] }
+      },
+      {
+        id: "s2",
+        type: "step",
+        configuration: { label: "Two" },
+        children: { content: [{ id: "y", type: "text", configuration: { label: "Y", required: true } }] }
+      }
     ]
   }
 };
@@ -40,7 +50,10 @@ function definition() {
   ]);
 }
 
-const pathsOf = (errors: readonly FormError[]): string[] => errors.map((error) => (error.path !== undefined ? stringifyComponentPath(error.path) : `#${error.componentId ?? ""}`));
+const pathsOf = (errors: readonly FormError[]): string[] =>
+  errors.map((error) =>
+    error.path !== undefined ? stringifyComponentPath(error.path) : `#${error.componentId ?? ""}`
+  );
 
 async function mountGrid() {
   quiet();
@@ -85,7 +98,11 @@ describe("Continue in a steps container in a data grid row", () => {
     expect(pathsOf(runtime.errors())).toEqual(["orders[0].x"]);
     expect(invalidIn(rows()[0] as HTMLElement)).toEqual(["x"]);
     expect(invalidIn(rows()[1] as HTMLElement)).toEqual([]);
-    expect(Array.from((rows()[1] as HTMLElement).querySelectorAll<HTMLElement>("[data-step-panel]")).filter((panel) => !panel.hidden).map((panel) => panel.getAttribute("data-step-panel"))).toEqual(["s2"]);
+    expect(
+      Array.from((rows()[1] as HTMLElement).querySelectorAll<HTMLElement>("[data-step-panel]"))
+        .filter((panel) => !panel.hidden)
+        .map((panel) => panel.getAttribute("data-step-panel"))
+    ).toEqual(["s2"]);
   });
 });
 
@@ -103,12 +120,17 @@ describe("validate({ scope, entry })", () => {
 
     runtime.setValue("orders[1].x", "filled");
     // Row 1's x is clean; the title, row 0's x and both rows' y (another step) are left as they were.
-    expect(pathsOf(await runtime.validate({ scope: "s1", entry: "orders[1]" }))).toEqual(before.filter((path) => path !== "orders[1].x"));
+    expect(pathsOf(await runtime.validate({ scope: "s1", entry: "orders[1]" }))).toEqual(
+      before.filter((path) => path !== "orders[1].x")
+    );
   });
 
   it("does not take `orders[10]` for an answer of `orders[1]`", async () => {
     const runtime = runtimeOf(definition());
-    runtime.addRows("orders", Array.from({ length: 11 }, () => ({})));
+    runtime.addRows(
+      "orders",
+      Array.from({ length: 11 }, () => ({}))
+    );
     await runtime.validate({ scope: "s1", entry: "orders[1]" });
     expect(pathsOf(runtime.errors())).toEqual(["orders[1].x"]);
   });

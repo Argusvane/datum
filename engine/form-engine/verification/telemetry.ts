@@ -43,29 +43,23 @@ export interface TelemetrySink {
   record(event: TelemetryEvent): void;
 }
 
-export function hasRequiredDimensions(
-  dimensions: Partial<TelemetryDimensions>
-): dimensions is TelemetryDimensions {
+export function hasRequiredDimensions(dimensions: Partial<TelemetryDimensions>): dimensions is TelemetryDimensions {
   return Boolean(
     dimensions.form_id &&
-      dimensions.form_version &&
-      dimensions.schema_version &&
-      dimensions.client_runtime_version &&
-      dimensions.server_runtime_version &&
-      dimensions.locale &&
-      dimensions.plugin_id &&
-      dimensions.component_type
+    dimensions.form_version &&
+    dimensions.schema_version &&
+    dimensions.client_runtime_version &&
+    dimensions.server_runtime_version &&
+    dimensions.locale &&
+    dimensions.plugin_id &&
+    dimensions.component_type
   );
 }
 
 export class TelemetryEmitter {
   constructor(private readonly sink: TelemetrySink) {}
 
-  public emit(
-    metric: TelemetryMetricName,
-    value: number,
-    dimensions: Partial<TelemetryDimensions>
-  ): void {
+  public emit(metric: TelemetryMetricName, value: number, dimensions: Partial<TelemetryDimensions>): void {
     if (!hasRequiredDimensions(dimensions)) {
       throw new Error("Telemetry event missing required dimensions");
     }
@@ -78,10 +72,7 @@ export class TelemetryEmitter {
     });
   }
 
-  public emitReleaseGateReport(
-    report: ReleaseGateReport,
-    dimensions: Partial<TelemetryDimensions>
-  ): void {
+  public emitReleaseGateReport(report: ReleaseGateReport, dimensions: Partial<TelemetryDimensions>): void {
     this.emit("submission.accepted.rate", report.passed ? 1 : 0, dimensions);
   }
 }

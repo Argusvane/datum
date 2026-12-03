@@ -248,10 +248,27 @@ function satisfies(value: Scalar, constraint: Constraint): boolean {
       break;
   }
   if (typeof value === "number" && typeof bound === "number") {
-    return constraint.op === "lt" ? value < bound : constraint.op === "lte" ? value <= bound : constraint.op === "gt" ? value > bound : value >= bound;
+    return constraint.op === "lt"
+      ? value < bound
+      : constraint.op === "lte"
+        ? value <= bound
+        : constraint.op === "gt"
+          ? value > bound
+          : value >= bound;
   }
-  if (typeof value === "string" && typeof bound === "string" && kernelFormTestIsIsoDay(value) && kernelFormTestIsIsoDay(bound)) {
-    return constraint.op === "lt" ? value < bound : constraint.op === "lte" ? value <= bound : constraint.op === "gt" ? value > bound : value >= bound;
+  if (
+    typeof value === "string" &&
+    typeof bound === "string" &&
+    kernelFormTestIsIsoDay(value) &&
+    kernelFormTestIsIsoDay(bound)
+  ) {
+    return constraint.op === "lt"
+      ? value < bound
+      : constraint.op === "lte"
+        ? value <= bound
+        : constraint.op === "gt"
+          ? value > bound
+          : value >= bound;
   }
   return false;
 }
@@ -318,7 +335,8 @@ function sampleAnswer(node: ComponentNode): Scalar | undefined {
   if (typeof first === "string" || typeof first === "number" || typeof first === "boolean") {
     return first;
   }
-  const value: Scalar = node.type === "number" ? 1 : node.type === "checkbox" ? true : node.type === "date" ? SCAFFOLD_DAY : "x";
+  const value: Scalar =
+    node.type === "number" ? 1 : node.type === "checkbox" ? true : node.type === "date" ? SCAFFOLD_DAY : "x";
   return testsLiteral(value) !== undefined ? value : undefined;
 }
 
@@ -339,10 +357,15 @@ function solve(constraints: readonly Constraint[], ctx: Context): Array<{ key: s
   for (const key of order) {
     const list = byKey.get(key) as Constraint[];
     const node = key.startsWith("host.") ? undefined : ctx.nodes.get(idOfKey(key));
-    if (!key.startsWith("host.") && (node === undefined || !holdsData(node) || node.collection !== undefined || node.type === "checkboxes")) {
+    if (
+      !key.startsWith("host.") &&
+      (node === undefined || !holdsData(node) || node.collection !== undefined || node.type === "checkboxes")
+    ) {
       return undefined;
     }
-    const value = candidatesFor(list, node).find((candidate) => list.every((constraint) => satisfies(candidate, constraint)));
+    const value = candidatesFor(list, node).find((candidate) =>
+      list.every((constraint) => satisfies(candidate, constraint))
+    );
     if (value === undefined || testsLiteral(value) === undefined) {
       return undefined;
     }
@@ -446,7 +469,6 @@ function targetName(rule: LogicRule, ctx: Context): string {
   return ctx.naming.labelOf(rule.target.id) ?? rule.target.label;
 }
 
-
 // --- the kinds -----------------------------------------------------------------------------------
 
 interface Entry {
@@ -469,7 +491,10 @@ const STATES: Record<string, { key: string; holds: string; fails: string }> = {
 function stateEntries(rule: LogicRule, expression: Expression | undefined, ctx: Context): Entry[] {
   const state = STATES[rule.kind] as { key: string; holds: string; fails: string };
   // A Hide rule is stored as visibleWhen over `not(...)`; its sentence and its cases speak of the inner condition.
-  const condition = (rule.kind === "hide" || rule.kind === "hide-step") && expression?.kind === "unary" ? expression.operand : expression;
+  const condition =
+    (rule.kind === "hide" || rule.kind === "hide-step") && expression?.kind === "unary"
+      ? expression.operand
+      : expression;
   const target = targetName(rule, ctx);
   const sentence = wordedCondition(condition, ctx);
   const placed = pathOf(ctx, rule.target.id);
@@ -478,7 +503,11 @@ function stateEntries(rule: LogicRule, expression: Expression | undefined, ctx: 
     const lines = conditionLines(rule, condition, holds, ctx);
     addRows(lines, placed.rows);
     lines.steps.push(`expect ${placed.path} ${holds ? state.holds : state.fails}`);
-    const name = builderText(`tests.scaffold.name.${state.key}.${holds ? "holds" : "fails"}` as "tests.scaffold.name.show.holds", { target, condition: sentence }, ctx.text);
+    const name = builderText(
+      `tests.scaffold.name.${state.key}.${holds ? "holds" : "fails"}` as "tests.scaffold.name.show.holds",
+      { target, condition: sentence },
+      ctx.text
+    );
     entries.push({ name, source: sourceOf(name, lines, ctx, true), picks: lines.picks });
   }
   return entries;
@@ -495,13 +524,20 @@ function validateEntries(rule: LogicRule, expression: Expression | undefined, ct
     addRows(lines, placed.rows);
     // A `validWhen` is not run on an empty answer: a condition that reads another field leaves the
     // target to answer, or the refused case could never fail.
-    const sample = node !== undefined && !lines.sets.some((line) => line.startsWith(`set ${placed.path} =`)) ? sampleAnswer(node) : undefined;
+    const sample =
+      node !== undefined && !lines.sets.some((line) => line.startsWith(`set ${placed.path} =`))
+        ? sampleAnswer(node)
+        : undefined;
     if (sample !== undefined) {
       lines.values[rule.target.id] = sample;
       lines.sets.push(`set ${placed.path} = ${testsLiteral(sample) as string}`);
     }
     lines.steps.push("check", holds ? `expect no error on ${placed.path}` : `expect error on ${placed.path}: rule`);
-    const name = builderText(holds ? "tests.scaffold.name.validate.holds" : "tests.scaffold.name.validate.fails", { target, condition: sentence }, ctx.text);
+    const name = builderText(
+      holds ? "tests.scaffold.name.validate.holds" : "tests.scaffold.name.validate.fails",
+      { target, condition: sentence },
+      ctx.text
+    );
     entries.push({ name, source: sourceOf(name, lines, ctx, true), picks: lines.picks });
   }
   return entries;
@@ -568,21 +604,36 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
   } else if (inRow) {
     let worked: unknown;
     try {
-      worked = expression !== undefined ? evaluateExpression(expression, { values: given, rowValues: given, ancestorValues: given, today: SCAFFOLD_DAY }) : undefined;
+      worked =
+        expression !== undefined
+          ? evaluateExpression(expression, {
+              values: given,
+              rowValues: given,
+              ancestorValues: given,
+              today: SCAFFOLD_DAY
+            })
+          : undefined;
     } catch {
       worked = undefined;
     }
-    const literal = worked !== null && worked !== undefined && !(typeof worked === "number" && !Number.isFinite(worked)) ? testsLiteral(worked) : undefined;
+    const literal =
+      worked !== null && worked !== undefined && !(typeof worked === "number" && !Number.isFinite(worked))
+        ? testsLiteral(worked)
+        : undefined;
     if (literal !== undefined) {
       lines.steps.push(`${testsValueCheckHead(placed.path)} ${literal}`);
     } else {
       picks = true;
-      lines.steps.push(`${testsValueCheckHead(placed.path)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
+      lines.steps.push(
+        `${testsValueCheckHead(placed.path)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`
+      );
     }
   } else {
     // `=` binds tighter than the logical operators and looser than arithmetic: only a formula that
     // is not arithmetic, a name or a call needs its brackets (a bracket round a literal is a list).
-    const bare = expression !== undefined && (expression.kind === "arithmetic" || expression.kind === "path" || expression.kind === "call");
+    const bare =
+      expression !== undefined &&
+      (expression.kind === "arithmetic" || expression.kind === "path" || expression.kind === "call");
     const text = oneLine(rule.formula);
     lines.steps.push(`expect ${testsFormulaName(rule.target.id, true)} = ${bare ? text : `(${text})`}`);
   }
@@ -597,7 +648,11 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
  * add past its maximum, so the over-the-limit case of `max-rows` cannot be written (a test has no
  * statement for a refused add): only the case at the limit is, and the note says why.
  */
-function rowEntries(rule: LogicRule, expression: Expression | undefined, ctx: Context): { entries: Entry[]; notes: string[] } {
+function rowEntries(
+  rule: LogicRule,
+  expression: Expression | undefined,
+  ctx: Context
+): { entries: Entry[]; notes: string[] } {
   const isMin = rule.kind === "min-rows";
   const target = targetName(rule, ctx);
   const placed = pathOf(ctx, rule.target.id);
@@ -607,7 +662,11 @@ function rowEntries(rule: LogicRule, expression: Expression | undefined, ctx: Co
   const code = isMin ? "rows.min" : "rows.max";
   const setup = emptyLines();
   let limit =
-    expression !== undefined && expression.kind === "literal" && typeof expression.value === "number" && Number.isInteger(expression.value) && expression.value >= 0
+    expression !== undefined &&
+    expression.kind === "literal" &&
+    typeof expression.value === "number" &&
+    Number.isInteger(expression.value) &&
+    expression.value >= 0
       ? expression.value
       : undefined;
   let pick = false;
@@ -622,9 +681,15 @@ function rowEntries(rule: LogicRule, expression: Expression | undefined, ctx: Co
     }
   }
   const make = (count: number, fails: boolean): Entry => {
-    const lines: Lines = { ...emptyLines(), rows: [...setup.rows, ...placed.rows.filter((row) => !setup.rows.includes(row))], sets: [...setup.sets] };
+    const lines: Lines = {
+      ...emptyLines(),
+      rows: [...setup.rows, ...placed.rows.filter((row) => !setup.rows.includes(row))],
+      sets: [...setup.sets]
+    };
     if (pick) {
-      lines.sets.push(`# ${builderText("tests.scaffold.pick.rows", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`);
+      lines.sets.push(
+        `# ${builderText("tests.scaffold.pick.rows", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`
+      );
       lines.picks = true;
     }
     for (let at = opens; at < count; at += 1) {
@@ -633,8 +698,16 @@ function rowEntries(rule: LogicRule, expression: Expression | undefined, ctx: Co
     for (let at = count; at < opens; at += 1) {
       lines.steps.push(`remove row 0 of ${placed.path}`);
     }
-    lines.steps.push(`expect rows of ${placed.path} = ${count}`, "check", fails ? `expect error on ${placed.path}: ${code}` : `expect no error on ${placed.path}`);
-    const name = builderText(`${base}.${fails ? "fails" : "holds"}` as "tests.scaffold.name.minRows.fails", { target, rows }, ctx.text);
+    lines.steps.push(
+      `expect rows of ${placed.path} = ${count}`,
+      "check",
+      fails ? `expect error on ${placed.path}: ${code}` : `expect no error on ${placed.path}`
+    );
+    const name = builderText(
+      `${base}.${fails ? "fails" : "holds"}` as "tests.scaffold.name.minRows.fails",
+      { target, rows },
+      ctx.text
+    );
     return { name, source: sourceOf(name, lines, ctx, true), picks: lines.picks };
   };
   const entries: Entry[] = [];
@@ -678,7 +751,13 @@ function pagesThrough(journeyId: string, pageId: string, ctx: Context): string[]
 function predictedPath(journeyId: string, lines: Lines, ctx: Context): string[] | undefined {
   try {
     // The walk reads trees, not formula text: compile the definition's journeys the way every runtime does first.
-    const compiled = kernelCompileDefinition(ctx.root, ctx.definition.journey, undefined, kernelParseFormula, ctx.signatures);
+    const compiled = kernelCompileDefinition(
+      ctx.root,
+      ctx.definition.journey,
+      undefined,
+      kernelParseFormula,
+      ctx.signatures
+    );
     const journey = readJourneys({ journey: compiled.definition.journey }).find((entry) => entry.id === journeyId);
     if (journey === undefined) {
       return undefined;
@@ -686,7 +765,8 @@ function predictedPath(journeyId: string, lines: Lines, ctx: Context): string[] 
     const trace = journeyPath(journey, {
       values: { ...lines.values },
       ownership: journeyOwnership(ctx.root, journey),
-      evaluate: (expression, values) => evaluateExpression(expression, { values, hostContext: { ...lines.host }, today: SCAFFOLD_DAY })
+      evaluate: (expression, values) =>
+        evaluateExpression(expression, { values, hostContext: { ...lines.host }, today: SCAFFOLD_DAY })
     });
     return trace.pages;
   } catch {
@@ -722,7 +802,11 @@ function routeEntries(rule: LogicRule, expression: Expression | undefined, ctx: 
   }
   const name = builderText(
     "tests.scaffold.name.route",
-    { from: ctx.naming.pageLabelOf(pageId) ?? pageId, target: targetName(rule, ctx), condition: wordedCondition(expression, ctx) },
+    {
+      from: ctx.naming.pageLabelOf(pageId) ?? pageId,
+      target: targetName(rule, ctx),
+      condition: wordedCondition(expression, ctx)
+    },
     ctx.text
   );
   return [{ name, source: sourceOf(name, lines, ctx, false), picks: lines.picks }];
@@ -731,7 +815,11 @@ function routeEntries(rule: LogicRule, expression: Expression | undefined, ctx: 
 function layoutEntries(rule: LogicRule, expression: Expression | undefined, ctx: Context): Entry[] {
   const lines = conditionLines(rule, expression, true, ctx);
   lines.steps.push(`expect layout = ${rule.target.id}`);
-  const name = builderText("tests.scaffold.name.pdfLayout", { target: targetName(rule, ctx), condition: wordedCondition(expression, ctx) }, ctx.text);
+  const name = builderText(
+    "tests.scaffold.name.pdfLayout",
+    { target: targetName(rule, ctx), condition: wordedCondition(expression, ctx) },
+    ctx.text
+  );
   return [{ name, source: sourceOf(name, lines, ctx, true), picks: lines.picks }];
 }
 

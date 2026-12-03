@@ -38,22 +38,42 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     ["WebAuthn registration ceremony", WEBAUTHN_CEREMONY],
     ["server validator", VALIDATOR]
   ];
-  for (const [entry, bundle] of [["datum-form.js", "datum-form"], ["datum-builder.js", "datum-builder"]]) {
+  for (const [entry, bundle] of [
+    ["datum-form.js", "datum-form"],
+    ["datum-builder.js", "datum-builder"]
+  ]) {
     const text = entryText(entry);
     for (const [label, sentinel] of sentinels) {
-      expect(!text.includes(sentinel), `${entry} (with its core chunk) carries the ${label}; it belongs in a lazy chunk`);
+      expect(
+        !text.includes(sentinel),
+        `${entry} (with its core chunk) carries the ${label}; it belongs in a lazy chunk`
+      );
       expect(
         chunksOf(bundle).filter((name) => name.endsWith(".js") && read(name).includes(sentinel)).length === 1,
         `exactly one ${bundle}-*.js chunk should carry the ${label}`
       );
     }
-    expect(text.includes(WEBAUTHN_ERROR_CLASS), `${entry} (with its core chunk) should keep WebAuthnError (an instanceof target) in the bundle`);
-    for (const name of chunksOf(bundle).filter((name) => name.endsWith(".js") && read(name).includes(WEBAUTHN_SIGNING))) {
-      expect(!read(name).includes(WEBAUTHN_ERROR_CLASS), `${name} carries a second WebAuthnError class; it imports the bundle's`);
+    expect(
+      text.includes(WEBAUTHN_ERROR_CLASS),
+      `${entry} (with its core chunk) should keep WebAuthnError (an instanceof target) in the bundle`
+    );
+    for (const name of chunksOf(bundle).filter(
+      (name) => name.endsWith(".js") && read(name).includes(WEBAUTHN_SIGNING)
+    )) {
+      expect(
+        !read(name).includes(WEBAUTHN_ERROR_CLASS),
+        `${name} carries a second WebAuthnError class; it imports the bundle's`
+      );
     }
-    expect(text.includes(VALIDATOR_ERROR_CLASS), `${entry} (with its core chunk) should keep JourneyValidationHttpError (an instanceof target) in the bundle`);
+    expect(
+      text.includes(VALIDATOR_ERROR_CLASS),
+      `${entry} (with its core chunk) should keep JourneyValidationHttpError (an instanceof target) in the bundle`
+    );
     for (const name of chunksOf(bundle).filter((name) => name.endsWith(".js") && read(name).includes(VALIDATOR))) {
-      expect(!read(name).includes(VALIDATOR_ERROR_CLASS), `${name} carries a second JourneyValidationHttpError class; it imports the bundle's`);
+      expect(
+        !read(name).includes(VALIDATOR_ERROR_CLASS),
+        `${name} carries a second JourneyValidationHttpError class; it imports the bundle's`
+      );
     }
   }
   for (const [pattern, limit] of CHUNK_BUDGETS_KB) {
@@ -62,6 +82,12 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     }
   }
   // The chunks beside the form bundle exist under their own names, so a deploy copies them.
-  expect(files.some((name) => /^datum-form-webauthn-.+\.js$/.test(name)), "datum-form-webauthn-*.js chunk is missing");
-  expect(files.some((name) => /^datum-form-server-validator-.+\.js$/.test(name)), "datum-form-server-validator-*.js chunk is missing");
+  expect(
+    files.some((name) => /^datum-form-webauthn-.+\.js$/.test(name)),
+    "datum-form-webauthn-*.js chunk is missing"
+  );
+  expect(
+    files.some((name) => /^datum-form-server-validator-.+\.js$/.test(name)),
+    "datum-form-server-validator-*.js chunk is missing"
+  );
 }

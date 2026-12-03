@@ -31,7 +31,15 @@ export const FIRST_PARTY_SCOPE = "@argusvane/";
 export const SCOPES = ["core", "pdf", "iife"];
 
 /** The names of the bundles (one `<bundle>.LICENSE.txt` each) a build of packages/datum writes. */
-export const BUNDLES = ["datum-form", "datum-builder", "datum-pdf", "datum-pdf-pages", "datum-wasm", "datum-engine", "datum-webauthn"];
+export const BUNDLES = [
+  "datum-form",
+  "datum-builder",
+  "datum-pdf",
+  "datum-pdf-pages",
+  "datum-wasm",
+  "datum-engine",
+  "datum-webauthn"
+];
 
 /** A hashed lazy chunk of a bundle: `datum-<bundle>-<name>-<hash>.js`. */
 const CHUNK = /^datum-(form|builder|pdf)-(.+)-[A-Za-z0-9_-]{8}\.js$/;
@@ -133,10 +141,16 @@ export function readPackage(dir) {
   if (files.length === 0) {
     const extra = join(EXTRA_TEXTS_DIR, `${meta.name.replace(/^@/, "").replace("/", "__")}.txt`);
     if (existsSync(extra)) {
-      return { ...basics(meta, dir), texts: [{ file: "(supplied by Datum)", text: readFileSync(extra, "utf8").replace(/\r\n/g, "\n").trimEnd() }] };
+      return {
+        ...basics(meta, dir),
+        texts: [{ file: "(supplied by Datum)", text: readFileSync(extra, "utf8").replace(/\r\n/g, "\n").trimEnd() }]
+      };
     }
   }
-  return { ...basics(meta, dir), texts: files.map((file) => ({ file, text: readFileSync(join(dir, file), "utf8").replace(/\r\n/g, "\n").trimEnd() })) };
+  return {
+    ...basics(meta, dir),
+    texts: files.map((file) => ({ file, text: readFileSync(join(dir, file), "utf8").replace(/\r\n/g, "\n").trimEnd() }))
+  };
 }
 
 function basics(meta, dir) {
@@ -165,12 +179,17 @@ export function lockfileProblems(pkg) {
   if (!existsSync(lockfile)) {
     return [`${pkg.name} ${pkg.version}: ${project} has no package-lock.json`];
   }
-  const key = pkg.dir.slice(project.length + 1).split(sep).join("/");
+  const key = pkg.dir
+    .slice(project.length + 1)
+    .split(sep)
+    .join("/");
   const entry = JSON.parse(readFileSync(lockfile, "utf8")).packages?.[key];
   if (!entry) {
     return [`${pkg.name} ${pkg.version}: ${lockfile} has no entry ${key}`];
   }
-  return entry.version === pkg.version ? [] : [`${pkg.name}: ${lockfile} pins ${entry.version}, node_modules holds ${pkg.version} (run npm ci)`];
+  return entry.version === pkg.version
+    ? []
+    : [`${pkg.name}: ${lockfile} pins ${entry.version}, node_modules holds ${pkg.version} (run npm ci)`];
 }
 
 /**
@@ -202,16 +221,23 @@ export function collectPackages(sources) {
 export function sourcesOfMap(mapFile) {
   const map = JSON.parse(readFileSync(mapFile, "utf8"));
   const base = resolve(mapFile, "..");
-  return (map.sources ?? []).filter((source) => !/^[\0\w+.-]+:/.test(source) || source.startsWith("file:")).map((source) => resolve(base, source));
+  return (map.sources ?? [])
+    .filter((source) => !/^[\0\w+.-]+:/.test(source) || source.startsWith("file:"))
+    .map((source) => resolve(base, source));
 }
 
 /** The text of a package's licence files, or the sentence that says it ships none. */
 export function licenceTextOf(pkg) {
   if (pkg.texts.length === 0) {
-    const where = [pkg.author === "" ? "" : ` Author: ${pkg.author}.`, pkg.homepage === "" ? "" : ` Source: ${pkg.homepage}.`].join("");
+    const where = [
+      pkg.author === "" ? "" : ` Author: ${pkg.author}.`,
+      pkg.homepage === "" ? "" : ` Source: ${pkg.homepage}.`
+    ].join("");
     return `The package ships no licence file; its package.json declares the licence "${pkg.license}".${where}`;
   }
-  return pkg.texts.length === 1 ? pkg.texts[0].text : pkg.texts.map(({ file, text }) => `--- ${file} ---\n${text}`).join("\n\n");
+  return pkg.texts.length === 1
+    ? pkg.texts[0].text
+    : pkg.texts.map(({ file, text }) => `--- ${file} ---\n${text}`).join("\n\n");
 }
 
 const RULE = "=".repeat(72);
@@ -223,7 +249,9 @@ const RULE = "=".repeat(72);
  * `covers` is the sentence naming the files; `packages` is a Map from collectPackages.
  */
 export function renderLicenceFile({ bundle, covers, packages, legalComments = "" }) {
-  const sorted = [...packages.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  const sorted = [...packages.values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)
+  );
   const lines = [
     `Third-party code in ${bundle}`,
     "",
@@ -236,7 +264,15 @@ export function renderLicenceFile({ bundle, covers, packages, legalComments = ""
     ""
   ];
   for (const pkg of sorted) {
-    lines.push(RULE, `${pkg.name}@${pkg.version} (${pkg.license})`, pkg.homepage === "" ? "" : pkg.homepage, RULE, "", licenceTextOf(pkg), "");
+    lines.push(
+      RULE,
+      `${pkg.name}@${pkg.version} (${pkg.license})`,
+      pkg.homepage === "" ? "" : pkg.homepage,
+      RULE,
+      "",
+      licenceTextOf(pkg),
+      ""
+    );
   }
   if (legalComments.trim() !== "") {
     lines.push(RULE, "Legal comments found in the bundled sources", RULE, "", legalComments.trim(), "");
@@ -299,7 +335,9 @@ export function packageProblems(packages) {
       problems.push(licence);
     }
     if (isMissingLicenceText(licenceTextOf(pkg))) {
-      problems.push(`${pkg.name} ${pkg.version} (${pkg.license}) ships no licence file: add its text as notices/texts/${pkg.name.replace(/^@/, "").replace("/", "__")}.txt`);
+      problems.push(
+        `${pkg.name} ${pkg.version} (${pkg.license}) ships no licence file: add its text as notices/texts/${pkg.name.replace(/^@/, "").replace("/", "__")}.txt`
+      );
     }
   }
   return problems;
@@ -310,7 +348,9 @@ export function packageProblems(packages) {
  * file per format: `{ comments: string[] (each once), files: string[] (the sidecars' names) }`.
  */
 export function readLegalComments(dist, bundle) {
-  const files = readdirSync(dist).filter((name) => name.startsWith(`${bundle}.legal-comments.`) && name.endsWith(".txt"));
+  const files = readdirSync(dist).filter(
+    (name) => name.startsWith(`${bundle}.legal-comments.`) && name.endsWith(".txt")
+  );
   const comments = new Set();
   for (const name of files) {
     for (const block of readFileSync(join(dist, name), "utf8").split("\n\n")) {
@@ -365,7 +405,10 @@ export function licenceFilesFor(shipped, available) {
     }
   }
   const wanted = [...bundles].map((bundle) => `${bundle}.LICENSE.txt`).sort();
-  return { files: wanted.filter((file) => available.includes(file)), missing: wanted.filter((file) => !available.includes(file)) };
+  return {
+    files: wanted.filter((file) => available.includes(file)),
+    missing: wanted.filter((file) => !available.includes(file))
+  };
 }
 
 /**
@@ -375,4 +418,5 @@ export function licenceFilesFor(shipped, available) {
  * 1.78.1, a pin of 1.2.1.RELEASE with 1.2.1, and a row "1.3.2 / 33.7.1-jre" with a pin of 1.3.2. A bare
  * string prefix is no agreement: 1.2.1 does not match a pin of 1.2.10.
  */
-export const versionMatchesPin = (found, pin) => found === pin || (pin.startsWith(found) && !/[0-9A-Za-z]/.test(pin.charAt(found.length)));
+export const versionMatchesPin = (found, pin) =>
+  found === pin || (pin.startsWith(found) && !/[0-9A-Za-z]/.test(pin.charAt(found.length)));

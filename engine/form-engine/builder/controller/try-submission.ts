@@ -33,7 +33,9 @@ export interface TrySubmissionSettings {
 }
 
 /** A change to some of the settings, the receipt's included. */
-export type TrySubmissionUpdate = Partial<Omit<TrySubmissionSettings, "receipt">> & { receipt?: Partial<TrySubmissionReceipt> | undefined };
+export type TrySubmissionUpdate = Partial<Omit<TrySubmissionSettings, "receipt">> & {
+  receipt?: Partial<TrySubmissionReceipt> | undefined;
+};
 
 export const TRY_SUBMISSION_DELAY_MAX = 10_000;
 
@@ -58,7 +60,10 @@ export const DEFAULT_TRY_SUBMISSION: TrySubmissionSettings = Object.freeze({
 export const TRY_SUBMISSION_FAILED_MESSAGE = "The form could not be sent. Try again.";
 
 /** Top, bottom or both, top first; anything else (or nothing) is the top. */
-export function normalizeTryPlacement(value: unknown, fallback: FormNoticePlacement[] = ["top"]): FormNoticePlacement[] {
+export function normalizeTryPlacement(
+  value: unknown,
+  fallback: FormNoticePlacement[] = ["top"]
+): FormNoticePlacement[] {
   if (!Array.isArray(value)) {
     return [...fallback];
   }
@@ -71,15 +76,20 @@ function text(value: unknown, fallback: string): string {
 }
 
 /** `update` laid over `base` (the defaults when none), each value kept to what it may be. */
-export function normalizeTrySubmission(update: TrySubmissionUpdate | undefined, base: TrySubmissionSettings = DEFAULT_TRY_SUBMISSION): TrySubmissionSettings {
+export function normalizeTrySubmission(
+  update: TrySubmissionUpdate | undefined,
+  base: TrySubmissionSettings = DEFAULT_TRY_SUBMISSION
+): TrySubmissionSettings {
   const next = update ?? {};
   const receipt = next.receipt ?? {};
-  const outcome = next.outcome === "accept" || next.outcome === "refuse" || next.outcome === "fail" ? next.outcome : base.outcome;
+  const outcome =
+    next.outcome === "accept" || next.outcome === "refuse" || next.outcome === "fail" ? next.outcome : base.outcome;
   const delay = next.delayMs === undefined ? base.delayMs : Number(next.delayMs);
   return {
     outcome,
     delayMs: Number.isFinite(delay) ? Math.min(TRY_SUBMISSION_DELAY_MAX, Math.max(0, Math.round(delay))) : base.delayMs,
-    statusPlacement: next.statusPlacement === undefined ? [...base.statusPlacement] : normalizeTryPlacement(next.statusPlacement),
+    statusPlacement:
+      next.statusPlacement === undefined ? [...base.statusPlacement] : normalizeTryPlacement(next.statusPlacement),
     statusText: text(next.statusText, base.statusText),
     receipt: {
       kind: receipt.kind === "success" || receipt.kind === "info" ? receipt.kind : base.receipt.kind,
@@ -87,10 +97,12 @@ export function normalizeTrySubmission(update: TrySubmissionUpdate | undefined, 
       message: text(receipt.message, base.receipt.message),
       detailLabel: text(receipt.detailLabel, base.receipt.detailLabel),
       referencePattern: text(receipt.referencePattern, base.receipt.referencePattern),
-      placement: receipt.placement === undefined ? [...base.receipt.placement] : normalizeTryPlacement(receipt.placement)
+      placement:
+        receipt.placement === undefined ? [...base.receipt.placement] : normalizeTryPlacement(receipt.placement)
     },
     refusalMessage: text(next.refusalMessage, base.refusalMessage),
-    afterAccept: next.afterAccept === "editable" || next.afterAccept === "readonly" ? next.afterAccept : base.afterAccept
+    afterAccept:
+      next.afterAccept === "editable" || next.afterAccept === "readonly" ? next.afterAccept : base.afterAccept
   };
 }
 
@@ -100,7 +112,5 @@ export function trySubmissionReference(pattern: string, random: () => number = M
   if (!trimmed) {
     return undefined;
   }
-  return trimmed.replace(/\{n\}/g, () =>
-    String(Math.min(999_999, Math.floor(random() * 1_000_000))).padStart(6, "0")
-  );
+  return trimmed.replace(/\{n\}/g, () => String(Math.min(999_999, Math.floor(random() * 1_000_000))).padStart(6, "0"));
 }

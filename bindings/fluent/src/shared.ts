@@ -9,7 +9,13 @@
  * - `readyOf(selector)`, `settle(elements)`: wait for Fluent elements to have drawn themselves.
  * - `boxOf(host)`, `valueOf(event)`, `leaving(on)`.
  */
-import type { FieldEvents, FieldNotice, FieldState, TextFieldState, View } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  FieldEvents,
+  FieldNotice,
+  FieldState,
+  TextFieldState,
+  View
+} from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit } from "../../../engine/form-engine/render/live/lit.js";
 
 export type { Lit };
@@ -18,7 +24,8 @@ export type { Lit };
 export const VISUALLY_HIDDEN = "datum-fluent-visually-hidden";
 
 /** A component's `value` property as text (`fluent-text-input`, `fluent-textarea`: the event's current target). */
-export const valueOf = (event: Event): string => String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
+export const valueOf = (event: Event): string =>
+  String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
 
 /** The native box a Fluent text component draws in its shadow root (`<input id="control">`, `<textarea id="control">`). */
 export const boxOf = (host: Element | null | undefined): HTMLInputElement | HTMLTextAreaElement | null =>
@@ -109,7 +116,12 @@ export const errorIcon = (lit: Lit): View =>
  * It never carries `flag`: the field shows a flagged message only while the slotted control's native
  * validity has that flag, and Datum words its own errors without one. An unflagged message always shows.
  */
-export function messagesOf(lit: Lit, s: Pick<TextFieldState, "hint" | "hintId" | "errors" | "errorId" | "notices" | "noticeId" | "words"> & { characterCount?: TextFieldState["characterCount"] }): View {
+export function messagesOf(
+  lit: Lit,
+  s: Pick<TextFieldState, "hint" | "hintId" | "errors" | "errorId" | "notices" | "noticeId" | "words"> & {
+    characterCount?: TextFieldState["characterCount"];
+  }
+): View {
   const { html, nothing } = lit;
   const hint = s.hint !== undefined && s.hint !== "" ? s.hint : undefined;
   const count = s.characterCount;
@@ -118,21 +130,31 @@ export function messagesOf(lit: Lit, s: Pick<TextFieldState, "hint" | "hintId" |
   }
   const prefix = s.words("errorPrefix");
   return html`<fluent-text slot="message" size="200" class="datum-fluent-message"
-    >${hint === undefined ? nothing : html`<div id=${s.hintId ?? nothing} class="datum-fluent-hint">${hint}</div>`}${s.errors.length === 0
-      ? nothing
-      : html`<div id=${s.errorId ?? nothing} class="datum-fluent-error">${errorIcon(lit)} ${prefix === "" ? nothing : html`<span class=${VISUALLY_HIDDEN}>${prefix}</span>`}${s.errors.join("; ")}</div>`}${s.notices.length === 0
-      ? nothing
-      : html`<div id=${s.noticeId ?? nothing} class="datum-fluent-notices">${s.notices.map((notice) => noticeLine(lit, s, notice))}</div>`}${count === undefined
-      ? nothing
-      : html`<div class=${count.over ? "datum-fluent-count datum-fluent-count--over" : "datum-fluent-count"}
+    >${hint === undefined ? nothing : html`<div id=${s.hintId ?? nothing} class="datum-fluent-hint">${hint}</div>`}${
+      s.errors.length === 0
+        ? nothing
+        : html`<div id=${s.errorId ?? nothing} class="datum-fluent-error">${errorIcon(lit)} ${prefix === "" ? nothing : html`<span class=${VISUALLY_HIDDEN}>${prefix}</span>`}${s.errors.join("; ")}</div>`
+    }${
+      s.notices.length === 0
+        ? nothing
+        : html`<div id=${s.noticeId ?? nothing} class="datum-fluent-notices">${s.notices.map((notice) => noticeLine(lit, s, notice))}</div>`
+    }${
+      count === undefined
+        ? nothing
+        : html`<div class=${count.over ? "datum-fluent-count datum-fluent-count--over" : "datum-fluent-count"}
           ><span id=${count.limitId} class=${VISUALLY_HIDDEN}>${count.limit}</span><span aria-hidden="true">${count.status}</span></div
-        >`}</fluent-text
+        >`
+    }</fluent-text
   >`;
 }
 
-type Reflecting = Element & { ariaLabelledByElements: readonly Element[] | null; ariaDescribedByElements: readonly Element[] | null };
+type Reflecting = Element & {
+  ariaLabelledByElements: readonly Element[] | null;
+  ariaDescribedByElements: readonly Element[] | null;
+};
 
-const sameList = (a: readonly Element[] | null, b: readonly Element[]): boolean => (a ?? []).length === b.length && b.every((element, index) => a?.[index] === element);
+const sameList = (a: readonly Element[] | null, b: readonly Element[]): boolean =>
+  (a ?? []).length === b.length && b.every((element, index) => a?.[index] === element);
 
 /**
  * Names and describes the box a Fluent component draws in its own shadow root.
@@ -148,7 +170,11 @@ const sameList = (a: readonly Element[] | null, b: readonly Element[]): boolean 
  * ids of `describedBy`, resolved in the form's tree, in Datum's order. `aria-invalid` goes on the box
  * too, while `invalid`, never "false". Idempotent: run after every draw.
  */
-export function describe(box: HTMLElement | null | undefined, field: HTMLElement, s: Pick<FieldState, "labelId" | "describedBy" | "invalid">): void {
+export function describe(
+  box: HTMLElement | null | undefined,
+  field: HTMLElement,
+  s: Pick<FieldState, "labelId" | "describedBy" | "invalid">
+): void {
   if (!box) {
     return;
   }

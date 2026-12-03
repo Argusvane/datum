@@ -9,8 +9,19 @@ import type { ComponentDefinition } from "../form-engine/core/schema/contracts.j
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 const root = (): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content: [] } });
 
@@ -37,7 +48,10 @@ describe("a sample key that is a name every object has", () => {
       const plan = planDataModelReplace(c, read.model);
       const result = c.replaceContent(plan.nodes, { keep: plan.keep });
       expect(result.ok).toBe(true);
-      const found = kernelStructureCheck({ id: "f", version: "1", schemaVersion: "1", root: c.snapshot() } as never, undefined);
+      const found = kernelStructureCheck(
+        { id: "f", version: "1", schemaVersion: "1", root: c.snapshot() } as never,
+        undefined
+      );
       expect(found.structure).toEqual([]);
     });
   }

@@ -23,7 +23,11 @@ const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(["add", "subtract", "m
  */
 export function isEvaluableExpression(value: unknown, knownFunctions?: Iterable<string>): value is Expression {
   const known =
-    knownFunctions === undefined ? undefined : knownFunctions instanceof Set ? (knownFunctions as ReadonlySet<string>) : new Set(knownFunctions);
+    knownFunctions === undefined
+      ? undefined
+      : knownFunctions instanceof Set
+        ? (knownFunctions as ReadonlySet<string>)
+        : new Set(knownFunctions);
   return evaluable(value, known);
 }
 
@@ -39,14 +43,12 @@ function evaluable(value: unknown, known: ReadonlySet<string> | undefined): bool
     const node = current as Record<string, unknown>;
     switch (node.kind) {
       case "literal":
-        if (
-          !(
-            node.value === null ||
-            typeof node.value === "string" ||
-            typeof node.value === "number" ||
-            typeof node.value === "boolean"
-          )
-        ) {
+        if (!(
+          node.value === null ||
+          typeof node.value === "string" ||
+          typeof node.value === "number" ||
+          typeof node.value === "boolean"
+        )) {
           return false;
         }
         break;
@@ -65,7 +67,11 @@ function evaluable(value: unknown, known: ReadonlySet<string> | undefined): bool
       case "logical":
       case "arithmetic": {
         const operators =
-          node.kind === "binary" ? BINARY_OPERATORS : node.kind === "logical" ? LOGICAL_OPERATORS : ARITHMETIC_OPERATORS;
+          node.kind === "binary"
+            ? BINARY_OPERATORS
+            : node.kind === "logical"
+              ? LOGICAL_OPERATORS
+              : ARITHMETIC_OPERATORS;
         if (!(typeof node.operator === "string" && operators.has(node.operator))) {
           return false;
         }
@@ -73,13 +79,11 @@ function evaluable(value: unknown, known: ReadonlySet<string> | undefined): bool
         break;
       }
       case "call":
-        if (
-          !(
-            typeof node.name === "string" &&
-            (FORMULA_FUNCTION_NAMES.has(node.name) || (known !== undefined && known.has(node.name))) &&
-            Array.isArray(node.args)
-          )
-        ) {
+        if (!(
+          typeof node.name === "string" &&
+          (FORMULA_FUNCTION_NAMES.has(node.name) || (known !== undefined && known.has(node.name))) &&
+          Array.isArray(node.args)
+        )) {
           return false;
         }
         for (const arg of node.args) {

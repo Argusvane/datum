@@ -100,7 +100,8 @@ function optionsDialogChangeCount(editor: OptionsEditorView & { opened: readonly
   let count = changed + Math.max(added, removed);
   if (
     count === 0 &&
-    (editor.rows.length !== editor.opened.length || editor.rows.some((row, index) => row.value.trim() !== editor.opened[index]?.value.trim()))
+    (editor.rows.length !== editor.opened.length ||
+      editor.rows.some((row, index) => row.value.trim() !== editor.opened[index]?.value.trim()))
   ) {
     count = 1;
   }
@@ -122,12 +123,7 @@ export function openOptionsEditor(panel: InspectorInternals): void {
   }
   applyDialogFrame(dialog, panel.optionsEditor?.frame);
   // Focus goes to the key box.
-  openDialogModally(
-    dialog,
-    panel.root,
-    "[data-options-new='value']",
-    () => escapeActiveDialog(panel)
-  );
+  openDialogModally(dialog, panel.root, "[data-options-new='value']", () => escapeActiveDialog(panel));
   // The discard question, over the options dialog (shown after it, so it is the top one).
   const discard = panel.root.querySelector<HTMLDialogElement>("dialog[data-options-discard-prompt]");
   if (!discard) {
@@ -206,7 +202,9 @@ function keepEditingOptions(panel: InspectorInternals): void {
 }
 
 /** The keyed-text dialog that is up, for its frame (drag, resize, maximize). */
-function activeDialog(panel: InspectorInternals): { maximized: boolean; frame?: OptionsEditorFrame | undefined } | undefined {
+function activeDialog(
+  panel: InspectorInternals
+): { maximized: boolean; frame?: OptionsEditorFrame | undefined } | undefined {
   return panel.optionsEditor;
 }
 
@@ -237,7 +235,10 @@ export function startOptionsEditor(panel: InspectorInternals, path: string): voi
     title: panel.words.text("optionsEditor.titleOptions", { name: label && label.length > 0 ? label : nodeId }),
     rows,
     opened: structuredClone(rows),
-    held: hold(formLoad(() => panel.ctrl), () => panel.subjectId()),
+    held: hold(
+      formLoad(() => panel.ctrl),
+      () => panel.subjectId()
+    ),
     newValue: "",
     newLabel: "",
     error: undefined,
@@ -281,7 +282,9 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
   // author added beyond those follows. A known code carries its meaning beside it.
   const editorModel = field?.messagesEditor;
   const meanings = new Map(
-    [...(editorModel?.usedCodes ?? []), ...(editorModel?.engineCodes ?? []), ...(editorModel?.hostCodes ?? [])].map((entry) => [entry.code, entry.label])
+    [...(editorModel?.usedCodes ?? []), ...(editorModel?.engineCodes ?? []), ...(editorModel?.hostCodes ?? [])].map(
+      (entry) => [entry.code, entry.label]
+    )
   );
   const rowFor = (code: string, seeded: boolean): OptionsEditorRow => {
     const row: OptionsEditorRow = { value: code, label: catalog[code] ?? "" };
@@ -318,7 +321,10 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
     }),
     rows,
     opened: structuredClone(rows),
-    held: hold(formLoad(() => panel.ctrl), () => panel.subjectId()),
+    held: hold(
+      formLoad(() => panel.ctrl),
+      () => panel.subjectId()
+    ),
     newValue: "",
     newLabel: "",
     error: undefined,
@@ -349,11 +355,20 @@ function messageCodeGroups(
       { title: builderText("optionsEditor.group.page", undefined, words), suggestions: chips(editor.hostCodes) }
     ];
   }
-  return [{ title: builderText("optionsEditor.group.other", undefined, words), suggestions: chips([...editor.engineCodes, ...editor.hostCodes]), collapsed: true }];
+  return [
+    {
+      title: builderText("optionsEditor.group.other", undefined, words),
+      suggestions: chips([...editor.engineCodes, ...editor.hostCodes]),
+      collapsed: true
+    }
+  ];
 }
 
 /** Which button opened an options or messages editor. */
-function optionsOpener(editor: { kind?: string | undefined; path: string }): { attribute: "data-options-edit" | "data-messages-edit"; path: string } {
+function optionsOpener(editor: { kind?: string | undefined; path: string }): {
+  attribute: "data-options-edit" | "data-messages-edit";
+  path: string;
+} {
   return { attribute: editor.kind === "messages" ? "data-messages-edit" : "data-options-edit", path: editor.path };
 }
 
@@ -363,7 +378,10 @@ function optionsOpener(editor: { kind?: string | undefined; path: string }): { a
  * the panel.
  * The panel keeps its scroll across the repaint; focus must not move it either.
  */
-function focusEditorOpener(panel: InspectorInternals, opener: { attribute: "data-options-edit" | "data-messages-edit"; path?: string | undefined }): void {
+function focusEditorOpener(
+  panel: InspectorInternals,
+  opener: { attribute: "data-options-edit" | "data-messages-edit"; path?: string | undefined }
+): void {
   const target = [...panel.root.querySelectorAll<HTMLElement>(`[${opener.attribute}]`)].find(
     (button) => opener.path === undefined || button.getAttribute(opener.attribute) === opener.path
   );
@@ -394,7 +412,12 @@ function messagesToSchema(rows: readonly OptionsEditorRow[]): Record<string, str
   const catalog: Record<string, string> = {};
   for (const row of worded) {
     // Defined, not assigned: a code named `__proto__` is an entry, not a prototype.
-    Object.defineProperty(catalog, row.value.trim(), { value: row.label.trim(), enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(catalog, row.value.trim(), {
+      value: row.label.trim(),
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
   }
   return catalog;
 }
@@ -426,7 +449,11 @@ function messagesProblem(rows: readonly OptionsEditorRow[], words?: BuilderTextO
 function optionsToSchema(rows: readonly OptionsEditorRow[]): InlineOption[] {
   return rows.map((row) => {
     const description = row.description?.trim() ?? "";
-    return { value: row.value.trim(), label: row.label.trim() || row.value.trim(), ...(description.length > 0 ? { description } : {}) };
+    return {
+      value: row.value.trim(),
+      label: row.label.trim() || row.value.trim(),
+      ...(description.length > 0 ? { description } : {})
+    };
   });
 }
 
@@ -459,7 +486,9 @@ export function addOptionRow(panel: InspectorInternals): void {
     return;
   }
   if (editor.rows.some((row) => row.value.trim() === key)) {
-    editor.error = messages ? panel.words.text("optionsEditor.err.codeHasMessage", { code: key }) : panel.words.text("optionsEditor.err.keyExists", { key });
+    editor.error = messages
+      ? panel.words.text("optionsEditor.err.codeHasMessage", { code: key })
+      : panel.words.text("optionsEditor.err.keyExists", { key });
     panel.paint();
     return;
   }
@@ -520,7 +549,10 @@ function applyOptionsEditor(panel: InspectorInternals): void {
  * row needs both: a code and its message are a row, and either one alone is the reason it is
  * not applied (a code is never made from the message).
  */
-function takePendingOptionRow(panel: InspectorInternals, editor: OptionsEditorView): { message: string; box: "value" | "label" } | undefined {
+function takePendingOptionRow(
+  panel: InspectorInternals,
+  editor: OptionsEditorView
+): { message: string; box: "value" | "label" } | undefined {
   const key = editor.newValue.trim();
   const label = editor.newLabel.trim();
   if (key.length === 0 && label.length === 0) {
@@ -542,7 +574,10 @@ function takePendingOptionRow(panel: InspectorInternals, editor: OptionsEditorVi
     return undefined;
   }
   if (label.length === 0) {
-    return { message: panel.words.text("optionsEditor.err.rowUnfinished", { n: editor.rows.length + 1 }), box: "label" };
+    return {
+      message: panel.words.text("optionsEditor.err.rowUnfinished", { n: editor.rows.length + 1 }),
+      box: "label"
+    };
   }
   const taken = new Set(editor.rows.map((row) => row.value.trim()));
   if (key.length > 0 && taken.has(key)) {
@@ -574,14 +609,18 @@ export function pasteOptionList(panel: InspectorInternals, lines: readonly strin
     panel.paint();
     return;
   }
-  const taken = new Set([...editor.rows.map((row) => row.value.trim()), editor.newValue.trim()].filter((key) => key.length > 0));
+  const taken = new Set(
+    [...editor.rows.map((row) => row.value.trim()), editor.newValue.trim()].filter((key) => key.length > 0)
+  );
   const pasted: OptionsEditorRow[] = lines.map((label) => ({ value: optionKeyFromLabel(label, taken), label }));
   const at = after === undefined ? editor.rows.length : Math.min(after + 1, editor.rows.length);
   editor.rows.splice(at, 0, ...pasted);
   editor.error = undefined;
   captureOptionsFrame(panel);
   panel.paint();
-  panel.root.querySelector<HTMLElement>(`[data-option-row="${at + pasted.length - 1}"][data-option-part="label"]`)?.focus();
+  panel.root
+    .querySelector<HTMLElement>(`[data-option-row="${at + pasted.length - 1}"][data-option-part="label"]`)
+    ?.focus();
 }
 
 /**
@@ -592,7 +631,11 @@ export function pasteOptionList(panel: InspectorInternals, lines: readonly strin
  * footer part, `chrome.header.0.text`) is committed only while that part is the same in the
  * draft and the form; a part the draft added or moved stays a draft edit, applied with it.
  */
-function commitDialogEdits(controller: BuilderController, nodeId: string, edits: ReadonlyArray<{ path: string; value: unknown }>): void {
+function commitDialogEdits(
+  controller: BuilderController,
+  nodeId: string,
+  edits: ReadonlyArray<{ path: string; value: unknown }>
+): void {
   const commits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
   const drafted: Array<{ path: string; value: unknown }> = [];
   for (const edit of edits) {
@@ -625,9 +668,7 @@ function commitsStraight(controller: BuilderController, nodeId: string, path: st
 
 /** The working copy in the schema's own shape, whichever list the dialog is editing. */
 function editorToSchema(editor: OptionsEditorView): unknown {
-  return editor.kind === "messages"
-    ? (messagesToSchema(editor.rows) ?? {})
-    : optionsToSchema(editor.rows);
+  return editor.kind === "messages" ? (messagesToSchema(editor.rows) ?? {}) : optionsToSchema(editor.rows);
 }
 
 /** Hands the working copy to the browser as an options.json download — the schema's own shape. */
@@ -688,7 +729,11 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
       panel.paint();
       return;
     }
-    const count = Array.isArray(parsed) ? parsed.length : parsed && typeof parsed === "object" ? Object.keys(parsed).length : 0;
+    const count = Array.isArray(parsed)
+      ? parsed.length
+      : parsed && typeof parsed === "object"
+        ? Object.keys(parsed).length
+        : 0;
     if (count > MAX_IMPORTED_OPTIONS) {
       tooLarge();
       return;
@@ -739,8 +784,12 @@ export function captureOptionsFrame(panel: InspectorInternals): void {
 
 /** Dragging the title bar moves the dialog; its buttons keep their own click behaviour. */
 export function beginOptionsDrag(panel: InspectorInternals, event: PointerEvent, handle: HTMLElement): void {
-  beginDialogDrag(event, handle, handle.closest<HTMLDialogElement>("dialog[data-options-dialog]"), activeDialog(panel), () =>
-    captureOptionsFrame(panel)
+  beginDialogDrag(
+    event,
+    handle,
+    handle.closest<HTMLDialogElement>("dialog[data-options-dialog]"),
+    activeDialog(panel),
+    () => captureOptionsFrame(panel)
   );
 }
 

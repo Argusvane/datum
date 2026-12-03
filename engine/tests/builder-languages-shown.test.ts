@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DatumBuilderLanguagesElement } from "../form-engine/builder/languages/languages-surface.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import { LANGUAGES, languagesRoot, languagesTranslations } from "./fixtures/builder-languages.js";
 
 /*
@@ -32,11 +35,20 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement => element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
+  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
 
 async function mount(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
-  element.options = { initialRoot: languagesRoot(), localization: LANGUAGES, translations: languagesTranslations(), componentTypes: [{ type: "text", label: "Text" }, { type: "radio", label: "Choice" }] };
+  element.options = {
+    initialRoot: languagesRoot(),
+    localization: LANGUAGES,
+    translations: languagesTranslations(),
+    componentTypes: [
+      { type: "text", label: "Text" },
+      { type: "radio", label: "Choice" }
+    ]
+  };
   document.body.append(element);
   await until(() => canvasOf(element)?.previewRoot()?.querySelector(".db-node[data-component-id]"));
   return element;
@@ -46,7 +58,9 @@ describe("the Languages surface beside its workspace", () => {
   it("is hidden while another workspace is on, computes nothing for an edit there, and draws it on return", async () => {
     const element = await mount();
     element.setWorkspace("languages");
-    await until(() => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale);
+    await until(
+      () => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale
+    );
     const surface = element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")!;
     expect(surface.shown).toBe(true);
     element.setWorkspace("form");
@@ -56,7 +70,9 @@ describe("the Languages surface beside its workspace", () => {
     expect(compute).not.toHaveBeenCalled();
     element.setWorkspace("languages");
     expect(surface.shown).toBe(true);
-    const nameCell = surface.shadowRoot!.querySelector<HTMLInputElement>('[data-languages-cell="components/name/label"][data-languages-locale="fr"]')!;
+    const nameCell = surface.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-languages-cell="components/name/label"][data-languages-locale="fr"]'
+    )!;
     expect(nameCell.closest("td")!.classList.contains("stale")).toBe(true);
   });
 });

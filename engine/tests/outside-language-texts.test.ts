@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutTextChanges, pdfLayoutTexts, pdfOutsideTexts, setPdfLayoutDefaults } from "../form-engine/builder/pdf-designer/pdf-layout-texts.js";
+import {
+  layoutTextChanges,
+  pdfLayoutTexts,
+  pdfOutsideTexts,
+  setPdfLayoutDefaults
+} from "../form-engine/builder/pdf-designer/pdf-layout-texts.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { PdfConfiguration, PdfGeneratedLayout, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -27,7 +32,12 @@ const PDF: PdfConfiguration = {
         children: {
           body: [
             { id: "intro", type: "pdf-text", configuration: { text: "Hello {{name}}", variant: "body" } },
-            { id: "sec", type: "pdf-section", configuration: { label: "Applicant" }, children: { content: [{ id: "inner", type: "pdf-text", configuration: { text: "Inside" } }] } },
+            {
+              id: "sec",
+              type: "pdf-section",
+              configuration: { label: "Applicant" },
+              children: { content: [{ id: "inner", type: "pdf-text", configuration: { text: "Inside" } }] }
+            },
             { id: "rule", type: "pdf-rule", configuration: {} }
           ],
           header: [{ id: "head", type: "pdf-text", configuration: { text: "Header" } }]
@@ -39,29 +49,64 @@ const PDF: PdfConfiguration = {
       kind: "template",
       name: "Paper form",
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 1, data: "AA==" },
-      fields: [{ pdfField: "Name", source: { kind: "component", componentId: "name" } }, { pdfField: "topmostSubform[0].Greeting[0]", source: { kind: "template", text: "Dear {{name}}" } }],
-      areas: [{ id: "a1", page: 0, rect: { x: 1, y: 1, width: 10, height: 10 }, kind: "text", source: { kind: "template", text: "Area text" } } as never]
+      fields: [
+        { pdfField: "Name", source: { kind: "component", componentId: "name" } },
+        { pdfField: "topmostSubform[0].Greeting[0]", source: { kind: "template", text: "Dear {{name}}" } }
+      ],
+      areas: [
+        {
+          id: "a1",
+          page: 0,
+          rect: { x: 1, y: 1, width: 10, height: 10 },
+          kind: "text",
+          source: { kind: "template", text: "Area text" }
+        } as never
+      ]
     }
   ]
 };
 
 describe("the PDF layouts' texts", () => {
   const texts = pdfLayoutTexts(PDF, "en", {});
-  const at = (group: string, path: string) => texts.find((text) => text.componentId === group && text.propertyPath === path);
+  const at = (group: string, path: string) =>
+    texts.find((text) => text.componentId === group && text.propertyPath === path);
 
   it("lists the name, title, attachment description and signature reason of every layout, written or not, each at its address", () => {
-    expect(at("pdf.copy", "name")).toMatchObject({ label: "Layout name", componentLabel: "PDF layout · Applicant copy", default: "Applicant copy", address: { kind: "pdf", owner: "copy", path: ["name"] } });
-    expect(at("pdf.copy", "accessibility.title")).toMatchObject({ label: "Document title", default: "Permit", address: { kind: "pdf", owner: "copy", path: ["accessibility", "title"] } });
-    expect(at("pdf.copy", "conformance.attachment.description")).toMatchObject({ default: "Submission data", address: { path: ["conformance", "attachment", "description"] } });
-    expect(at("pdf.copy", "signature.reason")).toMatchObject({ default: "I approve", address: { path: ["signature", "reason"] } });
+    expect(at("pdf.copy", "name")).toMatchObject({
+      label: "Layout name",
+      componentLabel: "PDF layout · Applicant copy",
+      default: "Applicant copy",
+      address: { kind: "pdf", owner: "copy", path: ["name"] }
+    });
+    expect(at("pdf.copy", "accessibility.title")).toMatchObject({
+      label: "Document title",
+      default: "Permit",
+      address: { kind: "pdf", owner: "copy", path: ["accessibility", "title"] }
+    });
+    expect(at("pdf.copy", "conformance.attachment.description")).toMatchObject({
+      default: "Submission data",
+      address: { path: ["conformance", "attachment", "description"] }
+    });
+    expect(at("pdf.copy", "signature.reason")).toMatchObject({
+      default: "I approve",
+      address: { path: ["signature", "reason"] }
+    });
     // A text the paper form's author has not written is still a row.
     expect(at("pdf.paper", "accessibility.title")).toMatchObject({ default: "" });
     expect(at("pdf.paper", "name")).toMatchObject({ default: "Paper form" });
   });
 
   it("lists the headings and static text of a generated layout's body, header and footer by node id, and a template's fill texts by field name and area id", () => {
-    expect(at("pdf.copy.intro", "text")).toMatchObject({ label: "Text", default: "Hello {{name}}", address: { kind: "pdf", owner: "copy", path: ["nodes", "intro", "text"] } });
-    expect(at("pdf.copy.sec", "label")).toMatchObject({ label: "Heading", default: "Applicant", address: { path: ["nodes", "sec", "label"] } });
+    expect(at("pdf.copy.intro", "text")).toMatchObject({
+      label: "Text",
+      default: "Hello {{name}}",
+      address: { kind: "pdf", owner: "copy", path: ["nodes", "intro", "text"] }
+    });
+    expect(at("pdf.copy.sec", "label")).toMatchObject({
+      label: "Heading",
+      default: "Applicant",
+      address: { path: ["nodes", "sec", "label"] }
+    });
     expect(at("pdf.copy.inner", "text")).toBeDefined();
     expect(at("pdf.copy.head", "text")).toBeDefined();
     expect(texts.some((text) => text.componentId === "pdf.copy.rule")).toBe(false);
@@ -71,28 +116,50 @@ describe("the PDF layouts' texts", () => {
       default: "Dear {{name}}",
       address: { kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]", "text"] }
     });
-    expect(at("pdf.paper.areas", "a1.source.text")).toMatchObject({ default: "Area text", address: { path: ["areas", "a1", "text"] } });
+    expect(at("pdf.paper.areas", "a1.source.text")).toMatchObject({
+      default: "Area text",
+      address: { path: ["areas", "a1", "text"] }
+    });
     expect(at("pdf.paper.fields", "Name.source.text")).toBeUndefined();
   });
 
   it("words a layout's name in the group heading from the map, and the host's catalog wins", () => {
-    const translations = { fr: { pdf: { copy: { name: { text: "Copie du demandeur", source: sourceHash("Applicant copy") } } } } };
+    const translations = {
+      fr: { pdf: { copy: { name: { text: "Copie du demandeur", source: sourceHash("Applicant copy") } } } }
+    };
     const french = pdfLayoutTexts(PDF, "fr-CA", { translations });
-    expect(french.find((text) => text.componentId === "pdf.copy" && text.propertyPath === "name")!.componentLabel).toBe("PDF layout · Copie du demandeur");
+    expect(french.find((text) => text.componentId === "pdf.copy" && text.propertyPath === "name")!.componentLabel).toBe(
+      "PDF layout · Copie du demandeur"
+    );
     const hosted = pdfLayoutTexts(PDF, "fr", { translations, catalog: { fr: { pdf: { copy: { name: "Copie" } } } } });
-    expect(hosted.find((text) => text.componentId === "pdf.copy" && text.propertyPath === "name")!.componentLabel).toBe("PDF layout · Copie");
+    expect(hosted.find((text) => text.componentId === "pdf.copy" && text.propertyPath === "name")!.componentLabel).toBe(
+      "PDF layout · Copie"
+    );
   });
 
   it("lists the same texts with their defaults for the controller's Make default and Apply", () => {
     const outside = pdfOutsideTexts(PDF);
     expect(outside).toHaveLength(texts.length);
-    expect(outside).toContainEqual({ address: { kind: "pdf", owner: "copy", path: ["nodes", "sec", "label"] }, default: "Applicant" });
+    expect(outside).toContainEqual({
+      address: { kind: "pdf", owner: "copy", path: ["nodes", "sec", "label"] },
+      default: "Applicant"
+    });
     expect(pdfOutsideTexts(undefined)).toEqual([]);
   });
 
   it("leaves an id the map cannot hold out of the list", () => {
     const unsafe: PdfConfiguration = {
-      layouts: [{ ...(PDF.layouts![0] as PdfGeneratedLayout), root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "__proto__", type: "pdf-text", configuration: { text: "x" } }] } } }]
+      layouts: [
+        {
+          ...(PDF.layouts![0] as PdfGeneratedLayout),
+          root: {
+            id: "document",
+            type: "pdf-document",
+            configuration: {},
+            children: { body: [{ id: "__proto__", type: "pdf-text", configuration: { text: "x" } }] }
+          }
+        }
+      ]
     };
     expect(pdfLayoutTexts(unsafe, "en", {}).some((text) => text.componentId.endsWith("__proto__"))).toBe(false);
   });
@@ -100,9 +167,15 @@ describe("the PDF layouts' texts", () => {
   it("writes a default back at the place it was listed, on a copy", () => {
     const next = setPdfLayoutDefaults(PDF, [
       { address: { kind: "pdf", owner: "copy", path: ["name"] }, default: "Copie" },
-      { address: { kind: "pdf", owner: "copy", path: ["conformance", "attachment", "description"] }, default: "Données" },
+      {
+        address: { kind: "pdf", owner: "copy", path: ["conformance", "attachment", "description"] },
+        default: "Données"
+      },
       { address: { kind: "pdf", owner: "copy", path: ["nodes", "sec", "label"] }, default: "Demandeur" },
-      { address: { kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]", "text"] }, default: "Cher {{name}}" },
+      {
+        address: { kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]", "text"] },
+        default: "Cher {{name}}"
+      },
       { address: { kind: "pdf", owner: "paper", path: ["areas", "a1", "text"] }, default: "Texte" },
       { address: { kind: "pdf", owner: "paper", path: ["accessibility", "title"] }, default: "Form" }
     ]);
@@ -136,10 +209,16 @@ describe("what an edit of a layout does to the addresses of its texts", () => {
   });
 
   it("prunes a node that is gone, with the nodes inside it", () => {
-    const after = withBody(copy, { body: [{ id: "intro", type: "pdf-text", configuration: { text: "Hello {{name}}" } }] });
+    const after = withBody(copy, {
+      body: [{ id: "intro", type: "pdf-text", configuration: { text: "Hello {{name}}" } }]
+    });
     const { prune, move } = layoutTextChanges(copy, after);
     expect(move).toEqual([]);
-    expect(prune.map((prefix) => prefix.path)).toEqual([["nodes", "sec"], ["nodes", "inner"], ["nodes", "rule"]]);
+    expect(prune.map((prefix) => prefix.path)).toEqual([
+      ["nodes", "sec"],
+      ["nodes", "inner"],
+      ["nodes", "rule"]
+    ]);
     expect(prune.every((prefix) => prefix.kind === "pdf" && prefix.owner === "copy")).toBe(true);
   });
 
@@ -147,11 +226,19 @@ describe("what an edit of a layout does to the addresses of its texts", () => {
     const body = copy.root.children!.body!.map((node) => (node.id === "intro" ? { ...node, id: "greeting" } : node));
     const { prune, move } = layoutTextChanges(copy, withBody(copy, { body }));
     expect(prune).toEqual([]);
-    expect(move).toEqual([{ from: { kind: "pdf", owner: "copy", path: ["nodes", "intro"] }, to: { kind: "pdf", owner: "copy", path: ["nodes", "greeting"] } }]);
+    expect(move).toEqual([
+      {
+        from: { kind: "pdf", owner: "copy", path: ["nodes", "intro"] },
+        to: { kind: "pdf", owner: "copy", path: ["nodes", "greeting"] }
+      }
+    ]);
   });
 
   it("treats a node deleted while another is added as a deletion, not a rename of the first", () => {
-    const body = [...copy.root.children!.body!.filter((node) => node.id !== "intro"), { id: "extra", type: "pdf-text", configuration: { text: "New" } }];
+    const body = [
+      ...copy.root.children!.body!.filter((node) => node.id !== "intro"),
+      { id: "extra", type: "pdf-text", configuration: { text: "New" } }
+    ];
     const { prune, move } = layoutTextChanges(copy, withBody(copy, { body }));
     expect(move).toEqual([]);
     expect(prune).toEqual([{ kind: "pdf", owner: "copy", path: ["nodes", "intro"] }]);
@@ -163,8 +250,17 @@ describe("what an edit of a layout does to the addresses of its texts", () => {
       { kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]"] },
       { kind: "pdf", owner: "paper", path: ["areas", "a1"] }
     ]);
-    const rewired: PdfTemplateLayout = { ...paper, fields: [paper.fields[0]!, { pdfField: "topmostSubform[0].Greeting[0]", source: { kind: "component", componentId: "name" } }], areas: paper.areas! };
-    expect(layoutTextChanges(paper, rewired).prune).toEqual([{ kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]"] }]);
+    const rewired: PdfTemplateLayout = {
+      ...paper,
+      fields: [
+        paper.fields[0]!,
+        { pdfField: "topmostSubform[0].Greeting[0]", source: { kind: "component", componentId: "name" } }
+      ],
+      areas: paper.areas!
+    };
+    expect(layoutTextChanges(paper, rewired).prune).toEqual([
+      { kind: "pdf", owner: "paper", path: ["fields", "topmostSubform[0].Greeting[0]"] }
+    ]);
     expect(layoutTextChanges(paper, paper)).toEqual({ prune: [], move: [] });
   });
 
@@ -172,9 +268,24 @@ describe("what an edit of a layout does to the addresses of its texts", () => {
     const renamed: PdfTemplateLayout = { ...paper, areas: paper.areas!.map((area) => ({ ...area, id: "greeting" })) };
     expect(layoutTextChanges(paper, renamed)).toEqual({
       prune: [],
-      move: [{ from: { kind: "pdf", owner: "paper", path: ["areas", "a1"] }, to: { kind: "pdf", owner: "paper", path: ["areas", "greeting"] } }]
+      move: [
+        {
+          from: { kind: "pdf", owner: "paper", path: ["areas", "a1"] },
+          to: { kind: "pdf", owner: "paper", path: ["areas", "greeting"] }
+        }
+      ]
     });
-    const rewired: PdfTemplateLayout = { ...paper, areas: paper.areas!.map((area) => ({ ...area, id: "greeting", source: { kind: "component", componentId: "name" } })) };
-    expect(layoutTextChanges(paper, rewired)).toEqual({ prune: [{ kind: "pdf", owner: "paper", path: ["areas", "a1"] }], move: [] });
+    const rewired: PdfTemplateLayout = {
+      ...paper,
+      areas: paper.areas!.map((area) => ({
+        ...area,
+        id: "greeting",
+        source: { kind: "component", componentId: "name" }
+      }))
+    };
+    expect(layoutTextChanges(paper, rewired)).toEqual({
+      prune: [{ kind: "pdf", owner: "paper", path: ["areas", "a1"] }],
+      move: []
+    });
   });
 });

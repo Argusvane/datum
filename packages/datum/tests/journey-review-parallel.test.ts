@@ -28,7 +28,12 @@ const definition: FormDefinition = {
   id: "reviewing",
   version: "1.0.0",
   schemaVersion: "1",
-  root: { id: "root", type: "form", configuration: { title: "Parallel" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } },
+  root: {
+    id: "root",
+    type: "form",
+    configuration: { title: "Parallel" },
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  },
   journey: {
     journeys: [
       {

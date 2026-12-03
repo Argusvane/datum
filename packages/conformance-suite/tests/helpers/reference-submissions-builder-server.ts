@@ -47,9 +47,12 @@ export interface ReferenceBuilderServer {
   close(): Promise<void>;
 }
 
-const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const record = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
-export async function startReferenceBuilderServer(options: ReferenceBuilderOptions = {}): Promise<ReferenceBuilderServer> {
+export async function startReferenceBuilderServer(
+  options: ReferenceBuilderOptions = {}
+): Promise<ReferenceBuilderServer> {
   const store = new InMemorySubmissionStore();
   const service = createSubmissionService({ store, validator: createKernelValidator() });
   const limit = options.maxBody ?? 8 * 1024 * 1024;
@@ -109,7 +112,10 @@ export async function startReferenceBuilderServer(options: ReferenceBuilderOptio
       const definition = body.json;
       if (!record(definition)) {
         if (fault.crashOnNonObject === true) {
-          return send(response, 500, { errors: [{ code: "server.error" }], detail: "TypeError: Cannot read properties of null" });
+          return send(response, 500, {
+            errors: [{ code: "server.error" }],
+            detail: "TypeError: Cannot read properties of null"
+          });
         }
         return send(response, 422, { code: "invalid_definition", message: "A form definition is a JSON object." });
       }
@@ -119,15 +125,23 @@ export async function startReferenceBuilderServer(options: ReferenceBuilderOptio
       }
       try {
         const entry = await service.register(definition as unknown as FormDefinition);
-        const structureWarnings = (entry as { structureWarnings?: { code: string; where: string }[] }).structureWarnings;
+        const structureWarnings = (entry as { structureWarnings?: { code: string; where: string }[] })
+          .structureWarnings;
         return send(response, 201, {
           key: entry.key,
-          ...(entry.formulaProblems !== undefined ? { formulaProblems: entry.formulaProblems.map((problem) => ({ where: problem.where, code: problem.code })) } : {}),
+          ...(entry.formulaProblems !== undefined
+            ? {
+                formulaProblems: entry.formulaProblems.map((problem) => ({ where: problem.where, code: problem.code }))
+              }
+            : {}),
           structureWarnings: (structureWarnings ?? []).map((problem) => ({ code: problem.code, where: problem.where }))
         });
       } catch (error) {
         if (error instanceof SubmissionServiceError) {
-          return send(response, statusOf(error), { code: error.code, message: error.message.replace(/matches\(.*$/, "") });
+          return send(response, statusOf(error), {
+            code: error.code,
+            message: error.message.replace(/matches\(.*$/, "")
+          });
         }
         throw error;
       }

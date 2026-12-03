@@ -40,14 +40,19 @@ export interface OverviewAddDetail {
   mode: OverviewSection;
 }
 
-type JourneyDiagnoser = (definition: { root: ComponentNode; journey?: unknown }) => Array<{ severity: "error" | "warning"; journeyId: string }>;
+type JourneyDiagnoser = (definition: {
+  root: ComponentNode;
+  journey?: unknown;
+}) => Array<{ severity: "error" | "warning"; journeyId: string }>;
 
 let diagnoserLoad: Promise<JourneyDiagnoser> | undefined;
 
 /** The journey diagnostics, from the chunk they already ride in; a failed load is tried again. */
 function loadDiagnoser(): Promise<JourneyDiagnoser> {
   if (!diagnoserLoad) {
-    const next = import("../../core/journey/journey-diagnostics.js").then((module) => module.diagnoseJourneys as unknown as JourneyDiagnoser);
+    const next = import("../../core/journey/journey-diagnostics.js").then(
+      (module) => module.diagnoseJourneys as unknown as JourneyDiagnoser
+    );
     next.catch(() => {
       if (diagnoserLoad === next) {
         diagnoserLoad = undefined;
@@ -179,8 +184,13 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
     const open =
       documentId === undefined
         ? undefined
-        : [...this.root.querySelectorAll<HTMLElement>("[data-overview-open]")].find((button) => button.dataset.documentId === documentId);
-    const target = open ?? this.root.querySelector<HTMLElement>("[data-overview-add]") ?? this.root.querySelector<HTMLElement>("#overview-heading");
+        : [...this.root.querySelectorAll<HTMLElement>("[data-overview-open]")].find(
+            (button) => button.dataset.documentId === documentId
+          );
+    const target =
+      open ??
+      this.root.querySelector<HTMLElement>("[data-overview-add]") ??
+      this.root.querySelector<HTMLElement>("#overview-heading");
     target?.focus({ preventScroll: true });
   }
 
@@ -190,7 +200,9 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
     if (!this.isConnected) {
       return;
     }
-    const definition = this.definitionSource?.() ?? (this.ctrl ? ({ id: "form", version: "1", root: this.ctrl.snapshot() } as FormDefinition) : undefined);
+    const definition =
+      this.definitionSource?.() ??
+      (this.ctrl ? ({ id: "form", version: "1", root: this.ctrl.snapshot() } as FormDefinition) : undefined);
     if (!definition) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${OVERVIEW_STYLES}`)}<div class="overview"><p class="empty">${esc(this.words.text("overview.empty"))}</p></div>`;
       return;
@@ -198,7 +210,8 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
     // The preview language names the cards: a journey or a layout reads in the language
     // the author is previewing, from the form's translations, not always in the default one.
     const locale = this.ctrl?.currentLocale() ?? definition.localization?.defaultLocale ?? "en";
-    const section = this.sectionValue === "pdf" ? this.pdfHtml(definition, locale) : this.journeysHtml(definition, locale);
+    const section =
+      this.sectionValue === "pdf" ? this.pdfHtml(definition, locale) : this.journeysHtml(definition, locale);
     // A repaint (the journeys' checks arriving, a document added elsewhere) keeps focus on the same control.
     const focused = this.root.activeElement as HTMLElement | null;
     const kept = focused
@@ -212,7 +225,11 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
       <div class="overview" data-overview-section="${this.sectionValue}">${section}</div>`;
     if (kept) {
       const again =
-        (kept.open !== undefined ? [...this.root.querySelectorAll<HTMLElement>("[data-overview-open]")].find((button) => button.dataset.documentId === kept.open) : undefined) ??
+        (kept.open !== undefined
+          ? [...this.root.querySelectorAll<HTMLElement>("[data-overview-open]")].find(
+              (button) => button.dataset.documentId === kept.open
+            )
+          : undefined) ??
         (kept.add ? this.root.querySelector<HTMLElement>("[data-overview-add]") : null) ??
         (kept.heading || kept.open !== undefined ? this.root.querySelector<HTMLElement>("#overview-heading") : null);
       again?.focus({ preventScroll: true });
@@ -244,15 +261,22 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
         : total === 0
           ? this.status("ok", w.text("overview.noProblems"))
           : total === undefined
-            ? this.diagnoseFailed !== undefined && this.diagnoseFailed === JSON.stringify([definition.root, definition.journey])
+            ? this.diagnoseFailed !== undefined &&
+              this.diagnoseFailed === JSON.stringify([definition.root, definition.journey])
               ? this.status("problems", w.text("overview.checkFailed"))
               : this.status("pending", w.text("overview.pending"))
             : this.status("problems", this.problemsText(total));
     const cards = journeys
       .map((journey) => {
-        const name = journeyLabel(journey, locale, { translations: this.ctrl?.translations(), catalog: this.ctrl?.translationCatalog() });
+        const name = journeyLabel(journey, locale, {
+          translations: this.ctrl?.translations(),
+          catalog: this.ctrl?.translationCatalog()
+        });
         const pages = journey.pages.length;
-        const asked = countAsked(root, journey.pages.flatMap((page) => journeyPageFormIds(page)));
+        const asked = countAsked(
+          root,
+          journey.pages.flatMap((page) => journeyPageFormIds(page))
+        );
         const detail = w.text("overview.journey.detail", {
           pages: w.plural("overview.pages", pages),
           asked,
@@ -294,26 +318,48 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
           : this.status("problems", this.problemsText(problemCount));
     const cards = layouts
       .map((layout, index) => {
-        const name = pdfLayoutLabel(layout, locale, { translations: this.ctrl?.translations(), catalog: this.ctrl?.translationCatalog() });
+        const name = pdfLayoutLabel(layout, locale, {
+          translations: this.ctrl?.translations(),
+          catalog: this.ctrl?.translationCatalog()
+        });
         const when = (layout as PdfLayoutDocument & { when?: unknown }).when;
-        const condition = when ? conditionSentence(when as never, { root: definition.root, locale }).map((token) => token.text).join("").replace(/\s+/g, " ").trim() : "";
+        const condition = when
+          ? conditionSentence(when as never, { root: definition.root, locale })
+              .map((token) => token.text)
+              .join("")
+              .replace(/\s+/g, " ")
+              .trim()
+          : "";
         const kind = w.text(layout.kind === "template" ? "overview.kind.template" : "overview.kind.generated");
-        const parts = [kind, layout.id === defaultId ? w.text("overview.default") : "", condition ? w.text("overview.when", { condition }) : ""].filter(Boolean);
+        const parts = [
+          kind,
+          layout.id === defaultId ? w.text("overview.default") : "",
+          condition ? w.text("overview.when", { condition }) : ""
+        ].filter(Boolean);
         const own = [
           ...findings.filter((finding) => finding.layoutId === layout.id).map((finding) => finding.message),
-          ...missing.filter((binding) => binding.layoutId === layout.id).map((binding) => w.text("overview.pdf.missingField", { name: binding.name }))
+          ...missing
+            .filter((binding) => binding.layoutId === layout.id)
+            .map((binding) => w.text("overview.pdf.missingField", { name: binding.name }))
         ];
         return this.cardHtml({
           index: layouts.length > 1 ? index + 1 : undefined,
           title: name,
           detail: parts.join(w.text("overview.sep")),
           // Each problem on its own line: a missing field is not hidden behind a condition's finding.
-          status: own.map((message) => `<span class="status status--problems" data-overview-problem><span class="status-mark" aria-hidden="true">!</span>${esc(message)}</span>`).join(""),
+          status: own
+            .map(
+              (message) =>
+                `<span class="status status--problems" data-overview-problem><span class="status-mark" aria-hidden="true">!</span>${esc(message)}</span>`
+            )
+            .join(""),
           action: `<button type="button" class="btn small" data-overview-open="pdf" data-document-id="${esc(layout.id)}" aria-label="${esc(w.text("overview.open.label", { name }))}">${esc(w.text("overview.open"))}</button>`
         });
       })
       .join("");
-    const add = this.modeIds.includes("pdf") ? `<li><button type="button" class="add" data-overview-add="pdf">${esc(w.text("overview.new.layout"))}</button></li>` : "";
+    const add = this.modeIds.includes("pdf")
+      ? `<li><button type="button" class="add" data-overview-add="pdf">${esc(w.text("overview.new.layout"))}</button></li>`
+      : "";
     return `<section class="section card" aria-labelledby="overview-heading">
         <header class="section-head"><h2 class="card-title" id="overview-heading" tabindex="-1">${esc(w.text("overview.pdf.title"))}</h2>${status}</header>
         ${
@@ -327,7 +373,13 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
       </section>`;
   }
 
-  private cardHtml(card: { index?: number | undefined; title: string; detail: string; status: string; action: string }): string {
+  private cardHtml(card: {
+    index?: number | undefined;
+    title: string;
+    detail: string;
+    status: string;
+    action: string;
+  }): string {
     return `<li class="out-card">
         ${card.index !== undefined ? `<span class="out-index" aria-hidden="true">${card.index}</span>` : ""}
         <div class="out-text"><strong>${esc(card.title)}</strong><span class="muted">${esc(card.detail)}</span>${card.status}</div>
@@ -344,7 +396,11 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
       return;
     }
     const signature = JSON.stringify([definition.root, definition.journey]);
-    if (this.journeyErrors?.signature === signature || this.diagnosing === signature || this.diagnoseFailed === signature) {
+    if (
+      this.journeyErrors?.signature === signature ||
+      this.diagnosing === signature ||
+      this.diagnoseFailed === signature
+    ) {
       return;
     }
     this.diagnosing = signature;
@@ -370,7 +426,13 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
         this.diagnoseFailed = signature;
         // Said, not silent: the status reads "Couldn't check" and the host hears it.
         this.paint();
-        this.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message: this.words.text("overview.checkFailedEvent"), cause } }));
+        this.dispatchEvent(
+          new CustomEvent("datum-error", {
+            bubbles: true,
+            composed: true,
+            detail: { code: "file.unavailable", message: this.words.text("overview.checkFailedEvent"), cause }
+          })
+        );
       }
     );
   }
@@ -397,7 +459,13 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
       }
       const add = target.closest<HTMLElement>("[data-overview-add]");
       if (add) {
-        this.dispatchEvent(new CustomEvent<OverviewAddDetail>("overview-add", { detail: { mode: add.dataset.overviewAdd as OverviewSection }, bubbles: true, composed: true }));
+        this.dispatchEvent(
+          new CustomEvent<OverviewAddDetail>("overview-add", {
+            detail: { mode: add.dataset.overviewAdd as OverviewSection },
+            bubbles: true,
+            composed: true
+          })
+        );
       }
     });
   }

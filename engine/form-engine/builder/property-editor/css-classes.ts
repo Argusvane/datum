@@ -46,7 +46,9 @@ function textOf(value: unknown): string | undefined {
  * later declaration object replaces the earlier entry in its place (as `mergeCssClasses` does), and
  * a later bare name never downgrades a declaration. `[]` for a binding that declares none.
  */
-export function bindingClassDeclarations(binding: Pick<LiveBinding, "cssClasses"> | undefined): readonly CssClassChoice[] {
+export function bindingClassDeclarations(
+  binding: Pick<LiveBinding, "cssClasses"> | undefined
+): readonly CssClassChoice[] {
   const entries = binding?.cssClasses;
   if (!Array.isArray(entries)) {
     return [];
@@ -76,9 +78,17 @@ export function bindingClassDeclarations(binding: Pick<LiveBinding, "cssClasses"
       }
       continue;
     }
-    const source = entry as { label?: unknown; description?: unknown; types?: unknown; group?: unknown; groupLabel?: unknown };
+    const source = entry as {
+      label?: unknown;
+      description?: unknown;
+      types?: unknown;
+      group?: unknown;
+      groupLabel?: unknown;
+    };
     // A list that names no type (empty, or only blanks) is no component, not any: only an absent one is any.
-    const types = Array.isArray(source.types) ? source.types.map(textOf).filter((type): type is string => type !== undefined) : undefined;
+    const types = Array.isArray(source.types)
+      ? source.types.map(textOf).filter((type): type is string => type !== undefined)
+      : undefined;
     const description = textOf(source.description);
     const group = textOf(source.group);
     const groupLabel = textOf(source.groupLabel);
@@ -111,7 +121,9 @@ export function bindingClassNames(binding: Pick<LiveBinding, "cssClasses"> | und
 export function bindingClassVocabulary(binding: Pick<LiveBinding, "cssClasses"> | undefined): string[] {
   const names = bindingClassNames(binding);
   const looks = PANEL_LOOK_CLASSES.map((look) => look.name);
-  return names.some((name) => !looks.includes(name)) ? [...names, ...looks.filter((look) => !names.includes(look))] : [];
+  return names.some((name) => !looks.includes(name))
+    ? [...names, ...looks.filter((look) => !names.includes(look))]
+    : [];
 }
 
 /** Whether `choice` applies to a component: it names no type, or the component's type or the type it reads as. */
@@ -119,7 +131,10 @@ function appliesTo(choice: CssClassChoice, subject: CssClassSubject | undefined)
   if (choice.types === undefined) {
     return true;
   }
-  return subject !== undefined && (choice.types.includes(subject.type) || (subject.base !== undefined && choice.types.includes(subject.base)));
+  return (
+    subject !== undefined &&
+    (choice.types.includes(subject.type) || (subject.base !== undefined && choice.types.includes(subject.base)))
+  );
 }
 
 /**
@@ -127,13 +142,21 @@ function appliesTo(choice: CssClassChoice, subject: CssClassSubject | undefined)
  * the binding's order, with its label and description. Without a subject only the classes that
  * name no type are offered.
  */
-export function bindingClassChoices(binding: Pick<LiveBinding, "cssClasses"> | undefined, subject?: CssClassSubject): CssClassChoice[] {
+export function bindingClassChoices(
+  binding: Pick<LiveBinding, "cssClasses"> | undefined,
+  subject?: CssClassSubject
+): CssClassChoice[] {
   return bindingClassDeclarations(binding).filter((choice) => appliesTo(choice, subject));
 }
 
 /** The class tokens in a `cssClass` value (string or list), in order and once each. */
 export function cssClassTokens(value: unknown): string[] {
-  const parts = typeof value === "string" ? value.split(/\s+/) : Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+  const parts =
+    typeof value === "string"
+      ? value.split(/\s+/)
+      : Array.isArray(value)
+        ? value.filter((entry): entry is string => typeof entry === "string")
+        : [];
   const out: string[] = [];
   for (const part of parts) {
     const token = part.trim();
@@ -149,9 +172,16 @@ export function cssClassTokens(value: unknown): string[] {
  * class that sits in a group takes every other class of that group away in the same edit, so one
  * write leaves the component with at most one of them; clearing only removes the class.
  */
-export function toggleCssClass(value: unknown, name: string, on: boolean, choices: readonly CssClassChoice[]): string | undefined {
+export function toggleCssClass(
+  value: unknown,
+  name: string,
+  on: boolean,
+  choices: readonly CssClassChoice[]
+): string | undefined {
   const group = choices.find((choice) => choice.name === name)?.group;
-  const rivals = new Set(group === undefined ? [] : choices.filter((choice) => choice.group === group).map((choice) => choice.name));
+  const rivals = new Set(
+    group === undefined ? [] : choices.filter((choice) => choice.group === group).map((choice) => choice.name)
+  );
   const tokens = cssClassTokens(value).filter((token) => token !== name && !(on && rivals.has(token)));
   if (on) {
     tokens.push(name);
@@ -160,7 +190,11 @@ export function toggleCssClass(value: unknown, name: string, on: boolean, choice
 }
 
 /** A `cssClass` value with every class of `group` taken away: the way back to the binding's default look. */
-export function clearCssClassGroup(value: unknown, group: string, choices: readonly CssClassChoice[]): string | undefined {
+export function clearCssClassGroup(
+  value: unknown,
+  group: string,
+  choices: readonly CssClassChoice[]
+): string | undefined {
   const members = new Set(choices.filter((choice) => choice.group === group).map((choice) => choice.name));
   const tokens = cssClassTokens(value).filter((token) => !members.has(token));
   return tokens.length > 0 ? tokens.join(" ") : undefined;
@@ -207,7 +241,10 @@ export function validateComponentCssClasses(
   }
 
   const malformed = tokens.filter((token) => !isValidComponentClassToken(token));
-  const error = malformed.length > 0 ? words.plural("themeClasses.invalid", malformed.length, { list: quoteList(malformed, words) }) : undefined;
+  const error =
+    malformed.length > 0
+      ? words.plural("themeClasses.invalid", malformed.length, { list: quoteList(malformed, words) })
+      : undefined;
 
   let warning: string | undefined;
   if (classNames.length > 0) {

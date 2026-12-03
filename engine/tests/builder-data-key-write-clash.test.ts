@@ -9,13 +9,23 @@ import { agentBuilder, contactRequestController, contactRequestRoot, refusalOf }
  * components' answers in one place, as a rename, an add and an inspector Save already do. The
  * tree, the history and the open draft stay as they were.
  */
-const clashes = (root: ComponentNode): string[] => findDataKeyProblems(root).filter((problem) => problem.code !== "invalid-key").map((problem) => problem.code);
+const clashes = (root: ComponentNode): string[] =>
+  findDataKeyProblems(root)
+    .filter((problem) => problem.code !== "invalid-key")
+    .map((problem) => problem.code);
 
 /** contact-request with a scoped container `home` holding `city`, and a top-level `town` stored as `city`. */
 function homeRoot(): ComponentNode {
   const root = contactRequestRoot();
-  root.children!.content!.splice(0, 0,
-    { id: "home", type: "container", configuration: { scopeData: true }, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } },
+  root.children!.content!.splice(
+    0,
+    0,
+    {
+      id: "home",
+      type: "container",
+      configuration: { scopeData: true },
+      children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+    },
     { id: "town", type: "text", configuration: { label: "Town", dataKey: "city" } }
   );
   return root;
@@ -66,13 +76,19 @@ describe("a direct write that moves an answer onto another's", () => {
   it("is refused by setProperties for a children map, recorded, and nothing is written", () => {
     const ctrl = contactRequestController();
     const before = structuredClone(ctrl.snapshot());
-    const children = structuredClone(ctrl.snapshot().children!.content!.find((node) => node.id === "details")!.children!);
+    const children = structuredClone(
+      ctrl.snapshot().children!.content!.find((node) => node.id === "details")!.children!
+    );
     children.content!.find((node) => node.id === "message")!.configuration = { label: "Message", dataKey: "full_name" };
-    expect(() => ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }])).toThrow(/one place/);
+    expect(() =>
+      ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }])
+    ).toThrow(/one place/);
     expect(ctrl.snapshot()).toEqual(before);
     expect(ctrl.canUndo()).toBe(false);
     // Unrecorded, it follows a step made elsewhere, and is not this write's to refuse.
-    ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }], { unrecorded: true });
+    ctrl.setProperties([{ componentId: "details", target: "children", propertyPath: "children", value: children }], {
+      unrecorded: true
+    });
     expect(clashes(ctrl.snapshot())).toEqual(["duplicate-path"]);
   });
 
@@ -81,7 +97,10 @@ describe("a direct write that moves an answer onto another's", () => {
     const edits = [{ componentId: "email", propertyPath: "dataKey", value: "full_name" }];
     const refused = refusalOf(await builder.execute("set_properties", { edits }));
     expect(refused.code).toBe("data-path-conflict");
-    expect((refused.details as { problems: Array<{ componentIds: string[] }> }).problems[0]?.componentIds).toEqual(["full_name", "email"]);
+    expect((refused.details as { problems: Array<{ componentIds: string[] }> }).problems[0]?.componentIds).toEqual([
+      "full_name",
+      "email"
+    ]);
     expect(clashes(builder.controller.snapshot())).toEqual([]);
     // The tool checks the write on a copy of its own before it reaches the controller, so the
     // controller is asked directly: it refuses too, in the words the tool maps to the same code.

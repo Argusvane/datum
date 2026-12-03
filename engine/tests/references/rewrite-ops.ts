@@ -10,7 +10,8 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { buildDataPaths } from "../../form-engine/core/tree/data-scope.js";
 import { idsOf, type Rng } from "./fixtures.js";
 
-export type RewriteOp = { kind: "rename"; from: string; to: string; dataPath?: ValuePathMove } | { kind: "move"; moves: ValuePathMove[] };
+export type RewriteOp =
+  { kind: "rename"; from: string; to: string; dataPath?: ValuePathMove } | { kind: "move"; moves: ValuePathMove[] };
 
 const NAMES = ["amount", "total", "row", "host", "page", "and", "items", "sku", "code", "x_1", "address", "city"];
 
@@ -56,7 +57,12 @@ export function nextOp(root: ComponentNode, r: Rng): RewriteOp | undefined {
     const after = buildDataPaths(root);
     const was = before.get(from);
     const now = after.get(to);
-    return { kind: "rename", from, to, ...(was !== undefined && now !== undefined && was !== now ? { dataPath: { from: was, to: now } } : {}) };
+    return {
+      kind: "rename",
+      from,
+      to,
+      ...(was !== undefined && now !== undefined && was !== now ? { dataPath: { from: was, to: now } } : {})
+    };
   }
   // A move of data: one or two components' data keys changed.
   const keyed = ids.filter((id) => before.has(id));
@@ -64,7 +70,10 @@ export function nextOp(root: ComponentNode, r: Rng): RewriteOp | undefined {
   for (const id of moved) {
     const node = find(root, id);
     if (node) {
-      node.configuration = { ...(node.configuration as Record<string, unknown>), dataKey: `${r.pick(NAMES)}${r.int(9)}` };
+      node.configuration = {
+        ...(node.configuration as Record<string, unknown>),
+        dataKey: `${r.pick(NAMES)}${r.int(9)}`
+      };
     }
   }
   const after = buildDataPaths(root);

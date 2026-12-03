@@ -11,7 +11,11 @@
  * look partly untested for something no scenario can say. They join when the language does.
  */
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import type { FormTestExpectation, FormTestScenario, FormTestStatement } from "../../core/form-tests/form-test-types.js";
+import type {
+  FormTestExpectation,
+  FormTestScenario,
+  FormTestStatement
+} from "../../core/form-tests/form-test-types.js";
 import { findJourney, readJourneys } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildComponentIdsByPath, buildRowKeys } from "../../core/tree/data-scope.js";
@@ -100,7 +104,10 @@ export type PathReader = (path: string) => ReadonlySet<string>;
 
 /** A path with its row indices removed, split into segments: `items[0].qty` is `items`, `qty`. */
 function segmentsOf(path: string): string[] {
-  return path.replace(/\[[^\]]*\]/g, "").split(".").filter((segment) => segment !== "");
+  return path
+    .replace(/\[[^\]]*\]/g, "")
+    .split(".")
+    .filter((segment) => segment !== "");
 }
 
 /**
@@ -160,26 +167,50 @@ function formulaReads(scenario: FormTestScenario, line: number, read: PathReader
   return scenario.refs.some((ref) => ref.kind === "path" && ref.span.line === line && read(ref.text).has(target));
 }
 
-function exercises(rule: LogicRule, expectation: FormTestExpectation, scenario: FormTestScenario, read: PathReader): boolean {
+function exercises(
+  rule: LogicRule,
+  expectation: FormTestExpectation,
+  scenario: FormTestScenario,
+  read: PathReader
+): boolean {
   const target = rule.target.id;
   switch (rule.kind) {
     case "show":
     case "hide":
     case "show-step":
     case "hide-step":
-      return expectation.kind === "expectState" && (expectation.state === "visible" || expectation.state === "hidden") && names(expectation, read, target);
+      return (
+        expectation.kind === "expectState" &&
+        (expectation.state === "visible" || expectation.state === "hidden") &&
+        names(expectation, read, target)
+      );
     case "require":
-      return expectation.kind === "expectState" && (expectation.state === "required" || expectation.state === "optional") && names(expectation, read, target);
+      return (
+        expectation.kind === "expectState" &&
+        (expectation.state === "required" || expectation.state === "optional") &&
+        names(expectation, read, target)
+      );
     case "enable":
-      return expectation.kind === "expectState" && (expectation.state === "enabled" || expectation.state === "disabled") && names(expectation, read, target);
+      return (
+        expectation.kind === "expectState" &&
+        (expectation.state === "enabled" || expectation.state === "disabled") &&
+        names(expectation, read, target)
+      );
     case "readonly":
-      return expectation.kind === "expectState" && (expectation.state === "editable" || expectation.state === "readonly") && names(expectation, read, target);
+      return (
+        expectation.kind === "expectState" &&
+        (expectation.state === "editable" || expectation.state === "readonly") &&
+        names(expectation, read, target)
+      );
     case "validate":
       if (expectation.kind === "expectError") {
         return expectation.code === "rule" && names(expectation, read, target);
       }
       // `expect no errors` says nothing about one field, but it is a verdict on all of them.
-      return expectation.kind === "expectNoError" && (expectation.path === undefined || names({ path: expectation.path }, read, target));
+      return (
+        expectation.kind === "expectNoError" &&
+        (expectation.path === undefined || names({ path: expectation.path }, read, target))
+      );
     case "calculate":
       if (expectation.kind === "expectValue") {
         return names(expectation, read, target);
@@ -223,7 +254,8 @@ function ranJourney(rule: LogicRule, scenario: FormTestScenario, defaultJourneyI
     return true;
   }
   const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-  const used = given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : defaultJourneyId;
+  const used =
+    given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : defaultJourneyId;
   return used === undefined || used === rule.source.journeyId;
 }
 
@@ -233,7 +265,12 @@ function ranJourney(rule: LogicRule, scenario: FormTestScenario, defaultJourneyI
  * components a path is about; the default knows only the path's first and last segment.
  * `defaultJourneyId` is the journey a scenario with no `given journey` runs.
  */
-export function coversRule(rule: LogicRule, scenario: FormTestScenario, read: PathReader = LITERAL_PATH_READER, defaultJourneyId?: string): boolean {
+export function coversRule(
+  rule: LogicRule,
+  scenario: FormTestScenario,
+  read: PathReader = LITERAL_PATH_READER,
+  defaultJourneyId?: string
+): boolean {
   return coversRuleAmong(rule, scenario, scenario.steps, read, defaultJourneyId);
 }
 
@@ -322,9 +359,15 @@ function indexScenario(scenario: FormTestScenario, read: PathReader): ScenarioIn
 }
 
 /** Whether the indexed scenario reaches `rule`, as {@link coversRule} reads it. */
-function coversRuleIndexed(rule: LogicRule, index: ScenarioIndex, read: PathReader, defaultJourneyId: string | undefined): boolean {
+function coversRuleIndexed(
+  rule: LogicRule,
+  index: ScenarioIndex,
+  read: PathReader,
+  defaultJourneyId: string | undefined
+): boolean {
   const filed = index.byTarget.get(rule.target.id);
-  const candidates = filed === undefined ? index.everyTarget : index.everyTarget.length === 0 ? filed : [...filed, ...index.everyTarget];
+  const candidates =
+    filed === undefined ? index.everyTarget : index.everyTarget.length === 0 ? filed : [...filed, ...index.everyTarget];
   return coversRuleAmong(rule, index.scenario, candidates, read, defaultJourneyId);
 }
 
@@ -340,7 +383,11 @@ function sentenceText(tokens: readonly LogicToken[]): string {
  * labels. `options.reach` picks which scenarios count (see {@link CoverageReach}); the default is
  * the command line's, `ran`.
  */
-export function coverageOf(definition: FormDefinition, scenarios: readonly CoveredScenario[], options: CoverageOptions = {}): CoverageReport {
+export function coverageOf(
+  definition: FormDefinition,
+  scenarios: readonly CoveredScenario[],
+  options: CoverageOptions = {}
+): CoverageReport {
   const text = options.text;
   const model = buildLogicModel(definition.root, {
     definition,
@@ -349,7 +396,9 @@ export function coverageOf(definition: FormDefinition, scenarios: readonly Cover
     ...(options.signatures !== undefined ? { signatures: options.signatures } : {})
   });
   const read = pathReaderOf(definition.root);
-  const counted = (options.reach === "written" ? scenarios : scenarios.filter((entry) => RAN.has(entry.status))).map((entry) => indexScenario(entry.scenario, read));
+  const counted = (options.reach === "written" ? scenarios : scenarios.filter((entry) => RAN.has(entry.status))).map(
+    (entry) => indexScenario(entry.scenario, read)
+  );
   // A default the definition names but does not have falls to the first journey, as the kernel's selection does.
   const defaultJourneyId = (findJourney(definition) ?? readJourneys(definition)[0])?.id;
   const rules: CoverageRule[] = [];
@@ -358,7 +407,9 @@ export function coverageOf(definition: FormDefinition, scenarios: readonly Cover
     if (!COVERABLE_KINDS.includes(rule.kind)) {
       continue;
     }
-    const reached = counted.filter((entry) => coversRuleIndexed(rule, entry, read, defaultJourneyId)).map((entry) => entry.scenario.name);
+    const reached = counted
+      .filter((entry) => coversRuleIndexed(rule, entry, read, defaultJourneyId))
+      .map((entry) => entry.scenario.name);
     if (reached.length > 0) {
       tested += 1;
     }

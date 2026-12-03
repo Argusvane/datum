@@ -13,7 +13,8 @@ function pageContent(pdf: PDFDocument, index: number): string {
     .map((entry) => {
       const stream = pdf.context.lookup(entry as PDFRef) as PDFRawStream;
       const filter = stream.dict.get(PDFName.of("Filter"))?.toString();
-      const bytes = filter === "/FlateDecode" ? inflateSync(Buffer.from(stream.contents)) : Buffer.from(stream.contents);
+      const bytes =
+        filter === "/FlateDecode" ? inflateSync(Buffer.from(stream.contents)) : Buffer.from(stream.contents);
       return bytes.toString("latin1");
     })
     .join("\n");
@@ -31,8 +32,22 @@ function fixture() {
         id: "t",
         kind: "table",
         columns: [{}, {}],
-        header: { id: "th", cells: [{ id: "h1", header: true, blocks: [paragraph("h1p", "Item")] }, { id: "h2", header: true, blocks: [paragraph("h2p", "Qty")] }] },
-        rows: [{ id: "r1", cells: [{ id: "c1", blocks: [paragraph("c1p", "Apples")] }, { id: "c2", blocks: [paragraph("c2p", "3")] }] }],
+        header: {
+          id: "th",
+          cells: [
+            { id: "h1", header: true, blocks: [paragraph("h1p", "Item")] },
+            { id: "h2", header: true, blocks: [paragraph("h2p", "Qty")] }
+          ]
+        },
+        rows: [
+          {
+            id: "r1",
+            cells: [
+              { id: "c1", blocks: [paragraph("c1p", "Apples")] },
+              { id: "c2", blocks: [paragraph("c2p", "3")] }
+            ]
+          }
+        ],
         repeatHeader: true,
         borders: "all"
       },
@@ -41,7 +56,12 @@ function fixture() {
     ],
     {
       resources: { images: { logo: { type: "image/png", data: RED_PNG_BASE64 } } },
-      page: { size: "Letter", orientation: "portrait", margins: { top: 54, right: 54, bottom: 54, left: 54 }, footer: { height: 24 } },
+      page: {
+        size: "Letter",
+        orientation: "portrait",
+        margins: { top: 54, right: 54, bottom: 54, left: 54 },
+        footer: { height: 24 }
+      },
       footer: [paragraph("ftr", "Footer furniture")]
     }
   );
@@ -82,7 +102,14 @@ describe("tagged PDF", () => {
     expect(topRoles).toEqual(["/H1", "/P", "/Figure", "/Form", "/Table", "/Sect"]);
 
     const figure = children(documentElement)[2]!;
-    expect(figure.get(PDFName.of("Alt"))?.toString()).toContain("Company logo".split("").map((c) => c.charCodeAt(0).toString(16).padStart(4, "0")).join("").toUpperCase().slice(0, 8));
+    expect(figure.get(PDFName.of("Alt"))?.toString()).toContain(
+      "Company logo"
+        .split("")
+        .map((c) => c.charCodeAt(0).toString(16).padStart(4, "0"))
+        .join("")
+        .toUpperCase()
+        .slice(0, 8)
+    );
 
     const table = children(documentElement)[4]!;
     const rows = children(table);

@@ -5,7 +5,17 @@ import { randomBytes } from "node:crypto";
 // the file: link layout (a deviation from the suite's other imports, which use package specifiers; a './signature/der'
 // subpath export from the pdf-kernel owner would remove it). The host check wants just the reader and writer the PAdES
 // timestamp code already uses (reused, never re-implemented).
-import { NULL, boolean, children, integer, oid, octetString, read, readSmallInteger, sequence } from "../../../node_modules/@argusvane/datum-pdf-kernel/src/kernel/signature/der.js";
+import {
+  NULL,
+  boolean,
+  children,
+  integer,
+  oid,
+  octetString,
+  read,
+  readSmallInteger,
+  sequence
+} from "../../../node_modules/@argusvane/datum-pdf-kernel/src/kernel/signature/der.js";
 
 /**
  * The little DER the TSA cases need (the Java kit's Der.java): write an RFC 3161 TimeStampReq over a SHA-256 digest

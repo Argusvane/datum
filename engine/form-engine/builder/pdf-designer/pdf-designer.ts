@@ -16,7 +16,13 @@
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources,
+  type TranslationCatalog
+} from "../../core/localization/translations.js";
 import { BUTTON_COMPONENT_TYPE } from "../../core/schema/button.js";
 import { pdfPageDimensions, resolvePdfPageSetup, type PdfGeneratedLayout } from "../../core/schema/pdf-layout.js";
 import { flattenComponentTree } from "../../render/core/component-model.js";
@@ -147,7 +153,16 @@ function rootUnnamed(root: ComponentNode): ComponentNode {
  * renderer reads the top level first, so one written there would win over the root the
  * inspector edits, and an edit to the page would never print.
  */
-const DOCUMENT_SETTING_KEYS = ["page", "accessibility", "conformance", "attachments", "signature", "theme", "renditionDefaults", "limits"] as const;
+const DOCUMENT_SETTING_KEYS = [
+  "page",
+  "accessibility",
+  "conformance",
+  "attachments",
+  "signature",
+  "theme",
+  "renditionDefaults",
+  "limits"
+] as const;
 
 /**
  * The layout with its top-level document settings moved onto its root, each over the root's
@@ -204,11 +219,17 @@ export function pdfSheetWidth(root: ComponentNode): number {
 /** A component's label for the picker: its translation at `components › id › label` in `locale`, else the string, else the id. */
 function pickerLabel(node: ComponentNode, locale: string, sources: TextSources): string {
   const label = readText(readConfig(node).label);
-  return label === undefined ? node.id : resolveText(label, addressOf.component(node.id, "label"), locale, sources) || node.id;
+  return label === undefined
+    ? node.id
+    : resolveText(label, addressOf.component(node.id, "label"), locale, sources) || node.id;
 }
 
 /** The components a layout may bind: everything but buttons and the root, labelled for the locale. */
-export function bindableComponents(formRoot: ComponentNode, locale: string, sources: TextSources = {}): PdfBindableComponent[] {
+export function bindableComponents(
+  formRoot: ComponentNode,
+  locale: string,
+  sources: TextSources = {}
+): PdfBindableComponent[] {
   return flattenComponentTree(formRoot)
     .slice(1)
     .filter((node) => node.type !== BUTTON_COMPONENT_TYPE)
@@ -221,7 +242,11 @@ export function bindableComponents(formRoot: ComponentNode, locale: string, sour
 }
 
 /** The collections a repeat or table may draw rows from. */
-export function bindableCollections(formRoot: ComponentNode, locale: string, sources: TextSources = {}): PdfBindableCollection[] {
+export function bindableCollections(
+  formRoot: ComponentNode,
+  locale: string,
+  sources: TextSources = {}
+): PdfBindableCollection[] {
   return flattenComponentTree(formRoot)
     .filter((node) => node.collection !== undefined)
     .map((node) => ({
@@ -252,7 +277,10 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
   const collections = bindableCollections(options.formRoot, locale, sources);
   // A layout started from the form carries the form's own words in the default language: the
   // designer edits the authored strings, and the Languages workspace translates them.
-  const given = settingsOnRoot(options.layout ?? deriveDefaultPdfLayout(options.formRoot, { ...(options.title !== undefined ? { title: options.title } : {}) }));
+  const given = settingsOnRoot(
+    options.layout ??
+      deriveDefaultPdfLayout(options.formRoot, { ...(options.title !== undefined ? { title: options.title } : {}) })
+  );
   // The layout's name rides on the root of the tree the builder edits, where the inspector's
   // "Layout name" box edits it, and comes back through `layoutFrom` to the top level — one
   // name, whichever side changes it, and one copy of it in the layout.
@@ -278,7 +306,10 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
     lastValues = values;
     refreshRun += 1;
     const ticket = hold(() => refreshRun);
-    const pluginFunctions = formulaSource !== undefined && typeof formulaSource.functions === "function" ? formulaSource.functions() : undefined;
+    const pluginFunctions =
+      formulaSource !== undefined && typeof formulaSource.functions === "function"
+        ? formulaSource.functions()
+        : undefined;
     const preview = new BuilderPreviewRuntime(options.formRoot, {
       ...(pluginFunctions !== undefined ? { functions: pluginFunctions } : {}),
       ...(formulaSource !== undefined ? { signatures: formulaSignatures(formulaSource) } : {}),

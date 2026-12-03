@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_PROPERTIES_TAG,
+  defineBuilderPanels,
+  type DatumBuilderPropertiesElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { PDF_DOCUMENT_BODY_SLOT, PDF_TEXT_COMPONENT_TYPE } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { createEmptyPdfDocumentRoot, pdfComponentDefinitions } from "../form-engine/render/pdf/pdf-components.js";
@@ -34,7 +38,10 @@ function pdfLayout(): ComponentNode {
 }
 
 function mount(): { controller: BuilderController; panel: DatumBuilderPropertiesElement; root: ShadowRoot } {
-  const controller = new BuilderController({ initialRoot: pdfLayout(), componentDefinitions: pdfComponentDefinitions() });
+  const controller = new BuilderController({
+    initialRoot: pdfLayout(),
+    componentDefinitions: pdfComponentDefinitions()
+  });
   const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
   panel.controller = controller;
   document.body.append(panel);
@@ -42,7 +49,8 @@ function mount(): { controller: BuilderController; panel: DatumBuilderProperties
   return { controller, panel, root: panel.shadowRoot! };
 }
 
-const expressionBox = (root: ShadowRoot): HTMLTextAreaElement => root.querySelector<HTMLTextAreaElement>('textarea[data-prop="expression"]')!;
+const expressionBox = (root: ShadowRoot): HTMLTextAreaElement =>
+  root.querySelector<HTMLTextAreaElement>('textarea[data-prop="expression"]')!;
 
 function type(root: ShadowRoot, text: string): void {
   const box = expressionBox(root);
@@ -83,7 +91,9 @@ describe("an expression box's working text", () => {
     type(root, '{"kind":"path","path":"x"}');
     type(root, "{ nope");
     // Escape in a box of several lines is not Discard; on the panel's other controls it is.
-    root.querySelector<HTMLElement>("[data-inspector-cancel]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    root
+      .querySelector<HTMLElement>("[data-inspector-cancel]")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
     expect(controller.hasPendingChanges("t1")).toBe(false);
     expect(expressionBox(root).value).toBe("");
     expect(footer(root)).not.toContain("problem");

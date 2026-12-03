@@ -10,7 +10,10 @@ import {
   SetPropertyCommand,
   TreeEditor
 } from "../form-engine/builder/tree-editor/tree-editor.js";
-import { canAcceptInSlot, type ParentConstraintsResolver } from "../form-engine/builder/tree-editor/slot-constraints.js";
+import {
+  canAcceptInSlot,
+  type ParentConstraintsResolver
+} from "../form-engine/builder/tree-editor/slot-constraints.js";
 import { ComponentRegistry } from "../form-engine/registry/components/component-registry.js";
 import type { ComponentNode, ComponentRules } from "../form-engine/core/schema/types.js";
 
@@ -33,12 +36,7 @@ describe("tree editor commands", () => {
     const e = editor();
 
     e.execute(
-      new AddComponentCommand(
-        e.componentTree(),
-        { id: "email", type: "text", configuration: {} },
-        "root",
-        "children"
-      )
+      new AddComponentCommand(e.componentTree(), { id: "email", type: "text", configuration: {} }, "root", "children")
     );
     expect(e.componentTree().find("email")).toBeDefined();
 
@@ -93,9 +91,7 @@ describe("tree editor commands", () => {
     const tree = e.componentTree();
     const [first, last] = tree.childrenOf("root", "children");
 
-    e.execute(
-      new ReplaceChildrenCommand(tree, "root", { left: [first!], right: [last!] })
-    );
+    e.execute(new ReplaceChildrenCommand(tree, "root", { left: [first!], right: [last!] }));
     expect(Object.keys(tree.getChildren("root") ?? {})).toEqual(["left", "right"]);
     expect(tree.locate("lastName")?.slotId).toBe("right");
 
@@ -137,7 +133,12 @@ describe("tree editor commands", () => {
     e.execute(new SetPropertyCommand(e.componentTree(), "firstName", "label", "First"));
     e.execute(
       new CompositeCommand("ADD_COMPONENT", [
-        new AddComponentCommand(e.componentTree(), { id: "email", type: "text", configuration: {} }, "root", "children"),
+        new AddComponentCommand(
+          e.componentTree(),
+          { id: "email", type: "text", configuration: {} },
+          "root",
+          "children"
+        ),
         new SetPropertyCommand(e.componentTree(), "lastName", "label", "Last")
       ])
     );
@@ -151,7 +152,10 @@ describe("tree editor commands", () => {
 
   it("keeps its own copies of a children map it puts, so what the caller does with its objects later never reaches a redo", () => {
     const e = editor();
-    const given = { left: [{ id: "middleName", type: "text", configuration: { label: "Middle" } }], right: [e.componentTree().find("firstName")!] };
+    const given = {
+      left: [{ id: "middleName", type: "text", configuration: { label: "Middle" } }],
+      right: [e.componentTree().find("firstName")!]
+    };
     e.execute(new ReplaceChildrenCommand(e.componentTree(), "root", given));
     given.left[0]!.configuration.label = "Changed by the caller";
     e.undo();
@@ -202,9 +206,7 @@ describe("tree editor commands", () => {
       createDefault: () => ({ id: "c", type: "singleSlotContainer", configuration: {} }),
       capabilities: [],
       children: {
-        slots: [
-          { id: "content", multiple: false, allowedTypes: ["text"] }
-        ]
+        slots: [{ id: "content", multiple: false, allowedTypes: ["text"] }]
       }
     });
     registry.register({
@@ -225,9 +227,9 @@ describe("tree editor commands", () => {
     );
 
     editor.add({ id: "a", type: "text", configuration: {} }, "root", "content");
-    expect(() =>
-      editor.add({ id: "b", type: "text", configuration: {} }, "root", "content")
-    ).toThrow(/does not allow multiple children/);
+    expect(() => editor.add({ id: "b", type: "text", configuration: {} }, "root", "content")).toThrow(
+      /does not allow multiple children/
+    );
   });
 });
 
@@ -236,7 +238,11 @@ describe("tree editor history holds copies", () => {
     id: "root",
     type: "form",
     configuration: {},
-    children: { content: [{ id: "a", type: "text", configuration: { label: "A", extra: { k: 1 } }, rules: { visibleWhen: "true" } }] }
+    children: {
+      content: [
+        { id: "a", type: "text", configuration: { label: "A", extra: { k: 1 } }, rules: { visibleWhen: "true" } }
+      ]
+    }
   });
   const make = () => new RegistryBackedTreeEditor(root(), new ComponentRegistry());
   const aOf = (e: RegistryBackedTreeEditor) => JSON.stringify(e.snapshot().children!.content![0]);
@@ -294,7 +300,15 @@ describe("tree editor remove-property undo keeps key order", () => {
     id: "root",
     type: "form",
     configuration: {},
-    children: { content: [{ id: "a", type: "text", configuration: { label: "A", help: "h", placeholder: "p", nested: { x: 1, y: 2, z: 3 } } }] }
+    children: {
+      content: [
+        {
+          id: "a",
+          type: "text",
+          configuration: { label: "A", help: "h", placeholder: "p", nested: { x: 1, y: 2, z: 3 } }
+        }
+      ]
+    }
   });
 
   for (const path of ["label", "help", "nested.x", "nested.y"]) {
@@ -343,7 +357,8 @@ describe("canAcceptInSlot leaves and the form root", () => {
   });
 
   it("a slot an otherSlots hook describes takes children of a leaf type", () => {
-    const withOther: ParentConstraintsResolver = (type) => (type === "text" ? { children: undefined, otherSlots: { multiple: true } } : undefined);
+    const withOther: ParentConstraintsResolver = (type) =>
+      type === "text" ? { children: undefined, otherSlots: { multiple: true } } : undefined;
     expect(canAcceptInSlot(parent("text"), child, "content", 0, withOther).ok).toBe(true);
   });
 

@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { declaredDefaultLocale, supportedLocaleCodes, supportedLocaleEntries, supportedLocaleOptions } from "../form-engine/core/localization/supported-locales.js";
-import { defaultAfterRemoval, effectiveDefaultLocale, languageCodeProblem, withLanguageRemoved, withLanguageRenamed } from "../form-engine/builder/controller/language-edits.js";
+import {
+  declaredDefaultLocale,
+  supportedLocaleCodes,
+  supportedLocaleEntries,
+  supportedLocaleOptions
+} from "../form-engine/core/localization/supported-locales.js";
+import {
+  defaultAfterRemoval,
+  effectiveDefaultLocale,
+  languageCodeProblem,
+  withLanguageRemoved,
+  withLanguageRenamed
+} from "../form-engine/builder/controller/language-edits.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { languagesController, languagesRoot } from "./fixtures/builder-languages.js";
 
@@ -30,7 +41,12 @@ describe("localization readers on a hostile block", () => {
   }
 
   it("drops a label that is not text and keeps one that is", () => {
-    const entries = supportedLocaleEntries({ supportedLocales: [{ code: "fr", label: 5 }, { code: "de", label: "Deutsch" }] } as never);
+    const entries = supportedLocaleEntries({
+      supportedLocales: [
+        { code: "fr", label: 5 },
+        { code: "de", label: "Deutsch" }
+      ]
+    } as never);
     expect(entries).toEqual([{ code: "fr" }, { code: "de", label: "Deutsch" }]);
   });
 
@@ -43,7 +59,9 @@ describe("localization readers on a hostile block", () => {
 
   it("opens a controller over such a block", () => {
     for (const supportedLocales of [[null], [{ code: 5 }], [{ code: ["fr"] }], ["fr", null]]) {
-      expect(() => new BuilderController({ initialRoot: languagesRoot(), localization: { supportedLocales } as never })).not.toThrow();
+      expect(
+        () => new BuilderController({ initialRoot: languagesRoot(), localization: { supportedLocales } as never })
+      ).not.toThrow();
     }
   });
 });
@@ -97,6 +115,12 @@ describe("a default written in another case", () => {
   });
 
   it("an underscore spelling reads as the same code", () => {
-    expect(withLanguageRenamed({ supportedLocales: [{ code: "en-CA" }, { code: "fr" }], defaultLocale: "en_CA" }, "en-CA", "en-US").defaultLocale).toBe("en-US");
+    expect(
+      withLanguageRenamed(
+        { supportedLocales: [{ code: "en-CA" }, { code: "fr" }], defaultLocale: "en_CA" },
+        "en-CA",
+        "en-US"
+      ).defaultLocale
+    ).toBe("en-US");
   });
 });

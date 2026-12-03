@@ -18,7 +18,13 @@ import type {
   TextFieldState
 } from "../form-engine/render/live/contract.js";
 import { lit, type Lit } from "../form-engine/render/live/lit.js";
-import { mountLive, type LiveFeature, type LiveForm, type LiveMountOptions, type TraceEntry } from "../form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions,
+  type TraceEntry
+} from "../form-engine/render/live/mount.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
@@ -36,11 +42,21 @@ import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 /** Every `on` an adapter was handed, by instance key: a design system's component can report a change the markup never could. */
 const handed = new Map<string, FieldEvents>();
 
-function textAdapter({ html, nothing, live, ifDefined }: Lit, name: string, extra: Partial<FieldAdapter<TextFieldState>> = {}): FieldAdapter<TextFieldState> {
+function textAdapter(
+  { html, nothing, live, ifDefined }: Lit,
+  name: string,
+  extra: Partial<FieldAdapter<TextFieldState>> = {}
+): FieldAdapter<TextFieldState> {
   return {
     kind: "field",
     name,
-    capabilities: { notice: "drawn", pending: "drawn", tooltip: "degraded", hideLabel: "drawn", characterCount: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "drawn",
+      tooltip: "degraded",
+      hideLabel: "drawn",
+      characterCount: "drawn"
+    },
     template: (s, on) => {
       handed.set(s.key, on);
       return html`<label id=${s.labelId} for=${s.id}>${s.label}</label>
@@ -83,7 +99,8 @@ function createDatumStandIn(l: Lit): LiveBinding {
   const fieldset: GroupAdapter = {
     kind: "group",
     name: "datum-fieldset",
-    template: (s, children) => html`<fieldset class="datum-fieldset">${s.legend !== undefined ? html`<legend>${s.legend}</legend>` : nothing}${children}</fieldset>`
+    template: (s, children) =>
+      html`<fieldset class="datum-fieldset">${s.legend !== undefined ? html`<legend>${s.legend}</legend>` : nothing}${children}</fieldset>`
   };
   const select: FieldAdapter = {
     kind: "field",
@@ -101,13 +118,22 @@ function createDatumStandIn(l: Lit): LiveBinding {
 // ── Forms and mounts ───────────────────────────────────────────────────────────────────────
 
 function definitionOf(children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: children } }, ...extra };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } },
+    ...extra
+  };
 }
 
 function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(definition.root)]) });
+  return new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(definition.root)])
+  });
 }
 
 interface Mounted {
@@ -120,19 +146,32 @@ interface Mounted {
 
 const forms: LiveForm[] = [];
 
-function mountOf(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Mounted {
+function mountOf(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Mounted {
   const runtime = options.runtime ?? runtimeOf(definition);
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   const errors: BindingErrorDetail[] = [];
-  host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
-  const form = mountLive(root, { binding: createTestBinding(lit), datum: createDatumStandIn(lit), ...options, runtime });
+  host.addEventListener("datum-binding-error", (event) =>
+    errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+  );
+  const form = mountLive(root, {
+    binding: createTestBinding(lit),
+    datum: createDatumStandIn(lit),
+    ...options,
+    runtime
+  });
   forms.push(form);
   return { runtime, host, root, form, errors };
 }
 
-async function mounted(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Promise<Mounted> {
+async function mounted(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Promise<Mounted> {
   const m = mountOf(definition, options);
   await m.form.ready;
   return m;
@@ -144,8 +183,10 @@ async function settled(form: LiveForm): Promise<void> {
   await form.updated();
 }
 
-const wrapper = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
-const input = (root: ShadowRoot, id: string): HTMLInputElement => wrapper(root, id).querySelector("input") as HTMLInputElement;
+const wrapper = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
+const input = (root: ShadowRoot, id: string): HTMLInputElement =>
+  wrapper(root, id).querySelector("input") as HTMLInputElement;
 
 function type(element: HTMLInputElement, value: string): void {
   element.value = value;
@@ -180,8 +221,18 @@ describe("live mount: the DOM contract and the state hooks", () => {
     quiet();
     const { root, form } = await mounted(
       definitionOf([
-        { id: "you", type: "fieldset", configuration: { label: "You" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } },
-        { id: "home", type: "container", configuration: { dataKey: "address" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } }
+        {
+          id: "you",
+          type: "fieldset",
+          configuration: { label: "You" },
+          children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] }
+        },
+        {
+          id: "home",
+          type: "container",
+          configuration: { dataKey: "address" },
+          children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+        }
       ])
     );
     const name = wrapper(root, "name");
@@ -192,7 +243,14 @@ describe("live mount: the DOM contract and the state hooks", () => {
     expect(name.getAttribute("data-instance")).toBe("name");
     expect(name.getAttribute("data-kind")).toBe("text");
     expect(name.hasAttribute("data-required")).toBe(true);
-    for (const hook of ["data-invalid", "data-readonly", "data-disabled", "data-over-limit", "data-source", "data-pending"]) {
+    for (const hook of [
+      "data-invalid",
+      "data-readonly",
+      "data-disabled",
+      "data-over-limit",
+      "data-source",
+      "data-pending"
+    ]) {
       expect(name.hasAttribute(hook), hook).toBe(false);
     }
     // A data-scoped field's wrapper says where its answer lives, not just its id.
@@ -204,20 +262,30 @@ describe("live mount: the DOM contract and the state hooks", () => {
     expect(you?.contains(name)).toBe(true);
     expect(root.querySelector('[data-container-id="home"]')).not.toBeNull();
     // The renderer's structure: the container wrapper lays nothing out.
-    expect(Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) => style.textContent?.includes(".datum-live-container { display: contents; }"))).toBe(true);
+    expect(
+      Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) =>
+        style.textContent?.includes(".datum-live-container { display: contents; }")
+      )
+    ).toBe(true);
   });
 
   it("marks a blocking error as invalid and describes the control by it; a notice describes without invalidating", async () => {
     const warning: ValidationStage = {
       id: "advice",
       version: "1",
-      validate: () => ({ errors: [{ code: "short", componentId: "nick", path: "nick", severity: "warning", stage: "advice", source: "client" }] })
+      validate: () => ({
+        errors: [
+          { code: "short", componentId: "nick", path: "nick", severity: "warning", stage: "advice", source: "client" }
+        ]
+      })
     };
     const definition = definitionOf([
       { id: "name", type: "text", configuration: { label: "Name", required: true, description: "As written" } },
       { id: "nick", type: "text", configuration: { label: "Nickname", messages: { short: "That is short." } } }
     ]);
-    const { root, runtime, form } = await mounted(definition, { runtime: runtimeOf(definition, [createFieldConstraintsStage(definition.root), warning]) });
+    const { root, runtime, form } = await mounted(definition, {
+      runtime: runtimeOf(definition, [createFieldConstraintsStage(definition.root), warning])
+    });
     await runtime.validate();
     await settled(form);
     const name = wrapper(root, "name");
@@ -242,7 +310,11 @@ describe("live mount: the DOM contract and the state hooks", () => {
 
   it("writes read-only, disabled, over-limit and the failed source on the wrapper", async () => {
     quiet();
-    const sources = { has: () => true, ids: () => ["cities"], load: async () => Promise.reject(new Error("down")) } as unknown as DataSourceSet;
+    const sources = {
+      has: () => true,
+      ids: () => ["cities"],
+      load: async () => Promise.reject(new Error("down"))
+    } as unknown as DataSourceSet;
     const { root, runtime, form } = await mounted(
       definitionOf([
         { id: "kept", type: "text", configuration: { label: "Kept", readOnly: true } },
@@ -291,7 +363,11 @@ describe("live mount: the DOM contract and the state hooks", () => {
 // ── The write guard ────────────────────────────────────────────────────────────────────────
 
 describe("live mount: the write guard", () => {
-  const definition = () => definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }, { id: "kept", type: "text", configuration: { label: "Kept", readOnly: true } }]);
+  const definition = () =>
+    definitionOf([
+      { id: "name", type: "text", configuration: { label: "Name" } },
+      { id: "kept", type: "text", configuration: { label: "Kept", readOnly: true } }
+    ]);
 
   it("takes what is typed into a live field", async () => {
     const { root, runtime, form } = await mounted(definition());
@@ -349,7 +425,9 @@ describe("live mount: the write guard", () => {
 
 describe("live mount: the mounted guard and one draw per change", () => {
   it("draws once per runtime change, however many events the change publishes", async () => {
-    const { runtime, form } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }]));
+    const { runtime, form } = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }])
+    );
     const before = form.draws();
     runtime.setValue("name", "A");
     await settled(form);
@@ -362,8 +440,15 @@ describe("live mount: the mounted guard and one draw per change", () => {
 
   it("draws nothing, writes nothing and emits nothing after unmount, a build already asked for included", async () => {
     const cleanups: string[] = [];
-    const watcher: LiveFeature = { id: "watch", connectField: (_wrapper, field) => () => cleanups.push(field.key), start: () => () => cleanups.push("stopped") };
-    const { root, runtime, form, errors } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { features: [watcher] });
+    const watcher: LiveFeature = {
+      id: "watch",
+      connectField: (_wrapper, field) => () => cleanups.push(field.key),
+      start: () => () => cleanups.push("stopped")
+    };
+    const { root, runtime, form, errors } = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]),
+      { features: [watcher] }
+    );
     await settled(form);
     const on = handed.get("name");
     const draws = form.draws();
@@ -385,7 +470,9 @@ describe("live mount: the mounted guard and one draw per change", () => {
   });
 
   it("holds the draw while an input method is composing, and draws once it ends", async () => {
-    const { root, runtime, form } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]));
+    const { root, runtime, form } = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }])
+    );
     const box = input(root, "name");
     box.dispatchEvent(new Event("compositionstart", { bubbles: true, composed: true }));
     const draws = form.draws();
@@ -403,35 +490,56 @@ describe("live mount: the mounted guard and one draw per change", () => {
 describe("live mount: adapters, fallbacks and unsupported()", () => {
   it("draws a tier-2 type through its base: Datum's adapter when the binding has none, tinted and reported", async () => {
     quiet();
-    const definition = definitionOf([{ id: "born", type: "acme-date", configuration: { label: "Born" } }], { kinds: { "acme-date": "date" } });
-    const { root, form } = await mounted(definition, { binding: createTestBinding(lit, { fallbackTokens: { "--datum-color-text": "var(--ds-ink)" } }) });
+    const definition = definitionOf([{ id: "born", type: "acme-date", configuration: { label: "Born" } }], {
+      kinds: { "acme-date": "date" }
+    });
+    const { root, form } = await mounted(definition, {
+      binding: createTestBinding(lit, { fallbackTokens: { "--datum-color-text": "var(--ds-ink)" } })
+    });
     const born = wrapper(root, "born");
     expect(born.getAttribute("data-kind")).toBe("date");
     expect(born.hasAttribute("data-fallback")).toBe(true);
     expect(born.querySelector("input.day")).not.toBeNull();
     expect(form.adapterOf("born")).toMatchObject({ from: "datum-base", via: "date", name: "datum-date" });
     expect(form.unsupported()).toContain('born: component "acme-date"');
-    expect(Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) => style.textContent?.includes("[data-fallback] { --datum-color-text: var(--ds-ink); }"))).toBe(true);
+    expect(
+      Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) =>
+        style.textContent?.includes("[data-fallback] { --datum-color-text: var(--ds-ink); }")
+      )
+    ).toBe(true);
   });
 
   it("draws a type of the binding's own over its base, and the base when the binding has the base", async () => {
-    const definition = definitionOf([{ id: "born", type: "acme-date", configuration: { label: "Born" } }], { kinds: { "acme-date": "date" } });
+    const definition = definitionOf([{ id: "born", type: "acme-date", configuration: { label: "Born" } }], {
+      kinds: { "acme-date": "date" }
+    });
     const own = createTestBinding(lit);
-    const byType = await mounted(definition, { binding: { ...own, components: { ...own.components, "acme-date": textAdapter(lit, "acme-own") } } });
+    const byType = await mounted(definition, {
+      binding: { ...own, components: { ...own.components, "acme-date": textAdapter(lit, "acme-own") } }
+    });
     expect(byType.form.adapterOf("born")).toMatchObject({ from: "binding", via: "acme-date" });
     expect(byType.form.unsupported()).toEqual([]);
-    const byBase = await mounted(definition, { binding: { ...own, components: { ...own.components, date: textAdapter(lit, "ds-date") } } });
+    const byBase = await mounted(definition, {
+      binding: { ...own, components: { ...own.components, date: textAdapter(lit, "ds-date") } }
+    });
     expect(byBase.form.adapterOf("born")).toMatchObject({ from: "binding-base", via: "date" });
     expect(wrapper(byBase.root, "born").hasAttribute("data-fallback")).toBe(false);
   });
 
   it("draws the renderer's note in place of a type nothing draws, with the DOM contract kept", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { root, form } = await mounted(definitionOf([{ id: "w", type: "fancy-widget", configuration: { label: "W" } }, { id: "w2", type: "fancy-widget", configuration: {} }]));
+    const { root, form } = await mounted(
+      definitionOf([
+        { id: "w", type: "fancy-widget", configuration: { label: "W" } },
+        { id: "w2", type: "fancy-widget", configuration: {} }
+      ])
+    );
     const note = wrapper(root, "w");
     expect(note.getAttribute("data-kind")).toBe("unknown");
     expect(note.querySelector('[role="note"]')?.textContent).toContain("Unknown component “fancy-widget”");
-    expect(form.unsupported()).toEqual(expect.arrayContaining(['w: component "fancy-widget"', 'w2: component "fancy-widget"']));
+    expect(form.unsupported()).toEqual(
+      expect.arrayContaining(['w: component "fancy-widget"', 'w2: component "fancy-widget"'])
+    );
     expect(form.adapterOf("w")).toEqual({ from: "renderer", via: "fancy-widget" });
     expect(warn.mock.calls.filter(([message]) => String(message).includes("fancy-widget"))).toHaveLength(1);
   });
@@ -440,20 +548,35 @@ describe("live mount: adapters, fallbacks and unsupported()", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broken = createTestBinding(lit, {
       components: {
-        text: { kind: "field", name: "broken", template: () => { throw new Error("boom"); } }
+        text: {
+          kind: "field",
+          name: "broken",
+          template: () => {
+            throw new Error("boom");
+          }
+        }
       }
     });
-    const { root, runtime, form, errors } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding: broken });
+    const { root, runtime, form, errors } = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]),
+      { binding: broken }
+    );
     expect(wrapper(root, "name").querySelector("input.datum-text")).not.toBeNull();
     expect(form.adapterOf("name")?.from).toBe("datum");
     runtime.setValue("name", "again");
     await settled(form);
-    expect(errors.filter((error) => error.hook === "template")).toEqual([{ hook: "template", id: "name", message: "boom" }]);
+    expect(errors.filter((error) => error.hook === "template")).toEqual([
+      { hook: "template", id: "name", message: "boom" }
+    ]);
   });
 
   it("reports a capability the adapter answers none for, and folds a degraded tooltip into the hint", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { root, form } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name", placeholder: "Ann", tooltip: "Your given name" } }]));
+    const { root, form } = await mounted(
+      definitionOf([
+        { id: "name", type: "text", configuration: { label: "Name", placeholder: "Ann", tooltip: "Your given name" } }
+      ])
+    );
     expect(form.unsupported()).toContain("name: placeholder");
     expect(form.unsupported()).not.toContain("name: tooltip");
     const hint = wrapper(root, "name").querySelector(".hint");
@@ -490,18 +613,29 @@ describe("live mount: adapters, fallbacks and unsupported()", () => {
   it("reports in selfCheck() the side effects the binding declares outside the form's root, never as problems", async () => {
     const effects = [{ target: "<html lang>", effect: "the toggle writes the page's language" }];
     const declared = createTestBinding(lit, { designSystem: { name: "DS", sideEffects: effects } });
-    const { form } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding: declared });
+    const { form } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding: declared
+    });
     const report = form.selfCheck();
     expect(report.sideEffects).toEqual(effects);
     expect(report.problems).toEqual([]);
-    const plain = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding: createTestBinding(lit) });
+    const plain = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding: createTestBinding(lit)
+    });
     expect(plain.form.selfCheck().sideEffects).toEqual([]);
   });
 
   it("reports a container the binding does not draw, drawn by Datum's container adapter, never flattened", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { root, form } = await mounted(
-      definitionOf([{ id: "box", type: "fancy-box", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }])
+      definitionOf([
+        {
+          id: "box",
+          type: "fancy-box",
+          configuration: {},
+          children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+        }
+      ])
     );
     const box = root.querySelector<HTMLElement>('[data-container-id="box"]');
     expect(box?.querySelector(".datum-fieldset")).not.toBeNull();
@@ -544,7 +678,18 @@ describe("live mount: the hooks' order, the ready budget and the fail-loud mount
     runtime.setValue("show", true);
     await settled(form);
     const first = order.indexOf("select");
-    expect(order.slice(first)).toEqual(["select", "template", "render", "after", "after:adapter", "ready", "ready:adapter", "after:adapter", "connect", "connect:adapter"]);
+    expect(order.slice(first)).toEqual([
+      "select",
+      "template",
+      "render",
+      "after",
+      "after:adapter",
+      "ready",
+      "ready:adapter",
+      "after:adapter",
+      "connect",
+      "connect:adapter"
+    ]);
     runtime.setValue("show", false);
     await settled(form);
     expect(cleanups).toEqual(["name"]);
@@ -552,17 +697,30 @@ describe("live mount: the hooks' order, the ready budget and the fail-loud mount
 
   it("shows the form with an alert when a field is not ready within the budget, and says so", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const binding = createTestBinding(lit, { components: { text: textAdapter(lit, "ds-text", { ready: () => new Promise<void>(() => undefined) }) } });
-    const { root, errors } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding, readyBudgetMs: 20 });
+    const binding = createTestBinding(lit, {
+      components: { text: textAdapter(lit, "ds-text", { ready: () => new Promise<void>(() => undefined) }) }
+    });
+    const { root, errors } = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]),
+      { binding, readyBudgetMs: 20 }
+    );
     expect(errors.map((error) => error.hook)).toContain("ready");
-    expect(root.querySelector('.datum-live-alert[role="alert"]')?.textContent).toBe("Part of this form did not finish loading, so it may not work as expected.");
+    expect(root.querySelector('.datum-live-alert[role="alert"]')?.textContent).toBe(
+      "Part of this form did not finish loading, so it may not work as expected."
+    );
     expect(root.querySelector("form")?.hasAttribute("data-settling")).toBe(false);
   });
 
   it("keeps the first draw hidden until its fields are ready", async () => {
     let done!: () => void;
-    const binding = createTestBinding(lit, { components: { text: textAdapter(lit, "ds-text", { ready: () => new Promise<void>((resolve) => (done = resolve)) }) } });
-    const { root, form } = mountOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding });
+    const binding = createTestBinding(lit, {
+      components: {
+        text: textAdapter(lit, "ds-text", { ready: () => new Promise<void>((resolve) => (done = resolve)) })
+      }
+    });
+    const { root, form } = mountOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding
+    });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(root.querySelector("form")?.hasAttribute("data-settling")).toBe(true);
     done();
@@ -575,14 +733,23 @@ describe("live mount: the hooks' order, the ready budget and the fail-loud mount
     const assets: LiveFeature = {
       id: "assets",
       prepare: async () => {
-        throw Object.assign(new Error("https://cdn.example/ds.css could not be fetched"), { url: "https://cdn.example/ds.css" });
+        throw Object.assign(new Error("https://cdn.example/ds.css could not be fetched"), {
+          url: "https://cdn.example/ds.css"
+        });
       }
     };
-    const { root, form, errors } = mountOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { features: [assets] });
+    const { root, form, errors } = mountOf(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]),
+      { features: [assets] }
+    );
     await expect(form.ready).rejects.toThrow("could not be fetched");
     expect(root.querySelector("form")).toBeNull();
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe("This form could not be shown. Check the connection and try again.");
-    expect(errors).toEqual([{ hook: "assets", message: "https://cdn.example/ds.css could not be fetched", url: "https://cdn.example/ds.css" }]);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+      "This form could not be shown. Check the connection and try again."
+    );
+    expect(errors).toEqual([
+      { hook: "assets", message: "https://cdn.example/ds.css could not be fetched", url: "https://cdn.example/ds.css" }
+    ]);
   });
 });
 
@@ -594,18 +761,29 @@ describe("live mount: focus", () => {
     const binding = createTestBinding(lit, {
       components: {
         text: [
-          textAdapter(lit, "aimed", { when: (state) => state.componentId === "name", focusTarget: (field) => field.querySelector("input") }),
+          textAdapter(lit, "aimed", {
+            when: (state) => state.componentId === "name",
+            focusTarget: (field) => field.querySelector("input")
+          }),
           textAdapter(lit, "missing", { focusTarget: () => stray })
         ]
       }
     });
-    const { root, form, errors } = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }, { id: "other", type: "text", configuration: { label: "Other" } }]), { binding });
+    const { root, form, errors } = await mounted(
+      definitionOf([
+        { id: "name", type: "text", configuration: { label: "Name" } },
+        { id: "other", type: "text", configuration: { label: "Other" } }
+      ]),
+      { binding }
+    );
     expect(form.focusField("name")).toBe(true);
     expect(root.activeElement).toBe(input(root, "name"));
     expect(form.focusField("other")).toBe(true);
     expect(root.activeElement).toBe(wrapper(root, "other"));
     expect(wrapper(root, "other").tabIndex).toBe(-1);
-    expect(errors).toEqual([{ hook: "focus", id: "other", message: "focus did not land in the field; its wrapper took it" }]);
+    expect(errors).toEqual([
+      { hook: "focus", id: "other", message: "focus did not land in the field; its wrapper took it" }
+    ]);
     expect(form.focusField("nowhere")).toBe(false);
   });
 
@@ -623,8 +801,16 @@ describe("live mount: focus", () => {
         {
           id: "sections",
           type: "tabs",
-          configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] },
-          children: { a: [{ id: "one", type: "text", configuration: { label: "One" } }], b: [{ id: "two", type: "text", configuration: { label: "Two" } }] }
+          configuration: {
+            tabs: [
+              { id: "a", label: "A" },
+              { id: "b", label: "B" }
+            ]
+          },
+          children: {
+            a: [{ id: "one", type: "text", configuration: { label: "One" } }],
+            b: [{ id: "two", type: "text", configuration: { label: "Two" } }]
+          }
         }
       ]),
       { features: [tabs] }
@@ -644,16 +830,28 @@ describe("live mount: extension points", () => {
     const probe: LiveFeature = {
       id: "probe",
       fieldState: (state): FieldState => ({ ...state, label: `${state.label} (probed)` }),
-      region: (region, draw) => (region === "summary-top" ? lit.html`<p class="probe-top">top ${draw.form.locale}</p>` : undefined),
+      region: (region, draw) =>
+        region === "summary-top" ? lit.html`<p class="probe-top">top ${draw.form.locale}</p>` : undefined,
       drawNode: (node, draw) =>
-        node.kind === "tabs" ? draw.container(node, node.base, lit.html`<div class="probe-tabs">${node.tabs.map((tab) => draw.nodes(tab.children))}</div>`) : undefined,
+        node.kind === "tabs"
+          ? draw.container(
+              node,
+              node.base,
+              lit.html`<div class="probe-tabs">${node.tabs.map((tab) => draw.nodes(tab.children))}</div>`
+            )
+          : undefined,
       afterDraw: (report) => void heard.push(`draw ${report.draw}: +${report.added.join(",")}`),
       connectField: (_wrapper, field) => void heard.push(`connect ${field.key}`)
     };
     const { root } = await mounted(
       definitionOf([
         { id: "intro", type: "text", configuration: { label: "Intro" } },
-        { id: "sections", type: "tabs", configuration: { tabs: [{ id: "a", label: "A" }] }, children: { a: [{ id: "one", type: "text", configuration: { label: "One" } }] } }
+        {
+          id: "sections",
+          type: "tabs",
+          configuration: { tabs: [{ id: "a", label: "A" }] },
+          children: { a: [{ id: "one", type: "text", configuration: { label: "One" } }] }
+        }
       ]),
       { features: [probe] }
     );
@@ -681,7 +879,14 @@ describe("live mount: extension points", () => {
     };
     const { root, runtime } = await mounted(
       definitionOf(
-        [{ id: "sections", type: "ds-tabs", configuration: { tabs: [{ id: "a", label: "A" }] }, children: { a: [{ id: "one", type: "text", configuration: { label: "One", required: true } }] } }],
+        [
+          {
+            id: "sections",
+            type: "ds-tabs",
+            configuration: { tabs: [{ id: "a", label: "A" }] },
+            children: { a: [{ id: "one", type: "text", configuration: { label: "One", required: true } }] }
+          }
+        ],
         { kinds: { "ds-tabs": "tabs" } }
       ),
       { features: [tabsModule] }
@@ -696,7 +901,20 @@ describe("live mount: extension points", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { root } = await mounted(
       definitionOf([
-        { id: "sections", type: "tabs", configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }, children: { a: [{ id: "one", type: "text", configuration: { label: "One" } }], b: [{ id: "two", type: "text", configuration: { label: "Two" } }] } }
+        {
+          id: "sections",
+          type: "tabs",
+          configuration: {
+            tabs: [
+              { id: "a", label: "A" },
+              { id: "b", label: "B" }
+            ]
+          },
+          children: {
+            a: [{ id: "one", type: "text", configuration: { label: "One" } }],
+            b: [{ id: "two", type: "text", configuration: { label: "Two" } }]
+          }
+        }
       ])
     );
     const tabs = root.querySelector('[data-container-id="sections"]');
@@ -708,10 +926,20 @@ describe("live mount: extension points", () => {
   it("hands every adapter the binding's language pack under the form's words", async () => {
     const binding = createTestBinding(lit, { texts: { en: { workedOut: "Calculated for you" } } });
     const seen: string[] = [];
-    const reader: LiveFeature = { id: "reader", fieldState: (state) => void seen.push(state.words("workedOut"), state.words("dataGridAdd")) };
-    await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding, features: [reader] });
+    const reader: LiveFeature = {
+      id: "reader",
+      fieldState: (state) => void seen.push(state.words("workedOut"), state.words("dataGridAdd"))
+    };
+    await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding,
+      features: [reader]
+    });
     expect(seen.slice(0, 2)).toEqual(["Calculated for you", "Add row"]);
-    const hosted = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { binding, features: [reader], texts: { workedOut: "Host words" } });
+    const hosted = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding,
+      features: [reader],
+      texts: { workedOut: "Host words" }
+    });
     expect(hosted.form.draws()).toBeGreaterThan(0);
     expect(seen).toContain("Host words");
   });
@@ -731,7 +959,11 @@ describe("live mount: the renderer's own sheets", () => {
     const root = host.attachShadow({ mode: "open" });
     const existing = new FakeSheet();
     Object.defineProperty(root, "adoptedStyleSheets", { value: [existing], writable: true, configurable: true });
-    const form = mountLive(root, { runtime: runtimeOf(definitionOf([])), binding: createTestBinding(lit), datum: createDatumStandIn(lit) });
+    const form = mountLive(root, {
+      runtime: runtimeOf(definitionOf([])),
+      binding: createTestBinding(lit),
+      datum: createDatumStandIn(lit)
+    });
     await form.ready;
     const sheets = (root as unknown as { adoptedStyleSheets: FakeSheet[] }).adoptedStyleSheets;
     expect(sheets[0]).toBe(existing);

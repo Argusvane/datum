@@ -62,7 +62,17 @@ describe("printSettingsView", () => {
 
   it("reads what the form says, an empty slot as authored nothing", () => {
     const view = printSettingsView(
-      { print: { renditions: ["filled", "answers", "bogus"], defaultRendition: "filled", titleOnFirstPage: false, scale: 0.8, header: { end: "" }, footer: { end: "{{date}}" }, journeyPageBreaks: true } },
+      {
+        print: {
+          renditions: ["filled", "answers", "bogus"],
+          defaultRendition: "filled",
+          titleOnFirstPage: false,
+          scale: 0.8,
+          header: { end: "" },
+          footer: { end: "{{date}}" },
+          journeyPageBreaks: true
+        }
+      },
       WORDS
     );
     // Offered in the renditions' own order.
@@ -72,7 +82,11 @@ describe("printSettingsView", () => {
     expect(view.scalePercent).toBe(80);
     expect(view.journeyPageBreaks).toBe(true);
     expect(view.slots[1]).toMatchObject({ value: "", authored: true });
-    expect(view.slots[3]).toMatchObject({ value: "{{date}}", authored: true, defaultText: "Page {{page}} of {{pages}}" });
+    expect(view.slots[3]).toMatchObject({
+      value: "{{date}}",
+      authored: true,
+      defaultText: "Page {{page}} of {{pages}}"
+    });
   });
 
   it("never throws on odd input", () => {
@@ -88,7 +102,9 @@ describe("the versions", () => {
     const offered = renditionToggleEdits({}, "blank", true)!;
     expect(offered).toEqual([{ propertyPath: "print.renditions", value: ["answers", "blank"] }]);
     const config = apply({}, offered);
-    expect(renditionToggleEdits(config, "blank", false)).toEqual([{ propertyPath: "print.renditions", value: undefined }]);
+    expect(renditionToggleEdits(config, "blank", false)).toEqual([
+      { propertyPath: "print.renditions", value: undefined }
+    ]);
   });
 
   it("keeps at least one offered: unticking the last is refused", () => {
@@ -116,8 +132,12 @@ describe("the versions", () => {
 
   it("sets the default among the offered ones only, clearing it when it is the first", () => {
     const config = { print: { renditions: ["answers", "blank"] } };
-    expect(defaultRenditionEdits(config, "blank")).toEqual([{ propertyPath: "print.defaultRendition", value: "blank" }]);
-    expect(defaultRenditionEdits(config, "answers")).toEqual([{ propertyPath: "print.defaultRendition", value: undefined }]);
+    expect(defaultRenditionEdits(config, "blank")).toEqual([
+      { propertyPath: "print.defaultRendition", value: "blank" }
+    ]);
+    expect(defaultRenditionEdits(config, "answers")).toEqual([
+      { propertyPath: "print.defaultRendition", value: undefined }
+    ]);
     expect(defaultRenditionEdits(config, "filled")).toEqual([]);
   });
 
@@ -128,7 +148,9 @@ describe("the versions", () => {
     const picked = apply(config, defaultRenditionEdits(config, "answers"));
     expect(printSettingsView(picked, WORDS).defaultRendition).toBe("answers");
     // Blank is, so choosing it writes nothing.
-    expect(defaultRenditionEdits(config, "blank")).toEqual([{ propertyPath: "print.defaultRendition", value: undefined }]);
+    expect(defaultRenditionEdits(config, "blank")).toEqual([
+      { propertyPath: "print.defaultRendition", value: undefined }
+    ]);
   });
 });
 
@@ -165,7 +187,9 @@ describe("settledPrintEdits", () => {
 
   it("keeps the other slot of a header and writes only the keys that change", () => {
     const config = { print: { header: { start: "A", end: "B" } } };
-    expect(settledPrintEdits(config, slotResetEdits("header", "start"))).toEqual([{ propertyPath: "print.header", value: { end: "B" } }]);
+    expect(settledPrintEdits(config, slotResetEdits("header", "start"))).toEqual([
+      { propertyPath: "print.header", value: { end: "B" } }
+    ]);
     expect(settledPrintEdits(config, slotEdits("header", "start", "A"))).toEqual([]);
     expect(settledPrintEdits({}, [...titleOnFirstPageEdits(false), ...journeyPageBreaksEdits(true)])).toEqual([
       { propertyPath: "print.titleOnFirstPage", value: false },
@@ -190,7 +214,9 @@ describe("the page, the slots and the journey breaks", () => {
   });
 
   it("writes a slot as typed, empty included, and a reset clears it back to the default", () => {
-    expect(slotEdits("header", "end", "Ref {{receipt.reference}}")).toEqual([{ propertyPath: "print.header.end", value: "Ref {{receipt.reference}}" }]);
+    expect(slotEdits("header", "end", "Ref {{receipt.reference}}")).toEqual([
+      { propertyPath: "print.header.end", value: "Ref {{receipt.reference}}" }
+    ]);
     expect(slotEdits("footer", "start", "")).toEqual([{ propertyPath: "print.footer.start", value: "" }]);
     const config = apply({ print: { footer: { end: "{{date}}" } } }, slotResetEdits("footer", "end"));
     const view = printSettingsView(config, WORDS);
@@ -223,16 +249,33 @@ describe("the components that say how they print", () => {
           id: "household",
           type: "panel",
           configuration: { label: "Household", print: { breakBefore: true, keepTogether: true } },
-          children: { content: [{ id: "office", type: "html", configuration: { content: "<p>x</p>", print: { on: "paper" } } }] }
+          children: {
+            content: [{ id: "office", type: "html", configuration: { content: "<p>x</p>", print: { on: "paper" } } }]
+          }
         },
-        { id: "address", type: "container", configuration: { label: "Address", scopeData: true }, children: { content: [{ id: "zip", type: "text", configuration: { label: "Postcode", dataKey: "postcode" } }] } },
-        { id: "items", type: "panel", collection: { collectionPath: "items", itemFields: ["qty"] }, configuration: { label: "Items" }, children: { content: [{ id: "qty", type: "number", configuration: { label: "Qty" } }] } }
+        {
+          id: "address",
+          type: "container",
+          configuration: { label: "Address", scopeData: true },
+          children: {
+            content: [{ id: "zip", type: "text", configuration: { label: "Postcode", dataKey: "postcode" } }]
+          }
+        },
+        {
+          id: "items",
+          type: "panel",
+          collection: { collectionPath: "items", itemFields: ["qty"] },
+          configuration: { label: "Items" },
+          children: { content: [{ id: "qty", type: "number", configuration: { label: "Qty" } }] }
+        }
       ]
     }
   };
 
   it("lists them in the form's order, with their settings and their name in the language asked", () => {
-    const translations = { fr: { components: { household: { label: { text: "Ménage", source: sourceHash("Household") } } } } } as unknown as FormTranslations;
+    const translations = {
+      fr: { components: { household: { label: { text: "Ménage", source: sourceHash("Household") } } } }
+    } as unknown as FormTranslations;
     const entries = componentPrintEntries(root, "fr", { translations });
     expect(entries.map((entry) => [entry.id, entry.label])).toEqual([
       ["household", "Ménage"],
@@ -243,7 +286,9 @@ describe("the components that say how they print", () => {
   });
 
   it("clears a component's place, breaks and rule behaviour in one batch, its note left alone", () => {
-    expect(clearComponentPrintEdits("household").map((edit) => [edit.componentId, edit.propertyPath, edit.value])).toEqual([
+    expect(
+      clearComponentPrintEdits("household").map((edit) => [edit.componentId, edit.propertyPath, edit.value])
+    ).toEqual([
       ["household", "print.on", undefined],
       ["household", "print.breakBefore", undefined],
       ["household", "print.keepTogether", undefined],

@@ -20,7 +20,12 @@ import {
   type ServerValidationContext
 } from "@argusvane/datum-engine";
 import { APPLY_ABOVE, APPLY_BELOW, presentationForm } from "@argusvane/datum-engine/tests/fixtures/presentation-form";
-import { DEFAULT_FONT_PACK, createInProcessPdfProvider, handlePdfRequest, loadFontPack } from "@argusvane/datum-pdf-kernel";
+import {
+  DEFAULT_FONT_PACK,
+  createInProcessPdfProvider,
+  handlePdfRequest,
+  loadFontPack
+} from "@argusvane/datum-pdf-kernel";
 
 import {
   InMemorySubmissionStore,
@@ -86,11 +91,15 @@ function envelopeOf(values: Record<string, unknown>, journey?: unknown): Canonic
 }
 
 /** The form opened as the whole form (`journey.opensAs: "form"`): a body that names no journey is judged whole. */
-const wholeOf = (definition: FormDefinition): FormDefinition => ({ ...definition, journey: { ...definition.journey, opensAs: "form" } }) as FormDefinition;
+const wholeOf = (definition: FormDefinition): FormDefinition =>
+  ({ ...definition, journey: { ...definition.journey, opensAs: "form" } }) as FormDefinition;
 
 const EMPLOYED = { resident: "yes", employed: true, employer: "ACME", business_name: "left over", email: "a@b.co" };
 
-async function make(validator: SubmissionValidator = createKernelValidator(), definition: FormDefinition = ELIGIBILITY) {
+async function make(
+  validator: SubmissionValidator = createKernelValidator(),
+  definition: FormDefinition = ELIGIBILITY
+) {
   const store = new InMemorySubmissionStore();
   let n = 0;
   const service = createSubmissionService({ store, validator, ids: () => `rec-${++n}` });
@@ -101,7 +110,10 @@ async function make(validator: SubmissionValidator = createKernelValidator(), de
 describe("SubmissionService: journeys", () => {
   it("judges the answers against the path the journey takes, and keeps the document as delivered", async () => {
     const { service } = await make();
-    const document = envelopeOf({ resident: "yes", employed: true, employer: "ACME", email: "a@b.co" }, { id: "apply" });
+    const document = envelopeOf(
+      { resident: "yes", employed: true, employer: "ACME", email: "a@b.co" },
+      { id: "apply" }
+    );
     const result = await service.receive({ submissionKey: crypto.randomUUID(), document });
     // business_name is required, but on a page the employed path skips.
     expect(result.errors).toEqual([]);
@@ -111,14 +123,27 @@ describe("SubmissionService: journeys", () => {
 
   it("refuses a journey the form does not have, before judging anything, and keeps the rejected record", async () => {
     const { service, store } = await make();
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: "renew" }) });
+    const result = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf(EMPLOYED, { id: "renew" })
+    });
     expect(result.record.status).toBe("rejected");
-    expect(result.errors).toEqual([{ code: "journey.unknown", severity: "error", source: "server", parameters: { journey: "renew" } }]);
+    expect(result.errors).toEqual([
+      { code: "journey.unknown", severity: "error", source: "server", parameters: { journey: "renew" } }
+    ]);
     expect((await store.listRecords({ filter: { status: "rejected" } })).total).toBe(1);
     // A journey id that is not a string is unknown too, not ignored.
-    expect((await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: 7 }) })).errors.map((error) => error.code)).toEqual(["journey.unknown"]);
+    expect(
+      (
+        await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: 7 }) })
+      ).errors.map((error) => error.code)
+    ).toEqual(["journey.unknown"]);
     // An array is no journey object: unknown here as on every host.
-    expect((await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, [] as never) })).errors.map((error) => error.code)).toEqual(["journey.unknown"]);
+    expect(
+      (
+        await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, [] as never) })
+      ).errors.map((error) => error.code)
+    ).toEqual(["journey.unknown"]);
   });
 
   it("refuses a journey whose pages share an id, as it does any journey that fails the shape check", async () => {
@@ -126,14 +151,20 @@ describe("SubmissionService: journeys", () => {
     let n = 0;
     const service = createSubmissionService({ store, validator: createKernelValidator(), ids: () => `rec-${++n}` });
     const [apply] = ELIGIBILITY.journey!.journeys!;
-    const broken = { ...ELIGIBILITY, journey: { journeys: [{ ...apply!, pages: [...apply!.pages, { id: "work", components: ["email"] }] }] } };
+    const broken = {
+      ...ELIGIBILITY,
+      journey: { journeys: [{ ...apply!, pages: [...apply!.pages, { id: "work", components: ["email"] }] }] }
+    };
     // Registration refuses it now (the kernel's structural check) ...
     await expect(service.register(broken)).rejects.toMatchObject({ code: "invalid_definition" });
     // ... and a definition stored before that is still judged as it always was.
     const entry = await service.register(ELIGIBILITY);
     const { compiled: _compiled, ...bare } = entry;
     await store.putCatalogEntry({ ...bare, definition: broken });
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: "apply" }) });
+    const result = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf(EMPLOYED, { id: "apply" })
+    });
     expect(result.record.status).toBe("rejected");
     expect(result.errors.map((error) => error.code)).toEqual(["journey.unknown"]);
   });
@@ -144,28 +175,50 @@ describe("SubmissionService: journeys", () => {
     // `{ id: null }` reads as none too, as on every host.
     for (const [index, journey] of [undefined, {}, null, { id: null }].entries()) {
       // business_name is required, but on a page the employed path skips: the journey's path decides.
-      const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf({ ...values, employer: `ACME ${index}` }, journey) });
+      const result = await service.receive({
+        submissionKey: crypto.randomUUID(),
+        document: envelopeOf({ ...values, employer: `ACME ${index}` }, journey)
+      });
       expect(result.errors, JSON.stringify(journey)).toEqual([]);
       expect(result.record.status).toBe("accepted");
     }
     // The exit page holds for a body that leaves the journey out, as for one that names it.
-    const exit = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf({ resident: "no" }) });
+    const exit = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf({ resident: "no" })
+    });
     expect(exit.errors.map((error) => error.code)).toEqual(["journey.exit"]);
   });
 
   it("judges by the declared default journey when there are several, and refuses with journey.required when none is declared", async () => {
     const [apply] = ELIGIBILITY.journey!.journeys!;
-    const second = { id: "short", pages: [{ id: "all", components: ["resident", "business_name", "employer", "email"] }] };
-    const several = (journey: Record<string, unknown>): FormDefinition => ({ ...ELIGIBILITY, journey: { journeys: [apply!, second], ...journey } }) as FormDefinition;
+    const second = {
+      id: "short",
+      pages: [{ id: "all", components: ["resident", "business_name", "employer", "email"] }]
+    };
+    const several = (journey: Record<string, unknown>): FormDefinition =>
+      ({ ...ELIGIBILITY, journey: { journeys: [apply!, second], ...journey } }) as FormDefinition;
     const values = { resident: "yes", business_name: "Shop", employer: "ACME", email: "a@b.co" };
 
     const noDefault = await make(createKernelValidator(), several({}));
-    const refused = await noDefault.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(values) });
+    const refused = await noDefault.service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf(values)
+    });
     expect(refused.record.status).toBe("rejected");
     expect(refused.errors).toEqual([{ code: "journey.required", severity: "error", source: "server" }]);
-    expect((await noDefault.service.validate({ document: envelopeOf(values) })).errors.map((error) => error.code)).toEqual(["journey.required"]);
+    expect(
+      (await noDefault.service.validate({ document: envelopeOf(values) })).errors.map((error) => error.code)
+    ).toEqual(["journey.required"]);
     // Naming one is still all it takes.
-    expect((await noDefault.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(values, { id: "short" }) })).record.status).toBe("accepted");
+    expect(
+      (
+        await noDefault.service.receive({
+          submissionKey: crypto.randomUUID(),
+          document: envelopeOf(values, { id: "short" })
+        })
+      ).record.status
+    ).toBe("accepted");
 
     // Declared: `short` judges the answers, its one page holding every question.
     const declared = await make(createKernelValidator(), several({ defaultJourneyId: "short" }));
@@ -173,27 +226,48 @@ describe("SubmissionService: journeys", () => {
     expect(judged).toEqual({ accepted: true, errors: [], journey: { pages: ["all"], end: "end" } });
     // A default that names no journey is no default.
     const stale = await make(createKernelValidator(), several({ defaultJourneyId: "gone" }));
-    expect((await stale.service.validate({ document: envelopeOf(values) })).errors.map((error) => error.code)).toEqual(["journey.required"]);
+    expect((await stale.service.validate({ document: envelopeOf(values) })).errors.map((error) => error.code)).toEqual([
+      "journey.required"
+    ]);
   });
 
   it("keeps judging the whole form when the definition opens as a form (journey.opensAs form)", async () => {
     const { service } = await make(createKernelValidator(), wholeOf(ELIGIBILITY));
     for (const journey of [undefined, {}, null]) {
-      const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf({ resident: "yes", employed: true, employer: "ACME", email: "a@b.co" }, journey) });
+      const result = await service.receive({
+        submissionKey: crypto.randomUUID(),
+        document: envelopeOf({ resident: "yes", employed: true, employer: "ACME", email: "a@b.co" }, journey)
+      });
       expect(result.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["business_name:required"]);
     }
   });
 
   it("refuses a path that ends at an exit page", async () => {
     const { service } = await make();
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf({ resident: "no" }, { id: "apply" }) });
+    const result = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf({ resident: "no" }, { id: "apply" })
+    });
     expect(result.record.status).toBe("rejected");
-    expect(result.errors).toEqual([{ code: "journey.exit", severity: "error", source: "server", parameters: { journey: "apply", page: "ineligible" } }]);
+    expect(result.errors).toEqual([
+      {
+        code: "journey.exit",
+        severity: "error",
+        source: "server",
+        parameters: { journey: "apply", page: "ineligible" }
+      }
+    ]);
   });
 
   it("takes bare values with a journey id, and keeps the id in the envelope it records", async () => {
     const { service } = await make();
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), formId: "eligibility", formVersion: "1.0.0", values: { resident: "yes", business_name: "Shop", email: "a@b.co" }, journeyId: "apply" });
+    const result = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      formId: "eligibility",
+      formVersion: "1.0.0",
+      values: { resident: "yes", business_name: "Shop", email: "a@b.co" },
+      journeyId: "apply"
+    });
     expect(result.record.status).toBe("accepted");
     expect(result.record.document).toMatchObject({ submission: { journey: { id: "apply" } } });
   });
@@ -216,7 +290,9 @@ describe("SubmissionService: a PDF layout chosen by a journey's answers", () => 
         defaultLayoutId: "standard"
       }
     };
-    const fonts = await loadFontPack({ entries: DEFAULT_FONT_PACK.filter((entry) => entry.id.startsWith("dejavu-sans")) });
+    const fonts = await loadFontPack({
+      entries: DEFAULT_FONT_PACK.filter((entry) => entry.id.startsWith("dejavu-sans"))
+    });
     const service = createSubmissionService({
       store: new InMemorySubmissionStore(),
       validator: createKernelValidator(),
@@ -230,7 +306,10 @@ describe("SubmissionService: a PDF layout chosen by a journey's answers", () => 
 
     // The employed path skips the page that asks for a business: the answer left over from it
     // is delivered, withheld from the judged values, and so chooses nothing.
-    const onJourney = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: "apply" }) });
+    const onJourney = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelopeOf(EMPLOYED, { id: "apply" })
+    });
     expect(onJourney.record.status).toBe("accepted");
     expect(recordValuesOf(onJourney.record)).not.toHaveProperty("business_name");
     expect(onJourney.record.pdf).toMatchObject({ layoutId: "employee", layoutChoice: "condition" });
@@ -246,23 +325,44 @@ describe("SubmissionService: a PDF layout chosen by a journey's answers", () => 
 describe("SubmissionService: validate", () => {
   it("gives receive's verdict without storing a record", async () => {
     const { service, store } = await make();
-    const clean = await service.validate({ document: envelopeOf({ resident: "yes", business_name: "Shop", email: "a@b.co" }, { id: "apply" }) });
+    const clean = await service.validate({
+      document: envelopeOf({ resident: "yes", business_name: "Shop", email: "a@b.co" }, { id: "apply" })
+    });
     // With the path the server worked out, for the browser's diagnostics.
-    expect(clean).toEqual({ accepted: true, errors: [], journey: { pages: ["residency", "work", "self", "contact"], end: "end" } });
+    expect(clean).toEqual({
+      accepted: true,
+      errors: [],
+      journey: { pages: ["residency", "work", "self", "contact"], end: "end" }
+    });
 
-    const blocked = await service.validate({ formId: "eligibility", formVersion: "1.0.0", values: { resident: "yes" }, journeyId: "apply" });
+    const blocked = await service.validate({
+      formId: "eligibility",
+      formVersion: "1.0.0",
+      values: { resident: "yes" },
+      journeyId: "apply"
+    });
     expect(blocked.accepted).toBe(false);
     expect(blocked.errors).toEqual([
       { code: "required", componentId: "business_name", path: "business_name", severity: "error", source: "server" },
       { code: "required", componentId: "email", path: "email", severity: "error", source: "server" }
     ]);
     // The same errors receive gives for the same answers.
-    const received = await service.receive({ submissionKey: crypto.randomUUID(), formId: "eligibility", formVersion: "1.0.0", values: { resident: "yes" }, journeyId: "apply" });
+    const received = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      formId: "eligibility",
+      formVersion: "1.0.0",
+      values: { resident: "yes" },
+      journeyId: "apply"
+    });
     expect(received.errors).toEqual(blocked.errors);
     expect((await store.listRecords()).total).toBe(1);
 
-    expect((await service.validate({ document: envelopeOf(EMPLOYED, { id: "renew" }) })).errors.map((error) => error.code)).toEqual(["journey.unknown"]);
-    await expect(service.validate({ formId: "other", formVersion: "1", values: {} })).rejects.toMatchObject({ code: "unknown_form" });
+    expect(
+      (await service.validate({ document: envelopeOf(EMPLOYED, { id: "renew" }) })).errors.map((error) => error.code)
+    ).toEqual(["journey.unknown"]);
+    await expect(service.validate({ formId: "other", formVersion: "1", values: {} })).rejects.toMatchObject({
+      code: "unknown_form"
+    });
   });
 
   it("gives the same verdict through the sandbox program in QuickJS", async () => {
@@ -278,9 +378,15 @@ describe("SubmissionService: validate", () => {
       ];
       for (const [values, journey] of cases) {
         const document = envelopeOf(values, journey);
-        expect(await service.validate({ document }), JSON.stringify(values)).toEqual(await inProcess.validate({ document }));
+        expect(await service.validate({ document }), JSON.stringify(values)).toEqual(
+          await inProcess.validate({ document })
+        );
       }
-      expect((await service.validate({ document: envelopeOf({ resident: "no" }, { id: "apply" }) })).errors.map((error) => error.code)).toEqual(["journey.exit"]);
+      expect(
+        (await service.validate({ document: envelopeOf({ resident: "no" }, { id: "apply" }) })).errors.map(
+          (error) => error.code
+        )
+      ).toEqual(["journey.exit"]);
     } finally {
       host.dispose();
     }
@@ -292,7 +398,11 @@ describe("SubmissionService: validate", () => {
  * use, received and validated here — in-process and through the sandbox program.
  */
 const ratioKnown = "ratio != null";
-const reachField = (id: string, configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode => ({ id, type: "text", configuration, ...extra });
+const reachField = (
+  id: string,
+  configuration: Record<string, unknown> = {},
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({ id, type: "text", configuration, ...extra });
 const REACH: FormDefinition = {
   id: "reach",
   version: "1.0.0",
@@ -306,12 +416,23 @@ const REACH: FormDefinition = {
         reachField("contact", {}, { type: "radio" }),
         reachField("phone", {}, { rules: { requiredWhen: eq("contact", "phone") } }),
         reachField("gate", {}, { type: "checkbox" }),
-        reachField("secret", { hiddenValueBehavior: "exclude-from-submission" }, { rules: { visibleWhen: eq("gate", true) } }),
+        reachField(
+          "secret",
+          { hiddenValueBehavior: "exclude-from-submission" },
+          { rules: { visibleWhen: eq("gate", true) } }
+        ),
         reachField("echo", {}, { rules: { requiredWhen: eq("secret", "open") } }),
         reachField("branch", {}, { type: "select" }),
         reachField("detail"),
         reachField("extra", {}, { rules: { requiredWhen: eq("detail", "yes") } }),
-        { id: "billing", type: "container", configuration: {}, children: { content: [reachField("postcode", { dataKey: "code" }, { rules: { requiredWhen: eq("contact", "post") } })] } },
+        {
+          id: "billing",
+          type: "container",
+          configuration: {},
+          children: {
+            content: [reachField("postcode", { dataKey: "code" }, { rules: { requiredWhen: eq("contact", "post") } })]
+          }
+        },
         reachField("staff_note", {}, { rules: { requiredWhen: eq("host.role", "staff") } }),
         reachField("both", { required: true }, { rules: { requiredWhen: eq("contact", "never") } }),
         reachField("income", {}, { type: "number" }),
@@ -326,9 +447,17 @@ const REACH: FormDefinition = {
       {
         id: "reach",
         pages: [
-          { id: "how", components: ["contact", "phone", "gate", "secret", "echo", "branch"], routes: [{ when: `not(${eq("branch", "x")})`, to: "finish" }] },
+          {
+            id: "how",
+            components: ["contact", "phone", "gate", "secret", "echo", "branch"],
+            routes: [{ when: `not(${eq("branch", "x")})`, to: "finish" }]
+          },
           { id: "detailed", components: ["detail"] },
-          { id: "finish", components: ["extra", "billing", "staff_note", "both", "income", "members", "ratio", "per_head"], routes: [{ to: "$end" }] }
+          {
+            id: "finish",
+            components: ["extra", "billing", "staff_note", "both", "income", "members", "ratio", "per_head"],
+            routes: [{ to: "$end" }]
+          }
         ]
       }
     ]
@@ -396,13 +525,19 @@ describe("SubmissionService: Required when", () => {
   it("accepts a host-bound rule's empty answer, keeps an excluded answer out of the record, and holds the whole form to a stale answer a journey would skip", async () => {
     const { service } = await makeReach();
     // The server has no host context: `staff_note`'s rule is false here, so nothing is asked (the browser asks).
-    const hosted = await service.receive({ submissionKey: crypto.randomUUID(), document: reachEnvelope(REACHABLE, { id: "reach" }) });
+    const hosted = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: reachEnvelope(REACHABLE, { id: "reach" })
+    });
     expect(hosted.record.status).toBe("accepted");
     // `ratio` came to nothing: its optional inputs are on the path and omitted, so the server works it out
     // over the empty answers and stores no key, as for a form without a journey.
     expect(recordValuesOf(hosted.record)).toStrictEqual({ contact: "email", both: "yes" });
     // `secret` is hidden and excluded: not in the record, and read by no rule.
-    const excluded = await service.receive({ submissionKey: crypto.randomUUID(), document: reachEnvelope({ ...REACHABLE, gate: false, secret: "open" }, { id: "reach" }) });
+    const excluded = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: reachEnvelope({ ...REACHABLE, gate: false, secret: "open" }, { id: "reach" })
+    });
     expect(recordValuesOf(excluded.record)).not.toHaveProperty("secret");
     // Judged as the whole form, no page is skipped: the detail is on the path and `extra` is required.
     await service.register(wholeOf(REACH));
@@ -451,10 +586,25 @@ const LEFT_OUT: FormDefinition = {
         reachField("resident", { required: true }, { type: "select" }),
         reachField("extra", { required: true }),
         reachField("ref", { required: true }),
-        reachField("secret", { required: true, hiddenValueBehavior: "exclude-from-submission" }, { rules: { visibleWhen: eq("resident", "never") } }),
+        reachField(
+          "secret",
+          { required: true, hiddenValueBehavior: "exclude-from-submission" },
+          { rules: { visibleWhen: eq("resident", "never") } }
+        ),
         reachField("staff_ref", { required: true }, { rules: { visibleWhen: staff } }),
-        { id: "staff_box", type: "fieldset", configuration: {}, rules: { visibleWhen: staff }, children: { content: [reachField("nested_ref", { required: true })] } },
-        reachField("opt_in", { hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }),
+        {
+          id: "staff_box",
+          type: "fieldset",
+          configuration: {},
+          rules: { visibleWhen: staff },
+          children: { content: [reachField("nested_ref", { required: true })] }
+        },
+        reachField("opt_in", {
+          hidden: true,
+          required: true,
+          hiddenRequiredBehavior: "required",
+          hiddenValidationBehavior: "validate"
+        }),
         reachField("cost", {}, { type: "number" }),
         reachField("total", {}, { type: "number", rules: { value: "cost * 2" } }),
         reachField("code", { pattern: "[A-Z]{3}" })
@@ -524,8 +674,12 @@ describe("SubmissionService: form rules always hold", () => {
 
   it("keeps what the form keeps: the self-hidden answer out, the skipped page's withheld, the host-bound ones and the calculation in", async () => {
     const { service } = await makeLeftOut();
-    const everything = await service.receive({ submissionKey: crypto.randomUUID(),
-      document: leftOutEnvelope({ ...LEFT_OUT_FILLED, secret: "x", cost: 5, code: "ABC", extra: "stale" }, { id: "short" })
+    const everything = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: leftOutEnvelope(
+        { ...LEFT_OUT_FILLED, secret: "x", cost: 5, code: "ABC", extra: "stale" },
+        { id: "short" }
+      )
     });
     expect(everything.record.status).toBe("accepted");
     expect(recordValuesOf(everything.record)).toStrictEqual({ ...LEFT_OUT_FILLED, cost: 5, total: 10, code: "ABC" });
@@ -536,7 +690,9 @@ describe("SubmissionService: form rules always hold", () => {
     await service.register(wholeOf(LEFT_OUT));
     const whole = await service.validate({ document: leftOutEnvelope({ resident: "no", ref: "R-1", opt_in: "O-1" }) });
     expect(codesOf(whole.errors)).toEqual(["extra:required"]);
-    const through = await service.validate({ document: leftOutEnvelope({ resident: "no", ref: "R-1", opt_in: "O-1" }, { id: "short" }) });
+    const through = await service.validate({
+      document: leftOutEnvelope({ resident: "no", ref: "R-1", opt_in: "O-1" }, { id: "short" })
+    });
     expect(through.accepted).toBe(true);
   });
 
@@ -635,36 +791,58 @@ describe("SubmissionService: presentations", () => {
     expect((await store.listRecords()).total).toBe(PRESENTATION_CASES.length);
 
     // The path the server works out: below the threshold the journey ends after `income`, from it up `assist` is asked.
-    expect((await service.validate({ document: presentationEnvelope(APPLY_BELOW, "apply") })).journey).toEqual({ pages: ["details", "income"], end: "end" });
-    expect((await service.validate({ document: presentationEnvelope(APPLY_ABOVE, "apply") })).journey).toEqual({ pages: ["details", "income", "assist"], end: "end" });
+    expect((await service.validate({ document: presentationEnvelope(APPLY_BELOW, "apply") })).journey).toEqual({
+      pages: ["details", "income"],
+      end: "end"
+    });
+    expect((await service.validate({ document: presentationEnvelope(APPLY_ABOVE, "apply") })).journey).toEqual({
+      pages: ["details", "income", "assist"],
+      end: "end"
+    });
     // The record keeps the judged values: an answer left on the page the path skips is withheld, an own answer's key stripped.
-    const stale = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope({ ...APPLY_BELOW, approved_amount: 500, "@apply.m1": 12000 }, "apply") });
+    const stale = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: presentationEnvelope({ ...APPLY_BELOW, approved_amount: 500, "@apply.m1": 12000 }, "apply")
+    });
     expect(recordValuesOf(stale.record)).toStrictEqual(APPLY_BELOW);
-    expect(stale.record.document).toEqual(presentationEnvelope({ ...APPLY_BELOW, approved_amount: 500, "@apply.m1": 12000 }, "apply"));
+    expect(stale.record.document).toEqual(
+      presentationEnvelope({ ...APPLY_BELOW, approved_amount: 500, "@apply.m1": 12000 }, "apply")
+    );
   });
 
   it("judges what the variant leaves out as the whole form does, and places what its own layout references", async () => {
     const { service } = await makePresentation();
-    const through = await service.validate({ document: presentationEnvelope({ email: "ada@example.org", name: "Ada" }, "public") });
+    const through = await service.validate({
+      document: presentationEnvelope({ email: "ada@example.org", name: "Ada" }, "public")
+    });
     // Form rules always hold: `public` does not ask for the income the form requires.
     expect(codesOf(through.errors)).toEqual(["annual_income:required"]);
     expect(through.journey).toEqual({ pages: ["all"], end: "end" });
-    const prefilled = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope({ email: "ada@example.org", annual_income: 5 }, "public") });
+    const prefilled = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: presentationEnvelope({ email: "ada@example.org", annual_income: 5 }, "public")
+    });
     expect(prefilled.record.status).toBe("accepted");
     // Nothing is worked out through the variant: the answer is the person's (or the host's).
     expect(prefilled.record.clientDerived).toBeUndefined();
-    expect(codesOf((await service.validate({ document: presentationEnvelope({ annual_income: 5 }, "public") })).errors)).toEqual(["email:required"]);
+    expect(
+      codesOf((await service.validate({ document: presentationEnvelope({ annual_income: 5 }, "public") })).errors)
+    ).toEqual(["email:required"]);
   });
 
   it("records which answers were worked out in the browser: clientDerived on the record, and one line in its log", async () => {
     const { service } = await makePresentation();
-    const accepted = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope(APPLY_ABOVE, "apply") });
+    const accepted = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: presentationEnvelope(APPLY_ABOVE, "apply")
+    });
     expect(accepted.record.status).toBe("accepted");
     expect(accepted.record.clientDerived).toEqual(["annual_income"]);
     expect(accepted.record.logs?.filter((entry) => entry.message.startsWith("values.client-derived"))).toEqual([
       {
         level: "info",
-        message: "values.client-derived: answers worked out in the browser are kept as sent, held to the form's rules but not recomputed here",
+        message:
+          "values.client-derived: answers worked out in the browser are kept as sent, held to the form's rules but not recomputed here",
         data: { fields: ["annual_income"] }
       }
     ]);
@@ -673,13 +851,19 @@ describe("SubmissionService: presentations", () => {
       expect(recordValuesOf(accepted.record)).toHaveProperty([path]);
     }
     // A refused record says so too: the figure was judged, against the form's own ceiling.
-    const refused = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope({ email: "ada@example.org", annual_income: 1000001 }, "apply") });
+    const refused = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: presentationEnvelope({ email: "ada@example.org", annual_income: 1000001 }, "apply")
+    });
     expect(refused.record.status).toBe("rejected");
     expect(codesOf(refused.errors)).toEqual(["annual_income:number.max"]);
     expect(refused.record.clientDerived).toEqual(["annual_income"]);
     // Judged as the whole form, the same answers are the person's own: no list, no line.
     await service.register(wholeOf(PRESENTATION));
-    const whole = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope(APPLY_ABOVE) });
+    const whole = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: presentationEnvelope(APPLY_ABOVE)
+    });
     expect(whole.record.status).toBe("accepted");
     expect("clientDerived" in whole.record).toBe(false);
     expect(whole.record.logs?.some((entry) => entry.message.startsWith("values.client-derived")) ?? false).toBe(false);
@@ -690,7 +874,14 @@ describe("SubmissionService: presentations", () => {
   it("keeps a page's check to what the page places — the alias's field on its page, the worked-out field on its own — by the scope it always worked out", async () => {
     const { service, calls } = await makePresentation();
     const page = (pageId: string, values: Record<string, unknown>, journeyId = "apply") =>
-      service.validate({ formId: PRESENTATION.id, formVersion: PRESENTATION.version, values, journeyId, scope: "page", pageId });
+      service.validate({
+        formId: PRESENTATION.id,
+        formVersion: PRESENTATION.version,
+        values,
+        journeyId,
+        scope: "page",
+        pageId
+      });
     // Nothing answered: each page reports only the form field it places.
     expect(codesOf((await page("details", {})).errors)).toEqual(["email:required"]);
     expect(codesOf((await page("income", {})).errors)).toEqual(["annual_income:required"]);
@@ -698,7 +889,9 @@ describe("SubmissionService: presentations", () => {
     expect(codesOf((await page("all", {}, "public")).errors)).toEqual(["email:required"]);
     // The worked-out field over the form's ceiling is the `income` page's to show, not the alias's page's.
     expect((await page("details", { email: "ada@example.org", annual_income: 1000001 })).errors).toEqual([]);
-    expect(codesOf((await page("income", { email: "ada@example.org", annual_income: 1000001 })).errors)).toEqual(["annual_income:number.max"]);
+    expect(codesOf((await page("income", { email: "ada@example.org", annual_income: 1000001 })).errors)).toEqual([
+      "annual_income:number.max"
+    ]);
 
     // The hooks are handed the same scope: the form components the page places, never an own node's id.
     calls.length = 0;
@@ -715,23 +908,69 @@ describe("SubmissionService: presentations", () => {
     // …which is what the kernel answers a host that names the page (`context.page`), from the same ownership.
     for (const call of calls) {
       const journey = findJourney(PRESENTATION, call.scope?.journeyId);
-      const outcome = runKernel({ formId: PRESENTATION.id, values: APPLY_ABOVE, locale: "en", form: PRESENTATION.root, journey: journey!, page: call.scope!.pageId! }, [], undefined, formulaFunctionSignatures());
+      const outcome = runKernel(
+        {
+          formId: PRESENTATION.id,
+          values: APPLY_ABOVE,
+          locale: "en",
+          form: PRESENTATION.root,
+          journey: journey!,
+          page: call.scope!.pageId!
+        },
+        [],
+        undefined,
+        formulaFunctionSignatures()
+      );
       expect(outcome.pageComponentIds, call.scope?.pageId).toEqual(call.scope?.componentIds);
-      expect(kernelPageComponentIds(journeyOwnership(PRESENTATION.root, journey!), call.scope!.pageId!), call.scope?.pageId).toEqual(call.scope?.componentIds);
+      expect(
+        kernelPageComponentIds(journeyOwnership(PRESENTATION.root, journey!), call.scope!.pageId!),
+        call.scope?.pageId
+      ).toEqual(call.scope?.componentIds);
     }
   });
 
   it("ignores an own entry of a journey whose id is outside the grammar (rule H), or whose answer would live at a key the form defines (rule I), as if it were not there — in-process and in QuickJS", async () => {
     const apply = PRESENTATION.journey!.journeys![0] as Journey;
-    const idsOnly = (journey: Journey, id: string): Journey => ({ ...journey, id, pages: journey.pages.map((page) => ({ ...page, components: (page.components ?? []).filter((entry) => typeof entry === "string") })) });
+    const idsOnly = (journey: Journey, id: string): Journey => ({
+      ...journey,
+      id,
+      pages: journey.pages.map((page) => ({
+        ...page,
+        components: (page.components ?? []).filter((entry) => typeof entry === "string")
+      }))
+    });
     // H: `apply now` owns nothing — its alias and worked-out value place nothing, so `email` and
     // `annual_income` are judged as the whole form judges them.
-    const spacedForm: FormDefinition = { ...presentationForm(), journey: { journeys: [{ ...apply, id: "apply now" }, idsOnly(apply, "apply_ids")] } };
+    const spacedForm: FormDefinition = {
+      ...presentationForm(),
+      journey: { journeys: [{ ...apply, id: "apply now" }, idsOnly(apply, "apply_ids")] }
+    };
     // I: the form keeps a section's entries at `@apply.m1`, where the own field `m1` would live.
     const keyedRoot = presentationForm().root;
-    keyedRoot.children!.content!.push({ id: "sec", type: "repeatingSection", configuration: {}, collection: { collectionPath: "@apply.m1" }, children: { content: [{ id: "row_f", type: "text", configuration: {} }] } });
-    const withoutM1: Journey = { ...apply, id: "apply_without", pages: apply.pages.map((page) => (page.id === "income" ? { ...page, components: (page.components ?? []).filter((entry) => typeof entry === "string" || entry.id !== "m1") } : page)) };
-    const keyedForm: FormDefinition = { ...presentationForm(), root: keyedRoot, journey: { journeys: [apply, withoutM1] } };
+    keyedRoot.children!.content!.push({
+      id: "sec",
+      type: "repeatingSection",
+      configuration: {},
+      collection: { collectionPath: "@apply.m1" },
+      children: { content: [{ id: "row_f", type: "text", configuration: {} }] }
+    });
+    const withoutM1: Journey = {
+      ...apply,
+      id: "apply_without",
+      pages: apply.pages.map((page) =>
+        page.id === "income"
+          ? {
+              ...page,
+              components: (page.components ?? []).filter((entry) => typeof entry === "string" || entry.id !== "m1")
+            }
+          : page
+      )
+    };
+    const keyedForm: FormDefinition = {
+      ...presentationForm(),
+      root: keyedRoot,
+      journey: { journeys: [apply, withoutM1] }
+    };
 
     const host = await sandboxProgramHost();
     try {
@@ -741,25 +980,60 @@ describe("SubmissionService: presentations", () => {
         ["I", keyedForm, "apply", "apply_without"]
       ] as const) {
         for (const validator of [createKernelValidator([ceiling]), createProgramHostValidator(host)]) {
-          const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator, ids: () => `rec-${++n}` });
+          const service = createSubmissionService({
+            store: new InMemorySubmissionStore(),
+            validator,
+            ids: () => `rec-${++n}`
+          });
           await service.register(definition);
           for (const [values] of PRESENTATION_CASES) {
             const label = `${rule}: ${JSON.stringify(values)}`;
             const judged = await service.validate({ document: presentationEnvelope(values, broken) });
             const expected = await service.validate({ document: presentationEnvelope(values, without) });
-            expect({ accepted: judged.accepted, errors: codesOf(judged.errors), journey: judged.journey }, label).toEqual({ accepted: expected.accepted, errors: codesOf(expected.errors), journey: expected.journey });
-            const received = await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope(values, broken) });
-            expect(recordValuesOf(received.record), label).toStrictEqual(recordValuesOf((await service.receive({ submissionKey: crypto.randomUUID(), document: presentationEnvelope(values, without) })).record));
+            expect(
+              { accepted: judged.accepted, errors: codesOf(judged.errors), journey: judged.journey },
+              label
+            ).toEqual({ accepted: expected.accepted, errors: codesOf(expected.errors), journey: expected.journey });
+            const received = await service.receive({
+              submissionKey: crypto.randomUUID(),
+              document: presentationEnvelope(values, broken)
+            });
+            expect(recordValuesOf(received.record), label).toStrictEqual(
+              recordValuesOf(
+                (
+                  await service.receive({
+                    submissionKey: crypto.randomUUID(),
+                    document: presentationEnvelope(values, without)
+                  })
+                ).record
+              )
+            );
             for (const pageId of ["details", "income", "assist"]) {
-              const scoped = await service.validate({ formId: definition.id, formVersion: definition.version, values, journeyId: broken, scope: "page", pageId });
-              const plain = await service.validate({ formId: definition.id, formVersion: definition.version, values, journeyId: without, scope: "page", pageId });
+              const scoped = await service.validate({
+                formId: definition.id,
+                formVersion: definition.version,
+                values,
+                journeyId: broken,
+                scope: "page",
+                pageId
+              });
+              const plain = await service.validate({
+                formId: definition.id,
+                formVersion: definition.version,
+                values,
+                journeyId: without,
+                scope: "page",
+                pageId
+              });
               expect(codesOf(scoped.errors), `${label}, ${pageId}`).toEqual(codesOf(plain.errors));
             }
           }
         }
       }
       // H in words: through `apply now` nothing is placed by an own node, so the two required fields stand on no page.
-      expect(journeyOwnership(spacedForm.root, spacedForm.journey!.journeys![0] as Journey).pagesOf).toEqual({ approved_amount: ["assist"] });
+      expect(journeyOwnership(spacedForm.root, spacedForm.journey!.journeys![0] as Journey).pagesOf).toEqual({
+        approved_amount: ["assist"]
+      });
     } finally {
       host.dispose();
     }
@@ -787,7 +1061,14 @@ describe("SubmissionService: presentations", () => {
           }
         }
         for (const pageId of ["details", "income", "assist"]) {
-          const check = { formId: PRESENTATION.id, formVersion: PRESENTATION.version, values, journeyId: "apply", scope: "page" as const, pageId };
+          const check = {
+            formId: PRESENTATION.id,
+            formVersion: PRESENTATION.version,
+            values,
+            journeyId: "apply",
+            scope: "page" as const,
+            pageId
+          };
           expect(await service.validate(check), `${pageId}: ${label}`).toEqual(await inProcess.validate(check));
         }
       }
@@ -807,7 +1088,10 @@ describe("SubmissionService: presentations", () => {
  * browser adds only what its own fields ask.
  */
 describe("SubmissionService: a page's check beside the browser's own", () => {
-  function browser(service: Awaited<ReturnType<typeof makePresentation>>["service"], requests: JourneyValidationRequest[]) {
+  function browser(
+    service: Awaited<ReturnType<typeof makePresentation>>["service"],
+    requests: JourneyValidationRequest[]
+  ) {
     const definition = presentationForm();
     // Every page is checked on Continue, and asks the server too: the default is to move on and
     // check at the end, and these tests are about the page check.
@@ -825,11 +1109,15 @@ describe("SubmissionService: a page's check beside the browser's own", () => {
   }
   const formCodes = (runtime: FormRuntime): string[] => {
     const kinds = runtime.presentationIndex()?.kindOf ?? {};
-    return codesOf(runtime.errors().filter((error) => error.componentId === undefined || !Object.hasOwn(kinds, error.componentId)));
+    return codesOf(
+      runtime.errors().filter((error) => error.componentId === undefined || !Object.hasOwn(kinds, error.componentId))
+    );
   };
   const ownCodes = (runtime: FormRuntime): string[] => {
     const kinds = runtime.presentationIndex()?.kindOf ?? {};
-    return codesOf(runtime.errors().filter((error) => error.componentId !== undefined && Object.hasOwn(kinds, error.componentId)));
+    return codesOf(
+      runtime.errors().filter((error) => error.componentId !== undefined && Object.hasOwn(kinds, error.componentId))
+    );
   };
 
   it("agrees page by page on the alias's field and the worked-out one, over form values alone", async () => {
@@ -837,7 +1125,14 @@ describe("SubmissionService: a page's check beside the browser's own", () => {
     const requests: JourneyValidationRequest[] = [];
     const runtime = browser(service, requests);
     const page = (pageId: string) =>
-      service.validate({ formId: PRESENTATION.id, formVersion: PRESENTATION.version, values: runtime.submittableValues(), journeyId: "apply", scope: "page", pageId });
+      service.validate({
+        formId: PRESENTATION.id,
+        formVersion: PRESENTATION.version,
+        values: runtime.submittableValues(),
+        journeyId: "apply",
+        scope: "page",
+        pageId
+      });
 
     // Nothing answered: each page asks for the form field its own node places.
     await runtime.validate({ page: "details" });
@@ -862,7 +1157,15 @@ describe("SubmissionService: a page's check beside the browser's own", () => {
     expect(runtime.errors()).toEqual([]);
     expect(await runtime.nextPage()).toMatchObject({ ok: true, pageId: "income" });
     expect(requests).toEqual([
-      { formId: "presentation", formVersion: "1.0.0", journeyId: "apply", scope: "page", pageId: "details", values: { email: "ada@example.org", annual_income: 60000 }, locale: "en" }
+      {
+        formId: "presentation",
+        formVersion: "1.0.0",
+        journeyId: "apply",
+        scope: "page",
+        pageId: "details",
+        values: { email: "ada@example.org", annual_income: 60000 },
+        locale: "en"
+      }
     ]);
     expect(await runtime.nextPage()).toMatchObject({ ok: true, pageId: "assist" });
     expect(requests[1]).toMatchObject({ pageId: "income", values: { email: "ada@example.org", annual_income: 60000 } });
@@ -877,14 +1180,20 @@ describe("SubmissionService: a page's check beside the browser's own", () => {
     // The ceiling is the field's own declared `max`, which the browser's stage holds too
     // (no plugin rule, known to the server alone, holds it). The whole-form run
     // names the form field; `details` does not hold it, so that page passes and the server is asked.
-    expect(await runtime.validate()).toEqual([expect.objectContaining({ code: "number.max", componentId: "annual_income", source: "client" })]);
+    expect(await runtime.validate()).toEqual([
+      expect.objectContaining({ code: "number.max", componentId: "annual_income", source: "client" })
+    ]);
     expect(await runtime.nextPage()).toMatchObject({ ok: true, pageId: "income" });
     // On `income` the browser refuses it before the server is asked: the error names the form
     // field, and the page shows it on the worked-out value's copy.
     expect(await runtime.nextPage()).toMatchObject({ ok: false, pageId: "income" });
-    expect(runtime.errors()).toEqual([expect.objectContaining({ code: "number.max", componentId: "annual_income", source: "client" })]);
+    expect(runtime.errors()).toEqual([
+      expect.objectContaining({ code: "number.max", componentId: "annual_income", source: "client" })
+    ]);
     expect({ ...runtime.journeyView()?.hosts }).toEqual({ annual_income: "income_total" });
-    expect(requests.map((request) => [request.pageId, Object.keys(request.values)])).toEqual([["details", ["email", "annual_income"]]]);
+    expect(requests.map((request) => [request.pageId, Object.keys(request.values)])).toEqual([
+      ["details", ["email", "annual_income"]]
+    ]);
     // A month changed: the field is worked out again, the word on the old figure goes,
     // and the page may be left.
     runtime.setValue("@apply.m1", 70000);

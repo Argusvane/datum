@@ -21,7 +21,12 @@ const form = (): Record<string, unknown> => ({
   id: "card",
   version: "1.0.0",
   schemaVersion: "1",
-  root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "keep", type: "text", configuration: { label: "Keep" } }] } }
+  root: {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "keep", type: "text", configuration: { label: "Keep" } }] }
+  }
 });
 
 function element(): { el: DatumFormElement; details: DatumErrorDetail[] } {
@@ -33,9 +38,12 @@ function element(): { el: DatumFormElement; details: DatumErrorDetail[] } {
   return { el, details };
 }
 
-const card = (el: DatumFormElement): HTMLElement | null => el.shadowRoot!.querySelector<HTMLElement>("[data-form-error]");
-const renderer = (el: DatumFormElement): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>("datum-form-renderer")!;
-const loadingLine = (el: DatumFormElement): boolean => renderer(el).shadowRoot?.querySelector("[data-datum-loading]") != null;
+const card = (el: DatumFormElement): HTMLElement | null =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-form-error]");
+const renderer = (el: DatumFormElement): HTMLElement =>
+  el.shadowRoot!.querySelector<HTMLElement>("datum-form-renderer")!;
+const loadingLine = (el: DatumFormElement): boolean =>
+  renderer(el).shadowRoot?.querySelector("[data-datum-loading]") != null;
 
 const DEFAULT_WORDS = "This form could not be loaded.";
 
@@ -69,7 +77,10 @@ describe("<datum-form> failed definition loads show the error card", () => {
   it("a body over max-definition-bytes: the card, with definition.too-large", async () => {
     const { el, details } = element();
     el.maxDefinitionBytes = 1000;
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...form(), pad: "x".repeat(4000) }), { status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ ...form(), pad: "x".repeat(4000) }), { status: 200 })
+    );
     el.src = "/forms/big.json";
     await until(() => card(el));
     expect(details.map((detail) => detail.code)).toEqual(["definition.too-large"]);
@@ -86,7 +97,10 @@ describe("<datum-form> failed definition loads show the error card", () => {
 
   it("a definition of a shape no walk can read: the card too, from src", async () => {
     const { el, details } = element();
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...form(), root: { id: "root", type: "text" } }), { status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ ...form(), root: { id: "root", type: "text" } }), { status: 200 })
+    );
     el.src = "/forms/odd-root.json";
     await until(() => card(el));
     expect(details.map((detail) => detail.code)).toEqual(["definition.invalid"]);
@@ -106,7 +120,9 @@ describe("<datum-form> failed definition loads show the error card", () => {
 
   it("words the card from the page's texts and the element's locale", async () => {
     const { el } = element();
-    el.texts = { definitionUnavailable: { default: "Sorry, no form today.", locales: { fr: "Désolé, pas de formulaire." } } };
+    el.texts = {
+      definitionUnavailable: { default: "Sorry, no form today.", locales: { fr: "Désolé, pas de formulaire." } }
+    };
     vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
     el.src = "/forms/missing.json";
     await until(() => card(el));

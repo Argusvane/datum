@@ -4,7 +4,18 @@ import { parseArgs, UsageError, USAGE } from "../src/args.js";
 
 describe("argument parsing", () => {
   it.each<[string[], Record<string, unknown>]>([
-    [["a.json"], { command: "run", definitions: ["a.json"], tests: [], runner: "both", reports: ["md"], coverage: false, failOn: "failed" }],
+    [
+      ["a.json"],
+      {
+        command: "run",
+        definitions: ["a.json"],
+        tests: [],
+        runner: "both",
+        reports: ["md"],
+        coverage: false,
+        failOn: "failed"
+      }
+    ],
     [["a.json", "b.json"], { definitions: ["a.json", "b.json"] }],
     [["a.json", "--tests", "x.datum-test", "--tests=y.datum-test"], { tests: ["x.datum-test", "y.datum-test"] }],
     [["a.json", "--runner", "kernel"], { runner: "kernel" }],
@@ -48,7 +59,17 @@ describe("argument parsing", () => {
   });
 
   it("documents every flag and the exit codes in the usage text", () => {
-    for (const flag of ["--tests", "--runner", "--program", "--report", "--out", "--coverage", "--fail-on", "--help", "--version"]) {
+    for (const flag of [
+      "--tests",
+      "--runner",
+      "--program",
+      "--report",
+      "--out",
+      "--coverage",
+      "--fail-on",
+      "--help",
+      "--version"
+    ]) {
       expect(USAGE).toContain(flag);
     }
     expect(USAGE).toContain("Exit codes");

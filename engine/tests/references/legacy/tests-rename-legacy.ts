@@ -55,7 +55,11 @@
 import type { FormulaFunctionSignature } from "../../../form-engine/core/expressions/formula-types.js";
 import { kernelFormTestIsId, kernelParseFormTests } from "../../../form-engine/core/form-tests/form-test-parse.js";
 import { readFormTests } from "../../../form-engine/core/form-tests/form-test-read.js";
-import type { FormTestConfiguration, FormTestRef, FormTestScenario } from "../../../form-engine/core/form-tests/form-test-types.js";
+import type {
+  FormTestConfiguration,
+  FormTestRef,
+  FormTestScenario
+} from "../../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../../form-engine/core/expressions/function-table.js";
 import { moveValuePath, pluckKeyEdits, rowKeyMoveOf, type PluckKeyMove, type ValuePathMove } from "./rename-legacy.js";
 import { testsFormulaName, testsValuePathIsWord } from "../../../form-engine/builder/form-tests/tests-names.js";
@@ -185,7 +189,12 @@ function valueCheckLines(scenario: FormTestScenario): ReadonlySet<number> {
  * check), so a path that becomes one gains them and one that stops being one drops them; the
  * span covers the backticks the path already has.
  */
-function valueCheckPathEdit(source: string, start: number, end: number, next: string): { start: number; end: number; text: string } {
+function valueCheckPathEdit(
+  source: string,
+  start: number,
+  end: number,
+  next: string
+): { start: number; end: number; text: string } {
   const ticked = source.charAt(start - 1) === "`" && source.charAt(end) === "`";
   return {
     start: ticked ? start - 1 : start,
@@ -237,7 +246,8 @@ function runsJourney(scenario: FormTestScenario, options: TestsRenameOptions): b
     return true;
   }
   const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-  const used = given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : options.defaultJourneyId;
+  const used =
+    given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : options.defaultJourneyId;
   return used === undefined || used === options.journeyId;
 }
 
@@ -421,7 +431,10 @@ function moveInSource(
         next = move?.to ?? current;
       }
       if (next !== current) {
-        const edit = ref.kind === "path" && valueChecks.has(ref.span.line) ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next) : { start: ref.span.start, end: ref.span.end, text: next };
+        const edit =
+          ref.kind === "path" && valueChecks.has(ref.span.line)
+            ? valueCheckPathEdit(source, ref.span.start, ref.span.end, next)
+            : { start: ref.span.start, end: ref.span.end, text: next };
         edits.set(edit.start, edit);
       }
     }
@@ -443,7 +456,11 @@ function moveInSource(
 const GIVEN_LOCALE = /^(\s*given\s+locale\s*=\s*)(?:"([^"\n]*)"|'([^'\n]*)')/i;
 
 /** Where, in `source`, the quoted value of each `given locale` statement that names `code` starts and ends; `undefined` when the source does not parse. */
-function localeGivens(source: string, code: string, signatures: readonly FormulaFunctionSignature[]): Array<{ start: number; end: number }> | undefined {
+function localeGivens(
+  source: string,
+  code: string,
+  signatures: readonly FormulaFunctionSignature[]
+): Array<{ start: number; end: number }> | undefined {
   const parsed = kernelParseFormTests(source, signatures);
   if (parsed.problems.length > 0) {
     return undefined;
@@ -512,7 +529,11 @@ export function renameLocaleInTests(
  * How many scenarios set the language `code` with `given locale`: what a removal of that
  * language would leave unable to start, for the question that asks before it goes.
  */
-export function testsNamingLocale(tests: FormTestConfiguration | undefined, code: string, signatures: readonly FormulaFunctionSignature[] = []): number {
+export function testsNamingLocale(
+  tests: FormTestConfiguration | undefined,
+  code: string,
+  signatures: readonly FormulaFunctionSignature[] = []
+): number {
   if (tests === undefined || code === "") {
     return 0;
   }

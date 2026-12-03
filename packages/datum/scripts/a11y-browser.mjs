@@ -42,33 +42,45 @@ if (!existsSync(join(root, "node_modules", "axe-core", "axe.min.js"))) {
  * recorded on macOS, CI runs Linux — so it is compared separately and only warned about.
  */
 function comparable(baseline) {
-  const results = Object.fromEntries(Object.entries(baseline.results).map(([variant, states]) => [
-    variant,
-    Object.fromEntries(Object.entries(states).map(([state, result]) => [state, { ...result, incomplete: undefined }]))
-  ]));
+  const results = Object.fromEntries(
+    Object.entries(baseline.results).map(([variant, states]) => [
+      variant,
+      Object.fromEntries(Object.entries(states).map(([state, result]) => [state, { ...result, incomplete: undefined }]))
+    ])
+  );
   return sortKeys({ axeVersion: baseline.axeVersion, results });
 }
 
 /** The advisory part of the baseline: the `incomplete` lists alone. */
 function advisory(baseline) {
-  const results = Object.fromEntries(Object.entries(baseline.results).map(([variant, states]) => [
-    variant,
-    Object.fromEntries(Object.entries(states).map(([state, result]) => [state, { incomplete: result.incomplete }]))
-  ]));
+  const results = Object.fromEntries(
+    Object.entries(baseline.results).map(([variant, states]) => [
+      variant,
+      Object.fromEntries(Object.entries(states).map(([state, result]) => [state, { incomplete: result.incomplete }]))
+    ])
+  );
   return sortKeys({ results });
 }
 
 let exitCode = 0;
 let chrome;
 try {
-  chrome = await launch({ serverPort: Number(process.env.PORT ?? 4174), who: "a11y-browser", readyPath: "/a11y/audit.html" });
+  chrome = await launch({
+    serverPort: Number(process.env.PORT ?? 4174),
+    who: "a11y-browser",
+    readyPath: "/a11y/audit.html"
+  });
 } catch (error) {
   console.error(`a11y-browser: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(2);
 }
 try {
   const page = await chrome.open("/a11y/audit.html");
-  await waitFor(() => page.evaluate("!!window.__ready"), { what: "the audit page (see console for errors)", every: 200, who: "a11y-browser" });
+  await waitFor(() => page.evaluate("!!window.__ready"), {
+    what: "the audit page (see console for errors)",
+    every: 200,
+    who: "a11y-browser"
+  });
 
   const variants = (await page.evaluate("window.__variants()"))
     .map((entry) => entry.id)
@@ -86,7 +98,9 @@ try {
       results[variant][state.id] = result;
       failures += result.violations.length;
       const contrast = result.violations.filter((entry) => entry.ruleId === "color-contrast").length;
-      console.log(`${variant.padEnd(24)} ${state.id.padEnd(12)} ${String(result.violations.length).padStart(3)} violations (${contrast} colour-contrast), ${result.incomplete.length} incomplete, ${result.passes.length} rules passed`);
+      console.log(
+        `${variant.padEnd(24)} ${state.id.padEnd(12)} ${String(result.violations.length).padStart(3)} violations (${contrast} colour-contrast), ${result.incomplete.length} incomplete, ${result.passes.length} rules passed`
+      );
     }
   }
   if (page.console.length > 0) {
@@ -110,16 +124,25 @@ try {
       exitCode = 1;
     } else {
       const committed = JSON.parse(readFileSync(baselinePath, "utf8"));
-      const scoped = onlyVariants.length === 0 ? committed : { ...committed, results: Object.fromEntries(variants.map((id) => [id, committed.results[id]])) };
+      const scoped =
+        onlyVariants.length === 0
+          ? committed
+          : { ...committed, results: Object.fromEntries(variants.map((id) => [id, committed.results[id]])) };
       const lines = diff(comparable(scoped), comparable(baseline));
       const advisoryLines = diff(advisory(scoped), advisory(baseline));
       if (advisoryLines.length > 0) {
-        console.warn(`\na11y-browser: the "incomplete" lists differ from a11y/baseline/browser.json (manual-review items vary by platform; not a failure — \`npm run a11y:browser\` on the baseline's platform re-records them):\n${advisoryLines.join("\n")}`);
+        console.warn(
+          `\na11y-browser: the "incomplete" lists differ from a11y/baseline/browser.json (manual-review items vary by platform; not a failure — \`npm run a11y:browser\` on the baseline's platform re-records them):\n${advisoryLines.join("\n")}`
+        );
       }
       if (lines.length === 0) {
-        console.log(`\na11y-browser: ${variants.length} variants × ${states.length} states match a11y/baseline/browser.json (${failures} recorded violations)`);
+        console.log(
+          `\na11y-browser: ${variants.length} variants × ${states.length} states match a11y/baseline/browser.json (${failures} recorded violations)`
+        );
       } else {
-        console.error(`\na11y-browser: drift from a11y/baseline/browser.json — look, then \`npm run a11y:browser\` to accept:\n${lines.join("\n")}`);
+        console.error(
+          `\na11y-browser: drift from a11y/baseline/browser.json — look, then \`npm run a11y:browser\` to accept:\n${lines.join("\n")}`
+        );
         exitCode = 1;
       }
     }
@@ -129,7 +152,9 @@ try {
     const report = packageReport();
     mkdirSync(dirname(report.path), { recursive: true });
     writeFileSync(report.path, report.document);
-    console.log(`\na11y-browser: ${variants.length} variants × ${states.length} states → a11y/baseline/browser.json (${failures} violations recorded); ${report.path} re-rendered`);
+    console.log(
+      `\na11y-browser: ${variants.length} variants × ${states.length} states → a11y/baseline/browser.json (${failures} violations recorded); ${report.path} re-rendered`
+    );
   } else {
     console.log("\na11y-browser: a --variant run never rewrites the baseline; use --json to keep it");
   }

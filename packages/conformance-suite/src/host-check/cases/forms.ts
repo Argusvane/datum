@@ -1,5 +1,14 @@
 import { hostCase, type CapabilityModule } from "../case.js";
-import { assume, check, expectCode, expectEqual, expectHeader, expectNotContains, expectStatus, textAt } from "../expect.js";
+import {
+  assume,
+  check,
+  expectCode,
+  expectEqual,
+  expectHeader,
+  expectNotContains,
+  expectStatus,
+  textAt
+} from "../expect.js";
 import { FORM, SECRET_MARKER, VERSION } from "../fixtures.js";
 import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../preflight.js";
 
@@ -26,7 +35,10 @@ export const FORMS: CapabilityModule = {
         for (const key of [`${FORM}%40${VERSION}`, FORM, `${FORM}@${VERSION}`]) {
           const reply = await context.http.get(definition(context.api, key));
           expectStatus(reply, 200, key);
-          check(reply.mediaType().endsWith("json"), () => `${key}: the media type ${JSON.stringify(reply.mediaType())} does not end with json`);
+          check(
+            reply.mediaType().endsWith("json"),
+            () => `${key}: the media type ${JSON.stringify(reply.mediaType())} does not end with json`
+          );
           expectNotContains(reply.text(), "server-secret", key);
           expectNotContains(reply.text(), SECRET_MARKER, key);
           expectEqual(textAt(reply.json(), "id"), FORM, `${key}: id`);
@@ -41,7 +53,8 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1202,
       oracle: "FormsContract#theDefinitionCarriesAnETagThatEarnsA304",
-      expects: 'GET the definition -> 200 with ETag "<64 hex>"; again with If-None-Match: <etag> -> 304, the same ETag, an empty body',
+      expects:
+        'GET the definition -> 200 with ETag "<64 hex>"; again with If-None-Match: <etag> -> 304, the same ETag, an empty body',
       async run(context) {
         const reply = await context.http.get(definition(context.api, FORM));
         expectStatus(reply, 200);

@@ -31,7 +31,12 @@ export const FUNCTION_CASES: readonly FunctionCase[] = [
   { id: "startsWith", formula: 'startsWith("hello", "he")', kind: "checkbox", expected: true },
   { id: "contains", formula: 'contains("hello", "xyz")', kind: "checkbox", expected: false },
   { id: "last+split", formula: 'last(split("a@b.co", "@"))', kind: "text", expected: "b.co" },
-  { id: "join+reverse+sort", formula: 'join(reverse(sort(split("b,a,c", ","))), ";")', kind: "text", expected: "c;b;a" },
+  {
+    id: "join+reverse+sort",
+    formula: 'join(reverse(sort(split("b,a,c", ","))), ";")',
+    kind: "text",
+    expected: "c;b;a"
+  },
   { id: "count+distinct", formula: 'count(distinct(split("a,b,a", ",")))', kind: "number", expected: 2 },
   { id: "text:number", formula: "text(1234.5)", kind: "text", expected: "1234.5" },
   { id: "number:text", formula: 'number(trim(" 42.5 "))', kind: "number", expected: 42.5 },
@@ -44,14 +49,34 @@ export const FUNCTION_CASES: readonly FunctionCase[] = [
   { id: "sum+min+max+avg", formula: "sum(1, 2, 3) + min(4, 2) + max(4, 2) + avg(2, 4)", kind: "number", expected: 15 },
   { id: "float:addition", formula: "0.1 + 0.2", kind: "number", expected: 0.30000000000000004 },
   { id: "divide:large", formula: "123456789012 / 1000", kind: "number", expected: 123456789.012 },
-  { id: "if:else-if", formula: 'if 150 >= 1000 then "gold" else if 150 >= 100 then "silver" else "bronze"', kind: "text", expected: "silver" },
+  {
+    id: "if:else-if",
+    formula: 'if 150 >= 1000 then "gold" else if 150 >= 100 then "silver" else "bronze"',
+    kind: "text",
+    expected: "silver"
+  },
   { id: "between+in", formula: "5 between 1 and 10 and 7 in (5, 7) and 3 in [1..4]", kind: "checkbox", expected: true },
   { id: "coalesce", formula: 'coalesce(if 1 > 2 then "x", "fallback")', kind: "text", expected: "fallback" },
   { id: "today", formula: "today()", kind: "date", expected: "2026-01-15" },
-  { id: "dateAdd:month-end", formula: 'dateAdd(date("2026-01-31"), 1, "months")', kind: "date", expected: "2026-02-28" },
+  {
+    id: "dateAdd:month-end",
+    formula: 'dateAdd(date("2026-01-31"), 1, "months")',
+    kind: "date",
+    expected: "2026-02-28"
+  },
   { id: "dateAdd:leap", formula: 'dateAdd(date("2024-02-29"), 1, "years")', kind: "date", expected: "2025-02-28" },
   { id: "dateDiff", formula: 'dateDiff(date("2026-01-01"), today(), "days")', kind: "number", expected: 14 },
   { id: "age", formula: 'age(date("2000-01-16"))', kind: "number", expected: 25 },
-  { id: "dayOfWeek+isWeekend", formula: 'dayOfWeek(date("2026-01-17")) + (if isWeekend(date("2026-01-17")) then 10 else 0)', kind: "number", expected: 16 },
-  { id: "startOfMonth+endOfMonth", formula: 'text(startOfMonth(today())) = "2026-01-01" and text(endOfMonth(today())) = "2026-01-31"', kind: "checkbox", expected: true }
+  {
+    id: "dayOfWeek+isWeekend",
+    formula: 'dayOfWeek(date("2026-01-17")) + (if isWeekend(date("2026-01-17")) then 10 else 0)',
+    kind: "number",
+    expected: 16
+  },
+  {
+    id: "startOfMonth+endOfMonth",
+    formula: 'text(startOfMonth(today())) = "2026-01-01" and text(endOfMonth(today())) = "2026-01-31"',
+    kind: "checkbox",
+    expected: true
+  }
 ];

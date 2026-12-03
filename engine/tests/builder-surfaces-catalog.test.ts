@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderWords, type BuilderTextCatalog } from "../form-engine/builder/logic/builder-texts.js";
-import { DataModelImporter, dataModelKindText, dataModelRowHtml } from "../form-engine/builder/data/data-model-import.js";
+import {
+  DataModelImporter,
+  dataModelKindText,
+  dataModelRowHtml
+} from "../form-engine/builder/data/data-model-import.js";
 import { schemaTypeText } from "../form-engine/builder/data/schema-rows.js";
 import { phoneMenuButtonName } from "../form-engine/builder/web-component/phone-menu.js";
 import { tryPanelHtml } from "../form-engine/builder/web-component/try-it.js";
@@ -35,7 +39,8 @@ const frWords = (): BuilderWords => {
   return words;
 };
 
-const numberNode = (): DataModelNode => ({ key: "amount", path: "amount", kind: "number", required: true }) as DataModelNode;
+const numberNode = (): DataModelNode =>
+  ({ key: "amount", path: "amount", kind: "number", required: true }) as DataModelNode;
 
 describe("builder surfaces read their words from the catalog", () => {
   it("names a data model kind in the host's words, English without them", () => {
@@ -74,8 +79,10 @@ describe("builder surfaces read their words from the catalog", () => {
   });
 
   it("words a class-name error in the host's words, with the plural for the count", () => {
-    expect(validateComponentCssClasses("bad!", [], frWords()).error).toBe("\"bad!\" n'est pas un nom de classe valide.");
-    expect(validateComponentCssClasses("bad! worse!", [], frWords()).error).toBe("\"bad!\", \"worse!\" ne sont pas des noms de classe valides.");
+    expect(validateComponentCssClasses("bad!", [], frWords()).error).toBe('"bad!" n\'est pas un nom de classe valide.');
+    expect(validateComponentCssClasses("bad! worse!", [], frWords()).error).toBe(
+      '"bad!", "worse!" ne sont pas des noms de classe valides.'
+    );
   });
 
   it("titles the Try it panel in the host's words", () => {
@@ -93,6 +100,8 @@ describe("builder surfaces read their words from the catalog", () => {
   });
 
   it("titles the Formulas section in the host's words", () => {
-    expect(formulaSettingsSectionHtml({ value: "fail", texts: { locale: "fr", catalog: FRENCH } }, false)).toContain(">Formules</summary>");
+    expect(formulaSettingsSectionHtml({ value: "fail", texts: { locale: "fr", catalog: FRENCH } }, false)).toContain(
+      ">Formules</summary>"
+    );
   });
 });

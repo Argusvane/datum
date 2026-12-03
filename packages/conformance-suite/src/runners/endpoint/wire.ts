@@ -50,7 +50,12 @@ export function observe(response: Pick<HttpResponse, "status" | "text" | "json" 
       // A framework's HTML 415: typed apart from a JSON refusal.
       return refusal("other", status, "unsupported_media_type.html", detailOf());
     }
-    return refusal("malformed_response", status, undefined, `HTTP ${status} with a body that is not JSON: ${clip(response.text, 160)}`);
+    return refusal(
+      "malformed_response",
+      status,
+      undefined,
+      `HTTP ${status} with a body that is not JSON: ${clip(response.text, 160)}`
+    );
   }
   const body = response.json;
   if (status === 200 || status === 201) {
@@ -66,7 +71,11 @@ export function observe(response: Pick<HttpResponse, "status" | "text" | "json" 
       }
       return { kind: "verdict", accepted: body["accepted"], errors };
     }
-    if (isRecord(body) && typeof body["status"] === "string" && (typeof body["id"] === "string" || typeof body["id"] === "number" || typeof body["digest"] === "string")) {
+    if (
+      isRecord(body) &&
+      typeof body["status"] === "string" &&
+      (typeof body["id"] === "string" || typeof body["id"] === "number" || typeof body["digest"] === "string")
+    ) {
       const warnings = Array.isArray(body["warnings"]) ? (errorsFrom(body["warnings"]) ?? []) : [];
       return {
         kind: "verdict",
@@ -75,10 +84,20 @@ export function observe(response: Pick<HttpResponse, "status" | "text" | "json" 
         ...(typeof body["digest"] === "string" ? { digest: body["digest"] } : {})
       };
     }
-    return refusal("malformed_response", status, undefined, `HTTP ${status} with a body that is neither a verdict nor a receipt: ${clip(response.text, 160)}`);
+    return refusal(
+      "malformed_response",
+      status,
+      undefined,
+      `HTTP ${status} with a body that is neither a verdict nor a receipt: ${clip(response.text, 160)}`
+    );
   }
   if (errors === undefined) {
-    return refusal("malformed_response", status, undefined, `HTTP ${status} with a body that holds no {errors: [{field, code}]}: ${clip(response.text, 160)}`);
+    return refusal(
+      "malformed_response",
+      status,
+      undefined,
+      `HTTP ${status} with a body that holds no {errors: [{field, code}]}: ${clip(response.text, 160)}`
+    );
   }
   if (status === 422) {
     if (firstCode === "definition.tooDeep") {
@@ -95,7 +114,12 @@ export function observe(response: Pick<HttpResponse, "status" | "text" | "json" 
   return refusal("other", status, firstCode, detailOf());
 }
 
-function refusal(kind: Extract<Observation, { kind: "refusal" }>["refusal"], http: number, code: string | undefined, detail: string): Observation {
+function refusal(
+  kind: Extract<Observation, { kind: "refusal" }>["refusal"],
+  http: number,
+  code: string | undefined,
+  detail: string
+): Observation {
   return { kind: "refusal", refusal: kind, http, ...(code !== undefined ? { code } : {}), detail };
 }
 
@@ -136,7 +160,10 @@ const RUN_FAILED_CODES: ReadonlySet<string> = new Set(["wasm.execution_error", "
 
 /** The two refusals that mean "the server broke", whatever a vector expected. */
 export function violatesNever500(observation: Observation): boolean {
-  return observation.kind === "refusal" && (observation.refusal === "server_error" || observation.refusal === "malformed_response");
+  return (
+    observation.kind === "refusal" &&
+    (observation.refusal === "server_error" || observation.refusal === "malformed_response")
+  );
 }
 
 /** Whether an observation says the fixture form or the account is not set up as the suite needs. */
@@ -158,7 +185,18 @@ export function isFixtureProblem(observation: Observation): string | undefined {
 }
 
 /** A leak the wire must never show (SEC-05): stack traces, host paths, framework names, PHP and Node noise. */
-export const LEAK_MARKERS = ["Stack trace", "Exception", "/var/www", "vendor/", "Warning:", "<br />", "Fatal error", "Traceback", "node_modules", "ZZSECRETZZ"] as const;
+export const LEAK_MARKERS = [
+  "Stack trace",
+  "Exception",
+  "/var/www",
+  "vendor/",
+  "Warning:",
+  "<br />",
+  "Fatal error",
+  "Traceback",
+  "node_modules",
+  "ZZSECRETZZ"
+] as const;
 
 /** The allowed answers of a healthy server that are not JSON: routing and proxy answers. */
 const NON_JSON_OK = new Set([404, 405, 413]);
@@ -166,7 +204,15 @@ const NON_JSON_OK = new Set([404, 405, 413]);
  * The codes a typed 503 may carry: the service is down or busy, a data source is unreachable, or a run gave no
  * verdict (`wasm.execution_error`, `outcome_too_large`, and `definition.tooDeep` of the registered form).
  */
-const SERVICE_UNAVAILABLE_CODES = new Set(["server.unavailable", "validator_unavailable", "server.busy", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep"]);
+const SERVICE_UNAVAILABLE_CODES = new Set([
+  "server.unavailable",
+  "validator_unavailable",
+  "server.busy",
+  "data_source.unavailable",
+  "wasm.execution_error",
+  "outcome_too_large",
+  "definition.tooDeep"
+]);
 const ERROR_ENTRY_KEYS = new Set(["field", "code", "severity", "message"]);
 /** `notes` is the verdict's non-blocking findings (warnings and info), left out when there are none. */
 const VERDICT_KEYS = new Set(["accepted", "errors", "notes", "journey"]);
@@ -178,7 +224,10 @@ export function wireProblems(exchange: Exchange, profile: "submissions"): string
   const problems: string[] = [];
   const where = `${exchange.method} ${exchange.path} -> ${exchange.status}`;
   if (exchange.status >= 500) {
-    const code = isRecord(exchange.json) && Array.isArray(exchange.json["errors"]) && isRecord(exchange.json["errors"][0]) ? exchange.json["errors"][0]["code"] : undefined;
+    const code =
+      isRecord(exchange.json) && Array.isArray(exchange.json["errors"]) && isRecord(exchange.json["errors"][0])
+        ? exchange.json["errors"][0]["code"]
+        : undefined;
     if (!(exchange.status === 503 && typeof code === "string" && SERVICE_UNAVAILABLE_CODES.has(code))) {
       problems.push(`${where}: a server error that is not a typed 503 (${profile})`);
     }
@@ -192,9 +241,13 @@ export function wireProblems(exchange: Exchange, profile: "submissions"): string
     const isVerdictOrError = exchange.status >= 400 || "accepted" in body || "errors" in body;
     if (isVerdictOrError && !("id" in body) && exchange.method === "POST") {
       // The 415 of the media-type refusal also carries `code` and `message` (the module's own subscriber).
-      const stray = keys.filter((key) => !VERDICT_KEYS.has(key) && !(exchange.status === 415 && (key === "code" || key === "message")));
+      const stray = keys.filter(
+        (key) => !VERDICT_KEYS.has(key) && !(exchange.status === 415 && (key === "code" || key === "message"))
+      );
       if (stray.length > 0) {
-        problems.push(`${where}: the body holds ${stray.map((key) => JSON.stringify(key)).join(", ")} beside errors/accepted/journey`);
+        problems.push(
+          `${where}: the body holds ${stray.map((key) => JSON.stringify(key)).join(", ")} beside errors/accepted/journey`
+        );
       }
       for (const list of ["errors", "notes"] as const) {
         if (!Array.isArray(body[list])) {
@@ -207,7 +260,9 @@ export function wireProblems(exchange: Exchange, profile: "submissions"): string
           }
           const extra = Object.keys(entry).filter((key) => !ERROR_ENTRY_KEYS.has(key));
           if (extra.length > 0) {
-            problems.push(`${where}: ${list === "errors" ? "an errors" : "a notes"} entry holds ${extra.map((key) => JSON.stringify(key)).join(", ")} beside field, code, severity, message`);
+            problems.push(
+              `${where}: ${list === "errors" ? "an errors" : "a notes"} entry holds ${extra.map((key) => JSON.stringify(key)).join(", ")} beside field, code, severity, message`
+            );
             break;
           }
         }
@@ -215,15 +270,26 @@ export function wireProblems(exchange: Exchange, profile: "submissions"): string
       // A run that failed answers 503. A 200 or 422 that carries the run's code is a host that reads a failure as a
       // judgement of the answers (the verdict an author or a visitor would act on). definition.tooDeep keeps its 422
       // where a builder save refuses a definition, so only the judging routes are held to it.
-      if ((exchange.status === 200 || exchange.status === 422) && JUDGING_ROUTE.test(exchange.path.split("?")[0] ?? "") && Array.isArray(body["errors"])) {
-        const failed = body["errors"].map((entry) => (isRecord(entry) ? entry["code"] : undefined)).find((code) => typeof code === "string" && (RUN_FAILED_CODES.has(code) || code === "definition.tooDeep"));
+      if (
+        (exchange.status === 200 || exchange.status === 422) &&
+        JUDGING_ROUTE.test(exchange.path.split("?")[0] ?? "") &&
+        Array.isArray(body["errors"])
+      ) {
+        const failed = body["errors"]
+          .map((entry) => (isRecord(entry) ? entry["code"] : undefined))
+          .find((code) => typeof code === "string" && (RUN_FAILED_CODES.has(code) || code === "definition.tooDeep"));
         if (failed !== undefined) {
-          problems.push(`${where}: the run gave no verdict (${String(failed)}) and is answered as one: a failed run is a 503 with its code, never a ${exchange.status}`);
+          problems.push(
+            `${where}: the run gave no verdict (${String(failed)}) and is answered as one: a failed run is a 503 with its code, never a ${exchange.status}`
+          );
         }
       }
     }
   }
-  if (holdsHostPath(exchange) && !LEAK_MARKERS.some((marker) => exchange.text.includes(marker) && markerCounts(marker, exchange))) {
+  if (
+    holdsHostPath(exchange) &&
+    !LEAK_MARKERS.some((marker) => exchange.text.includes(marker) && markerCounts(marker, exchange))
+  ) {
     problems.push(`${where}: the body holds a host filesystem path`);
   }
   for (const marker of LEAK_MARKERS) {
@@ -237,7 +303,8 @@ export function wireProblems(exchange: Exchange, profile: "submissions"): string
 /** A filesystem path (not a public URL): a Unix or Windows root directory, a PHP file and line, or a stack frame. */
 const FILESYSTEM_PATH = /(?:\/(?:var|home|opt|usr|srv|root|Users)\/|\b[A-Za-z]:\\)\S|\.php:\d+|^#\d+ \S+\(\d+\)/m;
 /** `vendor/` or `node_modules` as a path of the host's tree: after a filesystem root, or as a bare relative path, never inside a URL such as `/core/assets/vendor/`. */
-const HOST_TREE_PATH = /(?:(?:\/(?:var|home|opt|usr|srv|root|Users)\/|\b[A-Za-z]:\\)\S*?|(?:^|[\s"'(]))(?:vendor\/|node_modules\b)/m;
+const HOST_TREE_PATH =
+  /(?:(?:\/(?:var|home|opt|usr|srv|root|Users)\/|\b[A-Za-z]:\\)\S*?|(?:^|[\s"'(]))(?:vendor\/|node_modules\b)/m;
 
 /** Whether a marker found in a body is a leak: `vendor/` and `node_modules` only as host paths in a JSON body (a themed HTML 404/405 page links its own `/core/assets/vendor/` scripts). */
 function markerCounts(marker: string, exchange: Exchange): boolean {

@@ -17,7 +17,12 @@
  * code. The adapters are factories `(lit, datum) => adapter`: the host passes the renderer's one
  * lit and Datum's binding, so this file imports neither (type imports only).
  */
-import type { CapabilityDefinition, ComponentDefinition, FormPlugin, PropertyEditorField } from "../../../engine/form-engine/core/schema/contracts.js";
+import type {
+  CapabilityDefinition,
+  ComponentDefinition,
+  FormPlugin,
+  PropertyEditorField
+} from "../../../engine/form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../../engine/form-engine/core/schema/types.js";
 import { createDate, ALBERTA_DATE_TYPE } from "./date.js";
 import { createFields } from "./fields.js";
@@ -39,20 +44,29 @@ function merge(component: ComponentNode, configuration: unknown): ComponentNode 
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
     return component;
   }
-  const base = component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration) ? (component.configuration as Record<string, unknown>) : {};
+  const base =
+    component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration)
+      ? (component.configuration as Record<string, unknown>)
+      : {};
   return { ...component, configuration: { ...base, ...(configuration as Record<string, unknown>) } };
 }
 
-const property = (id: string, field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }): CapabilityDefinition => ({
+const property = (
+  id: string,
+  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
+): CapabilityDefinition => ({
   id,
   version: "1.0.0",
   configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
   apply: merge
 });
 
-const text = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
+const text = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
+const words = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
+const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
 
 /** The usual editor set for a value-bearing field. */
 const fieldCapabilities = (): CapabilityDefinition[] => [
@@ -79,8 +93,21 @@ const dropdown: ComponentDefinition = {
   type: ALBERTA_DROPDOWN_TYPE,
   version: "1.0.0",
   base: "select",
-  createDefault: () => ({ id: ALBERTA_DROPDOWN_TYPE, type: ALBERTA_DROPDOWN_TYPE, configuration: { label: "Choose one", options: [{ value: "a", label: "Option A" }, { value: "b", label: "Option B" }] } }),
-  capabilities: [...fieldCapabilities(), property("options", { type: "options-editor", label: "Options", description: "The choices this field offers." })],
+  createDefault: () => ({
+    id: ALBERTA_DROPDOWN_TYPE,
+    type: ALBERTA_DROPDOWN_TYPE,
+    configuration: {
+      label: "Choose one",
+      options: [
+        { value: "a", label: "Option A" },
+        { value: "b", label: "Option B" }
+      ]
+    }
+  }),
+  capabilities: [
+    ...fieldCapabilities(),
+    property("options", { type: "options-editor", label: "Options", description: "The choices this field offers." })
+  ],
   adapter: (lit: Lit) => createFields(lit).listbox,
   palette: { label: "Alberta dropdown", group: GROUP, icon: "▾", binding: BINDING }
 };

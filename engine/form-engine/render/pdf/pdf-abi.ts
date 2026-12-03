@@ -63,7 +63,18 @@ export type {
  */
 export const PDF_ABI_VERSION = "1.0.0";
 
-export type PdfKernelOp = "capabilities" | "document" | "build" | "render" | "layout" | "fill" | "inspect" | "sign" | "complete" | "timestampRequest" | "verify";
+export type PdfKernelOp =
+  | "capabilities"
+  | "document"
+  | "build"
+  | "render"
+  | "layout"
+  | "fill"
+  | "inspect"
+  | "sign"
+  | "complete"
+  | "timestampRequest"
+  | "verify";
 
 /** A font the kernel may embed: TrueType or OpenType bytes and what they are. */
 export interface PdfFontResource {
@@ -220,7 +231,15 @@ export type PdfKernelRequest =
       signature?: PdfSignatureSpec;
     } & PdfDocumentInputs)
   | ({ abi: string; op: "build" } & PdfDocumentInputs)
-  | { abi: string; op: "render"; document: PdfDocument; fonts: PdfFontResource[]; env: PdfKernelEnv; options?: PdfRenderOptions; signature?: PdfSignatureSpec }
+  | {
+      abi: string;
+      op: "render";
+      document: PdfDocument;
+      fonts: PdfFontResource[];
+      env: PdfKernelEnv;
+      options?: PdfRenderOptions;
+      signature?: PdfSignatureSpec;
+    }
   | { abi: string; op: "layout"; document: PdfDocument; fonts: PdfFontResource[]; env: PdfKernelEnv }
   | {
       abi: string;
@@ -250,7 +269,14 @@ export type PdfKernelRequest =
   /** What a PDF holds; `attachments` lists its embedded files, by digest or with their bytes. */
   | { abi: string; op: "inspect"; template: PdfTemplateBytes; attachments?: PdfInspectAttachments }
   /** Prepare a signature over any PDF: the field, the placeholder, the digest and what to sign. */
-  | { abi: string; op: "sign"; pdf: PdfBytes; signature: PdfSignatureSpec; fonts?: PdfFontResource[]; env: PdfKernelEnv }
+  | {
+      abi: string;
+      op: "sign";
+      pdf: PdfBytes;
+      signature: PdfSignatureSpec;
+      fonts?: PdfFontResource[];
+      env: PdfKernelEnv;
+    }
   /** Embed the host's signature value (and a timestamp token) into a prepared PDF. */
   | { abi: string; op: "complete"; pdf: PdfBytes; signing: PdfSignatureCompletion }
   /** The RFC 3161 request a host posts to its timestamp authority, over a signature value (base64). */
@@ -310,7 +336,8 @@ export interface PdfAreaReport {
   message?: string;
 }
 
-export type PdfTemplateFieldKind = "text" | "checkbox" | "radio" | "dropdown" | "listbox" | "signature" | "button" | "unknown";
+export type PdfTemplateFieldKind =
+  "text" | "checkbox" | "radio" | "dropdown" | "listbox" | "signature" | "button" | "unknown";
 
 export interface PdfTemplateFieldInfo {
   name: string;
@@ -448,7 +475,18 @@ export type PdfKernelResponse =
       warnings: PdfWarning[];
     }
   | { ok: true; op: "layout"; pages: PdfPageReport[]; warnings: PdfWarning[] }
-  | { ok: true; op: "fill"; bytes: string; pageCount: number; fields: PdfFillReport[]; areas?: PdfAreaReport[]; warnings: PdfWarning[]; pdfa?: PdfAConformance; attachments?: string[]; signing?: PdfSigningHandoff }
+  | {
+      ok: true;
+      op: "fill";
+      bytes: string;
+      pageCount: number;
+      fields: PdfFillReport[];
+      areas?: PdfAreaReport[];
+      warnings: PdfWarning[];
+      pdfa?: PdfAConformance;
+      attachments?: string[];
+      signing?: PdfSigningHandoff;
+    }
   | { ok: true; op: "inspect"; info: PdfTemplateInfo }
   | { ok: true; op: "sign"; bytes: string; signing: PdfSigningHandoff; warnings: PdfWarning[] }
   | { ok: true; op: "complete"; bytes: string; field: string; cms: string; timestamped: boolean }

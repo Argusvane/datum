@@ -59,7 +59,10 @@ afterEach(() => {
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
 
 function journeyDefinition(): FormDefinition {
-  return { ...sampleDefinition(), journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] } } as FormDefinition;
+  return {
+    ...sampleDefinition(),
+    journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] }
+  } as FormDefinition;
 }
 
 describe("the JSON editor's chunk is missing", () => {
@@ -79,7 +82,8 @@ describe("the JSON editor's chunk is missing", () => {
       }
       return actual;
     });
-    const { mountJsonViewerAfter } = await import("../../../engine/form-engine/builder/web-component/json-viewer-loader.js");
+    const { mountJsonViewerAfter } =
+      await import("../../../engine/form-engine/builder/web-component/json-viewer-loader.js");
     const wrap = document.createElement("div");
     const first = document.createElement("pre");
     first.textContent = '{"a":1}';
@@ -122,12 +126,15 @@ describe("the Journeys overview's diagnoser is missing", () => {
     element.setAttribute("features", "-pdf");
     element.definition = journeyDefinition();
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     document.body.append(element as DatumFormBuilderElement);
     await until(() => (element as DatumFormBuilderElement).journeyMode !== undefined);
     expect((element as DatumFormBuilderElement).setWorkspace("journeys")).toBe(true);
     const host = element.builder!.shadowRoot!.querySelector<HTMLElement>("[data-overview-host]")!;
-    const status = (): string => host.querySelector("datum-builder-overview")?.shadowRoot?.querySelector(".status")?.textContent ?? "";
+    const status = (): string =>
+      host.querySelector("datum-builder-overview")?.shadowRoot?.querySelector(".status")?.textContent ?? "";
     await until(() => status().includes("Couldn't check"));
     expect(errors.some((entry) => entry.message.includes("could not be checked"))).toBe(true);
     // A repaint over the same definition does not ask again.
@@ -146,9 +153,15 @@ describe("the PDF page imagery module is missing", () => {
     element.setAttribute("allow-origins", "https://nowhere.invalid");
     element.setAttribute("pdf-pages", "https://nowhere.invalid/datum-pdf-pages.js");
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     // Not connected: the executor's loader is what is under test, not a whole builder session.
-    const load = (element as unknown as { executorLoader(): () => Promise<{ pages?: { open(bytes: Uint8Array): Promise<unknown> } }> }).executorLoader();
+    const load = (
+      element as unknown as {
+        executorLoader(): () => Promise<{ pages?: { open(bytes: Uint8Array): Promise<unknown> } }>;
+      }
+    ).executorLoader();
     const support = await load();
     expect(errors.some((entry) => entry.message.includes("page images"))).toBe(true);
     // The support still has a rasterizer: opening a template says why there are no images (the editor's "Page images unavailable (reason)").

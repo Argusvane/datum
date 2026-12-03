@@ -23,7 +23,12 @@ import type {
 } from "../../core/form-tests/form-test-types.js";
 import type { JourneyTrace } from "../../core/journey/journey-types.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
-import { layerValidationMessages, readValidationMessages, resolveValidationMessage, type ValidationMessageCatalog } from "../../core/localization/validation-messages.js";
+import {
+  layerValidationMessages,
+  readValidationMessages,
+  resolveValidationMessage,
+  type ValidationMessageCatalog
+} from "../../core/localization/validation-messages.js";
 import type { DataSourceRuntime } from "../../core/schema/contracts.js";
 import { DATA_GRID_ROWS_CAP, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
 import { journeyReviewSettings, readJourneys, type JourneyHostChoice } from "../../core/schema/journey.js";
@@ -31,7 +36,13 @@ import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type { SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
-import { buildCollectionOwners, buildComponentIdsByPath, buildRowKeys, collectionPathOf, valuesByComponentId } from "../../core/tree/data-scope.js";
+import {
+  buildCollectionOwners,
+  buildComponentIdsByPath,
+  buildRowKeys,
+  collectionPathOf,
+  valuesByComponentId
+} from "../../core/tree/data-scope.js";
 import { defineDataSources, type DataSourceInputs } from "../../data/host/data-source-set.js";
 import { selectPdfLayoutForValues } from "../../render/pdf/pdf-layout-selection.js";
 import { evaluateExpression, kernelExprAsBoolean } from "../../rules/evaluator/evaluator.js";
@@ -172,7 +183,10 @@ function nodesOf(root: ComponentNode): ComponentNode[] {
  * private there), over the same tables: the path's own component, else the repeating section
  * whose entries a prefix names, then the entry field the rest (`[0].qty`) names by its row key.
  */
-function pathResolver(root: ComponentNode, nodes: ComponentNode[]): (path: string, named?: boolean) => string | undefined {
+function pathResolver(
+  root: ComponentNode,
+  nodes: ComponentNode[]
+): (path: string, named?: boolean) => string | undefined {
   const idsByPath = buildComponentIdsByPath(root);
   const collections = new Map<string, string>();
   const descendants = new Map<string, string[]>();
@@ -180,7 +194,12 @@ function pathResolver(root: ComponentNode, nodes: ComponentNode[]): (path: strin
     const collection = collectionPathOf(node);
     if (collection !== undefined && !collections.has(collection)) {
       collections.set(collection, node.id);
-      descendants.set(node.id, nodesOf(node).slice(1).map((child) => child.id));
+      descendants.set(
+        node.id,
+        nodesOf(node)
+          .slice(1)
+          .map((child) => child.id)
+      );
     }
   }
   const rowKeys = buildRowKeys(root);
@@ -367,13 +386,18 @@ function optionValue(value: FormTestValue): string {
  * returned driver's `start` builds a fresh runtime; `runFormTestScenarios` makes a driver per
  * scenario, so a factory of drivers is `() => createFormTestRuntimeDriver(definition, options)`.
  */
-export function createFormTestRuntimeDriver(definition: FormDefinition, options: FormTestRuntimeDriverOptions): FormTestDriver {
+export function createFormTestRuntimeDriver(
+  definition: FormDefinition,
+  options: FormTestRuntimeDriverOptions
+): FormTestDriver {
   const root = normalizeDataGrids(definition.root);
   const nodes = nodesOf(root);
   const nodeById = new Map(nodes.map((node) => [node.id, node] as const));
   const resolve = pathResolver(root, nodes);
   const idsByPath = buildComponentIdsByPath(root);
-  const collectionPaths = [...new Set(nodes.map((node) => collectionPathOf(node)).filter((path): path is string => path !== undefined))];
+  const collectionPaths = [
+    ...new Set(nodes.map((node) => collectionPathOf(node)).filter((path): path is string => path !== undefined))
+  ];
   // The collections as the kernel's row-key reader takes them (`kernelRowKeyParts`).
   const collectionLists = record<true>();
   for (const path of collectionPaths) {
@@ -398,14 +422,21 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
   // the definition's `translations` (the root's are the form's own, every other node's its
   // component's). A scenario may switch locale, so they are worked out on first use per locale, as
   // the kernel driver does.
-  const catalogsByLocale = new Map<string, { catalogs: Map<string, ValidationMessageCatalog | undefined>; root: ValidationMessageCatalog | undefined }>();
+  const catalogsByLocale = new Map<
+    string,
+    { catalogs: Map<string, ValidationMessageCatalog | undefined>; root: ValidationMessageCatalog | undefined }
+  >();
   const wordedFor = (locale: string) => {
     let worded = catalogsByLocale.get(locale);
     if (worded === undefined) {
       const catalogs = new Map<string, ValidationMessageCatalog | undefined>();
       const sources = { translations: definition.translations };
       const layer = (node: ComponentNode, inherited: ValidationMessageCatalog | undefined): void => {
-        const own = readValidationMessages(node.configuration, { ownerId: node === root ? undefined : node.id, locale, sources });
+        const own = readValidationMessages(node.configuration, {
+          ownerId: node === root ? undefined : node.id,
+          locale,
+          sources
+        });
         const layered = layerValidationMessages(own, inherited);
         catalogs.set(node.id, layered);
         for (const group of Object.values(node.children ?? {})) {
@@ -462,7 +493,8 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
       return value;
     }
     const choice = kernelOptionChoiceOf(node);
-    const offered = choice?.sourceId !== undefined ? (optionsBySource.get(choice.sourceId) ?? []) : (choice?.options ?? []);
+    const offered =
+      choice?.sourceId !== undefined ? (optionsBySource.get(choice.sourceId) ?? []) : (choice?.options ?? []);
     const picked = value.map((entry) => optionValue(entry));
     // A plain object, as the renderer writes it; defined, so an option `__proto__` is a key.
     const out: Record<string, boolean> = {};
@@ -492,7 +524,12 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
    * allowed, then (adding) the most rows not passed or (removing) the row there. The runtime
    * throws a sentence for each of these; a scenario's report is worded from the code.
    */
-  const rowRefusal = (form: FormRuntime, path: string, action: "add" | "remove", index: number | undefined): FormTestRefusal | undefined => {
+  const rowRefusal = (
+    form: FormRuntime,
+    path: string,
+    action: "add" | "remove",
+    index: number | undefined
+  ): FormTestRefusal | undefined => {
     const node = boundCollections.get(path);
     if (node === undefined) {
       return { refused: "unknownCollection", params: { path } };
@@ -594,7 +631,10 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
             // the one reported, as the kernel side does; `setLocale` refuses the same locales.
             const offered = supportedLocaleCodes(definition.localization);
             if (offered.length > 0 && !offered.includes(given.value)) {
-              return { error: "scenario.badGiven" as FormTestStartError, params: { given: "locale", locale: given.value } };
+              return {
+                error: "scenario.badGiven" as FormTestStartError,
+                params: { given: "locale", locale: given.value }
+              };
             }
             locale = given.value;
             break;
@@ -619,7 +659,10 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
             const node = id !== undefined ? nodeById.get(id) : undefined;
             const sourceId = node !== undefined ? kernelOptionChoiceOf(node)?.sourceId : undefined;
             if (sourceId === undefined) {
-              return { error: "scenario.badGiven" as FormTestStartError, params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" } };
+              return {
+                error: "scenario.badGiven" as FormTestStartError,
+                params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" }
+              };
             }
             sources ??= record<DataSourceInputs[string]>();
             const offered = given.values.map((value) => optionValue(value));
@@ -696,7 +739,8 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
       const row = kernelRowKeyParts(path, collectionLists);
       if (row !== undefined) {
         const node = boundCollections.get(row.collection);
-        const max = (node !== undefined ? own(form.dataGridRowBounds(), node.id)?.maxRows : undefined) ?? DATA_GRID_ROWS_CAP;
+        const max =
+          (node !== undefined ? own(form.dataGridRowBounds(), node.id)?.maxRows : undefined) ?? DATA_GRID_ROWS_CAP;
         const at = Number(row.digits);
         if (at >= form.rows(row.collection).length && at >= max) {
           const refusal: FormTestRefusal = { refused: "rows.max", params: { path: row.collection, max } };
@@ -888,7 +932,15 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
       const journey = form.journeyView();
       // Every page the journey has, so a page named off the path can be told from a typo.
       const pages = journey !== undefined ? journey.journey.pages.map((page) => page.id) : [];
-      const snapshot: FormTestSnapshot = { effective, required, values, byPath, errors: snapshotErrors(form), rows, pages };
+      const snapshot: FormTestSnapshot = {
+        effective,
+        required,
+        values,
+        byPath,
+        errors: snapshotErrors(form),
+        rows,
+        pages
+      };
       if (journey !== undefined) {
         snapshot.page = journey.pageId;
         // The view carries the path and how it ends, not the walk's decisions (the fold's trace
@@ -907,15 +959,11 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
       }
       if (hasLayouts) {
         const pdf = form.pdfConfiguration();
-        const chosen = selectPdfLayoutForValues(
-          { root: form.formRoot(), pdf },
-          view,
-          {
-            ...(today !== undefined ? { today } : {}),
-            ...(options.functions !== undefined ? { functions: options.functions } : {}),
-            ...(options.riskyPatterns !== undefined ? { riskyPatterns: options.riskyPatterns } : {})
-          }
-        );
+        const chosen = selectPdfLayoutForValues({ root: form.formRoot(), pdf }, view, {
+          ...(today !== undefined ? { today } : {}),
+          ...(options.functions !== undefined ? { functions: options.functions } : {}),
+          ...(options.riskyPatterns !== undefined ? { riskyPatterns: options.riskyPatterns } : {})
+        });
         if (chosen.layout !== undefined) {
           snapshot.layout = chosen.layout.id;
         }
@@ -924,7 +972,12 @@ export function createFormTestRuntimeDriver(definition: FormDefinition, options:
         snapshot.unreplayable = unreplayable;
       }
       // A server-only requiredness or validity that fires may change the verdict.
-      const verdictReason = serverVerdictReason(nodes, values, signatures, (expression, over) => driver.evaluate(expression, over) as unknown);
+      const verdictReason = serverVerdictReason(
+        nodes,
+        values,
+        signatures,
+        (expression, over) => driver.evaluate(expression, over) as unknown
+      );
       if (verdictReason !== undefined) {
         snapshot.verdictUnreplayable = verdictReason;
       }
@@ -983,7 +1036,10 @@ export async function runFormTestsOnRuntime(
   const problems: FormTestSourceProblems[] = [];
   const scenarios: FormTestScenario[] = [];
   const sources: Array<{ source: FormTestSourceProblems["source"]; text: string }> = [
-    ...readFormTests(definition).map((entry) => ({ source: { kind: "definition" as const, id: entry.id }, text: entry.source })),
+    ...readFormTests(definition).map((entry) => ({
+      source: { kind: "definition" as const, id: entry.id },
+      text: entry.source
+    })),
     ...extraSources.map((text, index) => ({ source: { kind: "extra" as const, index }, text }))
   ];
   // A name taken by an earlier source. The parser catches a repeat inside one source; across
@@ -1017,6 +1073,8 @@ export async function runFormTestsOnRuntime(
     }
     scenarios.push(...parsed.scenarios);
   }
-  const results = await runFormTestScenarios(scenarios, () => createFormTestRuntimeDriver(definition, { makeRuntime, signatures }));
+  const results = await runFormTestScenarios(scenarios, () =>
+    createFormTestRuntimeDriver(definition, { makeRuntime, signatures })
+  );
   return { problems, results };
 }

@@ -12,7 +12,15 @@ import { readHostValues, pickBinding, runSourceAction } from "./bar-controls.js"
 import { onPhoneClick, closeSheet } from "./phone-tier.js";
 import { hostPanels, hostStripItems } from "./shell-dom.js";
 import { switchPanel } from "./strip-panel-state.js";
-import { toggleDocumentMenu, runDocumentAction, closeDocumentMenu, focusDocumentLabel, commitRename, renderDocuments, documentMenuEl } from "./modes-and-documents.js";
+import {
+  toggleDocumentMenu,
+  runDocumentAction,
+  closeDocumentMenu,
+  focusDocumentLabel,
+  commitRename,
+  renderDocuments,
+  documentMenuEl
+} from "./modes-and-documents.js";
 
 export function onChange(shell: ShellInternals, event: Event): void {
   const target = event.target as HTMLSelectElement;
@@ -86,12 +94,14 @@ export function onClick(shell: ShellInternals, event: Event): void {
    */
   const strip = path.find(
     (el) =>
-      el?.dataset?.panel !== undefined &&
-      (el.closest?.("[data-strip]") !== null || el.assignedSlot?.name === "strip")
+      el?.dataset?.panel !== undefined && (el.closest?.("[data-strip]") !== null || el.assignedSlot?.name === "strip")
   );
   if (strip) {
     const panel = strip.dataset.panel;
-    if (panel !== undefined && (STRIP_PANEL_IDS.has(panel) || hostPanels(shell).some((hosted) => hosted.dataset.panel === panel))) {
+    if (
+      panel !== undefined &&
+      (STRIP_PANEL_IDS.has(panel) || hostPanels(shell).some((hosted) => hosted.dataset.panel === panel))
+    ) {
       switchPanel(shell, shell.activePanel === panel ? undefined : panel);
     }
     return;
@@ -178,8 +188,13 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     // A host's items too, slotted after the shell's: the keydown reaches here through their slot.
     const buttons = [
       // Not an item another workspace owns: it is not drawn, so the keys pass it by.
-      ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"),
-      ...hostStripItems(shell).filter((item) => !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled"))
+      ...shell.rootNode.querySelectorAll<HTMLElement>(
+        "[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"
+      ),
+      ...hostStripItems(shell).filter(
+        (item) =>
+          !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled")
+      )
     ];
     const index = buttons.indexOf(target);
     if (index >= 0) {

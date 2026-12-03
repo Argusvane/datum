@@ -1,6 +1,11 @@
 import type { Expression } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../core/expressions/formula-types.js";
-import type { FormTestDriver, FormTestGiven, FormTestSnapshot, FormTestValue } from "../../core/form-tests/form-test-types.js";
+import type {
+  FormTestDriver,
+  FormTestGiven,
+  FormTestSnapshot,
+  FormTestValue
+} from "../../core/form-tests/form-test-types.js";
 import type { JourneyTrace } from "../../core/journey/journey-types.js";
 import type { Journey } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -185,20 +190,29 @@ interface FormTestServerRun {
  * The validation kernel's {@link FormTestDriver}: the server's reading of a scenario.
  * One driver per scenario; `start` reads the givens and makes the first run.
  */
-export function createFormTestKernelDriver(definition: FormDefinition, options: FormTestKernelDriverOptions): FormTestDriver {
+export function createFormTestKernelDriver(
+  definition: FormDefinition,
+  options: FormTestKernelDriverOptions
+): FormTestDriver {
   const host = options.host;
   const policy = options.policy ?? WasmValidationHost.STRICT_POLICY;
   const functions = options.functions;
-  const signatures: FormulaFunctionSignature[] =
-    options.signatures ?? [
-      ...formulaFunctionSignatures(),
-      ...Object.keys(functions ?? {}).map((name) => ({ name, min: 0, max: Number.POSITIVE_INFINITY }))
-    ];
+  const signatures: FormulaFunctionSignature[] = options.signatures ?? [
+    ...formulaFunctionSignatures(),
+    ...Object.keys(functions ?? {}).map((name) => ({ name, min: 0, max: Number.POSITIVE_INFINITY }))
+  ];
   // The tree as the run reads it: every data grid bound, every formula compiled, as
   // `runKernel` prepares it. Prepared again in `start` once the journey is known.
   const authored = kernelNormalizeDataGrids(definition.root);
   const formulaPolicy = kernelFormulaPolicy(authored.configuration, undefined);
-  let prepared: KernelPrepared = kernelPrepareDefinition(authored, undefined, undefined, formulaPolicy, undefined, signatures);
+  let prepared: KernelPrepared = kernelPrepareDefinition(
+    authored,
+    undefined,
+    undefined,
+    formulaPolicy,
+    undefined,
+    signatures
+  );
   const index = kernelFormTestServerIndex(prepared.root);
   const hasLayouts = readPdfConfiguration(definition).length > 0;
   // What reads the clock anywhere in the definition (component rules, page and route
@@ -209,13 +223,19 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
   })();
   const offeredLocales = supportedLocaleCodes(definition.localization);
   // The catalogs per locale the scenario shows messages in, worked out on first use (a scenario may switch locale).
-  const catalogsByLocale = new Map<string, { catalogs: Map<string, ValidationMessageCatalog | undefined>; root: ValidationMessageCatalog | undefined }>();
+  const catalogsByLocale = new Map<
+    string,
+    { catalogs: Map<string, ValidationMessageCatalog | undefined>; root: ValidationMessageCatalog | undefined }
+  >();
   const wordedFor = (shown: string) => {
     let worded = catalogsByLocale.get(shown);
     if (worded === undefined) {
       worded = {
         catalogs: messageCatalogs(definition.root, shown, definition.translations),
-        root: readValidationMessages(definition.root.configuration, { locale: shown, sources: { translations: definition.translations } })
+        root: readValidationMessages(definition.root.configuration, {
+          locale: shown,
+          sources: { translations: definition.translations }
+        })
       };
       catalogsByLocale.set(shown, worded);
     }
@@ -229,7 +249,8 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
   let foldJourney: Journey | undefined;
   let pageOrder: string[] = [];
   let today: string | undefined;
-  let locale: string = typeof definition.localization?.defaultLocale === "string" ? definition.localization.defaultLocale : "en";
+  let locale: string =
+    typeof definition.localization?.defaultLocale === "string" ? definition.localization.defaultLocale : "en";
   let optionSnapshot: KernelOptionSnapshot | undefined;
   // The errors on show, as the run reported them: worded only when a snapshot is taken.
   let shown: WasmValidationError[] = [];
@@ -242,15 +263,21 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
 
   function word(error: WasmValidationError): string {
     const worded = wordedFor(locale);
-    const catalog = (error.componentId !== undefined ? worded.catalogs.get(error.componentId) : undefined) ?? worded.root;
+    const catalog =
+      (error.componentId !== undefined ? worded.catalogs.get(error.componentId) : undefined) ?? worded.root;
     return resolveValidationMessage(error, catalog, locale, { translations: definition.translations });
   }
-
 
   /** A kernel run over the current answers; `page` asks the kernel to scope a page's components. */
   async function run(page?: string): Promise<FormTestServerRun> {
     const values = kernelFormTestServerValues(answers);
-    const context: WasmSubmissionContext = { form: definition.root, values, formId: definition.id, locale, reportFold: true };
+    const context: WasmSubmissionContext = {
+      form: definition.root,
+      values,
+      formId: definition.id,
+      locale,
+      reportFold: true
+    };
     if (definition.translations !== undefined) {
       context.translations = definition.translations;
     }
@@ -295,7 +322,9 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
   }
 
   /** A page's check: the run, the errors it keeps to the page, and the errors on show replaced within the page. */
-  async function checkPage(page: string): Promise<{ blocks: boolean; trace: JourneyTrace | undefined; withheld: string[] | undefined }> {
+  async function checkPage(
+    page: string
+  ): Promise<{ blocks: boolean; trace: JourneyTrace | undefined; withheld: string[] | undefined }> {
     const checked = await run(page);
     const scope = checked.outcome.pageComponentIds;
     const found = kernelFormTestServerPageErrors(checked.outcome.errors, scope);
@@ -315,7 +344,14 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
    * so a definition the browser refuses under `fail` is refused here too.
    */
   function formulaProblems(): FormulaProblem[] {
-    return kernelCompileDefinition(authored, definition.journey, definition.pdf, kernelParseFormula, signatures, undefined).problems;
+    return kernelCompileDefinition(
+      authored,
+      definition.journey,
+      definition.pdf,
+      kernelParseFormula,
+      signatures,
+      undefined
+    ).problems;
   }
 
   /** The kernel's fold over the inputs `judged` was run with: what the outcome summarises. */
@@ -343,8 +379,12 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
   function rowBoundsNow(collection: string): Record<string, { min?: unknown; max?: unknown }> | undefined {
     const id = kernelOwn(index.collections, collection);
     const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
-    const rules = node !== undefined && node.type === "dataGrid" ? (node.rules as Record<string, unknown> | undefined) : undefined;
-    if (rules === undefined || (kernelOwn(rules, "minRows") === undefined && kernelOwn(rules, "maxRows") === undefined)) {
+    const rules =
+      node !== undefined && node.type === "dataGrid" ? (node.rules as Record<string, unknown> | undefined) : undefined;
+    if (
+      rules === undefined ||
+      (kernelOwn(rules, "minRows") === undefined && kernelOwn(rules, "maxRows") === undefined)
+    ) {
       return undefined;
     }
     return foldOver(kernelFormTestServerValues(answers)).rowBounds;
@@ -387,9 +427,16 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
             const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
             const sourceId = node !== undefined ? kernelOptionSourceId(node.configuration) : undefined;
             if (sourceId === undefined) {
-              return { error: "scenario.badGiven", params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" } };
+              return {
+                error: "scenario.badGiven",
+                params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" }
+              };
             }
-            kernelFormTestServerPut(snapshot as Record<string, unknown>, sourceId, given.values.map((value) => ({ value: String(value) })));
+            kernelFormTestServerPut(
+              snapshot as Record<string, unknown>,
+              sourceId,
+              given.values.map((value) => ({ value: String(value) }))
+            );
             anyOptions = true;
             break;
           }
@@ -406,7 +453,10 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
       // test (the runtime's constructor refuses it the same way): the scenario ends on it.
       const problems = formulaProblems();
       if (formulaPolicy === "fail" && problems.length > 0) {
-        return { error: "scenario.formulaInvalid", params: { problems: problems.slice(0, 5).map((problem) => ({ code: problem.code, where: problem.where })) } };
+        return {
+          error: "scenario.formulaInvalid",
+          params: { problems: problems.slice(0, 5).map((problem) => ({ code: problem.code, where: problem.where })) }
+        };
       }
       journey = selected.journey;
       pageOrder = kernelFormTestServerPageOrder(journey);
@@ -435,9 +485,23 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
       // grid's maximum as its formula resolves it now, else the cap every collection is drawn to):
       // the write is refused, worded as the add's `rows.max`, as the browser's driver words it.
       const rowParts = kernelRowKeyParts(path, index.lists);
-      const limit = rowParts !== undefined ? kernelFormTestServerRowLimit(index, rowParts.collection, rowBoundsNow(rowParts.collection)) : undefined;
-      if (!kernelFormTestServerWrite(answers, index.lists, path, kernelFormTestServerAnswerFor(node?.type, value, offered), limit)) {
-        return { refused: "rows.max", params: { path: rowParts !== undefined ? rowParts.collection : path, max: limit } };
+      const limit =
+        rowParts !== undefined
+          ? kernelFormTestServerRowLimit(index, rowParts.collection, rowBoundsNow(rowParts.collection))
+          : undefined;
+      if (
+        !kernelFormTestServerWrite(
+          answers,
+          index.lists,
+          path,
+          kernelFormTestServerAnswerFor(node?.type, value, offered),
+          limit
+        )
+      ) {
+        return {
+          refused: "rows.max",
+          params: { path: rowParts !== undefined ? rowParts.collection : path, max: limit }
+        };
       }
       await answersChanged();
       return undefined;
@@ -451,10 +515,15 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
     async addRow(path: string, values?: Record<string, FormTestValue>) {
       // A list in a cell that holds one value: the runtime's add refuses it as its write does, and
       // so does this side, naming the cell of the row the add would make.
-      const notScalar = kernelFormTestServerRowNotScalar(path, kernelOwn(answers.rows, path)?.length ?? 0, values, (cell) => {
-        const id = kernelFormTestServerComponentIdOf(index, cell);
-        return id !== undefined ? kernelOwn(index.nodeById, id)?.type : undefined;
-      });
+      const notScalar = kernelFormTestServerRowNotScalar(
+        path,
+        kernelOwn(answers.rows, path)?.length ?? 0,
+        values,
+        (cell) => {
+          const id = kernelFormTestServerComponentIdOf(index, cell);
+          return id !== undefined ? kernelOwn(index.nodeById, id)?.type : undefined;
+        }
+      );
       if (notScalar !== undefined) {
         return { refused: "value.notScalar", params: { path: notScalar } };
       }
@@ -465,11 +534,16 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
         return { refused: refusal.refused, params: { ...refusal.params } };
       }
       // Each cell as a `set` of it stores it: a list on a checkbox group is the group's record.
-      const cells = kernelFormTestServerRowAnswers(path, kernelOwn(answers.rows, path)?.length ?? 0, values, (cell, value) => {
-        const id = kernelFormTestServerComponentIdOf(index, cell);
-        const owner = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
-        return kernelFormTestServerAnswerFor(owner?.type, value, kernelFormTestServerOffered(owner, optionSnapshot));
-      });
+      const cells = kernelFormTestServerRowAnswers(
+        path,
+        kernelOwn(answers.rows, path)?.length ?? 0,
+        values,
+        (cell, value) => {
+          const id = kernelFormTestServerComponentIdOf(index, cell);
+          const owner = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
+          return kernelFormTestServerAnswerFor(owner?.type, value, kernelFormTestServerOffered(owner, optionSnapshot));
+        }
+      );
       kernelFormTestServerAddRow(answers, index.lists, path, cells);
       await answersChanged();
       return undefined;
@@ -587,8 +661,17 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
       // A refused submit takes a journey to the first page holding an error that blocks, as the
       // runtime does (`revealErrorPage`).
       // On a review page nothing moves: the page lists the errors itself.
-      if (verdict === "refused" && journey !== undefined && !kernelFormTestServerOnReview(journey, navigation.page, outcome.trace)) {
-        const revealed = kernelFormTestServerRevealPage(outcome.errors, index, fold(judged).ownership?.pagesOf, outcome.trace);
+      if (
+        verdict === "refused" &&
+        journey !== undefined &&
+        !kernelFormTestServerOnReview(journey, navigation.page, outcome.trace)
+      ) {
+        const revealed = kernelFormTestServerRevealPage(
+          outcome.errors,
+          index,
+          fold(judged).ownership?.pagesOf,
+          outcome.trace
+        );
         if (revealed !== undefined) {
           kernelFormTestServerMove(navigation, revealed, false);
         }
@@ -614,7 +697,10 @@ export function createFormTestKernelDriver(definition: FormDefinition, options: 
         pages: journey !== undefined ? [...pageOrder] : []
       };
       // The path a route condition draws over a component this side lacks is not the person's.
-      const traceReason = journey !== undefined ? kernelFormTestServerMarkTrace(foldJourney, index, folded.ownership, reasons) : undefined;
+      const traceReason =
+        journey !== undefined
+          ? kernelFormTestServerMarkTrace(foldJourney, index, folded.ownership, reasons)
+          : undefined;
       if (traceReason !== undefined) {
         // The components of the pages it reaches are marked now; what reads them follows.
         kernelFormTestServerCloseReads(index, reasons);
@@ -698,7 +784,11 @@ function messageCatalogs(
   const catalogs = new Map<string, ValidationMessageCatalog | undefined>();
   const sources = { translations };
   const walk = (node: ComponentNode, inherited: ValidationMessageCatalog | undefined): void => {
-    const own = readValidationMessages(node.configuration, { ownerId: node === root ? undefined : node.id, locale, sources });
+    const own = readValidationMessages(node.configuration, {
+      ownerId: node === root ? undefined : node.id,
+      locale,
+      sources
+    });
     const layered = layerValidationMessages(own, inherited);
     catalogs.set(node.id, layered);
     for (const children of Object.values(node.children ?? {})) {

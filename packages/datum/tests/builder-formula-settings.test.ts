@@ -31,7 +31,8 @@ function formPanel(element: DatumBuilderElement): ShadowRoot {
   return panel.shadowRoot!;
 }
 
-const select = (panel: ShadowRoot): HTMLSelectElement => panel.querySelector<HTMLSelectElement>("[data-formula-errors]")!;
+const select = (panel: ShadowRoot): HTMLSelectElement =>
+  panel.querySelector<HTMLSelectElement>("[data-formula-errors]")!;
 const hint = (panel: ShadowRoot): string => panel.querySelector("[data-formula-errors-hint]")!.textContent!;
 
 function choose(panel: ShadowRoot, value: string): void {

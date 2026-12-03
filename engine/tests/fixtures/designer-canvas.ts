@@ -8,10 +8,19 @@
 import type { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
 import { buildCanvasHooks } from "../../form-engine/builder/web-component/canvas-hooks.js";
-import { declaredSlotsByComponent, markDropZones, slotEmptyHintsByComponent } from "../../form-engine/builder/web-component/builder-shared.js";
+import {
+  declaredSlotsByComponent,
+  markDropZones,
+  slotEmptyHintsByComponent
+} from "../../form-engine/builder/web-component/builder-shared.js";
 import { bindingById } from "../../form-engine/render/live/binding-registry.js";
 import { extendBinding, type LiveBinding } from "../../form-engine/render/live/contract.js";
-import { createDatumBinding, createDatumFeatures, mountLive, type LiveForm } from "../../form-engine/render/live/renderer.js";
+import {
+  createDatumBinding,
+  createDatumFeatures,
+  mountLive,
+  type LiveForm
+} from "../../form-engine/render/live/renderer.js";
 
 let datum: LiveBinding | undefined;
 
@@ -37,7 +46,10 @@ export interface DesignerCanvasChrome {
 }
 
 /** Mounts the controller's canvas copy, drawn; `chrome` adds the builder's hooks and marks the drop zones. */
-export async function mountDesignerCanvas(controller: BuilderController, chrome?: DesignerCanvasChrome): Promise<DesignerCanvas> {
+export async function mountDesignerCanvas(
+  controller: BuilderController,
+  chrome?: DesignerCanvasChrome
+): Promise<DesignerCanvas> {
   datum ??= createDatumBinding();
   const host = document.createElement("div");
   document.body.append(host);
@@ -83,7 +95,10 @@ export async function mountDesignerCanvas(controller: BuilderController, chrome?
 }
 
 /** The canvas's markup once drawn: mounted, read and taken down. */
-export async function designerCanvasHtml(controller: BuilderController, chrome?: DesignerCanvasChrome): Promise<string> {
+export async function designerCanvasHtml(
+  controller: BuilderController,
+  chrome?: DesignerCanvasChrome
+): Promise<string> {
   const canvas = await mountDesignerCanvas(controller, chrome);
   try {
     return canvas.html();

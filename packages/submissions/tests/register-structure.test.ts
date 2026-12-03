@@ -7,9 +7,20 @@ import { InMemorySubmissionStore, createKernelValidator, createSubmissionService
 
 const text = (id: string, extra: Record<string, unknown> = {}) => ({ id, type: "text", configuration: {}, ...extra });
 const form = (content: unknown[], extra: Record<string, unknown> = {}): FormDefinition =>
-  ({ id: "f", version: "1", schemaVersion: "1", root: { id: "form", type: "form", configuration: {}, children: { content } }, ...extra }) as unknown as FormDefinition;
-const make = () => createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
-const refusal = (promise: Promise<unknown>) => promise.then(() => undefined, (error: unknown) => error as { code?: string; message?: string });
+  ({
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "form", type: "form", configuration: {}, children: { content } },
+    ...extra
+  }) as unknown as FormDefinition;
+const make = () =>
+  createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
+const refusal = (promise: Promise<unknown>) =>
+  promise.then(
+    () => undefined,
+    (error: unknown) => error as { code?: string; message?: string }
+  );
 
 describe("register refuses a definition whose structure the kernel refuses", () => {
   it("repeated ids: invalid_definition, 422, nothing stored", async () => {
@@ -34,13 +45,23 @@ describe("register refuses a definition whose structure the kernel refuses", () 
 
   it("a definition that is not an object is invalid_definition", async () => {
     expect(await refusal(make().register(null as never))).toMatchObject({ code: "invalid_definition" });
-    expect(await refusal(make().register({ id: "f", version: "1", schemaVersion: "1" } as never))).toMatchObject({ code: "invalid_definition" });
+    expect(await refusal(make().register({ id: "f", version: "1", schemaVersion: "1" } as never))).toMatchObject({
+      code: "invalid_definition"
+    });
   });
 
   it("two fields in one stored place, and a malformed journey, are refused", async () => {
     const service = make();
-    expect(await refusal(service.register(form([text("a", { configuration: { dataKey: "k" } }), text("b", { configuration: { dataKey: "k" } })])))).toMatchObject({ code: "invalid_definition" });
-    expect(await refusal(service.register(form([text("a")], { journey: { journeys: [{ id: "j", pages: "x" }] } })))).toMatchObject({ code: "invalid_definition" });
+    expect(
+      await refusal(
+        service.register(
+          form([text("a", { configuration: { dataKey: "k" } }), text("b", { configuration: { dataKey: "k" } })])
+        )
+      )
+    ).toMatchObject({ code: "invalid_definition" });
+    expect(
+      await refusal(service.register(form([text("a")], { journey: { journeys: [{ id: "j", pages: "x" }] } })))
+    ).toMatchObject({ code: "invalid_definition" });
   });
 });
 
@@ -48,7 +69,11 @@ describe("register keeps what the kernel only warns of", () => {
   it("stores the form and lists the structure warnings on the entry", async () => {
     const service = make();
     const entry = await service.register(
-      form([text("a"), { id: "x", type: "mystery", configuration: {} }], { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a", "ghost"], routes: [{ to: "nowhere" }] }] }] } }),
+      form([text("a"), { id: "x", type: "mystery", configuration: {} }], {
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["a", "ghost"], routes: [{ to: "nowhere" }] }] }]
+        }
+      }),
       undefined,
       { componentTypes: ["text"] }
     );
@@ -71,7 +96,14 @@ describe("inspect(check) carries the structure members", () => {
     const service = make();
     await service.register(form([text("a")]));
     const answer = await service.inspect("f@1", "check");
-    expect(answer).toMatchObject({ ok: true, op: "check", structure: [], structureWarnings: [], verdict: "ok", limits: { components: 10000 } });
+    expect(answer).toMatchObject({
+      ok: true,
+      op: "check",
+      structure: [],
+      structureWarnings: [],
+      verdict: "ok",
+      limits: { components: 10000 }
+    });
   });
 });
 
@@ -79,7 +111,14 @@ describe("a secret value where no server scope is allowed is not served by the c
   it("listCatalog and publicDefinition lack the text, listCatalogFull keeps it", async () => {
     const secret = { formula: 'a = "ZZ_REG_SECRET_3301"', run: "server-secret" };
     const service = make();
-    await service.register(form([text("a")], { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a"], routes: [{ to: "$end", when: secret }] }] }] } }), { validation: { formulaErrors: "warn" } } as never);
+    await service.register(
+      form([text("a")], {
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["a"], routes: [{ to: "$end", when: secret }] }] }]
+        }
+      }),
+      { validation: { formulaErrors: "warn" } } as never
+    );
     expect(JSON.stringify(await service.listCatalog())).not.toContain("ZZ_REG_SECRET_3301");
     expect(JSON.stringify(await service.publicDefinition("f@1"))).not.toContain("ZZ_REG_SECRET_3301");
     expect(JSON.stringify(await service.listCatalogFull())).toContain("ZZ_REG_SECRET_3301");

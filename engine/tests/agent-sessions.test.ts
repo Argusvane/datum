@@ -1,9 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAgentRegistrar, type AgentActionDetail, type AgentSessionDetail } from "../form-engine/agent/registrar.js";
+import {
+  createAgentRegistrar,
+  type AgentActionDetail,
+  type AgentSessionDetail
+} from "../form-engine/agent/registrar.js";
 import { RESULT_BYTE_LIMIT, jsonByteLength } from "../form-engine/agent/result-caps.js";
 import { SESSION_IDLE_TIMEOUT_MS } from "../form-engine/agent/session-tools.js";
 import { ToolRefusal, type AgentRefusal } from "../form-engine/agent/tool-types.js";
-import { builderHost, stubBuilderCatalogue, stubFormCatalogue, stubHost, type StubHost } from "./fixtures/agent-stub-catalogue.js";
+import {
+  builderHost,
+  stubBuilderCatalogue,
+  stubFormCatalogue,
+  stubHost,
+  type StubHost
+} from "./fixtures/agent-stub-catalogue.js";
 
 /**
  * The session state machine the registrar owns: begin / end
@@ -61,13 +71,21 @@ describe("begin and end", () => {
       tool: "begin_session",
       form: "form-1",
       revision: 1,
-      session: { id: "session-1", purpose: "Filling the trip details", startedAt: 1_000, idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS, revisionAtBegin: 1 },
+      session: {
+        id: "session-1",
+        purpose: "Filling the trip details",
+        startedAt: 1_000,
+        idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS,
+        revisionAtBegin: 1
+      },
       locked: true,
       pausedTyping: true
     });
     expect(begun.resumed).toBeUndefined();
     expect(host.hookCalls).toEqual([{ hook: "begin", purpose: "Filling the trip details" }]);
-    expect(sessions).toEqual([{ phase: "begin", sessionId: "session-1", target: "form", handle: "form-1", purpose: "Filling the trip details" }]);
+    expect(sessions).toEqual([
+      { phase: "begin", sessionId: "session-1", target: "form", handle: "form-1", purpose: "Filling the trip details" }
+    ]);
     expect(host.events.filter((event) => event.type === "datum-agent-session")).toHaveLength(1);
 
     await registrar.execute("set_value", { path: "a", value: "b" });
@@ -76,10 +94,28 @@ describe("begin and end", () => {
     const ended = ok(await registrar.execute("end_session", { summary: "Filled one field" }));
     expect(ended).toMatchObject({
       wasOpen: true,
-      session: { id: "session-1", durationMs: 3_000, calls: 1, undone: 0, fieldsWritten: 1, rowsAdded: 0, rowsRemoved: 0, pagesMoved: 0, undoable: 2 }
+      session: {
+        id: "session-1",
+        durationMs: 3_000,
+        calls: 1,
+        undone: 0,
+        fieldsWritten: 1,
+        rowsAdded: 0,
+        rowsRemoved: 0,
+        pagesMoved: 0,
+        undoable: 2
+      }
     });
     expect(host.hookCalls.at(-1)).toEqual({ hook: "end", reason: "ended", summary: "Filled one field" });
-    expect(sessions.at(-1)).toEqual({ phase: "end", sessionId: "session-1", target: "form", handle: "form-1", summary: "Filled one field", reason: "ended", undone: 0 });
+    expect(sessions.at(-1)).toEqual({
+      phase: "end",
+      sessionId: "session-1",
+      target: "form",
+      handle: "form-1",
+      summary: "Filled one field",
+      reason: "ended",
+      undone: 0
+    });
     // end_session is not one of the "other ends": no sessionEnded on the next result.
     expect(ok(await registrar.execute("describe_form", {})).sessionEnded).toBeUndefined();
   });
@@ -98,7 +134,9 @@ describe("begin and end", () => {
     expect((host.hookCalls.at(-1) as { summary: string }).summary.length).toBeLessThanOrEqual(500);
     // A purpose of the wrong type is still bad-input.
     expect(refusal(await registrar.execute("begin_session", { purpose: 5 })).code).toBe("bad-input");
-    expect(refusal(await registrar.execute("begin_session", {})).details).toEqual({ problems: [{ key: "purpose", expected: "required" }] });
+    expect(refusal(await registrar.execute("begin_session", {})).details).toEqual({
+      problems: [{ key: "purpose", expected: "required" }]
+    });
   });
 
   it("begin while open is idempotent: the purpose is updated and the same id comes back with resumed", async () => {
@@ -122,7 +160,11 @@ describe("begin and end", () => {
   it("end with none open is ok with wasOpen false and a note; undo is ignored with a warning", async () => {
     const { registrar, host } = setup();
     const ended = ok(await registrar.execute("end_session", { summary: "nothing", undo: true }));
-    expect(ended).toMatchObject({ wasOpen: false, note: ["No session was open; nothing to end."], warnings: ["ignored undo: no session was open"] });
+    expect(ended).toMatchObject({
+      wasOpen: false,
+      note: ["No session was open; nothing to end."],
+      warnings: ["ignored undo: no session was open"]
+    });
     expect(host.hookCalls).toEqual([]);
     expect(ok(await registrar.execute("end_session", { summary: "nothing" })).warnings).toBeUndefined();
   });
@@ -195,9 +237,20 @@ describe("begin and end", () => {
 
   it("hooks.begin returning { refused } answers that refusal, arms no timer and emits no begin", async () => {
     const { registrar, host, sessions } = setup();
-    host.beginRefusal = new ToolRefusal("unsaved-draft", "A draft is pending.", "Ask the person to save or discard it.", { reason: "draft" });
+    host.beginRefusal = new ToolRefusal(
+      "unsaved-draft",
+      "A draft is pending.",
+      "Ask the person to save or discard it.",
+      { reason: "draft" }
+    );
     const refused = refusal(await registrar.execute("begin_session", { purpose: "p" }));
-    expect(refused).toMatchObject({ code: "unsaved-draft", message: "A draft is pending.", details: { reason: "draft" }, retryable: false, form: "form-1" });
+    expect(refused).toMatchObject({
+      code: "unsaved-draft",
+      message: "A draft is pending.",
+      details: { reason: "draft" },
+      retryable: false,
+      form: "form-1"
+    });
     expect(sessions).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
     expect(host.lastSession).toBeUndefined();
@@ -315,7 +368,11 @@ describe("idle expiry", () => {
     ok(await registrar.execute("begin_session", { purpose: "p" }));
     await vi.advanceTimersByTimeAsync(SESSION_IDLE_TIMEOUT_MS);
     const capped = refusal(await registrar.execute("get_value", { path: "a" }));
-    expect(capped).toMatchObject({ code: "too-large", details: { what: "result", limit }, sessionEnded: { reason: "idle", undone: 0 } });
+    expect(capped).toMatchObject({
+      code: "too-large",
+      details: { what: "result", limit },
+      sessionEnded: { reason: "idle", undone: 0 }
+    });
     expect((capped.details as { got: number }).got).toBeGreaterThan(limit);
     expect(jsonByteLength(capped)).toBeLessThanOrEqual(limit);
     // Spent: the same read now fits and carries no stamp.
@@ -364,7 +421,9 @@ describe("Stop and Allow again", () => {
     expect(write.code).toBe("stopped");
     expect(write.details).toMatchObject({ undone: 2 });
     expect(typeof (write.details as { stoppedAt: number }).stoppedAt).toBe("number");
-    expect(write.hint).toBe("Tell the person you have stopped and what was undone; they can allow you to continue from the banner.");
+    expect(write.hint).toBe(
+      "Tell the person you have stopped and what was undone; they can allow you to continue from the banner."
+    );
     expect(write.retryable).toBe(false);
     expect(write.sessionEnded).toEqual({ reason: "stopped", undone: 2 });
     expect(host.values).toEqual({ a: "b" });
@@ -376,7 +435,9 @@ describe("Stop and Allow again", () => {
     host.allowAgain?.();
     expect(sessions.at(-1)).toMatchObject({ phase: "allow-again", sessionId: "session-1" });
     expect(ok(await registrar.execute("set_value", { path: "c", value: "d" })).written).toEqual(["c"]);
-    expect(ok(await registrar.execute("begin_session", { purpose: "again" })).session).toMatchObject({ id: "session-2" });
+    expect(ok(await registrar.execute("begin_session", { purpose: "again" })).session).toMatchObject({
+      id: "session-2"
+    });
     expect(ok(await registrar.execute("end_session", { summary: "s" })).wasOpen).toBe(true);
   });
 
@@ -508,7 +569,11 @@ describe("other ends", () => {
     const pending = registrar.execute("abort_thrower", {}, { signal: controller.signal });
     controller.abort();
     const cancelled = refusal(await pending);
-    expect(cancelled).toMatchObject({ code: "cancelled", retryable: true, sessionEnded: { reason: "cancelled", undone: 0 } });
+    expect(cancelled).toMatchObject({
+      code: "cancelled",
+      retryable: true,
+      sessionEnded: { reason: "cancelled", undone: 0 }
+    });
     expect(host.hookCalls.at(-1)).toEqual({ hook: "end", reason: "cancelled" });
     expect(sessions.at(-1)).toMatchObject({ phase: "cancel", reason: "cancelled", undone: 0 });
     expect(ok(await registrar.execute("describe_form", {})).sessionEnded).toEqual({ reason: "cancelled", undone: 0 });
@@ -545,14 +610,22 @@ describe("two targets", () => {
     const form = stubHost();
     const builder = builderHost();
     registrar.registerForm({ host: form, catalogue: stubFormCatalogue, signal: new AbortController().signal });
-    const builderRegistration = registrar.registerBuilder({ host: builder, catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    const builderRegistration = registrar.registerBuilder({
+      host: builder,
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     return { registrar, form, builder, builderRegistration };
   }
 
   it("requires target only when both kinds are registered, and routes by it", async () => {
     const { registrar, form, builder, builderRegistration } = page();
     const required = refusal(await registrar.execute("begin_session", { purpose: "p" }));
-    expect(required).toMatchObject({ code: "target-required", details: { targets: ["form", "builder"] }, retryable: false });
+    expect(required).toMatchObject({
+      code: "target-required",
+      details: { targets: ["form", "builder"] },
+      retryable: false
+    });
     expect(required.hint).toBe("Pass target: 'form' or 'builder'.");
     expect(required.form).toBeUndefined();
     const onBuilder = ok(await registrar.execute("begin_session", { purpose: "p", target: "builder" }));
@@ -662,7 +735,10 @@ describe("session seams", () => {
     expect(host.purposeChanges).toEqual(["second line"]);
     // One datum-agent-session event (the first begin) had been dispatched when the hook ran.
     expect(host.purposeChangedAtEvent).toEqual([1]);
-    expect(sessions.filter((detail) => detail.phase === "begin").map((detail) => detail.resumed)).toEqual([undefined, true]);
+    expect(sessions.filter((detail) => detail.phase === "begin").map((detail) => detail.resumed)).toEqual([
+      undefined,
+      true
+    ]);
   });
 
   it("a throwing purposeChanged is logged and begin_session still answers ok with resumed and emits the event", async () => {

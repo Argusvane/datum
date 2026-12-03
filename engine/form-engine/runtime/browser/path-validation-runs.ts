@@ -72,7 +72,11 @@ export class PathValidationRuns {
    * the write. A stale run's result, or its rejection (a stage honouring the abort), is dropped
    * and the outcome says `current: false`. A current run's rejection is passed on.
    */
-  public run<R>(path: string, execute: (run: PathRun) => Promise<R>, commit: (result: R) => void): Promise<PathRunOutcome<R>> {
+  public run<R>(
+    path: string,
+    execute: (run: PathRun) => Promise<R>,
+    commit: (result: R) => void
+  ): Promise<PathRunOutcome<R>> {
     const previous = this.holders.get(path);
     const holder: Holder = { controller: new AbortController() };
     this.holders.set(path, holder);

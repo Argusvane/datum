@@ -49,7 +49,11 @@ export function reviewDropsEntry(node: ComponentNode): boolean {
  * Component id -> the earliest step of `journey` (in list order, the builder's stand-in for the
  * path) that asks it: the engine's `pageOf` as the person who passed every step would have it.
  */
-export function reviewPageOf(formRoot: ComponentNode, journey: Journey, ownership?: JourneyOwnership): Record<string, string> {
+export function reviewPageOf(
+  formRoot: ComponentNode,
+  journey: Journey,
+  ownership?: JourneyOwnership
+): Record<string, string> {
   const owned = ownership ?? journeyOwnership(formRoot, journey);
   const trace: JourneyTrace = { pages: journey.pages.map((page) => page.id), end: "end", decisions: [] };
   return journeyPageOfComponent(owned, trace);
@@ -72,7 +76,13 @@ export function reviewListedIds(journey: Journey, pageOf: Readonly<Record<string
     }
     const ids: string[] = [];
     const take = (id: unknown): void => {
-      if (typeof id !== "string" || id === "" || !Object.prototype.hasOwnProperty.call(pageOf, id) || pageOf[id] !== page.id || seen.has(id)) {
+      if (
+        typeof id !== "string" ||
+        id === "" ||
+        !Object.prototype.hasOwnProperty.call(pageOf, id) ||
+        pageOf[id] !== page.id ||
+        seen.has(id)
+      ) {
         return;
       }
       seen.add(id);
@@ -137,7 +147,10 @@ function formIndex(root: ComponentNode): Map<string, ComponentNode> {
 export function journeyReviewListing(
   formRoot: ComponentNode,
   journey: Journey | undefined,
-  options: { ownership?: JourneyOwnership | undefined; isValueless?: ((node: ComponentNode) => boolean) | undefined } = {}
+  options: {
+    ownership?: JourneyOwnership | undefined;
+    isValueless?: ((node: ComponentNode) => boolean) | undefined;
+  } = {}
 ): ReviewListing {
   if (!journey) {
     return { steps: [], count: 0 };
@@ -212,7 +225,12 @@ function placeholderOf(node: ComponentNode, word: string): string | number | boo
  * `taken` (the step's own nodes drew it) is left out with what it holds, so no id is drawn twice.
  * An answer inside a collection gets none: the rows of a repeating section are the answers' own.
  */
-export function reviewAnswersForm(formRoot: ComponentNode, listed: ReadonlySet<string>, taken: ReadonlySet<string>, word: string): ComponentNode[] {
+export function reviewAnswersForm(
+  formRoot: ComponentNode,
+  listed: ReadonlySet<string>,
+  taken: ReadonlySet<string>,
+  word: string
+): ComponentNode[] {
   const copy = (node: ComponentNode, under: boolean, inCollection: boolean): ComponentNode | undefined => {
     if (taken.has(node.id)) {
       return undefined;
@@ -223,7 +241,10 @@ export function reviewAnswersForm(formRoot: ComponentNode, listed: ReadonlySet<s
     const collection = inCollection || collectionPathOf(node) !== undefined;
     if (children) {
       out.children = Object.fromEntries(
-        Object.entries(children).map(([slot, held]) => [slot, held.flatMap((child) => copy(child, below, collection) ?? [])])
+        Object.entries(children).map(([slot, held]) => [
+          slot,
+          held.flatMap((child) => copy(child, below, collection) ?? [])
+        ])
       );
     } else if (below && !collection && holdsData(node)) {
       const placeholder = placeholderOf(node, word);
@@ -247,7 +268,9 @@ export function reviewAnswersForm(formRoot: ComponentNode, listed: ReadonlySet<s
  */
 export function reviewRowComponent(formRoot: ComponentNode, key: string): string | undefined {
   const resolve = createValuePathResolver(formRoot);
-  const ids = [...formIndex(formRoot).values()].filter((node) => node.id !== formRoot.id && holdsData(node)).map((node) => node.id);
+  const ids = [...formIndex(formRoot).values()]
+    .filter((node) => node.id !== formRoot.id && holdsData(node))
+    .map((node) => node.id);
   const exact = ids.find((id) => resolve(id) === key);
   if (exact !== undefined) {
     return exact;

@@ -141,7 +141,9 @@ export function moveValuePath(path: string, moves: ValuePathMoves): string {
  * before, which differ when the grid's own key changed in the same edit. `undefined` for a move
  * outside a row, or one that leaves or enters a row.
  */
-export function rowKeyMoveOf(move: ValuePathMove): { collection: string; collectionBefore: string; from: string; to: string } | undefined {
+export function rowKeyMoveOf(
+  move: ValuePathMove
+): { collection: string; collectionBefore: string; from: string; to: string } | undefined {
   const at = move.from.lastIndexOf("[].");
   const atTo = move.to.lastIndexOf("[].");
   if (at < 0 || atTo < 0) {
@@ -149,7 +151,9 @@ export function rowKeyMoveOf(move: ValuePathMove): { collection: string; collect
   }
   const from = move.from.slice(at + 3);
   const to = move.to.slice(atTo + 3);
-  return from.includes("[") || to.includes("[") ? undefined : { collection: move.to.slice(0, atTo), collectionBefore: move.from.slice(0, at), from, to };
+  return from.includes("[") || to.includes("[")
+    ? undefined
+    : { collection: move.to.slice(0, atTo), collectionBefore: move.from.slice(0, at), from, to };
 }
 
 /**
@@ -232,7 +236,11 @@ export function renamePathsInFormula(
 }
 
 /** `text` with every path `map` changes written as it says, the rest byte for byte; as it is when it does not parse. */
-function mapPathsInFormula(text: string, map: (path: string) => string, signatures: readonly FormulaFunctionSignature[]): string {
+function mapPathsInFormula(
+  text: string,
+  map: (path: string) => string,
+  signatures: readonly FormulaFunctionSignature[]
+): string {
   if (text === "") {
     return text;
   }
@@ -313,7 +321,10 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
     }
     let key: { readonly from: string; readonly to: string } | undefined;
     for (const entry of moved) {
-      const reads = path === scope + entry.from || path.startsWith(scope + entry.from + ".") || path.startsWith(scope + entry.from + "[");
+      const reads =
+        path === scope + entry.from ||
+        path.startsWith(scope + entry.from + ".") ||
+        path.startsWith(scope + entry.from + "[");
       if (reads && (key === undefined || entry.from.length > key.from.length)) {
         key = entry;
       }
@@ -341,7 +352,9 @@ export interface PluckKeyMove {
  * A move outside a row, or in a collection no section of `root` keeps, gives none.
  */
 export function pluckKeyMovesOf(root: ComponentNode, moves: readonly ValuePathMove[]): PluckKeyMove[] {
-  const keys = moves.map(rowKeyMoveOf).filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
+  const keys = moves
+    .map(rowKeyMoveOf)
+    .filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
   if (keys.length === 0) {
     return [];
   }
@@ -473,7 +486,9 @@ export function pluckKeyEdits(
     return [];
   }
   const edits: Array<{ start: number; end: number; text: string }> = [];
-  for (const call of pluckCallsOf(text, signatures, (section) => real.some((move) => move.sections.includes(section)))) {
+  for (const call of pluckCallsOf(text, signatures, (section) =>
+    real.some((move) => move.sections.includes(section))
+  )) {
     const edit = pluckCallEdit(call, real);
     if (edit !== undefined) {
       edits.push(edit);
@@ -487,11 +502,20 @@ export function pluckKeyEdits(
  * (the longest `from`) whose sections hold the call's section and whose key is the call's key or
  * leads it, written in the quote the call had; `undefined` when none reaches it.
  */
-export function pluckCallEdit(call: PluckCall, moves: readonly PluckKeyMove[]): { start: number; end: number; text: string } | undefined {
+export function pluckCallEdit(
+  call: PluckCall,
+  moves: readonly PluckKeyMove[]
+): { start: number; end: number; text: string } | undefined {
   const { key, quote } = call;
   let move: PluckKeyMove | undefined;
   for (const entry of moves) {
-    if (entry.from !== "" && entry.from !== entry.to && entry.sections.includes(call.section) && (key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
+    if (
+      entry.from !== "" &&
+      entry.from !== entry.to &&
+      entry.sections.includes(call.section) &&
+      (key === entry.from || key.startsWith(entry.from + ".")) &&
+      (move === undefined || entry.from.length > move.from.length)
+    ) {
       move = entry;
     }
   }
@@ -499,7 +523,17 @@ export function pluckCallEdit(call: PluckCall, moves: readonly PluckKeyMove[]): 
     return undefined;
   }
   const moved = move.to + key.slice(move.from.length);
-  return { start: call.start, end: call.end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote };
+  return {
+    start: call.start,
+    end: call.end,
+    text:
+      quote +
+      moved
+        .replace(/\\/g, "\\\\")
+        .split(quote)
+        .join("\\" + quote) +
+      quote
+  };
 }
 
 /** `text` with `edits` applied, back to front so no edit moves another's span. */
@@ -554,7 +588,11 @@ export function repointLeadingIds<T>(source: T, renames: ReadonlyMap<string, str
 }
 
 /** {@link renameInRuleSource} over any path rewrite `map`: a formula that does not parse stays as written. */
-export function mapRuleSourcePaths<T>(source: T, map: (path: string) => string, signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()): T {
+export function mapRuleSourcePaths<T>(
+  source: T,
+  map: (path: string) => string,
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
+): T {
   if (typeof source === "string") {
     return mapPathsInFormula(source, map, signatures) as T;
   }
@@ -613,7 +651,12 @@ export function unparsedFormulaNaming(
   from: string,
   signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
 ): string | undefined {
-  const text = typeof source === "string" ? source : isRecord(source) && typeof source.formula === "string" ? source.formula : undefined;
+  const text =
+    typeof source === "string"
+      ? source
+      : isRecord(source) && typeof source.formula === "string"
+        ? source.formula
+        : undefined;
   if (text === undefined || text === "" || from === "" || !formulaMentionsField(text, from)) {
     return undefined;
   }

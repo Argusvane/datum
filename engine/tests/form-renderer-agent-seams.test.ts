@@ -51,7 +51,11 @@ function runtimeFor(definition: FormDefinition): FormRuntime {
 }
 
 /** The control inside the field wrapper the DOM contract names by component id. */
-function control<E extends HTMLElement = HTMLInputElement>(root: ShadowRoot, componentId: string, selector = "input"): E | null {
+function control<E extends HTMLElement = HTMLInputElement>(
+  root: ShadowRoot,
+  componentId: string,
+  selector = "input"
+): E | null {
   return root.querySelector<E>(`[data-component-id="${componentId}"] ${selector}`);
 }
 
@@ -66,7 +70,10 @@ function mount(definition: FormDefinition) {
 
 /** Which of two promises settles first: the paint, or a macrotask that starts after it. */
 async function first(painted: Promise<void>): Promise<"painted" | "timer"> {
-  return Promise.race([painted.then(() => "painted" as const), new Promise<"timer">((resolve) => setTimeout(() => resolve("timer"), 0))]);
+  return Promise.race([
+    painted.then(() => "painted" as const),
+    new Promise<"timer">((resolve) => setTimeout(() => resolve("timer"), 0))
+  ]);
 }
 
 /** The events of one type the runtime publishes from now on. */
@@ -111,10 +118,15 @@ describe("painted(): every change so far drawn", () => {
     } as unknown as DataSourceSet;
     const withSelect = (label: string): FormDefinition => {
       const definition = form(label);
-      definition.root.children!.content!.push({ id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } } as never);
+      definition.root.children!.content!.push({
+        id: "city",
+        type: "select",
+        configuration: { label: "City", data: { sourceId: "cities" } }
+      } as never);
       return definition;
     };
-    const answer = (resolvers: Array<(value: unknown) => void>) => resolvers.forEach((resolve) => resolve({ items: [{ value: "a", label: "A" }] }));
+    const answer = (resolvers: Array<(value: unknown) => void>) =>
+      resolvers.forEach((resolve) => resolve({ items: [{ value: "a", label: "A" }] }));
     const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
     defineDatumFormRendererElement();
@@ -157,7 +169,7 @@ describe("painted(): every change so far drawn", () => {
     await awaited;
     expect(city()?.hasAttribute("data-source")).toBe(false);
     expect(city()?.getAttribute("aria-busy")).toBeNull();
-    expect(root.querySelector("option[value=\"a\"]")).not.toBeNull();
+    expect(root.querySelector('option[value="a"]')).not.toBeNull();
     expect(control(root, "name")?.value).toBe("Ada");
   });
 
@@ -166,9 +178,13 @@ describe("painted(): every change so far drawn", () => {
     defineDatumFormRendererElement();
     const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
     const problems: string[] = [];
-    element.addEventListener("datum-binding-error", (event) => problems.push((event as CustomEvent<{ hook: string }>).detail.hook));
+    element.addEventListener("datum-binding-error", (event) =>
+      problems.push((event as CustomEvent<{ hook: string }>).detail.hook)
+    );
     const failures: string[] = [];
-    element.addEventListener("datum-error", (event) => failures.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      failures.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const runtime = runtimeFor(form("Your name"));
     (runtime as unknown as { errors: () => unknown }).errors = () => {
       throw new Error("boom");
@@ -196,7 +212,9 @@ describe("painted(): every change so far drawn", () => {
 });
 
 describe("the agent texts: every counted one is worded per plural category, as .plural reads it", () => {
-  const counted = Object.keys(DEFAULT_FORM_TEXTS).filter((key) => key.startsWith("agent") && DEFAULT_FORM_TEXTS[key as keyof typeof DEFAULT_FORM_TEXTS].includes("{{count}}"));
+  const counted = Object.keys(DEFAULT_FORM_TEXTS).filter(
+    (key) => key.startsWith("agent") && DEFAULT_FORM_TEXTS[key as keyof typeof DEFAULT_FORM_TEXTS].includes("{{count}}")
+  );
 
   it("names `<base>.one` beside `<base>.other`, in both languages", () => {
     expect(counted.length).toBeGreaterThan(0);
@@ -220,11 +238,22 @@ describe("the agent texts: every counted one is worded per plural category, as .
     expect(createFormTextResolver("en").plural("agentRowsAdded", 1, params)).toBe("An assistant added 1 row to Pets");
     // Another language is the form's `texts` translation of each category (the engine words only English).
     const translations = {
-      fr: { texts: { form: { "agentRowsAdded.other": { text: "Un assistant a ajouté {{count}} lignes à {{label}}", source: "x" }, "agentRowsAdded.one": { text: "Un assistant a ajouté {{count}} ligne à {{label}}", source: "x" } } } }
+      fr: {
+        texts: {
+          form: {
+            "agentRowsAdded.other": { text: "Un assistant a ajouté {{count}} lignes à {{label}}", source: "x" },
+            "agentRowsAdded.one": { text: "Un assistant a ajouté {{count}} ligne à {{label}}", source: "x" }
+          }
+        }
+      }
     };
     const french = createFormTextResolver("fr", undefined, undefined, { translations });
-    expect(french.plural("agentRowsAdded", 2, { count: 2, label: "Animaux" })).toBe("Un assistant a ajouté 2 lignes à Animaux");
-    expect(french.plural("agentRowsAdded", 1, { count: 1, label: "Animaux" })).toBe("Un assistant a ajouté 1 ligne à Animaux");
+    expect(french.plural("agentRowsAdded", 2, { count: 2, label: "Animaux" })).toBe(
+      "Un assistant a ajouté 2 lignes à Animaux"
+    );
+    expect(french.plural("agentRowsAdded", 1, { count: 1, label: "Animaux" })).toBe(
+      "Un assistant a ajouté 1 ligne à Animaux"
+    );
   });
 });
 

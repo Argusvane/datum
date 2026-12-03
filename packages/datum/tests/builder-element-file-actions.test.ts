@@ -33,7 +33,11 @@ function designedLayout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
@@ -44,10 +48,17 @@ function journeyBlock(): JourneyConfiguration {
 
 /** The sample form with everything a whole definition carries: languages, PDF layouts and journeys. */
 function fullDefinition(): FormDefinition {
-  return { ...sampleDefinition(), pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" }, journey: journeyBlock() };
+  return {
+    ...sampleDefinition(),
+    pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" },
+    journey: journeyBlock()
+  };
 }
 
-function mount(setup?: (element: DatumFormBuilderElement) => void, parent: ParentNode = document.body): DatumFormBuilderElement {
+function mount(
+  setup?: (element: DatumFormBuilderElement) => void,
+  parent: ParentNode = document.body
+): DatumFormBuilderElement {
   const element = document.createElement("datum-form-builder");
   setup?.(element);
   parent.append(element);
@@ -74,9 +85,11 @@ function shownFileItems(element: DatumFormBuilderElement): string[] {
     return [];
   }
   // The file items alone: Dark mode shares the menu but is the shell's own.
-  return [...group.querySelectorAll<HTMLButtonElement>("[data-file-menu-list] [role=menuitem]:not([hidden]):not([data-file-scheme])")].map(
-    (item) => item.querySelector(".file-item-label")?.textContent ?? ""
-  );
+  return [
+    ...group.querySelectorAll<HTMLButtonElement>(
+      "[data-file-menu-list] [role=menuitem]:not([hidden]):not([data-file-scheme])"
+    )
+  ].map((item) => item.querySelector(".file-item-label")?.textContent ?? "");
 }
 
 function confirmOpen(element: DatumFormBuilderElement): boolean {
@@ -161,7 +174,7 @@ describe("<datum-form-builder> file actions", () => {
     expect(Object.keys(element.builder!.fileActions ?? {})).toEqual(["new", "open", "download", "isEmpty"]);
   });
 
-  it("shows none for file-actions=\"off\" or \"none\", those a list names, and all three again for \"auto\" or no attribute", async () => {
+  it('shows none for file-actions="off" or "none", those a list names, and all three again for "auto" or no attribute', async () => {
     const element = mount((el) => {
       el.setAttribute("file-actions", "off");
     });
@@ -289,7 +302,12 @@ describe("<datum-form-builder> file actions", () => {
     await ready(plain);
     q<HTMLButtonElement>(plain, "[data-file-new]").click();
     q<HTMLButtonElement>(plain, "[data-file-confirm-ok]").click();
-    expect(plain.definition).toEqual({ id: expect.stringMatching(/^form-[0-9a-z]{6}$/), version: "4.0.0", schemaVersion: "2", root: NEW_FORM_ROOT });
+    expect(plain.definition).toEqual({
+      id: expect.stringMatching(/^form-[0-9a-z]{6}$/),
+      version: "4.0.0",
+      schemaVersion: "2",
+      root: NEW_FORM_ROOT
+    });
     // Every New is a form of its own: a second one under the same element gets another id.
     const firstId = plain.definition.id;
     q<HTMLButtonElement>(plain, "[data-file-new]").click();
@@ -298,7 +316,12 @@ describe("<datum-form-builder> file actions", () => {
   });
 
   it("asks before New on a form with no components that still holds languages, a designed layout or journeys", async () => {
-    const emptyTree = (): FormDefinition => ({ id: "setup", version: "1.0.0", schemaVersion: "1", root: { ...EMPTY_ROOT, children: { content: [] } } });
+    const emptyTree = (): FormDefinition => ({
+      id: "setup",
+      version: "1.0.0",
+      schemaVersion: "1",
+      root: { ...EMPTY_ROOT, children: { content: [] } }
+    });
     const cases: Array<[string, FormDefinition]> = [
       ["languages", { ...emptyTree(), localization: sampleDefinition().localization! }],
       ["a designed layout", { ...emptyTree(), pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" } }],
@@ -313,7 +336,9 @@ describe("<datum-form-builder> file actions", () => {
       q<HTMLButtonElement>(element, "[data-file-new]").click();
       expect(confirmOpen(element), what).toBe(true);
       q<HTMLButtonElement>(element, "[data-file-confirm-cancel]").click();
-      expect(element.definition, what).toMatchObject(definition.localization ? { localization: definition.localization } : {});
+      expect(element.definition, what).toMatchObject(
+        definition.localization ? { localization: definition.localization } : {}
+      );
       element.remove();
     }
 
@@ -377,7 +402,9 @@ describe("<datum-form-builder> file actions", () => {
     q<HTMLButtonElement>(element, "[data-file-open]").click();
     chooseFile(element, new File([JSON.stringify(file)], "imported.json", { type: "application/json" }));
     await until(() => confirmOpen(element));
-    expect(q(element, "[data-file-confirm-message]").textContent).toBe('Replace this form with "imported.json"? This can\'t be undone.');
+    expect(q(element, "[data-file-confirm-message]").textContent).toBe(
+      'Replace this form with "imported.json"? This can\'t be undone.'
+    );
     // Nothing replaced until the author says so.
     expect(element.definition.id).toBe("sample-form");
     q<HTMLButtonElement>(element, "[data-file-confirm-ok]").click();
@@ -421,11 +448,15 @@ describe("<datum-form-builder> file actions", () => {
 
     chooseFile(element, new File(["[1, 2]"], "list.json"));
     await until(() => message().includes("list.json"));
-    expect(message()).toBe('Could not open "list.json": A form definition must be an object with a `root` component tree.');
+    expect(message()).toBe(
+      'Could not open "list.json": A form definition must be an object with a `root` component tree.'
+    );
 
     chooseFile(element, new File(['{"id":"no-tree"}'], "no-tree.json"));
     await until(() => message().includes("no-tree.json"));
-    expect(message()).toBe("Could not open \"no-tree.json\": A form definition's `root` must be a component node with `id` and `type`.");
+    expect(message()).toBe(
+      'Could not open "no-tree.json": A form definition\'s `root` must be a component node with `id` and `type`.'
+    );
 
     // Down the tree, the root being the form, and the shape of each block the builder takes:
     // each refused with where the problem is.
@@ -433,9 +464,17 @@ describe("<datum-form-builder> file actions", () => {
       JSON.stringify({ id: "bad", root: { id: "root", type: "form", configuration: {}, children }, ...extra });
     const refusals: Array<[string, string, string]> = [
       ["child.json", form({}, { content: [42] }), "root.children.content[0] must be a component node object"],
-      ["untyped.json", form({}, { content: [{ id: "a" }] }), "root.children.content[0].type must be a non-empty string"],
+      [
+        "untyped.json",
+        form({}, { content: [{ id: "a" }] }),
+        "root.children.content[0].type must be a non-empty string"
+      ],
       ["junk.json", form({}, "junk"), "root.children must map slot ids to lists of component nodes"],
-      ["text-root.json", JSON.stringify({ root: { id: "a", type: "text" } }), 'root must be the form (type "form"), not "text"'],
+      [
+        "text-root.json",
+        JSON.stringify({ root: { id: "a", type: "text" } }),
+        'root must be the form (type "form"), not "text"'
+      ],
       ["journeys.json", form({ journey: { journeys: 3 } }), "journey.journeys must be a list of journeys"],
       ["layouts.json", form({ pdf: { layouts: "x" } }), "pdf.layouts must be a list of layouts"],
       ["locales.json", form({ localization: 5 }), "localization must be an object"]
@@ -487,13 +526,18 @@ describe("<datum-form-builder> file actions", () => {
       }
     });
 
-    const file = { id: "other", root: { id: "root", type: "form", configuration: { title: "Unbuildable" }, children: { content: [] } } };
+    const file = {
+      id: "other",
+      root: { id: "root", type: "form", configuration: { title: "Unbuildable" }, children: { content: [] } }
+    };
     chooseFile(element, new File([JSON.stringify(file)], "other.json"));
     await until(() => confirmOpen(element));
     q<HTMLButtonElement>(element, "[data-file-confirm-ok]").click();
 
     // Refused on the bar, and nothing of the file kept: identity, tree, the edit since the seed.
-    expect(q(element, "[data-file-error-message]").textContent).toBe('Could not open "other.json": the tree could not be built.');
+    expect(q(element, "[data-file-error-message]").textContent).toBe(
+      'Could not open "other.json": the tree could not be built.'
+    );
     expect(element.definition).toEqual(before);
     expect(element.definition.id).toBe("sample-form-edited");
     // A later reseed starts from the form as it was, not from the refused file.
@@ -574,7 +618,10 @@ describe("<datum-form-builder> file actions", () => {
     expect(written.pdf?.layouts?.map((layout) => layout.id)).toEqual(["letter"]);
     expect(written.journey).toEqual(journeyBlock());
     expect(heard).toEqual([
-      { event: "file-action", detail: { action: "download", name: "Intake-form-2026.json", definition: element.definition } }
+      {
+        event: "file-action",
+        detail: { action: "download", name: "Intake-form-2026.json", definition: element.definition }
+      }
     ]);
 
     // An id with nothing a file name can keep falls back to "form".
@@ -610,7 +657,11 @@ describe("<datum-form-builder> file actions", () => {
     for (const [title, name] of cases) {
       const definition = sampleDefinition();
       const element = mount((el) => {
-        el.definition = { ...definition, id: "kept-id", root: { ...definition.root, configuration: title === undefined ? {} : { title } } };
+        el.definition = {
+          ...definition,
+          id: "kept-id",
+          root: { ...definition.root, configuration: title === undefined ? {} : { title } }
+        };
       });
       await ready(element);
       q<HTMLButtonElement>(element, "[data-file-download]").click();
@@ -634,7 +685,9 @@ describe("<datum-form-builder> file actions", () => {
     expect(notice.textContent).toContain("no Submit button");
     const first = heard.at(-1)!.detail as DatumFormBuilderFileActionDetail;
     expect(first.action).toBe("download");
-    expect(first.warnings).toEqual([{ code: "no-submit-button", message: expect.stringContaining("no Submit button") }]);
+    expect(first.warnings).toEqual([
+      { code: "no-submit-button", message: expect.stringContaining("no Submit button") }
+    ]);
 
     // Dismissible, and said again (once, not twice over) by the next Download.
     notice.querySelector<HTMLButtonElement>("[data-file-warning-dismiss]")!.click();
@@ -664,7 +717,11 @@ describe("<datum-form-builder> file actions", () => {
   });
 
   it("carries the definition's tests: read back as given, announced when one is added, dropped with the last, and work a New asks about", async () => {
-    const tests = { scenarios: [{ id: "test-1", source: 'test "name is kept"\n  set fullName = "Ada"\n  expect value fullName = "Ada"' }] };
+    const tests = {
+      scenarios: [
+        { id: "test-1", source: 'test "name is kept"\n  set fullName = "Ada"\n  expect value fullName = "Ada"' }
+      ]
+    };
     const element = mount((el) => {
       el.definition = { ...sampleDefinition(), tests };
     });
@@ -681,7 +738,9 @@ describe("<datum-form-builder> file actions", () => {
       }
     });
     // A test edit alone is an edit of the form: the page hears of it, with the block in the definition.
-    const more = { scenarios: [...tests.scenarios, { id: "test-2", source: 'test "second"\n  expect hidden fullName' }] };
+    const more = {
+      scenarios: [...tests.scenarios, { id: "test-2", source: 'test "second"\n  expect hidden fullName' }]
+    };
     element.builder!.controller.setTests(more);
     expect(heard.map((detail) => detail.reason)).toEqual(["edit"]);
     expect(heard[0]!.definition.tests).toEqual(more);
@@ -726,7 +785,11 @@ describe("<datum-form-builder> file actions", () => {
     expect(heard).toHaveLength(1);
     expect(heard[0]!.reason).toBe("edit");
     const labelOf = (definition: FormDefinition): unknown =>
-      (definition.root.children?.content?.find((child) => child.id === "fullName")?.configuration as { label?: unknown }).label;
+      (
+        definition.root.children?.content?.find((child) => child.id === "fullName")?.configuration as {
+          label?: unknown;
+        }
+      ).label;
     expect(labelOf(heard[0]!.definition)).toBe("Nam");
     // No stale copy: what the event carried is the definition as it stands.
     expect(heard[0]!.definition).toEqual(element.definition);
@@ -746,7 +809,9 @@ describe("<datum-form-builder> file actions", () => {
     });
     await ready(element);
     const dirtyChanges: boolean[] = [];
-    element.addEventListener("datum-builder-dirty-change", (event) => dirtyChanges.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty));
+    element.addEventListener("datum-builder-dirty-change", (event) =>
+      dirtyChanges.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
     // The shell draws the cue itself, on its bar, from saveState; the host's history slot stays free.
     const cueOf = (el: DatumFormBuilderElement): HTMLElement => q(el, "[data-save-cue]");
     const cue = (): HTMLElement | null => (cueOf(element).hidden ? null : cueOf(element));
@@ -879,7 +944,7 @@ describe("<datum-form-builder> file actions", () => {
   });
 });
 
-describe("file actions on the PDF layouts alone (workspaces=\"pdf\")", () => {
+describe('file actions on the PDF layouts alone (workspaces="pdf")', () => {
   it("shows all three as the builder does, and those its file-actions attribute names", async () => {
     const designer = mount((el) => el.setAttribute("workspaces", "pdf"));
     await ready(designer);

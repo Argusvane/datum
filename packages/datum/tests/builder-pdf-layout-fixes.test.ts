@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
-import type { FormDefinition, PdfConfiguration, PdfGeneratedLayout, PdfRenderProvider, PdfTemplateLayout } from "@argusvane/datum-engine";
+import type {
+  FormDefinition,
+  PdfConfiguration,
+  PdfGeneratedLayout,
+  PdfRenderProvider,
+  PdfTemplateLayout
+} from "@argusvane/datum-engine";
 
 import { sampleDefinition, until } from "./helpers.js";
 
@@ -26,7 +32,11 @@ function generated(id: string, name: string, componentId = "fullName"): PdfGener
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId } }], header: [], footer: [] }
+      children: {
+        body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
@@ -37,11 +47,20 @@ function provider(): PdfRenderProvider {
     id: "fake",
     abiVersion: "1.0.0",
     render: async () => ({ bytes: bytes("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" }),
-    inspect: async () => ({ pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false })
+    inspect: async () => ({
+      pageCount: 1,
+      pages: [{ index: 1, width: 612, height: 792 }],
+      fields: [],
+      hasXfa: false,
+      encrypted: false
+    })
   } as unknown as PdfRenderProvider;
 }
 
-function formBuilder(pdf: PdfConfiguration, listen?: (element: DatumFormBuilderElement) => void): DatumFormBuilderElement {
+function formBuilder(
+  pdf: PdfConfiguration,
+  listen?: (element: DatumFormBuilderElement) => void
+): DatumFormBuilderElement {
   const element = document.createElement("datum-form-builder");
   element.definition = { ...sampleDefinition(), pdf } as FormDefinition;
   element.pdfSupport = { provider: provider() };
@@ -68,11 +87,17 @@ describe("the PDF side keeps the definition honest", () => {
       name: "Paper form",
       template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 8, data: "JVBERi0xLjQK" },
       fields: [],
-      areas: [{ id: "a1", page: 1, rect: { x: 0, y: 0, width: 0, height: 10 }, source: { kind: "literal", value: "x" } }]
+      areas: [
+        { id: "a1", page: 1, rect: { x: 0, y: 0, width: 0, height: 10 }, source: { kind: "literal", value: "x" } }
+      ]
     } as unknown as PdfTemplateLayout;
     const errors: string[] = [];
-    const element = formBuilder({ layouts: [generated("letter", "Letter"), unusable], defaultLayoutId: "paper" }, (el) =>
-      el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message))
+    const element = formBuilder(
+      { layouts: [generated("letter", "Letter"), unusable], defaultLayoutId: "paper" },
+      (el) =>
+        el.addEventListener("datum-error", (event) =>
+          errors.push((event as CustomEvent<{ message: string }>).detail.message)
+        )
     );
     await until(() => element.pdfMode !== undefined && element.savedDefinition !== undefined);
 
@@ -92,11 +117,16 @@ describe("the PDF side keeps the definition honest", () => {
 
   it("opening a named layout, and a copy of it, writes nothing: open, leave and the definition is byte for byte", async () => {
     // The default first: an edit must not reorder the block's keys either.
-    const element = formBuilder({ defaultLayoutId: "a4", layouts: [generated("letter", "Letter"), generated("a4", "A4")] });
+    const element = formBuilder({
+      defaultLayoutId: "a4",
+      layouts: [generated("letter", "Letter"), generated("a4", "A4")]
+    });
     await until(() => element.pdfMode !== undefined && element.savedDefinition !== undefined);
     const loaded = JSON.stringify(element.definition);
     const dirtyEvents: boolean[] = [];
-    element.addEventListener("datum-builder-dirty-change", (event) => dirtyEvents.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty));
+    element.addEventListener("datum-builder-dirty-change", (event) =>
+      dirtyEvents.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
 
     await onPdf(element);
     await element.pdfMode!.selectLayout("letter");
@@ -155,7 +185,9 @@ describe("the PDF side keeps the definition honest", () => {
     mode.replaceLayout("a4", generated("a4", "A4 replaced", "subscribe"));
     await mode.selectLayout("a4");
     await until(() => mode.layoutId === "a4" && mode.ready);
-    expect((mode.controller.snapshot().children!.body![0]!.configuration as { componentId: string }).componentId).toBe("subscribe");
+    expect((mode.controller.snapshot().children!.body![0]!.configuration as { componentId: string }).componentId).toBe(
+      "subscribe"
+    );
     mode.controller.setProperty(mode.controller.rootId(), "title", "Hello");
     const kept = mode.layouts[1] as PdfGeneratedLayout;
     expect(boundTo(kept)).toBe("subscribe");

@@ -8,14 +8,19 @@
  */
 import { kernelRuleExpression } from "../expressions/compile.js";
 import { isEvaluableExpression } from "../expressions/condition-shape.js";
-import type { ArithmeticExpression, BinaryExpression, Expression, LogicalExpression, RuleSource } from "../expressions/expression.js";
+import type {
+  ArithmeticExpression,
+  BinaryExpression,
+  Expression,
+  LogicalExpression,
+  RuleSource
+} from "../expressions/expression.js";
 import { kernelParseFormula } from "../expressions/formula.js";
 import type { FormulaFunctionSignature } from "../expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../expressions/function-table.js";
 import { base64ToBytes } from "./file-upload.js";
 import type { ComponentNode } from "./types.js";
 import { isRecord } from "../util/values.js";
-
 
 /** The root type of a generated layout's tree. */
 export const PDF_DOCUMENT_COMPONENT_TYPE = "pdf-document";
@@ -115,7 +120,8 @@ export function readIccColorSpace(bytes: Uint8Array): 1 | 3 | 4 | undefined {
   if (bytes.length < 128) {
     return undefined;
   }
-  const ascii = (offset: number): string => String.fromCharCode(bytes[offset]!, bytes[offset + 1]!, bytes[offset + 2]!, bytes[offset + 3]!);
+  const ascii = (offset: number): string =>
+    String.fromCharCode(bytes[offset]!, bytes[offset + 1]!, bytes[offset + 2]!, bytes[offset + 3]!);
   if (ascii(36) !== "acsp") {
     return undefined;
   }
@@ -158,8 +164,25 @@ export interface PdfBuiltinProfile {
  * a compact SWOP-compatible CMYK (CGATS TR 001). Press-grade profiles are uploaded or host-stored.
  */
 export const PDF_BUILTIN_PROFILES: readonly PdfBuiltinProfile[] = [
-  { id: "srgb", label: "sRGB IEC61966-2.1", identifier: "sRGB IEC61966-2.1", info: "sRGB IEC61966-2.1", registry: "http://www.color.org", components: 3, file: "sRGB IEC61966-2.1.icc", size: 3144 },
-  { id: "gray", label: "Gray gamma 2.2", identifier: "Gray gamma 2.2", info: "Gray gamma 2.2, D65 white point", components: 1, file: "Gray gamma 2.2.icc", size: 376 },
+  {
+    id: "srgb",
+    label: "sRGB IEC61966-2.1",
+    identifier: "sRGB IEC61966-2.1",
+    info: "sRGB IEC61966-2.1",
+    registry: "http://www.color.org",
+    components: 3,
+    file: "sRGB IEC61966-2.1.icc",
+    size: 3144
+  },
+  {
+    id: "gray",
+    label: "Gray gamma 2.2",
+    identifier: "Gray gamma 2.2",
+    info: "Gray gamma 2.2, D65 white point",
+    components: 1,
+    file: "Gray gamma 2.2.icc",
+    size: 376
+  },
   {
     id: "cmyk",
     label: "CMYK, SWOP-compatible (CGATS TR 001)",
@@ -259,7 +282,10 @@ function attachmentsProblems(value: unknown): string[] {
     return ["attachments must be an object"];
   }
   const problems: string[] = [];
-  if (value.budgetMb !== undefined && (typeof value.budgetMb !== "number" || !Number.isFinite(value.budgetMb) || value.budgetMb < 0)) {
+  if (
+    value.budgetMb !== undefined &&
+    (typeof value.budgetMb !== "number" || !Number.isFinite(value.budgetMb) || value.budgetMb < 0)
+  ) {
     problems.push("attachments.budgetMb must be a number of megabytes, zero or more");
   }
   if (value.onExceeded !== undefined && overflowPolicyOf(value.onExceeded) === undefined) {
@@ -313,7 +339,14 @@ export interface PdfSignatureConfiguration {
 
 export type PdfSignatureCommitmentTypeSetting = "origin" | "receipt" | "delivery" | "sender" | "approval" | "creation";
 
-export const PDF_SIGNATURE_COMMITMENT_TYPE_SETTINGS: readonly PdfSignatureCommitmentTypeSetting[] = ["approval", "origin", "receipt", "delivery", "sender", "creation"];
+export const PDF_SIGNATURE_COMMITMENT_TYPE_SETTINGS: readonly PdfSignatureCommitmentTypeSetting[] = [
+  "approval",
+  "origin",
+  "receipt",
+  "delivery",
+  "sender",
+  "creation"
+];
 
 export interface PdfSignatureCommitmentConfiguration {
   type: PdfSignatureCommitmentTypeSetting;
@@ -324,11 +357,18 @@ export const PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES = 65536;
 
 /** Shared with the resolvers in pdf-layout.ts; not part of the package surface. */
 export function signatureCommitmentOf(value: unknown): PdfSignatureCommitmentConfiguration | undefined {
-  if (!isRecord(value) || typeof value.type !== "string" || !(PDF_SIGNATURE_COMMITMENT_TYPE_SETTINGS as readonly string[]).includes(value.type)) {
+  if (
+    !isRecord(value) ||
+    typeof value.type !== "string" ||
+    !(PDF_SIGNATURE_COMMITMENT_TYPE_SETTINGS as readonly string[]).includes(value.type)
+  ) {
     return undefined;
   }
   const statement = value.statement;
-  return { type: value.type as PdfSignatureCommitmentTypeSetting, ...(typeof statement === "string" && statement.trim() !== "" ? { statement } : {}) };
+  return {
+    type: value.type as PdfSignatureCommitmentTypeSetting,
+    ...(typeof statement === "string" && statement.trim() !== "" ? { statement } : {})
+  };
 }
 
 /** Shared with the resolvers in pdf-layout.ts; not part of the package surface. */
@@ -338,12 +378,18 @@ export function signatureSubFilterOf(value: unknown): PdfSignatureSubFilterSetti
 
 /** Shared with the resolvers in pdf-layout.ts; not part of the package surface. */
 export function signatureCertifyOf(value: unknown): PdfSignatureCertifySetting | undefined {
-  return value === false || value === "noChanges" || value === "formFilling" || value === "annotations" ? value : undefined;
+  return value === false || value === "noChanges" || value === "formFilling" || value === "annotations"
+    ? value
+    : undefined;
 }
 
 /** Shared with the resolvers in pdf-layout.ts; not part of the package surface. */
 export function isRect(value: unknown): value is [number, number, number, number] {
-  return Array.isArray(value) && value.length === 4 && value.every((entry) => typeof entry === "number" && Number.isFinite(entry));
+  return (
+    Array.isArray(value) &&
+    value.length === 4 &&
+    value.every((entry) => typeof entry === "number" && Number.isFinite(entry))
+  );
 }
 
 /** What is wrong with a `signature` block; nothing for an absent one. */
@@ -374,8 +420,16 @@ function signatureProblems(value: unknown): string[] {
       problems.push("signature.appearance.rect must be four numbers: x, y, width, height");
     }
   }
-  if (value.placeholderBytes !== undefined && (typeof value.placeholderBytes !== "number" || !Number.isInteger(value.placeholderBytes) || value.placeholderBytes <= 0 || value.placeholderBytes > PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES)) {
-    problems.push(`signature.placeholderBytes must be a whole number of bytes up to ${PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES}`);
+  if (
+    value.placeholderBytes !== undefined &&
+    (typeof value.placeholderBytes !== "number" ||
+      !Number.isInteger(value.placeholderBytes) ||
+      value.placeholderBytes <= 0 ||
+      value.placeholderBytes > PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES)
+  ) {
+    problems.push(
+      `signature.placeholderBytes must be a whole number of bytes up to ${PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES}`
+    );
   }
   return problems;
 }
@@ -638,7 +692,15 @@ export function validatePdfLayout(layout: unknown): string[] {
           }
           const rect = area.rect;
           const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-          if (!isRecord(rect) || !finite(rect.x) || !finite(rect.y) || !finite(rect.width) || !finite(rect.height) || rect.width <= 0 || rect.height <= 0) {
+          if (
+            !isRecord(rect) ||
+            !finite(rect.x) ||
+            !finite(rect.y) ||
+            !finite(rect.width) ||
+            !finite(rect.height) ||
+            rect.width <= 0 ||
+            rect.height <= 0
+          ) {
             problems.push(`areas[${index}] ("${name}") needs a rect with a positive width and height`);
           }
           if (!isRecord(area.source) || typeof area.source.kind !== "string") {
@@ -647,7 +709,10 @@ export function validatePdfLayout(layout: unknown): string[] {
           if (area.field !== undefined) {
             if (!isRecord(area.field)) {
               problems.push(`areas[${index}] ("${name}") field must be an object`);
-            } else if (area.field.name !== undefined && (typeof area.field.name !== "string" || area.field.name.trim() === "" || area.field.name.includes(".."))) {
+            } else if (
+              area.field.name !== undefined &&
+              (typeof area.field.name !== "string" || area.field.name.trim() === "" || area.field.name.includes(".."))
+            ) {
               problems.push(`areas[${index}] ("${name}") field needs a name`);
             }
           }
@@ -680,8 +745,13 @@ function conformanceProblems(value: unknown): string[] {
       problems.push("conformance.outputIntent must be an object");
     } else if (!isAssetSource(value.outputIntent.profile)) {
       problems.push("conformance.outputIntent needs a profile with a storage kind (and its data when base64)");
-    } else if (value.outputIntent.profile.storage === PDF_BUILTIN_ASSET_STORAGE && !isIccProfileSource(value.outputIntent.profile)) {
-      problems.push(`conformance.outputIntent.profile names no built-in profile (${PDF_BUILTIN_PROFILES.map((entry) => entry.id).join(", ")})`);
+    } else if (
+      value.outputIntent.profile.storage === PDF_BUILTIN_ASSET_STORAGE &&
+      !isIccProfileSource(value.outputIntent.profile)
+    ) {
+      problems.push(
+        `conformance.outputIntent.profile names no built-in profile (${PDF_BUILTIN_PROFILES.map((entry) => entry.id).join(", ")})`
+      );
     } else if (!isIccProfileSource(value.outputIntent.profile)) {
       problems.push("conformance.outputIntent.profile is not an ICC profile");
     }
@@ -705,9 +775,7 @@ export function readPdfConfiguration(definition: { pdf?: unknown } | undefined):
   if (!isRecord(pdf) || !Array.isArray(pdf.layouts)) {
     return [];
   }
-  return pdf.layouts.filter(
-    (layout): layout is PdfLayoutDocument => validatePdfLayout(layout).length === 0
-  );
+  return pdf.layouts.filter((layout): layout is PdfLayoutDocument => validatePdfLayout(layout).length === 0);
 }
 
 /** The `defaultLayoutId` a definition names, when it is a string. */
@@ -742,9 +810,7 @@ export type PdfConditionEvaluate = (expression: Expression, values: Record<strin
  * operand — which never holds. Only the layout's top level is read; the designer lifts a `when`
  * edited on the document root back there, so there is one place to look.
  */
-export type PdfLayoutCondition =
-  | { evaluable: true; expression: Expression }
-  | { evaluable: false; written: unknown };
+export type PdfLayoutCondition = { evaluable: true; expression: Expression } | { evaluable: false; written: unknown };
 
 /**
  * The signatures a PDF condition or an expression source is parsed against: the built-in
@@ -807,7 +873,10 @@ function withPluginCallsMasked(expression: Expression, names: ReadonlySet<string
     case "if":
       return {
         ...expression,
-        cases: expression.cases.map((entry) => ({ when: withPluginCallsMasked(entry.when, names), then: withPluginCallsMasked(entry.then, names) })),
+        cases: expression.cases.map((entry) => ({
+          when: withPluginCallsMasked(entry.when, names),
+          then: withPluginCallsMasked(entry.then, names)
+        })),
         ...(expression.else !== undefined ? { else: withPluginCallsMasked(expression.else, names) } : {})
       };
     default:
@@ -821,7 +890,10 @@ function withPluginCallsMasked(expression: Expression, names: ReadonlySet<string
  * author wrote stays as `written` when it cannot be run, so a finding can show it. `functions`
  * names the plugin functions a condition may call beside the built-ins.
  */
-export function readPdfLayoutCondition(layout: { when?: unknown }, functions?: readonly string[]): PdfLayoutCondition | undefined {
+export function readPdfLayoutCondition(
+  layout: { when?: unknown },
+  functions?: readonly string[]
+): PdfLayoutCondition | undefined {
   const written = layout.when;
   if (written === undefined || written === null) {
     return undefined;
@@ -879,7 +951,9 @@ export function selectPdfLayout(
   const layouts = readPdfConfiguration(definition);
   if (request.layoutId !== undefined) {
     const asked = layouts.find((layout) => layout.id === request.layoutId);
-    return asked ? { layout: asked, choice: "asked", failed: [] } : { layout: undefined, choice: "derived", failed: [] };
+    return asked
+      ? { layout: asked, choice: "asked", failed: [] }
+      : { layout: undefined, choice: "derived", failed: [] };
   }
   const failed: PdfLayoutConditionFailure[] = [];
   const { evaluate, values: valuesOf } = request;
@@ -899,7 +973,11 @@ export function selectPdfLayout(
       try {
         holds = evaluate(condition.expression, values) === true;
       } catch (error) {
-        failed.push({ layoutId: layout.id, reason: "threw", message: error instanceof Error ? error.message : String(error) });
+        failed.push({
+          layoutId: layout.id,
+          reason: "threw",
+          message: error instanceof Error ? error.message : String(error)
+        });
         continue;
       }
       if (holds) {
@@ -922,8 +1000,13 @@ export function selectPdfLayout(
  * first), each once. A host that must have a layout's template bytes, fonts or signer ready
  * before it knows the answers prepares for all of these. Empty: a layout is derived.
  */
-export function pdfLayoutCandidates(definition: { pdf?: unknown } | undefined, functions?: readonly string[]): PdfLayoutDocument[] {
-  const candidates = readPdfConfiguration(definition).filter((layout) => readPdfLayoutCondition(layout, functions)?.evaluable === true);
+export function pdfLayoutCandidates(
+  definition: { pdf?: unknown } | undefined,
+  functions?: readonly string[]
+): PdfLayoutDocument[] {
+  const candidates = readPdfConfiguration(definition).filter(
+    (layout) => readPdfLayoutCondition(layout, functions)?.evaluable === true
+  );
   const fallback = selectPdfLayout(definition).layout;
   if (fallback && !candidates.includes(fallback)) {
     candidates.push(fallback);

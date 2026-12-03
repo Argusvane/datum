@@ -18,7 +18,10 @@ function entryText(value: unknown): string | undefined {
 }
 
 /** Every reference of the translations map, appended to `out`. */
-export function collectTranslationReferences(translations: FormTranslations | undefined, out: Reference[] = []): Reference[] {
+export function collectTranslationReferences(
+  translations: FormTranslations | undefined,
+  out: Reference[] = []
+): Reference[] {
   if (!isRecord(translations)) {
     return out;
   }
@@ -28,17 +31,29 @@ export function collectTranslationReferences(translations: FormTranslations | un
     }
     if (isRecord(entries.components)) {
       for (const owner of Object.keys(entries.components)) {
-        out.push({ kind: "translation-owner", site: { document: "translations", path: [locale, "components", owner], locale }, target: { type: "component", id: owner } });
+        out.push({
+          kind: "translation-owner",
+          site: { document: "translations", path: [locale, "components", owner], locale },
+          target: { type: "component", id: owner }
+        });
       }
     }
     if (isRecord(entries.journeys)) {
       for (const [journeyId, journey] of Object.entries(entries.journeys)) {
-        for (const [pageId, page] of Object.entries(isRecord(journey) && isRecord(journey.pages) ? journey.pages : {})) {
+        for (const [pageId, page] of Object.entries(
+          isRecord(journey) && isRecord(journey.pages) ? journey.pages : {}
+        )) {
           const labels = isRecord(page) && isRecord(page.review) ? page.review.labels : undefined;
           for (const key of isRecord(labels) ? Object.keys(labels) : []) {
             out.push({
               kind: "translation-review-label",
-              site: { document: "translations", path: [locale, "journeys", journeyId, "pages", pageId, "review", "labels", key], locale, journey: { id: journeyId, index: -1, valid: true }, page: { id: pageId, index: -1 } },
+              site: {
+                document: "translations",
+                path: [locale, "journeys", journeyId, "pages", pageId, "review", "labels", key],
+                locale,
+                journey: { id: journeyId, index: -1, valid: true },
+                page: { id: pageId, index: -1 }
+              },
               target: { type: "component", id: key }
             });
           }
@@ -50,7 +65,16 @@ export function collectTranslationReferences(translations: FormTranslations | un
       const region = print![band];
       const text = entryText(isRecord(region) ? region[slot] : undefined);
       if (text !== undefined) {
-        out.push({ kind: "translation-print-slot", site: { document: "translations", path: [locale, "form", "print", band, slot, "text"], locale, property: `print.${band}.${slot}` }, target: { type: "template", text } });
+        out.push({
+          kind: "translation-print-slot",
+          site: {
+            document: "translations",
+            path: [locale, "form", "print", band, slot, "text"],
+            locale,
+            property: `print.${band}.${slot}`
+          },
+          target: { type: "template", text }
+        });
       }
     }
   }

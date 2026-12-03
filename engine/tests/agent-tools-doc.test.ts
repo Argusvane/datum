@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BUILDER_AGENT_TOOL_NAMES } from "../form-engine/agent/builder/tools.js";
-import { CHECK_COMMAND, REFERENCE_PATH, REWRITE_COMMAND, diffSummary, referenceTools, renderAgentToolsReference } from "../scripts/agent-tools-reference.js";
+import {
+  CHECK_COMMAND,
+  REFERENCE_PATH,
+  REWRITE_COMMAND,
+  diffSummary,
+  referenceTools,
+  renderAgentToolsReference
+} from "../scripts/agent-tools-reference.js";
 import { agentBuilder, okOf, uiStub } from "./fixtures/agent-builder.js";
 
 /**
@@ -48,7 +55,15 @@ describe("docs/reference/agent-tools.md", () => {
   it("is what the generator renders from the catalogues now", () => {
     const fresh = renderAgentToolsReference();
     // The message names the command, so a failing run says how to fix it.
-    expect(reference === fresh, "docs/reference/agent-tools.md is stale; run `" + REWRITE_COMMAND + "` in engine/ and commit the result (`" + CHECK_COMMAND + "` shows the difference).\n" + diffSummary(reference, fresh)).toBe(true);
+    expect(
+      reference === fresh,
+      "docs/reference/agent-tools.md is stale; run `" +
+        REWRITE_COMMAND +
+        "` in engine/ and commit the result (`" +
+        CHECK_COMMAND +
+        "` shows the difference).\n" +
+        diffSummary(reference, fresh)
+    ).toBe(true);
   });
 
   it("has a section for each of the thirty-eight tools, the builder's in BUILDER_AGENT_TOOL_NAMES order", () => {
@@ -68,7 +83,10 @@ describe("docs/reference/agent-tools.md", () => {
     const { form, builder } = referenceTools();
     const wrong: string[] = [];
     for (const tool of [...form, ...builder]) {
-      const line = referenceSection(tool.name).split("\n").find((entry) => entry.startsWith("- Annotations: ")) ?? "";
+      const line =
+        referenceSection(tool.name)
+          .split("\n")
+          .find((entry) => entry.startsWith("- Annotations: ")) ?? "";
       const claims = line.includes("the browser asks the person to confirm");
       if (claims !== (tool.annotations.consequentialHint === true) || line.includes("`consequentialHint`") !== claims) {
         wrong.push(tool.name);
@@ -88,8 +106,12 @@ describe("docs/reference/agent-tools.md", () => {
     const begun = okOf(await agentBuilder({ ui: uiStub() }).execute("begin_session", { purpose: "Doc check" }));
     expect(begun.locked).toBe(true);
     expect("pausedTyping" in begun).toBe(false);
-    expect(flatReference).toContain("On a builder page the result has the same shape with `locked: true` and no `pausedTyping`;");
-    expect(flatReference).toContain("`begin_session` answers the shape shown for a form with `locked: true` and no `pausedTyping`;");
+    expect(flatReference).toContain(
+      "On a builder page the result has the same shape with `locked: true` and no `pausedTyping`;"
+    );
+    expect(flatReference).toContain(
+      "`begin_session` answers the shape shown for a form with `locked: true` and no `pausedTyping`;"
+    );
   });
 
   it("lists every warning code the builder writes for fromData and keep", () => {
@@ -123,7 +145,9 @@ describe("docs/agent-tools.md", () => {
     const testing = guide.slice(guide.indexOf("\n## Testing your page\n"));
     // A listener that waited for registered: true only would hang on a refused page instead of
     // failing with the reason.
-    expect(testing).toContain('document.addEventListener("datum-agent-tools", (event) => resolve(event.detail), { once: true });');
+    expect(testing).toContain(
+      'document.addEventListener("datum-agent-tools", (event) => resolve(event.detail), { once: true });'
+    );
     expect(testing).toContain("if (!detail.registered) throw new Error(detail.reason);");
     expect(testing).not.toContain("if (event.detail.registered)");
   });

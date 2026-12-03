@@ -82,7 +82,10 @@ function alignOr(value: unknown, fallback: ChromePartAlign): ChromePartAlign {
   return ALIGNS.has(value) ? (value as ChromePartAlign) : fallback;
 }
 
-function justifyOr(value: unknown, fallback: "start" | "center" | "end" | "space-between"): "start" | "center" | "end" | "space-between" {
+function justifyOr(
+  value: unknown,
+  fallback: "start" | "center" | "end" | "space-between"
+): "start" | "center" | "end" | "space-between" {
   return JUSTIFIES.has(value) ? (value as "start" | "center" | "end" | "space-between") : fallback;
 }
 
@@ -138,11 +141,18 @@ function textOf(part: ChromePart, property: ChromeTextProperty, region: RegionDr
 /** The form's own title or description (`form > <property>`) worded for the locale. */
 function formTextOf(property: "title" | "description", region: RegionDraw): string | undefined {
   const authored = region.rootConfiguration?.[property];
-  return typeof authored === "string" ? nonBlank(resolveText(authored, addressOf.form(property), region.draw.form.locale, region.sources)) : undefined;
+  return typeof authored === "string"
+    ? nonBlank(resolveText(authored, addressOf.form(property), region.draw.form.locale, region.sources))
+    : undefined;
 }
 
 /** The part drawn through the binding's chrome adapter for its type, else as the renderer's own markup. */
-function adapted(part: ChromePart, region: RegionDraw, extra: Partial<ChromeState>, drawn?: TemplateResult): TemplateResult {
+function adapted(
+  part: ChromePart,
+  region: RegionDraw,
+  extra: Partial<ChromeState>,
+  drawn?: TemplateResult
+): TemplateResult {
   const form = region.draw.form;
   const state: ChromeState = {
     part: part.type,
@@ -186,7 +196,9 @@ function switcherPart(part: ChromePart, region: RegionDraw): TemplateResult | un
     words: region.draw.words
   };
   const hook = live.binding.languageSwitcher ?? live.datum.languageSwitcher;
-  const content = (hook ? live.call("languageSwitcher", part.type, () => hook.call(live.binding, state)) : undefined) ?? datumLanguageSwitcher(state);
+  const content =
+    (hook ? live.call("languageSwitcher", part.type, () => hook.call(live.binding, state)) : undefined) ??
+    datumLanguageSwitcher(state);
   return adapted(part, region, {}, content);
 }
 
@@ -204,7 +216,15 @@ function imagePart(part: ChromePart, region: RegionDraw): TemplateResult | undef
   const alt = textOf(part, "alt", region) ?? "";
   const width = positive(part.width);
   const height = positive(part.height);
-  return adapted(part, region, { image: { src, alt, ...(safeHref ? { href: safeHref } : {}), ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } });
+  return adapted(part, region, {
+    image: {
+      src,
+      alt,
+      ...(safeHref ? { href: safeHref } : {}),
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {})
+    }
+  });
 }
 
 function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefined {
@@ -247,7 +267,9 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
     case "group": {
       // A group without a list of parts (a hand-built one) draws nothing rather than throwing.
       const children: readonly ChromePart[] = Array.isArray(part.parts) ? part.parts : [];
-      const drawn = children.map((child) => partView(child, region)).filter((view): view is TemplateResult => view !== undefined);
+      const drawn = children
+        .map((child) => partView(child, region))
+        .filter((view): view is TemplateResult => view !== undefined);
       if (drawn.length === 0) {
         return undefined;
       }
@@ -268,7 +290,10 @@ function defaultAlign(part: ChromePart): ChromePartAlign {
 
 /** Whether any part, at any depth of groups, is a `form-title`. */
 function holdsTitle(parts: readonly ChromePart[]): boolean {
-  return parts.some((part) => part.type === "form-title" || (part.type === "group" && Array.isArray(part.parts) && holdsTitle(part.parts)));
+  return parts.some(
+    (part) =>
+      part.type === "form-title" || (part.type === "group" && Array.isArray(part.parts) && holdsTitle(part.parts))
+  );
 }
 
 // ── The feature ────────────────────────────────────────────────────────────────────────────
@@ -291,7 +316,11 @@ function formNameOf(draw: DrawContext): string | undefined {
   if (root === undefined || root.kind !== "group" || root.legend === undefined || root.legend.trim() === "") {
     return undefined;
   }
-  const adapter = draw.live.call("formLabelled", root.id, () => draw.live.resolve<GroupAdapter>("group", root.type, root.base)?.adapter);
+  const adapter = draw.live.call(
+    "formLabelled",
+    root.id,
+    () => draw.live.resolve<GroupAdapter>("group", root.type, root.base)?.adapter
+  );
   return adapter?.formLabelled === true ? root.legend : undefined;
 }
 
@@ -299,7 +328,9 @@ function formNameOf(draw: DrawContext): string | undefined {
 export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
   const rootConfigurationOf = (live: LiveContext): { title?: unknown; description?: unknown } | undefined => {
     const configuration = live.runtime.formRoot().configuration;
-    return configuration !== null && typeof configuration === "object" ? (configuration as { title?: unknown; description?: unknown }) : undefined;
+    return configuration !== null && typeof configuration === "object"
+      ? (configuration as { title?: unknown; description?: unknown })
+      : undefined;
   };
 
   /** The host's chrome, read again where it is drawn: often an administrator's JSON, no more trusted than the form. */
@@ -308,32 +339,37 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
     form: readFormChromeConfiguration(rootConfigurationOf(live))
   });
 
-  const switcher = (live: LiveContext): ((code: string) => boolean) => (code) => {
-    const runtime = live.runtime as unknown as ChromeRuntime & { state(): { locale: string } };
-    if (!live.mounted() || live.busy() === "submitting") {
-      return false;
-    }
-    if (options.translations?.() === false) {
-      live.warnOnce("chrome:translations", "The language switch is ignored: the host's features leave out translations.");
-      return false;
-    }
-    if (runtime.setLocale === undefined) {
-      return false;
-    }
-    if (code === runtime.state().locale) {
-      return true;
-    }
-    try {
-      runtime.setLocale(code);
-      live.emit(LOCALE_APPLIED_EVENT, { locale: code });
-      return true;
-    } catch (thrown) {
-      live.emit(LOCALE_REJECTED_EVENT, { locale: code, message: messageOf(thrown) });
-      // A select shows the pick; the draw puts it back to the locale the form is still in.
-      live.redraw();
-      return false;
-    }
-  };
+  const switcher =
+    (live: LiveContext): ((code: string) => boolean) =>
+    (code) => {
+      const runtime = live.runtime as unknown as ChromeRuntime & { state(): { locale: string } };
+      if (!live.mounted() || live.busy() === "submitting") {
+        return false;
+      }
+      if (options.translations?.() === false) {
+        live.warnOnce(
+          "chrome:translations",
+          "The language switch is ignored: the host's features leave out translations."
+        );
+        return false;
+      }
+      if (runtime.setLocale === undefined) {
+        return false;
+      }
+      if (code === runtime.state().locale) {
+        return true;
+      }
+      try {
+        runtime.setLocale(code);
+        live.emit(LOCALE_APPLIED_EVENT, { locale: code });
+        return true;
+      } catch (thrown) {
+        live.emit(LOCALE_REJECTED_EVENT, { locale: code, message: messageOf(thrown) });
+        // A select shows the pick; the draw puts it back to the locale the form is still in.
+        live.redraw();
+        return false;
+      }
+    };
 
   /** The host's heading level for the form; 1 when left out or not a finite number. */
   const headingLevel = (): number => {
@@ -365,7 +401,11 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
     const shared = regionDraw(region, draw);
     const rows = parts.flatMap((part) => {
       const view = partView(part, shared);
-      return view === undefined ? [] : [html`<div class="datum-form__chrome-row datum-form__chrome-row--${alignOr(part.align, defaultAlign(part))}">${view}</div>`];
+      return view === undefined
+        ? []
+        : [
+            html`<div class="datum-form__chrome-row datum-form__chrome-row--${alignOr(part.align, defaultAlign(part))}">${view}</div>`
+          ];
     });
     if (rows.length === 0) {
       return nothing;
@@ -388,7 +428,9 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
       return nothing;
     }
     const title = formTextOf("title", regionDraw("header", draw));
-    return title === undefined ? nothing : draw.fallback(headingElement(headingLevel(), "datum-form__title", undefined, title));
+    return title === undefined
+      ? nothing
+      : draw.fallback(headingElement(headingLevel(), "datum-form__title", undefined, title));
   };
 
   return {
@@ -408,7 +450,10 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
       // A frame id no binding draws (a definition saved for a binding that drew it, opened under one that does not) is drawn in the default frame.
       const known = isKnownFrame(requested, draw.live.binding.frames, draw.live.datum.frames);
       if (!known) {
-        draw.live.warnOnce(`frame:${requested}`, `The frame "${requested}" is drawn by no binding: the form is drawn in the default frame.`);
+        draw.live.warnOnce(
+          `frame:${requested}`,
+          `The frame "${requested}" is drawn by no binding: the form is drawn in the default frame.`
+        );
       }
       const frame = known ? requested : SEAMLESS_FRAME_ID;
       const name = formNameOf(draw);
@@ -416,7 +461,9 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
         ...(frame === SEAMLESS_FRAME_ID ? {} : { "data-frame": frame }),
         ...(name !== undefined ? { "aria-label": name } : {})
       };
-      return frame === SEAMLESS_FRAME_ID && name === undefined ? undefined : { classes: frame === SEAMLESS_FRAME_ID ? [] : [frameClassName(frame)], attributes };
+      return frame === SEAMLESS_FRAME_ID && name === undefined
+        ? undefined
+        : { classes: frame === SEAMLESS_FRAME_ID ? [] : [frameClassName(frame)], attributes };
     }
   };
 }

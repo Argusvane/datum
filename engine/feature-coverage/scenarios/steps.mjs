@@ -7,10 +7,21 @@ const state = (t) =>
   t.page.evaluate(() => {
     const root = window.fc.hostElement().shadowRoot;
     return {
-      shown: Array.from(root.querySelectorAll("[data-step-panel]")).filter((p) => !p.hidden).map((p) => p.getAttribute("data-step-panel")),
-      current: Array.from(root.querySelectorAll("[aria-current=step]")).map((el) => el.querySelector("[data-step-select]")?.getAttribute("data-step-select")),
-      statuses: Object.fromEntries(Array.from(root.querySelectorAll("[data-step-status]")).map((li) => [li.querySelector("[data-step-select]")?.getAttribute("data-step-select"), li.getAttribute("data-step-status")])),
-      disabled: Array.from(root.querySelectorAll("[data-step-select][aria-disabled=true]")).map((b) => b.getAttribute("data-step-select")),
+      shown: Array.from(root.querySelectorAll("[data-step-panel]"))
+        .filter((p) => !p.hidden)
+        .map((p) => p.getAttribute("data-step-panel")),
+      current: Array.from(root.querySelectorAll("[aria-current=step]")).map((el) =>
+        el.querySelector("[data-step-select]")?.getAttribute("data-step-select")
+      ),
+      statuses: Object.fromEntries(
+        Array.from(root.querySelectorAll("[data-step-status]")).map((li) => [
+          li.querySelector("[data-step-select]")?.getAttribute("data-step-select"),
+          li.getAttribute("data-step-status")
+        ])
+      ),
+      disabled: Array.from(root.querySelectorAll("[data-step-select][aria-disabled=true]")).map((b) =>
+        b.getAttribute("data-step-select")
+      ),
       progress: root.querySelector(".datum-form__step-progress")?.textContent.replace(/\s+/g, " ").trim()
     };
   });
@@ -28,7 +39,11 @@ export default {
     t.check("STP-03: the progress line says where the person is", /Step 1 of 2/.test(s.progress ?? ""), s.progress);
     const live = (await t.liveText()).some((r) => r.politeness === "polite" && /Step 1 of 2/.test(r.text));
     t.check("STP-03: and is a polite live region", live);
-    const names = await t.page.evaluate(() => Array.from(window.fc.hostElement().shadowRoot.querySelectorAll("[data-step-panel]")).map((p) => p.getAttribute("aria-labelledby")));
+    const names = await t.page.evaluate(() =>
+      Array.from(window.fc.hostElement().shadowRoot.querySelectorAll("[data-step-panel]")).map((p) =>
+        p.getAttribute("aria-labelledby")
+      )
+    );
     t.equal(names, ["step1__label", "step2__label"], "STP-03: each panel is named by its heading");
     await t.shared("first step");
 
@@ -37,7 +52,11 @@ export default {
     s = await state(t);
     t.equal(s.shown, ["step1"], "STP-01: Continue with errors stays on the step");
     await t.expectFocus({ region: "summary" }, "STP-01: and takes focus to the error summary");
-    t.equal((await t.errors()).map((e) => e.path), ["name"], "STP-01: the error is the step's required name");
+    t.equal(
+      (await t.errors()).map((e) => e.path),
+      ["name"],
+      "STP-01: the error is the step's required name"
+    );
 
     // A step ahead cannot be entered while this one holds an error.
     await t.page.locator('[data-step-select="step2"]').click({ force: true });

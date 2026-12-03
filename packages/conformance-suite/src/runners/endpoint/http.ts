@@ -65,7 +65,11 @@ export class TransportError extends Error {
      * How long the exchange ran before it failed (timed like a response's `timing.totalMs`), and
      * whether the request went out at all (false: the connection never opened).
      */
-    public readonly waited: { sent: boolean; ms: number; connectMs: number | null } = { sent: false, ms: 0, connectMs: null }
+    public readonly waited: { sent: boolean; ms: number; connectMs: number | null } = {
+      sent: false,
+      ms: 0,
+      connectMs: null
+    }
   ) {
     super(message);
     this.name = "TransportError";
@@ -198,7 +202,9 @@ export class HttpClient {
       return;
     }
     if (!this.allowed.some((entry) => entry.method === method && entry.url === href)) {
-      throw new AllowlistViolation(`${method} ${href} is not one of the routes of form "${this.options.target.formId}"`);
+      throw new AllowlistViolation(
+        `${method} ${href} is not one of the routes of form "${this.options.target.formId}"`
+      );
     }
   }
 
@@ -224,12 +230,24 @@ export class HttpClient {
   }
 
   private async once(spec: HttpRequestSpec): Promise<HttpResponse> {
-    const headers: Record<string, string> = { accept: "application/json", ...(spec.anonymous === true ? {} : this.options.headers), ...(spec.headers ?? {}) };
+    const headers: Record<string, string> = {
+      accept: "application/json",
+      ...(spec.anonymous === true ? {} : this.options.headers),
+      ...(spec.headers ?? {})
+    };
     if (this.fetchImpl === undefined && !Object.keys(headers).some((name) => name.toLowerCase() === "user-agent")) {
       // node:http sends none (fetch sent "node"); a firewall in front of a site may refuse a request without one.
       headers["user-agent"] = `datum-security-check/${SUITE_VERSION}`;
     }
-    const { status, headers: headerMap, bytes, truncated, timing } = this.fetchImpl === undefined ? await this.overHttp(spec, headers) : await this.overFetch(this.fetchImpl, spec, headers);
+    const {
+      status,
+      headers: headerMap,
+      bytes,
+      truncated,
+      timing
+    } = this.fetchImpl === undefined
+      ? await this.overHttp(spec, headers)
+      : await this.overFetch(this.fetchImpl, spec, headers);
     const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     let json: unknown;
     let jsonOk = false;
@@ -241,7 +259,17 @@ export class HttpClient {
         jsonOk = false;
       }
     }
-    return { status, headers: headerMap, text, bytes: bytes.length, truncated, json, jsonOk, elapsedMs: timing.totalMs, timing };
+    return {
+      status,
+      headers: headerMap,
+      text,
+      bytes: bytes.length,
+      truncated,
+      json,
+      jsonOk,
+      elapsedMs: timing.totalMs,
+      timing
+    };
   }
 
   /** The default transport: one connection per request, timed from the open connection. */
@@ -260,14 +288,24 @@ export class HttpClient {
         if (error.timedOut) {
           throw new TransportError(`no answer within ${this.options.timeoutMs} ms`, true, error.waited);
         }
-        throw new TransportError(error.phase === "response" ? `the answer was cut off: ${error.message}` : `cannot reach the server: ${error.message}`, false, error.waited);
+        throw new TransportError(
+          error.phase === "response"
+            ? `the answer was cut off: ${error.message}`
+            : `cannot reach the server: ${error.message}`,
+          false,
+          error.waited
+        );
       }
       throw error;
     }
   }
 
   /** A replaced transport (tests): the fetch call to its resolution is the first byte, the body read the last. */
-  private async overFetch(fetchImpl: typeof fetch, spec: HttpRequestSpec, headers: Record<string, string>): Promise<RawAnswer> {
+  private async overFetch(
+    fetchImpl: typeof fetch,
+    spec: HttpRequestSpec,
+    headers: Record<string, string>
+  ): Promise<RawAnswer> {
     const started = performance.now();
     let response: Response;
     try {
@@ -281,7 +319,11 @@ export class HttpClient {
     } catch (error) {
       const name = (error as { name?: string } | null)?.name;
       const timedOut = name === "TimeoutError" || name === "AbortError";
-      throw new TransportError(timedOut ? `no answer within ${this.options.timeoutMs} ms` : `cannot reach the server: ${describeCause(error)}`, timedOut, { sent: timedOut, ms: performance.now() - started, connectMs: null });
+      throw new TransportError(
+        timedOut ? `no answer within ${this.options.timeoutMs} ms` : `cannot reach the server: ${describeCause(error)}`,
+        timedOut,
+        { sent: timedOut, ms: performance.now() - started, connectMs: null }
+      );
     }
     const firstByteMs = performance.now() - started;
     let bytes: Uint8Array;
@@ -290,13 +332,23 @@ export class HttpClient {
       ({ bytes, truncated } = await readBounded(response));
     } catch (error) {
       const name = (error as { name?: string } | null)?.name;
-      throw new TransportError(`the answer was cut off: ${describeCause(error)}`, name === "TimeoutError" || name === "AbortError", { sent: true, ms: performance.now() - started, connectMs: null });
+      throw new TransportError(
+        `the answer was cut off: ${describeCause(error)}`,
+        name === "TimeoutError" || name === "AbortError",
+        { sent: true, ms: performance.now() - started, connectMs: null }
+      );
     }
     const headerMap: Record<string, string> = {};
     response.headers.forEach((value, name) => {
       headerMap[name.toLowerCase()] = value;
     });
-    return { status: response.status, headers: headerMap, bytes, truncated, timing: { connectMs: null, firstByteMs, totalMs: performance.now() - started } };
+    return {
+      status: response.status,
+      headers: headerMap,
+      bytes,
+      truncated,
+      timing: { connectMs: null, firstByteMs, totalMs: performance.now() - started }
+    };
   }
 
   private record(spec: HttpRequestSpec, response: HttpResponse): void {

@@ -1,6 +1,12 @@
 import { kernelFormulaPolicy, kernelRegexRisky, kernelRegexTooDeep } from "../../core/expressions/compile.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources,
+  type TranslationCatalog
+} from "../../core/localization/translations.js";
 import type { ValidationContext, ValidationResult, ValidationStage } from "../../core/schema/contracts.js";
 import {
   kernelAnswerBoundCode,
@@ -194,7 +200,13 @@ export interface FieldConstraint {
    * the grid's rows, nothing else.
    */
   rows?:
-    | { collection: string; min: number; max?: number | undefined; minRule?: true | undefined; maxRule?: true | undefined }
+    | {
+        collection: string;
+        min: number;
+        max?: number | undefined;
+        minRule?: true | undefined;
+        maxRule?: true | undefined;
+      }
     | undefined;
 }
 
@@ -307,7 +319,10 @@ export interface CollectFieldConstraintsOptions {
  * builds its own pipeline (or a server re-validating a submission) needs the same reading of
  * the tree the stage uses, rather than a second interpretation of it.
  */
-export function collectFieldConstraints(authored: ComponentNode, options: CollectFieldConstraintsOptions = {}): FieldConstraint[] {
+export function collectFieldConstraints(
+  authored: ComponentNode,
+  options: CollectFieldConstraintsOptions = {}
+): FieldConstraint[] {
   // Every caller reads one shape: a grid with no collection binding is bound at its
   // id, as the kernel binds it, so a stage built
   // over an authored root (a host's pipeline, the builder's Try it) checks what the sandbox
@@ -537,7 +552,12 @@ export function isEmptyValue(value: unknown, type: string): boolean {
     return value !== true;
   }
   if (type === "checkboxes") {
-    return value === null || typeof value !== "object" || Array.isArray(value) || !Object.values(value).some((entry) => entry === true);
+    return (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      !Object.values(value).some((entry) => entry === true)
+    );
   }
   if (value === undefined || value === null) {
     return true;
@@ -692,7 +712,10 @@ export function createFieldConstraintsStage(
       constraints
         .filter((constraint) => constraint.pattern)
         .map((constraint) => {
-          if (options.riskyPatterns !== "allow" && kernelRegexRisky((constraint.pattern as FieldPatternConstraint).source)) {
+          if (
+            options.riskyPatterns !== "allow" &&
+            kernelRegexRisky((constraint.pattern as FieldPatternConstraint).source)
+          ) {
             risky.add(constraint);
             return [constraint, undefined];
           }
@@ -883,7 +906,15 @@ export function createFieldConstraintsStage(
         }
         const message =
           pattern.message !== undefined
-            ? resolveText(pattern.message, addressOf.component(constraint.componentId, "patternMessage"), context.locale ?? "en", options.textSources ?? { translations: (context as FieldConstraintsContext).translations, catalog: (context as FieldConstraintsContext).catalog })
+            ? resolveText(
+                pattern.message,
+                addressOf.component(constraint.componentId, "patternMessage"),
+                context.locale ?? "en",
+                options.textSources ?? {
+                  translations: (context as FieldConstraintsContext).translations,
+                  catalog: (context as FieldConstraintsContext).catalog
+                }
+              )
             : undefined;
         errors.push({
           code: "pattern",
@@ -911,8 +942,13 @@ export function createFieldConstraintsStage(
         if (indexes.length > 0) {
           return indexes.length;
         }
-        const posted = Object.prototype.hasOwnProperty.call(context.values, collection) ? context.values[collection] : undefined;
-        return Array.isArray(posted) && posted.every((row) => row !== null && typeof row === "object" && !Array.isArray(row)) ? posted.length : 0;
+        const posted = Object.prototype.hasOwnProperty.call(context.values, collection)
+          ? context.values[collection]
+          : undefined;
+        return Array.isArray(posted) &&
+          posted.every((row) => row !== null && typeof row === "object" && !Array.isArray(row))
+          ? posted.length
+          : 0;
       };
 
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.
@@ -996,7 +1032,10 @@ function rowIndexesOf(values: Record<string, unknown>, collections: ReadonlySet<
   }
   const out = new Map<string, number[]>();
   for (const [collection, marks] of seen) {
-    out.set(collection, [...marks].sort((a, b) => a - b));
+    out.set(
+      collection,
+      [...marks].sort((a, b) => a - b)
+    );
   }
   return out;
 }

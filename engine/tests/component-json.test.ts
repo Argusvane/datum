@@ -26,7 +26,8 @@ const section: ComponentNode = {
   children: { content: [{ id: "street", type: "text-field", configuration: { label: "Street" } }] }
 };
 
-const read = (text: string, node: ComponentNode = field, idEditable = true) => readComponentJson(text, node, { idEditable });
+const read = (text: string, node: ComponentNode = field, idEditable = true) =>
+  readComponentJson(text, node, { idEditable });
 
 describe("componentJsonText", () => {
   it("shows the id, type, configuration and rules — never the children", () => {
@@ -36,7 +37,11 @@ describe("componentJsonText", () => {
       configuration: { label: "Full name", placeholder: "First Last" },
       rules: { requiredWhen: "true" }
     });
-    expect(JSON.parse(componentJsonText(section))).toEqual({ id: "address", type: "section", configuration: { title: "Address" } });
+    expect(JSON.parse(componentJsonText(section))).toEqual({
+      id: "address",
+      type: "section",
+      configuration: { title: "Address" }
+    });
     expect(Object.keys(JSON.parse(componentJsonText(field)))).toEqual(["id", "type", "configuration", "rules"]);
   });
 
@@ -63,7 +68,9 @@ describe("readComponentJson", () => {
       return result.ok ? undefined : result.problem.message;
     };
     expect(problem("[]")).toMatch(/must be one object/);
-    expect(problem('{ "id": "fullName", "configuration": {}, "label": "x" }')).toMatch(/"label" is not part of a component.*inside "configuration"/);
+    expect(problem('{ "id": "fullName", "configuration": {}, "label": "x" }')).toMatch(
+      /"label" is not part of a component.*inside "configuration"/
+    );
     expect(problem('{ "type": "text-field", "configuration": {} }')).toMatch(/needs an "id"/);
     expect(problem('{ "id": 3, "configuration": {} }')).toMatch(/"id" must be text/);
     expect(problem('{ "id": "other", "configuration": {} }', field, false)).toMatch(/ID cannot change here/);
@@ -71,8 +78,12 @@ describe("readComponentJson", () => {
     expect(problem('{ "id": "fullName" }')).toMatch(/needs a "configuration" object/);
     expect(problem('{ "id": "fullName", "configuration": [] }')).toMatch(/"configuration" must be an object/);
     expect(problem('{ "id": "fullName", "configuration": { "a.b": 1 } }')).toMatch(/cannot be a configuration key/);
-    expect(problem('{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": { "nope": 1 } } }')).toMatch(/"visibleWhen" is not a valid rule/);
-    expect(problem('{ "id": "address", "configuration": {}, "children": { "content": [] } }', section)).toMatch(/children are edited on the canvas/);
+    expect(problem('{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": { "nope": 1 } } }')).toMatch(
+      /"visibleWhen" is not a valid rule/
+    );
+    expect(problem('{ "id": "address", "configuration": {}, "children": { "content": [] } }', section)).toMatch(
+      /children are edited on the canvas/
+    );
   });
 
   it("places a shape problem at the key it is about", () => {
@@ -85,13 +96,22 @@ describe("readComponentJson", () => {
     const pasted = JSON.stringify({ ...section, configuration: { title: "Where you live" } });
     const result = read(pasted, section);
     expect(result.ok).toBe(true);
-    expect(result.ok && componentJsonChanges(section, result.value).set).toEqual([{ key: "title", value: "Where you live" }]);
+    expect(result.ok && componentJsonChanges(section, result.value).set).toEqual([
+      { key: "title", value: "Where you live" }
+    ]);
   });
 
   it("takes a formula whatever it calls, and refuses an expression tree", () => {
     // A formula string is a rule whatever it calls: the parser, not this check, reads it.
-    expect(readComponentJson('{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": "regionTax() > 1" } }', field, { idEditable: true }).ok).toBe(true);
-    const tree = '{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": { "kind": "call", "name": "regionTax", "args": [] } } }';
+    expect(
+      readComponentJson(
+        '{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": "regionTax() > 1" } }',
+        field,
+        { idEditable: true }
+      ).ok
+    ).toBe(true);
+    const tree =
+      '{ "id": "fullName", "configuration": {}, "rules": { "visibleWhen": { "kind": "call", "name": "regionTax", "args": [] } } }';
     expect(readComponentJson(tree, field, { idEditable: true }).ok).toBe(false);
   });
 
@@ -102,16 +122,37 @@ describe("readComponentJson", () => {
   it("refuses a rule key the form does not apply, naming the nearest one", () => {
     const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A" } };
     const result = readComponentJson(
-      JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { visiblewhen: "x = 1", requredWhen: "true" } }),
+      JSON.stringify({
+        id: "a",
+        type: "text",
+        configuration: { label: "A" },
+        rules: { visiblewhen: "x = 1", requredWhen: "true" }
+      }),
       node,
       { idEditable: true }
     );
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.problem.message).toBe('"visiblewhen" is not a rule the form applies, so it would never run. Did you mean "visibleWhen"?');
-    const typo = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", requredWhen: "true" } }));
+    expect(!result.ok && result.problem.message).toBe(
+      '"visiblewhen" is not a rule the form applies, so it would never run. Did you mean "visibleWhen"?'
+    );
+    const typo = read(
+      JSON.stringify({
+        id: "fullName",
+        configuration: field.configuration,
+        rules: { requiredWhen: "true", requredWhen: "true" }
+      })
+    );
     expect(!typo.ok && typo.problem.message).toMatch(/"requredWhen" is not a rule .* Did you mean "requiredWhen"\?$/);
-    const far = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", shout: "true" } }));
-    expect(!far.ok && far.problem.message).toMatch(/^"shout" is not a rule the form applies, so it would never run\. A rule is one of: visibleWhen, /);
+    const far = read(
+      JSON.stringify({
+        id: "fullName",
+        configuration: field.configuration,
+        rules: { requiredWhen: "true", shout: "true" }
+      })
+    );
+    expect(!far.ok && far.problem.message).toMatch(
+      /^"shout" is not a rule the form applies, so it would never run\. A rule is one of: visibleWhen, /
+    );
     // Placed at the key, as the other shape problems are.
     expect(!result.ok && result.problem.line).toBe(1);
   });
@@ -119,7 +160,11 @@ describe("readComponentJson", () => {
   it("suggests the rule an author's word stands for, saying when its condition goes inside not(...)", () => {
     const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A" } };
     const said = (key: string): string => {
-      const result = readComponentJson(JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { [key]: "x = 1" } }), node, { idEditable: true });
+      const result = readComponentJson(
+        JSON.stringify({ id: "a", type: "text", configuration: { label: "A" }, rules: { [key]: "x = 1" } }),
+        node,
+        { idEditable: true }
+      );
       return !result.ok ? result.problem.message : "";
     };
     const suggestions: Record<string, string> = {
@@ -145,7 +190,11 @@ describe("readComponentJson", () => {
 
   it("places a refused rule at its key inside rules, not at a setting of the same name", () => {
     const node: ComponentNode = { id: "a", type: "text", configuration: { label: "A", required: true } };
-    const text = JSON.stringify({ id: "a", type: "text", configuration: { label: "A", required: true }, rules: { required: "x = 1" } }, null, 2);
+    const text = JSON.stringify(
+      { id: "a", type: "text", configuration: { label: "A", required: true }, rules: { required: "x = 1" } },
+      null,
+      2
+    );
     const result = readComponentJson(text, node, { idEditable: true });
     expect(result.ok).toBe(false);
     expect(!result.ok && result.problem.offset).toBe(text.lastIndexOf('"required"'));
@@ -153,28 +202,78 @@ describe("readComponentJson", () => {
   });
 
   it("keeps an unknown rule the component already carries whatever order its keys are written in", () => {
-    const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: { run: "server", formula: "x = 1" } } as never };
-    const reordered = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: { formula: "x = 1", run: "server" } } }), legacy);
+    const legacy: ComponentNode = {
+      ...field,
+      rules: { requiredWhen: "true", hostOnly: { run: "server", formula: "x = 1" } } as never
+    };
+    const reordered = read(
+      JSON.stringify({
+        id: "fullName",
+        configuration: field.configuration,
+        rules: { requiredWhen: "true", hostOnly: { formula: "x = 1", run: "server" } }
+      }),
+      legacy
+    );
     expect(reordered.ok).toBe(true);
   });
 
   it("keeps an unknown rule key the component already carries, and lets one be taken off", () => {
     const legacy: ComponentNode = { ...field, rules: { requiredWhen: "true", hostOnly: "x = 1" } as never };
     expect(read(componentJsonText(legacy), legacy).ok).toBe(true);
-    expect(read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: null } }), legacy).ok).toBe(true);
+    expect(
+      read(
+        JSON.stringify({
+          id: "fullName",
+          configuration: field.configuration,
+          rules: { requiredWhen: "true", hostOnly: null }
+        }),
+        legacy
+      ).ok
+    ).toBe(true);
     // Changing it is a new rule under a name the form does not apply.
-    const changed = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: "true", hostOnly: "x = 2" } }), legacy);
+    const changed = read(
+      JSON.stringify({
+        id: "fullName",
+        configuration: field.configuration,
+        rules: { requiredWhen: "true", hostOnly: "x = 2" }
+      }),
+      legacy
+    );
     expect(!changed.ok && changed.problem.message).toMatch(/^"hostOnly" is not a rule the form applies/);
     // Every key the form applies is taken.
-    const all = ["visibleWhen", "requiredWhen", "enabledWhen", "readonlyWhen", "validWhen", "value", "defaultValue", "filter", "navigationGating", "minRows", "maxRows"];
-    expect(read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: Object.fromEntries(all.map((key) => [key, "true"])) })).ok).toBe(true);
+    const all = [
+      "visibleWhen",
+      "requiredWhen",
+      "enabledWhen",
+      "readonlyWhen",
+      "validWhen",
+      "value",
+      "defaultValue",
+      "filter",
+      "navigationGating",
+      "minRows",
+      "maxRows"
+    ];
+    expect(
+      read(
+        JSON.stringify({
+          id: "fullName",
+          configuration: field.configuration,
+          rules: Object.fromEntries(all.map((key) => [key, "true"]))
+        })
+      ).ok
+    ).toBe(true);
   });
 });
 
 describe("componentJsonChanges", () => {
   it("sets changed keys, removes deleted ones, and drafts the rules and the id only when they differ", () => {
     const result = read(
-      JSON.stringify({ id: "name", type: "text-field", configuration: { label: "Name", description: "As on your passport" } })
+      JSON.stringify({
+        id: "name",
+        type: "text-field",
+        configuration: { label: "Name", description: "As on your passport" }
+      })
     );
     expect(result.ok).toBe(true);
     const changes = result.ok ? componentJsonChanges(field, result.value) : undefined;
@@ -190,7 +289,9 @@ describe("componentJsonChanges", () => {
   });
 
   it("drops null rules, as taking them off", () => {
-    const result = read(JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: null } }));
+    const result = read(
+      JSON.stringify({ id: "fullName", configuration: field.configuration, rules: { requiredWhen: null } })
+    );
     expect(result.ok && componentJsonChanges(field, result.value).rules).toEqual({ value: undefined });
   });
 });

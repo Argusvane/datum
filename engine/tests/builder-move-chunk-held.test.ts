@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -17,7 +20,12 @@ afterEach(() => {
 });
 
 const text = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-const form = (): ComponentNode => ({ id: "root", type: "form", configuration: { title: "A" }, children: { content: ["a", "b", "c"].map(text) } });
+const form = (): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: { title: "A" },
+  children: { content: ["a", "b", "c"].map(text) }
+});
 
 async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   const started = Date.now();
@@ -29,8 +37,10 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasEl = (element: DatumBuilderElement): DatumBuilderCanvasElement => element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
-const dialog = (element: DatumBuilderElement): HTMLElement | null => canvasEl(element).shadowRoot!.querySelector<HTMLElement>("[data-move-prompt]");
+const canvasEl = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
+  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const dialog = (element: DatumBuilderElement): HTMLElement | null =>
+  canvasEl(element).shadowRoot!.querySelector<HTMLElement>("[data-move-prompt]");
 
 describe("the first Move to… while its code loads", () => {
   it("opens no dialog over Try it turned on meanwhile, and opens on the next ask", async () => {

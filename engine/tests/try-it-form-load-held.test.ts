@@ -79,7 +79,14 @@ describe("Try it's checks pending when another form loads", () => {
     let finish!: () => void;
     const checks: TryItServerChecks = {
       label: "Kernel",
-      run: () => new Promise((resolve) => (finish = () => resolve({ errors: [{ componentId: "name", code: "custom", message: "Old form's problem", stage: "host" }] as never })))
+      run: () =>
+        new Promise(
+          (resolve) =>
+            (finish = () =>
+              resolve({
+                errors: [{ componentId: "name", code: "custom", message: "Old form's problem", stage: "host" }] as never
+              }))
+        )
     };
     const { tryIt, controller, root } = made(() => checks);
     tryIt.click([{ dataset: { tryServer: "" }, type: "checkbox", checked: true } as unknown as HTMLElement]);

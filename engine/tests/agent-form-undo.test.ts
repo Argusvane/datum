@@ -16,7 +16,9 @@ type Row = Record<string, unknown>;
 /** The single form with the grid's bounds widened and reorder allowed. */
 function withGrid(configuration: Record<string, unknown>): FormDefinition {
   const content = (AGENT_SINGLE_FORM.root.children as { content: ComponentNode[] }).content.map((node) =>
-    node.id === "grid" ? { ...node, configuration: { label: "Expenses", minRows: 0, maxRows: 10, initialRows: 0, ...configuration } } : node
+    node.id === "grid"
+      ? { ...node, configuration: { label: "Expenses", minRows: 0, maxRows: 10, initialRows: 0, ...configuration } }
+      : node
   );
   return { ...AGENT_SINGLE_FORM, root: { ...AGENT_SINGLE_FORM.root, children: { content } } };
 }
@@ -29,7 +31,14 @@ describe("undo_agent_changes", () => {
     await setup.ok("set_answers", { answers: { colour: "red", start: "2026-01-02" } });
     setup.host.calls.length = 0;
     const result = await setup.ok("undo_agent_changes");
-    expect(result).toMatchObject({ rowsRemoved: [], rowsRestored: [], kept: [], undoneCalls: 2, remaining: 1, partial: false });
+    expect(result).toMatchObject({
+      rowsRemoved: [],
+      rowsRestored: [],
+      kept: [],
+      undoneCalls: 2,
+      remaining: 1,
+      partial: false
+    });
     expect(result.restored).toEqual([
       { path: "colour", value: null, display: "" },
       { path: "start", value: null, display: "" },
@@ -38,7 +47,9 @@ describe("undo_agent_changes", () => {
     ]);
     expect(setup.runtime.formValues()).toMatchObject({ name: "Person" });
     expect(setup.runtime.formValues().age).toBeUndefined();
-    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual(["4 changes by the assistant were undone"]);
+    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual([
+      "4 changes by the assistant were undone"
+    ]);
     expect(setup.host.calls.find((call) => call.method === "reveal")?.args).toEqual([["colour"]]);
     // The undo is itself a write call on record: 'last' undoes it.
     const redo = await setup.ok("undo_agent_changes", { scope: "last" });
@@ -173,7 +184,9 @@ describe("undo_agent_changes", () => {
   });
 
   it("works while the person has pressed Stop, and refuses busy during a submission", async () => {
-    const setup = agentSetup(AGENT_SINGLE_FORM, { hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] } });
+    const setup = agentSetup(AGENT_SINGLE_FORM, {
+      hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] }
+    });
     await setup.ok("set_answers", { answers: { name: "Agent" } });
     await setup.ok("begin_session", { purpose: "Work" });
     await setup.ok("set_answers", { answers: { age: 30 } });
@@ -186,7 +199,14 @@ describe("undo_agent_changes", () => {
     const undo = await setup.ok("undo_agent_changes");
     expect((undo.restored as Row[]).map((entry) => entry.path)).toEqual(["name"]);
     personTypes(setup.runtime, { name: "Ada", "grid[0].amount": 1 });
-    void setup.runtime.submit("embed", { form: { id: "single", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } }, {});
+    void setup.runtime.submit(
+      "embed",
+      {
+        form: { id: "single", version: "1.0.0" },
+        client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+      },
+      {}
+    );
     const busy = await setup.refused("undo_agent_changes");
     expect(busy).toMatchObject({ code: "busy", details: { because: "submission" } });
   });
@@ -318,12 +338,24 @@ describe("the banner's Undo all event", () => {
     }
     expect(setup.runtime.formValues().name).toBeUndefined();
     const undo = seen.find((detail) => detail.tool === "undo_agent_changes");
-    expect(undo).toMatchObject({ target: "form", handle: "claim", readOnly: false, input: { scope: "session" }, outcome: { ok: true }, trigger: "agent", paths: ["name"], changed: true });
+    expect(undo).toMatchObject({
+      target: "form",
+      handle: "claim",
+      readOnly: false,
+      input: { scope: "session" },
+      outcome: { ok: true },
+      trigger: "agent",
+      paths: ["name"],
+      changed: true
+    });
     expect(typeof undo?.revision).toBe("number");
     expect(undo?.revision).toBe(setup.registration.revision());
     expect(undo).not.toHaveProperty("sessionId");
     // The element's event is the same detail.
-    const emitted = setup.host.calls.filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action").map((call) => call.args[1]).at(-1);
+    const emitted = setup.host.calls
+      .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+      .map((call) => call.args[1])
+      .at(-1);
     expect(emitted).toEqual(undo);
   });
 });
@@ -366,7 +398,11 @@ describe("writers before, own @ answers, a restored draft", () => {
   it("the undo description says a restored draft starts a new record (exact, appended)", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     const description = setup.registrar.tools().find((tool) => tool.name === "undo_agent_changes")?.description ?? "";
-    expect(description.endsWith(" Not possible after the form was submitted. A draft restored with drafts { action: 'restore' } starts a new record: changes from before it cannot be undone.")).toBe(true);
+    expect(
+      description.endsWith(
+        " Not possible after the form was submitted. A draft restored with drafts { action: 'restore' } starts a new record: changes from before it cannot be undone."
+      )
+    ).toBe(true);
   });
 
   it("draft-restored once a saved draft replaced the answers after the agent's last write; nothing-to-undo before any write", async () => {
@@ -376,7 +412,11 @@ describe("writers before, own @ answers, a restored draft", () => {
     await setup.ok("drafts", { action: "save" });
     await setup.ok("drafts", { action: "restore", replaceAnswers: true });
     const refused = await setup.refused("undo_agent_changes", { scope: "last" });
-    expect(refused).toMatchObject({ code: "draft-restored", retryable: false, hint: "A saved draft replaced the answers; changes made before it cannot be undone." });
+    expect(refused).toMatchObject({
+      code: "draft-restored",
+      retryable: false,
+      hint: "A saved draft replaced the answers; changes made before it cannot be undone."
+    });
   });
 
   it("a host's restore before the agent ever wrote, or one a later agent write superseded, leaves nothing-to-undo", async () => {
@@ -411,7 +451,14 @@ describe("writers before, own @ answers, a restored draft", () => {
     await setup.ok("drafts", { action: "save" });
     await setup.ok("drafts", { action: "restore", replaceAnswers: true });
     expect((await setup.refused("undo_agent_changes")).code).toBe("draft-restored");
-    const outcome = await setup.runtime.submit("embed", { form: { id: "single", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } }, {});
+    const outcome = await setup.runtime.submit(
+      "embed",
+      {
+        form: { id: "single", version: "1.0.0" },
+        client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+      },
+      {}
+    );
     expect(outcome.accepted).toBe(true);
     const refused = await setup.refused("undo_agent_changes");
     expect(refused.code).toBe("submitted");

@@ -22,7 +22,9 @@ function rootWith(nodes: ComponentNode[]): ComponentNode {
 
 describe("the component tree", () => {
   it("reads a slot named like an object's member as empty, and fills it as a key of its own", () => {
-    const tree = new ComponentTree(rootWith([{ id: "box", type: "fieldset", configuration: {}, children: { content: [] } }]));
+    const tree = new ComponentTree(
+      rootWith([{ id: "box", type: "fieldset", configuration: {}, children: { content: [] } }])
+    );
     for (const slot of ["toString", "constructor", "valueOf"]) {
       expect(tree.childrenOf("box", slot), slot).toEqual([]);
     }
@@ -45,13 +47,23 @@ describe("a type that declares a slot named like an object's member", () => {
       version: "1.0.0",
       capabilities: [],
       createDefault: () => ({ id: "odd-box", type: "odd-box", configuration: {}, children: { content: [] } }),
-      children: { slots: [{ id: "content", multiple: true }, { id: "valueOf", multiple: true }] }
+      children: {
+        slots: [
+          { id: "content", multiple: true },
+          { id: "valueOf", multiple: true }
+        ]
+      }
     }
   ];
-  const root = (): ComponentNode => rootWith([{ id: "odd", type: "odd-box", configuration: {}, children: { content: [field("inside")] } }]);
+  const root = (): ComponentNode =>
+    rootWith([{ id: "odd", type: "odd-box", configuration: {}, children: { content: [field("inside")] } }]);
 
   it("is drawn by the tree view with that slot empty", () => {
-    const controller = new BuilderController({ initialRoot: root(), componentDefinitions: definitions, componentTypes: AGENT_BUILDER_PALETTE });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      componentDefinitions: definitions,
+      componentTypes: AGENT_BUILDER_PALETTE
+    });
     const odd = controller.treeView().slots[0]?.children[0];
     expect(odd?.slots.map((slot) => [slot.slotId, slot.children.map((child) => child.id)])).toEqual([
       ["content", ["inside"]],
@@ -60,7 +72,11 @@ describe("a type that declares a slot named like an object's member", () => {
   });
 
   it("is read by the agent's outline", async () => {
-    const controller = new BuilderController({ initialRoot: root(), componentDefinitions: definitions, componentTypes: AGENT_BUILDER_PALETTE });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      componentDefinitions: definitions,
+      componentTypes: AGENT_BUILDER_PALETTE
+    });
     const builder = agentBuilder({ controller });
     const form = okOf<{ nodes: Array<{ id: string }> }>(await builder.execute("get_form", {}));
     expect(form.nodes.map((node) => node.id)).toEqual(["form", "odd", "inside"]);

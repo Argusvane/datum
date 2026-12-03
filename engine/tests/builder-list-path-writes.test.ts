@@ -18,7 +18,9 @@ describe("a write whose path steps into a list", () => {
     expect(() => ctrl.setProperty("topic", "options.length", 1)).toThrow(/not an index/);
     expect(() => ctrl.setProperty("topic", "options.01.label", "x")).toThrow(/not an index/);
     expect(() => ctrl.setPropertyUnrecorded("topic", "options.length", 1)).toThrow(/not an index/);
-    expect(() => ctrl.setProperties([{ componentId: "topic", propertyPath: "options.length", value: 1 }])).toThrow(/not an index/);
+    expect(() => ctrl.setProperties([{ componentId: "topic", propertyPath: "options.length", value: 1 }])).toThrow(
+      /not an index/
+    );
     expect(options(ctrl)).toEqual(before);
     expect(ctrl.canUndo()).toBe(false);
   });
@@ -26,7 +28,9 @@ describe("a write whose path steps into a list", () => {
   it("is refused for the agent's set_properties, the list left whole", async () => {
     const builder = agentBuilder();
     const before = structuredClone(options(builder.controller));
-    const result = await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath: "options.length", value: 1 }] });
+    const result = await builder.execute("set_properties", {
+      edits: [{ componentId: "topic", propertyPath: "options.length", value: 1 }]
+    });
     expect(result.ok).toBe(false);
     expect(options(builder.controller)).toEqual(before);
   });
@@ -43,7 +47,12 @@ describe("a write whose path steps into a list", () => {
     const ctrl = contactRequestController();
     ctrl.setProperty("topic", "options.1.label", "Help");
     ctrl.setProperty("topic", "options.3", { value: "press", label: "Press" });
-    expect((options(ctrl) as Array<{ label: string }>).map((option) => option.label)).toEqual(["Sales", "Help", "Other", "Press"]);
+    expect((options(ctrl) as Array<{ label: string }>).map((option) => option.label)).toEqual([
+      "Sales",
+      "Help",
+      "Other",
+      "Press"
+    ]);
     ctrl.undo();
     ctrl.undo();
     expect(options(ctrl)).toEqual(options(contactRequestController()));

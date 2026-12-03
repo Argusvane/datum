@@ -35,12 +35,18 @@ describe("the flow map's layout preference", () => {
     writeJourneyMapLayout("studio", { direction: "right" }, store);
     expect([...store.entries.keys()]).toEqual([`${JOURNEY_MAP_PREFERENCES_PREFIX}studio`]);
     expect(JOURNEY_MAP_PREFERENCES_PREFIX).toBe("datum-builder:journey-map:");
-    expect(JSON.parse(store.entries.get("datum-builder:journey-map:studio")!)).toEqual({ version: 1, direction: "right" });
+    expect(JSON.parse(store.entries.get("datum-builder:journey-map:studio")!)).toEqual({
+      version: 1,
+      direction: "right"
+    });
     expect(readJourneyMapLayout("studio", store)).toEqual({ direction: "right" });
     // Another key is another viewer's layout.
     expect(readJourneyMapLayout("other", store)).toBeUndefined();
     // A record written while the map had an arrangement as well keeps its direction.
-    store.entries.set(`${JOURNEY_MAP_PREFERENCES_PREFIX}older`, JSON.stringify({ version: 1, direction: "right", arrange: "list" }));
+    store.entries.set(
+      `${JOURNEY_MAP_PREFERENCES_PREFIX}older`,
+      JSON.stringify({ version: 1, direction: "right", arrange: "list" })
+    );
     expect(readJourneyMapLayout("older", store)).toEqual({ direction: "right" });
   });
 

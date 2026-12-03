@@ -1,7 +1,4 @@
-import type {
-  ComponentEditorContext,
-  ComponentUpdater
-} from "../../core/schema/contracts.js";
+import type { ComponentEditorContext, ComponentUpdater } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { TreeEditor } from "../tree-editor/tree-editor.js";

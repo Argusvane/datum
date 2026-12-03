@@ -8,6 +8,9 @@
 //                           how the kit separates what a shadow root costs from what a binding costs
 //   the element             the real <datum-form-renderer>, for the cases that move it in the DOM
 export { adoptInto, loadScript } from "../../../../engine/form-engine/render/live/assets.js";
-export { DATUM_FORM_RENDERER_TAG, defineDatumFormRendererElement } from "../../../../engine/form-engine/render/web-component/form-renderer-element.js";
+export {
+  DATUM_FORM_RENDERER_TAG,
+  defineDatumFormRendererElement
+} from "../../../../engine/form-engine/render/web-component/form-renderer-element.js";
 // What the binding lint checks `fallbackTokens` names against.
 export { FORM_TOKENS } from "../../../../engine/form-engine/render/live/datum/tokens.js";

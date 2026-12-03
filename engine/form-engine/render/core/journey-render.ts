@@ -7,7 +7,12 @@ import { workedOutTextOwner } from "../../core/journey/worked-out-text.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type { FormTextCatalog } from "../../core/localization/form-texts.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources
+} from "../../core/localization/translations.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
 import { flattenComponentTree, type RenderComponentModel } from "./component-model.js";
 import { asRecord } from "../../core/util/values.js";
@@ -122,7 +127,13 @@ export function referencedComponentId(node: ComponentNode): string | undefined {
  * placeholder gives way to the form component it names and that component's
  * subtree. The root is never drawn in a placeholder's place, and a node is walked once.
  */
-function pageSubtree(member: ComponentNode, byId: ReadonlyMap<string, ComponentNode>, rootId: string, visited: Set<string>, out: ComponentNode[]): void {
+function pageSubtree(
+  member: ComponentNode,
+  byId: ReadonlyMap<string, ComponentNode>,
+  rootId: string,
+  visited: Set<string>,
+  out: ComponentNode[]
+): void {
   if (visited.has(member.id)) {
     return;
   }
@@ -187,7 +198,10 @@ export function journeyPageComponentIds(
  * shown twice (its own Required beside the form field's); two messages under one code both are.
  * Without `hosts` the errors are returned as they are.
  */
-export function journeyPageErrors(errors: FormError[], hosts: Readonly<Record<string, string>> | undefined): FormError[] {
+export function journeyPageErrors(
+  errors: FormError[],
+  hosts: Readonly<Record<string, string>> | undefined
+): FormError[] {
   if (!hosts) {
     return errors;
   }
@@ -199,7 +213,9 @@ export function journeyPageErrors(errors: FormError[], hosts: Readonly<Record<st
   const out: FormError[] = [];
   for (const error of errors) {
     const host =
-      error.componentId !== undefined && Object.prototype.hasOwnProperty.call(hosts, error.componentId) ? hosts[error.componentId] : undefined;
+      error.componentId !== undefined && Object.prototype.hasOwnProperty.call(hosts, error.componentId)
+        ? hosts[error.componentId]
+        : undefined;
     const placed = host !== undefined ? { ...error, componentId: host } : error;
     if (placed.componentId !== undefined && hostIds.has(placed.componentId)) {
       const key = `${placed.componentId}\u0000${placed.code}\u0000${placed.message}`;
@@ -214,7 +230,11 @@ export function journeyPageErrors(errors: FormError[], hosts: Readonly<Record<st
 }
 
 /** The page as the markup draws it: its wording resolved, its chrome decided. */
-export function buildJourneyMeta(root: ComponentNode, view: JourneyView, context: JourneyMetaContext): RenderJourneyMeta {
+export function buildJourneyMeta(
+  root: ComponentNode,
+  view: JourneyView,
+  context: JourneyMetaContext
+): RenderJourneyMeta {
   const { locale, translations, translationCatalog, effectiveStates } = context;
   const sources: TextSources = { translations, catalog: translationCatalog };
   // A page's own title and description are strings in the form's default language, worded at
@@ -335,7 +355,13 @@ export function journeyPageComponents<M extends RenderComponentModel>(
    * Draws `top` with its subtree as a child of `parentId` in `slot`, at `depth`, inside the
    * layouts `layouts`: a member under the root, or the form component a placeholder names.
    */
-  const place = (top: M, parentId: string, slot: string | undefined, depth: number, layouts: readonly string[]): void => {
+  const place = (
+    top: M,
+    parentId: string,
+    slot: string | undefined,
+    depth: number,
+    layouts: readonly string[]
+  ): void => {
     // The subtree, depth-first in the tree's order, less anything already drawn.
     const subtree: M[] = [];
     const walk = (model: M): void => {

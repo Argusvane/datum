@@ -23,14 +23,30 @@
  */
 import type { PropertyEditorField } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import type { BuilderComponentType, BuilderControllerOptions, BuilderController, CanvasRegionOwner } from "../controller/builder-controller.js";
+import type {
+  BuilderComponentType,
+  BuilderControllerOptions,
+  BuilderController,
+  CanvasRegionOwner
+} from "../controller/builder-controller.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
-import type { BuilderInspectorAction, BuilderModeHistory, BuilderModeInspection } from "../web-component/builder-modes.js";
+import type {
+  BuilderInspectorAction,
+  BuilderModeHistory,
+  BuilderModeInspection
+} from "../web-component/builder-modes.js";
 import { builderText } from "./journey-texts-en.js";
 import { indexJourneyTree, type JourneyFinding, type JourneyPageEntry } from "./journey-checks.js";
 import { JOURNEY_FIELD_TYPE, JOURNEY_PAGE_TYPE, JOURNEY_PAGES_SLOT, JOURNEY_ROUTE_TYPE } from "./journey-mode-model.js";
 import { reviewRowField } from "./journey-components.js";
-import { createStepCanvas, createStepInspection, type StepCanvas, type StepDrawnTwice, type StepInspection, type StepTagWords } from "./step-canvas-adapter.js";
+import {
+  createStepCanvas,
+  createStepInspection,
+  type StepCanvas,
+  type StepDrawnTwice,
+  type StepInspection,
+  type StepTagWords
+} from "./step-canvas-adapter.js";
 import { CONTROLLER_MARKS, createStepHistory, type StepHistory } from "./step-history.js";
 
 /** The designer's own entries the Step view's palette does not list: a step is filled with fields, and Form fields places the form's own. */
@@ -41,7 +57,9 @@ const HIDDEN_IN_STEP: ReadonlySet<string> = new Set([JOURNEY_PAGE_TYPE, JOURNEY_
  * (a drop of a form field from the Form fields panel is still one) but not listed.
  */
 export function stepPaletteTypes(types: readonly BuilderComponentType[]): BuilderComponentType[] {
-  return types.map((entry) => (HIDDEN_IN_STEP.has(entry.type) && entry.hidden !== true ? { ...entry, hidden: true } : entry));
+  return types.map((entry) =>
+    HIDDEN_IN_STEP.has(entry.type) && entry.hidden !== true ? { ...entry, hidden: true } : entry
+  );
 }
 
 /** `types` as the designer builds them: nothing hidden. */
@@ -182,7 +200,9 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
   const regionOwner = (tree: ComponentNode): CanvasRegionOwner | undefined => {
     const owner = canvas.regionOwner(tree, {
       step: ({ number, name }) =>
-        number === undefined ? builderText("journey.designer.page.refExit", { name }, options.text()) : builderText("journey.designer.page.ref", { number, name }, options.text())
+        number === undefined
+          ? builderText("journey.designer.page.refExit", { name }, options.text())
+          : builderText("journey.designer.page.ref", { number, name }, options.text())
     });
     // A press on the step's buttons opens its Wording, where their words are, and so does one on a row of a Check
     // answers step's list, on that row's box (the heading and counter only select the step).
@@ -190,7 +210,8 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
   };
 
   const press = (pageId: string, part: "buttons" | "heading", element?: string): void => {
-    const componentId = part === "heading" && element !== undefined ? canvas.reviewRow(journey.previewSnapshot(), element) : undefined;
+    const componentId =
+      part === "heading" && element !== undefined ? canvas.reviewRow(journey.previewSnapshot(), element) : undefined;
     if (componentId !== undefined) {
       // A row of a Check answers step's list: its Wording box, in the step's Wording section.
       if (wordingFor === pageId && wordingRow?.pageNodeId === pageId && wordingRow.componentId === componentId) {
@@ -216,11 +237,18 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
   };
 
   /** The Wording box of the row pressed on a Check answers step (`BuilderControllerOptions.inspectorFields`). */
-  const rowFields = (node: ComponentNode): ReadonlyArray<{ section: string; field: PropertyEditorField }> | undefined => {
+  const rowFields = (
+    node: ComponentNode
+  ): ReadonlyArray<{ section: string; field: PropertyEditorField }> | undefined => {
     if (!wordingRow || node.type !== JOURNEY_PAGE_TYPE || node.id !== wordingRow.pageNodeId) {
       return undefined;
     }
-    return [{ section: "wording", field: reviewRowField(wordingRow.componentId, options.fieldLabel(wordingRow.componentId), options.text()) }];
+    return [
+      {
+        section: "wording",
+        field: reviewRowField(wordingRow.componentId, options.fieldLabel(wordingRow.componentId), options.text())
+      }
+    ];
   };
 
   /**
@@ -230,17 +258,31 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
    */
   const stepFindings = (tree: ComponentNode): Map<string, JourneyFinding[]> =>
     canvas.findings(tree, (left: StepDrawnTwice) =>
-      builderText("journey.designer.step.drawnTwice", { ids: left.ids.join(", "), by: [...new Set(Object.values(left.drawnBy))].join(", ") }, options.text())
+      builderText(
+        "journey.designer.step.drawnTwice",
+        { ids: left.ids.join(", "), by: [...new Set(Object.values(left.drawnBy))].join(", ") },
+        options.text()
+      )
     );
 
-  const chrome: Pick<BuilderControllerOptions, "canvasTags" | "canvasRegionOwner" | "canvasSelectTarget" | "canvasStepper" | "canvasScheme" | "foldedSections" | "inspectorFields"> = {
+  const chrome: Pick<
+    BuilderControllerOptions,
+    | "canvasTags"
+    | "canvasRegionOwner"
+    | "canvasSelectTarget"
+    | "canvasStepper"
+    | "canvasScheme"
+    | "foldedSections"
+    | "inspectorFields"
+  > = {
     canvasTags: (tree) => canvas.tags(tree, options.tagWords()),
     canvasRegionOwner: regionOwner,
     canvasSelectTarget: canvas.selectTargets,
     canvasStepper: stepper,
     // The form's colour scheme, as the shell gives it the builder's: the step is drawn as the Form canvas draws the form.
     canvasScheme: () => form.canvasColorScheme(),
-    foldedSections: (node) => (node.type === JOURNEY_PAGE_TYPE && node.id === wordingFor ? [] : base.foldedSections?.(node)),
+    foldedSections: (node) =>
+      node.type === JOURNEY_PAGE_TYPE && node.id === wordingFor ? [] : base.foldedSections?.(node),
     inspectorFields: rowFields
   };
 

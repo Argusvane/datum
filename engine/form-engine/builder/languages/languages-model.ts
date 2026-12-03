@@ -71,7 +71,8 @@ export {
  * (form texts and validation messages, English as their source); `catalog` what only the page's
  * catalog words.
  */
-export type LanguagesGroupId = "fields" | "options" | "messages" | "chrome" | "print" | "journeys" | "pdf" | "texts" | "catalog";
+export type LanguagesGroupId =
+  "fields" | "options" | "messages" | "chrome" | "print" | "journeys" | "pdf" | "texts" | "catalog";
 
 /**
  * The groups in the order the rail lists them. The labels are the English the surface shows
@@ -137,7 +138,10 @@ export interface LanguagesTexts {
 
 // --- row keys -------------------------------------------------------------------------------
 
-const ESCAPES: ReadonlyArray<[string, string]> = [["%", "%25"], ["/", "%2F"]];
+const ESCAPES: ReadonlyArray<[string, string]> = [
+  ["%", "%25"],
+  ["/", "%2F"]
+];
 
 function escapeSegment(segment: string): string {
   return ESCAPES.reduce((text, [raw, escaped]) => text.split(raw).join(escaped), segment);
@@ -294,7 +298,9 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
     }
     seen.add(key);
     const groupId = groupOf(text.address, fromMode);
-    const cells = Object.fromEntries(locales.map((locale) => [locale, cellFromSources(input, locale, text.address, text.default)]));
+    const cells = Object.fromEntries(
+      locales.map((locale) => [locale, cellFromSources(input, locale, text.address, text.default)])
+    );
     const hasWording = text.default.trim() !== "" || Object.values(cells).some((cell) => cell.text !== undefined);
     if (!hasWording) {
       emptyCount += 1;
@@ -322,7 +328,10 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
   // English has a cell, the default language included.
   if (input.engineTexts !== undefined && input.engineTexts.length > 0) {
     const defaultLocale = effectiveDefaultLocale(input.localization);
-    const engineLocales = [...(defaultLocale !== undefined && !isEnglish(defaultLocale) ? [defaultLocale] : []), ...locales.filter((locale) => !isEnglish(locale))];
+    const engineLocales = [
+      ...(defaultLocale !== undefined && !isEnglish(defaultLocale) ? [defaultLocale] : []),
+      ...locales.filter((locale) => !isEnglish(locale))
+    ];
     // A form written only in English has nothing to translate them into.
     for (const text of engineLocales.length > 0 ? input.engineTexts : []) {
       const key = rowKey(text.address);
@@ -337,7 +346,9 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
         componentLabel: text.table === "messages" ? "Validation message" : "Form text",
         label: text.key,
         default: text.default,
-        cells: Object.fromEntries(engineLocales.map((locale) => [locale, cellFromSources(input, locale, text.address, text.default)])),
+        cells: Object.fromEntries(
+          engineLocales.map((locale) => [locale, cellFromSources(input, locale, text.address, text.default)])
+        ),
         inForm: false
       });
     }
@@ -467,7 +478,9 @@ export function cellStatus(row: LanguagesRow, locale: string, pending?: Language
 
 /** Whether the surface may take a typed text for the cell: not the page's, not a catalog-only row. */
 export function cellEditable(row: LanguagesRow, locale: string): boolean {
-  return row.groupId !== "catalog" && cellFor(row, locale) !== undefined && cellFor(row, locale)?.overriddenBy !== "catalog";
+  return (
+    row.groupId !== "catalog" && cellFor(row, locale) !== undefined && cellFor(row, locale)?.overriddenBy !== "catalog"
+  );
 }
 
 /**
@@ -475,7 +488,10 @@ export function cellEditable(row: LanguagesRow, locale: string): boolean {
  * typed over with the same text: that is the author saying it still reads right, and the write
  * re-fingerprints it. Read-only cells (the page's) are never changed.
  */
-export function changedCells(rows: readonly LanguagesRow[], pending: LanguagesPending): Array<{ row: LanguagesRow; locale: string; text: string }> {
+export function changedCells(
+  rows: readonly LanguagesRow[],
+  pending: LanguagesPending
+): Array<{ row: LanguagesRow; locale: string; text: string }> {
   const out: Array<{ row: LanguagesRow; locale: string; text: string }> = [];
   for (const row of rows) {
     const cells = pending.get(rowKey(row.address));
@@ -511,7 +527,11 @@ export interface LanguagesEdit {
  */
 export function languagesEdits(rows: readonly LanguagesRow[], pending: LanguagesPending): LanguagesEdit[] {
   // The grid words a cell without the space around it; the map keeps whatever it is given.
-  return changedCells(rows, pending).map(({ row, locale, text }) => ({ locale, address: row.address, text: text.trim() }));
+  return changedCells(rows, pending).map(({ row, locale, text }) => ({
+    locale,
+    address: row.address,
+    text: text.trim()
+  }));
 }
 
 // --- filters and coverage ----------------------------------------------------------------------
@@ -545,7 +565,10 @@ export function filterLanguagesRows(
   labelOf?: (row: LanguagesRow) => string
 ): LanguagesRow[] {
   const needle = (filter.query ?? "").trim().toLocaleLowerCase();
-  const asked = filter.language === undefined || filter.language === "all" ? locales : locales.filter((code) => code === filter.language);
+  const asked =
+    filter.language === undefined || filter.language === "all"
+      ? locales
+      : locales.filter((code) => code === filter.language);
   const status = filter.status ?? "all";
   return rows.filter((row) => {
     if (filter.group !== undefined && filter.group !== "all" && row.groupId !== filter.group) {
@@ -554,15 +577,27 @@ export function filterLanguagesRows(
     if (filter.componentId !== undefined && row.componentId !== filter.componentId) {
       return false;
     }
-    if (filter.chromePartId !== undefined && !(row.address.kind === "chrome" && row.address.owner === filter.chromePartId)) {
+    if (
+      filter.chromePartId !== undefined &&
+      !(row.address.kind === "chrome" && row.address.owner === filter.chromePartId)
+    ) {
       return false;
     }
     // A catalog-only row has a cell only for the languages the page words; it is judged on those.
-    if (status !== "all" && !asked.some((code) => cellFor(row, code) !== undefined && cellStatus(row, code, pending) === status)) {
+    if (
+      status !== "all" &&
+      !asked.some((code) => cellFor(row, code) !== undefined && cellStatus(row, code, pending) === status)
+    ) {
       return false;
     }
     if (needle.length > 0) {
-      const haystack = [labelOf ? labelOf(row) : `${row.componentLabel}\n${row.label}`, row.default, ...asked.map((code) => resolvedCellText(row, code, pending))].join("\n").toLocaleLowerCase();
+      const haystack = [
+        labelOf ? labelOf(row) : `${row.componentLabel}\n${row.label}`,
+        row.default,
+        ...asked.map((code) => resolvedCellText(row, code, pending))
+      ]
+        .join("\n")
+        .toLocaleLowerCase();
       if (!haystack.includes(needle)) {
         return false;
       }
@@ -578,18 +613,33 @@ export function filterLanguagesRows(
  * stored or typed (through {@link cellStatus}). Texts only the catalog words are not the
  * form's, and are left out, as are the engine's own words (group `texts`).
  */
-export function languageCoverage(rows: readonly LanguagesRow[], locale: string, pending?: LanguagesPending): LanguageCoverage {
+export function languageCoverage(
+  rows: readonly LanguagesRow[],
+  locale: string,
+  pending?: LanguagesPending
+): LanguageCoverage {
   // The engine's own words read in English until translated, so they are not counted against the form's texts.
-  return coverageOf(rows.filter((row) => row.groupId !== "catalog" && row.groupId !== "texts").map((row) => cellStatus(row, locale, pending)));
+  return coverageOf(
+    rows
+      .filter((row) => row.groupId !== "catalog" && row.groupId !== "texts")
+      .map((row) => cellStatus(row, locale, pending))
+  );
 }
 
 /** The groups that have rows, in rail order, with how many each has. */
-export function languagesGroupsOf(rows: readonly LanguagesRow[]): Array<{ id: LanguagesGroupId; label: string; count: number }> {
-  return LANGUAGES_GROUPS.map((group) => ({ ...group, count: rows.filter((row) => row.groupId === group.id).length })).filter((group) => group.count > 0);
+export function languagesGroupsOf(
+  rows: readonly LanguagesRow[]
+): Array<{ id: LanguagesGroupId; label: string; count: number }> {
+  return LANGUAGES_GROUPS.map((group) => ({
+    ...group,
+    count: rows.filter((row) => row.groupId === group.id).length
+  })).filter((group) => group.count > 0);
 }
 
 /** How many of the rows have wording of their own in `code` that becoming the default would promote. */
 export function promotedTextCount(rows: readonly LanguagesRow[], code: string): number {
   // An engine word's translation stays under its language when that language becomes the default.
-  return rows.filter((row) => row.groupId !== "catalog" && row.groupId !== "texts" && (cellFor(row, code)?.text ?? "").trim().length > 0).length;
+  return rows.filter(
+    (row) => row.groupId !== "catalog" && row.groupId !== "texts" && (cellFor(row, code)?.text ?? "").trim().length > 0
+  ).length;
 }

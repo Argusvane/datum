@@ -8,7 +8,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkBindingTokens, checkContract, loadTokenContract, TokenUnitError, lengthToPt } from "../../../packages/datum/binding-kit/tokens.mjs";
+import {
+  checkBindingTokens,
+  checkContract,
+  loadTokenContract,
+  TokenUnitError,
+  lengthToPt
+} from "../../../packages/datum/binding-kit/tokens.mjs";
 import { resolveBinding } from "../../../packages/datum/binding-kit/lib/binding-package.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,23 +34,39 @@ test("every inferred value says it is inferred, outside the generated block", ()
   assert.equal(contract.generatedFrom.version, "1.6.0");
 });
 
-const sources = ["src", "print", "pdf"].flatMap((folder) => readdirSync(join(root, folder)).filter((name) => /\.(ts|mjs)$/.test(name)).map((name) => readFileSync(join(root, folder, name), "utf8")));
+const sources = ["src", "print", "pdf"].flatMap((folder) =>
+  readdirSync(join(root, folder))
+    .filter((name) => /\.(ts|mjs)$/.test(name))
+    .map((name) => readFileSync(join(root, folder, name), "utf8"))
+);
 const releaseCss = [readFileSync(join(root, "node_modules/gcds-tokens-1.6.0/build/web/css/tokens.css"), "utf8")];
 const contract = loadTokenContract(join(root, "tokens.json"));
 
 test("a token read and not listed fails", () => {
   const trimmed = { ...contract, tokens: contract.tokens.filter((entry) => entry.name !== "--gcds-input-padding") };
-  assert.match(checkContract({ contract: trimmed, sources, releaseCss }).join("\n"), /--gcds-input-padding is read by the binding/);
+  assert.match(
+    checkContract({ contract: trimmed, sources, releaseCss }).join("\n"),
+    /--gcds-input-padding is read by the binding/
+  );
 });
 
 test("a wrong unit fails", () => {
-  const wrong = { ...contract, tokens: contract.tokens.map((entry) => (entry.name === "--gcds-input-padding" ? { ...entry, unit: "px" } : entry)) };
-  assert.match(checkContract({ contract: wrong, sources, releaseCss }).join("\n"), /--gcds-input-padding: tokens.json says px/);
+  const wrong = {
+    ...contract,
+    tokens: contract.tokens.map((entry) => (entry.name === "--gcds-input-padding" ? { ...entry, unit: "px" } : entry))
+  };
+  assert.match(
+    checkContract({ contract: wrong, sources, releaseCss }).join("\n"),
+    /--gcds-input-padding: tokens.json says px/
+  );
 });
 
 test("a listed token the release does not declare fails", () => {
   const extra = { ...contract, tokens: [...contract.tokens, { name: "--gcds-not-a-token", unit: "rem" }] };
-  assert.match(checkContract({ contract: extra, sources: [...sources, "var(--gcds-not-a-token)"], releaseCss }).join("\n"), /--gcds-not-a-token is not declared by the pinned release/);
+  assert.match(
+    checkContract({ contract: extra, sources: [...sources, "var(--gcds-not-a-token)"], releaseCss }).join("\n"),
+    /--gcds-not-a-token is not declared by the pinned release/
+  );
 });
 
 test("the PDF converter takes px, rem and pt only", () => {

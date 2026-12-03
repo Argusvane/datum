@@ -39,11 +39,21 @@ export interface TextAdapterOptions {
 /** Stands in for the per-kind state builder (fields.ts): puts the tooltip and the count on the text state. */
 export const textState: LiveFeature = {
   id: "kit-text-state",
-  fieldState: (state, node) => (node.model.tooltip !== undefined ? ({ ...state, tooltip: node.model.tooltip } as TextFieldState) : undefined)
+  fieldState: (state, node) =>
+    node.model.tooltip !== undefined ? ({ ...state, tooltip: node.model.tooltip } as TextFieldState) : undefined
 };
 
-export function textAdapter({ html, nothing, live, ifDefined }: Lit, options: TextAdapterOptions = {}): FieldAdapter<TextFieldState> {
-  const capabilities: CapabilityAnswers = { notice: "drawn", pending: "drawn", tooltip: "drawn", characterCount: "drawn", ...(options.capabilities ?? {}) };
+export function textAdapter(
+  { html, nothing, live, ifDefined }: Lit,
+  options: TextAdapterOptions = {}
+): FieldAdapter<TextFieldState> {
+  const capabilities: CapabilityAnswers = {
+    notice: "drawn",
+    pending: "drawn",
+    tooltip: "drawn",
+    characterCount: "drawn",
+    ...(options.capabilities ?? {})
+  };
   return {
     kind: "field",
     name: "kit-text",
@@ -52,7 +62,8 @@ export function textAdapter({ html, nothing, live, ifDefined }: Lit, options: Te
     template: (s, on) => {
       handed.set(s.key, on);
       const tip = s.tooltip;
-      const bubble = tip !== undefined && tip !== "" && capabilities.tooltip === "drawn" ? tooltipView(s, tip) : nothing;
+      const bubble =
+        tip !== undefined && tip !== "" && capabilities.tooltip === "drawn" ? tooltipView(s, tip) : nothing;
       return html`<label id=${s.labelId} for=${s.id}>${s.label}</label>${bubble}
         ${s.hint !== undefined ? html`<p id=${ifDefined(s.hintId)} class="hint">${s.hint}</p>` : nothing}
         <input
@@ -104,26 +115,45 @@ export function fileAdapter({ html, nothing, ifDefined }: Lit, announcePicks = t
   };
 }
 
-export function bindingOf(l: Lit, text: FieldAdapter<TextFieldState> = textAdapter(l), extra: Partial<LiveBinding> = {}): LiveBinding {
-  return { id: "kit-ds", label: "Kit DS", components: { text, file: fileAdapter(l), select: selectAdapter(l) }, ...extra };
+export function bindingOf(
+  l: Lit,
+  text: FieldAdapter<TextFieldState> = textAdapter(l),
+  extra: Partial<LiveBinding> = {}
+): LiveBinding {
+  return {
+    id: "kit-ds",
+    label: "Kit DS",
+    components: { text, file: fileAdapter(l), select: selectAdapter(l) },
+    ...extra
+  };
 }
 
 export function selectAdapter({ html, nothing }: Lit): FieldAdapter {
   return {
     kind: "field",
     name: "kit-select",
-    template: (s) => html`<label for=${s.id}>${s.label}</label><select id=${s.id} aria-describedby=${s.describedBy.length > 0 ? s.describedBy.join(" ") : nothing}></select>`
+    template: (s) =>
+      html`<label for=${s.id}>${s.label}</label><select id=${s.id} aria-describedby=${s.describedBy.length > 0 ? s.describedBy.join(" ") : nothing}></select>`
   };
 }
 
 export function definitionOf(children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: children } }, ...extra };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } },
+    ...extra
+  };
 }
 
 export function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(definition.root)]) });
+  return new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(definition.root)])
+  });
 }
 
 export interface Mounted {
@@ -145,7 +175,9 @@ export async function mounted(
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   const errors: BindingErrorDetail[] = [];
-  host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+  host.addEventListener("datum-binding-error", (event) =>
+    errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+  );
   const form = mountLive(root, { binding: bindingOf(lit), ...options, runtime });
   forms.push(form);
   await form.ready;
@@ -162,8 +194,10 @@ export async function pause(ms: number): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-export const wrapper = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
-export const input = (root: ShadowRoot, id: string): HTMLInputElement => wrapper(root, id).querySelector("input") as HTMLInputElement;
+export const wrapper = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
+export const input = (root: ShadowRoot, id: string): HTMLInputElement =>
+  wrapper(root, id).querySelector("input") as HTMLInputElement;
 
 export function type(element: HTMLInputElement, value: string): void {
   element.value = value;

@@ -83,9 +83,7 @@ export function readGridColumnSpec(configuration: unknown): GridColumnSpec {
   if (!spans) {
     return equal(DEFAULT_GRID_COLUMNS);
   }
-  return spans.every((span) => span === spans[0])
-    ? equal(spans.length)
-    : { count: spans.length, spans };
+  return spans.every((span) => span === spans[0]) ? equal(spans.length) : { count: spans.length, spans };
 }
 
 /** How many columns a grid has — see {@link readGridColumnSpec}. */

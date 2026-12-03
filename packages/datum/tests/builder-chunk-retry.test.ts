@@ -36,21 +36,33 @@ function hook<T>(value: unknown): T {
 describe("the builder's lazy chunks after a failed load", () => {
   it("asks for the chunk's own URL first, then a URL the module map has not seen after each failure", async () => {
     const down = new Set(["./datum-builder-journey-preview-x.js"]);
-    const { importChunk, asked } = chunkImporter((url) => (down.has(url.split("?")[0]!) ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve({ url })));
+    const { importChunk, asked } = chunkImporter((url) =>
+      down.has(url.split("?")[0]!) ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve({ url })
+    );
 
     await expect(importChunk("./datum-builder-journey-preview-x.js")).rejects.toThrow("Failed to fetch");
     await expect(importChunk("./datum-builder-journey-preview-x.js")).rejects.toThrow("Failed to fetch");
     down.clear();
-    await expect(importChunk("./datum-builder-journey-preview-x.js")).resolves.toEqual({ url: "./datum-builder-journey-preview-x.js?retry=2" });
-    expect(asked).toEqual(["./datum-builder-journey-preview-x.js", "./datum-builder-journey-preview-x.js?retry=1", "./datum-builder-journey-preview-x.js?retry=2"]);
+    await expect(importChunk("./datum-builder-journey-preview-x.js")).resolves.toEqual({
+      url: "./datum-builder-journey-preview-x.js?retry=2"
+    });
+    expect(asked).toEqual([
+      "./datum-builder-journey-preview-x.js",
+      "./datum-builder-journey-preview-x.js?retry=1",
+      "./datum-builder-journey-preview-x.js?retry=2"
+    ]);
 
     // Another chunk keeps its own count: its first load is the import it always was.
-    await expect(importChunk("./datum-builder-journey-map-y.js")).resolves.toEqual({ url: "./datum-builder-journey-map-y.js" });
+    await expect(importChunk("./datum-builder-journey-map-y.js")).resolves.toEqual({
+      url: "./datum-builder-journey-map-y.js"
+    });
   });
 
   it("counts loads that fail together as one failure", async () => {
     let fail = true;
-    const { importChunk, asked } = chunkImporter((url) => (fail ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(url)));
+    const { importChunk, asked } = chunkImporter((url) =>
+      fail ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(url)
+    );
     await Promise.allSettled([importChunk("./a.js"), importChunk("./a.js")]);
     fail = false;
     await expect(importChunk("./a.js")).resolves.toBe("./a.js?retry=1");
@@ -59,7 +71,9 @@ describe("the builder's lazy chunks after a failed load", () => {
 
   it("goes round every import() of a chunk of the module build, and nothing else", () => {
     const plugin = retryableChunkImports();
-    const renderChunk = hook<(code: string, chunk: unknown, options: { format: string }) => { code: string; map: unknown } | null>(plugin.renderChunk);
+    const renderChunk = hook<
+      (code: string, chunk: unknown, options: { format: string }) => { code: string; map: unknown } | null
+    >(plugin.renderChunk);
     // Rolldown has no renderDynamicImport hook: the rendered chunk's import() calls of a chunk of
     // this build (a relative "./datum-*.js" literal) are rewritten, and the function is appended.
     const code = `const a = () => import("./datum-builder-journey-designer-x.js");\nconst b = () => import('./datum-builder-pdf-y.js');\nconst c = (url) => import(url);\nconst d = import.meta.url;`;

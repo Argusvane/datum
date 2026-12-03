@@ -54,7 +54,9 @@ export const DEFAULT_TIMEOUT_MS = 120_000;
 
 export const fetchRuntime = async ({ pin = loadPin(), out = WASM_PATH, file, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
   if (!pin.url.startsWith(OFFICIAL_RELEASE_PREFIX)) {
-    throw new Error(`fetch-runtime: the pin's URL ${pin.url} is not under ${OFFICIAL_RELEASE_PREFIX} (only the official quickjs-ng release is read).`);
+    throw new Error(
+      `fetch-runtime: the pin's URL ${pin.url} is not under ${OFFICIAL_RELEASE_PREFIX} (only the official quickjs-ng release is read).`
+    );
   }
   let bytes;
   if (file !== undefined) {

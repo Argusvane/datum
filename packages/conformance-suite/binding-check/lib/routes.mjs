@@ -44,40 +44,69 @@ const isText = (value) => typeof value === "string" && value.trim() !== "";
  * kit's behaviour suite's); an id outside it is an error, so a renamed or removed case cannot leave the list stale.
  */
 export function readRouting(doc, where = "binding-check.json", { cases } = {}) {
-  const fail = (message) => { throw new PreflightError(`${where}: ${message}`); };
+  const fail = (message) => {
+    throw new PreflightError(`${where}: ${message}`);
+  };
   const routes = [];
   for (const [index, route] of (doc?.routes ?? []).entries()) {
     if (!route || typeof route !== "object") fail(`routes[${index}] must be an object { match, stylesheets }`);
-    if (!isText(route.match) || !/^https?:\/\//.test(route.match)) fail(`routes[${index}].match must be the http(s) URL (or the start of the URL) the browser would request`);
+    if (!isText(route.match) || !/^https?:\/\//.test(route.match))
+      fail(`routes[${index}].match must be the http(s) URL (or the start of the URL) the browser would request`);
     if (route.files !== undefined) {
-      if (route.stylesheets !== undefined) fail(`routes[${index}] has both stylesheets and files: a route answers one way`);
-      if (!isText(route.files) || !route.files.startsWith("/") || !route.files.endsWith("/") || !route.match.endsWith("/")) fail(`routes[${index}]: files must be a folder path the server serves (starting and ending with /), and match the URL of the folder it mirrors (ending with /)`);
+      if (route.stylesheets !== undefined)
+        fail(`routes[${index}] has both stylesheets and files: a route answers one way`);
+      if (
+        !isText(route.files) ||
+        !route.files.startsWith("/") ||
+        !route.files.endsWith("/") ||
+        !route.match.endsWith("/")
+      )
+        fail(
+          `routes[${index}]: files must be a folder path the server serves (starting and ending with /), and match the URL of the folder it mirrors (ending with /)`
+        );
       routes.push({ match: route.match, files: route.files });
       continue;
     }
-    if (!Array.isArray(route.stylesheets) || route.stylesheets.length === 0) fail(`routes[${index}].stylesheets must list the package stylesheets that answer ${route.match}, or files must name the package folder that mirrors it`);
+    if (!Array.isArray(route.stylesheets) || route.stylesheets.length === 0)
+      fail(
+        `routes[${index}].stylesheets must list the package stylesheets that answer ${route.match}, or files must name the package folder that mirrors it`
+      );
     const stylesheets = route.stylesheets.map((sheet, at) => {
       const entry = typeof sheet === "string" ? { path: sheet } : sheet;
-      if (!entry || !isText(entry.path) || !entry.path.startsWith("/")) fail(`routes[${index}].stylesheets[${at}] must be a path the server serves, such as /node_modules/<pinned alias>/....css`);
+      if (!entry || !isText(entry.path) || !entry.path.startsWith("/"))
+        fail(
+          `routes[${index}].stylesheets[${at}] must be a path the server serves, such as /node_modules/<pinned alias>/....css`
+        );
       const rebase = entry.rebase ?? {};
-      if (typeof rebase !== "object" || Object.values(rebase).some((to) => !isText(to))) fail(`routes[${index}].stylesheets[${at}].rebase must map a url() prefix to the path that replaces it`);
+      if (typeof rebase !== "object" || Object.values(rebase).some((to) => !isText(to)))
+        fail(`routes[${index}].stylesheets[${at}].rebase must map a url() prefix to the path that replaces it`);
       return { path: entry.path, rebase };
     });
     routes.push({ match: route.match, stylesheets });
   }
   const network = [];
   for (const [index, entry] of (doc?.network ?? []).entries()) {
-    if (!entry || typeof entry !== "object" || !isText(entry.host) || /[/:]/.test(entry.host)) fail(`network[${index}] must be { "host": "cdn.example.org", "reason": "..." } (a host name, no scheme or path)`);
-    if (!isText(entry.reason)) fail(`network[${index}] (${entry.host}) needs a reason: say why no pinned package can supply the file`);
+    if (!entry || typeof entry !== "object" || !isText(entry.host) || /[/:]/.test(entry.host))
+      fail(`network[${index}] must be { "host": "cdn.example.org", "reason": "..." } (a host name, no scheme or path)`);
+    if (!isText(entry.reason))
+      fail(`network[${index}] (${entry.host}) needs a reason: say why no pinned package can supply the file`);
     network.push({ host: entry.host, reason: entry.reason.trim() });
   }
   const known = [];
   for (const [index, entry] of (doc?.known ?? []).entries()) {
-    if (!entry || typeof entry !== "object" || !isText(entry.case)) fail(`known[${index}] must be { "case": "MV-01", "reason": "...", "since": "2026-11-14" } (a case id of the behaviour suite or the conformance suite)`);
-    if (!isText(entry.reason)) fail(`known[${index}] (${entry.case}) needs a reason: say what in the design system causes it`);
-    if (!isText(entry.since) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.since)) fail(`known[${index}] (${entry.case}) needs "since": the date it was declared, as YYYY-MM-DD`);
+    if (!entry || typeof entry !== "object" || !isText(entry.case))
+      fail(
+        `known[${index}] must be { "case": "MV-01", "reason": "...", "since": "2026-11-14" } (a case id of the behaviour suite or the conformance suite)`
+      );
+    if (!isText(entry.reason))
+      fail(`known[${index}] (${entry.case}) needs a reason: say what in the design system causes it`);
+    if (!isText(entry.since) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.since))
+      fail(`known[${index}] (${entry.case}) needs "since": the date it was declared, as YYYY-MM-DD`);
     if (known.some((other) => other.case === entry.case)) fail(`known[${index}]: ${entry.case} is listed twice`);
-    if (cases && !cases.includes(entry.case)) fail(`known[${index}]: ${entry.case} matches no case of the behaviour suite or the conformance suite (the list cannot name a case that is gone)`);
+    if (cases && !cases.includes(entry.case))
+      fail(
+        `known[${index}]: ${entry.case} matches no case of the behaviour suite or the conformance suite (the list cannot name a case that is gone)`
+      );
     known.push({ case: entry.case, reason: entry.reason.trim(), since: entry.since });
   }
   return { routes, network, known };
@@ -88,14 +117,21 @@ function resolveReferences(css, sheetUrl, rebase) {
   const target = (ref) => {
     let at = ref;
     for (const [from, to] of Object.entries(rebase)) {
-      if (ref.startsWith(from)) { at = to + ref.slice(from.length); break; }
+      if (ref.startsWith(from)) {
+        at = to + ref.slice(from.length);
+        break;
+      }
     }
     return new URL(at, sheetUrl).href;
   };
   const keep = (ref) => /^(?:data:|#)/.test(ref);
   return css
-    .replace(/url\(\s*(["']?)([^"')]*?)\1\s*\)/g, (whole, quote, ref) => (keep(ref) ? whole : `url(${quote}${target(ref)}${quote})`))
-    .replace(/@import\s+(["'])([^"']+)\1/g, (whole, quote, ref) => (keep(ref) ? whole : `@import ${quote}${target(ref)}${quote}`));
+    .replace(/url\(\s*(["']?)([^"')]*?)\1\s*\)/g, (whole, quote, ref) =>
+      keep(ref) ? whole : `url(${quote}${target(ref)}${quote})`
+    )
+    .replace(/@import\s+(["'])([^"']+)\1/g, (whole, quote, ref) =>
+      keep(ref) ? whole : `@import ${quote}${target(ref)}${quote}`
+    );
 }
 
 /**
@@ -122,7 +158,10 @@ export function createRouting({ origin, roots = [], routes = [], network = [], o
     const path = route.files + decodeURIComponent(new URL(url).pathname).slice(new URL(route.match).pathname.length);
     const file = resolveDsFile(roots, path);
     if (!file) {
-      problem(`route ${route.match}: ${path} is not in the binding's pinned packages (the page asked for ${url})`, `file ${url}`);
+      problem(
+        `route ${route.match}: ${path} is not in the binding's pinned packages (the page asked for ${url})`,
+        `file ${url}`
+      );
       return undefined;
     }
     return { body: readFileSync(file), type: TYPES[extname(file)] ?? "application/octet-stream" };
@@ -134,7 +173,9 @@ export function createRouting({ origin, roots = [], routes = [], network = [], o
     for (const sheet of route.stylesheets) {
       const file = resolveDsFile(roots, sheet.path);
       if (!file) {
-        problem(`route ${route.match}: ${sheet.path} is not in the binding's pinned packages (the file does not exist where the server looks; is the devDependency installed?)`);
+        problem(
+          `route ${route.match}: ${sheet.path} is not in the binding's pinned packages (the file does not exist where the server looks; is the devDependency installed?)`
+        );
         return undefined;
       }
       parts.push(resolveReferences(readFileSync(file, "utf8"), `${origin}${sheet.path}`, sheet.rebase));
@@ -144,7 +185,8 @@ export function createRouting({ origin, roots = [], routes = [], network = [], o
     return body;
   };
 
-  const refusal = (url) => `offline: the page asked for ${url}, which nothing answers. Add a route that answers it from a pinned package of the binding ("routes" in binding-check.json), or, for a design system that publishes the file only on a CDN, list the host in "network" with the reason.`;
+  const refusal = (url) =>
+    `offline: the page asked for ${url}, which nothing answers. Add a route that answers it from a pinned package of the binding ("routes" in binding-check.json), or, for a design system that publishes the file only on a CDN, list the host in "network" with the reason.`;
 
   async function handle(route) {
     const url = route.request().url();
@@ -187,6 +229,8 @@ export function createRouting({ origin, roots = [], routes = [], network = [], o
       return taken;
     },
     notes: () => [...used].map(([host, reason]) => `known network dependency: ${host} (${reason})`),
-    answers: (url) => routes.some((candidate) => url.startsWith(candidate.match)) || network.some((entry) => entry.host === new URL(url).hostname)
+    answers: (url) =>
+      routes.some((candidate) => url.startsWith(candidate.match)) ||
+      network.some((entry) => entry.host === new URL(url).hostname)
   };
 }

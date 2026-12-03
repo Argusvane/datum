@@ -52,7 +52,14 @@ export type Observation =
       /** Facts the runner noticed beside the outcome (program runner only), e.g. `moduleRecycled`. */
       meta?: Record<string, Json>;
     }
-  | { kind: "refusal"; refusal: RefusalKind; code?: string; /** Every typed code the body carried (a 422's `kernel[]`), in order. */ codes?: string[]; http?: number; detail: string }
+  | {
+      kind: "refusal";
+      refusal: RefusalKind;
+      code?: string;
+      /** Every typed code the body carried (a 422's `kernel[]`), in order. */ codes?: string[];
+      http?: number;
+      detail: string;
+    }
   | { kind: "answer"; json: Json };
 
 /** The text the "marker absent" checks scan: the whole observation as JSON. */
@@ -62,7 +69,9 @@ export function observationText(observation: Observation): string {
 
 /** `code@field` for one error, `code` when it names no field. */
 export function errorToken(error: ObservedError): string {
-  return error.field !== undefined && error.field !== null && error.field !== "" ? `${error.code}@${error.field}` : error.code;
+  return error.field !== undefined && error.field !== null && error.field !== ""
+    ? `${error.code}@${error.field}`
+    : error.code;
 }
 
 /** A one-line description of an observation for a report cell (truncated by the report, not here). */

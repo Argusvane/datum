@@ -27,7 +27,11 @@ const CHUNKED = { form: "datum-form", builder: "datum-builder" };
 const vite = join(root, "node_modules", "vite", "bin", "vite.js");
 
 function build(mode, format, extra, env) {
-  execFileSync(process.execPath, [vite, "build", "--mode", mode, ...extra], { cwd: root, stdio: "inherit", env: { ...process.env, DATUM_BUNDLE_FORMAT: format, ...env } });
+  execFileSync(process.execPath, [vite, "build", "--mode", mode, ...extra], {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, DATUM_BUNDLE_FORMAT: format, ...env }
+  });
 }
 
 /** The modules of `dist/<base>.js` and of every chunk it imports statically, by their source maps. */

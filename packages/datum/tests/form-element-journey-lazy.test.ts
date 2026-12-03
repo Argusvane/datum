@@ -47,7 +47,12 @@ vi.mock("../src/journey-diagnostics.ts", () => {
 });
 
 import "../src/form.js";
-import type { DatumErrorDetail, DatumFormElement, DatumFormPageChangeDetail, DatumFormReadyDetail } from "../src/form.js";
+import type {
+  DatumErrorDetail,
+  DatumFormElement,
+  DatumFormPageChangeDetail,
+  DatumFormReadyDetail
+} from "../src/form.js";
 import { ChunkLoadError } from "../src/chunk-load-error.js";
 import {
   EagerJourneyEngine,
@@ -211,7 +216,10 @@ describe("<datum-form> without the journeys runtime: nothing to fetch, built in 
   });
 
   it("asks for nothing at connect for a pending src unless the page says a journey runs, and never when journeys are left out", () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => undefined))
+    );
     const quiet = document.createElement("datum-form");
     quiet.setAttribute("src", "/forms/a.json");
     document.body.append(quiet);
@@ -408,8 +416,11 @@ describe("<datum-form> with journeys: the build waits for the journeys runtime",
 });
 
 describe("<datum-form> with journeys: the journeys runtime does not arrive", () => {
-  const browserError = new TypeError("Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-x.js");
-  const failure = (): ChunkLoadError => new ChunkLoadError("The journeys runtime (datum-form-journey-engine-chunk-*.js)", browserError);
+  const browserError = new TypeError(
+    "Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-x.js"
+  );
+  const failure = (): ChunkLoadError =>
+    new ChunkLoadError("The journeys runtime (datum-form-journey-engine-chunk-*.js)", browserError);
 
   it("shows the alert with Retry instead of the form (never one page), reports once, rejects the waiting calls, and leaves no unhandled rejection", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -432,7 +443,9 @@ describe("<datum-form> with journeys: the journeys runtime does not arrive", () 
 
     expect(ready).toHaveLength(0);
     expect(errors).toEqual([{ code: "journeys.unavailable", message: error.message, cause: browserError }]);
-    expect(error.message).toMatch(/^The journeys runtime \(datum-form-journey-engine-chunk-\*\.js\) could not be loaded: /);
+    expect(error.message).toMatch(
+      /^The journeys runtime \(datum-form-journey-engine-chunk-\*\.js\) could not be loaded: /
+    );
     const alert = card(element)!;
     expect(alert.getAttribute("role")).toBe("alert");
     expect(alert.hasAttribute("data-form-error")).toBe(true);
@@ -458,7 +471,9 @@ describe("<datum-form> with journeys: the journeys runtime does not arrive", () 
     });
     document.body.append(element);
     await until(() => card(element));
-    expect(card(element)!.querySelector(".form-error__message")?.textContent).toBe("Le formulaire n'a pas pu être chargé.");
+    expect(card(element)!.querySelector(".form-error__message")?.textContent).toBe(
+      "Le formulaire n'a pas pu être chargé."
+    );
     expect(card(element)!.querySelector("[data-journeys-retry]")?.textContent).toBe("Réessayer");
   });
 
@@ -619,8 +634,11 @@ describe("<datum-form debug> asks for the journey diagnostics only for a form wi
 });
 
 describe("<datum-form> ready", () => {
-  const browserError = new TypeError("Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-x.js");
-  const failure = (): ChunkLoadError => new ChunkLoadError("The journeys runtime (datum-form-journey-engine-chunk-*.js)", browserError);
+  const browserError = new TypeError(
+    "Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-x.js"
+  );
+  const failure = (): ChunkLoadError =>
+    new ChunkLoadError("The journeys runtime (datum-form-journey-engine-chunk-*.js)", browserError);
 
   it("resolves after datum-ready has been dispatched, for a plain form and for the first journey form", async () => {
     const order: string[] = [];
@@ -721,7 +739,10 @@ describe("<datum-form> ready", () => {
     await settle();
     const wait = element.ready;
     const outcome = vi.fn();
-    wait.then(() => outcome("resolved"), () => outcome("rejected"));
+    wait.then(
+      () => outcome("resolved"),
+      () => outcome("rejected")
+    );
     element.definition = plainForm("new");
     // The old load fails after the new definition was built: nothing is rejected, no card, no error.
     const errors = listen<DatumErrorDetail>(element, "datum-error");
@@ -744,7 +765,10 @@ describe("<datum-form> ready", () => {
     await settle();
     const wait = element.ready;
     const outcome = vi.fn();
-    wait.then(() => outcome("resolved"), () => outcome("rejected"));
+    wait.then(
+      () => outcome("resolved"),
+      () => outcome("rejected")
+    );
     // The failure's reaction is queued before the new definition's flush: it runs while the new
     // build is requested but not started.
     stale.reject(failure());
@@ -780,7 +804,10 @@ describe("<datum-form> ready", () => {
 
   it("rejects when the src cannot be fetched, instead of staying pending", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("missing", { status: 404 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("missing", { status: 404 }))
+    );
     const element = document.createElement("datum-form");
     const errors = listen<DatumErrorDetail>(element, "datum-error");
     element.setAttribute("src", "/missing-form.json");
@@ -793,7 +820,10 @@ describe("<datum-form> ready", () => {
 
   it("rejects when the src is not a usable definition", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ nonsense: true }), { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ nonsense: true }), { status: 200 }))
+    );
     const element = document.createElement("datum-form");
     element.setAttribute("src", "/bad-form.json");
     const wait = element.ready;
@@ -806,7 +836,10 @@ describe("<datum-form> ready", () => {
     document.body.append(element);
     const wait = element.ready;
     const outcome = vi.fn();
-    wait.then(() => outcome("resolved"), () => outcome("rejected"));
+    wait.then(
+      () => outcome("resolved"),
+      () => outcome("rejected")
+    );
     await settle();
     expect(outcome).not.toHaveBeenCalled();
     expect(element.runtime).toBeUndefined();
@@ -820,7 +853,10 @@ describe("<datum-form> ready", () => {
     const element = create(plainForm());
     const wait = element.ready;
     const outcome = vi.fn();
-    wait.then(() => outcome("resolved"), () => outcome("rejected"));
+    wait.then(
+      () => outcome("resolved"),
+      () => outcome("rejected")
+    );
     await settle();
     expect(outcome).not.toHaveBeenCalled();
     document.body.append(element);

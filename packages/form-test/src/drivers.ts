@@ -7,7 +7,13 @@
  * No global registration and no renderer: the eager journey engine is handed to each runtime, so importing this
  * module changes nothing for anything else in the process.
  */
-import { createFormTestKernelDriver, createFormTestRuntimeDriver, createFieldConstraintsStage, createInProcessWasmValidationHost, ValidationPipeline } from "@argusvane/datum-engine";
+import {
+  createFormTestKernelDriver,
+  createFormTestRuntimeDriver,
+  createFieldConstraintsStage,
+  createInProcessWasmValidationHost,
+  ValidationPipeline
+} from "@argusvane/datum-engine";
 import type { FormTestRuntimeFactory, WasmValidationHost } from "@argusvane/datum-engine";
 import { formulaFunctionSignatures, SubmissionModeRegistry } from "@argusvane/datum-engine/core";
 import type { FormDefinition, FormulaFunctionSignature } from "@argusvane/datum-engine/core";
@@ -43,7 +49,10 @@ export function disposeSideHost(host: WasmValidationHost | undefined): void {
 }
 
 /** A plugin function as the runtime's registry takes it, from the arity its signature gives. */
-function registryOf(functions: Record<string, (args: unknown[]) => unknown>, signatures: readonly FormulaFunctionSignature[]): FormulaFunctionRegistry {
+function registryOf(
+  functions: Record<string, (args: unknown[]) => unknown>,
+  signatures: readonly FormulaFunctionSignature[]
+): FormulaFunctionRegistry {
   const registry = new FormulaFunctionRegistry();
   for (const name of Object.keys(functions)) {
     const evaluate = functions[name] as (args: unknown[]) => unknown;
@@ -54,7 +63,14 @@ function registryOf(functions: Record<string, (args: unknown[]) => unknown>, sig
     const count = variadic ? Math.max(min, 1) : max;
     const params = Array.from({ length: count }, (_, index) => (index < min ? `arg${index + 1}` : `arg${index + 1}?`));
     registry.register(
-      { name, params, ...(variadic ? { variadic: true as const, min } : { min }), summary: name, example: `${name}()`, evaluate },
+      {
+        name,
+        params,
+        ...(variadic ? { variadic: true as const, min } : { min }),
+        summary: name,
+        example: `${name}()`,
+        evaluate
+      },
       "datum-form-test"
     );
   }
@@ -80,7 +96,9 @@ export function runtimeFactoryOf(environment: SideEnvironment): FormTestRuntimeF
       // The sandbox gets the plugin functions too: it checks every rule at check, submit and
       // Continue, and a rule that calls one it does not know is refused there however well the
       // runtime reads it.
-      wasmValidationHost: createInProcessWasmValidationHost(plugged !== undefined ? [{ id: "form-test-plugins", version: "1", validators: [], functions: plugged }] : []),
+      wasmValidationHost: createInProcessWasmValidationHost(
+        plugged !== undefined ? [{ id: "form-test-plugins", version: "1", validators: [], functions: plugged }] : []
+      ),
       ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, environment.signatures ?? []) } : {}),
       ...givens
     });
@@ -98,13 +116,19 @@ export function makeRuntimeDriver(definition: FormDefinition, environment: SideE
   });
 }
 
-export function makeKernelDriver(definition: FormDefinition, host: WasmValidationHost, environment: SideEnvironment): FormTestDriver {
+export function makeKernelDriver(
+  definition: FormDefinition,
+  host: WasmValidationHost,
+  environment: SideEnvironment
+): FormTestDriver {
   return createFormTestKernelDriver(definition, {
     host,
     ...(environment.functions !== undefined ? { functions: environment.functions } : {}),
     // The kernel driver takes `signatures` as the whole table, while the runtime driver adds the
     // given ones to the built-ins. Given alone they would make `today()` and `age()` unknown on
     // the kernel side only, and every such form a false parity difference.
-    ...(environment.signatures !== undefined ? { signatures: [...formulaFunctionSignatures(), ...environment.signatures] } : {})
+    ...(environment.signatures !== undefined
+      ? { signatures: [...formulaFunctionSignatures(), ...environment.signatures] }
+      : {})
   });
 }

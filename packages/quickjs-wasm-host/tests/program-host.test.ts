@@ -42,7 +42,9 @@ describe("QuickJsProgramHost", () => {
       const before = wasm.HEAPU8.byteLength;
       const want = before + 8 * 1024 * 1024;
       expect(want).toBeLessThan(DOCUMENT_PROFILE.memoryLimitBytes - 16 * 1024 * 1024);
-      host.evaluate(`globalThis.__grow = function () { return Promise.resolve().then(function () { globalThis.__held = new ArrayBuffer(${want}); return "grown"; }); };`);
+      host.evaluate(
+        `globalThis.__grow = function () { return Promise.resolve().then(function () { globalThis.__held = new ArrayBuffer(${want}); return "grown"; }); };`
+      );
       expect(host.call("__grow", "")).toBe("grown");
       expect(wasm.HEAPU8.byteLength).toBeGreaterThan(before);
       // Nothing else was created for the job: the runtime still knows only its own context.
@@ -151,14 +153,21 @@ describe("QuickJsProgramHost", () => {
 });
 
 describe("QuickJsProgramHost: the request bound and a poisoned runtime", () => {
-  const FORM = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { required: true } }] } };
+  const FORM = {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "name", type: "text", configuration: { required: true } }] }
+  };
   const nested = (depth: number): string => "[".repeat(depth) + "]".repeat(depth);
   const codeOf = (work: () => unknown): string => {
     try {
       work();
       return "none";
     } catch (error) {
-      return error instanceof QuickJsExecutionError ? error.code : `untyped ${error instanceof Error ? error.name : typeof error}`;
+      return error instanceof QuickJsExecutionError
+        ? error.code
+        : `untyped ${error instanceof Error ? error.name : typeof error}`;
     }
   };
 
@@ -179,7 +188,10 @@ describe("QuickJsProgramHost: the request bound and a poisoned runtime", () => {
       `);
       expect(host.call("__depth", nested(320))).toBe("320");
       for (const depth of [321, 1000, 5000, 200_000]) {
-        expect(codeOf(() => host.call("__depth", nested(depth))), `depth ${depth}`).toBe("request_refused");
+        expect(
+          codeOf(() => host.call("__depth", nested(depth))),
+          `depth ${depth}`
+        ).toBe("request_refused");
       }
       // The program was never entered for a refused request, and the host still answers.
       expect(host.call("__count", "")).toBe("1");
@@ -230,7 +242,10 @@ describe("QuickJsProgramHost: the request bound and a poisoned runtime", () => {
   it("a host-side stack overflow that still escapes a call (the bound lifted) is a typed error, marks the host poisoned, and dispose does not abort", async () => {
     const host = await createQuickJsProgramHost({ hardening: false, limits: { maxRequestDepth: 1_000_000 } });
     host.evaluate(buildSandboxProgram(), "sandbox-program");
-    const context = JSON.stringify({ formId: "p", values: { name: "DEEP" }, locale: "en", form: FORM }).replace('"DEEP"', nested(5000));
+    const context = JSON.stringify({ formId: "p", values: { name: "DEEP" }, locale: "en", form: FORM }).replace(
+      '"DEEP"',
+      nested(5000)
+    );
     let caught: unknown;
     try {
       host.call("__datum_run", context);

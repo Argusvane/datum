@@ -7,7 +7,12 @@ import {
 } from "../form-engine/builder/controller/builder-controller.js";
 import { languagesController } from "./fixtures/builder-languages.js";
 import { localeDisplayName } from "../form-engine/core/localization/supported-locales.js";
-import { addressOf, sourceHash, writeTranslation, type FormTranslations } from "../form-engine/core/localization/translations.js";
+import {
+  addressOf,
+  sourceHash,
+  writeTranslation,
+  type FormTranslations
+} from "../form-engine/core/localization/translations.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode, ComponentRules } from "../form-engine/core/schema/types.js";
 import { BUILDER_DRAG_MIME_TYPE } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
@@ -69,7 +74,12 @@ describe("BuilderController", () => {
     const ctrl = controller();
     expect(ctrl.hasComponentType("bogus")).toBe(false);
     ctrl.setOptions({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "group", type: "fieldset", configuration: {}, children: { body: [] } }] } }
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "group", type: "fieldset", configuration: {}, children: { body: [] } }] }
+      }
     });
     expect(ctrl.hasComponentType("bogus")).toBe(false);
     ctrl.add("number", "group", "body");
@@ -102,9 +112,7 @@ describe("BuilderController", () => {
     const id = ctrl.selectedComponentId()!;
 
     ctrl.setProperty(id, "label", "Renamed");
-    expect(ctrl.inspectorModel()?.sections[0]?.fields.find((f) => f.propertyPath === "label")?.value).toBe(
-      "Renamed"
-    );
+    expect(ctrl.inspectorModel()?.sections[0]?.fields.find((f) => f.propertyPath === "label")?.value).toBe("Renamed");
     ctrl.undo();
     expect(ctrl.selectedNode()?.configuration).toMatchObject({ label: "Untitled field" });
   });
@@ -173,7 +181,9 @@ describe("BuilderController", () => {
         ]
       }
     });
-    ctrl.setOptions({ translations: { "fr-CA": { components: { name: { label: { text: "Nom", source: sourceHash("Name") } } } } } });
+    ctrl.setOptions({
+      translations: { "fr-CA": { components: { name: { label: { text: "Nom", source: sourceHash("Name") } } } } }
+    });
 
     expect(ctrl.currentLocale()).toBe("en");
     expect(ctrl.treeView().slots[0]?.children[0]?.label).toBe("Name");
@@ -197,9 +207,7 @@ describe("BuilderController", () => {
   });
 
   function dataTransferWith(payload: unknown) {
-    const store = new Map<string, string>([
-      ["application/x-datum-builder-drag", JSON.stringify(payload)]
-    ]);
+    const store = new Map<string, string>([["application/x-datum-builder-drag", JSON.stringify(payload)]]);
     return { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
   }
 
@@ -342,7 +350,12 @@ describe("BuilderController", () => {
   });
 
   describe("cssClass validation against the binding's classes", () => {
-    const declaring = (id: string, cssClasses: string[]): LiveBinding => ({ id, label: id, components: {}, cssClasses });
+    const declaring = (id: string, cssClasses: string[]): LiveBinding => ({
+      id,
+      label: id,
+      components: {},
+      cssClasses
+    });
     const themed = () => {
       const ctrl = controller();
       ctrl.setOptions({ binding: declaring("demo", ["wide", "highlight"]) });
@@ -351,7 +364,14 @@ describe("BuilderController", () => {
 
     it("exposes the binding's class vocabulary", () => {
       // Its own classes, and the shared panel looks every binding accepts, in addition.
-      expect(themed().cssClassNames()).toEqual(["wide", "highlight", "panel-plain", "panel-outlined", "panel-shaded", "panel-card"]);
+      expect(themed().cssClassNames()).toEqual([
+        "wide",
+        "highlight",
+        "panel-plain",
+        "panel-outlined",
+        "panel-shaded",
+        "panel-card"
+      ]);
       // A binding that declares none, no vocabulary — and therefore nothing to validate against.
       expect(controller().cssClassNames()).toEqual([]);
     });
@@ -377,7 +397,10 @@ describe("BuilderController", () => {
 
     it("words the class-name check in the builder's catalog once lent its words", () => {
       const ctrl = themed();
-      ctrl.setTextWords({ locale: "fr", catalog: { fr: { "themeClasses.invalid.other": "{list} ne sont pas des noms de classe valides." } } });
+      ctrl.setTextWords({
+        locale: "fr",
+        catalog: { fr: { "themeClasses.invalid.other": "{list} ne sont pas des noms de classe valides." } }
+      });
       ctrl.add("text");
       const id = ctrl.selectedComponentId()!;
       ctrl.setDraftProperty(id, "cssClass", 'x" onload="y');
@@ -392,10 +415,14 @@ describe("BuilderController", () => {
       ctrl.add("text");
       const id = ctrl.selectedComponentId()!;
       ctrl.setDraftProperty(id, "cssClass", "bad!class");
-      expect(ctrl.problemsOf(id).find((problem) => problem.target === "cssClass")?.message).toBe('"bad!class" is not a valid class name.');
+      expect(ctrl.problemsOf(id).find((problem) => problem.target === "cssClass")?.message).toBe(
+        '"bad!class" is not a valid class name.'
+      );
       ctrl.setTextWords({ locale: "fr", catalog: { fr: { "themeClasses.invalid.one": "FR: {list} invalide." } } });
       expect(ctrl.cssClassError).toBe('FR: "bad!class" invalide.');
-      expect(ctrl.problemsOf(id).find((problem) => problem.target === "cssClass")?.message).toBe('FR: "bad!class" invalide.');
+      expect(ctrl.problemsOf(id).find((problem) => problem.target === "cssClass")?.message).toBe(
+        'FR: "bad!class" invalide.'
+      );
     });
 
     it("refuses to commit a malformed token — the renderer would drop it silently", () => {
@@ -458,9 +485,9 @@ describe("BuilderController", () => {
       expect(ctrl.hasPendingChanges()).toBe(true);
       // The draft is what the panel and the canvas preview read...
       expect(ctrl.editedNode()?.configuration).toMatchObject({ label: "Full name" });
-      expect(
-        (ctrl.previewSnapshot().children!.content![0]!.configuration as { label: string }).label
-      ).toBe("Full name");
+      expect((ctrl.previewSnapshot().children!.content![0]!.configuration as { label: string }).label).toBe(
+        "Full name"
+      );
       // ...while the committed tree, which is what a host persists, is untouched.
       expect(ctrl.snapshot().children!.content![0]!.configuration).toMatchObject({
         label: "Untitled field"
@@ -835,8 +862,14 @@ describe("BuilderController", () => {
 
       it("counts the journeys' and layouts' translations too: they are in the same map", () => {
         const ctrl = localized();
-        ctrl.replaceTranslations(writeTranslation(ctrl.translations(), "fr-CA", addressOf.journey("apply", "name"), "Demande", "Apply"), { silent: true });
-        ctrl.replaceTranslations(writeTranslation(ctrl.translations(), "fr-CA", addressOf.pdf("copy", ["name"]), "Copie", "Copy"), { silent: true });
+        ctrl.replaceTranslations(
+          writeTranslation(ctrl.translations(), "fr-CA", addressOf.journey("apply", "name"), "Demande", "Apply"),
+          { silent: true }
+        );
+        ctrl.replaceTranslations(
+          writeTranslation(ctrl.translations(), "fr-CA", addressOf.pdf("copy", ["name"]), "Copie", "Copy"),
+          { silent: true }
+        );
         expect(ctrl.localeTranslationCount(["fr-CA"])).toBe(4);
       });
 
@@ -866,7 +899,11 @@ describe("BuilderController", () => {
         ctrl.undo();
         expect(ctrl.translations()).toEqual(TRANSLATIONS);
         expect(ctrl.canUndo()).toBe(false);
-        expect(ctrl.localization()?.supportedLocales).toEqual([{ code: "en", label: "English" }, { code: "fr-CA", label: "Français (Canada)" }, ARABIC]);
+        expect(ctrl.localization()?.supportedLocales).toEqual([
+          { code: "en", label: "English" },
+          { code: "fr-CA", label: "Français (Canada)" },
+          ARABIC
+        ]);
       });
 
       it("removes a locale no text was translated in, and the removal is an undo entry of its own", () => {
@@ -876,7 +913,9 @@ describe("BuilderController", () => {
         // The language itself is an edit: Undo brings it back.
         expect(ctrl.canUndo()).toBe(true);
         ctrl.undo();
-        expect(ctrl.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr-CA"]);
+        expect(
+          ctrl.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+        ).toEqual(["en", "fr-CA"]);
       });
 
       it("has no change event field for a removed locale: a host reads the definition's localization", () => {
@@ -935,11 +974,21 @@ describe("BuilderController", () => {
       "input_4.label",
       "input_4.description"
     ]);
-    expect(texts[0]).toMatchObject({ componentLabel: "Intake", label: "Form title", default: "Intake", address: addressOf.form("title") });
+    expect(texts[0]).toMatchObject({
+      componentLabel: "Intake",
+      label: "Form title",
+      default: "Intake",
+      address: addressOf.form("title")
+    });
     // A component with nothing written names itself by id.
     expect(texts[2]).toMatchObject({ componentLabel: "container_2", default: "" });
     // A text lives at its component's id, however deep the container nests it.
-    expect(texts[4]).toMatchObject({ componentLabel: "Name", label: "Label", default: "Name", address: addressOf.component("input_4", "label") });
+    expect(texts[4]).toMatchObject({
+      componentLabel: "Name",
+      label: "Label",
+      default: "Name",
+      address: addressOf.component("input_4", "label")
+    });
     expect(texts[5]).toMatchObject({ default: "", address: addressOf.component("input_4", "description") });
     // Committed, not drafted: an unsaved edit is not what the translations are made against.
     ctrl.select("input_4");
@@ -1170,9 +1219,7 @@ describe("BuilderController — unsaved changes prompt", () => {
   }
 
   function dropOf(payload: unknown) {
-    const store = new Map<string, string>([
-      ["application/x-datum-builder-drag", JSON.stringify(payload)]
-    ]);
+    const store = new Map<string, string>([["application/x-datum-builder-drag", JSON.stringify(payload)]]);
     return { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
   }
 
@@ -1300,9 +1347,7 @@ describe("BuilderController — unsaved changes prompt", () => {
     expect(ctrl.editedNode()).toBeUndefined();
     expect(ctrl.inspectorModel()).toBeUndefined();
     expect(ctrl.editedNode(ctrl.rootId())?.type).toBe("form");
-    expect(
-      ctrl.inspectorModel(ctrl.rootId())?.sections[0]?.fields.map((f) => f.propertyPath)
-    ).toContain("title");
+    expect(ctrl.inspectorModel(ctrl.rootId())?.sections[0]?.fields.map((f) => f.propertyPath)).toContain("title");
 
     // The root's draft is reported by id, and by the no-argument "is anything unsaved" form.
     ctrl.setDraftProperty("root", "title", "Intake v2");
@@ -1386,7 +1431,11 @@ describe("BuilderController — unsaved changes prompt", () => {
     ctrl.answerUnsavedChangesPrompt("save");
     // …and the guard's edits hold the departure next, under the guard's own name.
     expect(left).toBe(0);
-    expect(ctrl.unsavedChangesPrompt()).toEqual({ componentId: "paper", action: "leave", external: { id: "paper", label: "Paper form", blocked: false } });
+    expect(ctrl.unsavedChangesPrompt()).toEqual({
+      componentId: "paper",
+      action: "leave",
+      external: { id: "paper", label: "Paper form", blocked: false }
+    });
 
     // Keep editing: nothing moves.
     ctrl.answerUnsavedChangesPrompt("stay");
@@ -1518,7 +1567,10 @@ describe("BuilderController — host validation codes for the messages editor", 
       { code: "taken", label: "Named by the page", parameters: [] },
       { code: "delivery.failed", label: "The form could not be sent.", parameters: [] }
     ]);
-    expect(ctrl.validationCodes()).toEqual(["taken", { code: "delivery.failed", label: "The form could not be sent." }]);
+    expect(ctrl.validationCodes()).toEqual([
+      "taken",
+      { code: "delivery.failed", label: "The form could not be sent." }
+    ]);
 
     ctrl.setOptions({ validationCodes: ["other"] });
     expect(messagesRow(ctrl)?.messagesEditor?.hostCodes.map((entry) => entry.code)).toEqual(["other"]);
@@ -1557,7 +1609,12 @@ describe("unknown component types in the inspector", () => {
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "score", type: "rating", configuration: {} }, { id: "name", type: "text", configuration: {} }] }
+      children: {
+        content: [
+          { id: "score", type: "rating", configuration: {} },
+          { id: "name", type: "text", configuration: {} }
+        ]
+      }
     });
     ctrl.select("score");
     expect(ctrl.inspectorModel()?.unknownType).toBe(true);
@@ -1576,10 +1633,23 @@ describe("BuilderController — a binding that asks for every error to be worded
     children: {
       content: [
         { id: "name", type: "text", configuration: { label: "Where do you live?", required: true, maxLength: 20 } },
-        { id: "worded", type: "text", configuration: { label: "Town", required: true, messages: { required: "Enter your town" } } },
-        { id: "code", type: "text", configuration: { label: "Code", pattern: "^[0-9]+$", patternMessage: "Enter numbers only" } },
+        {
+          id: "worded",
+          type: "text",
+          configuration: { label: "Town", required: true, messages: { required: "Enter your town" } }
+        },
+        {
+          id: "code",
+          type: "text",
+          configuration: { label: "Code", pattern: "^[0-9]+$", patternMessage: "Enter numbers only" }
+        },
         { id: "plain", type: "text", configuration: { label: "Nickname" } },
-        { id: "box", type: "fieldset", configuration: { messages: { required: "Answer every question in the box" } }, children: { body: [{ id: "inner", type: "text", configuration: { label: "Inner", required: true } }] } }
+        {
+          id: "box",
+          type: "fieldset",
+          configuration: { messages: { required: "Answer every question in the box" } },
+          children: { body: [{ id: "inner", type: "text", configuration: { label: "Inner", required: true } }] }
+        }
       ]
     }
   });
@@ -1635,36 +1705,57 @@ describe("BuilderController — undo and redo around a rename", () => {
   });
 
   it("takes back an edit saved with a rename in one Save as one step: the edit and the id go together", () => {
-    const ctrl = controller({ id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } });
+    const ctrl = controller({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    });
     ctrl.select("name");
     ctrl.setDraftProperty("name", "label", "Full name");
     ctrl.setDraftId("name", "fullname");
     expect(ctrl.commitDraft("name")).toBe(true);
-    expect(ctrl.snapshot().children?.content).toEqual([{ id: "fullname", type: "text", configuration: { label: "Full name" } }]);
+    expect(ctrl.snapshot().children?.content).toEqual([
+      { id: "fullname", type: "text", configuration: { label: "Full name" } }
+    ]);
     ctrl.undo();
     expect(ctrl.dropError).toBeUndefined();
     expect(ctrl.snapshot().children?.content).toEqual([{ id: "name", type: "text", configuration: { label: "Name" } }]);
     expect(ctrl.canUndo()).toBe(false);
     ctrl.redo();
-    expect(ctrl.snapshot().children?.content).toEqual([{ id: "fullname", type: "text", configuration: { label: "Full name" } }]);
+    expect(ctrl.snapshot().children?.content).toEqual([
+      { id: "fullname", type: "text", configuration: { label: "Full name" } }
+    ]);
   });
 
   it("follows a field into a group, and a group's children, step by step", () => {
     const ctrl = controller({ id: "root", type: "form", configuration: {}, children: { content: [] } });
-    ctrl.insertComponents([{ node: { id: "box", type: "fieldset", configuration: {}, children: { body: [field("inner")] } } }]);
+    ctrl.insertComponents([
+      { node: { id: "box", type: "fieldset", configuration: {}, children: { body: [field("inner")] } } }
+    ]);
     ctrl.renameId("inner", "inside");
     ctrl.renameId("box", "group");
     ctrl.setProperty("inside", "label", "Inside");
     ctrl.undo();
     ctrl.undo();
     ctrl.undo();
-    expect(ctrl.snapshot().children?.content?.[0]).toEqual({ id: "box", type: "fieldset", configuration: {}, children: { body: [field("inner")] } });
+    expect(ctrl.snapshot().children?.content?.[0]).toEqual({
+      id: "box",
+      type: "fieldset",
+      configuration: {},
+      children: { body: [field("inner")] }
+    });
     ctrl.undo();
     expect(ids(ctrl)).toEqual([]);
     ctrl.redo();
     ctrl.redo();
     ctrl.redo();
-    expect(ctrl.snapshot().children?.content?.[0]).toEqual({ id: "group", type: "fieldset", configuration: {}, children: { body: [field("inside")] } });
+    expect(ctrl.snapshot().children?.content?.[0]).toEqual({
+      id: "group",
+      type: "fieldset",
+      configuration: {},
+      children: { body: [field("inside")] }
+    });
     expect(ctrl.dropError).toBeUndefined();
   });
 
@@ -1693,11 +1784,15 @@ describe("BuilderController — undo and redo around a rename", () => {
     ctrl.add("text");
     const second = ctrl.selectedComponentId()!;
     // Taken out behind the history's back: its add cannot be taken back.
-    (ctrl as unknown as { editor: { componentTree(): { remove(id: string): void } } }).editor.componentTree().remove(second);
+    (ctrl as unknown as { editor: { componentTree(): { remove(id: string): void } } }).editor
+      .componentTree()
+      .remove(second);
     const changes: string[] = [];
     ctrl.on("change", (event) => changes.push(event.reason));
     expect(() => ctrl.undo()).not.toThrow();
-    expect(ctrl.dropError).toBe(`This step could not be undone (Component not found: ${second}), nor can the ones before it.`);
+    expect(ctrl.dropError).toBe(
+      `This step could not be undone (Component not found: ${second}), nor can the ones before it.`
+    );
     expect(changes).toEqual(["edit"]);
     expect(ids(ctrl)).toEqual([first]);
     expect(ctrl.canUndo()).toBe(false);
@@ -1706,7 +1801,12 @@ describe("BuilderController — undo and redo around a rename", () => {
   });
 
   const labelled = (id: string, label: string): ComponentNode => ({ id, type: "text", configuration: { label } });
-  const form = (...content: ComponentNode[]): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content } });
+  const form = (...content: ComponentNode[]): ComponentNode => ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
   const content = (ctrl: BuilderController): unknown => ctrl.snapshot().children?.content;
 
   it("puts a rebuilt form's field back under its own id once the rename of the new one is undone", () => {
@@ -1724,7 +1824,12 @@ describe("BuilderController — undo and redo around a rename", () => {
   });
 
   it("drops the draft of a replaced field even when the new content reuses its id", () => {
-    const ctrl = controller(form({ id: "email", type: "text", configuration: { label: "Old email", placeholder: "old@x" } }, labelled("name", "Name")));
+    const ctrl = controller(
+      form(
+        { id: "email", type: "text", configuration: { label: "Old email", placeholder: "old@x" } },
+        labelled("name", "Name")
+      )
+    );
     ctrl.select("email");
     // Typed and typed back: a draft with nothing pending, which the replace's guard lets through.
     ctrl.setDraftProperty("email", "label", "Changed");
@@ -1733,9 +1838,17 @@ describe("BuilderController — undo and redo around a rename", () => {
     ctrl.setDraftProperty("name", "label", "Pending");
     ctrl.select("email");
     expect(ctrl.hasPendingChanges("email")).toBe(false);
-    expect(ctrl.requestReplaceContent([{ id: "email", type: "number", configuration: { label: "Email from model" } }, labelled("name", "Name from model")])).toBe(true);
+    expect(
+      ctrl.requestReplaceContent([
+        { id: "email", type: "number", configuration: { label: "Email from model" } },
+        labelled("name", "Name from model")
+      ])
+    ).toBe(true);
 
-    const fresh = [{ id: "email", type: "number", configuration: { label: "Email from model" } }, labelled("name", "Name from model")];
+    const fresh = [
+      { id: "email", type: "number", configuration: { label: "Email from model" } },
+      labelled("name", "Name from model")
+    ];
     expect(content(ctrl)).toEqual(fresh);
     expect(ctrl.hasPendingChanges("email")).toBe(false);
     expect(ctrl.hasPendingChanges("name")).toBe(false);
@@ -1790,27 +1903,47 @@ describe("BuilderController — undo and redo around a rename", () => {
     const added = ctrl.selectedComponentId()!;
     ctrl.setDraftProperty(added, "label", "Typed, never saved");
     // Taken out behind the controller's back: its draft is left under the freed id.
-    (ctrl as unknown as { editor: { componentTree(): { remove(id: string): void } } }).editor.componentTree().remove(added);
+    (ctrl as unknown as { editor: { componentTree(): { remove(id: string): void } } }).editor
+      .componentTree()
+      .remove(added);
     ctrl.renameId("name", added);
     expect(ctrl.hasPendingChanges(added)).toBe(false);
     expect(content(ctrl)).toEqual([{ id: added, type: "number", configuration: { label: "Name", min: 3 } }]);
   });
 
   it("follows a node through a children map written whole (a journey's follow-up), then renamed", () => {
-    const ctrl = controller(form({ id: "box", type: "fieldset", configuration: {}, children: { body: [field("a")] } }, field("b")));
+    const ctrl = controller(
+      form({ id: "box", type: "fieldset", configuration: {}, children: { body: [field("a")] } }, field("b"))
+    );
     const copy = structuredClone(ctrl.snapshot().children!);
-    ctrl.setProperties([{ componentId: "root", propertyPath: "", value: { content: [copy.content![1]!, copy.content![0]!] }, target: "children" }]);
+    ctrl.setProperties([
+      {
+        componentId: "root",
+        propertyPath: "",
+        value: { content: [copy.content![1]!, copy.content![0]!] },
+        target: "children"
+      }
+    ]);
     ctrl.renameId("a", "x");
     ctrl.renameId("b", "y");
-    expect(content(ctrl)).toEqual([field("y"), { id: "box", type: "fieldset", configuration: {}, children: { body: [field("x")] } }]);
+    expect(content(ctrl)).toEqual([
+      field("y"),
+      { id: "box", type: "fieldset", configuration: {}, children: { body: [field("x")] } }
+    ]);
     ctrl.undo();
     ctrl.undo();
     ctrl.undo();
-    expect(content(ctrl)).toEqual([{ id: "box", type: "fieldset", configuration: {}, children: { body: [field("a")] } }, field("b")]);
+    expect(content(ctrl)).toEqual([
+      { id: "box", type: "fieldset", configuration: {}, children: { body: [field("a")] } },
+      field("b")
+    ]);
     ctrl.redo();
     ctrl.redo();
     ctrl.redo();
-    expect(content(ctrl)).toEqual([field("y"), { id: "box", type: "fieldset", configuration: {}, children: { body: [field("x")] } }]);
+    expect(content(ctrl)).toEqual([
+      field("y"),
+      { id: "box", type: "fieldset", configuration: {}, children: { body: [field("x")] } }
+    ]);
     expect(ctrl.dropError).toBeUndefined();
   });
   it("never throws at Undo or Redo for a listener that throws: the step is taken, the others hear it, the error is reported", () => {
@@ -1860,22 +1993,35 @@ describe("BuilderController — ids claimed beside the tree", () => {
     const result = ctrl.insertComponents([{ node: field("phone") }, { node: field("m1") }]);
     expect(result).toEqual({ ok: false, ids: [], error: 'ID "m1" is already used by a page-only field of a journey.' });
     expect(ctrl.dropError).toBe(result.error);
-    expect(ctrl.insertComponents([{ node: { id: "box", type: "fieldset", configuration: {}, children: { body: [field("work_email")] } } }]).ok).toBe(false);
+    expect(
+      ctrl.insertComponents([
+        { node: { id: "box", type: "fieldset", configuration: {}, children: { body: [field("work_email")] } } }
+      ]).ok
+    ).toBe(false);
     expect(ctrl.snapshot().children?.content?.map((node) => node.id)).toEqual(["name"]);
     expect(ctrl.insertComponents([{ node: field("phone") }]).ok).toBe(true);
   });
 
   it("refuses to replace the form's contents with a claimed id, even one it replaces", () => {
     const ctrl = claimedController();
-    expect(ctrl.replaceContent([field("title"), field("work_email")])).toMatchObject({ ok: false, error: 'ID "work_email" is already used by a page-only field of a journey.' });
+    expect(ctrl.replaceContent([field("title"), field("work_email")])).toMatchObject({
+      ok: false,
+      error: 'ID "work_email" is already used by a page-only field of a journey.'
+    });
     expect(ctrl.snapshot().children?.content?.map((node) => node.id)).toEqual(["name"]);
     expect(ctrl.replaceContent([field("title"), field("name")]).ok).toBe(true);
   });
 });
 
 describe("a rename followed into the tree's rules", () => {
-  const rules = (ctrl: BuilderController, id: string): unknown => ctrl.snapshot().children?.content?.find((node) => node.id === id)?.rules;
-  const ruledForm = (...content: ComponentNode[]): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content } });
+  const rules = (ctrl: BuilderController, id: string): unknown =>
+    ctrl.snapshot().children?.content?.find((node) => node.id === id)?.rules;
+  const ruledForm = (...content: ComponentNode[]): ComponentNode => ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content }
+  });
 
   it("rewrites every rule of every component that reads the old id, in every shape and under every key, and nothing else", () => {
     const ctrl = controller(
@@ -1958,7 +2104,12 @@ describe("a rename followed into the tree's rules", () => {
   });
 
   it("leaves the rules to the tree's owner when renameFollowsRules is false", () => {
-    const ctrl = controller(ruledForm({ id: "amount", type: "number", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { visibleWhen: "amount = " } }));
+    const ctrl = controller(
+      ruledForm(
+        { id: "amount", type: "number", configuration: {} },
+        { id: "b", type: "text", configuration: {}, rules: { visibleWhen: "amount = " } }
+      )
+    );
     ctrl.setOptions({ renameFollowsRules: false }, { silent: true });
     const events: BuilderChangeEvent[] = [];
     ctrl.on("change", (event) => events.push(event));
@@ -1977,13 +2128,26 @@ describe("a rename followed into the tree's rules", () => {
     const ctrl = controller(
       ruledForm(
         { id: "amount", type: "number", configuration: {} },
-        { id: "b", type: "text", configuration: {}, rules: { visibleWhen: "amount = ", requiredWhen: { formula: "amount > ", run: "server" }, value: "amount + 1" } }
+        {
+          id: "b",
+          type: "text",
+          configuration: {},
+          rules: {
+            visibleWhen: "amount = ",
+            requiredWhen: { formula: "amount > ", run: "server" },
+            value: "amount + 1"
+          }
+        }
       )
     );
     const events: BuilderChangeEvent[] = [];
     ctrl.on("change", (event) => events.push(event));
     ctrl.renameId("amount", "total");
-    expect(rules(ctrl, "b")).toEqual({ visibleWhen: "amount = ", requiredWhen: { formula: "amount > ", run: "server" }, value: "total + 1" });
+    expect(rules(ctrl, "b")).toEqual({
+      visibleWhen: "amount = ",
+      requiredWhen: { formula: "amount > ", run: "server" },
+      value: "total + 1"
+    });
     const unparsed = [
       { componentId: "b", rule: "visibleWhen", from: "amount", to: "total", formula: "amount = " },
       { componentId: "b", rule: "requiredWhen", from: "amount", to: "total", formula: "amount > " }
@@ -2034,9 +2198,17 @@ describe("a rename followed into the tree's rules", () => {
 
 describe("copies, drafts, constraints, drops", () => {
   const text = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-  const group = (id: string, type: string, kids: ComponentNode[], slot = "content"): ComponentNode => ({ id, type, configuration: {}, children: { [slot]: kids } });
+  const group = (id: string, type: string, kids: ComponentNode[], slot = "content"): ComponentNode => ({
+    id,
+    type,
+    configuration: {},
+    children: { [slot]: kids }
+  });
 
-  function make(content: ComponentNode[], extra: Partial<ConstructorParameters<typeof BuilderController>[0]> = {}): BuilderController {
+  function make(
+    content: ComponentNode[],
+    extra: Partial<ConstructorParameters<typeof BuilderController>[0]> = {}
+  ): BuilderController {
     return new BuilderController({
       componentTypes: [
         { type: "text", label: "Text" },
@@ -2057,7 +2229,9 @@ describe("copies, drafts, constraints, drops", () => {
     const all: ComponentNode[] = [];
     const walk = (n: ComponentNode): void => {
       all.push(n);
-      Object.values(n.children ?? {}).flat().forEach(walk);
+      Object.values(n.children ?? {})
+        .flat()
+        .forEach(walk);
     };
     walk(c.snapshot());
     return all.find((n) => n.id === id) as ComponentNode;
@@ -2066,15 +2240,23 @@ describe("copies, drafts, constraints, drops", () => {
     const out: string[] = [];
     const walk = (n: ComponentNode): void => {
       out.push(n.id);
-      Object.values(n.children ?? {}).flat().forEach(walk);
+      Object.values(n.children ?? {})
+        .flat()
+        .forEach(walk);
     };
     walk(c.snapshot());
     return out;
   };
-  const state = (c: BuilderController): string => JSON.stringify({ tree: c.snapshot(), undo: c.canUndo(), redo: c.canRedo() });
+  const state = (c: BuilderController): string =>
+    JSON.stringify({ tree: c.snapshot(), undo: c.canUndo(), redo: c.canRedo() });
   const drop = (c: BuilderController, payload: unknown, parentId = "root", slotId = "content", index = 0): void => {
     const raw = typeof payload === "string" ? payload : JSON.stringify(payload);
-    c.applyDrop({ setData: () => undefined, getData: (t) => (t === BUILDER_DRAG_MIME_TYPE ? raw : "") }, parentId, slotId, index);
+    c.applyDrop(
+      { setData: () => undefined, getData: (t) => (t === BUILDER_DRAG_MIME_TYPE ? raw : "") },
+      parentId,
+      slotId,
+      index
+    );
   };
 
   it("setRules and setProperty keep copies; a caller mutating its objects afterwards does not reach redo", () => {
@@ -2146,7 +2328,9 @@ describe("copies, drafts, constraints, drops", () => {
 
   it("a form node is never placed under the root", () => {
     const c = make([text("a")]);
-    const result = c.insertComponents([{ node: { id: "form2", type: "form", configuration: {}, children: { content: [] } } }]);
+    const result = c.insertComponents([
+      { node: { id: "form2", type: "form", configuration: {}, children: { content: [] } } }
+    ]);
     expect(result.ok).toBe(false);
     expect(ids(c)).toEqual(["root", "a"]);
   });
@@ -2164,7 +2348,17 @@ describe("copies, drafts, constraints, drops", () => {
     const c = make([text("a"), text("b")]);
     drop(c, {
       kind: "template-component",
-      component: { id: "x", type: "container", configuration: { label: "Mine" }, children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {} }] } }
+      component: {
+        id: "x",
+        type: "container",
+        configuration: { label: "Mine" },
+        children: {
+          content: [
+            { id: "a", type: "text", configuration: {} },
+            { id: "b", type: "text", configuration: {} }
+          ]
+        }
+      }
     });
     const all = ids(c);
     expect(new Set(all).size).toBe(all.length);
@@ -2195,7 +2389,12 @@ describe("copies, drafts, constraints, drops", () => {
 
 describe("undo and redo discard the drafts of the components they change", () => {
   function twoFields() {
-    const ctrl = controller({ id: "root", type: "form", configuration: {}, children: { content: [field("a"), field("b")] } });
+    const ctrl = controller({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [field("a"), field("b")] }
+    });
     ctrl.setProperty("a", "label", "One");
     return ctrl;
   }
@@ -2237,7 +2436,12 @@ describe("undo and redo of a property-only step re-set its paths into an open dr
 
   /** Field `a` (label "One"), a label typed but not applied, then a dialog's Apply committed as one step under it. */
   function dialogUnderDraft() {
-    const ctrl = controller({ id: "root", type: "form", configuration: {}, children: { content: [field("a"), field("b")] } });
+    const ctrl = controller({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [field("a"), field("b")] }
+    });
     ctrl.setProperty("a", "label", "One");
     ctrl.select("a");
     ctrl.setDraftProperty("a", "label", "Typed");
@@ -2262,7 +2466,10 @@ describe("undo and redo of a property-only step re-set its paths into an open dr
     expect(ctrl.draftProperty("a", "messages")).toEqual({ pattern: "Use letters" });
     expect(ctrl.draftProperty("a", "label")).toBe("Typed");
     expect(ctrl.commitDraft("a")).toBe(true);
-    expect(ctrl.snapshot().children?.content?.[0]?.configuration).toEqual({ label: "Typed", messages: { pattern: "Use letters" } });
+    expect(ctrl.snapshot().children?.content?.[0]?.configuration).toEqual({
+      label: "Typed",
+      messages: { pattern: "Use letters" }
+    });
   });
 
   it("does the same on Redo", () => {
@@ -2283,7 +2490,12 @@ describe("undo and redo of a property-only step re-set its paths into an open dr
   });
 
   it("re-sets a rule the step touched and keeps the rule the draft changed", () => {
-    const ctrl = controller({ id: "root", type: "form", configuration: {}, children: { content: [field("a"), field("b")] } });
+    const ctrl = controller({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [field("a"), field("b")] }
+    });
     ctrl.select("a");
     ctrl.setDraftRules("a", { requiredWhen: "b" } as ComponentRules);
     ctrl.setProperties([{ componentId: "a", propertyPath: "visibleWhen", value: "b", target: "rules" }]);
@@ -2320,9 +2532,15 @@ describe("undo and redo of a property-only step re-set its paths into an open dr
 
 describe("an add with no position keeps a seeded Submit last (new-user defect 1)", () => {
   const SUBMIT: ComponentNode = { id: "submit", type: "button", configuration: { label: "Submit", action: "submit" } };
-  const content = (ctrl: BuilderController): string[] => (ctrl.snapshot().children?.content ?? []).map((node) => node.id);
+  const content = (ctrl: BuilderController): string[] =>
+    (ctrl.snapshot().children?.content ?? []).map((node) => node.id);
   const fresh = (submit: ComponentNode = SUBMIT, before: ComponentNode[] = []) =>
-    controller({ id: "root", type: "form", configuration: {}, children: { content: [...before, structuredClone(submit)] } });
+    controller({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [...before, structuredClone(submit)] }
+    });
 
   it("puts each new field before the Submit File > New seeded, one undo step each", () => {
     const ctrl = fresh();
@@ -2362,7 +2580,12 @@ describe("an add with no position keeps a seeded Submit last (new-user defect 1)
   // the prompt names the place after the button.
   const dropped = (ctrl: BuilderController, index: number): string => {
     const store = new Map([["application/x-datum-builder-drag", JSON.stringify(ctrl.dragPayloadForType("text"))]]);
-    ctrl.applyDrop({ setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" }, "root", "content", index);
+    ctrl.applyDrop(
+      { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" },
+      "root",
+      "content",
+      index
+    );
     return ctrl.selectedComponentId()!;
   };
 
@@ -2406,7 +2629,10 @@ describe("messages and untitled tabs", () => {
     expect(notes[0]).toMatchObject({ severity: "warning" });
     expect(notes[0]?.message).toContain("Tab 2");
     expect(ctrl.problemsOf("tabs_1")).toEqual([]);
-    ctrl.setProperty("tabs_1", "tabs", [{ id: "a", label: "Details" }, { id: "b", label: "More" }]);
+    ctrl.setProperty("tabs_1", "tabs", [
+      { id: "a", label: "Details" },
+      { id: "b", label: "More" }
+    ]);
     expect(ctrl.notesOf("tabs_1")).toEqual([]);
   });
 
@@ -2425,7 +2651,15 @@ describe("a data grid entering the controller", () => {
     type: "form",
     configuration: {},
     children: {
-      content: [{ id: "lines", type: "dataGrid", configuration: { label: "Lines" }, children: { content: [field("sku_cell")] } }, field("name")]
+      content: [
+        {
+          id: "lines",
+          type: "dataGrid",
+          configuration: { label: "Lines" },
+          children: { content: [field("sku_cell")] }
+        },
+        field("name")
+      ]
     }
   });
 

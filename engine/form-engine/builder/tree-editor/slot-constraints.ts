@@ -16,9 +16,7 @@ const ROOT_TYPE = "form";
 
 export type ParentConstraintsResolver = (componentType: string) => ParentConstraints | undefined;
 
-export function createParentConstraintsResolverFromRegistry(
-  registry: ComponentRegistry
-): ParentConstraintsResolver {
+export function createParentConstraintsResolverFromRegistry(registry: ComponentRegistry): ParentConstraintsResolver {
   return (componentType: string): ParentConstraints | undefined => {
     try {
       const component = registry.resolve(componentType);
@@ -32,15 +30,16 @@ export function createParentConstraintsResolverFromRegistry(
   };
 }
 
-function resolveSlot(
-  children: ChildrenDefinition | undefined,
-  slotId: string
-): SlotDefinition | undefined {
+function resolveSlot(children: ChildrenDefinition | undefined, slotId: string): SlotDefinition | undefined {
   return children?.slots.find((slot) => slot.id === slotId);
 }
 
 /** The slot `parent`'s type declares under `slotId`, else what its undeclared slots take; `undefined` when neither says. */
-function slotOf(parent: ComponentNode, slotId: string, resolveParentConstraints?: ParentConstraintsResolver): { constraints: ParentConstraints | undefined; slot: Omit<SlotDefinition, "id"> | undefined } {
+function slotOf(
+  parent: ComponentNode,
+  slotId: string,
+  resolveParentConstraints?: ParentConstraintsResolver
+): { constraints: ParentConstraints | undefined; slot: Omit<SlotDefinition, "id"> | undefined } {
   const constraints = resolveParentConstraints?.(parent.type);
   return { constraints, slot: resolveSlot(constraints?.children, slotId) ?? constraints?.otherSlots };
 }

@@ -1,8 +1,4 @@
-import type {
-  DataSourceContext,
-  DataSourceRequest,
-  DataSourceResult
-} from "../../core/schema/contracts.js";
+import type { DataSourceContext, DataSourceRequest, DataSourceResult } from "../../core/schema/contracts.js";
 import { DataSourceProviderRegistry } from "../providers/data-source-provider-registry.js";
 
 export class ClientDataSourceRuntime {

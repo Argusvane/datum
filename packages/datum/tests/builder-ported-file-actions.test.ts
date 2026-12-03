@@ -29,7 +29,11 @@ function designedLayout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
@@ -63,7 +67,8 @@ function q<T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement
   return shell(element).querySelector<T>(selector)!;
 }
 
-const confirmOpen = (element: DatumFormBuilderElement): boolean => q(element, "[data-file-confirm]").hasAttribute("open");
+const confirmOpen = (element: DatumFormBuilderElement): boolean =>
+  q(element, "[data-file-confirm]").hasAttribute("open");
 
 /** Chooses a file in the shell's hidden picker, as the browser would: files set, then a change. */
 function chooseFile(element: DatumFormBuilderElement, file: File): void {
@@ -172,7 +177,13 @@ describe("<datum-form-builder> New with the PDF designer off", () => {
   it("asks while the form holds a PDF layout, and starts a form with none; a second New asks nothing", async () => {
     const element = await mount((el) => {
       el.setAttribute("features", "-pdf");
-      el.definition = { id: "setup", version: "1.0.0", schemaVersion: "1", root: EMPTY_ROOT, pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" } } as FormDefinition;
+      el.definition = {
+        id: "setup",
+        version: "1.0.0",
+        schemaVersion: "1",
+        root: EMPTY_ROOT,
+        pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" }
+      } as FormDefinition;
     });
     // An empty tree, but the layouts are someone's work, designer or no designer.
     expect(element.definition.pdf?.layouts?.map((layout) => layout.id)).toEqual(["letter"]);
@@ -217,7 +228,8 @@ describe("<datum-form-builder> identity on the Form panel", () => {
     });
     const root = formPanelRoot(element);
     await until(() => root.querySelector('input[data-identity-field="id"]'));
-    const box = (field: "id" | "version" | "schemaVersion"): HTMLInputElement => root.querySelector<HTMLInputElement>(`input[data-identity-field="${field}"]`)!;
+    const box = (field: "id" | "version" | "schemaVersion"): HTMLInputElement =>
+      root.querySelector<HTMLInputElement>(`input[data-identity-field="${field}"]`)!;
     expect(box("id").value).toBe("sample-form");
     expect(box("version").value).toBe("2.0.0");
     expect(box("schemaVersion").value).toBe("1");
@@ -233,7 +245,11 @@ describe("<datum-form-builder> identity on the Form panel", () => {
 
     q<HTMLButtonElement>(element, "[data-file-download]").click();
     expect(saved).toHaveLength(1);
-    expect(JSON.parse(await readBlob(saved[0]!.blob))).toMatchObject({ id: "customer-intake", version: "2.1.0", schemaVersion: "1" });
+    expect(JSON.parse(await readBlob(saved[0]!.blob))).toMatchObject({
+      id: "customer-intake",
+      version: "2.1.0",
+      schemaVersion: "1"
+    });
   });
 
   it("keeps the current value of a box left blank rather than emptying the field", async () => {
@@ -242,7 +258,8 @@ describe("<datum-form-builder> identity on the Form panel", () => {
     });
     const root = formPanelRoot(element);
     await until(() => root.querySelector('input[data-identity-field="id"]'));
-    const box = (field: "id" | "version"): HTMLInputElement => root.querySelector<HTMLInputElement>(`input[data-identity-field="${field}"]`)!;
+    const box = (field: "id" | "version"): HTMLInputElement =>
+      root.querySelector<HTMLInputElement>(`input[data-identity-field="${field}"]`)!;
     type(box("version"), "   ");
     type(box("id"), "intake");
     root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();

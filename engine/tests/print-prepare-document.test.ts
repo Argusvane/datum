@@ -8,8 +8,17 @@ import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { sourceHash, type FormTranslations } from "../form-engine/core/localization/translations.js";
 import { datumPrintTheme, type PrintTheme } from "../form-engine/render/print/index.js";
 import { PRINT_FRAME_ATTR } from "../form-engine/render/web-component/print-frame.js";
-import { DATUM_FORM_RENDERER_TAG, defineDatumFormRendererElement, type DatumFormRendererElement, type DatumPrintDetail } from "../form-engine/render/web-component/form-renderer-element.js";
-import { DATUM_FORM_HOST_TAG, defineDatumFormHostElement, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  DATUM_FORM_RENDERER_TAG,
+  defineDatumFormRendererElement,
+  type DatumFormRendererElement,
+  type DatumPrintDetail
+} from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  DATUM_FORM_HOST_TAG,
+  defineDatumFormHostElement,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 
 /**
  * The print's two halves on `<datum-form-renderer>`: `preparePrintDocument` builds what `print()`
@@ -36,9 +45,20 @@ function definition(print?: Record<string, unknown>): FormDefinition {
     id: "intake",
     version: "1",
     schemaVersion: "1",
-    localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] },
+    localization: {
+      defaultLocale: "en",
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr", label: "Français" }
+      ]
+    },
     translations,
-    root: { id: "root", type: "form", configuration: { title: "Intake", ...(print ? { print } : {}) }, children: { content: children } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake", ...(print ? { print } : {}) },
+      children: { content: children }
+    }
   } as unknown as FormDefinition;
 }
 
@@ -48,10 +68,15 @@ function runtimeOf(form: FormDefinition): FormRuntime {
   return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
 }
 
-const frames = (): HTMLIFrameElement[] => [...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)];
+const frames = (): HTMLIFrameElement[] => [
+  ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
+];
 const parse = (html: string): Document => new DOMParser().parseFromString(html, "text/html");
 
-async function mounted(form: FormDefinition, setup?: (element: DatumFormRendererElement) => void): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
+async function mounted(
+  form: FormDefinition,
+  setup?: (element: DatumFormRendererElement) => void
+): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
   defineDatumFormRendererElement();
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
   setup?.(element);
@@ -164,7 +189,9 @@ describe("printRenditions", () => {
     defineDatumFormRendererElement();
     const bare = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
     expect(bare.printRenditions).toEqual({ offered: ["answers"], default: "answers" });
-    const { element } = await mounted(definition({ renditions: ["answers", "blank", "bogus", "blank"], defaultRendition: "blank" }));
+    const { element } = await mounted(
+      definition({ renditions: ["answers", "blank", "bogus", "blank"], defaultRendition: "blank" })
+    );
     expect(element.printRenditions).toEqual({ offered: ["answers", "blank"], default: "blank" });
     // A copy: changing it changes nothing.
     element.printRenditions.offered.push("filled");
@@ -173,7 +200,12 @@ describe("printRenditions", () => {
 });
 
 describe("<datum-form-host>'s Print button", () => {
-  function host(print?: Record<string, unknown>): { host: DatumFormHostElement; renderer: DatumFormRendererElement; root: ShadowRoot; printed: Array<Parameters<DatumFormRendererElement["print"]>[0]> } {
+  function host(print?: Record<string, unknown>): {
+    host: DatumFormHostElement;
+    renderer: DatumFormRendererElement;
+    root: ShadowRoot;
+    printed: Array<Parameters<DatumFormRendererElement["print"]>[0]>;
+  } {
     defineDatumFormHostElement();
     const element = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
     element.runtime = runtimeOf(definition(print));
@@ -213,7 +245,14 @@ describe("<datum-form-host>'s Print button", () => {
     expect(menu.getAttribute("role")).toBe("menu");
     expect(menu.getAttribute("part")).toBe("print-menu");
     const options = [...menu.querySelectorAll<HTMLButtonElement>("[data-print-rendition]")];
-    expect(options.map((option) => [option.dataset.printRendition, option.textContent, option.getAttribute("role"), option.getAttribute("part")])).toEqual([
+    expect(
+      options.map((option) => [
+        option.dataset.printRendition,
+        option.textContent,
+        option.getAttribute("role"),
+        option.getAttribute("part")
+      ])
+    ).toEqual([
       ["blank", "Blank form", "menuitem", "print-option"],
       ["answers", "Answers", "menuitem", "print-option"]
     ]);
@@ -275,7 +314,9 @@ describe("<datum-form-host>'s Print button", () => {
     expect(button.hasAttribute("aria-haspopup")).toBe(false);
     expect(menu.children).toHaveLength(0);
     element.runtime = runtimeOf(definition({ renditions: ["filled", "blank"] }));
-    expect([...menu.querySelectorAll<HTMLElement>("[data-print-rendition]")].map((option) => option.dataset.printRendition)).toEqual(["filled", "blank"]);
+    expect(
+      [...menu.querySelectorAll<HTMLElement>("[data-print-rendition]")].map((option) => option.dataset.printRendition)
+    ).toEqual(["filled", "blank"]);
   });
 
   it("words the menu through the form texts, in the form's locale", () => {
@@ -292,7 +333,10 @@ describe("<datum-form-host>'s Print button", () => {
     const root = element.shadowRoot!;
     runtime.setLocale("fr");
     expect(root.querySelector("[data-print-menu]")!.getAttribute("aria-label")).toBe("Imprimer");
-    expect([...root.querySelectorAll("[data-print-rendition]")].map((option) => option.textContent)).toEqual(["Réponses", "Formulaire vierge"]);
+    expect([...root.querySelectorAll("[data-print-rendition]")].map((option) => option.textContent)).toEqual([
+      "Réponses",
+      "Formulaire vierge"
+    ]);
   });
 
   it("is hidden, menu and all, when print is left out of the features", () => {

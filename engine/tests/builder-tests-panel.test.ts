@@ -22,7 +22,11 @@ import { untestedRules } from "../form-engine/builder/form-tests/tests-coverage.
 import { createTestsRunner, testsPinsOf } from "../form-engine/builder/web-component/builder-tests-panel.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
-import { FORM_TESTS_FAILING_SCENARIO, FORM_TESTS_FIXTURE_SCENARIOS, fixtureWithTests } from "./form-tests/fixtures/form-tests-fixture.js";
+import {
+  FORM_TESTS_FAILING_SCENARIO,
+  FORM_TESTS_FIXTURE_SCENARIOS,
+  fixtureWithTests
+} from "./form-tests/fixtures/form-tests-fixture.js";
 
 /**
  * The Tests panel element: the list with its dots, Run all and
@@ -34,7 +38,12 @@ import { FORM_TESTS_FAILING_SCENARIO, FORM_TESTS_FIXTURE_SCENARIOS, fixtureWithT
 const MAIN = FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === "main");
 
 /** A scenario that fails on a field with a `requiredWhen` rule, over three steps (Open rule and Show me's steps). */
-const EMAIL_SOURCE = ['test "email follows the way to reach you"', '  set contact_method = "phone"', "  expect email required", '  set applicant_name = "Ada"'].join("\n");
+const EMAIL_SOURCE = [
+  'test "email follows the way to reach you"',
+  '  set contact_method = "phone"',
+  "  expect email required",
+  '  set applicant_name = "Ada"'
+].join("\n");
 
 interface Mounted {
   el: DatumBuilderTestsPanelElement;
@@ -44,7 +53,11 @@ interface Mounted {
   statuses: BuilderTestsStatusDetail[];
 }
 
-function mount(tests?: FormTestConfiguration, setup?: (el: DatumBuilderTestsPanelElement) => void, form: "main" | "clock" = "main"): Mounted {
+function mount(
+  tests?: FormTestConfiguration,
+  setup?: (el: DatumBuilderTestsPanelElement) => void,
+  form: "main" | "clock" = "main"
+): Mounted {
   defineBuilderTestsPanel();
   const definition = fixtureWithTests(form);
   const ctrl = new BuilderController({ initialRoot: structuredClone(definition.root) });
@@ -55,7 +68,9 @@ function mount(tests?: FormTestConfiguration, setup?: (el: DatumBuilderTestsPane
   el.testsEditorLoader = () => Promise.reject(new Error("no CodeMirror here"));
   el.definition = () => ({ ...definition, root: ctrl.snapshot() });
   const statuses: BuilderTestsStatusDetail[] = [];
-  el.addEventListener("builder-tests-status", (event) => statuses.push((event as CustomEvent<BuilderTestsStatusDetail>).detail));
+  el.addEventListener("builder-tests-status", (event) =>
+    statuses.push((event as CustomEvent<BuilderTestsStatusDetail>).detail)
+  );
   el.controller = ctrl;
   document.body.append(el);
   return { el, ctrl, shadow: el.shadowRoot!, definition, statuses };
@@ -80,7 +95,8 @@ async function until(check: () => unknown): Promise<void> {
   expect(check()).toBeTruthy();
 }
 
-const q = <T extends Element = HTMLElement>(shadow: ShadowRoot, selector: string): T => shadow.querySelector<T>(selector) as T;
+const q = <T extends Element = HTMLElement>(shadow: ShadowRoot, selector: string): T =>
+  shadow.querySelector<T>(selector) as T;
 const click = (shadow: ShadowRoot, selector: string): void => q(shadow, selector).click();
 const textarea = (shadow: ShadowRoot): HTMLTextAreaElement => q<HTMLTextAreaElement>(shadow, "textarea.tests-textarea");
 
@@ -128,7 +144,9 @@ describe("the list", () => {
     expect(q(shadow, "[data-tests-run-all]").textContent).toContain(TESTS_PANEL_EN["tests.panel.runAll"]);
     expect(q(shadow, "[data-tests-summary]").textContent).toBe(TESTS_PANEL_EN["tests.panel.notRun"]);
     const entries = [...shadow.querySelectorAll<HTMLElement>("[data-tests-entry]")];
-    expect(entries.map((entry) => entry.querySelector(".tests-entry-name")?.textContent)).toEqual(MAIN.map((entry) => entry.name));
+    expect(entries.map((entry) => entry.querySelector(".tests-entry-name")?.textContent)).toEqual(
+      MAIN.map((entry) => entry.name)
+    );
     for (const entry of entries) {
       expect(entry.dataset.status).toBe("unrun");
       const dot = entry.querySelector<HTMLElement>(".d")!;
@@ -148,7 +166,9 @@ describe("the list", () => {
     const filter = q<HTMLInputElement>(shadow, "[data-tests-filter]");
     filter.value = "PET";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
-    const shown = [...shadow.querySelectorAll<HTMLLIElement>("[data-tests-row]")].filter((row) => !row.hidden).map((row) => row.querySelector(".tests-entry-name")?.textContent);
+    const shown = [...shadow.querySelectorAll<HTMLLIElement>("[data-tests-row]")]
+      .filter((row) => !row.hidden)
+      .map((row) => row.querySelector(".tests-entry-name")?.textContent);
     expect(shown).toEqual(MAIN.filter((entry) => entry.name.toLowerCase().includes("pet")).map((entry) => entry.name));
     filter.value = "no such test";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
@@ -166,18 +186,22 @@ describe("Run all", () => {
   it("runs every entry; the dots are the browser's readings and the status event counts the failures", async () => {
     const { el, shadow, statuses } = mount();
     click(shadow, "[data-tests-run-all]");
-    expect(shadow.querySelector("[data-tests-entry][data-status=\"running\"]")).not.toBeNull();
+    expect(shadow.querySelector('[data-tests-entry][data-status="running"]')).not.toBeNull();
     await idle(el);
     for (const [index, expected] of MAIN.entries()) {
       const entry = q(shadow, `[data-tests-entry="main-${index + 1}"]`);
       expect(entry.dataset.status, expected.name).toBe(expected.expected.runtime);
     }
-    const failed = MAIN.filter((entry) => entry.expected.runtime === "failed" || entry.expected.runtime === "error").length;
+    const failed = MAIN.filter(
+      (entry) => entry.expected.runtime === "failed" || entry.expected.runtime === "error"
+    ).length;
     expect(failed).toBeGreaterThan(0);
     const last = statuses.at(-1)!;
     expect(last.failed).toBe(failed);
     expect(last.summary.ranAt).toBeTypeOf("number");
-    expect(q(shadow, "[data-tests-summary]").textContent).toMatch(/^Ran just now · \d+ passed, \d+ failed, \d+ skipped, \d+ could not run$/);
+    expect(q(shadow, "[data-tests-summary]").textContent).toMatch(
+      /^Ran just now · \d+ passed, \d+ failed, \d+ skipped, \d+ could not run$/
+    );
     expect(el.runsStarted).toBe(1);
   });
 });
@@ -353,7 +377,15 @@ describe("the editor view", () => {
     click(shadow, "[data-tests-remove]");
     const note = q(shadow, ".note.confirm[data-tone='warning']");
     expect(note.querySelector("p")!.textContent).toBe(TESTS_PANEL_EN["tests.panel.remove.confirm"]);
-    expect([...note.querySelectorAll(".confirm-actions > button")].map((button) => button.hasAttribute("data-tests-remove-cancel") ? "cancel" : button.hasAttribute("data-tests-remove-confirm") ? "remove" : "?")).toEqual(["cancel", "remove"]);
+    expect(
+      [...note.querySelectorAll(".confirm-actions > button")].map((button) =>
+        button.hasAttribute("data-tests-remove-cancel")
+          ? "cancel"
+          : button.hasAttribute("data-tests-remove-confirm")
+            ? "remove"
+            : "?"
+      )
+    ).toEqual(["cancel", "remove"]);
     expect(q(shadow, "[data-tests-remove-confirm]").textContent).toBe(TESTS_PANEL_EN["tests.panel.remove"]);
     expect(shadow.activeElement).toBe(q(shadow, "[data-tests-remove-cancel]"));
     click(shadow, "[data-tests-remove-cancel]");
@@ -390,7 +422,10 @@ describe("the editor view", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
         restore.push(() => delete range[name]);
       }
     }
@@ -405,7 +440,8 @@ describe("the editor view", () => {
       }
     });
     const { el, shadow } = mount();
-    el.testsEditorLoader = () => import("../form-engine/builder/form-tests/tests-editor-loader.js").then((module) => module.loadTestsEditor());
+    el.testsEditorLoader = () =>
+      import("../form-engine/builder/form-tests/tests-editor-loader.js").then((module) => module.loadTestsEditor());
     click(shadow, '[data-tests-entry="main-1"]');
     expect(q(shadow, "[data-tests-editor]").getAttribute("data-tests-editor")).toBe("textarea");
     const typed = `${textarea(shadow).value}\n  check`;
@@ -485,7 +521,9 @@ describe("a set on a path the form stores nothing at", () => {
     expect(lints[0]!.getAttribute("data-tests-lint")).toBe("tests.set.unknownPath");
     expect(lints[0]!.getAttribute("data-severity")).toBe("warning");
     expect(lints[0]!.getAttribute("data-tests-problem")).toBe("2");
-    expect(lints[0]!.textContent).toBe("Line 2: No field stores an answer at applicant_nmae, so the form keeps nothing there; the step still runs.");
+    expect(lints[0]!.textContent).toBe(
+      "Line 2: No field stores an answer at applicant_nmae, so the form keeps nothing there; the step still runs."
+    );
     // Its button goes to the line, as a problem's does.
     expect(lints[0]!.getAttribute("title")).toBe("Go to line 2");
     // The box marks the line as a warning and says why; a warning never makes the text invalid.
@@ -555,7 +593,9 @@ describe("a failure", () => {
     const shown: Array<CanvasScenarioShowing | undefined> = [];
     el.showOnCanvas = (showing) => shown.push(showing);
     const opened: BuilderTestsOpenRuleDetail[] = [];
-    el.addEventListener("builder-tests-open-rule", (event) => opened.push((event as CustomEvent<BuilderTestsOpenRuleDetail>).detail));
+    el.addEventListener("builder-tests-open-rule", (event) =>
+      opened.push((event as CustomEvent<BuilderTestsOpenRuleDetail>).detail)
+    );
     click(shadow, "[data-tests-run-all]");
     await idle(el);
     click(shadow, '[data-tests-entry="email"]');
@@ -592,7 +632,9 @@ describe("a failure", () => {
 /** A four-step scenario failing at its second step (line 3), for the Show me cases. */
 const EMAIL_FOUR = `${EMAIL_SOURCE}\n  set age = 30`;
 
-async function failingEditor(source = EMAIL_FOUR): Promise<Mounted & { shown: Array<CanvasScenarioShowing | undefined> }> {
+async function failingEditor(
+  source = EMAIL_FOUR
+): Promise<Mounted & { shown: Array<CanvasScenarioShowing | undefined> }> {
   const mounted = mount({ scenarios: [{ id: "email", source }] });
   const shown: Array<CanvasScenarioShowing | undefined> = [];
   mounted.el.showOnCanvas = (showing) => shown.push(showing);
@@ -664,7 +706,12 @@ describe("Show me while a replay is on its way", () => {
     await until(() => shown.length === 1);
     // The note is the canvas's now: it names what it cannot apply. The panel hands every given over.
     expect(shown[0]!.note).toBeUndefined();
-    expect(shown[0]!.givens).toEqual({ host: { role: "admin" }, today: "2026-03-01", locale: "fr", options: { province: ["ON", "QC"] } });
+    expect(shown[0]!.givens).toEqual({
+      host: { role: "admin" },
+      today: "2026-03-01",
+      locale: "fr",
+      options: { province: ["ON", "QC"] }
+    });
     expect(shown[0]!.rows?.items).toBe(1);
   });
 
@@ -680,9 +727,12 @@ describe("a host's live registry of plugin functions", () => {
   it("reads the block anew when the same registry, set again, holds other functions", () => {
     const signatures: Array<{ name: string; min: number; max: number }> = [];
     const registry = { table: () => [], signatures: () => signatures.slice(), functions: () => ({}) };
-    const { el, shadow } = mount({ scenarios: [{ id: "p", source: 'test "plugin"\n  expect isPrime(7)' }] }, (panel) => {
-      panel.formulaFunctions = registry as never;
-    });
+    const { el, shadow } = mount(
+      { scenarios: [{ id: "p", source: 'test "plugin"\n  expect isPrime(7)' }] },
+      (panel) => {
+        panel.formulaFunctions = registry as never;
+      }
+    );
     const status = (): string | undefined => q(shadow, '[data-tests-entry="p"]').dataset.status;
     expect(status()).toBe("invalid");
     // A plugin registered later keeps the registry the host handed over.
@@ -798,7 +848,9 @@ describe("what a screen reader hears, and where focus goes", () => {
 
   it("names an entry nothing names from the catalog", () => {
     const { shadow } = mount({ scenarios: [{ id: "blank", source: "  " }] });
-    expect(q(shadow, '[data-tests-entry="blank"] .tests-entry-name').textContent).toBe(TESTS_PANEL_EN["tests.panel.untitled"]);
+    expect(q(shadow, '[data-tests-entry="blank"] .tests-entry-name').textContent).toBe(
+      TESTS_PANEL_EN["tests.panel.untitled"]
+    );
   });
 
   it("puts the Add step menu away when focus leaves it for another control", async () => {
@@ -806,7 +858,9 @@ describe("what a screen reader hears, and where focus goes", () => {
     click(shadow, '[data-tests-entry="main-1"]');
     click(shadow, "[data-tests-add-step]");
     const first = q(shadow, "[data-tests-add-menu] [role=menuitem]");
-    first.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: q(shadow, "[data-tests-reference]") }));
+    first.dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: q(shadow, "[data-tests-reference]") })
+    );
     await Promise.resolve();
     expect(shadow.querySelector("[data-tests-add-menu]")).toBeNull();
   });
@@ -873,7 +927,12 @@ function lateCanvas() {
 }
 
 /** A panel with Run as I edit off (no run's words in the status line), the fake canvas wired, editing entry `a`. */
-function recordingPanel(source = 'test "a"\n  set age = 30\n\n', initial?: TestsAssertSnapshot, form: "main" | "clock" = "main", canvas: ReturnType<typeof fakeCanvas> = fakeCanvas(initial)) {
+function recordingPanel(
+  source = 'test "a"\n  set age = 30\n\n',
+  initial?: TestsAssertSnapshot,
+  form: "main" | "clock" = "main",
+  canvas: ReturnType<typeof fakeCanvas> = fakeCanvas(initial)
+) {
   localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
   const mounted = mount({ scenarios: [{ id: "a", source }] }, undefined, form);
   mounted.el.recordOnCanvas = canvas.record;
@@ -1102,9 +1161,13 @@ describe("Record's given today lead line", () => {
   it("leads a test of a form that reads the clock with the day Try it runs on, under the header, before any recorded line", () => {
     const { el, shadow, canvas } = recordingPanel(CLOCK_SOURCE, { fields: [], today: "2026-03-01" }, "clock");
     click(shadow, "[data-tests-record]");
-    expect(textarea(shadow).value).toBe('test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n\n');
+    expect(textarea(shadow).value).toBe(
+      'test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n\n'
+    );
     canvas.emit({ kind: "check" });
-    expect(textarea(shadow).value).toBe('test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n  check\n\n');
+    expect(textarea(shadow).value).toBe(
+      'test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n  check\n\n'
+    );
     expect(status(shadow)).toBe("Recording · 2 lines");
     expect(shadow.querySelector("[data-tests-record-no-day]")).toBeNull();
     // The lines parse: the given before the first step, as the language wants it.
@@ -1112,9 +1175,15 @@ describe("Record's given today lead line", () => {
   });
 
   it("keeps a day the test already names, and writes none for a form that does not read the clock", () => {
-    const named = recordingPanel('test "a"\n  given today = @"2025-01-01"\n  set event_date = @"2026-04-01"\n', { fields: [], today: "2026-03-01" }, "clock");
+    const named = recordingPanel(
+      'test "a"\n  given today = @"2025-01-01"\n  set event_date = @"2026-04-01"\n',
+      { fields: [], today: "2026-03-01" },
+      "clock"
+    );
     click(named.shadow, "[data-tests-record]");
-    expect(textarea(named.shadow).value).toBe('test "a"\n  given today = @"2025-01-01"\n  set event_date = @"2026-04-01"\n');
+    expect(textarea(named.shadow).value).toBe(
+      'test "a"\n  given today = @"2025-01-01"\n  set event_date = @"2026-04-01"\n'
+    );
     named.el.remove();
     const plain = recordingPanel(undefined, { fields: [], today: "2026-03-01" });
     click(plain.shadow, "[data-tests-record]");
@@ -1125,7 +1194,9 @@ describe("Record's given today lead line", () => {
     const { shadow, canvas } = recordingPanel(CLOCK_SOURCE, { fields: [] }, "clock");
     click(shadow, "[data-tests-record]");
     expect(textarea(shadow).value).toBe(CLOCK_SOURCE);
-    expect(status(shadow)).toBe(`${TESTS_PANEL_EN["tests.panel.record.started"]} ${TESTS_PANEL_EN["tests.panel.record.noDay"]}`);
+    expect(status(shadow)).toBe(
+      `${TESTS_PANEL_EN["tests.panel.record.started"]} ${TESTS_PANEL_EN["tests.panel.record.noDay"]}`
+    );
     expect(q(shadow, "[data-tests-record-no-day]").textContent).toBe(TESTS_PANEL_EN["tests.panel.record.noDay"]);
     canvas.emit({ kind: "check" });
     expect(status(shadow)).toBe("Recording · 1 line");
@@ -1139,7 +1210,9 @@ describe("Record's given today lead line", () => {
     expect(textarea(shadow).value).toBe(CLOCK_SOURCE);
     canvas.current = { fields: [], today: "2026-03-01" };
     canvas.emit({ kind: "check" });
-    expect(textarea(shadow).value).toBe('test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n  check\n\n');
+    expect(textarea(shadow).value).toBe(
+      'test "a"\n  given today = @"2026-03-01"\n  set event_date = @"2026-04-01"\n  check\n\n'
+    );
     expect(status(shadow)).toBe("Recording · 2 lines");
   });
 
@@ -1157,12 +1230,38 @@ describe("Record's given today lead line", () => {
 });
 
 function shownField(componentId: string, overrides: Partial<TestsAssertField> = {}): TestsAssertField {
-  return { componentId, path: componentId, label: componentId, visible: true, required: false, enabled: true, readonly: false, errors: [], value: null, ...overrides };
+  return {
+    componentId,
+    path: componentId,
+    label: componentId,
+    visible: true,
+    required: false,
+    enabled: true,
+    readonly: false,
+    errors: [],
+    value: null,
+    ...overrides
+  };
 }
 
 describe("Assert this", () => {
-  const before: TestsAssertSnapshot = { fields: [shownField("email", { label: "Email", required: true }), shownField("phone", { label: "Phone", visible: false }), shownField("age", { label: "Age" })], page: "contact" };
-  const after: TestsAssertSnapshot = { fields: [shownField("email", { label: "Email" }), shownField("phone", { label: "Phone" }), shownField("age", { label: "Age" })], page: "contact", lastSubmit: "refused" };
+  const before: TestsAssertSnapshot = {
+    fields: [
+      shownField("email", { label: "Email", required: true }),
+      shownField("phone", { label: "Phone", visible: false }),
+      shownField("age", { label: "Age" })
+    ],
+    page: "contact"
+  };
+  const after: TestsAssertSnapshot = {
+    fields: [
+      shownField("email", { label: "Email" }),
+      shownField("phone", { label: "Phone" }),
+      shownField("age", { label: "Age" })
+    ],
+    page: "contact",
+    lastSubmit: "refused"
+  };
 
   it("ticks the fields the last event changed and inserts the expected lines after the test's last line", () => {
     const { shadow, canvas } = recordingPanel(undefined, before);
@@ -1186,7 +1285,17 @@ describe("Assert this", () => {
     click(shadow, "[data-tests-assert-insert]");
     expect(shadow.querySelector("[data-tests-assert]")).toBeNull();
     expect(textarea(shadow).value).toBe(
-      ['test "a"', "  set age = 30", '  set contact_method = "phone"', "  expect email optional", "  expect phone visible", "  expect no error on phone", "  expect refused", "", ""].join("\n")
+      [
+        'test "a"',
+        "  set age = 30",
+        '  set contact_method = "phone"',
+        "  expect email optional",
+        "  expect phone visible",
+        "  expect no error on phone",
+        "  expect refused",
+        "",
+        ""
+      ].join("\n")
     );
     expect(status(shadow)).toBe("4 lines added.");
     expect(shadow.activeElement).toBe(q(shadow, "[data-tests-assert-open]"));
@@ -1198,7 +1307,9 @@ describe("Assert this", () => {
     const search = q<HTMLInputElement>(shadow, "[data-tests-assert-search]");
     search.value = "ema";
     search.dispatchEvent(new Event("input", { bubbles: true }));
-    const visible = [...shadow.querySelectorAll<HTMLLIElement>("[data-tests-assert-row]")].filter((row) => !row.hidden).map((row) => row.getAttribute("data-tests-assert-row"));
+    const visible = [...shadow.querySelectorAll<HTMLLIElement>("[data-tests-assert-row]")]
+      .filter((row) => !row.hidden)
+      .map((row) => row.getAttribute("data-tests-assert-row"));
     expect(visible).toEqual(["email"]);
     // Ticking a field rewrites the popover, never the search text.
     const age = q<HTMLInputElement>(shadow, '[data-tests-assert-field="age"]');
@@ -1206,7 +1317,9 @@ describe("Assert this", () => {
     age.dispatchEvent(new Event("change", { bubbles: true }));
     expect(q<HTMLInputElement>(shadow, "[data-tests-assert-search]").value).toBe("ema");
     expect(q(shadow, '[data-tests-assert-row="age"]').hidden).toBe(true);
-    q(shadow, "[data-tests-assert-search]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    q(shadow, "[data-tests-assert-search]").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true })
+    );
     expect(shadow.querySelector("[data-tests-assert]")).toBeNull();
     expect(shadow.activeElement).toBe(q(shadow, "[data-tests-assert-open]"));
     click(shadow, "[data-tests-assert-open]");
@@ -1229,17 +1342,31 @@ describe("Assert this", () => {
     const { shadow } = recordingPanel(undefined, undefined, "main", canvas);
     click(shadow, "[data-tests-record]");
     // The Try it chunk lands after record() returned: the snapshot appears only now, with the event in it.
-    const phoneShown: TestsAssertSnapshot = { fields: [shownField("contact_method", { label: "How to reach you" }), shownField("phone", { label: "Phone" }), shownField("age", { label: "Age" })] };
+    const phoneShown: TestsAssertSnapshot = {
+      fields: [
+        shownField("contact_method", { label: "How to reach you" }),
+        shownField("phone", { label: "Phone" }),
+        shownField("age", { label: "Age" })
+      ]
+    };
     canvas.current = phoneShown;
     canvas.emit({ kind: "set", componentId: "contact_method", path: "contact_method", value: "phone" });
     click(shadow, "[data-tests-assert-open]");
     const ticked = (): Array<string | null> =>
-      [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")].filter((box) => box.checked).map((box) => box.getAttribute("data-tests-assert-field"));
+      [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")]
+        .filter((box) => box.checked)
+        .map((box) => box.getAttribute("data-tests-assert-field"));
     expect(ticked()).toEqual(["contact_method"]);
     expect(q(shadow, "[data-tests-assert-insert]").hasAttribute("disabled")).toBe(false);
     click(shadow, "[data-tests-assert-cancel]");
     // The second step has a before-state: what it moved is ticked, the field it names is not.
-    canvas.current = { fields: [shownField("contact_method", { label: "How to reach you" }), shownField("phone", { label: "Phone", visible: false }), shownField("age", { label: "Age" })] };
+    canvas.current = {
+      fields: [
+        shownField("contact_method", { label: "How to reach you" }),
+        shownField("phone", { label: "Phone", visible: false }),
+        shownField("age", { label: "Age" })
+      ]
+    };
     canvas.emit({ kind: "set", componentId: "contact_method", path: "contact_method", value: "email" });
     click(shadow, "[data-tests-assert-open]");
     expect(ticked()).toEqual(["phone"]);
@@ -1250,12 +1377,26 @@ describe("Assert this", () => {
     const { el, shadow } = recordingPanel(undefined, undefined, "main", canvas);
     click(shadow, "[data-tests-record]");
     // The chunk lands before any step: the shell hands the panel the canvas's `ready`.
-    canvas.current = { fields: [shownField("contact_method", { label: "How to reach you" }), shownField("phone", { label: "Phone", visible: false }), shownField("age", { label: "Age" })] };
+    canvas.current = {
+      fields: [
+        shownField("contact_method", { label: "How to reach you" }),
+        shownField("phone", { label: "Phone", visible: false }),
+        shownField("age", { label: "Age" })
+      ]
+    };
     el.recordingReady();
-    canvas.current = { fields: [shownField("contact_method", { label: "How to reach you" }), shownField("phone", { label: "Phone" }), shownField("age", { label: "Age" })] };
+    canvas.current = {
+      fields: [
+        shownField("contact_method", { label: "How to reach you" }),
+        shownField("phone", { label: "Phone" }),
+        shownField("age", { label: "Age" })
+      ]
+    };
     canvas.emit({ kind: "set", componentId: "contact_method", path: "contact_method", value: "phone" });
     click(shadow, "[data-tests-assert-open]");
-    const ticked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")].filter((box) => box.checked).map((box) => box.getAttribute("data-tests-assert-field"));
+    const ticked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")]
+      .filter((box) => box.checked)
+      .map((box) => box.getAttribute("data-tests-assert-field"));
     expect(ticked).toEqual(["phone"]);
     // A second `ready` (or one after the first step) changes nothing.
     click(shadow, "[data-tests-assert-cancel]");
@@ -1288,11 +1429,16 @@ describe("Assert this", () => {
 
   it("keys the rows of one repeating field by path: a tick on the second leaves the first, keeps the focus, and writes one line", () => {
     const rows: TestsAssertSnapshot = {
-      fields: [shownField("qty", { path: "items[0].qty", label: "Quantity" }), shownField("qty", { path: "items[1].qty", label: "Quantity", visible: false })]
+      fields: [
+        shownField("qty", { path: "items[0].qty", label: "Quantity" }),
+        shownField("qty", { path: "items[1].qty", label: "Quantity", visible: false })
+      ]
     };
     const { shadow } = recordingPanel(undefined, rows);
     click(shadow, "[data-tests-assert-open]");
-    expect([...shadow.querySelectorAll("[data-tests-assert-row]")].map((row) => row.getAttribute("data-tests-assert-row"))).toEqual(["items[0].qty", "items[1].qty"]);
+    expect(
+      [...shadow.querySelectorAll("[data-tests-assert-row]")].map((row) => row.getAttribute("data-tests-assert-row"))
+    ).toEqual(["items[0].qty", "items[1].qty"]);
     const second = q<HTMLInputElement>(shadow, '[data-tests-assert-field="items[1].qty"]');
     second.focus();
     second.checked = true;
@@ -1312,18 +1458,25 @@ const PHONE_PIN = 'test "phone"\n  given journey = none\n  set contact_method = 
 
 describe("the rules and their tests", () => {
   it("words the rules' sentences in the builder's language, as the Logic workspace does", () => {
-    const catalog = { fr: { "rule.show.when": "Afficher {target} quand {condition}", "cond.eq": "{field} vaut {value}" } };
+    const catalog = {
+      fr: { "rule.show.when": "Afficher {target} quand {condition}", "cond.eq": "{field} vaut {value}" }
+    };
     const { el, ctrl, shadow, definition } = mount({ scenarios: [{ id: "p", source: PHONE_PIN }] }, (panel) => {
       panel.textLocale = "fr";
       panel.textCatalog = catalog;
     });
     click(shadow, "[data-tests-untested]");
-    const phone = untestedRules(ctrl.snapshot(), definition, el.entriesShown, [], { locale: "fr", catalog }).rules.find((rule) => rule.kind === "show" && rule.target.id === "phone")!;
+    const phone = untestedRules(ctrl.snapshot(), definition, el.entriesShown, [], { locale: "fr", catalog }).rules.find(
+      (rule) => rule.kind === "show" && rule.target.id === "phone"
+    )!;
     expect(phone.sentence).toMatch(/^Afficher .+ quand .+ vaut /);
     const row = q(shadow, `[data-tests-rule="${phone.id}"]`);
     expect(row.querySelector(".tests-rule-text")?.textContent).toContain(phone.sentence);
     // The catalog-less reading (the command line's) stays English.
-    expect(untestedRules(ctrl.snapshot(), definition, el.entriesShown, []).rules.find((rule) => rule.id === phone.id)!.sentence).toMatch(/^Show /);
+    expect(
+      untestedRules(ctrl.snapshot(), definition, el.entriesShown, []).rules.find((rule) => rule.id === phone.id)!
+        .sentence
+    ).toMatch(/^Show /);
   });
 
   it("counts the untested rules in the list's foot and lists every rule with its pins and Write a test", () => {
@@ -1340,7 +1493,9 @@ describe("the rules and their tests", () => {
     expect(rows.map((row) => row.getAttribute("data-tests-rule"))).toEqual(expected.rules.map((rule) => rule.id));
     expect(rows.filter((row) => row.getAttribute("data-tested") === "false")).toHaveLength(expected.untested);
     const untested = rows.find((row) => row.getAttribute("data-tested") === "false")!;
-    expect(untested.querySelector("[data-tests-rule-untested]")?.textContent).toBe(TESTS_PANEL_EN["tests.panel.untested.none"]);
+    expect(untested.querySelector("[data-tests-rule-untested]")?.textContent).toBe(
+      TESTS_PANEL_EN["tests.panel.untested.none"]
+    );
     expect(rows.every((row) => row.querySelector("[data-tests-write-test]") !== null)).toBe(true);
     // A sentence that opens with its kind's verb does not say it twice ("Show Show ...").
     for (const row of rows) {
@@ -1377,7 +1532,8 @@ describe("the rules and their tests", () => {
     await idle(el);
     const runs = el.runsStarted;
     click(shadow, "[data-tests-untested]");
-    const row = shadow.querySelector<HTMLElement>('[data-tests-rule$=":phone:visibleWhen"]') ?? q(shadow, "[data-tests-rule]");
+    const row =
+      shadow.querySelector<HTMLElement>('[data-tests-rule$=":phone:visibleWhen"]') ?? q(shadow, "[data-tests-rule]");
     click(shadow, `[data-tests-write-test="${row.getAttribute("data-tests-rule")}"]`);
     const written = ctrl.tests()!.scenarios;
     expect(written.length).toBeGreaterThan(0);
@@ -1396,7 +1552,9 @@ describe("the rules and their tests", () => {
   it("names a written test apart from one that has its name", () => {
     localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const { el, ctrl } = mount({ scenarios: [] });
-    const rule = untestedRules(ctrl.snapshot(), fixtureWithTests("main"), [], []).rules.find((candidate) => candidate.kind === "show" || candidate.kind === "require")!;
+    const rule = untestedRules(ctrl.snapshot(), fixtureWithTests("main"), [], []).rules.find(
+      (candidate) => candidate.kind === "show" || candidate.kind === "require"
+    )!;
     el.writeTestFor(rule.id);
     const first = ctrl.tests()!.scenarios.length;
     el.writeTestFor(rule.id);
@@ -1410,7 +1568,9 @@ describe("the rules and their tests", () => {
 
   it("re-exports the pins the shell feeds the Logic editor, from the runner's own parse", () => {
     const { ctrl, definition } = mount();
-    const entries = createTestsRunner({ definition: () => definition, root: () => ctrl.snapshot() }).parse(ctrl.tests());
+    const entries = createTestsRunner({ definition: () => definition, root: () => ctrl.snapshot() }).parse(
+      ctrl.tests()
+    );
     const pins = testsPinsOf(ctrl.snapshot(), definition, entries, []);
     expect(pins.size).toBeGreaterThan(0);
   });
@@ -1474,7 +1634,9 @@ describe("the shown mark", () => {
     expect(cell(3).getAttribute("data-status")).toBe("failed");
     // The mark is a look (the gutter is hidden from assistive technology); the live region says the line.
     expect(cell(3).hasAttribute("aria-label")).toBe(false);
-    expect(status(shadow)).toBe(TESTS_PANEL_EN["tests.panel.showing.line"].replace("{line}", "3").replace("{step}", "2").replace("{steps}", "4"));
+    expect(status(shadow)).toBe(
+      TESTS_PANEL_EN["tests.panel.showing.line"].replace("{line}", "3").replace("{step}", "2").replace("{steps}", "4")
+    );
     shown[0]!.onStep(1);
     await until(() => shown.length === 2);
     expect(cell(3).classList.contains("tests-line--shown")).toBe(false);
@@ -1489,7 +1651,10 @@ describe("the shown mark", () => {
 // --- the popovers fit the panel (Add step, Assert this) -------------------------------------------
 
 describe("the popovers fit the panel's scroller", () => {
-  const snapshot: TestsAssertSnapshot = { fields: [shownField("email", { label: "Email" }), shownField("age", { label: "Age" })], page: "contact" };
+  const snapshot: TestsAssertSnapshot = {
+    fields: [shownField("email", { label: "Email" }), shownField("age", { label: "Age" })],
+    page: "contact"
+  };
 
   /**
    * jsdom lays nothing out, so the rects are stubbed by class: the scroller spans 0..300; the popover's
@@ -1506,8 +1671,21 @@ describe("the popovers fit the panel's scroller", () => {
         state.scrollTop = value;
       }
     });
-    const rect = (top: number, bottom: number): DOMRect => ({ top, bottom, left: 0, right: 200, width: 200, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
-    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const rect = (top: number, bottom: number): DOMRect =>
+      ({
+        top,
+        bottom,
+        left: 0,
+        right: 200,
+        width: 200,
+        height: bottom - top,
+        x: 0,
+        y: top,
+        toJSON: () => ({})
+      }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement
+    ) {
       if (this.classList.contains("tests-in")) {
         return rect(0, 300);
       }
@@ -1627,7 +1805,9 @@ describe("the popovers fit the panel's scroller", () => {
     layout.scrollTop = 40;
     watchers[0]!.callback();
     expect(q(shadow, ".tests-add-pop").style.maxBlockSize).toBe("252px");
-    q(shadow, "[data-tests-add-menu] [role=menuitem]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    q(shadow, "[data-tests-add-menu] [role=menuitem]").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
     expect(watchers[0]!.disconnected).toBeGreaterThan(0);
   });
 
@@ -1657,12 +1837,19 @@ describe("the popovers fit the panel's scroller", () => {
       vi.spyOn(window, "addEventListener"),
       vi.spyOn(window, "removeEventListener")
     ];
-    const [onShadowAdd, onShadow, onWindowAdd, onWindow] = spies as [(typeof spies)[0], (typeof spies)[0], (typeof spies)[0], (typeof spies)[0]];
+    const [onShadowAdd, onShadow, onWindowAdd, onWindow] = spies as [
+      (typeof spies)[0],
+      (typeof spies)[0],
+      (typeof spies)[0],
+      (typeof spies)[0]
+    ];
     onTestFinished(() => spies.forEach((spy) => spy.mockRestore()));
     click(shadow, "[data-tests-add-step]");
     expect(q(shadow, ".tests-add-pop").style.maxBlockSize).toBe("");
     expect(onShadow).not.toHaveBeenCalledWith("scroll", expect.anything(), true);
-    q(shadow, "[data-tests-add-menu] [role=menuitem]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    q(shadow, "[data-tests-add-menu] [role=menuitem]").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
     // The very functions that went on come off.
     const scrollOn = onShadowAdd.mock.calls.find((call) => call[0] === "scroll" && call[2] === true)?.[1];
     const resizeOn = onWindowAdd.mock.calls.find((call) => call[0] === "resize")?.[1];
@@ -1694,7 +1881,7 @@ describe("a run in flight when another form loads", () => {
     localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const { el, ctrl, shadow, statuses, definition } = mount();
     click(shadow, "[data-tests-run-all]");
-    expect(shadow.querySelector("[data-tests-entry][data-status=\"running\"]")).not.toBeNull();
+    expect(shadow.querySelector('[data-tests-entry][data-status="running"]')).not.toBeNull();
     // The same scenarios over a form loaded afresh: their ids name this form's entries now.
     ctrl.setOptions({ initialRoot: structuredClone(definition.root) });
     ctrl.setTests(definition.tests, { silent: true });

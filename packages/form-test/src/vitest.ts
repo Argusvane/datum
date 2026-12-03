@@ -90,7 +90,9 @@ function parse(label: string, text: string, signatures: readonly FormulaFunction
 }
 
 function failingLines(result: FormTestScenarioResult, prefix: string): string[] {
-  const failing = result.steps.filter((step: FormTestStepResult) => step.status === "failed" || step.status === "error");
+  const failing = result.steps.filter(
+    (step: FormTestStepResult) => step.status === "failed" || step.status === "error"
+  );
   if (failing.length === 0) {
     // A start error or a driver that could not be made: no step carries it, the scenario does.
     return [`${prefix}${scenarioReasonMessage(result)}`];
@@ -106,7 +108,8 @@ function cellText(cell: { status: string; code?: string } | null): string {
 function parityLines(parity: ParityReport, results: Partial<Record<RunnerId, FormTestScenarioResult>>): string[] {
   const lines = ["The runtime and the kernel disagree:"];
   if (parity.scenario !== undefined) {
-    const side = (value: { status: string; reason?: string }): string => (value.reason !== undefined ? `${value.status} (${value.reason})` : value.status);
+    const side = (value: { status: string; reason?: string }): string =>
+      value.reason !== undefined ? `${value.status} (${value.reason})` : value.status;
     lines.push(`  scenario: runtime ${side(parity.scenario.runtime)} | kernel ${side(parity.scenario.kernel)}`);
     // The side that errored often has no scenario reason: the cause sits on a step (an action
     // that failed), so without it the message is just "kernel error".
@@ -163,7 +166,9 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
     for (const scenario of source.scenarios) {
       if (taken.has(scenario.name)) {
         const span = scenario.nameSpan;
-        source.repeats.push(`line ${span.line}: ${problemMessage({ code: "duplicateName", line: span.line, start: span.start, end: span.end, params: { name: scenario.name } })}`);
+        source.repeats.push(
+          `line ${span.line}: ${problemMessage({ code: "duplicateName", line: span.line, start: span.start, end: span.end, params: { name: scenario.name } })}`
+        );
       }
     }
     for (const scenario of source.scenarios) taken.add(scenario.name);
@@ -199,7 +204,12 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
     if (bindFailure !== undefined) return Promise.reject(bindFailure);
     let existing = played.get(scenario);
     if (existing === undefined) {
-      existing = runScenarioOnSides(form, scenario, sides, host !== undefined ? { ...environment, host } : environment).then((results) => {
+      existing = runScenarioOnSides(
+        form,
+        scenario,
+        sides,
+        host !== undefined ? { ...environment, host } : environment
+      ).then((results) => {
         const runtime = results.runtime;
         const kernel = results.kernel;
         const parity = runtime !== undefined && kernel !== undefined ? compareSides(runtime, kernel) : undefined;
@@ -214,7 +224,8 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
     const settled = await Promise.allSettled(scenarios.map((scenario) => play(scenario)));
     const covered: CoveredScenario[] = [];
     settled.forEach((entry, index) => {
-      if (entry.status === "fulfilled") covered.push({ scenario: scenarios[index] as FormTestScenario, status: entry.value.status });
+      if (entry.status === "fulfilled")
+        covered.push({ scenario: scenarios[index] as FormTestScenario, status: entry.value.status });
     });
     return covered;
   }
@@ -225,7 +236,8 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
     const untested = coverageOf(form, await coveredOf(scenarios)).rules.filter((rule) => rule.scenarios.length === 0);
     return untested.length === 0
       ? undefined
-      : `${untested.length} rule${untested.length === 1 ? " is" : "s are"} not tested by the scenarios that ran:\n` + untested.map((rule) => `  ${rule.sentence}`).join("\n");
+      : `${untested.length} rule${untested.length === 1 ? " is" : "s are"} not tested by the scenarios that ran:\n` +
+          untested.map((rule) => `  ${rule.sentence}`).join("\n");
   };
 
   describe(options.name ?? titleOf(form) ?? path ?? form.id, () => {
@@ -236,9 +248,12 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
           host = await createSideHost(environment);
         } catch (error) {
           const said = error instanceof Error ? error.message : String(error);
-          const program = environment.program !== undefined ? `the sandbox program ${environment.program.path}` : "the kernel side";
+          const program =
+            environment.program !== undefined ? `the sandbox program ${environment.program.path}` : "the kernel side";
           bindFailure = new Error(
-            (error as { code?: unknown } | null)?.code === "abi_mismatch" ? `${program} is not a validation program: ${said}` : `${program} did not start: ${said}`
+            (error as { code?: unknown } | null)?.code === "abi_mismatch"
+              ? `${program} is not a validation program: ${said}`
+              : `${program} did not start: ${said}`
           );
         }
       }

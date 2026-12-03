@@ -49,13 +49,40 @@ import {
   type TranslationEntry,
   type TranslationPrefix
 } from "../../core/localization/translations.js";
-import { carryChange, carryMembership, sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
+import {
+  carryChange,
+  carryMembership,
+  sameData,
+  type OutsideDocument
+} from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { ValuePathMove, ValuePathMoves } from "../formula/rename.js";
-import { builderPlural, builderText, formatListText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { formTranslationsOf, layoutTextChanges, pdfLayoutTexts, pdfOutsideTexts, recordFormStep, rewriteFormTranslations, setPdfLayoutDefaults } from "./pdf-layout-texts.js";
-import { readPdfLayoutCondition, resolvePdfPageSetup, type PdfConfiguration, type PdfLayoutDocument, type PdfTemplateLayout, type PdfTemplateSource } from "../../core/schema/pdf-layout.js";
+import {
+  builderPlural,
+  builderText,
+  formatListText,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
+import {
+  formTranslationsOf,
+  layoutTextChanges,
+  pdfLayoutTexts,
+  pdfOutsideTexts,
+  recordFormStep,
+  rewriteFormTranslations,
+  setPdfLayoutDefaults
+} from "./pdf-layout-texts.js";
+import {
+  readPdfLayoutCondition,
+  resolvePdfPageSetup,
+  type PdfConfiguration,
+  type PdfLayoutDocument,
+  type PdfTemplateLayout,
+  type PdfTemplateSource
+} from "../../core/schema/pdf-layout.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../core/schema/types.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { RenderableRuntime } from "../../render/core/runtime-render-bridge.js";
@@ -75,7 +102,14 @@ import {
   type PdfTemplateResolver
 } from "../../render/pdf/pdf-provider.js";
 import { renderFormPdf, type RenderFormPdfResult } from "../../render/pdf/pdf-service.js";
-import { BuilderController, type BuilderChangeReason, type BuilderControllerOptions, type BuilderNote, type InsertComponentsResult, type TranslatableText } from "../controller/builder-controller.js";
+import {
+  BuilderController,
+  type BuilderChangeReason,
+  type BuilderControllerOptions,
+  type BuilderNote,
+  type InsertComponentsResult,
+  type TranslatableText
+} from "../controller/builder-controller.js";
 import { collectIds } from "../controller/controller-tree-shape.js";
 import type {
   BuilderDocument,
@@ -122,7 +156,12 @@ import type { AddPopover, PreviewDialog } from "./pdf-designer-panels.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
 import { MODAL_INSET, followModalBox } from "../web-component/modal-place.js";
 import { holdRemotePdfImages, isRemoteContentConfirmed } from "../web-component/remote-images.js";
-import { embeddedTemplateProblem, sameTemplate, templateProvenance, type DefinitionBudget } from "./pdf-template-source.js";
+import {
+  embeddedTemplateProblem,
+  sameTemplate,
+  templateProvenance,
+  type DefinitionBudget
+} from "./pdf-template-source.js";
 import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
@@ -341,7 +380,10 @@ export interface PdfBuilderMode extends BuilderMode {
   addTemplateLayout(source: PdfTemplateSource, name: string): PdfTemplateLayout;
   replaceLayout(id: string, layout: PdfLayoutDocument): void;
   renameLayout(id: string, name: string): void;
-  duplicateLayout(id: string, options?: DuplicatePdfLayoutOptions & { select?: boolean | undefined }): PdfLayoutDocument;
+  duplicateLayout(
+    id: string,
+    options?: DuplicatePdfLayoutOptions & { select?: boolean | undefined }
+  ): PdfLayoutDocument;
   removeLayout(id: string): void;
   setDefaultLayout(id: string): void;
   /**
@@ -357,7 +399,11 @@ export interface PdfBuilderMode extends BuilderMode {
    * `runtime` replaces the host's (Try it's); `byAnswers` renders no layout by name, so
    * the answers choose it or the declared default does.
    */
-  renderPdf(options?: { layoutId?: string | undefined; runtime?: RenderableRuntime | undefined; byAnswers?: boolean | undefined }): Promise<RenderFormPdfResult>;
+  renderPdf(options?: {
+    layoutId?: string | undefined;
+    runtime?: RenderableRuntime | undefined;
+    byAnswers?: boolean | undefined;
+  }): Promise<RenderFormPdfResult>;
   /** The answers the previews show changed (Back to editing after Try it): the layout on the page repaints with them. */
   valuesChanged(): void;
   /**
@@ -533,7 +579,9 @@ interface LayoutEntry {
 
 function readConfig(node: ComponentNode | undefined): Record<string, unknown> {
   const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
+    ? (configuration as Record<string, unknown>)
+    : {};
 }
 
 /** How many pruned subtrees the mode holds against an Undo (see `PdfBuilderModeImpl.pruned`). */
@@ -907,11 +955,17 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         return paper ? `${this.layoutName(layout)} · ${paper}` : this.layoutName(layout);
       },
       // In the PDF workspace the open layout is previewed; from another, the answers choose.
-      preview: async (runtime: RenderableRuntime, context?: { workspace: string; root?: ShadowRoot }): Promise<void> =>
-        {
-          this.previewOrigin = "try";
-          await this.showPreview({ runtime, byAnswers: context !== undefined && context.workspace !== "pdf", root: context?.root });
-        }
+      preview: async (
+        runtime: RenderableRuntime,
+        context?: { workspace: string; root?: ShadowRoot }
+      ): Promise<void> => {
+        this.previewOrigin = "try";
+        await this.showPreview({
+          runtime,
+          byAnswers: context !== undefined && context.workspace !== "pdf",
+          root: context?.root
+        });
+      }
     }
   };
 
@@ -972,7 +1026,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private reportUnusable(): void {
     const unusable = this.model.unusable;
     if (unusable.length > 0) {
-      this.options.onError?.(builderPlural("pdf.unusable", unusable.length, { list: unusable.join(" | ") }, this.words()));
+      this.options.onError?.(
+        builderPlural("pdf.unusable", unusable.length, { list: unusable.join(" | ") }, this.words())
+      );
     }
   }
 
@@ -1033,7 +1089,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   public addLayout(layout: PdfLayoutDocument, options: { select?: boolean | undefined } = {}): void {
     const next = addPdfLayout(this.model.configuration, layout);
     this.refuseHeavyTemplate(next, layout);
-    this.formSteps.stepped(() => this.applyConfiguration(next, layout, "layouts", options.select ? layout.id : undefined));
+    this.formSteps.stepped(() =>
+      this.applyConfiguration(next, layout, "layouts", options.select ? layout.id : undefined)
+    );
   }
 
   public newLayout(options: NewPdfLayoutOptions): PdfLayoutDocument {
@@ -1053,7 +1111,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       }
       return this.duplicateLayout(from.id, { id, name, select });
     }
-    const layout = newGeneratedPdfLayout({ id, name, formRoot: this.options.formRoot(), from: options.from, title: this.title() });
+    const layout = newGeneratedPdfLayout({
+      id,
+      name,
+      formRoot: this.options.formRoot(),
+      from: options.from,
+      title: this.title()
+    });
     this.addLayout(layout, { select });
     return layout;
   }
@@ -1085,15 +1149,25 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * template is not counted again. `undefined` when it fits, or when the template is the host's
    * (its bytes stay out of the definition).
    */
-  private heavyTemplateProblem(next: PdfConfiguration, layout: PdfLayoutDocument, replacing?: string): string | undefined {
+  private heavyTemplateProblem(
+    next: PdfConfiguration,
+    layout: PdfLayoutDocument,
+    replacing?: string
+  ): string | undefined {
     if (layout.kind !== "template" || layout.template.storage !== "base64") {
       return undefined;
     }
-    const before = replacing === undefined ? undefined : this.model.layouts.find((candidate) => candidate.id === replacing);
+    const before =
+      replacing === undefined ? undefined : this.model.layouts.find((candidate) => candidate.id === replacing);
     if (before?.kind === "template" && sameTemplate(before.template, layout.template)) {
       return undefined;
     }
-    return embeddedTemplateProblem(layout.template, layout.template.name, this.options.definitionBytes?.(next), this.words());
+    return embeddedTemplateProblem(
+      layout.template,
+      layout.template.name,
+      this.options.definitionBytes?.(next),
+      this.words()
+    );
   }
 
   /** Throws the reason (see {@link heavyTemplateProblem}) before anything about the form changes. */
@@ -1109,7 +1183,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const onPage = this.model.selected()?.id === id;
     const next = replacePdfLayout(this.model.configuration, id, layout);
     this.refuseHeavyTemplate(next, layout, id);
-    const apply = (): void => this.applyConfiguration(next, layout, "layouts", onPage && layout.id !== id ? layout.id : undefined);
+    const apply = (): void =>
+      this.applyConfiguration(next, layout, "layouts", onPage && layout.id !== id ? layout.id : undefined);
     // Under the same id it is no step: a new name alone is `renameLayout`'s, any other change
     // starts its designer over. Under another id it is one step of the form's history, and the
     // layout's translations go with it.
@@ -1119,7 +1194,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     this.formSteps.stepped(() => {
       apply();
-      rewriteFormTranslations(this.options.form?.(), (map) => moveTranslations(map, { kind: "pdf", owner: id }, { kind: "pdf", owner: layout.id }), undefined, [{ kind: "pdf", from: id, to: layout.id }]);
+      rewriteFormTranslations(
+        this.options.form?.(),
+        (map) => moveTranslations(map, { kind: "pdf", owner: id }, { kind: "pdf", owner: layout.id }),
+        undefined,
+        [{ kind: "pdf", from: id, to: layout.id }]
+      );
     });
   }
 
@@ -1162,7 +1242,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** The catalog replaced by `next` with only its default texts changed; the layout that changed is the change's subject. */
   private rewriteDefaults(next: PdfConfiguration): void {
     const after = pdfLayoutsOf(next);
-    const changed = pdfLayoutsOf(this.model.configuration).findIndex((layout, index) => JSON.stringify(layout) !== JSON.stringify(after[index]));
+    const changed = pdfLayoutsOf(this.model.configuration).findIndex(
+      (layout, index) => JSON.stringify(layout) !== JSON.stringify(after[index])
+    );
     const layout = after[Math.max(0, changed)];
     if (!layout) {
       return;
@@ -1182,12 +1264,20 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         this.disposeEntry(entry);
         this.entries.delete(id);
       }
-      this.applyConfiguration(next, removed, "layouts", this.model.selected()?.id === id ? pdfLayoutsOf(next)[0]?.id : undefined);
+      this.applyConfiguration(
+        next,
+        removed,
+        "layouts",
+        this.model.selected()?.id === id ? pdfLayoutsOf(next)[0]?.id : undefined
+      );
       rewriteFormTranslations(this.options.form?.(), (map) => this.pruneHeld(map, { kind: "pdf", owner: id }));
     });
   }
 
-  public duplicateLayout(id: string, options: DuplicatePdfLayoutOptions & { select?: boolean | undefined } = {}): PdfLayoutDocument {
+  public duplicateLayout(
+    id: string,
+    options: DuplicatePdfLayoutOptions & { select?: boolean | undefined } = {}
+  ): PdfLayoutDocument {
     const { select, ...rest } = options;
     // The copy is of the layout as it stands on the page, unsaved drafts aside.
     const configuration =
@@ -1209,7 +1299,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** One step of the form's history; Undo puts back the default as it was declared, none included. */
   public setDefaultLayout(id: string): void {
-    this.formSteps.stepped(() => this.applyConfiguration(setDefaultPdfLayout(this.model.configuration, id), this.model.require(id), "layouts"));
+    this.formSteps.stepped(() =>
+      this.applyConfiguration(setDefaultPdfLayout(this.model.configuration, id), this.model.require(id), "layouts")
+    );
   }
 
   public moveLayout(id: string, toIndex: number): void {
@@ -1225,12 +1317,16 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     // The same layouts under the same page: no designer is rebuilt, so the one on the page
     // keeps its history, drafts and selection. One step of the form's history.
-    this.formSteps.stepped(() => this.applyConfiguration(movePdfLayout(this.model.configuration, id, place), layout, "layouts"));
+    this.formSteps.stepped(() =>
+      this.applyConfiguration(movePdfLayout(this.model.configuration, id, place), layout, "layouts")
+    );
   }
 
   public applyCatalogForAgent(next: PdfConfiguration, subjectId: string): void {
     // The layout the change concerns: as `next` holds it, or as it stood when `next` takes it away.
-    const layout = pdfLayoutsOf(next).find((candidate) => candidate.id === subjectId) ?? this.model.layouts.find((candidate) => candidate.id === subjectId);
+    const layout =
+      pdfLayoutsOf(next).find((candidate) => candidate.id === subjectId) ??
+      this.model.layouts.find((candidate) => candidate.id === subjectId);
     if (!layout) {
       throw new Error(`There is no PDF layout "${subjectId}"`);
     }
@@ -1253,7 +1349,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         const defaults = this.defaultsOf(pdfLayoutsOf(next).filter((candidate) => came.includes(candidate.id)));
         rewriteFormTranslations(
           this.options.form?.(),
-          (map) => this.restoreHeld(gone.reduce((pruned, layoutId) => this.pruneHeld(pruned, { kind: "pdf", owner: layoutId }), map), defaults),
+          (map) =>
+            this.restoreHeld(
+              gone.reduce((pruned, layoutId) => this.pruneHeld(pruned, { kind: "pdf", owner: layoutId }), map),
+              defaults
+            ),
           this.blockCommand(blockBefore, this.model.configuration)
         );
       }
@@ -1266,7 +1366,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return { ready: false };
     }
     const inspection = selected.kind === "template" && this.ready ? this.templateInspection : undefined;
-    return { id: selected.id, ready: this.ready, ...(inspection ? { template: { fields: inspection.fields.length } } : {}) };
+    return {
+      id: selected.id,
+      ready: this.ready,
+      ...(inspection ? { template: { fields: inspection.fields.length } } : {})
+    };
   }
 
   public async whenOpenReady(timeoutMs: number): Promise<"ready" | "loading" | "failed"> {
@@ -1436,7 +1540,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * followFormStep} holds it). `report` says what a formula that does not parse kept. The
    * entries whose tree changed.
    */
-  private followInTrees(from: string, to: string, dataPath: ValuePathMoves | undefined, options: { unrecorded: boolean; report: boolean }): LayoutEntry[] {
+  private followInTrees(
+    from: string,
+    to: string,
+    dataPath: ValuePathMoves | undefined,
+    options: { unrecorded: boolean; report: boolean }
+  ): LayoutEntry[] {
     const changed: LayoutEntry[] = [];
     const formIds = this.formIds();
     this.syncingName = true;
@@ -1446,10 +1555,15 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           continue;
         }
         // The committed condition in place, and the Rules tab's unsaved one renamed with it.
-        let moved = followRenameInLayoutTree(entry.controller, from, to, dataPath, { unrecorded: options.unrecorded, formIds });
+        let moved = followRenameInLayoutTree(entry.controller, from, to, dataPath, {
+          unrecorded: options.unrecorded,
+          formIds
+        });
         // An open template designer's fields and areas hold their formulas in the tree too (it was made by the chunk, which is in).
         if (entry.template && this.chunk) {
-          const followedTree = this.chunk.followRenameInTemplateTree(entry.controller, from, to, dataPath, { unrecorded: options.unrecorded });
+          const followedTree = this.chunk.followRenameInTemplateTree(entry.controller, from, to, dataPath, {
+            unrecorded: options.unrecorded
+          });
           moved = followedTree.changed || moved;
           if (options.report) {
             for (const note of followedTree.unparsed) {
@@ -1478,10 +1592,20 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * onto the catalog as it then stands, is left only the layouts no tree holds (one never
    * opened) and never rebuilds a designer, nor takes its history, over a change it already has.
    */
-  private followFormStep(before: PdfConfiguration, after: PdfConfiguration, from: string, to: string, dataPath: ValuePathMoves | undefined): BuilderCommand {
+  private followFormStep(
+    before: PdfConfiguration,
+    after: PdfConfiguration,
+    from: string,
+    to: string,
+    dataPath: ValuePathMoves | undefined
+  ): BuilderCommand {
     const block = this.blockCommand(before, after);
     let first = true;
-    const follow = (back: boolean): LayoutEntry[] => this.followInTrees(back ? to : from, back ? from : to, back ? reversedMoves(dataPath) : dataPath, { unrecorded: true, report: false });
+    const follow = (back: boolean): LayoutEntry[] =>
+      this.followInTrees(back ? to : from, back ? from : to, back ? reversedMoves(dataPath) : dataPath, {
+        unrecorded: true,
+        report: false
+      });
     const carry = (back: boolean, run: () => void): void => {
       const was = this.model.configuration;
       const moved = follow(back);
@@ -1498,7 +1622,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         this.carryingFollow = false;
       }
       // The trees wrote every layout the step changed: the block's put, which says the change, had nothing left to do.
-      const layout = moved.length > 0 && this.model.configuration === written ? this.model.layouts.find((entry) => entry.id === moved[0]!.id) : undefined;
+      const layout =
+        moved.length > 0 && this.model.configuration === written
+          ? this.model.layouts.find((entry) => entry.id === moved[0]!.id)
+          : undefined;
       if (layout) {
         this.syncControls();
         this.options.onChange?.({ layout, pdf: this.model.configuration, reason: "layouts" });
@@ -1545,7 +1672,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     // The popover is the chunk's: opened as soon as it is in, unless a newer Add or the mode's
     // disposal ended this flow meanwhile; a chunk that cannot load ends the add flow.
-    void this.ensureChunk().then(whileHeld(hold(() => this.addOptions), open), () => this.endAdd(undefined));
+    void this.ensureChunk().then(
+      whileHeld(
+        hold(() => this.addOptions),
+        open
+      ),
+      () => this.endAdd(undefined)
+    );
   }
 
   /** The add flow ended: with the layout made, or none. */
@@ -1576,7 +1709,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const unmapped = this.unmappedTemplateFields(entry, designer, formRoot);
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
     let count = 0;
-    for (const mapping of kit.suggestFieldMappings(unmapped, kit.bindableComponents(formRoot, this.locale(), this.textSources()))) {
+    for (const mapping of kit.suggestFieldMappings(
+      unmapped,
+      kit.bindableComponents(formRoot, this.locale(), this.textSources())
+    )) {
       const id = designer.widgetIdFor(mapping.pdfField);
       if (!id) {
         continue;
@@ -1584,7 +1720,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       // A checkbox's source and checked value are one guess, so one edit.
       const pair = [
         { componentId: id, propertyPath: "source", value: { ...mapping.source } },
-        ...(mapping.checkedValue !== undefined ? [{ componentId: id, propertyPath: "checkedValue", value: mapping.checkedValue }] : [])
+        ...(mapping.checkedValue !== undefined
+          ? [{ componentId: id, propertyPath: "checkedValue", value: mapping.checkedValue }]
+          : [])
       ];
       if (options.batch) {
         edits.push(...pair);
@@ -1630,14 +1768,24 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const designer = entry?.template;
     const kit = this.chunk;
     const run = options.around ?? ((step: () => void): void => step());
-    const refuse = (error: string, errorCode: NonNullable<CreateFormFieldsResult["errorCode"]>): CreateFormFieldsResult => {
+    const refuse = (
+      error: string,
+      errorCode: NonNullable<CreateFormFieldsResult["errorCode"]>
+    ): CreateFormFieldsResult => {
       if (entry) {
         this.setStatus(entry, error, "error");
       }
       return { added: [], mapped: 0, matched: 0, skipped: [], error, errorCode };
     };
     if (!form || !entry || !designer?.inspection || !kit) {
-      return { added: [], mapped: 0, matched: 0, skipped: [], error: this.text("pdf.fill.noForm"), errorCode: "no-form" };
+      return {
+        added: [],
+        mapped: 0,
+        matched: 0,
+        skipped: [],
+        error: this.text("pdf.fill.noForm"),
+        errorCode: "no-form"
+      };
     }
     // A PDF with no fields at all has nothing to build from (the bar hides the button then): not "every field is filled already".
     if (designer.inspection.fields.length === 0) {
@@ -1653,7 +1801,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (entry.controller.hasPendingChanges()) {
       const open = entry.controller.selectedComponentId();
       return refuse(
-        open !== undefined && entry.controller.hasPendingChanges(open) ? this.text("pdf.fill.layoutUnsavedNamed", { id: open }) : this.text("pdf.fill.layoutUnsaved"),
+        open !== undefined && entry.controller.hasPendingChanges(open)
+          ? this.text("pdf.fill.layoutUnsavedNamed", { id: open })
+          : this.text("pdf.fill.layoutUnsaved"),
         "layout-unsaved"
       );
     }
@@ -1696,7 +1846,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       }
     });
     if (!inserted.ok || !plan) {
-      return refuse(this.text("pdf.fill.refused", { reason: inserted.error ?? this.text("pdf.fill.refusedDefault") }), held ? "holding" : "refused");
+      return refuse(
+        this.text("pdf.fill.refused", { reason: inserted.error ?? this.text("pdf.fill.refusedDefault") }),
+        held ? "holding" : "refused"
+      );
     }
     // The pickers a widget is filled from list the fields just added before any names one.
     if (ticket()) {
@@ -1723,7 +1876,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       filled += 1;
     }
     run(() => entry.controller.setProperties(edits));
-    const result: CreateFormFieldsResult = { added: inserted.ids, mapped: filled, matched: plan.matched, skipped: plan.skipped };
+    const result: CreateFormFieldsResult = {
+      added: inserted.ids,
+      mapped: filled,
+      matched: plan.matched,
+      skipped: plan.skipped
+    };
     this.setStatus(entry, createFieldsSummary(result, kit.pdfFieldOwnName, this.words()));
     return result;
   }
@@ -1735,7 +1893,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     await this.showPreview({ runtime: tried, byAnswers: false, typed: tried ? this.options.triedCount?.() : 0 });
   }
 
-  public async previewReport(options: PdfPreviewReportOptions = {}): Promise<PdfPreviewReport | { error: string; busy?: true }> {
+  public async previewReport(
+    options: PdfPreviewReportOptions = {}
+  ): Promise<PdfPreviewReport | { error: string; busy?: true }> {
     if (this.previewBusy) {
       return { error: "A preview is being made already.", busy: true };
     }
@@ -1798,7 +1958,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       }
       // Named by the layout rendered: the page may have opened another while it rendered.
       const current = byAnswers || layoutId !== undefined ? undefined : this.currentLayout();
-      const layout = current?.id === result.layoutId ? current : this.model.layouts.find((candidate) => candidate.id === result.layoutId);
+      const layout =
+        current?.id === result.layoutId
+          ? current
+          : this.model.layouts.find((candidate) => candidate.id === result.layoutId);
       const show = (): void =>
         this.previewDialog?.show(result, {
           layoutName: layout ? this.layoutName(layout) : undefined,
@@ -1905,10 +2068,21 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * The PDF of the layout asked for, else of the layout on the page; with no layout at all,
    * of the one a host would print: the layout the engine derives from the form.
    */
-  public async renderPdf(options: { layoutId?: string | undefined; runtime?: RenderableRuntime | undefined; byAnswers?: boolean | undefined } = {}): Promise<RenderFormPdfResult> {
+  public async renderPdf(
+    options: {
+      layoutId?: string | undefined;
+      runtime?: RenderableRuntime | undefined;
+      byAnswers?: boolean | undefined;
+    } = {}
+  ): Promise<RenderFormPdfResult> {
     // By the answers (Try it from another workspace) names no layout, so renderFormPdf
     // chooses: the first whose condition holds, else the declared default.
-    const layout = options.layoutId !== undefined ? this.model.require(options.layoutId) : options.byAnswers ? undefined : this.currentLayout();
+    const layout =
+      options.layoutId !== undefined
+        ? this.model.require(options.layoutId)
+        : options.byAnswers
+          ? undefined
+          : this.currentLayout();
     if (!layout && !options.byAnswers && this.model.layouts.length > 0) {
       throw new Error("The designer has no layout yet");
     }
@@ -1955,7 +2129,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** Ties the layouts to the form's current load (see {@link layoutsLoad}); `assigned` when they came on their own. */
   private pairLayouts(assigned: boolean): void {
     const token = this.options.form?.()?.remoteLoadToken();
-    this.layoutsLoad = token === undefined ? undefined : { token, agreedBefore: assigned && isRemoteContentConfirmed(token) };
+    this.layoutsLoad =
+      token === undefined ? undefined : { token, agreedBefore: assigned && isRemoteContentConfirmed(token) };
   }
 
   private seed(): PdfModeSeed {
@@ -1984,7 +2159,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private pruneHeld(map: FormTranslations, prefix: TranslationPrefix): FormTranslations {
     const path = prefix.path ?? [];
     const held = listTranslations(map).filter(
-      (item) => item.address.kind === prefix.kind && item.address.owner === prefix.owner && path.every((segment, at) => item.address.path[at] === segment)
+      (item) =>
+        item.address.kind === prefix.kind &&
+        item.address.owner === prefix.owner &&
+        path.every((segment, at) => item.address.path[at] === segment)
     );
     if (held.length > 0) {
       const key = JSON.stringify([prefix.kind, prefix.owner ?? null, ...path]);
@@ -2024,7 +2202,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     let next = map;
     for (const [key, items] of [...this.pruned]) {
-      const back = items.filter((item) => returning.has(JSON.stringify([item.address.kind, item.address.owner ?? null, ...item.address.path])));
+      const back = items.filter((item) =>
+        returning.has(JSON.stringify([item.address.kind, item.address.owner ?? null, ...item.address.path]))
+      );
       if (back.length === 0) {
         continue;
       }
@@ -2053,19 +2233,28 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * again only where the map lacks it, so the two never double-restore.
    */
   private blockCommand(before: PdfConfiguration, after: PdfConfiguration): BuilderCommand {
-    return appliedStep("PDF_LAYOUTS", before, after, () => this.model.configuration, carryPdfBlock, (next) => {
-      const held = new Map(pdfLayoutsOf(this.model.configuration).map((layout) => [layout.id, JSON.stringify(layout)]));
-      const subject =
-        pdfLayoutsOf(next).find((layout) => held.get(layout.id) !== JSON.stringify(layout)) ??
-        this.model.layouts.find((layout) => !pdfLayoutsOf(next).some((kept) => kept.id === layout.id)) ??
-        pdfLayoutsOf(next)[0];
-      // A layout on the page that the step takes away leaves the page where a removal leaves it: on the first left.
-      const shown = this.model.selected()?.id;
-      const select = pdfLayoutsOf(next).some((layout) => layout.id === shown) ? undefined : pdfLayoutsOf(next)[0]?.id;
-      if (subject) {
-        this.applyConfiguration(structuredClone(next), subject, "layouts", select);
+    return appliedStep(
+      "PDF_LAYOUTS",
+      before,
+      after,
+      () => this.model.configuration,
+      carryPdfBlock,
+      (next) => {
+        const held = new Map(
+          pdfLayoutsOf(this.model.configuration).map((layout) => [layout.id, JSON.stringify(layout)])
+        );
+        const subject =
+          pdfLayoutsOf(next).find((layout) => held.get(layout.id) !== JSON.stringify(layout)) ??
+          this.model.layouts.find((layout) => !pdfLayoutsOf(next).some((kept) => kept.id === layout.id)) ??
+          pdfLayoutsOf(next)[0];
+        // A layout on the page that the step takes away leaves the page where a removal leaves it: on the first left.
+        const shown = this.model.selected()?.id;
+        const select = pdfLayoutsOf(next).some((layout) => layout.id === shown) ? undefined : pdfLayoutsOf(next)[0]?.id;
+        if (subject) {
+          this.applyConfiguration(structuredClone(next), subject, "layouts", select);
+        }
       }
-    });
+    );
   }
 
   /** The builder's words: its locale and the host's builder texts, read live. */
@@ -2189,7 +2378,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** The form a layout's condition reads, as the builder names its components. */
   private conditionContext(): PdfLayoutConditionContext {
     const textCatalog = this.textCatalog?.();
-    return { formRoot: this.options.formRoot(), locale: this.locale(), translations: this.formMap(), catalog: this.options.translations?.(), ...(textCatalog ? { textCatalog } : {}) };
+    return {
+      formRoot: this.options.formRoot(),
+      locale: this.locale(),
+      translations: this.formMap(),
+      catalog: this.options.translations?.(),
+      ...(textCatalog ? { textCatalog } : {})
+    };
   }
 
   /**
@@ -2203,7 +2398,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return this.model.configuration;
     }
     const root = entry.controller.editedNode(entry.controller.rootId());
-    return root ? withPdfLayoutCondition(this.model.configuration, selected.id, readConfig(root).when) : this.model.configuration;
+    return root
+      ? withPdfLayoutCondition(this.model.configuration, selected.id, readConfig(root).when)
+      : this.model.configuration;
   }
 
   /**
@@ -2228,7 +2425,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       const configuration = this.model.configuration;
       // What would surprise the author about the order: a layout that can never win, no default.
       const surprises = pdfLayoutConditionFindings(context, configuration)
-        .filter((finding) => finding.code === "pdf-layout.condition.shadowed" || finding.code === "pdf-layout.no-default")
+        .filter(
+          (finding) => finding.code === "pdf-layout.condition.shadowed" || finding.code === "pdf-layout.no-default"
+        )
         .map((finding) => finding.message);
       return [pdfLayoutOrderInWords(context, configuration), ...surprises].join(" ");
     };
@@ -2273,7 +2472,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   /** Commits an edited configuration: the page follows `select`, the chrome is redrawn, the change reported. */
-  private applyConfiguration(next: PdfConfiguration, layout: PdfLayoutDocument, reason: PdfBuilderModeChangeDetail["reason"], select?: string): void {
+  private applyConfiguration(
+    next: PdfConfiguration,
+    layout: PdfLayoutDocument,
+    reason: PdfBuilderModeChangeDetail["reason"],
+    select?: string
+  ): void {
     const conditionsBefore = this.conditionsSignature();
     const previous = this.model.configuration;
     const result = this.model.apply(next, select);
@@ -2281,19 +2485,34 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.followCatalog(previous, result.after?.id);
     if (result.renamed && result.after && entry?.built && entry.kind === result.after.kind) {
       this.pushName(entry, result.after.name);
-    } else if (result.rebuild && entry && !select && JSON.stringify(pdfLayoutsOf(previous).find((layout) => layout.id === entry.id)) !== JSON.stringify(result.after)) {
+    } else if (
+      result.rebuild &&
+      entry &&
+      !select &&
+      JSON.stringify(pdfLayoutsOf(previous).find((layout) => layout.id === entry.id)) !== JSON.stringify(result.after)
+    ) {
       // The layout on the page changed underneath its designer (a host replaced it): start over.
       // A page that only fell back to a layout as it was (a copy on the page taken back) keeps
       // that layout's designer and its history.
       entry.built = undefined;
-    } else if (entry?.built && !result.rebuild && result.after?.id === result.before?.id && conditionsBefore !== this.conditionsSignature()) {
+    } else if (
+      entry?.built &&
+      !result.rebuild &&
+      result.after?.id === result.before?.id &&
+      conditionsBefore !== this.conditionsSignature()
+    ) {
       // A catalog action says nothing to the open layout's controller, yet its Rules tab says
       // where it stands in the order and what the others' conditions mean for it:
       // a repaint reads those words again.
       entry.controller.repaintPreview();
     }
     this.syncControls();
-    this.options.onChange?.({ layout, pdf: this.model.configuration, reason, ...(select !== undefined ? { select } : {}) });
+    this.options.onChange?.({
+      layout,
+      pdf: this.model.configuration,
+      reason,
+      ...(select !== undefined ? { select } : {})
+    });
     if (select !== undefined && result.after && result.after.id === select && result.before?.id !== select) {
       this.options.onSelect?.({ layoutId: select, layout: result.after });
     }
@@ -2374,7 +2593,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       notes: (edited, tree, componentId) => (componentId === tree.id ? this.rootNotes(created, edited) : []),
       unsubscribe: () => undefined
     };
-    const offChange = controller.on("change", (event) => this.onEntryChange(created, event.reason, event.root, event.historyStep));
+    const offChange = controller.on("change", (event) =>
+      this.onEntryChange(created, event.reason, event.root, event.historyStep)
+    );
     const offSelection = controller.on("selection", () => this.syncViewer(created));
     created.unsubscribe = () => {
       offChange();
@@ -2402,7 +2623,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   /** An edit on one layout's tree: the catalog follows, the viewer follows, the host hears. */
-  private onEntryChange(entry: LayoutEntry, reason: BuilderChangeReason, root: ComponentNode, historyStep?: "undo" | "redo"): void {
+  private onEntryChange(
+    entry: LayoutEntry,
+    reason: BuilderChangeReason,
+    root: ComponentNode,
+    historyStep?: "undo" | "redo"
+  ): void {
     // `init` is the designer's own seeding; `preview` and `select` leave the layout as it was.
     if (reason === "init" || reason === "preview" || reason === "select") {
       if (entry.kind === "template") {
@@ -2458,14 +2684,19 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
             this.options.form?.(),
             (map) =>
               this.restoreHeld(
-                move.reduce((moved, step) => moveTranslations(moved, step.from, step.to), prune.reduce((pruned, prefix) => this.pruneHeld(pruned, prefix), map)),
+                move.reduce(
+                  (moved, step) => moveTranslations(moved, step.from, step.to),
+                  prune.reduce((pruned, prefix) => this.pruneHeld(pruned, prefix), map)
+                ),
                 returning
               ),
             this.blockCommand(blockBefore, this.model.configuration),
             move.flatMap((step) => {
               const [level, from] = step.from.path ?? [];
               const to = step.to.path?.[1];
-              return step.from.owner !== undefined && level !== undefined && from !== undefined && to !== undefined ? [{ kind: "pdf" as const, owner: step.from.owner, within: level, from, to }] : [];
+              return step.from.owner !== undefined && level !== undefined && from !== undefined && to !== undefined
+                ? [{ kind: "pdf" as const, owner: step.from.owner, within: level, from, to }]
+                : [];
             })
           );
         }
@@ -2473,7 +2704,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     entry.reportedJson = nextJson;
     this.syncControls();
-    if (entry.kind === "template" && entry.template && next.kind === "template" && !sameTemplate(next.template, entry.template.layout.template)) {
+    if (
+      entry.kind === "template" &&
+      entry.template &&
+      next.kind === "template" &&
+      !sameTemplate(next.template, entry.template.layout.template)
+    ) {
       // Another PDF: its fields are read and the tree starts over on them, the mappings
       // carried by name.
       entry.built = undefined;
@@ -2537,13 +2773,23 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         // field previews in a real browser. A fresh renderer set — the same definitions, their
         // previews now over the new answers — repaints it, with the tree, history and selection
         // untouched.
-        entry.controller.setComponentDefinitions(entry.designer.builderOptions.componentDefinitions ?? [], entry.designer.builderOptions.componentTypes);
+        entry.controller.setComponentDefinitions(
+          entry.designer.builderOptions.componentDefinitions ?? [],
+          entry.designer.builderOptions.componentTypes
+        );
       }
       return;
     }
     const built = entry.built;
     const waiting = entry.template !== undefined && entry.template.inspection === undefined && this.canExecute();
-    if (!built || entry.kind !== "template" || !entry.template || !built.template || !sameTemplate(built.template, selected.template) || waiting) {
+    if (
+      !built ||
+      entry.kind !== "template" ||
+      !entry.template ||
+      !built.template ||
+      !sameTemplate(built.template, selected.template) ||
+      waiting
+    ) {
       await this.rebuildTemplate(entry, selected, rootJson);
       return;
     }
@@ -2554,7 +2800,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   /** The template's fields nothing fills on this layout: unmapped, or filled from a component `formRoot` does not hold. */
-  private unmappedTemplateFields(entry: LayoutEntry, designer: PdfTemplateDesigner, formRoot: ComponentNode): PdfTemplateFieldInfo[] {
+  private unmappedTemplateFields(
+    entry: LayoutEntry,
+    designer: PdfTemplateDesigner,
+    formRoot: ComponentNode
+  ): PdfTemplateFieldInfo[] {
     const tree = entry.controller.snapshot();
     const mapped = designer.mappedFieldsOf(tree);
     const unresolved = designer.unresolvedFieldsOf(tree, collectNodeIds(formRoot));
@@ -2590,7 +2840,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       tree: entry.controller.snapshot()
     });
     // Swapped under the tree, not rebuilt: its history, open drafts and selection stay.
-    entry.controller.setComponentDefinitions(fresh.builderOptions.componentDefinitions ?? [], fresh.builderOptions.componentTypes);
+    entry.controller.setComponentDefinitions(
+      fresh.builderOptions.componentDefinitions ?? [],
+      fresh.builderOptions.componentTypes
+    );
     // Suggest mappings, the notes and the pickers read the form through the designer.
     entry.template = fresh;
     if (entry.built) {
@@ -2613,7 +2866,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
   }
 
-  private async rebuildGenerated(entry: LayoutEntry, layout: PdfLayoutDocument & { kind: "generated" }, rootJson: string, valuesJson: string): Promise<void> {
+  private async rebuildGenerated(
+    entry: LayoutEntry,
+    layout: PdfLayoutDocument & { kind: "generated" },
+    rootJson: string,
+    valuesJson: string
+  ): Promise<void> {
     entry.token += 1;
     const ticket = hold(() => entry.token);
     entry.designer = undefined;
@@ -2622,7 +2880,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     entry.builds += 1;
     entry.failed = undefined;
     try {
-      const designer = await (await this.ensureChunk()).createPdfDesigner({
+      const designer = await (
+        await this.ensureChunk()
+      ).createPdfDesigner({
         formRoot: this.options.formRoot(),
         layout,
         values: this.options.values?.(),
@@ -2656,7 +2916,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       this.model.keepShown(layout.id);
       // The form's locales ride along: the layout's own text is authored in them. So do the
       // notes on its condition.
-      entry.controller.setOptions({ ...designer.builderOptions, localization: this.options.localization?.(), notes: entry.notes });
+      entry.controller.setOptions({
+        ...designer.builderOptions,
+        localization: this.options.localization?.(),
+        notes: entry.notes
+      });
       this.refreshReported(entry);
       entry.built = { rootJson, valuesJson };
       this.syncControls();
@@ -2766,18 +3030,35 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       localization: this.options.localization?.(),
       // The root's notes are the mode's (its condition); a widget's or an area's are
       // the designer's — whichever is current, since a form change swaps it (refreshTemplateComponents).
-      notes: (edited, tree, componentId) => (componentId === tree.id ? entry.notes(edited, tree, componentId) : (entry.template?.notesFor(edited, tree, componentId) ?? [])),
+      notes: (edited, tree, componentId) =>
+        componentId === tree.id
+          ? entry.notes(edited, tree, componentId)
+          : (entry.template?.notesFor(edited, tree, componentId) ?? []),
       problems: (edited, tree, componentId) => entry.template?.problemsFor(edited, tree, componentId) ?? []
     });
     this.refreshReported(entry);
     entry.viewer?.setDocument(inspected?.info, inspected?.bytes);
     if (problem) {
       entry.failed = true;
-      this.setStatus(entry, this.text("pdf.status.failed", { name: layout.template.name, provenance: templateProvenance(layout.template, this.words()), problem }), "error");
+      this.setStatus(
+        entry,
+        this.text("pdf.status.failed", {
+          name: layout.template.name,
+          provenance: templateProvenance(layout.template, this.words()),
+          problem
+        }),
+        "error"
+      );
     } else if (inspected) {
       this.setStatus(entry, this.inspectionSummary(inspected.info, layout.template));
     } else {
-      this.setStatus(entry, this.text("pdf.status.waiting", { name: layout.template.name, provenance: templateProvenance(layout.template, this.words()) }));
+      this.setStatus(
+        entry,
+        this.text("pdf.status.waiting", {
+          name: layout.template.name,
+          provenance: templateProvenance(layout.template, this.words())
+        })
+      );
     }
     this.syncViewer(entry);
     this.syncControls();
@@ -2798,8 +3079,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       (info.hasXfa ? builderText("pdf.summary.xfa", undefined, words) : "") +
       (info.encrypted ? builderText("pdf.summary.encrypted", undefined, words) : "") +
       // Scripts are kept through a fill and run only in a viewer: the author is told, not stopped.
-      (info.warnings?.some((warning) => warning.code.startsWith("template.javascript")) ? builderText("pdf.summary.scripts", undefined, words) : "") +
-      (info.pdfa ? builderText("pdf.summary.pdfa", { level: info.pdfa }, words) : builderText("pdf.summary.notPdfa", undefined, words))
+      (info.warnings?.some((warning) => warning.code.startsWith("template.javascript"))
+        ? builderText("pdf.summary.scripts", undefined, words)
+        : "") +
+      (info.pdfa
+        ? builderText("pdf.summary.pdfa", { level: info.pdfa }, words)
+        : builderText("pdf.summary.notPdfa", undefined, words))
     );
   }
 
@@ -2840,7 +3125,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       },
       // A rectangle drawn on empty paper is a new area: one undo entry, page and rectangle included.
       onAreaCreate: ({ page, rect }) => {
-        controller.requestAdd(kit.PDF_AREA_COMPONENT_TYPE, controller.rootId(), kit.PDF_TEMPLATE_AREAS_SLOT, { configuration: { page, rect } });
+        controller.requestAdd(kit.PDF_AREA_COMPONENT_TYPE, controller.rootId(), kit.PDF_TEMPLATE_AREAS_SLOT, {
+          configuration: { page, rect }
+        });
       },
       // Moved, resized or nudged: while the area's own draft is open the rectangle joins it
       // (landed by Save, with the rest), otherwise it lands at once as one undo entry.
@@ -2972,7 +3259,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           return () => configuration;
         }
         const value = Reflect.get(target, property, target) as unknown;
-        if (value === undefined && (property === "translationCatalog" || property === "translations" || property === "pdfRenditionSources" || property === "formId")) {
+        if (
+          value === undefined &&
+          (property === "translationCatalog" ||
+            property === "translations" ||
+            property === "pdfRenditionSources" ||
+            property === "formId")
+        ) {
           const fromHost = host[property];
           return typeof fromHost === "function" ? (fromHost as (...args: unknown[]) => unknown).bind(host) : fromHost;
         }
@@ -3067,7 +3360,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const canExecute = this.canExecute();
     const selected = this.model.selected();
     const entry = selected ? this.entries.get(selected.id) : undefined;
-    const populated = selected?.kind === "template" && entry?.kind === "template" && entry.template?.inspection !== undefined;
+    const populated =
+      selected?.kind === "template" && entry?.kind === "template" && entry.template?.inspection !== undefined;
     // A PDF with no fields has nothing to suggest for or to create from; its summary line already says so.
     const hasFields = populated && (entry?.template?.inspection?.fields.length ?? 0) > 0;
     this.suggestButtonEl.hidden = !hasFields;
@@ -3079,7 +3373,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.createFieldsButtonEl.title = this.text("pdf.bar.createFields.title");
     this.previewButtonEl.disabled = !canExecute || this.previewBusy;
     this.previewButtonEl.textContent = this.text(this.previewBusy ? "pdf.bar.rendering" : "pdf.bar.preview");
-    this.previewButtonEl.title = this.text(!canExecute ? "pdf.bar.preview.noExecutor" : selected ? "pdf.bar.preview.layout" : "pdf.bar.preview.derived");
+    this.previewButtonEl.title = this.text(
+      !canExecute ? "pdf.bar.preview.noExecutor" : selected ? "pdf.bar.preview.layout" : "pdf.bar.preview.derived"
+    );
     this.notifyDocuments();
     // The Form panel's PDF group redraws when what it says in words moved.
     const settings = this.conditionsSignature();
@@ -3093,7 +3389,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 }
 
 /** The status line after "Create form fields": what was added and filled, and which fields were left out. */
-function createFieldsSummary(result: CreateFormFieldsResult, ownName: (name: string) => string, words: BuilderTextOptions): string {
+function createFieldsSummary(
+  result: CreateFormFieldsResult,
+  ownName: (name: string) => string,
+  words: BuilderTextOptions
+): string {
   const names = result.skipped.map((entry) => ownName(entry.pdfField));
   // Signature, button and read-only fields, mostly; each one's reason is in the result. Three are named, the rest counted.
   const list = formatListText(
@@ -3101,7 +3401,9 @@ function createFieldsSummary(result: CreateFormFieldsResult, ownName: (name: str
     { ...words, type: "conjunction" }
   );
   if (result.added.length === 0 && result.mapped === 0) {
-    return names.length > 0 ? builderText("pdf.fill.nothingLeft", { list }, words) : builderText("pdf.fill.nothingAll", undefined, words);
+    return names.length > 0
+      ? builderText("pdf.fill.nothingLeft", { list }, words)
+      : builderText("pdf.fill.nothingAll", undefined, words);
   }
   return builderText(
     "pdf.fill.done",
@@ -3152,7 +3454,11 @@ function previewReportOf(result: RenderFormPdfResult): PdfPreviewReport {
     layoutChoice: result.layoutChoice,
     layoutKind: result.layoutKind,
     pageCount: result.pageCount,
-    warnings: result.warnings.map((warning) => (warning.componentId !== undefined ? { code: warning.code, componentId: warning.componentId } : { code: warning.code }))
+    warnings: result.warnings.map((warning) =>
+      warning.componentId !== undefined
+        ? { code: warning.code, componentId: warning.componentId }
+        : { code: warning.code }
+    )
   };
   if (result.fields) {
     const filled = result.fields.filter((field) => field.status === "filled").length;
@@ -3188,7 +3494,7 @@ function focusIsElsewhere(dialog: HTMLElement): boolean {
  * shadow roots it is in (the session's `inert` is on the builder element, the dialog in its shadow).
  */
 function underInert(element: Element): boolean {
-  for (let node: Element | null = element; node; ) {
+  for (let node: Element | null = element; node;) {
     if (node.hasAttribute("inert")) {
       return true;
     }
@@ -3209,7 +3515,9 @@ function reversedMoves(moves: ValuePathMoves | undefined): ValuePathMoves | unde
   if (moves === undefined) {
     return undefined;
   }
-  const list: readonly ValuePathMove[] = Array.isArray(moves) ? (moves as readonly ValuePathMove[]) : [moves as ValuePathMove];
+  const list: readonly ValuePathMove[] = Array.isArray(moves)
+    ? (moves as readonly ValuePathMove[])
+    : [moves as ValuePathMove];
   const back = list.map((move) => ({ from: move.to, to: move.from }));
   return Array.isArray(moves) ? back : back[0];
 }

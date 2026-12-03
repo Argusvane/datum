@@ -48,7 +48,11 @@ export type PrintAnswer =
    * digits); a blank date's, and a filled date left unanswered or unreadable, carry none. `text` is
    * a filled date as the locale words it on one line ("March 15, 2026"), for a table cell.
    */
-  | { shape: "date-parts"; parts: Array<{ part: "day" | "month" | "year"; label: string; size: number; value?: string }>; text?: string }
+  | {
+      shape: "date-parts";
+      parts: Array<{ part: "day" | "month" | "year"; label: string; size: number; value?: string }>;
+      text?: string;
+    }
   /** A file field: the attachments by name. */
   | { shape: "files"; names: string[] };
 

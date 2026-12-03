@@ -13,7 +13,9 @@ import { REPO_ROOT } from "../helpers/paths.js";
 type Handler = (request: IncomingMessage, body: Buffer, response: ServerResponse) => void;
 const closers: (() => Promise<void>)[] = [];
 
-async function serve(handler: Handler): Promise<{ url: string; seen: { method: string; target: string; headers: IncomingMessage["headers"] }[] }> {
+async function serve(
+  handler: Handler
+): Promise<{ url: string; seen: { method: string; target: string; headers: IncomingMessage["headers"] }[] }> {
   const seen: { method: string; target: string; headers: IncomingMessage["headers"] }[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -35,13 +37,17 @@ async function serve(handler: Handler): Promise<{ url: string; seen: { method: s
 }
 
 function target(url: string, extra: Record<string, string> = {}): HostTarget {
-  return targetFrom(new Map(Object.entries({ "datum.tck.base-url": url, "datum.tck.capabilities": "assets", ...extra })));
+  return targetFrom(
+    new Map(Object.entries({ "datum.tck.base-url": url, "datum.tck.capabilities": "assets", ...extra }))
+  );
 }
 
-const reply = (status: number, type: string, body: string, headers: Record<string, string> = {}): Handler => (_request, _body, response) => {
-  response.writeHead(status, { "Content-Type": type, ...headers });
-  response.end(body);
-};
+const reply =
+  (status: number, type: string, body: string, headers: Record<string, string> = {}): Handler =>
+  (_request, _body, response) => {
+    response.writeHead(status, { "Content-Type": type, ...headers });
+    response.end(body);
+  };
 
 afterEach(async () => {
   while (closers.length > 0) await closers.pop()?.();
@@ -52,17 +58,31 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     const host = await serve(reply(404, "application/json", '{"errors":[{"code":"not_found"}]}'));
     const http = new HostHttp(target(host.url));
     try {
-      for (const path of ["/datum/assets/b/sub/../datum-builder.js", "/datum/assets/b/%2e%2e/manifest.json", "/datum/assets/b/../manifest.json", "/api/forms/a@1/definition", "/api/forms/a%401/definition"]) {
+      for (const path of [
+        "/datum/assets/b/sub/../datum-builder.js",
+        "/datum/assets/b/%2e%2e/manifest.json",
+        "/datum/assets/b/../manifest.json",
+        "/api/forms/a@1/definition",
+        "/api/forms/a%401/definition"
+      ]) {
         await http.get(path);
       }
     } finally {
       http.close();
     }
-    expect(host.seen.map((entry) => entry.target)).toEqual(["/datum/assets/b/sub/../datum-builder.js", "/datum/assets/b/%2e%2e/manifest.json", "/datum/assets/b/../manifest.json", "/api/forms/a@1/definition", "/api/forms/a%401/definition"]);
+    expect(host.seen.map((entry) => entry.target)).toEqual([
+      "/datum/assets/b/sub/../datum-builder.js",
+      "/datum/assets/b/%2e%2e/manifest.json",
+      "/datum/assets/b/../manifest.json",
+      "/api/forms/a@1/definition",
+      "/api/forms/a%401/definition"
+    ]);
   });
 
   it("never follows a redirect and reads the reply as the Java Reply does", async () => {
-    const host = await serve(reply(302, "text/plain; charset=UTF-8", "moved", { Location: "/elsewhere", "Set-Cookie": "a=1" }));
+    const host = await serve(
+      reply(302, "text/plain; charset=UTF-8", "moved", { Location: "/elsewhere", "Set-Cookie": "a=1" })
+    );
     const http = new HostHttp(target(host.url));
     try {
       const answer = await http.get("/datum/assets/x");
@@ -82,7 +102,9 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     const host = await serve((request, body, response) => next(request, body, response));
     const http = new HostHttp(target(host.url));
     try {
-      await expect(http.get("/datum/assets/x")).rejects.toThrow(/never-5xx rule: GET \/datum\/assets\/x -> 500: a server error that is not a typed 503/);
+      await expect(http.get("/datum/assets/x")).rejects.toThrow(
+        /never-5xx rule: GET \/datum\/assets\/x -> 500: a server error that is not a typed 503/
+      );
       next = reply(503, "application/json", '{"errors":[{"code":"server.unavailable"}]}', { "Retry-After": "5" });
       expect((await http.postJson("/api/submissions", "{}")).code()).toBe("server.unavailable");
       next = reply(503, "text/html", "<html>Service Unavailable</html>");
@@ -91,7 +113,9 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       await expect(http.get("/datum/assets/x")).rejects.toThrow(/not a typed 503/);
       // A code is not enough: it must be one a host answers 503 with, not an exception's name.
       next = reply(503, "application/json", '{"errors":[{"code":"java.lang.IllegalStateException"}]}');
-      await expect(http.postJson("/api/submissions", "{}")).rejects.toThrow(/POST \/api\/submissions -> 503: a server error that is not a typed 503/);
+      await expect(http.postJson("/api/submissions", "{}")).rejects.toThrow(
+        /POST \/api\/submissions -> 503: a server error that is not a typed 503/
+      );
       next = reply(503, "application/json", '{"errors":[{"code":""}]}');
       await expect(http.postJson("/api/submissions", "{}")).rejects.toThrow(/not a typed 503/);
       for (const code of TYPED_503_CODES) {
@@ -105,7 +129,10 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
 
   const CATALOG = join(REPO_ROOT, "integrations/shared/endpoint-catalog.json");
   it.skipIf(!existsSync(CATALOG))("types every 503 code the shared endpoint catalog lists", () => {
-    const catalog = JSON.parse(readFileSync(CATALOG, "utf8")) as { endpoints: { statuses: { status: number; codes: string[] }[] }[]; responses: { status: number; codes: string[] }[] };
+    const catalog = JSON.parse(readFileSync(CATALOG, "utf8")) as {
+      endpoints: { statuses: { status: number; codes: string[] }[] }[];
+      responses: { status: number; codes: string[] }[];
+    };
     const listed = new Set<string>();
     for (const entry of [...catalog.endpoints.flatMap((endpoint) => endpoint.statuses), ...catalog.responses]) {
       if (entry.status === 503) for (const code of entry.codes) listed.add(code);
@@ -148,7 +175,9 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       expect((await http.get("/datum/assets/host.json")).status).toBe(200);
       // A PDF on an API route: the case says so.
       next = reply(200, "application/pdf", "%PDF-1.7");
-      expect((await http.send("POST", "/v1/pdf/x", { contentType: "application/json", body: "{}", jsonRoute: false })).status).toBe(200);
+      expect(
+        (await http.send("POST", "/v1/pdf/x", { contentType: "application/json", body: "{}", jsonRoute: false })).status
+      ).toBe(200);
       next = (_request, _body, response) => {
         response.writeHead(304, { ETag: '"x"' });
         response.end();
@@ -160,7 +189,15 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       }
       // The application's own security refuses in its framework's format.
       next = reply(403, "text/plain", "Forbidden");
-      expect((await http.send("PUT", "/v1/builder/forms/x", { contentType: "application/json", body: "{}", who: "other-person" })).status).toBe(403);
+      expect(
+        (
+          await http.send("PUT", "/v1/builder/forms/x", {
+            contentType: "application/json",
+            body: "{}",
+            who: "other-person"
+          })
+        ).status
+      ).toBe(403);
       next = reply(401, "text/plain", "");
       expect((await http.get("/v1/forms/x/definition")).status).toBe(401);
       next = (_request, _body, response) => {
@@ -233,14 +270,22 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     const host = await serve((request, _body, response) => {
       if (request.url === "/") {
         issued += 1;
-        response.writeHead(200, { "Content-Type": "text/html", "Set-Cookie": [`XSRF-TOKEN=t${issued}; Path=/`, "JSESSIONID=s; HttpOnly"] });
+        response.writeHead(200, {
+          "Content-Type": "text/html",
+          "Set-Cookie": [`XSRF-TOKEN=t${issued}; Path=/`, "JSESSIONID=s; HttpOnly"]
+        });
         response.end("<html></html>");
         return;
       }
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end("{}");
     });
-    const http = new HostHttp(target(host.url, { "datum.tck.csrf": "cookie:XSRF-TOKEN:X-XSRF-TOKEN", "datum.tck.person.header.Authorization": "Basic cA==" }));
+    const http = new HostHttp(
+      target(host.url, {
+        "datum.tck.csrf": "cookie:XSRF-TOKEN:X-XSRF-TOKEN",
+        "datum.tck.person.header.Authorization": "Basic cA=="
+      })
+    );
     try {
       await http.get("/api/forms/x/definition");
       await http.postJson("/api/submissions", "{}");
@@ -304,7 +349,13 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     jar.take("A=; Max-Age=0");
     jar.take("C=3; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
     expect(jar.header()).toBe("B=2");
-    expect(splitUrl("http://[::1]:8080/a/../b?q=%2e")).toEqual({ protocol: "http:", authority: "[::1]:8080", hostname: "::1", port: 8080, requestTarget: "/a/../b?q=%2e" });
+    expect(splitUrl("http://[::1]:8080/a/../b?q=%2e")).toEqual({
+      protocol: "http:",
+      authority: "[::1]:8080",
+      hostname: "::1",
+      port: 8080,
+      requestTarget: "/a/../b?q=%2e"
+    });
     expect(splitUrl("https://forms.example").requestTarget).toBe("/");
   });
 });

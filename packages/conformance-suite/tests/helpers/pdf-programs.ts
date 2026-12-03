@@ -10,7 +10,8 @@ import { REPO_ROOT } from "./paths.js";
 
 /** The built PDF program in the checkout, or undefined when it has not been built. */
 export const PDF_PROGRAM_PATH = join(REPO_ROOT, "packages", "pdf-kernel", "dist", "datum-pdf.program.js");
-export const pdfProgramText = (): string | undefined => (existsSync(PDF_PROGRAM_PATH) ? readFileSync(PDF_PROGRAM_PATH, "utf8") : undefined);
+export const pdfProgramText = (): string | undefined =>
+  existsSync(PDF_PROGRAM_PATH) ? readFileSync(PDF_PROGRAM_PATH, "utf8") : undefined;
 
 /** The current kernel source as a provider: the positive control when no 3.17 program is built. */
 export const currentKernel = (): PdfProvider => createInProcessPdfProvider() as unknown as PdfProvider;
@@ -61,7 +62,9 @@ export function literalFilespecMutant(text: string): string | undefined {
  */
 export function bidiKeepingMutant(text: string): string | undefined {
   const pattern = /function (\w+)\((\w+)\)\{if\(!\/\[\\u202A-\\u202E\\u2066-\\u2069\]\/\.test\(\2\)\)return \2;/;
-  return pattern.test(text) ? text.replace(pattern, (_m, fn: string, arg: string) => `function ${fn}(${arg}){return ${arg};`) : undefined;
+  return pattern.test(text)
+    ? text.replace(pattern, (_m, fn: string, arg: string) => `function ${fn}(${arg}){return ${arg};`)
+    : undefined;
 }
 
 /**

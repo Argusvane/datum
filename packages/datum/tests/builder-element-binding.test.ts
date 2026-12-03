@@ -37,7 +37,9 @@ describe("<datum-form-builder> binding", () => {
     await ready(element);
     const ids = () => element.controller!.availableBindings().map((option) => option.id);
     expect(ids()).toEqual(expect.arrayContaining(["datum", "wc-builder-a"]));
-    expect(element.controller!.availableBindings().find((option) => option.id === "wc-builder-a")?.label).toBe("Label wc-builder-a");
+    expect(element.controller!.availableBindings().find((option) => option.id === "wc-builder-a")?.label).toBe(
+      "Label wc-builder-a"
+    );
     bindings.register(named("wc-builder-late"));
     await until(() => ids().includes("wc-builder-late"));
   });
@@ -56,7 +58,9 @@ describe("<datum-form-builder> binding", () => {
     await until(() => element.controller!.bindingId() === "wc-builder-by-id");
 
     const heard: Array<{ bindingId: string }> = [];
-    element.addEventListener("datum-builder-binding-change", (event) => heard.push((event as CustomEvent<{ bindingId: string }>).detail));
+    element.addEventListener("datum-builder-binding-change", (event) =>
+      heard.push((event as CustomEvent<{ bindingId: string }>).detail)
+    );
     expect(element.builder!.setBindingForAgent("wc-builder-own")).toBe(true);
     expect(heard.at(-1)?.bindingId).toBe("wc-builder-own");
   });

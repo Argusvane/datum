@@ -15,7 +15,12 @@
 import type { Journey, JourneyConfiguration, JourneyPageEntry } from "../../core/schema/journey.js";
 import { renameJourneyReferencesIn } from "../references/rewrite-journeys.js";
 
-export { isScopedPath, renameConditionPaths, renamePathSegment, renameReviewLabels } from "../references/rewrite-journeys.js";
+export {
+  isScopedPath,
+  renameConditionPaths,
+  renamePathSegment,
+  renameReviewLabels
+} from "../references/rewrite-journeys.js";
 export { JOURNEY_OWN_RULE_KEYS as OWN_RULE_KEYS } from "../references/collect-journeys.js";
 
 /**

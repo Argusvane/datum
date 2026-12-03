@@ -50,7 +50,8 @@ type Ctx = ToolContext<BuilderToolHost>;
 export function builderHandleProperty(): Record<string, unknown> {
   return {
     type: "string",
-    description: "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
+    description:
+      "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
   };
 }
 
@@ -66,7 +67,15 @@ const SHAPES: Readonly<Record<string, string>> = {
 const VALUE_STRING_CAP = 2_000;
 
 /** The rule keys every component takes (`ruleKeys`). */
-const BASE_RULE_KEYS: readonly string[] = ["visibleWhen", "requiredWhen", "enabledWhen", "readonlyWhen", "validWhen", "value", "defaultValue"];
+const BASE_RULE_KEYS: readonly string[] = [
+  "visibleWhen",
+  "requiredWhen",
+  "enabledWhen",
+  "readonlyWhen",
+  "validWhen",
+  "value",
+  "defaultValue"
+];
 
 /** The one-liners `list_component_types` adds for the standard types whose slots need a word. */
 const TYPE_HINTS: Readonly<Record<string, string>> = {
@@ -128,7 +137,10 @@ function sameJson(a: unknown, b: unknown): boolean {
  * The inspector's fields as `PropertyInfo` rows, in the inspector's order;
  * `committed` reads the committed value of a path when the component has an unsaved draft.
  */
-export function propertyInfos(model: InspectorModel | undefined, committed?: (path: string) => unknown): PropertyInfo[] {
+export function propertyInfos(
+  model: InspectorModel | undefined,
+  committed?: (path: string) => unknown
+): PropertyInfo[] {
   const out: PropertyInfo[] = [];
   for (const section of model?.sections ?? []) {
     for (const field of section.fields) {
@@ -156,7 +168,9 @@ function propertyInfo(field: InspectorField, section: string, committed?: (path:
     }
   }
   if (field.choices.length > 0) {
-    info.choices = field.choices.slice(0, 25).map((choice) => ({ value: choice.value, label: cutString(choice.label, LABEL_CAP) }));
+    info.choices = field.choices
+      .slice(0, 25)
+      .map((choice) => ({ value: choice.value, label: cutString(choice.label, LABEL_CAP) }));
   }
   if (field.min !== undefined) {
     info.min = field.min;
@@ -185,11 +199,22 @@ function propertyInfo(field: InspectorField, section: string, committed?: (path:
 
 /** Whether `node` is the Submit button a new form starts with, untouched (BC's private `isSeededSubmit`, mirrored). */
 export function isSeededSubmit(node: ComponentNode | undefined): boolean {
-  if (node === undefined || node.id !== "submit" || node.type !== "button" || node.rules !== undefined || node.children !== undefined) {
+  if (
+    node === undefined ||
+    node.id !== "submit" ||
+    node.type !== "button" ||
+    node.rules !== undefined ||
+    node.children !== undefined
+  ) {
     return false;
   }
   const configuration = node.configuration;
-  return isRecord(configuration) && Object.keys(configuration).length === 2 && configuration.label === "Submit" && configuration.action === "submit";
+  return (
+    isRecord(configuration) &&
+    Object.keys(configuration).length === 2 &&
+    configuration.label === "Submit" &&
+    configuration.action === "submit"
+  );
 }
 
 /** The rule keys a component takes: the seven, the data grid's bounds, the steps' gate, a filter where there are options or rows. */
@@ -231,11 +256,21 @@ function titleOf(root: ComponentNode): string {
 function languagesOf(controller: BuilderController): NonNullable<DescribeBuilderResult["languages"]> {
   const localization = controller.localization();
   const entries = supportedLocaleEntries(localization);
-  return { declared: entries.length > 0, default: localization?.defaultLocale ?? "en", preview: controller.currentLocale(), count: entries.length };
+  return {
+    declared: entries.length > 0,
+    default: localization?.defaultLocale ?? "en",
+    preview: controller.currentLocale(),
+    count: entries.length
+  };
 }
 
 function featureOff(feature: string): ToolRefusal {
-  return new ToolRefusal("feature-off", `The ${feature} feature is off in this host.`, "This page does not allow that; tell the person instead of retrying.", { feature });
+  return new ToolRefusal(
+    "feature-off",
+    `The ${feature} feature is off in this host.`,
+    "This page does not allow that; tell the person instead of retrying.",
+    { feature }
+  );
 }
 
 // ---- who typed the tried answers ---------------------------------------------------------------
@@ -252,7 +287,9 @@ function answered(value: unknown): boolean {
     return !Number.isNaN(value);
   }
   if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some((inner) => inner === true || (inner !== false && answered(inner)));
+    return Object.values(value as Record<string, unknown>).some(
+      (inner) => inner === true || (inner !== false && answered(inner))
+    );
   }
   return true;
 }
@@ -332,15 +369,21 @@ export function builderGuidance(state: GuidanceState): string[] {
     "Settings live where they act: the preview design system in open { binding }, Try it's stand-in Submit and option lists in try_it { action: 'settings' }, the form's id and version in set_properties { target: 'identity' } on the root id."
   ];
   if (state.empty) {
-    out.push("The form is empty: add_components with the whole tree builds it in one step; keep the Submit button last (it stays last by default).");
+    out.push(
+      "The form is empty: add_components with the whole tree builds it in one step; keep the Submit button last (it stays last by default)."
+    );
   }
   for (const reason of state.blockedBy) {
     if (reason === "prompt") {
       out.push("The builder is asking the person to save or discard an edit; writes are refused until they answer.");
     } else if (reason === "draft") {
-      out.push(`The person is editing ${state.draftComponentId ?? "a component"}; writes are refused until they apply or discard that edit.`);
+      out.push(
+        `The person is editing ${state.draftComponentId ?? "a component"}; writes are refused until they apply or discard that edit.`
+      );
     } else if (reason === "try-it") {
-      out.push("The person is trying the form: changes to components are refused until Try it is off (open { tryIt: false }); try_it, languages and documents still work.");
+      out.push(
+        "The person is trying the form: changes to components are refused until Try it is off (open { tryIt: false }); try_it, languages and documents still work."
+      );
     } else {
       out.push(
         `The person is in the ${state.mode ?? "other"} designer: changes to components are refused there (open { workspace: 'form' } moves the person, so ask first); documents, languages, try_it and save work from here.`
@@ -355,20 +398,28 @@ export function builderGuidance(state: GuidanceState): string[] {
     );
   }
   if (state.triedByPerson > 0) {
-    out.push(`The person typed ${state.triedByPerson} answers in Try it; leaving Try it clears them, so ask before open { tryIt: false }.`);
+    out.push(
+      `The person typed ${state.triedByPerson} answers in Try it; leaving Try it clears them, so ask before open { tryIt: false }.`
+    );
   }
   if (state.recording) {
     out.push("The person is recording a test in Try it; try_it writes wait until they stop.");
   }
   for (const side of state.designersLoading) {
-    out.push(`The ${side === "journeys" ? "journeys" : "PDF"} designer is still loading; documents answers chunk-unavailable until it is in.`);
+    out.push(
+      `The ${side === "journeys" ? "journeys" : "PDF"} designer is still loading; documents answers chunk-unavailable until it is in.`
+    );
   }
   if (state.languagesUndeclared) {
-    out.push("The form declares no languages; to add one, name the language its texts are written in (languages { action: 'add', code, sourceLocale }).");
+    out.push(
+      "The form declares no languages; to add one, name the language its texts are written in (languages { action: 'add', code, sourceLocale })."
+    );
   }
   if (state.assistants === "off") {
     // Names the key so the model can match it to the path set_properties refuses.
-    out.push("The author turned assistants off for filling this form (Form settings, agentTools); that switch is theirs, and set_properties refuses it.");
+    out.push(
+      "The author turned assistants off for filling this form (Form settings, agentTools); that switch is theirs, and set_properties refuses it."
+    );
   }
   if (state.session) {
     out.push("Your session is open; the builder is locked to the person until end_session or 45 s without a call.");
@@ -449,7 +500,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         locale: controller.currentLocale(),
         locales: controller.localeOptions().map((option) => ({ ...option })),
         availableBindings: controller.availableBindings().map((binding) => binding.id),
-        bindings: controller.availableBindings().map((binding) => ({ id: binding.id, label: cutString(binding.label, LABEL_CAP) })),
+        bindings: controller
+          .availableBindings()
+          .map((binding) => ({ id: binding.id, label: cutString(binding.label, LABEL_CAP) })),
         identityOwner: controller.identity() === undefined ? "host" : "form",
         // The committed root's switch for assistants (never the draft); unset when absent or not one of the two words.
         assistants: readAgentToolsSetting(root.configuration) ?? "unset",
@@ -499,7 +552,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
           dirty: ui.dirty(),
           workspaceProblems: { ...ui.workspaceProblems() },
           tryable: ui.canTry(),
-          ...(save !== undefined && saveOffered ? { save: { label: cutString(save.label, LABEL_CAP), busy: saveBusy(shared.memory, save) } } : {})
+          ...(save !== undefined && saveOffered
+            ? { save: { label: cutString(save.label, LABEL_CAP), busy: saveBusy(shared.memory, save) } }
+            : {})
         };
         const managed = ui.managedSettings?.() ?? [];
         if (managed.length > 0) {
@@ -510,7 +565,8 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         if (journeysSide !== undefined || pdfSide !== undefined) {
           result.designers = { journeys: journeysSide?.state ?? "off", pdf: pdfSide?.state ?? "off" };
           // The document open in the designer the person is looking at, else in either.
-          const openOf = (side: typeof journeysSide | typeof pdfSide): string | undefined => (side !== undefined && side.state === "ready" ? side.openId() : undefined);
+          const openOf = (side: typeof journeysSide | typeof pdfSide): string | undefined =>
+            side !== undefined && side.state === "ready" ? side.openId() : undefined;
           const opens: Array<{ kind: "journey" | "pdf_layout"; id: string | undefined }> = [
             { kind: "journey", id: openOf(journeysSide) },
             { kind: "pdf_layout", id: openOf(pdfSide) }
@@ -546,7 +602,12 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       const selected = controller.selectedComponentId();
       const selectedNode = selected !== undefined ? findNode(root, selected) : undefined;
       if (selected !== undefined && selectedNode !== undefined) {
-        result.selection = { componentId: selected, type: selectedNode.type, label: labels.get(selected) ?? selected, hasUnsavedDraft: controller.hasPendingChanges(selected) };
+        result.selection = {
+          componentId: selected,
+          type: selectedNode.type,
+          label: labels.get(selected) ?? selected,
+          hasUnsavedDraft: controller.hasPendingChanges(selected)
+        };
       }
       if (blockers.draftComponentId !== undefined) {
         result.draftComponentId = blockers.draftComponentId;
@@ -595,11 +656,29 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       type: "object",
       properties: {
         builder: builderHandleProperty(),
-        componentId: { type: "string", description: "Return only this component and its descendants. Leave it out for the whole form." },
-        depth: { type: "integer", minimum: 0, maximum: 32, description: "How many levels below the start to include. Leave it out for all." },
-        detail: { type: "string", enum: ["outline", "full"], description: "'outline' (default): the fields above. 'full': adds each component's JSON (configuration, rules as text, collection)." },
+        componentId: {
+          type: "string",
+          description: "Return only this component and its descendants. Leave it out for the whole form."
+        },
+        depth: {
+          type: "integer",
+          minimum: 0,
+          maximum: 32,
+          description: "How many levels below the start to include. Leave it out for all."
+        },
+        detail: {
+          type: "string",
+          enum: ["outline", "full"],
+          description:
+            "'outline' (default): the fields above. 'full': adds each component's JSON (configuration, rules as text, collection)."
+        },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many nodes (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 1000, description: "Paging: at most this many nodes (default 200)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 1000,
+          description: "Paging: at most this many nodes (default 200)."
+        }
       }
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -618,7 +697,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       }
       const outline = shared.outline(scope, options);
       const inScope = new Set(outline.nodes.map((node) => node.id));
-      const problems = shared.findings(scope).filter((finding) => finding.componentId !== undefined && inScope.has(finding.componentId)).length;
+      const problems = shared
+        .findings(scope)
+        .filter((finding) => finding.componentId !== undefined && inScope.has(finding.componentId)).length;
       const page = pageOf(outline.nodes, intOf(input.offset, 0), intOf(input.limit, 200));
       const result: ToolFields<GetFormResult> & { truncated?: true; nextOffset?: number } = {
         rootId: outline.rootId,
@@ -660,7 +741,8 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         throw shared.unknownComponent(scope, id);
       }
       const parent = controller.parentOf(id);
-      const place = parent !== undefined ? { parentId: parent.parentId, slotId: parent.slotId, index: parent.index } : { index: 0 };
+      const place =
+        parent !== undefined ? { parentId: parent.parentId, slotId: parent.slotId, index: parent.index } : { index: 0 };
       const problemsById = new Map<string, number>();
       for (const finding of shared.findings(scope)) {
         if (finding.componentId === id) {
@@ -673,7 +755,11 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       const properties = propertyInfos(controller.inspectorModel(id), committedRead);
       if (id === controller.rootId()) {
         // The form's print settings are the Print workspace's, so the inspector does not list them.
-        properties.push(...rootPrintFields((path) => controller.draftProperty(id, path)).map((field) => propertyInfo(field, "print", committedRead)));
+        properties.push(
+          ...rootPrintFields((path) => controller.draftProperty(id, path)).map((field) =>
+            propertyInfo(field, "print", committedRead)
+          )
+        );
       }
       const rules: GetComponentResult["rules"] = {};
       const problems = controller.problemsOf(id).map((problem) => ({ ...problem }));
@@ -697,7 +783,13 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         .moveTargets(id)
         .slice(0, 50)
         .map((target) => {
-          const ref: MoveTargetRef = { parentId: target.parentId, slotId: target.slotId, label: cutString(target.label, LABEL_CAP), depth: target.depth, siblings: target.siblings.length };
+          const ref: MoveTargetRef = {
+            parentId: target.parentId,
+            slotId: target.slotId,
+            label: cutString(target.label, LABEL_CAP),
+            depth: target.depth,
+            siblings: target.siblings.length
+          };
           if (target.pageId !== undefined) {
             ref.pageId = target.pageId;
           }
@@ -723,7 +815,11 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       };
       if (view.slots.length > 0) {
         result.children = view.slots.map((slot) => {
-          const entry: { slotId: string; ids: string[]; allowedTypes?: string[]; multiple: boolean } = { slotId: slot.slotId, ids: slot.children.map((child) => child.id), multiple: slot.multiple };
+          const entry: { slotId: string; ids: string[]; allowedTypes?: string[]; multiple: boolean } = {
+            slotId: slot.slotId,
+            ids: slot.children.map((child) => child.id),
+            multiple: slot.multiple
+          };
           if (slot.allowedTypes !== undefined && slot.allowedTypes.length > 0) {
             entry.allowedTypes = [...slot.allowedTypes];
           }
@@ -754,7 +850,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
     const palette = controller.componentTypes();
     const paletteTypes = palette.map((entry) => entry.type);
     const ordered = [
-      ...paletteTypes.map((type) => infos.find((entry) => entry.type === type)).filter((entry): entry is (typeof infos)[number] => entry !== undefined),
+      ...paletteTypes
+        .map((type) => infos.find((entry) => entry.type === type))
+        .filter((entry): entry is (typeof infos)[number] => entry !== undefined),
       ...infos.filter((entry) => !paletteTypes.includes(entry.type))
     ];
     // A type some slots name in their allowed types and the palette does not offer lives only
@@ -837,10 +935,16 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         detail: {
           type: "string",
           enum: ["summary", "full"],
-          description: "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance (large for the whole list)."
+          description:
+            "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance (large for the whole list)."
         },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many types (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging: at most this many types (default 200)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging: at most this many types (default 200)."
+        }
       }
     },
     annotations: { readOnlyHint: true },
@@ -852,10 +956,15 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       if (type !== undefined) {
         const one = entries.filter((entry) => entry.info.type === type);
         if (one.length === 0) {
-          throw new ToolRefusal("unknown-type", `No component type "${cutString(type, 128)}" can be added in this builder.`, "Call list_component_types; the list differs per host.", {
-            type,
-            known: entries.map((entry) => entry.info.type).slice(0, 50)
-          });
+          throw new ToolRefusal(
+            "unknown-type",
+            `No component type "${cutString(type, 128)}" can be added in this builder.`,
+            "Call list_component_types; the list differs per host.",
+            {
+              type,
+              known: entries.map((entry) => entry.info.type).slice(0, 50)
+            }
+          );
         }
         entries = one;
       }
@@ -868,7 +977,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       const types = page.items.map((entry) => {
         const info: ComponentTypeInfo = structuredClone(entry.info);
         if (full) {
-          info.defaults = isRecord(entry.template.configuration) ? (structuredClone(entry.template.configuration) as Record<string, unknown>) : {};
+          info.defaults = isRecord(entry.template.configuration)
+            ? (structuredClone(entry.template.configuration) as Record<string, unknown>)
+            : {};
           info.properties = propertyInfos(entry.model);
         }
         return info;
@@ -898,10 +1009,15 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       }
       return await host.loadDataModelKit();
     } catch {
-      throw new ToolRefusal("chunk-unavailable", "That part of the builder could not be loaded.", "Try once more; if it fails again the host removed that file: tell the person.", {
-        what: "data-model",
-        state: "failed"
-      });
+      throw new ToolRefusal(
+        "chunk-unavailable",
+        "That part of the builder could not be loaded.",
+        "Try once more; if it fails again the host removed that file: tell the person.",
+        {
+          what: "data-model",
+          state: "failed"
+        }
+      );
     }
   };
 
@@ -915,13 +1031,20 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
     const controller = scope.controller;
     const kit = await loadKit();
     if (ctxCancelled(scope)) {
-      throw new ToolRefusal("cancelled", "The call was cancelled before anything was read.", "The call was cancelled; call get_definition again if you still need the data model.", {});
+      throw new ToolRefusal(
+        "cancelled",
+        "The call was cancelled before anything was read.",
+        "The call was cancelled; call get_definition again if you still need the data model.",
+        {}
+      );
     }
     // The journeys say which answers a path may pass over; a side the host left out is not read.
     const journeys = host.featureOn("journeys") ? host.definition().journey?.journeys : undefined;
     const model = kit.formDataModel(controller, Array.isArray(journeys) ? journeys : undefined);
     const draftsApplied = controller.hasPendingChanges();
-    const notes = [...model.notes, ...collectNotes(model.root)].slice(0, 20).map((note) => cutString(note.message, 300));
+    const notes = [...model.notes, ...collectNotes(model.root)]
+      .slice(0, 20)
+      .map((note) => cutString(note.message, 300));
     const dataModel: DataModelSection["dataModel"] = {
       schema: kit.dataModelToJsonSchema(model),
       example: kit.dataModelExample(model),
@@ -934,16 +1057,24 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
     // Cut to the result cap, the example first.
     if (bytes > RESULT_BYTE_LIMIT - 1_024) {
       dataModel.example = {};
-      dataModel.notes = [...notes, "example-omitted: the example was over the result limit; the schema stands."].slice(0, 20);
+      dataModel.notes = [...notes, "example-omitted: the example was over the result limit; the schema stands."].slice(
+        0,
+        20
+      );
       value = { dataModel };
       bytes = jsonByteLength(value);
     }
     if (bytes > RESULT_BYTE_LIMIT - 1_024) {
-      throw new ToolRefusal("too-large", `The data-model section is ${bytes} bytes, over the result limit.`, "Ask for a smaller part of the form with get_form or get_definition { section: 'root', componentId }; the data model is for the whole form.", {
-        what: "result",
-        limit: RESULT_BYTE_LIMIT,
-        got: bytes
-      });
+      throw new ToolRefusal(
+        "too-large",
+        `The data-model section is ${bytes} bytes, over the result limit.`,
+        "Ask for a smaller part of the form with get_form or get_definition { section: 'root', componentId }; the data model is for the whole form.",
+        {
+          what: "result",
+          limit: RESULT_BYTE_LIMIT,
+          got: bytes
+        }
+      );
     }
     const result: ToolFields<GetDefinitionResult> = { section: "data-model", value, bytes, hasDrafts: draftsApplied };
     return result as unknown as Record<string, unknown>;
@@ -960,11 +1091,26 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         builder: builderHandleProperty(),
         section: {
           type: "string",
-          enum: ["summary", "all", "identity", "metadata", "root", "localization", "pdf", "journey", "tests", "data-model"],
+          enum: [
+            "summary",
+            "all",
+            "identity",
+            "metadata",
+            "root",
+            "localization",
+            "pdf",
+            "journey",
+            "tests",
+            "data-model"
+          ],
           description: "Default all. summary returns sizes per section so you can plan what to read."
         },
         componentId: { type: "string", description: "With root or all: only this component's subtree." },
-        depth: { type: "integer", minimum: 0, description: "With root: levels to include; deeper children come back as { id, type, omitted: true }." }
+        depth: {
+          type: "integer",
+          minimum: 0,
+          description: "With root: levels to include; deeper children come back as { id, type, omitted: true }."
+        }
       }
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -1025,11 +1171,16 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       const bytes = jsonByteLength(value);
       // The registrar's cap would cut the JSON to pieces; whole JSON or a pointer to a smaller piece.
       if (bytes > RESULT_BYTE_LIMIT - 1_024) {
-        throw new ToolRefusal("too-large", `The ${section} section is ${bytes} bytes, over the result limit.`, "Ask for a subtree with componentId, a depth, or one section.", {
-          what: "result",
-          limit: RESULT_BYTE_LIMIT,
-          got: bytes
-        });
+        throw new ToolRefusal(
+          "too-large",
+          `The ${section} section is ${bytes} bytes, over the result limit.`,
+          "Ask for a subtree with componentId, a depth, or one section.",
+          {
+            what: "result",
+            limit: RESULT_BYTE_LIMIT,
+            got: bytes
+          }
+        );
       }
       const hasDrafts = controller.hasPendingChanges();
       const result: ToolFields<GetDefinitionResult> & { warnings?: string[] } = { section, value, bytes, hasDrafts };
@@ -1048,8 +1199,16 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
 
 /** The places of a data model as the Data surface counts them: a row per key, a list's entry node adding none, a checkboxes group's options none. */
 function countPlaces(node: { kind: string; children?: unknown[]; items?: unknown; format?: string }): number {
-  const kids = (input: { kind: string; children?: unknown[]; items?: unknown }): Array<{ key: string; kind: string; format?: string }> =>
-    (input.kind === "object" ? (input.children ?? []) : input.kind === "array" && input.items !== undefined ? [input.items] : []) as Array<{ key: string; kind: string; format?: string }>;
+  const kids = (input: {
+    kind: string;
+    children?: unknown[];
+    items?: unknown;
+  }): Array<{ key: string; kind: string; format?: string }> =>
+    (input.kind === "object"
+      ? (input.children ?? [])
+      : input.kind === "array" && input.items !== undefined
+        ? [input.items]
+        : []) as Array<{ key: string; kind: string; format?: string }>;
   const walk = (parent: { kind: string; children?: unknown[]; items?: unknown }): number => {
     let count = 0;
     for (const child of kids(parent)) {
@@ -1068,9 +1227,20 @@ function countPlaces(node: { kind: string; children?: unknown[]; items?: unknown
 }
 
 /** Every note a model's places carry (renames, approximations, limits), in document order. */
-function collectNotes(node: { kind: string; notes?: Array<{ message: string }>; children?: unknown[]; items?: unknown }): Array<{ message: string }> {
+function collectNotes(node: {
+  kind: string;
+  notes?: Array<{ message: string }>;
+  children?: unknown[];
+  items?: unknown;
+}): Array<{ message: string }> {
   const out: Array<{ message: string }> = [...(node.notes ?? [])];
-  const kids = (node.kind === "object" ? (node.children ?? []) : node.kind === "array" && node.items !== undefined ? [node.items] : []) as Array<typeof node>;
+  const kids = (
+    node.kind === "object"
+      ? (node.children ?? [])
+      : node.kind === "array" && node.items !== undefined
+        ? [node.items]
+        : []
+  ) as Array<typeof node>;
   for (const child of kids) {
     out.push(...collectNotes(child));
   }
@@ -1090,7 +1260,9 @@ function cutDepth(node: ComponentNode, depth: number): unknown {
     if (children !== undefined) {
       const slots: Record<string, unknown[]> = {};
       for (const [slot, group] of Object.entries(children)) {
-        slots[slot] = group.map((child) => (level >= depth ? { id: child.id, type: child.type, omitted: true } : walk(child, level + 1)));
+        slots[slot] = group.map((child) =>
+          level >= depth ? { id: child.id, type: child.type, omitted: true } : walk(child, level + 1)
+        );
       }
       out.children = slots;
     }

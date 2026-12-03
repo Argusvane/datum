@@ -15,7 +15,9 @@ const rows = Object.entries(notices.modules).flatMap(([module, list]) => list.ma
 
 test("every notices row carries a licence on the allow-list", () => {
   assert.ok(rows.length > 0);
-  const problems = rows.flatMap((row) => licenceProblem(row.name, row.license, row.version ?? "") ?? []).map((line) => `${line}`);
+  const problems = rows
+    .flatMap((row) => licenceProblem(row.name, row.license, row.version ?? "") ?? [])
+    .map((line) => `${line}`);
   assert.deepEqual([...new Set(problems)], []);
 });
 

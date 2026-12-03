@@ -20,18 +20,27 @@ function nested(levels: number): unknown {
 }
 
 describe("a path into a list by something that is not an index", () => {
-  it.each(["options.length", "options.x", "options.01", "options.-1", "options.0.value.length"])("%s is bad-input at the path", async (propertyPath) => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const builder = agentBuilder();
-    const before = JSON.stringify(builder.controller.snapshot());
-    const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath, value: 0 }] }));
-    expect(refused.code, JSON.stringify(refused)).toBe("bad-input");
-    expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
-  });
+  it.each(["options.length", "options.x", "options.01", "options.-1", "options.0.value.length"])(
+    "%s is bad-input at the path",
+    async (propertyPath) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const builder = agentBuilder();
+      const before = JSON.stringify(builder.controller.snapshot());
+      const refused = refusalOf(
+        await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath, value: 0 }] })
+      );
+      expect(refused.code, JSON.stringify(refused)).toBe("bad-input");
+      expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
+    }
+  );
 
   it("writes an index one past the end, as before", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath: "options.3", value: { value: "billing", label: "Billing" } }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "topic", propertyPath: "options.3", value: { value: "billing", label: "Billing" } }]
+      })
+    );
   });
 });
 
@@ -49,7 +58,11 @@ describe("a value nested past the levels the builder opens", () => {
 
   it("writes a value nested well inside the cap", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "meta", value: nested(100) }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "meta", value: nested(100) }]
+      })
+    );
   });
 });
 
@@ -63,7 +76,12 @@ describe("add_components with a setting nested past the levels the builder opens
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const builder = agentBuilder();
     const before = JSON.stringify(builder.controller.snapshot());
-    const refused = refusalOf(await builder.execute("add_components", { dryRun, components: [{ type: "text", id: "deep", label: "Deep", configuration: { meta: nested(levels) } }] }));
+    const refused = refusalOf(
+      await builder.execute("add_components", {
+        dryRun,
+        components: [{ type: "text", id: "deep", label: "Deep", configuration: { meta: nested(levels) } }]
+      })
+    );
     expect(refused).toMatchObject({ code: "structure-limit", details: { limit: { name: "levels", max: 320 } } });
     expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
   });

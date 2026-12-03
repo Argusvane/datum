@@ -27,7 +27,8 @@ export const DIVERGENCES: readonly Divergence[] = [
   },
   {
     vector: "PAR-06/CAN-07",
-    reason: "a lone surrogate or NUL key: PHP rejects it with 400, the program accepts it (logged as knownDivergence INFO)",
+    reason:
+      "a lone surrogate or NUL key: PHP rejects it with 400, the program accepts it (logged as knownDivergence INFO)",
     between: "endpoint-program"
   }
 ];
@@ -54,7 +55,8 @@ export function settleAgainstLedger(
   now: Date = new Date()
 ): LedgerOutcome {
   const entries = ledger.filter((entry) => entry.between === between && entry.vector.startsWith(`${parId}/`));
-  const live = (entry: Divergence): boolean => entry.expires === undefined || new Date(entry.expires).getTime() >= now.getTime();
+  const live = (entry: Divergence): boolean =>
+    entry.expires === undefined || new Date(entry.expires).getTime() >= now.getTime();
   const outcome: LedgerOutcome = { undeclared: [], declared: [], stale: [] };
   for (const key of differing) {
     const entry = entries.find((candidate) => candidate.vector === `${parId}/${key}`);

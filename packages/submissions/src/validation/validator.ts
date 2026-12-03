@@ -1,4 +1,12 @@
-import { WASM_ABI_VERSION, formulaFunctionSignatures, kernelCreatePreparedCache, runKernel, type KernelValidator, type WasmSubmissionContext, type WasmSubmissionOutcome } from "@argusvane/datum-engine";
+import {
+  WASM_ABI_VERSION,
+  formulaFunctionSignatures,
+  kernelCreatePreparedCache,
+  runKernel,
+  type KernelValidator,
+  type WasmSubmissionContext,
+  type WasmSubmissionOutcome
+} from "@argusvane/datum-engine";
 
 /**
  * How the server judges a submission: the sandbox program's verdict,
@@ -62,7 +70,10 @@ export function isSubmissionOutcome(value: unknown): value is WasmSubmissionOutc
       return false;
     }
   }
-  return record.values === undefined || (record.values !== null && typeof record.values === "object" && !Array.isArray(record.values));
+  return (
+    record.values === undefined ||
+    (record.values !== null && typeof record.values === "object" && !Array.isArray(record.values))
+  );
 }
 
 export interface ProgramHostValidatorOptions {
@@ -80,10 +91,17 @@ export interface ProgramHostValidatorOptions {
  * `public` question at this engine's ABI) once, before it judges: until it answers `ok: true`
  * every validation throws, so the service refuses as unavailable rather than accept by stale rules.
  */
-export function createProgramHostValidator(host: ProgramHostLike, id = "quickjs", options: ProgramHostValidatorOptions = {}): SubmissionValidator {
+export function createProgramHostValidator(
+  host: ProgramHostLike,
+  id = "quickjs",
+  options: ProgramHostValidatorOptions = {}
+): SubmissionValidator {
   let proven: Promise<void> | undefined = options.checkProgramAbi === false ? Promise.resolve() : undefined;
   const prove = async (): Promise<void> => {
-    const answer = await host.call("__datum_inspect", JSON.stringify({ abi: WASM_ABI_VERSION, op: "public", definition: { root: { id: "form", type: "form" } } }));
+    const answer = await host.call(
+      "__datum_inspect",
+      JSON.stringify({ abi: WASM_ABI_VERSION, op: "public", definition: { root: { id: "form", type: "form" } } })
+    );
     let parsed: unknown;
     try {
       parsed = JSON.parse(answer);
@@ -91,7 +109,9 @@ export function createProgramHostValidator(host: ProgramHostLike, id = "quickjs"
       parsed = undefined;
     }
     if (parsed === null || typeof parsed !== "object" || (parsed as { ok?: unknown }).ok !== true) {
-      throw Object.assign(new Error(`The sandbox program does not speak ABI ${WASM_ABI_VERSION}; rebuild it`), { code: "abi_mismatch" });
+      throw Object.assign(new Error(`The sandbox program does not speak ABI ${WASM_ABI_VERSION}; rebuild it`), {
+        code: "abi_mismatch"
+      });
     }
   };
   return {

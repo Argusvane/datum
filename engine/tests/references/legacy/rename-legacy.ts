@@ -19,7 +19,10 @@ import type { RuleSource } from "../../../form-engine/core/expressions/expressio
 import { kernelFormulaStringValue, kernelParseFormula } from "../../../form-engine/core/expressions/formula.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { collectionPathOf } from "../../../form-engine/core/tree/data-scope.js";
-import type { FormulaFunctionSignature, FormulaParseResult } from "../../../form-engine/core/expressions/formula-types.js";
+import type {
+  FormulaFunctionSignature,
+  FormulaParseResult
+} from "../../../form-engine/core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../../form-engine/core/expressions/function-table.js";
 import { rewritePlaceholders } from "../../../form-engine/core/text/placeholders.js";
 import { feelName } from "../../../form-engine/builder/formula/feel-functions.js";
@@ -99,7 +102,9 @@ export function renameAnswerPath(path: string, from: string, to: string, dataPat
  * own and is left as written. `text` itself when no placeholder changes.
  */
 export function renamePlaceholderPaths(text: string, from: string, to: string, dataPath?: ValuePathMoves): string {
-  return rewritePlaceholders(text, (path) => (isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath)));
+  return rewritePlaceholders(text, (path) =>
+    isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath)
+  );
 }
 
 /**
@@ -129,7 +134,9 @@ export function moveValuePath(path: string, moves: ValuePathMoves): string {
  * before, which differ when the grid's own key changed in the same edit. `undefined` for a move
  * outside a row, or one that leaves or enters a row.
  */
-export function rowKeyMoveOf(move: ValuePathMove): { collection: string; collectionBefore: string; from: string; to: string } | undefined {
+export function rowKeyMoveOf(
+  move: ValuePathMove
+): { collection: string; collectionBefore: string; from: string; to: string } | undefined {
   const at = move.from.lastIndexOf("[].");
   const atTo = move.to.lastIndexOf("[].");
   if (at < 0 || atTo < 0) {
@@ -137,7 +144,9 @@ export function rowKeyMoveOf(move: ValuePathMove): { collection: string; collect
   }
   const from = move.from.slice(at + 3);
   const to = move.to.slice(atTo + 3);
-  return from.includes("[") || to.includes("[") ? undefined : { collection: move.to.slice(0, atTo), collectionBefore: move.from.slice(0, at), from, to };
+  return from.includes("[") || to.includes("[")
+    ? undefined
+    : { collection: move.to.slice(0, atTo), collectionBefore: move.from.slice(0, at), from, to };
 }
 
 /**
@@ -220,7 +229,11 @@ export function renamePathsInFormula(
 }
 
 /** `text` with every path `map` changes written as it says, the rest byte for byte; as it is when it does not parse. */
-function mapPathsInFormula(text: string, map: (path: string) => string, signatures: readonly FormulaFunctionSignature[]): string {
+function mapPathsInFormula(
+  text: string,
+  map: (path: string) => string,
+  signatures: readonly FormulaFunctionSignature[]
+): string {
   if (text === "") {
     return text;
   }
@@ -301,7 +314,10 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
     }
     let key: { readonly from: string; readonly to: string } | undefined;
     for (const entry of moved) {
-      const reads = path === scope + entry.from || path.startsWith(scope + entry.from + ".") || path.startsWith(scope + entry.from + "[");
+      const reads =
+        path === scope + entry.from ||
+        path.startsWith(scope + entry.from + ".") ||
+        path.startsWith(scope + entry.from + "[");
       if (reads && (key === undefined || entry.from.length > key.from.length)) {
         key = entry;
       }
@@ -329,7 +345,9 @@ export interface PluckKeyMove {
  * A move outside a row, or in a collection no section of `root` keeps, gives none.
  */
 export function pluckKeyMovesOf(root: ComponentNode, moves: readonly ValuePathMove[]): PluckKeyMove[] {
-  const keys = moves.map(rowKeyMoveOf).filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
+  const keys = moves
+    .map(rowKeyMoveOf)
+    .filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
   if (keys.length === 0) {
     return [];
   }
@@ -433,13 +451,26 @@ export function pluckKeyEdits(
     const key = kernelFormulaStringValue(text, next, end);
     let move: PluckKeyMove | undefined;
     for (const entry of reaching) {
-      if ((key === entry.from || key.startsWith(entry.from + ".")) && (move === undefined || entry.from.length > move.from.length)) {
+      if (
+        (key === entry.from || key.startsWith(entry.from + ".")) &&
+        (move === undefined || entry.from.length > move.from.length)
+      ) {
         move = entry;
       }
     }
     if (move !== undefined) {
       const moved = move.to + key.slice(move.from.length);
-      edits.push({ start: next, end, text: quote + moved.replace(/\\/g, "\\\\").split(quote).join("\\" + quote) + quote });
+      edits.push({
+        start: next,
+        end,
+        text:
+          quote +
+          moved
+            .replace(/\\/g, "\\\\")
+            .split(quote)
+            .join("\\" + quote) +
+          quote
+      });
     }
   }
   return edits;
@@ -497,7 +528,11 @@ export function repointLeadingIds<T>(source: T, renames: ReadonlyMap<string, str
 }
 
 /** {@link renameInRuleSource} over any path rewrite `map`: a formula that does not parse stays as written. */
-export function mapRuleSourcePaths<T>(source: T, map: (path: string) => string, signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()): T {
+export function mapRuleSourcePaths<T>(
+  source: T,
+  map: (path: string) => string,
+  signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
+): T {
   if (typeof source === "string") {
     return mapPathsInFormula(source, map, signatures) as T;
   }
@@ -556,7 +591,12 @@ export function unparsedFormulaNaming(
   from: string,
   signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
 ): string | undefined {
-  const text = typeof source === "string" ? source : isRecord(source) && typeof source.formula === "string" ? source.formula : undefined;
+  const text =
+    typeof source === "string"
+      ? source
+      : isRecord(source) && typeof source.formula === "string"
+        ? source.formula
+        : undefined;
   if (text === undefined || text === "" || from === "" || !formulaMentionsField(text, from)) {
     return undefined;
   }

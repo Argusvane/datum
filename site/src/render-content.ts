@@ -117,7 +117,8 @@ function renderEvidence(container: HTMLElement): void {
   container.replaceChildren(controls, grid, empty, bar);
 
   const shown = (): HTMLElement[] => cells.filter((cell) => !cell.hidden);
-  const behavior = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+  const behavior = (): ScrollBehavior =>
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
   /** One row: the first shown cell's height plus the rule between rows. */
   const row = (): number => {
     const first = shown()[0];
@@ -127,10 +128,16 @@ function renderEvidence(container: HTMLElement): void {
     const list = shown();
     const top = grid.scrollTop;
     const bottom = top + grid.clientHeight;
-    const visible = list.filter((cell) => cell.offsetTop >= top - 2 && cell.offsetTop + cell.offsetHeight <= bottom + 2);
+    const visible = list.filter(
+      (cell) => cell.offsetTop >= top - 2 && cell.offsetTop + cell.offsetHeight <= bottom + 2
+    );
     count.textContent =
       list.length && visible.length
-        ? evidenceLabels.showing(list.indexOf(visible[0]) + 1, list.indexOf(visible[visible.length - 1]) + 1, list.length)
+        ? evidenceLabels.showing(
+            list.indexOf(visible[0]) + 1,
+            list.indexOf(visible[visible.length - 1]) + 1,
+            list.length
+          )
         : "";
     previous.disabled = top <= 1;
     next.disabled = bottom >= grid.scrollHeight - 1;
@@ -258,7 +265,11 @@ function renderStandards(container: HTMLElement): void {
   container.replaceChildren(
     ...partnerStandards.map((item) => {
       const node = el("article", "assure");
-      node.append(el("span", "label", item.label), el("h3", "assure__title", item.title), el("p", "assure__text", item.text));
+      node.append(
+        el("span", "label", item.label),
+        el("h3", "assure__title", item.title),
+        el("p", "assure__text", item.text)
+      );
       return node;
     })
   );

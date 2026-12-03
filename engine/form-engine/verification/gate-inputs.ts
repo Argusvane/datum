@@ -115,10 +115,7 @@ function pluginFailureIsolationHolds(): boolean {
   });
   registries.plugins.register({ id: "healthy", version: "1.0.0" });
   const result = new PluginPlatform(registries).installAndInitialize({ environment: "browser" });
-  return (
-    result.failedPluginIds.includes("broken") &&
-    result.initializedPluginIds.includes("healthy")
-  );
+  return result.failedPluginIds.includes("broken") && result.initializedPluginIds.includes("healthy");
 }
 
 function sampleTree(fieldCount: number): ComponentNode {
@@ -143,7 +140,10 @@ async function measureRenderMs(iterations: number): Promise<number> {
 }
 
 /** Renders the sample form twice through the provider with one fixed environment and compares the bytes. */
-async function pdfRenderIsDeterministic(provider: PdfRenderProvider, fonts: PdfFontProvider): Promise<PdfDeterminismGate> {
+async function pdfRenderIsDeterministic(
+  provider: PdfRenderProvider,
+  fonts: PdfFontProvider
+): Promise<PdfDeterminismGate> {
   const root = sampleTree(8);
   const state = new FormStateStore("en").snapshot();
   const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
@@ -162,9 +162,7 @@ async function pdfRenderIsDeterministic(provider: PdfRenderProvider, fonts: PdfF
 }
 
 /** Runs every real check the release gates consume and assembles a {@link ReleaseGateInput}. */
-export async function collectReleaseGateInputs(
-  options: GateInputOptions = {}
-): Promise<ReleaseGateInput> {
+export async function collectReleaseGateInputs(options: GateInputOptions = {}): Promise<ReleaseGateInput> {
   const iterations = options.perfIterations ?? 20;
   const renderBudgetMs = options.renderBudgetMs ?? 50;
 

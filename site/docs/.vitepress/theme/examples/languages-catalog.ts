@@ -21,8 +21,14 @@ const CATALOG = {
 const TEXTS = {
   "countLeft.one": { default: "{{n}} character to go", locales: { fr: "Encore {{n}} caractère" } },
   "countLeft.other": { default: "{{n}} characters to go", locales: { fr: "Encore {{n}} caractères" } },
-  "summaryHeading.one": { default: "Fix {{count}} problem before sending", locales: { fr: "Corrigez {{count}} problème avant l'envoi" } },
-  "summaryHeading.other": { default: "Fix {{count}} problems before sending", locales: { fr: "Corrigez {{count}} problèmes avant l'envoi" } }
+  "summaryHeading.one": {
+    default: "Fix {{count}} problem before sending",
+    locales: { fr: "Corrigez {{count}} problème avant l'envoi" }
+  },
+  "summaryHeading.other": {
+    default: "Fix {{count}} problems before sending",
+    locales: { fr: "Corrigez {{count}} problèmes avant l'envoi" }
+  }
 };
 
 const MESSAGES = { required: { default: "This field is required.", locales: { fr: "Ce champ est requis." } } };
@@ -30,7 +36,15 @@ const MESSAGES = { required: { default: "This field is required.", locales: { fr
 export const languagesCatalogExample: ExampleSpec = {
   title: "A form worded by the page's own catalog",
   options: [
-    { key: "locale", label: "locale", default: "fr", choices: [{ value: "en", label: "en" }, { value: "fr", label: "fr" }] },
+    {
+      key: "locale",
+      label: "locale",
+      default: "fr",
+      choices: [
+        { value: "en", label: "en" },
+        { value: "fr", label: "fr" }
+      ]
+    },
     { key: "catalog", label: "translations", default: true },
     { key: "texts", label: "texts", default: true },
     { key: "messages", label: "messages", default: true }
@@ -66,8 +80,16 @@ export const languagesCatalogExample: ExampleSpec = {
         `form.messages = ${jsLiteral(MESSAGES)};`
       );
     }
-    if (script.length === 1) script.push(``, `// Nothing handed over: the form shows its own translations, and its own sentences are English.`);
-    return htmlDocument("Visit request", bundleTags("form"), [`${openTag("datum-form", attributes)}</datum-form>`, ``, moduleScript(script)]);
+    if (script.length === 1)
+      script.push(
+        ``,
+        `// Nothing handed over: the form shows its own translations, and its own sentences are English.`
+      );
+    return htmlDocument("Visit request", bundleTags("form"), [
+      `${openTag("datum-form", attributes)}</datum-form>`,
+      ``,
+      moduleScript(script)
+    ]);
   },
   files() {
     return [{ title: "visit-request-catalog.json", lang: "json", code: definition }];

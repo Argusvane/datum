@@ -7,7 +7,14 @@ const COMPONENT_ID_REGEX = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
  * map cannot key `constructor` or `prototype` (`isSafeSegment` in core/localization/translations.ts): a component given one would keep its translations under an id it no longer
  * has. `__proto__` already fails the pattern.
  */
-const RESERVED_COMPONENT_IDS: ReadonlySet<string> = new Set(["component", "host", "row", "ancestor", "constructor", "prototype"]);
+const RESERVED_COMPONENT_IDS: ReadonlySet<string> = new Set([
+  "component",
+  "host",
+  "row",
+  "ancestor",
+  "constructor",
+  "prototype"
+]);
 
 /** Whether `value` is one of the words no component may take as its id. */
 export function isReservedComponentId(value: string): boolean {

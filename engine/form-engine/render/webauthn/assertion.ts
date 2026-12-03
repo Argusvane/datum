@@ -18,7 +18,13 @@ import {
 } from "../../core/submission/webauthn-assertion.js";
 import { parseAuthenticatorData, type AuthenticatorFlags } from "./authenticator-data.js";
 import { WebAuthnError, toWebAuthnError } from "./errors.js";
-import { MIN_RSA_MODULUS_BITS, coseAlgorithmOfSpki, coseAlgorithmOfSpkiBase64, meetsKeyPolicy, readSpki } from "./spki.js";
+import {
+  MIN_RSA_MODULUS_BITS,
+  coseAlgorithmOfSpki,
+  coseAlgorithmOfSpkiBase64,
+  meetsKeyPolicy,
+  readSpki
+} from "./spki.js";
 
 /** A credential a ceremony may use, as the page stores it: id (base64url) and the transports it was registered over. */
 export interface WebAuthnCredentialReference {
@@ -52,7 +58,10 @@ export function credentialsContainerFrom(options: { credentials?: CredentialsCon
   }
   const container = (globalThis as { navigator?: { credentials?: CredentialsContainer } }).navigator?.credentials;
   if (!container || typeof (globalThis as { PublicKeyCredential?: unknown }).PublicKeyCredential === "undefined") {
-    throw new WebAuthnError("unsupported", "This browser has no WebAuthn (navigator.credentials / PublicKeyCredential).");
+    throw new WebAuthnError(
+      "unsupported",
+      "This browser has no WebAuthn (navigator.credentials / PublicKeyCredential)."
+    );
   }
   return container;
 }
@@ -178,25 +187,48 @@ export function ecdsaDerToP1363(der: Uint8Array, size = 32): Uint8Array {
 }
 
 /** The verification key, when the key and the algorithm meet the policy: ES256 on P-256, RS256 of at least 2048 bits. */
-async function importVerificationKey(spki: Uint8Array, algorithm: number, subtle: SubtleCrypto): Promise<CryptoKey | undefined> {
+async function importVerificationKey(
+  spki: Uint8Array,
+  algorithm: number,
+  subtle: SubtleCrypto
+): Promise<CryptoKey | undefined> {
   if (!meetsKeyPolicy(readSpki(spki), algorithm)) {
     return undefined;
   }
   try {
     if (algorithm === COSE_ALGORITHM.ES256) {
-      const key = await subtle.importKey("spki", spki as BufferSource, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      const key = await subtle.importKey("spki", spki as BufferSource, { name: "ECDSA", namedCurve: "P-256" }, false, [
+        "verify"
+      ]);
       return (key.algorithm as EcKeyAlgorithm).namedCurve === "P-256" ? key : undefined;
     }
-    const key = await subtle.importKey("spki", spki as BufferSource, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const key = await subtle.importKey(
+      "spki",
+      spki as BufferSource,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
     return (key.algorithm as RsaHashedKeyAlgorithm).modulusLength >= MIN_RSA_MODULUS_BITS ? key : undefined;
   } catch {
     return undefined;
   }
 }
 
-async function verifySignature(algorithm: number, key: CryptoKey, data: Uint8Array, signature: Uint8Array, subtle: SubtleCrypto): Promise<boolean> {
+async function verifySignature(
+  algorithm: number,
+  key: CryptoKey,
+  data: Uint8Array,
+  signature: Uint8Array,
+  subtle: SubtleCrypto
+): Promise<boolean> {
   if (algorithm === COSE_ALGORITHM.ES256) {
-    return subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, ecdsaDerToP1363(signature) as BufferSource, data as BufferSource);
+    return subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      ecdsaDerToP1363(signature) as BufferSource,
+      data as BufferSource
+    );
   }
   return subtle.verify({ name: "RSASSA-PKCS1-v1_5" }, key, signature as BufferSource, data as BufferSource);
 }
@@ -211,7 +243,10 @@ async function verifySignature(algorithm: number, key: CryptoKey, data: Uint8Arr
  * cannot be read (`protocol`), no key is at hand (`no_credentials`) or there is no WebCrypto
  * (`unsupported`).
  */
-export async function verifyAssertion(assertion: WebAuthnAssertion, options: VerifyAssertionOptions): Promise<AssertionVerdict> {
+export async function verifyAssertion(
+  assertion: WebAuthnAssertion,
+  options: VerifyAssertionOptions
+): Promise<AssertionVerdict> {
   const subtle = options.subtle ?? (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
   if (!subtle) {
     throw new WebAuthnError("unsupported", "WebCrypto is not available here; give the verifier a SubtleCrypto.");
@@ -237,7 +272,8 @@ export async function verifyAssertion(assertion: WebAuthnAssertion, options: Ver
     challenge: clientData.challenge === bytesToBase64Url(options.expectedChallenge),
     origin: options.expectedOrigins.includes(clientData.origin),
     crossOrigin: clientData.crossOrigin !== true && clientData.topOrigin === undefined,
-    rpId: parsed.rpIdHash.length === rpIdHash.length && parsed.rpIdHash.every((byte, index) => byte === rpIdHash[index]),
+    rpId:
+      parsed.rpIdHash.length === rpIdHash.length && parsed.rpIdHash.every((byte, index) => byte === rpIdHash[index]),
     userPresent: parsed.flags.userPresent,
     userVerified: options.requireUserVerification ? parsed.flags.userVerified : true,
     backupState: parsed.flags.backupEligible || !parsed.flags.backedUp,

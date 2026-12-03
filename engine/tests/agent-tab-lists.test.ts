@@ -16,7 +16,13 @@ function withTabs(): ComponentNode {
   root.children?.content?.unshift({
     id: "sections",
     type: "tabs",
-    configuration: { label: "Sections", tabs: [{ id: "tab_1", label: "One" }, { id: "tab_2", label: "Two" }] },
+    configuration: {
+      label: "Sections",
+      tabs: [
+        { id: "tab_1", label: "One" },
+        { id: "tab_2", label: "Two" }
+      ]
+    },
     children: { tab_1: [], tab_2: [] }
   });
   return root;
@@ -36,18 +42,48 @@ describe("set_properties on a tab set's tabs", () => {
   ])("refuses %s as bad-input and writes nothing", async (_name, edit) => {
     const builder = agentBuilder({ root: withTabs() });
     const before = JSON.stringify(builder.controller.snapshot());
-    const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "E-mail" }, { componentId: "sections", ...edit }] }));
-    expect(refused).toMatchObject({ code: "bad-input", details: { problems: [{ key: "edits[1].value", expected: TABS_EXPECTED }] } });
+    const refused = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [
+          { componentId: "email", propertyPath: "label", value: "E-mail" },
+          { componentId: "sections", ...edit }
+        ]
+      })
+    );
+    expect(refused).toMatchObject({
+      code: "bad-input",
+      details: { problems: [{ key: "edits[1].value", expected: TABS_EXPECTED }] }
+    });
     expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
     expect(builder.controller.canUndo()).toBe(false);
   });
 
   it("writes a usable list, and a caption", async () => {
     const builder = agentBuilder({ root: withTabs() });
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "sections", propertyPath: "tabs.1.label", value: "Second" }] }));
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "sections", propertyPath: "tabs", value: [{ id: "tab_1", label: "One" }, { id: "tab_2", label: "Second" }, { id: "tab_3", label: "Third" }] }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "sections", propertyPath: "tabs.1.label", value: "Second" }]
+      })
+    );
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [
+          {
+            componentId: "sections",
+            propertyPath: "tabs",
+            value: [
+              { id: "tab_1", label: "One" },
+              { id: "tab_2", label: "Second" },
+              { id: "tab_3", label: "Third" }
+            ]
+          }
+        ]
+      })
+    );
     const sections = builder.controller.snapshot().children?.content?.[0];
-    expect(sections?.configuration).toMatchObject({ tabs: [{ id: "tab_1" }, { id: "tab_2", label: "Second" }, { id: "tab_3" }] });
+    expect(sections?.configuration).toMatchObject({
+      tabs: [{ id: "tab_1" }, { id: "tab_2", label: "Second" }, { id: "tab_3" }]
+    });
     okOf(await builder.execute("get_form", {}));
   });
 });
@@ -62,13 +98,17 @@ describe("add_components and replace_form with a tab set", () => {
   ])("refuses %s as bad-input on either tool", async (_name, tabs) => {
     const added = agentBuilder();
     const before = JSON.stringify(added.controller.snapshot());
-    expect(refusalOf(await added.execute("add_components", { parentId: "root", components: [tabsEntry(tabs)] }))).toMatchObject({
+    expect(
+      refusalOf(await added.execute("add_components", { parentId: "root", components: [tabsEntry(tabs)] }))
+    ).toMatchObject({
       code: "bad-input",
       details: { problems: [{ key: "components[0].configuration.tabs", expected: TABS_EXPECTED }] }
     });
     expect(JSON.stringify(added.controller.snapshot())).toBe(before);
     const replaced = agentBuilder();
-    expect(refusalOf(await replaced.execute("replace_form", { components: [tabsEntry(tabs)], keep: ["submit"] }))).toMatchObject({
+    expect(
+      refusalOf(await replaced.execute("replace_form", { components: [tabsEntry(tabs)], keep: ["submit"] }))
+    ).toMatchObject({
       code: "bad-input",
       details: { problems: [{ key: "components[0].configuration.tabs", expected: TABS_EXPECTED }] }
     });
@@ -76,7 +116,17 @@ describe("add_components and replace_form with a tab set", () => {
 
   it("adds a tab set with usable ids", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("add_components", { parentId: "root", components: [tabsEntry([{ id: "one", label: "One" }, { id: "two", label: "Two" }])] }));
+    okOf(
+      await builder.execute("add_components", {
+        parentId: "root",
+        components: [
+          tabsEntry([
+            { id: "one", label: "One" },
+            { id: "two", label: "Two" }
+          ])
+        ]
+      })
+    );
     okOf(await builder.execute("get_form", {}));
   });
 });

@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { CanvasScenarioShowing } from "../form-engine/builder/form-tests/tests-model.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -31,9 +35,20 @@ function form(): ComponentNode {
         {
           id: "contact_method",
           type: "select",
-          configuration: { label: "How to reach you", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] }
+          configuration: {
+            label: "How to reach you",
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
         },
-        { id: "phone", type: "text", configuration: { label: "Phone" }, rules: { visibleWhen: 'contact_method = "phone"' } },
+        {
+          id: "phone",
+          type: "text",
+          configuration: { label: "Phone" },
+          rules: { visibleWhen: 'contact_method = "phone"' }
+        },
         { id: "greeting", type: "text", configuration: { label: "Greeting" }, rules: { value: '"Hello " & full_name' } }
       ]
     }
@@ -59,7 +74,9 @@ function mount(): { canvas: DatumBuilderCanvasElement; controller: BuilderContro
   return { canvas, controller, root: canvas.shadowRoot! };
 }
 
-function showing(overrides: Partial<CanvasScenarioShowing> = {}): CanvasScenarioShowing & { onStep: ReturnType<typeof vi.fn>; onStop: ReturnType<typeof vi.fn> } {
+function showing(
+  overrides: Partial<CanvasScenarioShowing> = {}
+): CanvasScenarioShowing & { onStep: ReturnType<typeof vi.fn>; onStop: ReturnType<typeof vi.fn> } {
   return {
     name: "Phone shows for phone",
     step: 1,
@@ -74,7 +91,10 @@ function showing(overrides: Partial<CanvasScenarioShowing> = {}): CanvasScenario
 
 /** The bar's step control, once the Try it chunk is in and has drawn it. */
 async function showingBar(root: ShadowRoot): Promise<HTMLElement> {
-  return until(() => root.querySelector<HTMLElement>("[data-canvas-bar] [data-try-showing]"), "the Try bar's step control");
+  return until(
+    () => root.querySelector<HTMLElement>("[data-canvas-bar] [data-try-showing]"),
+    "the Try bar's step control"
+  );
 }
 
 describe("Show me on the canvas", () => {
@@ -82,7 +102,9 @@ describe("Show me on the canvas", () => {
     const { canvas, root } = mount();
     const preview = canvas.previewRuntime()!;
     preview.setValue("full_name", "typed before");
-    const shown = showing({ values: { full_name: "Ada", contact_method: "phone", greeting: "nobody's", missing: "x", "@journey": "intro" } });
+    const shown = showing({
+      values: { full_name: "Ada", contact_method: "phone", greeting: "nobody's", missing: "x", "@journey": "intro" }
+    });
     canvas.showScenario(shown);
     expect(canvas.previewing).toBe(true);
     expect(canvas.scenarioShowing).toBe(shown);
@@ -216,7 +238,9 @@ describe("Show me on the canvas", () => {
     const { canvas, root } = mount();
     canvas.showScenario(showing({ page: "contact", step: 2 }));
     const bar = await showingBar(root);
-    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 2 of 3 · “Phone shows for phone” · page contact");
+    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+      "Showing step 2 of 3 · “Phone shows for phone” · page contact"
+    );
   });
 
   it("puts the focus on the step control when a showing starts, not when it moves", async () => {
@@ -264,14 +288,20 @@ describe("Show me on the canvas", () => {
     const { canvas, root } = mount();
     canvas.showScenario({ ...showing({ step: 2 }), note: "step 3 could not be replayed" } as CanvasScenarioShowing);
     const bar = await showingBar(root);
-    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 2 of 3 · “Phone shows for phone” · step 3 could not be replayed");
+    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+      "Showing step 2 of 3 · “Phone shows for phone” · step 3 could not be replayed"
+    );
   });
 });
 
 describe("Show me applies the scenario's givens", () => {
   function sourcedForm(): ComponentNode {
     const base = form();
-    base.children!.content!.push({ id: "province", type: "select", configuration: { label: "Province", data: { sourceId: "provinces" } } } as ComponentNode);
+    base.children!.content!.push({
+      id: "province",
+      type: "select",
+      configuration: { label: "Province", data: { sourceId: "provinces" } }
+    } as ComponentNode);
     return base;
   }
 
@@ -328,7 +358,16 @@ describe("Show me applies the scenario's givens", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "late", type: "text", configuration: { label: "Late" }, rules: { visibleWhen: 'today() >= @"2026-06-01"' } }] }
+        children: {
+          content: [
+            {
+              id: "late",
+              type: "text",
+              configuration: { label: "Late" },
+              rules: { visibleWhen: 'today() >= @"2026-06-01"' }
+            }
+          ]
+        }
       } as ComponentNode
     });
     const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
@@ -345,7 +384,9 @@ describe("Show me applies the scenario's givens", () => {
     const { canvas, root, controller } = mount();
     canvas.showScenario(showing({ givens: { host: { role: "admin" }, options: { full_name: ["x"] }, locale: "fr" } }));
     const bar = await showingBar(root);
-    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 1 of 3 · “Phone shows for phone” · not applied here: the lists");
+    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+      "Showing step 1 of 3 · “Phone shows for phone” · not applied here: the lists"
+    );
     expect(controller.simulatedDataSources().size).toBe(0);
   });
 
@@ -358,8 +399,18 @@ describe("Show me applies the scenario's givens", () => {
           configuration: {},
           children: {
             content: [
-              { id: "note", type: "text", configuration: { label: "Role note" }, rules: { visibleWhen: 'host.role = "admin"' } },
-              { id: "unit", type: "text", configuration: { label: "Unit" }, rules: { visibleWhen: 'host.org.unit = "north"' } }
+              {
+                id: "note",
+                type: "text",
+                configuration: { label: "Role note" },
+                rules: { visibleWhen: 'host.role = "admin"' }
+              },
+              {
+                id: "unit",
+                type: "text",
+                configuration: { label: "Unit" },
+                rules: { visibleWhen: 'host.org.unit = "north"' }
+              }
             ]
           }
         } as ComponentNode
@@ -369,7 +420,8 @@ describe("Show me applies the scenario's givens", () => {
       document.body.append(canvas);
       return { canvas, controller, root: canvas.shadowRoot! };
     }
-    const visible = (canvas: DatumBuilderCanvasElement, id: string): boolean | undefined => canvas.previewRuntime()!.effectiveStatesMap().get(id)?.visible;
+    const visible = (canvas: DatumBuilderCanvasElement, id: string): boolean | undefined =>
+      canvas.previewRuntime()!.effectiveStatesMap().get(id)?.visible;
 
     it("are the host values the rules read while shown, dotted names nested, and Try it's come back after", async () => {
       const { canvas, controller, root } = mountHosted();
@@ -387,7 +439,9 @@ describe("Show me applies the scenario's givens", () => {
       expect(visible(canvas, "unit")).toBe(true);
       // The bar names nothing as unapplied.
       const bar = await showingBar(root);
-      expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 2 of 3 · “Phone shows for phone”");
+      expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+        "Showing step 2 of 3 · “Phone shows for phone”"
+      );
       canvas.showScenario(undefined);
       expect(canvas.previewRuntime()!.hostContext()).toEqual({ role: "admin" });
       expect(visible(canvas, "note")).toBe(true);
@@ -407,12 +461,17 @@ describe("Show me applies the scenario's givens", () => {
     const { canvas, root } = mountSourced();
     canvas.showScenario(showing({ givens: { options: { province: ["ON"] }, today: "2026-02-03" } }));
     const bar = await showingBar(root);
-    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 1 of 3 · “Phone shows for phone”");
+    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+      "Showing step 1 of 3 · “Phone shows for phone”"
+    );
   });
 });
 
 describe("Show me on a mode's session", () => {
-  function sessionCanvas(showPage?: (pageId: string) => void): { canvas: DatumBuilderCanvasElement; restart: ReturnType<typeof vi.fn> } {
+  function sessionCanvas(showPage?: (pageId: string) => void): {
+    canvas: DatumBuilderCanvasElement;
+    restart: ReturnType<typeof vi.fn>;
+  } {
     const { canvas, controller } = mount();
     const restart = vi.fn();
     const session = {
@@ -426,7 +485,12 @@ describe("Show me on a mode's session", () => {
       dispose: () => undefined,
       ...(showPage ? { showPage } : {})
     };
-    const mode = { id: "fake-journeys", label: "Journeys", controller, tryIt: { session: () => session } } as unknown as BuilderMode;
+    const mode = {
+      id: "fake-journeys",
+      label: "Journeys",
+      controller,
+      tryIt: { session: () => session }
+    } as unknown as BuilderMode;
     canvas.tryForm = { controller, mode, workspace: "journeys" };
     return { canvas, restart };
   }
@@ -457,6 +521,8 @@ describe("Show me on a mode's session", () => {
     canvas.showScenario(showing({ givens: { today: "2026-02-03", locale: "fr" } }));
     expect(canvas.previewRuntime()!.today()).toBe("");
     const bar = await showingBar(canvas.shadowRoot!);
-    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe("Showing step 1 of 3 · “Phone shows for phone” · not applied here: the language and the day");
+    expect(bar.querySelector("[data-try-showing-label]")!.textContent).toBe(
+      "Showing step 1 of 3 · “Phone shows for phone” · not applied here: the language and the day"
+    );
   });
 });

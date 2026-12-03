@@ -73,7 +73,10 @@ export interface ExampleSpec {
    * under `paths`) comes here. Left out, or answering nothing, the request gets a 404. It may take
    * its time: a stand-in that loads a module first answers with a promise.
    */
-  serve?(request: ExampleRequest, options: ExampleOptions): ExampleReply | undefined | Promise<ExampleReply | undefined>;
+  serve?(
+    request: ExampleRequest,
+    options: ExampleOptions
+  ): ExampleReply | undefined | Promise<ExampleReply | undefined>;
   /** Path prefixes besides /forms/ and /api/ that the frame hands to `serve`: `["/templates/"]`. */
   paths?: readonly string[];
 }

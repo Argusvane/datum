@@ -19,13 +19,16 @@ describe("datum-binding-check: arguments", () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("datum-binding-check");
     expect(result.stdout).toContain("--binding");
-    expect(result.stdout).toContain("Exit: 0 pass, 1 a case failed, 2 usage error or nothing asserted, 3 preflight, 4 internal.");
+    expect(result.stdout).toContain(
+      "Exit: 0 pass, 1 a case failed, 2 usage error or nothing asserted, 3 preflight, 4 internal."
+    );
   });
 
   it("lists the cases with their groups (none pending: CNV, PRT and PDF all assert)", async () => {
     const result = await runCommand(["--list"]);
     expect(result.code).toBe(0);
-    for (const id of ["MNT-01", "VAL-01", "ERR-01", "SUM-01", "JNY-05", "I18N-01", "HK-04", "KIND-01"]) expect(result.stdout, id).toContain(id);
+    for (const id of ["MNT-01", "VAL-01", "ERR-01", "SUM-01", "JNY-05", "I18N-01", "HK-04", "KIND-01"])
+      expect(result.stdout, id).toContain(id);
     expect(result.stdout).toMatch(/CNV-01\s+builder canvas mode/);
     expect(result.stdout).not.toContain("(pending)");
     expect(result.stdout).toMatch(/Groups:/);
@@ -52,7 +55,10 @@ describe("datum-binding-check: arguments", () => {
     const work = mkdtempSync(join(tmpdir(), "datum-binding-check-shell-"));
     const shell = join(work, "bindings", "shell-only");
     mkdirSync(shell, { recursive: true });
-    writeFileSync(join(shell, "package.json"), JSON.stringify({ name: "@argusvane/datum-binding-shell-only", private: true }));
+    writeFileSync(
+      join(shell, "package.json"),
+      JSON.stringify({ name: "@argusvane/datum-binding-shell-only", private: true })
+    );
     writeFileSync(join(shell, "binding-check.json"), "{}");
     const result = await runCommand(["--binding", "shell-only"], { cwd: work });
     rmSync(work, { recursive: true, force: true });
@@ -73,7 +79,10 @@ describe("datum-binding-check: preflight in a copy of what the package ships, wi
     await exec(process.execPath, [join(PACKAGE_ROOT, "scripts", "build-binding-check.mjs")], { cwd: PACKAGE_ROOT });
     mkdirSync(join(suite, "bin"), { recursive: true });
     cpSync(join(PACKAGE_ROOT, "bin", "datum-binding-check.mjs"), bin);
-    cpSync(join(PACKAGE_ROOT, "binding-check"), join(suite, "binding-check"), { recursive: true, filter: (source) => !/[\\/]binding-check[\\/](host|tsconfig\.json|dist)$/.test(source) });
+    cpSync(join(PACKAGE_ROOT, "binding-check"), join(suite, "binding-check"), {
+      recursive: true,
+      filter: (source) => !/[\\/]binding-check[\\/](host|tsconfig\.json|dist)$/.test(source)
+    });
   }, 120_000);
   afterAll(() => rmSync(work, { recursive: true, force: true }));
 
@@ -101,8 +110,14 @@ describe("datum-binding-check: preflight in a copy of what the package ships, wi
     // A Playwright whose browser is not there: the run gets past the import and stops at the host module.
     const stub = join(suite, "node_modules", "playwright");
     mkdirSync(stub, { recursive: true });
-    writeFileSync(join(stub, "package.json"), JSON.stringify({ name: "playwright", version: "0.0.0", main: "index.js" }));
-    writeFileSync(join(stub, "index.js"), 'const launch = async () => { throw new Error("browserType.launch: Executable doesn\'t exist at /nowhere/chrome"); };\nmodule.exports = { chromium: { launch }, firefox: { launch }, webkit: { launch } };\n');
+    writeFileSync(
+      join(stub, "package.json"),
+      JSON.stringify({ name: "playwright", version: "0.0.0", main: "index.js" })
+    );
+    writeFileSync(
+      join(stub, "index.js"),
+      'const launch = async () => { throw new Error("browserType.launch: Executable doesn\'t exist at /nowhere/chrome"); };\nmodule.exports = { chromium: { launch }, firefox: { launch }, webkit: { launch } };\n'
+    );
     const result = await runCommand(["--only", "MNT"], { bin, cwd: work });
     expect(result.code).toBe(3);
     expect(result.stderr).toContain("has no host module");

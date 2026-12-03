@@ -47,8 +47,11 @@ export function attachTelemetry(
 ): TelemetryBridge {
   const emitter = new TelemetryEmitter(sink);
   const base = fillDimensions(options.dimensions);
-  const emit = (metric: Parameters<TelemetryEmitter["emit"]>[0], value: number, overrides: Partial<TelemetryDimensions> = {}) =>
-    emitter.emit(metric, value, { ...base, ...overrides });
+  const emit = (
+    metric: Parameters<TelemetryEmitter["emit"]>[0],
+    value: number,
+    overrides: Partial<TelemetryDimensions> = {}
+  ) => emitter.emit(metric, value, { ...base, ...overrides });
 
   let submissionStartedAt: number | undefined;
   let validationStartedAt: number | undefined;
@@ -120,12 +123,14 @@ export function attachTelemetry(
     }),
 
     events.subscribe(FormEventType.PLUGINS_INITIALIZED, (event) => {
-      const data = event.data as {
-        installedPluginIds?: string[];
-        initializedPluginIds?: string[];
-        failedPluginIds?: string[];
-        incompatiblePluginIds?: string[];
-      } | undefined;
+      const data = event.data as
+        | {
+            installedPluginIds?: string[];
+            initializedPluginIds?: string[];
+            failedPluginIds?: string[];
+            incompatiblePluginIds?: string[];
+          }
+        | undefined;
       const installed = data?.installedPluginIds?.length ?? 0;
       const initialized = data?.initializedPluginIds?.length ?? 0;
       const failed = data?.failedPluginIds?.length ?? 0;

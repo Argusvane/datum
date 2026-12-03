@@ -20,7 +20,15 @@
 import type { GroupAdapter, GroupState } from "../contract.js";
 import { html, ifDefined, nothing, ref, type TemplateResult } from "../lit.js";
 import { lastLookOnly } from "../look-classes.js";
-import { classes, heading, legendMarkView, resolveContainerControls, styleProperty, type DatumContainerControls, type DatumContainerParts } from "./container-kit.js";
+import {
+  classes,
+  heading,
+  legendMarkView,
+  resolveContainerControls,
+  styleProperty,
+  type DatumContainerControls,
+  type DatumContainerParts
+} from "./container-kit.js";
 
 export interface DatumGroupOptions {
   controls?: Partial<DatumContainerControls> | undefined;
@@ -41,12 +49,19 @@ export const groupLabelId = (state: Pick<GroupState, "key">): string => `${state
 /** The legend and the description under it, when the container has a name. */
 function legendAndHint(s: GroupState, parts: DatumGroupOptions["parts"]): TemplateResult {
   return html`<legend id=${groupLabelId(s)} class=${classes("datum-form__group-label", s.hideLegend && "datum-form__visually-hidden")}>${s.legend}${legendMarkView(s, parts)}</legend>${
-    s.hint !== undefined ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description">${s.hint}</p>` : nothing
+    s.hint !== undefined
+      ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description">${s.hint}</p>`
+      : nothing
   }`;
 }
 
 /** The labelled group a container with a legend is drawn inside: a fieldset named by its legend and described by its hint. */
-function labelled(s: GroupState, describe: boolean, inner: TemplateResult, parts: DatumGroupOptions["parts"]): TemplateResult {
+function labelled(
+  s: GroupState,
+  describe: boolean,
+  inner: TemplateResult,
+  parts: DatumGroupOptions["parts"]
+): TemplateResult {
   return html`<fieldset class="datum-form__group" aria-labelledby=${groupLabelId(s)} aria-describedby=${describe && s.hint !== undefined ? ifDefined(s.hintId) : nothing}>${legendAndHint(s, parts)}${inner}</fieldset>`;
 }
 
@@ -113,9 +128,18 @@ export function createDatumPanelAdapter(options: DatumGroupOptions = {}): GroupA
       // Labelled by its heading the section is a region, unless the design system draws a panel as a plain card.
       const named = hasLegend && controls.panelRegion !== "none";
       // The description stays in sight when the heading is hidden: hiding the label hides the label only.
-      const description = s.hint !== undefined ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description">${s.hint}</p>` : nothing;
+      const description =
+        s.hint !== undefined
+          ? html`<p id=${ifDefined(s.hintId)} class="datum-form__group-description">${s.hint}</p>`
+          : nothing;
       const visibleHeader = hasLegend && !s.hideLegend;
-      const title = hasLegend ? heading(s.level + 1, { id: groupLabelId(s), className: "datum-form__panel-title" }, html`${s.legend}${legendMarkView(s, options.parts)}`) : nothing;
+      const title = hasLegend
+        ? heading(
+            s.level + 1,
+            { id: groupLabelId(s), className: "datum-form__panel-title" },
+            html`${s.legend}${legendMarkView(s, options.parts)}`
+          )
+        : nothing;
       const header = visibleHeader
         ? html`<div class="datum-form__panel-header">${title}${description}</div>`
         : html`${hasLegend ? html`<div class="datum-form__panel-header datum-form__visually-hidden">${title}</div>` : nothing}${description}`;
@@ -137,7 +161,8 @@ export function createDatumLayoutGridAdapter(options: DatumGroupOptions = {}): G
     template(s: GroupState): TemplateResult {
       const spans = s.spans;
       const cells = s.slots.map(
-        (slot, index) => html`<div class="datum-form__grid-column" data-grid-column=${slot.slotId} ${ref(styleProperty("--datum-grid-span", spans?.[index]))}>${slot.content}</div>`
+        (slot, index) =>
+          html`<div class="datum-form__grid-column" data-grid-column=${slot.slotId} ${ref(styleProperty("--datum-grid-span", spans?.[index]))}>${slot.content}</div>`
       );
       // The legend stands outside the grid, as a group label: inside, it would be a cell.
       const grid = html`<div
@@ -164,7 +189,11 @@ export function createDatumStepAdapter(options: DatumGroupOptions = {}): GroupAd
       // The fold gives a step with no name its id as the legend, so it is always headed.
       return html`<section class=${classes("datum-form__step-panel", ...s.classNames)} data-step-panel=${s.id} aria-labelledby=${named ? groupLabelId(s) : nothing}>${heading(
         s.level + 1,
-        { id: groupLabelId(s), className: classes("datum-form__step-heading", s.hideLegend && "datum-form__visually-hidden"), focusable: true },
+        {
+          id: groupLabelId(s),
+          className: classes("datum-form__step-heading", s.hideLegend && "datum-form__visually-hidden"),
+          focusable: true
+        },
         s.legend ?? s.id
       )}<div class="datum-form__step-body">${children}</div></section>`;
     }

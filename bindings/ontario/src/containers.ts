@@ -37,7 +37,8 @@ const describedFieldset =
       return;
     }
     const apply = (): void => {
-      const box = element.shadowRoot?.querySelector("fieldset") as (HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }) | null | undefined;
+      const box = element.shadowRoot?.querySelector("fieldset") as
+        (HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }) | null | undefined;
       if (!box || !("ariaDescribedByElements" in box)) {
         return;
       }
@@ -61,7 +62,9 @@ export function createContainers(lit: Lit): { fieldset: GroupAdapter; dataGrid: 
 
   /** The group's help: Ontario's hint component, and the same words out of sight under the id the state names, for the fieldset to be described by. */
   const hintOf = (s: { id: string; hint?: string | undefined; hintId?: string | undefined }) =>
-    s.hint ? html`<ontario-hint-text hint=${s.hint}></ontario-hint-text><span hidden id=${hintIdOf(s)} data-hint-copy>${s.hint}</span>` : nothing;
+    s.hint
+      ? html`<ontario-hint-text hint=${s.hint}></ontario-hint-text><span hidden id=${hintIdOf(s)} data-hint-copy>${s.hint}</span>`
+      : nothing;
   const hintIdOf = (s: { id: string; hintId?: string | undefined }): string => s.hintId ?? `${s.id}__description`;
 
   const fieldset: GroupAdapter = {
@@ -84,7 +87,13 @@ export function createContainers(lit: Lit): { fieldset: GroupAdapter; dataGrid: 
     template: (s) => {
       const lang = languageOf(s.locale);
       // The row's name is in the button's accessible name (aria-label-text), so after a move or a removal the button still says the right row.
-      const button = (offered: boolean, press: (() => void) | undefined, caption: string, row: { label: string; index: number }, action: string) =>
+      const button = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        row: { label: string; index: number },
+        action: string
+      ) =>
         offered
           ? html`<ontario-button
               type="secondary"
@@ -112,7 +121,10 @@ export function createContainers(lit: Lit): { fieldset: GroupAdapter; dataGrid: 
         ? html`<div class="datum-ontario-row-actions"><ontario-button type="secondary" label=${s.captions.add} id=${s.addId} data-row-action="add" language=${lang} ${ref(busyButton(s.add === undefined))} @click=${() => s.add?.()}></ontario-button></div>`
         : nothing;
       const errorId = s.errorId ?? `${s.id}__error`;
-      const error = s.errors.length > 0 ? html`<div role="alert" id=${errorId} class="datum-ontario-error"><ontario-icon-alert-error></ontario-icon-alert-error><div class="datum-ontario-error__content">${s.errors.join("; ")}</div></div>` : nothing;
+      const error =
+        s.errors.length > 0
+          ? html`<div role="alert" id=${errorId} class="datum-ontario-error"><ontario-icon-alert-error></ontario-icon-alert-error><div class="datum-ontario-error__content">${s.errors.join("; ")}</div></div>`
+          : nothing;
       return s.legend === undefined
         ? html`<div class="datum-ontario-group">${error}${empty}${rows}${add}</div>`
         : html`<ontario-fieldset legend=${s.legend} legend-size=${s.level === 1 ? "large" : "default"} ${ref(describedFieldset([s.hint ? hintIdOf(s) : undefined, s.errors.length > 0 ? errorId : undefined]))}>
@@ -129,11 +141,22 @@ export function createContainers(lit: Lit): { fieldset: GroupAdapter; dataGrid: 
     template(state) {
       const lang = languageOf(state.locale);
       const heading = (step: { headingId: string; label: string; hideLabel: boolean }, level: number) =>
-        headingOf(lit, level, { id: step.headingId, className: step.hideLabel ? `ontario-show-for-sr` : `ontario-h${Math.min(6, Math.max(1, level))}`, tabindex: "-1" }, step.label);
+        headingOf(
+          lit,
+          level,
+          {
+            id: step.headingId,
+            className: step.hideLabel ? `ontario-show-for-sr` : `ontario-h${Math.min(6, Math.max(1, level))}`,
+            tabindex: "-1"
+          },
+          step.label
+        );
       if (state.flat || state.steps.length === 0) {
         return html`<div class="datum-ontario-steps" data-step-container=${state.id}>
           ${state.eachStep(
-            (step) => html`<section class="datum-ontario-step" data-step-panel=${step.id} aria-labelledby=${step.headingId}>
+            (
+              step
+            ) => html`<section class="datum-ontario-step" data-step-panel=${step.id} aria-labelledby=${step.headingId}>
               ${heading(step, Math.min(6, Math.max(2, state.level + 1)))}
               <div class="datum-ontario-group">${step.content}</div>
             </section>`

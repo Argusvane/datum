@@ -113,7 +113,9 @@ export const STYLE_SECTION_IDS: ReadonlySet<string> = new Set(["presentation", "
 
 /** Whether a component's model has anything for the Style tab. */
 export function hasStyleSections(model: InspectorModel | undefined): boolean {
-  return model !== undefined && model.mode !== "none" && model.sections.some((section) => STYLE_SECTION_IDS.has(section.id));
+  return (
+    model !== undefined && model.mode !== "none" && model.sections.some((section) => STYLE_SECTION_IDS.has(section.id))
+  );
 }
 
 /** What the form-level Identity section renders from; see {@link identitySectionHtml}. */
@@ -230,7 +232,16 @@ export interface PropertiesPanelOptions {
    * and the classes the draft carries now; each option is a toggle of its class, and the options of a
    * group are one choice among them with a way back to none.
    */
-  styleOptions?: { choices: ReadonlyArray<{ name: string; label: string; description?: string | undefined; group?: string | undefined; groupLabel?: string | undefined }>; active: readonly string[] };
+  styleOptions?: {
+    choices: ReadonlyArray<{
+      name: string;
+      label: string;
+      description?: string | undefined;
+      group?: string | undefined;
+      groupLabel?: string | undefined;
+    }>;
+    active: readonly string[];
+  };
   /** The cssClass value's problem alone; see {@link problems}. */
   cssClassError?: string | undefined;
   /** Advisory note about cssClass entries the binding does not declare. */
@@ -341,7 +352,11 @@ function modeSettingOpenHtml(mode: string, open: { label: string; document?: str
  * read-only row is its label over its words (`data-root-setting-readonly`), with no
  * control to draft. Nothing without rows.
  */
-export function modeSettingsSectionHtml(group: ModeSettingsGroupView, open: boolean, words?: BuilderTextOptions): string {
+export function modeSettingsSectionHtml(
+  group: ModeSettingsGroupView,
+  open: boolean,
+  words?: BuilderTextOptions
+): string {
   const readOnlyRows = group.readOnlyRows ?? [];
   if (group.rows.length === 0 && readOnlyRows.length === 0) {
     return "";
@@ -356,8 +371,16 @@ export function modeSettingsSectionHtml(group: ModeSettingsGroupView, open: bool
   const rows = group.rows
     .map((row) => {
       const known = row.choices.some((choice) => choice.value === row.value);
-      const options = [...(!known ? [{ value: row.value, label: builderText("inspector.unknownChoice", { value: row.value }, words) }] : []), ...row.choices]
-        .map((choice) => `<option value="${esc(choice.value)}"${choice.value === row.value ? " selected" : ""}>${esc(choice.label)}</option>`)
+      const options = [
+        ...(!known
+          ? [{ value: row.value, label: builderText("inspector.unknownChoice", { value: row.value }, words) }]
+          : []),
+        ...row.choices
+      ]
+        .map(
+          (choice) =>
+            `<option value="${esc(choice.value)}"${choice.value === row.value ? " selected" : ""}>${esc(choice.label)}</option>`
+        )
         .join("");
       const open = modeSettingOpenHtml(group.mode, row.open);
       const base = `mode-setting-${row.id.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
@@ -377,7 +400,15 @@ export function modeSettingsSectionHtml(group: ModeSettingsGroupView, open: bool
 }
 
 /** The controls drawn as a labelled row (see {@link labeledRowHtml}), which a note can sit under. */
-const NOTED_CONTROLS: ReadonlyArray<InspectorField["control"]> = ["text", "number", "select", "checkbox", "localized-text", "formula", "value-map"];
+const NOTED_CONTROLS: ReadonlyArray<InspectorField["control"]> = [
+  "text",
+  "number",
+  "select",
+  "checkbox",
+  "localized-text",
+  "formula",
+  "value-map"
+];
 
 /**
  * The inspector's JSON as a box to edit. The <textarea> is the text's source and
@@ -391,12 +422,16 @@ function jsonEditHtml(view: JsonEditView, words?: BuilderTextOptions): string {
     view.problem?.line !== undefined && view.problem.column !== undefined
       ? builderText("inspector.jsonAt", { line: view.problem.line, column: view.problem.column }, words)
       : "";
-  const note = view.hasChildren ? `<p class="json-note" data-json-note>${esc(builderText("inspector.childrenNote", undefined, words))}</p>` : "";
+  const note = view.hasChildren
+    ? `<p class="json-note" data-json-note>${esc(builderText("inspector.childrenNote", undefined, words))}</p>`
+    : "";
   // The newline after the tag is the one the parser drops, so a text that starts with one keeps it.
   return `${note}<textarea class="json-edit" data-json-view data-json-edit spellcheck="false" autocomplete="off" aria-label="${esc(view.label)}"${
     view.problem ? ` aria-invalid="true" aria-describedby="${problemId}"` : ""
   }>\n${esc(view.text)}</textarea>${
-    view.problem ? `<p class="field-error json-error" id="${problemId}" data-problem="json">${esc(where + view.problem.message)}</p>` : ""
+    view.problem
+      ? `<p class="field-error json-error" id="${problemId}" data-problem="json">${esc(where + view.problem.message)}</p>`
+      : ""
   }`;
 }
 
@@ -460,7 +495,10 @@ export function propertiesPanelHtml(
     if (note.target !== undefined && problems.has(note.target)) {
       continue;
     }
-    const view: InspectorNoteView = { message: note.message, ...(note.severity !== undefined ? { severity: note.severity } : {}) };
+    const view: InspectorNoteView = {
+      message: note.message,
+      ...(note.severity !== undefined ? { severity: note.severity } : {})
+    };
     if (note.target !== undefined && boxed.has(note.target)) {
       notesByBox.set(note.target, [...(notesByBox.get(note.target) ?? []), view]);
     } else {
@@ -476,7 +514,9 @@ export function propertiesPanelHtml(
     (hints.length > 0 || options.drawnBy !== undefined) && model.mode !== "none"
       ? `<div class="inspector-notes" data-inspector-hints>${hints
           .map((hint) => `<p class="field-note" data-severity="info" data-inspector-hint>${esc(hint)}</p>`)
-          .join("")}${options.drawnBy !== undefined ? `<p class="field-note" data-severity="info" data-inspector-drawn>${esc(options.drawnBy)}</p>` : ""}</div>`
+          .join(
+            ""
+          )}${options.drawnBy !== undefined ? `<p class="field-note" data-severity="info" data-inspector-drawn>${esc(options.drawnBy)}</p>` : ""}</div>`
       : "";
   const partOn = (part: InspectorPart): boolean => options.parts?.[part] !== false;
   const fieldContext: FieldRenderContext = {
@@ -491,7 +531,9 @@ export function propertiesPanelHtml(
     hiddenChoices:
       selectedNode.type === "button"
         ? new Map(
-            BUTTON_PART_CHOICES.filter((entry) => !partOn(entry.part)).map((entry) => [entry.path, entry.value] as const)
+            BUTTON_PART_CHOICES.filter((entry) => !partOn(entry.part)).map(
+              (entry) => [entry.path, entry.value] as const
+            )
           )
         : new Map<string, string>(),
     managed: new Set(options.managedSettings ?? []),
@@ -513,39 +555,62 @@ export function propertiesPanelHtml(
   // "On paper" is the Print workspace's part of the inspector: a list without `print` has no group.
   const shownSections = model.sections
     .filter((section) => section.id !== "print" || partOn("print"))
-    .filter((section) => styleTab ? STYLE_SECTION_IDS.has(section.id) : !(options.splitStyle && STYLE_SECTION_IDS.has(section.id)));
+    .filter((section) =>
+      styleTab ? STYLE_SECTION_IDS.has(section.id) : !(options.splitStyle && STYLE_SECTION_IDS.has(section.id))
+    );
   // The pointer to the Languages workspace sits under the texts: at the end of the last shown
   // section that holds a translatable string.
-  const pointerSection = model.mode === "none" ? undefined : [...shownSections].reverse().find((section) => section.fields.some((field) => field.control === "localized-text"));
+  const pointerSection =
+    model.mode === "none"
+      ? undefined
+      : [...shownSections]
+          .reverse()
+          .find((section) => section.fields.some((field) => field.control === "localized-text"));
   const sections =
     model.mode === "none"
       ? `<p class="empty">${esc(builderText("inspector.noProperties", undefined, words))}</p>`
       : styleTab && shownSections.length === 0
         ? `<p class="empty">${esc(builderText("inspector.noStyle", undefined, words))}</p>`
         : shownSections
-          .map(
-            (section) => `<details class="inspector-section" data-inspector-section="${esc(
-              section.id
-            )}"${section.folded === true ? " data-folded" : ""}${sectionOpen(section) ? " open" : ""}>
+            .map(
+              (section) => `<details class="inspector-section" data-inspector-section="${esc(
+                section.id
+              )}"${section.folded === true ? " data-folded" : ""}${sectionOpen(section) ? " open" : ""}>
               <summary>${esc(section.title ?? builderText("inspector.properties", undefined, words))}</summary>
               <div class="inspector-section-body">
               ${section.fields.map((field) => inspectorFieldHtml(field, fieldContext)).join("\n")}
               ${section === pointerSection ? translationPointerHtml(options.translationCoverage ?? [], words, options.openInLanguages !== false) : ""}
               </div>
             </details>`
-          )
-          .join("\n");
+            )
+            .join("\n");
   const idProblem = problems.get("id");
   // The ID and Saved as rows are the panel's own, not fields of the model, but they explain
   // themselves like one: a "?" beside the name.
   const idLabel = builderText("inspector.id", undefined, words);
-  const idHelp = identityHelpHtml("id", idLabel, options.idRow?.help ?? idHelpText(selectedNode, {
-    isRoot: options.isRoot,
-    formTree: options.formTree ?? true
-  }, words), fieldContext.openHelp, words);
+  const idHelp = identityHelpHtml(
+    "id",
+    idLabel,
+    options.idRow?.help ??
+      idHelpText(
+        selectedNode,
+        {
+          isRoot: options.isRoot,
+          formTree: options.formTree ?? true
+        },
+        words
+      ),
+    fieldContext.openHelp,
+    words
+  );
   // A tree whose ids are the builder's own bookkeeping (a journey's) may show a
   // name of its choosing read-only, or no row at all.
-  const idMode = options.idRow?.mode === "hidden" ? "hidden" : options.idEditable && options.idRow?.mode !== "static" ? "edit" : "static";
+  const idMode =
+    options.idRow?.mode === "hidden"
+      ? "hidden"
+      : options.idEditable && options.idRow?.mode !== "static"
+        ? "edit"
+        : "static";
   // The id's problem sits under the id box, where the author typed it, not after every section.
   const idRow =
     idMode === "hidden"
@@ -563,10 +628,17 @@ export function propertiesPanelHtml(
         ${idHelp.text}</div>`;
   // "Saves to" always: where the answer lands, even when the path is the id itself.
   // A PDF layout's tree stores no answers, and the root is the whole record.
-  const savedAsPath = options.dataPath !== undefined && !options.isRoot && (options.formTree ?? true) ? options.dataPath : undefined;
+  const savedAsPath =
+    options.dataPath !== undefined && !options.isRoot && (options.formTree ?? true) ? options.dataPath : undefined;
   const savedAs =
     savedAsPath !== undefined
-      ? identityHelpHtml("savedAs", builderText("inspector.savesTo", undefined, words), savedAsHelpText(selectedNode, savedAsPath, words), fieldContext.openHelp, words)
+      ? identityHelpHtml(
+          "savedAs",
+          builderText("inspector.savesTo", undefined, words),
+          savedAsHelpText(selectedNode, savedAsPath, words),
+          fieldContext.openHelp,
+          words
+        )
       : undefined;
   if (styleTab) {
     return `${styleOptionsHtml(options.styleOptions, words)}${sections}`;
@@ -588,7 +660,9 @@ export function propertiesPanelHtml(
       : "";
   // Then what other modes add to the form's settings, a section each.
   const modeSettingsSections = options.isRoot
-    ? (options.modeSettings ?? []).map((group) => modeSettingsSectionHtml(group, !collapsedSections.has(`mode-${group.mode}`), words)).join("")
+    ? (options.modeSettings ?? [])
+        .map((group) => modeSettingsSectionHtml(group, !collapsedSections.has(`mode-${group.mode}`), words))
+        .join("")
     : "";
   // No "you are editing the form" note: the Form panel's own head says so, and on
   // the inspector the root is never the subject.
@@ -656,19 +730,28 @@ export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], w
     return {
       ...choice,
       label: choice.label === shared.label ? builderText(own.label, undefined, words) : choice.label,
-      ...(choice.description === undefined || choice.description === shared.description ? { description: builderText(own.help, undefined, words) } : {})
+      ...(choice.description === undefined || choice.description === shared.description
+        ? { description: builderText(own.help, undefined, words) }
+        : {})
     };
   };
-  const optionHtml = (choice: { label: string; description?: string | undefined }, input: (describedBy: string) => string): string => {
+  const optionHtml = (
+    choice: { label: string; description?: string | undefined },
+    input: (describedBy: string) => string
+  ): string => {
     const helpId = choice.description ? `style-option-${helpIndex++}-help` : "";
     const help = helpId ? `<span class="style-option-help" id="${helpId}">${esc(choice.description ?? "")}</span>` : "";
     return `<label class="style-option">${input(helpId)}<span class="style-option-text"><span>${esc(choice.label)}</span>${help}</span></label>`;
   };
   const described = (helpId: string): string => (helpId ? ` aria-describedby="${helpId}"` : "");
   const box = (choice: { name: string; label: string; description?: string | undefined }): string =>
-    optionHtml(worded(choice), (helpId) => `<input type="checkbox" data-style-option="${esc(choice.name)}"${active.has(choice.name) ? " checked" : ""}${described(helpId)} />`);
+    optionHtml(
+      worded(choice),
+      (helpId) =>
+        `<input type="checkbox" data-style-option="${esc(choice.name)}"${active.has(choice.name) ? " checked" : ""}${described(helpId)} />`
+    );
 
-  const groups = new Map<string, typeof view.choices[number][]>();
+  const groups = new Map<string, (typeof view.choices)[number][]>();
   for (const choice of view.choices) {
     if (choice.group !== undefined) {
       groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
@@ -692,13 +775,22 @@ export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], w
       const legend =
         group === PANEL_LOOK_GROUP
           ? builderText("inspector.styleGroup.panelLook", undefined, words)
-          : (members.find((member) => member.groupLabel !== undefined)?.groupLabel ?? builderText("inspector.styleGroup.other", undefined, words));
+          : (members.find((member) => member.groupLabel !== undefined)?.groupLabel ??
+            builderText("inspector.styleGroup.other", undefined, words));
       const none = optionHtml(
-        { label: builderText("inspector.styleGroup.default", undefined, words), description: builderText("inspector.styleGroup.defaultHelp", undefined, words) },
-        (helpId) => `<input type="radio" name="${esc(field)}" data-style-group-clear="${esc(group)}"${chosen === undefined ? " checked" : ""}${described(helpId)} />`
+        {
+          label: builderText("inspector.styleGroup.default", undefined, words),
+          description: builderText("inspector.styleGroup.defaultHelp", undefined, words)
+        },
+        (helpId) =>
+          `<input type="radio" name="${esc(field)}" data-style-group-clear="${esc(group)}"${chosen === undefined ? " checked" : ""}${described(helpId)} />`
       );
       const radios = members.map((member) =>
-        optionHtml(worded(member), (helpId) => `<input type="radio" name="${esc(field)}" data-style-option="${esc(member.name)}"${member.name === chosen ? " checked" : ""}${described(helpId)} />`)
+        optionHtml(
+          worded(member),
+          (helpId) =>
+            `<input type="radio" name="${esc(field)}" data-style-option="${esc(member.name)}"${member.name === chosen ? " checked" : ""}${described(helpId)} />`
+        )
       );
       return `<fieldset class="style-option-group" data-style-group="${esc(group)}"><legend>${esc(legend)}</legend>${none}${radios.join("")}</fieldset>`;
     })

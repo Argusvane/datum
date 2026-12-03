@@ -20,7 +20,12 @@ const holder = (type: string): ComponentDefinition => ({
 const DEFS: ComponentDefinition[] = [
   holder("form"),
   holder("container"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 function make(): BuilderController {
@@ -30,7 +35,12 @@ function make(): BuilderController {
     configuration: {},
     children: {
       content: [
-        { id: "applicant", type: "container", configuration: {}, children: { content: [{ id: "email", type: "text", configuration: {} }] } },
+        {
+          id: "applicant",
+          type: "container",
+          configuration: {},
+          children: { content: [{ id: "email", type: "text", configuration: {} }] }
+        },
         { id: "phone", type: "text", configuration: {} }
       ]
     }

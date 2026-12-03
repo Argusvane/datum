@@ -25,7 +25,11 @@ import {
 } from "../form-engine/builder/journey-designer/journey-mode-model.js";
 import { journeyPagesFromForm } from "../form-engine/builder/journey-designer/journey-from-form.js";
 import { readJourneyMapLayout } from "../form-engine/builder/journey-map/journey-map-preferences.js";
-import type { BuilderFormSettingRow, BuilderModeContext, BuilderModeRules } from "../form-engine/builder/web-component/builder-modes.js";
+import type {
+  BuilderFormSettingRow,
+  BuilderModeContext,
+  BuilderModeRules
+} from "../form-engine/builder/web-component/builder-modes.js";
 import type { TryPanelView } from "../form-engine/builder/web-component/try-it-types.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -87,12 +91,20 @@ function seed(): JourneyConfiguration {
         name: "Step by step",
         "x-owner": "team",
         pages: [
-          { id: "about", title: "About you", components: ["fullName", "contactMethod"], routes: [{ when: phone, to: "finish" }] },
+          {
+            id: "about",
+            title: "About you",
+            components: ["fullName", "contactMethod"],
+            routes: [{ when: phone, to: "finish" }]
+          },
           { id: "more", components: ["children"], "x-page": 1 },
           { id: "finish", components: ["consent", "submit"] }
         ]
       },
-      { id: "quick", pages: [{ id: "all", components: ["fullName", "contactMethod", "children", "consent", "notes", "submit"] }] },
+      {
+        id: "quick",
+        pages: [{ id: "all", components: ["fullName", "contactMethod", "children", "consent", "notes", "submit"] }]
+      },
       { id: "broken" }
     ]
   } as unknown as JourneyConfiguration;
@@ -166,7 +178,11 @@ describe("the Journeys mode's catalog", () => {
     expect(rules(mode).descriptors(JOURNEY_FIELD_TYPE)).toEqual([]);
     expect((rules(mode).note as (nodeId: string) => string | undefined)("any")).toContain("row., ancestor. and host.");
     // A condition reads answers outside every repeating section: not the section, not its entries, not a button.
-    expect(rules(mode).fieldOptions?.("any").map((choice) => choice.value)).toEqual(["fullName", "contactMethod", "consent", "notes"]);
+    expect(
+      rules(mode)
+        .fieldOptions?.("any")
+        .map((choice) => choice.value)
+    ).toEqual(["fullName", "contactMethod", "consent", "notes"]);
     // Nothing is drawn without a DOM.
     expect(mode.barActions).toEqual([]);
     expect(mode.overlays).toEqual([]);
@@ -177,8 +193,17 @@ describe("the Journeys mode's catalog", () => {
     const { mode, changes } = await activated(block);
     expect(mode.ready).toBe(true);
     const controller = mode.controller;
-    expect(controller.componentTypes().map((entry) => entry.label)).toEqual(["Step", "Form field", "Route", "Worked-out value"]);
-    expect(pages(controller).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual(["about", "more", "finish"]);
+    expect(controller.componentTypes().map((entry) => entry.label)).toEqual([
+      "Step",
+      "Form field",
+      "Route",
+      "Worked-out value"
+    ]);
+    expect(pages(controller).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual([
+      "about",
+      "more",
+      "finish"
+    ]);
     expect(mode.styles).toContain(".jd-add");
     // Opening every journey reports nothing and leaves the block the object it was given.
     await mode.selectJourney("quick");
@@ -236,7 +261,9 @@ describe("the Journeys mode's catalog", () => {
     expect(changes.map((change) => change.reason)).toEqual(["edit"]);
     const configuration = mode.journeyConfiguration as Record<string, unknown> & JourneyConfiguration;
     expect(configuration["x-block"]).toEqual({ owner: "intake" });
-    const intake = configuration.journeys?.[0] as unknown as Record<string, unknown> & { pages: Array<Record<string, unknown>> };
+    const intake = configuration.journeys?.[0] as unknown as Record<string, unknown> & {
+      pages: Array<Record<string, unknown>>;
+    };
     expect(intake["x-owner"]).toBe("team");
     expect(intake.pages[0]?.title).toBe("About");
     expect(intake.pages[1]?.["x-page"]).toBe(1);
@@ -259,7 +286,11 @@ describe("the Journeys mode's catalog", () => {
     expect(mode.journeyConfiguration?.opensAs).toBe("journey");
     expect(mode.opensAs).toBe("journey");
     expect(changes).toHaveLength(1);
-    expect(changes.at(-1)).toMatchObject({ reason: "journeys", select: "journey-1", configuration: { opensAs: "journey" } });
+    expect(changes.at(-1)).toMatchObject({
+      reason: "journeys",
+      select: "journey-1",
+      configuration: { opensAs: "journey" }
+    });
     expect(mode.documents?.list()).toEqual([{ id: "journey-1", label: "Journey", isDefault: true }]);
     // Every question of the form is on a page: nothing unassigned.
     expect(mode.ready).toBe(true);
@@ -288,7 +319,12 @@ describe("the Journeys mode's catalog", () => {
 
     // A blank name is "Journey n", and every question lands on the one page.
     const flat = await mode.newJourney({ from: "questions-one-page" });
-    expect(flat).toMatchObject({ id: "journey-2", name: "Journey 2", heading: "hidden", pages: [{ id: "page-1", title: "Intake" }] });
+    expect(flat).toMatchObject({
+      id: "journey-2",
+      name: "Journey 2",
+      heading: "hidden",
+      pages: [{ id: "page-1", title: "Intake" }]
+    });
     expect(flat.pages[0]?.components).toEqual(["fullName", "contactMethod", "children", "consent", "notes", "submit"]);
     expect(mode.documents?.list().at(-1)).toEqual({ id: "journey-2", label: "Journey 2", isDefault: false });
     expect((await mode.newJourney({ from: "questions" })).name).toBe("Journey 3");
@@ -303,7 +339,9 @@ describe("the Journeys mode's catalog", () => {
   });
 
   it("renames the default name and leaves the name's translations in the map", async () => {
-    const block = (): unknown => ({ journeys: [{ id: "k", name: "Kay", pages: [{ id: "p", components: ["fullName"] }] }] });
+    const block = (): unknown => ({
+      journeys: [{ id: "k", name: "Kay", pages: [{ id: "p", components: ["fullName"] }] }]
+    });
     const { form, mode } = await activated(block());
     form.replaceTranslations({ fr: { journeys: { k: { name: { text: "Ka", source: sourceHash("Kay") } } } } });
     mode.documents?.rename?.("k", "Kay 2");
@@ -338,7 +376,10 @@ describe("the Journeys mode's catalog", () => {
       ]
     });
     await mode.selectJourney("quick");
-    expect(pages(mode.controller).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual(["all", "rest"]);
+    expect(pages(mode.controller).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual([
+      "all",
+      "rest"
+    ]);
     mode.controller.setProperty(pages(mode.controller)[0]!.id, "title", "Everything");
     expect(mode.journey?.pages.map((page) => [page.id, page.title])).toEqual([
       ["all", "Everything"],
@@ -371,7 +412,12 @@ describe("the Journeys mode's catalog", () => {
     expect(mode.documents?.selectedId()).toBe("intake-copy");
     expect(mode.documents?.list().find((entry) => entry.id === "intake-copy")?.label).toBe("Step by step (copy)");
     mode.documents?.setDefault?.("intake-copy");
-    expect(mode.documents?.list().filter((entry) => entry.isDefault).map((entry) => entry.id)).toEqual(["intake-copy"]);
+    expect(
+      mode.documents
+        ?.list()
+        .filter((entry) => entry.isDefault)
+        .map((entry) => entry.id)
+    ).toEqual(["intake-copy"]);
     for (const id of ["intake", "quick", "intake-copy"]) {
       mode.documents?.remove?.(id);
     }
@@ -408,7 +454,12 @@ describe("the Form panel's Opens as row", () => {
   it("drafts on the form root and commits with the Form panel's Save", async () => {
     const { form, mode, changes } = await activated();
     const [row] = mode.formSettings?.rows() ?? [];
-    expect(row).toMatchObject({ id: "journeys.opensAs", label: "Opens as", note: "Default: Step by step.", open: { document: "intake" } });
+    expect(row).toMatchObject({
+      id: "journeys.opensAs",
+      label: "Opens as",
+      note: "Default: Step by step.",
+      open: { document: "intake" }
+    });
     // The whole form, then every journey by name.
     expect(row?.choices).toEqual([
       { value: "form", label: "The whole form" },
@@ -563,7 +614,9 @@ describe("what the form opens as", () => {
 
 describe("editing a journey", () => {
   it("asks a left-out field before the page's closing buttons, for Ask it here and Add unassigned alike", async () => {
-    const { form, mode } = await activated({ journeys: [{ id: "v", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }] });
+    const { form, mode } = await activated({
+      journeys: [{ id: "v", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }]
+    });
     form.setProperty("consent", "required", true);
     const controller = mode.controller;
     // Ask it here: before the form's Submit, never below it.
@@ -573,7 +626,14 @@ describe("editing a journey", () => {
     // Add unassigned onto the selected page: the rest, in form order, before the button too.
     controller.select(pages(controller)[0]!.id);
     expect(await mode.addUnassigned()).toBe(true);
-    expect(mode.journey?.pages[0]?.components).toEqual(["fullName", "contactMethod", "children", "consent", "notes", "submit"]);
+    expect(mode.journey?.pages[0]?.components).toEqual([
+      "fullName",
+      "contactMethod",
+      "children",
+      "consent",
+      "notes",
+      "submit"
+    ]);
   });
 
   it("puts what Add unassigned makes ahead of the page with the form's Submit, never after the Submit", async () => {
@@ -607,14 +667,29 @@ describe("editing a journey", () => {
     controller.undo();
 
     // When the Submit is on the first page, onto it, before the Submit: the journey still starts there.
-    const first = await activated({ journeys: [{ id: "j", pages: [{ id: "only", components: ["fullName", "submit"] }, { id: "more", components: ["consent"] }] }] });
+    const first = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "only", components: ["fullName", "submit"] },
+            { id: "more", components: ["consent"] }
+          ]
+        }
+      ]
+    });
     first.form.setProperty("submit", "action", "submit");
     expect(await first.mode.addUnassigned()).toBe(true);
-    expect(first.mode.journey?.pages.map((page) => page.components)).toEqual([["fullName", "contactMethod", "children", "notes", "submit"], ["consent"]]);
+    expect(first.mode.journey?.pages.map((page) => page.components)).toEqual([
+      ["fullName", "contactMethod", "children", "notes", "submit"],
+      ["consent"]
+    ]);
   });
 
   it("adds what a one-page journey leaves out onto its one page with nothing selected, before its closing buttons, never as a new page", async () => {
-    const { mode } = await activated({ journeys: [{ id: "v", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }] });
+    const { mode } = await activated({
+      journeys: [{ id: "v", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }]
+    });
     const controller = mode.controller;
     // The state right after opening it: nothing selected.
     expect(controller.selectedComponentId()).toBeUndefined();
@@ -622,13 +697,22 @@ describe("editing a journey", () => {
     // Still one page — it stays one page unless the author adds a page — the form's Submit last.
     expect(pages(controller)).toHaveLength(1);
     expect(mode.journey?.pages).toHaveLength(1);
-    expect(mode.journey?.pages[0]?.components).toEqual(["fullName", "contactMethod", "children", "consent", "notes", "submit"]);
+    expect(mode.journey?.pages[0]?.components).toEqual([
+      "fullName",
+      "contactMethod",
+      "children",
+      "consent",
+      "notes",
+      "submit"
+    ]);
     // One undo; and the journey's root selected is no page either.
     controller.undo();
     expect(mode.journey?.pages[0]?.components).toEqual(["fullName", "contactMethod", "submit"]);
     controller.select(JOURNEY_ROOT_ID);
     expect(await mode.addUnassigned()).toBe(true);
-    expect(mode.journey?.pages.map((page) => page.components)).toEqual([["fullName", "contactMethod", "children", "consent", "notes", "submit"]]);
+    expect(mode.journey?.pages.map((page) => page.components)).toEqual([
+      ["fullName", "contactMethod", "children", "consent", "notes", "submit"]
+    ]);
     controller.undo();
 
     // Once the author routes from it — a route on its page, its target not chosen yet —
@@ -637,13 +721,21 @@ describe("editing a journey", () => {
     controller.select(undefined);
     expect(await mode.addUnassigned()).toBe(true);
     expect(pages(controller)).toHaveLength(2);
-    expect(mode.journey?.pages.map((page) => page.components)).toEqual([["fullName", "contactMethod", "submit"], ["children", "consent", "notes"]]);
+    expect(mode.journey?.pages.map((page) => page.components)).toEqual([
+      ["fullName", "contactMethod", "submit"],
+      ["children", "consent", "notes"]
+    ]);
   });
 
   it("names a one-page journey alike before and after a route is added to its page", async () => {
-    const { mode, changes } = await activated({ journeys: [{ id: "v", name: "Short", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }] });
+    const { mode, changes } = await activated({
+      journeys: [
+        { id: "v", name: "Short", pages: [{ id: "one", components: ["fullName", "contactMethod", "submit"] }] }
+      ]
+    });
     const controller = mode.controller;
-    const named = (): string | undefined => (mode.formSettings?.rows() ?? [])[0]?.choices?.find((choice) => choice.value === "v")?.label;
+    const named = (): string | undefined =>
+      (mode.formSettings?.rows() ?? [])[0]?.choices?.find((choice) => choice.value === "v")?.label;
     expect(mode.documents?.list()).toEqual([{ id: "v", label: "Short", isDefault: true }]);
     expect(named()).toBe("Short");
     // A route with no target is not written: the journey, and what a host hears, stay as they were, and so do its words.
@@ -662,7 +754,9 @@ describe("editing a journey", () => {
     controller.select(about!.id);
     expect(await mode.addUnassigned()).toBe(true);
     const listed = (about: ComponentNode | undefined): unknown[] =>
-      (about?.children?.[JOURNEY_CONTENT_SLOT] ?? []).map((question) => (question.configuration as { componentId: string }).componentId);
+      (about?.children?.[JOURNEY_CONTENT_SLOT] ?? []).map(
+        (question) => (question.configuration as { componentId: string }).componentId
+      );
     expect(listed(pages(controller)[0])).toEqual(["fullName", "contactMethod", "notes"]);
     expect(mode.journey?.pages[0]?.components).toEqual(["fullName", "contactMethod", "notes"]);
     controller.undo();
@@ -696,7 +790,11 @@ describe("editing a journey", () => {
     // Nothing selected, and the selection would not matter: the last questions page takes it.
     controller.select(pages(controller)[0]!.id);
     expect(await mode.askUnassigned("consent")).toBe(true);
-    expect(mode.journey?.pages.map((page) => page.components)).toEqual([["fullName", "contactMethod"], ["children", "consent"], ["submit"]]);
+    expect(mode.journey?.pages.map((page) => page.components)).toEqual([
+      ["fullName", "contactMethod"],
+      ["children", "consent"],
+      ["submit"]
+    ]);
     controller.undo();
     expect(mode.journey?.pages[1]?.components).toEqual(["children"]);
     // A blank id, or a page with nothing built, adds nothing.
@@ -769,7 +867,9 @@ describe("editing a journey", () => {
     const written = mode.journey?.pages.map((page) => [page.id, page.components ?? []]);
     expect(written?.find(([id]) => id === "check")?.[1]).toEqual([]);
     // The unassigned field went to a page of its own, not onto the review page.
-    expect(written?.some(([id, components]) => id !== "check" && (components as string[]).includes("notes"))).toBe(true);
+    expect(written?.some(([id, components]) => id !== "check" && (components as string[]).includes("notes"))).toBe(
+      true
+    );
   });
 
   it("never gives a new page the node id or page id of a deleted one a route still names", async () => {
@@ -890,8 +990,11 @@ describe("editing a journey", () => {
     expect(journeys[0]?.pages[0]?.routes?.[0]?.when).toEqual('howToReach = "phone"');
     expect(journeys[1]?.pages[0]?.components?.[1]).toBe("howToReach");
     // The open tree was rewritten, not rebuilt: its history is there.
-    const question = (): unknown => (pages(controller)[0]!.children?.[JOURNEY_CONTENT_SLOT]?.[1]?.configuration as { componentId: string }).componentId;
-    const routeWhen = (): unknown => (pages(controller)[0]!.children?.[JOURNEY_ROUTES_SLOT]?.[0]?.configuration as { when: string }).when;
+    const question = (): unknown =>
+      (pages(controller)[0]!.children?.[JOURNEY_CONTENT_SLOT]?.[1]?.configuration as { componentId: string })
+        .componentId;
+    const routeWhen = (): unknown =>
+      (pages(controller)[0]!.children?.[JOURNEY_ROUTES_SLOT]?.[0]?.configuration as { when: string }).when;
     expect(question()).toBe("howToReach");
     expect(mode.controller).toBe(controller);
     // The follow-up is no entry of the tree's: the title is still its last edit.
@@ -959,7 +1062,9 @@ describe("the journeys' texts for the Languages workspace", () => {
       address: { kind: "journeys", owner: "intake", path: ["pages", "about", "title"] }
     });
     // A page with no title goes by its id; a journey with no name by its id.
-    expect(texts.find((text) => text.componentId === "journey.intake.more")?.componentLabel).toBe("Step by step · Step 2 · more");
+    expect(texts.find((text) => text.componentId === "journey.intake.more")?.componentLabel).toBe(
+      "Step by step · Step 2 · more"
+    );
     expect(texts.find((text) => text.componentId === "journey.quick")?.componentLabel).toBe("Journey “quick”");
     // No two rows share an address.
     expect(new Set(texts.map((text) => JSON.stringify(text.address))).size).toBe(texts.length);
@@ -970,7 +1075,10 @@ describe("the journeys' texts for the Languages workspace", () => {
     form.replaceTranslations({
       fr: {
         journeys: {
-          intake: { name: { text: "Pas à pas", source: sourceHash("Step by step") }, pages: { about: { title: { text: "À propos de vous", source: sourceHash("About you") } } } }
+          intake: {
+            name: { text: "Pas à pas", source: sourceHash("Step by step") },
+            pages: { about: { title: { text: "À propos de vous", source: sourceHash("About you") } } }
+          }
         }
       }
     });
@@ -979,7 +1087,9 @@ describe("the journeys' texts for the Languages workspace", () => {
     expect(mode.documents?.list()[0]?.label).toBe("Pas à pas");
     const texts = mode.translatableTexts();
     expect(texts[0]?.componentLabel).toBe("Journey “Pas à pas”");
-    expect(texts.find((text) => text.componentId === "journey.intake.about" && text.propertyPath === "title")).toMatchObject({
+    expect(
+      texts.find((text) => text.componentId === "journey.intake.about" && text.propertyPath === "title")
+    ).toMatchObject({
       componentLabel: "Pas à pas · Step 1 · À propos de vous",
       default: "About you"
     });
@@ -999,17 +1109,34 @@ describe("the journeys' texts for the Languages workspace", () => {
     // so those rows are compared with it, address included; the journey's own six (`back`,
     // `continue`, `submit`, `pageOf`, `checking`, `serverUnavailable`) are the Languages
     // workspace's alone, since the journey's panel has no box for them.
-    const ours = mode.translatableTexts().filter((text) => text.componentId === "journey.intake" || text.componentId.startsWith("journey.intake."));
-    const journeyWording = ours.filter((text) => text.componentId === "journey.intake" && text.propertyPath.startsWith("texts."));
-    expect(journeyWording.map((text) => text.propertyPath)).toEqual(["texts.back", "texts.continue", "texts.submit", "texts.pageOf", "texts.checking", "texts.serverUnavailable"]);
+    const ours = mode
+      .translatableTexts()
+      .filter((text) => text.componentId === "journey.intake" || text.componentId.startsWith("journey.intake."));
+    const journeyWording = ours.filter(
+      (text) => text.componentId === "journey.intake" && text.propertyPath.startsWith("texts.")
+    );
+    expect(journeyWording.map((text) => text.propertyPath)).toEqual([
+      "texts.back",
+      "texts.continue",
+      "texts.submit",
+      "texts.pageOf",
+      "texts.checking",
+      "texts.serverUnavailable"
+    ]);
     expect(journeyWording.map((text) => text.address)).toEqual(
-      ["back", "continue", "submit", "pageOf", "checking", "serverUnavailable"].map((key) => ({ kind: "journeys", owner: "intake", path: ["texts", key] }))
+      ["back", "continue", "submit", "pageOf", "checking", "serverUnavailable"].map((key) => ({
+        kind: "journeys",
+        owner: "intake",
+        path: ["texts", key]
+      }))
     );
     const own = ours.filter((text) => !journeyWording.includes(text));
     expect(own.map(shape)).toEqual(controller.translatableTexts().map(shape));
     // The designer's controller addresses a text inside its own tree; the mode's rows carry the
     // address the map keys them by (`journeys › intake › pages › about › texts › continue`).
-    expect(own.find((text) => text.propertyPath === "texts.continue" && text.componentId === "journey.intake.about")?.address).toEqual({
+    expect(
+      own.find((text) => text.propertyPath === "texts.continue" && text.componentId === "journey.intake.about")?.address
+    ).toEqual({
       kind: "journeys",
       owner: "intake",
       path: ["pages", "about", "texts", "continue"]
@@ -1018,7 +1145,9 @@ describe("the journeys' texts for the Languages workspace", () => {
     expect(new Set(keys).size).toBe(keys.length);
 
     controller.setProperty(pages(controller)[1]!.id, "title", "More");
-    const more = mode.translatableTexts().find((text) => text.componentId === "journey.intake.more" && text.propertyPath === "title");
+    const more = mode
+      .translatableTexts()
+      .find((text) => text.componentId === "journey.intake.more" && text.propertyPath === "title");
     expect(more).toMatchObject({ default: "More", componentLabel: "Step by step · Step 2 · More" });
   });
 
@@ -1027,9 +1156,15 @@ describe("the journeys' texts for the Languages workspace", () => {
     const document = mode.localeDocument();
     expect(document.id).toBe("journeys");
     const texts = document.texts();
-    expect(texts).toContainEqual({ address: { kind: "journeys", owner: "intake", path: ["pages", "about", "title"] }, default: "About you" });
+    expect(texts).toContainEqual({
+      address: { kind: "journeys", owner: "intake", path: ["pages", "about", "title"] },
+      default: "About you"
+    });
     const next = document.setDefaults(document.read(), [
-      { address: { kind: "journeys", owner: "intake", path: ["pages", "about", "title"] }, default: "À propos de vous" },
+      {
+        address: { kind: "journeys", owner: "intake", path: ["pages", "about", "title"] },
+        default: "À propos de vous"
+      },
       { address: { kind: "journeys", owner: "intake", path: ["name"] }, default: "Pas à pas" }
     ]) as JourneyConfiguration;
     expect(next.journeys?.[0]?.name).toBe("Pas à pas");
@@ -1037,7 +1172,9 @@ describe("the journeys' texts for the Languages workspace", () => {
     // The block read is untouched, and a text that is gone lands nowhere.
     expect(mode.journeyConfiguration?.journeys?.[0]?.name).toBe("Step by step");
     const same = document.read();
-    expect(document.setDefaults(same, [{ address: { kind: "journeys", owner: "gone", path: ["name"] }, default: "x" }])).toBe(same);
+    expect(
+      document.setDefaults(same, [{ address: { kind: "journeys", owner: "gone", path: ["name"] }, default: "x" }])
+    ).toBe(same);
     document.write(next);
     expect(mode.journey?.name).toBe("Pas à pas");
   });
@@ -1091,7 +1228,11 @@ describe("the designer's chunk", () => {
     });
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const errors: string[] = [];
-    const mode = fresh.createJourneyBuilderMode({ form: formController(), journey: seed(), onError: (message) => errors.push(message) });
+    const mode = fresh.createJourneyBuilderMode({
+      form: formController(),
+      journey: seed(),
+      onError: (message) => errors.push(message)
+    });
     await expect(mode.activate?.(context())).rejects.toThrow();
     expect(errors).toEqual(["The Journeys designer could not load"]);
     // The dropdown still lists the journeys.
@@ -1121,7 +1262,11 @@ describe("the designer's chunk failing after the mode is disposed", () => {
     });
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const errors: string[] = [];
-    const mode = fresh.createJourneyBuilderMode({ form: formController(), journey: seed(), onError: (message) => errors.push(message) });
+    const mode = fresh.createJourneyBuilderMode({
+      form: formController(),
+      journey: seed(),
+      onError: (message) => errors.push(message)
+    });
     const activated = mode.activate?.(context());
     // The host takes the mode away while the chunk is still loading, and then the load fails.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1148,12 +1293,26 @@ describe("the page-only fields' chunk", () => {
       throw new Error("chunk missing");
     });
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
-    const text = { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: [] };
-    const form = new BuilderController({ initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }], componentDefinitions: [text] });
+    const text = {
+      type: "text",
+      version: "1.0.0",
+      createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+      capabilities: []
+    };
+    const form = new BuilderController({
+      initialRoot: formRoot(),
+      componentTypes: [{ type: "text", label: "Text" }],
+      componentDefinitions: [text]
+    });
     const errors: string[] = [];
     const mode = fresh.createJourneyBuilderMode({
       form,
-      journey: { journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }, { id: "b", pages: [{ id: "two", components: ["notes"] }] }] },
+      journey: {
+        journeys: [
+          { id: "a", pages: [{ id: "one", components: ["fullName"] }] },
+          { id: "b", pages: [{ id: "two", components: ["notes"] }] }
+        ]
+      },
       formDefinitions: () => [text],
       onError: (message) => errors.push(message)
     });
@@ -1213,7 +1372,7 @@ describe("the page-only fields' chunk", () => {
 });
 
 describe("the Map view", () => {
-  it("opens on the map, keeps Step as the one other view, and reads anything else, the retired \"preview\" and \"pages\" too, as the map", async () => {
+  it('opens on the map, keeps Step as the one other view, and reads anything else, the retired "preview" and "pages" too, as the map', async () => {
     const { mode } = await activated();
     expect(mode.view).toBe("map");
     mode.view = "step";
@@ -1357,7 +1516,9 @@ describe("the try session's chunk", () => {
     // The designer's module hands out the session's types alone: its values stay in its chunk.
     expect("createJourneyPreviewSession" in designer).toBe(false);
     expect("previewJourney" in designer).toBe(false);
-    expect(typeof (await designer.createJourneyDesigner({ formRoot, locale: () => "en" }).prepareTry())).toBe("function");
+    expect(typeof (await designer.createJourneyDesigner({ formRoot, locale: () => "en" }).prepareTry())).toBe(
+      "function"
+    );
   });
 
   it("is loaded again after a failed load, never remembered broken; the designer's prepareTry rejects meanwhile", async () => {
@@ -1426,7 +1587,11 @@ describe("the try session's chunk", () => {
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const errors: string[] = [];
     const { canvas, context: withCanvas } = tryCanvas();
-    const mode = fresh.createJourneyBuilderMode({ form: formController(), journey: seed(), onError: (message) => errors.push(message) });
+    const mode = fresh.createJourneyBuilderMode({
+      form: formController(),
+      journey: seed(),
+      onError: (message) => errors.push(message)
+    });
     await mode.activate?.(withCanvas);
     // The load ahead fails quietly; the Try it that meets the failure says it.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1540,7 +1705,13 @@ describe("the Journey card and its actions", () => {
     const runtime = mode.previewRuntime!;
     runtime.setValue("fullName", "Ada");
     // A host replaces the journey on the page: its designer is built afresh, its pages new nodes.
-    const changed = { ...mode.journey!, pages: [{ id: "about", title: "Who you are", components: ["fullName", "contactMethod"] }, { id: "finish", components: ["consent"] }] };
+    const changed = {
+      ...mode.journey!,
+      pages: [
+        { id: "about", title: "Who you are", components: ["fullName", "contactMethod"] },
+        { id: "finish", components: ["consent"] }
+      ]
+    };
     mode.replaceJourney("intake", changed as Journey);
     expect(mode.previewRuntime).toBeDefined();
     expect(mode.previewRuntime).not.toBe(runtime);
@@ -1585,8 +1756,18 @@ describe("the Journey card and its actions", () => {
 
 describe("where focus goes after a deletion", () => {
   const q = (id: string): ComponentNode => ({ id, type: "journey-field", configuration: { componentId: id } });
-  const page = (id: string, ...questions: string[]): ComponentNode => ({ id, type: "journey-page", configuration: {}, children: { content: questions.map(q), routes: [] } });
-  const tree = (...pages: ComponentNode[]): ComponentNode => ({ id: "journey", type: "journey", configuration: {}, children: { pages } });
+  const page = (id: string, ...questions: string[]): ComponentNode => ({
+    id,
+    type: "journey-page",
+    configuration: {},
+    children: { content: questions.map(q), routes: [] }
+  });
+  const tree = (...pages: ComponentNode[]): ComponentNode => ({
+    id: "journey",
+    type: "journey",
+    configuration: {},
+    children: { pages }
+  });
 
   it("is the card now in its place, else the one before it, else its page or the journey", () => {
     const before = tree(page("p1", "a", "b", "c"), page("p2", "d"));
@@ -1612,7 +1793,10 @@ describe("the chunks the designer loads", () => {
     // designer's chunk would name its first URL: a designer fetched again after a failed load
     // (under another URL) would leave the preview and the page-only fields unable to load.
     for (const name of ["journey-preview.ts", "journey-authoring.ts"]) {
-      const source = readFileSync(fileURLToPath(new URL(`../form-engine/builder/journey-designer/${name}`, import.meta.url)), "utf8");
+      const source = readFileSync(
+        fileURLToPath(new URL(`../form-engine/builder/journey-designer/${name}`, import.meta.url)),
+        "utf8"
+      );
       const imports = [...source.matchAll(/^import\s+(type\s+)?[^;]*?from\s+"([^"]+)";/gms)];
       expect(imports.length, name).toBeGreaterThan(0);
       for (const [, typeOnly, from] of imports) {
@@ -1625,7 +1809,11 @@ describe("the chunks the designer loads", () => {
 
   it("are lent what they read by the designer", async () => {
     const designer = await loadJourneyDesigner();
-    expect(Object.keys(designer.JOURNEY_PREVIEW_LENT).sort()).toEqual(["indexJourneyTree", "journeyFromTreePlaced", "pageName"]);
+    expect(Object.keys(designer.JOURNEY_PREVIEW_LENT).sort()).toEqual([
+      "indexJourneyTree",
+      "journeyFromTreePlaced",
+      "pageName"
+    ]);
     expect(Object.keys(designer.JOURNEY_AUTHORING_LENT)).toEqual(["journeyComponentDefinitions"]);
     expect(typeof designer.JOURNEY_AUTHORING_LENT.journeyComponentDefinitions).toBe("function");
   });
@@ -1643,13 +1831,22 @@ describe("a journey with nodes of its own", () => {
       "x-block": { owner: "income" },
       journeys: [
         applyJourney(),
-        { id: "plain", name: "Plain", pages: [{ id: "one", title: "One", components: ["email", "name"] }, { id: "two", components: ["money", "approved_amount"] }] },
+        {
+          id: "plain",
+          name: "Plain",
+          pages: [
+            { id: "one", title: "One", components: ["email", "name"] },
+            { id: "two", components: ["money", "approved_amount"] }
+          ]
+        },
         publicVariant()
       ]
     } as unknown as JourneyConfiguration;
   }
 
-  async function opened(journey: unknown = presentations()): Promise<Setup & { surfaces: Array<HTMLElement | undefined> }> {
+  async function opened(
+    journey: unknown = presentations()
+  ): Promise<Setup & { surfaces: Array<HTMLElement | undefined> }> {
     const form = new BuilderController({ initialRoot: presentationRoot() });
     const changes: JourneyBuilderModeChangeDetail[] = [];
     const errors: string[] = [];
@@ -1669,7 +1866,12 @@ describe("a journey with nodes of its own", () => {
   }
 
   it("points a duplicated step's worked-out value at the copied fields, and gives the step a page id of its own", async () => {
-    const definition = (type: string): ComponentDefinition => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: { label: type } }), capabilities: [] });
+    const definition = (type: string): ComponentDefinition => ({
+      type,
+      version: "1.0.0",
+      createDefault: () => ({ id: type, type, configuration: { label: type } }),
+      capabilities: []
+    });
     const types = ["text", "number"];
     const form = new BuilderController({
       initialRoot: presentationRoot(),
@@ -1677,7 +1879,12 @@ describe("a journey with nodes of its own", () => {
       componentDefinitions: types.map(definition)
     });
     const errors: string[] = [];
-    const mode = createJourneyBuilderMode({ form, journey: { journeys: [applyJourney(), publicVariant()] }, formDefinitions: () => types.map(definition), onError: (message) => errors.push(message) });
+    const mode = createJourneyBuilderMode({
+      form,
+      journey: { journeys: [applyJourney(), publicVariant()] },
+      formDefinitions: () => types.map(definition),
+      onError: (message) => errors.push(message)
+    });
     await mode.activate?.(context());
     const apply = mode.controller;
     expect(apply.duplicate(pages(apply)[1]!.id)).toBeDefined();
@@ -1691,7 +1898,10 @@ describe("a journey with nodes of its own", () => {
   });
 
   it("lists it like any other before any designer loads, the one-page journey with no badge", () => {
-    const mode = createJourneyBuilderMode({ form: new BuilderController({ initialRoot: presentationRoot() }), journey: presentations() });
+    const mode = createJourneyBuilderMode({
+      form: new BuilderController({ initialRoot: presentationRoot() }),
+      journey: presentations()
+    });
     expect(mode.documents?.list()).toEqual([
       { id: "apply", label: "Apply", isDefault: true },
       { id: "plain", label: "Plain", isDefault: false },
@@ -1708,7 +1918,11 @@ describe("a journey with nodes of its own", () => {
     expect(mode.journey?.id).toBe("apply");
     expect(mode.ready).toBe(true);
     const apply = mode.controller;
-    expect(pages(apply).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual(["details", "income", "assist"]);
+    expect(pages(apply).map((page) => (page.configuration as { pageId: string }).pageId)).toEqual([
+      "details",
+      "income",
+      "assist"
+    ]);
     expect(content(apply, 0)).toEqual([applyJourney().pages[0]!.components![0]]);
     expect(content(apply, 1).map((node) => [node.id, node.type])).toEqual([
       ["m1", "number"],
@@ -1716,14 +1930,21 @@ describe("a journey with nodes of its own", () => {
       ["m3", "number"],
       ["income_total", "journey-value"]
     ]);
-    expect(content(apply, 2).map((node) => [node.type, (node.configuration as { componentId?: string }).componentId])).toEqual([[JOURNEY_FIELD_TYPE, "approved_amount"]]);
+    expect(
+      content(apply, 2).map((node) => [node.type, (node.configuration as { componentId?: string }).componentId])
+    ).toEqual([[JOURNEY_FIELD_TYPE, "approved_amount"]]);
     // The canvas shows the cards: no note stands in their place.
     expect(surfaces.at(-1)).toBeUndefined();
 
     await mode.selectJourney("public");
     const [contact, note] = content(mode.controller, 0);
     expect([contact?.id, contact?.type, note?.id]).toEqual(["contact", "grid", "public_note"]);
-    expect(contact?.children?.content?.map((reference) => [reference.type, (reference.configuration as { componentId: string }).componentId])).toEqual([
+    expect(
+      contact?.children?.content?.map((reference) => [
+        reference.type,
+        (reference.configuration as { componentId: string }).componentId
+      ])
+    ).toEqual([
       [JOURNEY_FIELD_TYPE, "email"],
       [JOURNEY_FIELD_TYPE, "name"]
     ]);
@@ -1742,7 +1963,9 @@ describe("a journey with nodes of its own", () => {
     apply.setProperty(pages(apply)[2]!.id, "title", "Help");
     expect(changes).toHaveLength(1);
     const saved = mode.journeyConfiguration as JourneyConfiguration;
-    expect(JSON.stringify(saved.journeys?.[0])).toBe(JSON.stringify(applyJourney()).replace('"title":"Assistance"', '"title":"Help"'));
+    expect(JSON.stringify(saved.journeys?.[0])).toBe(
+      JSON.stringify(applyJourney()).replace('"title":"Assistance"', '"title":"Help"')
+    );
     // The one-page journey, never opened, is the object given.
     expect(saved.journeys?.[2]).toBe(given.journeys?.[2]);
 
@@ -1750,7 +1973,9 @@ describe("a journey with nodes of its own", () => {
     await mode.selectJourney("public");
     const onePage = mode.controller;
     onePage.setProperty(pages(onePage)[0]!.id, "title", "About you");
-    expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[2])).toBe(JSON.stringify(publicVariant()).replace('"title":"Tell us about you"', '"title":"About you"'));
+    expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[2])).toBe(
+      JSON.stringify(publicVariant()).replace('"title":"Tell us about you"', '"title":"About you"')
+    );
     // Undone, it is the journey given, byte for byte.
     onePage.undo();
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[2])).toBe(JSON.stringify(publicVariant()));
@@ -1769,7 +1994,12 @@ describe("a journey with nodes of its own", () => {
             components: [
               { id: "email", type: "text", configuration: { label: "A form id" } },
               { id: "9lives", type: "text", configuration: { label: "Not an id" } },
-              { id: "rows", type: "repeatingSection", configuration: { label: "Rows" }, children: { content: [{ id: "row_name", type: "text" }] } },
+              {
+                id: "rows",
+                type: "repeatingSection",
+                configuration: { label: "Rows" },
+                children: { content: [{ id: "row_name", type: "text" }] }
+              },
               { id: "bound", type: "text", configuration: { label: "Bound", dataKey: "elsewhere" } }
             ]
           }
@@ -1782,7 +2012,9 @@ describe("a journey with nodes of its own", () => {
     expect(content(mode.controller, 0).map((node) => node.id)).toEqual(["email", "9lives", "rows", "bound"]);
     mode.controller.setProperty(pages(mode.controller)[0]!.id, "title", "Still ignored");
     expect(changes).toHaveLength(1);
-    expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(ignored).replace('"title":"Ignored"', '"title":"Still ignored"'));
+    expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(
+      JSON.stringify(ignored).replace('"title":"Ignored"', '"title":"Still ignored"')
+    );
     expect(errors).toEqual([]);
   });
 
@@ -1851,7 +2083,15 @@ describe("a journey with nodes of its own", () => {
     form.renameId("name", "full_name");
     expect(changes.map((change) => change.reason)).toEqual(["form-rename", "form-rename", "form-rename"]);
     // The open tree wrote exactly what the catalog's own rename wrote.
-    const expected = renameJourneyReferences(renameJourneyReferences(renameJourneyReferences(withRules, "email", "contact_email"), "annual_income", "yearly_income"), "name", "full_name");
+    const expected = renameJourneyReferences(
+      renameJourneyReferences(
+        renameJourneyReferences(withRules, "email", "contact_email"),
+        "annual_income",
+        "yearly_income"
+      ),
+      "name",
+      "full_name"
+    );
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(expected));
     expect(note().rules).toEqual({ visibleWhen: "contact_email", requiredWhen: "full_name" });
     expect((content(apply, 1)[4]!.configuration as { to: string }).to).toBe("yearly_income");
@@ -1900,7 +2140,12 @@ describe("a journey with nodes of its own", () => {
     expect(apply.idError).toBeUndefined();
     expect(changes).toHaveLength(1);
     const written = JSON.stringify(mode.journeyConfiguration?.journeys?.[0]);
-    expect(written).toBe(JSON.stringify(withRules).replace('"id":"m1"', '"id":"month_1"').replace('"visibleWhen":"m1"', '"visibleWhen":"month_1"').replace("sum(m1,", "sum(month_1,"));
+    expect(written).toBe(
+      JSON.stringify(withRules)
+        .replace('"id":"m1"', '"id":"month_1"')
+        .replace('"visibleWhen":"m1"', '"visibleWhen":"month_1"')
+        .replace("sum(m1,", "sum(month_1,")
+    );
     expect(changes[0]?.journey).toEqual(JSON.parse(written));
     // The form's own components and the pages' conditions read form values; nothing there moved.
     expect(written).toContain('"when":"annual_income >= 50000"');
@@ -1922,7 +2167,9 @@ describe("a journey with nodes of its own", () => {
   it("follows the renamed one of two own entries sharing a hand-written id: Undo brings the other back as written", async () => {
     const dupA = { id: "dup", type: "text", configuration: { label: "Dup A" } };
     const dupB = { id: "dup", type: "text", configuration: { label: "Dup B" } };
-    const { mode, errors } = await opened({ journeys: [{ id: "hand", pages: [{ id: "p1", components: [dupA, "name", dupB] }] }] });
+    const { mode, errors } = await opened({
+      journeys: [{ id: "hand", pages: [{ id: "p1", components: [dupA, "name", dupB] }] }]
+    });
     const apply = mode.controller;
     const written = (): unknown => mode.journeyConfiguration?.journeys?.[0]?.pages[0]?.components;
     // The first goes; the one left is renamed.
@@ -1972,11 +2219,27 @@ describe("a journey with nodes of its own", () => {
           {
             id: "who",
             components: [
-              { id: "box", type: "grid", configuration: { columns: 2 }, children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }, { type: "journey-field", configuration: { componentId: "name" } }] } },
+              {
+                id: "box",
+                type: "grid",
+                configuration: { columns: 2 },
+                children: {
+                  content: [
+                    { type: "journey-field", configuration: { componentId: "email" } },
+                    { type: "journey-field", configuration: { componentId: "name" } }
+                  ]
+                }
+              },
               "approved_amount"
             ]
           },
-          { id: "income", components: [{ id: "m1", type: "number", configuration: { label: "Month 1" } }, { id: "total", type: "journey-value", configuration: { to: "annual_income", value: "m1" } }] }
+          {
+            id: "income",
+            components: [
+              { id: "m1", type: "number", configuration: { label: "Month 1" } },
+              { id: "total", type: "journey-value", configuration: { to: "annual_income", value: "m1" } }
+            ]
+          }
         ]
       })
     ) as Journey;
@@ -1988,7 +2251,14 @@ describe("a journey with nodes of its own", () => {
     form.remove("approved_amount");
     expect(await mode.removeMissing()).toBe(true);
     const written = mode.journeyConfiguration?.journeys?.[0] as Journey;
-    expect(written.pages[0]?.components).toEqual([{ id: "box", type: "grid", configuration: { columns: 2 }, children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }] } }]);
+    expect(written.pages[0]?.components).toEqual([
+      {
+        id: "box",
+        type: "grid",
+        configuration: { columns: 2 },
+        children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }] }
+      }
+    ]);
     expect(written.pages[1]?.components).toEqual([{ id: "m1", type: "number", configuration: { label: "Month 1" } }]);
     expect(changes.at(-1)?.reason).toBe("remove");
     controller.undo();
@@ -2045,7 +2315,11 @@ describe("a journey with nodes of its own", () => {
   it("keeps the ids its own nodes carry: the form renames nothing onto one and makes no new component with one", async () => {
     const guarded = presentations();
     // The one-page journey also owns text_1, the id the palette would give the form's next text field.
-    guarded.journeys![2]!.pages[0]!.components!.push({ id: "text_1", type: "text", configuration: { label: "Own text" } });
+    guarded.journeys![2]!.pages[0]!.components!.push({
+      id: "text_1",
+      type: "text",
+      configuration: { label: "Own text" }
+    });
     const { form, mode, changes } = await opened(guarded);
     const formIds = (): string[] => JSON.stringify(form.snapshot()).match(/"id":"[^"]+"/g) ?? [];
     const before = JSON.stringify(mode.journeyConfiguration);
@@ -2080,7 +2354,11 @@ describe("a journey with nodes of its own", () => {
 
   it("numbers its designer's node ids around the form's", async () => {
     const root = presentationRoot();
-    (root.children!.content as ComponentNode[]).push({ id: "journey-field_1", type: "text", configuration: { label: "Odd" } });
+    (root.children!.content as ComponentNode[]).push({
+      id: "journey-field_1",
+      type: "text",
+      configuration: { label: "Odd" }
+    });
     const form = new BuilderController({ initialRoot: root });
     const mode = createJourneyBuilderMode({ form, journey: presentations() });
     await mode.activate?.(context());
@@ -2091,8 +2369,14 @@ describe("a journey with nodes of its own", () => {
 describe("journey designer regressions", () => {
   const not = (path: string): string => `not(${path})`;
   /** What the kernel refuses a submission through `journey` for, by field. */
-  const refused = (form: BuilderController, journey: Journey, values: Record<string, unknown>): Array<string | undefined> =>
-    runKernel({ formId: "f", values, locale: "en", form: form.snapshot(), journey } as never, []).errors.map((error: { componentId?: string }) => error.componentId);
+  const refused = (
+    form: BuilderController,
+    journey: Journey,
+    values: Record<string, unknown>
+  ): Array<string | undefined> =>
+    runKernel({ formId: "f", values, locale: "en", form: form.snapshot(), journey } as never, []).errors.map(
+      (error: { componentId?: string }) => error.componentId
+    );
 
   it("gives a duplicated step a page id of its own, so the journey is still written and a rename of the original is followed", async () => {
     const { mode, errors, changes } = await activated({
@@ -2123,35 +2407,66 @@ describe("journey designer regressions", () => {
     expect(pageIds()).toEqual(["p1", "p1-2", "p1-3", "p2", "p3"]);
     // The original given another id is a page rename, which the Tests follow.
     c.setProperty(n1!, "pageId", "start");
-    expect(changes.at(-1)).toMatchObject({ reason: "page-rename", renamed: { journeyId: "j", from: "p1", to: "start" } });
+    expect(changes.at(-1)).toMatchObject({
+      reason: "page-rename",
+      renamed: { journeyId: "j", from: "p1", to: "start" }
+    });
     expect(errors).toEqual([]);
   });
 
   it("keeps a copied question's reference as written in a duplicated step, its label override and all", async () => {
     const { mode, errors } = await activated({
-      journeys: [{ id: "j", pages: [{ id: "p1", components: [{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }] }, { id: "p2", components: ["notes"] }] }]
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            {
+              id: "p1",
+              components: [
+                { type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }
+              ]
+            },
+            { id: "p2", components: ["notes"] }
+          ]
+        }
+      ]
     });
     const c = mode.controller;
     const written = (): Journey => mode.journeyConfiguration?.journeys?.[0] as Journey;
     expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
     expect(written().pages.map((page) => page.id)).toEqual(["p1", "p1-2", "p2"]);
-    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(written().pages[1]!.components).toEqual([
+      { type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }
+    ]);
     expect(written().pages[0]!.components).toEqual(written().pages[1]!.components);
     // Undone, the copy goes; done again, it comes back written the same way.
     c.undo();
     expect(written().pages.map((page) => page.id)).toEqual(["p1", "p2"]);
     c.redo();
-    expect(written().pages[1]!.components).toEqual([{ type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }]);
+    expect(written().pages[1]!.components).toEqual([
+      { type: "journey-field", configuration: { componentId: "fullName", label: "Your name here" } }
+    ]);
     expect(errors).toEqual([]);
   });
 
   it("gives a duplicated step, and Add unassigned's new step, a page id no node of the journey's own has", async () => {
     const own = (id: string): Record<string, unknown> => ({ id, type: "text", configuration: { label: id } });
     const { mode, errors } = await activated({
-      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: [own("p1-2"), own("step-4")] }] }]
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: [own("p1-2"), own("step-4")] }
+          ]
+        }
+      ]
     });
     const c = mode.controller;
-    const clashes = (): string[] => (mode.findings?.() ?? []).map((found) => found.message).filter((message) => message.includes("has the id of a step of the journey"));
+    const clashes = (): string[] =>
+      (mode.findings?.() ?? [])
+        .map((found) => found.message)
+        .filter((message) => message.includes("has the id of a step of the journey"));
     expect(c.duplicate(pages(c)[0]!.id)).toBeDefined();
     expect((pages(c)[1]!.configuration as { pageId?: unknown }).pageId).toBe("p1-3");
     expect(clashes()).toEqual([]);
@@ -2188,13 +2503,25 @@ describe("journey designer regressions", () => {
   });
 
   it("holds the journeys to the kernel's caps: 32 journeys, 64 routes on a step, 1,000 steps in all", async () => {
-    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }] });
+    const { mode, errors } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: ["notes"] }
+          ]
+        }
+      ]
+    });
     // Journeys: New and Duplicate stop at 32, with the kernel's words.
     for (let n = 2; n <= 32; n += 1) {
       await mode.newJourney({ from: "one-page", select: false });
     }
     expect(mode.journeys).toHaveLength(32);
-    await expect(mode.newJourney({ from: "one-page", select: false })).rejects.toThrow("A form may have at most 32 journeys.");
+    await expect(mode.newJourney({ from: "one-page", select: false })).rejects.toThrow(
+      "A form may have at most 32 journeys."
+    );
     expect(() => mode.duplicateJourney("j")).toThrow("A form may have at most 32 journeys.");
     expect(mode.journeys).toHaveLength(32);
     expect(errors).toEqual([]);
@@ -2202,20 +2529,50 @@ describe("journey designer regressions", () => {
     // Routes: a step takes 64, and the 65th is refused as a drop is.
     const c = mode.controller;
     const page = pages(c)[0]!;
-    const route = (n: number): ComponentNode => ({ id: `r_${n}`, type: JOURNEY_ROUTE_TYPE, configuration: { to: "$end" } });
-    expect(c.insertComponents(Array.from({ length: 64 }, (_, n) => ({ node: route(n), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }))).ok).toBe(true);
-    expect(c.insertComponents([{ node: route(64), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }])).toMatchObject({ ok: false, error: "A step can have at most 64 Go to rules." });
+    const route = (n: number): ComponentNode => ({
+      id: `r_${n}`,
+      type: JOURNEY_ROUTE_TYPE,
+      configuration: { to: "$end" }
+    });
+    expect(
+      c.insertComponents(
+        Array.from({ length: 64 }, (_, n) => ({ node: route(n), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }))
+      ).ok
+    ).toBe(true);
+    expect(c.insertComponents([{ node: route(64), parentId: page.id, slotId: JOURNEY_ROUTES_SLOT }])).toMatchObject({
+      ok: false,
+      error: "A step can have at most 64 Go to rules."
+    });
     expect(c.dropError).toBe("A step can have at most 64 Go to rules.");
     expect(pages(c)[0]!.children?.[JOURNEY_ROUTES_SLOT]).toHaveLength(64);
   });
 
   it("holds a journey's steps to what the other journeys leave of the 1,000 in all", async () => {
     const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
-    const { mode } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const { mode } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: ["notes"] }
+          ]
+        },
+        many
+      ]
+    });
     const c = mode.controller;
-    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    const step = (n: number): ComponentNode => ({
+      id: `s_${n}`,
+      type: JOURNEY_PAGE_TYPE,
+      configuration: { pageId: `s${n}` },
+      children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] }
+    });
     expect(c.insertComponents([{ node: step(1), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }]).ok).toBe(true);
-    expect(c.insertComponents([{ node: step(2), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
+    expect(c.insertComponents([{ node: step(2), parentId: c.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({
+      ok: false,
+      error: "The journeys can have at most 1000 steps in all."
+    });
     expect(c.duplicate(pages(c)[0]!.id)).toBeUndefined();
     expect(pages(c)).toHaveLength(3);
     // A copy of the journey would pass the cap too.
@@ -2225,10 +2582,25 @@ describe("journey designer regressions", () => {
   it("keeps the 1,000 steps in all when an Undo brings steps back that another journey took the room of", async () => {
     const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
     const { mode, errors } = await activated({
-      journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }, { id: "p3", components: ["consent"] }] }, many]
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: ["notes"] },
+            { id: "p3", components: ["consent"] }
+          ]
+        },
+        many
+      ]
     });
     const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
-    const step: ComponentNode = { id: "s_1", type: JOURNEY_PAGE_TYPE, configuration: { pageId: "s1" }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } };
+    const step: ComponentNode = {
+      id: "s_1",
+      type: JOURNEY_PAGE_TYPE,
+      configuration: { pageId: "s1" },
+      children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] }
+    };
     const j = mode.controller;
     j.remove(pages(j)[2]!.id);
     await mode.selectJourney("many");
@@ -2240,7 +2612,9 @@ describe("journey designer regressions", () => {
     // The tree has its step back, but the block is not written past the cap: it is said, as an unwritable tree is.
     expect(pages(j)).toHaveLength(3);
     expect(total()).toBe(1000);
-    expect(errors).toEqual(['The journey "j" cannot be saved as it stands: The journeys may have at most 1000 pages in all.']);
+    expect(errors).toEqual([
+      'The journey "j" cannot be saved as it stands: The journeys may have at most 1000 pages in all.'
+    ]);
     // With room made, the next edit writes the tree.
     await mode.selectJourney("many");
     m.remove(pages(m).at(-1)!.id);
@@ -2252,9 +2626,25 @@ describe("journey designer regressions", () => {
 
   it("counts the steps an open journey holds but cannot write yet, so no other journey takes their room", async () => {
     const many = { id: "many", pages: Array.from({ length: 997 }, (_, n) => ({ id: `m${n}` })) };
-    const { mode, errors } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["notes"] }] }, many] });
+    const { mode, errors } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: ["notes"] }
+          ]
+        },
+        many
+      ]
+    });
     const total = (): number => mode.journeys.reduce((sum, journey) => sum + journey.pages.length, 0);
-    const step = (n: number): ComponentNode => ({ id: `s_${n}`, type: JOURNEY_PAGE_TYPE, configuration: { pageId: `s${n}` }, children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] } });
+    const step = (n: number): ComponentNode => ({
+      id: `s_${n}`,
+      type: JOURNEY_PAGE_TYPE,
+      configuration: { pageId: `s${n}` },
+      children: { [JOURNEY_CONTENT_SLOT]: [], [JOURNEY_ROUTES_SLOT]: [] }
+    });
     const j = mode.controller;
     // A page id repeated: the tree cannot be written, and the block keeps the journey's two steps.
     j.setProperty(pages(j)[1]!.id, "pageId", "p1");
@@ -2263,8 +2653,13 @@ describe("journey designer regressions", () => {
     // Another journey, a new one or a copy finds no room: the third step is the open tree's.
     await mode.selectJourney("many");
     const m = mode.controller;
-    expect(m.insertComponents([{ node: step(2), parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({ ok: false, error: "The journeys can have at most 1000 steps in all." });
-    expect(() => mode.addJourney({ id: "extra", pages: [{ id: "e1" }] })).toThrow("The journeys may have at most 1000 pages in all.");
+    expect(m.insertComponents([{ node: step(2), parentId: m.rootId(), slotId: JOURNEY_PAGES_SLOT }])).toMatchObject({
+      ok: false,
+      error: "The journeys can have at most 1000 steps in all."
+    });
+    expect(() => mode.addJourney({ id: "extra", pages: [{ id: "e1" }] })).toThrow(
+      "The journeys may have at most 1000 pages in all."
+    );
     // Put right, the tree is written within the cap.
     await mode.selectJourney("j");
     j.setProperty(pages(j)[1]!.id, "pageId", "p2");
@@ -2279,7 +2674,11 @@ describe("journey designer regressions", () => {
         {
           id: "j",
           pages: [
-            { id: "p1", components: ["fullName", "consent"], routes: [{ when: not("consent"), to: "stop" }, { to: "$end" }] },
+            {
+              id: "p1",
+              components: ["fullName", "consent"],
+              routes: [{ when: not("consent"), to: "stop" }, { to: "$end" }]
+            },
             { id: "stop", kind: "exit", title: "Not eligible" }
           ]
         }
@@ -2317,7 +2716,10 @@ describe("journey designer regressions", () => {
     const controller = mode.controller;
     // A route may pass the last page: the last page every path takes asks it instead.
     expect(await mode.askUnassigned("notes")).toBe(true);
-    expect(mode.journey?.pages.map((page) => page.components)).toEqual([["fullName", "consent", "notes"], ["contactMethod"]]);
+    expect(mode.journey?.pages.map((page) => page.components)).toEqual([
+      ["fullName", "consent", "notes"],
+      ["contactMethod"]
+    ]);
     expect(refused(form, mode.journey!, { fullName: "A", consent: false })).toContain("notes");
     controller.undo();
     // The page a route may pass selected: a page of its own where every path reaches it, not the
@@ -2330,7 +2732,17 @@ describe("journey designer regressions", () => {
   });
 
   it("follows a form rename into a route not written yet, though nothing written named the old id", async () => {
-    const { form, mode, changes } = await activated({ journeys: [{ id: "j", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["submit"] }] }] });
+    const { form, mode, changes } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "p1", components: ["fullName"] },
+            { id: "p2", components: ["submit"] }
+          ]
+        }
+      ]
+    });
     const controller = mode.controller;
     controller.add(JOURNEY_ROUTE_TYPE, pages(controller)[0]!.id, JOURNEY_ROUTES_SLOT);
     const routeId = pages(controller)[0]!.children![JOURNEY_ROUTES_SLOT]![0]!.id;
@@ -2340,13 +2752,21 @@ describe("journey designer regressions", () => {
     form.renameId("notes", "remarks");
     // Nothing written changed, so a host hears nothing; the tree follows all the same.
     expect(changes).toHaveLength(heard);
-    expect((pages(controller)[0]!.children![JOURNEY_ROUTES_SLOT]![0]!.configuration as { when?: unknown }).when).toEqual(reads("remarks"));
+    expect(
+      (pages(controller)[0]!.children![JOURNEY_ROUTES_SLOT]![0]!.configuration as { when?: unknown }).when
+    ).toEqual(reads("remarks"));
     controller.setProperty(routeId, "to", "$end");
     expect(mode.journeyConfiguration?.journeys?.[0]?.pages[0]?.routes?.[0]?.when).toEqual(reads("remarks"));
   });
 
-  it("keeps a journey a file names \"form\" apart from the whole form in the Opens as row", async () => {
-    const { mode } = await activated({ opensAs: "journey", journeys: [{ id: "form", name: "Form", pages: [{ id: "p", components: ["fullName"] }] }, { id: "other", pages: [{ id: "q", components: ["fullName"] }] }] });
+  it('keeps a journey a file names "form" apart from the whole form in the Opens as row', async () => {
+    const { mode } = await activated({
+      opensAs: "journey",
+      journeys: [
+        { id: "form", name: "Form", pages: [{ id: "p", components: ["fullName"] }] },
+        { id: "other", pages: [{ id: "q", components: ["fullName"] }] }
+      ]
+    });
     const row = (): BuilderFormSettingRow => mode.formSettings!.rows()[0]!;
     const values = row().choices!.map((choice) => choice.value);
     expect(new Set(values).size).toBe(values.length);
@@ -2392,9 +2812,20 @@ describe("a data grid in a journey made from the form", () => {
             type: "dataGrid",
             configuration: { label: "Lines" },
             collection: { collectionPath: "lines" },
-            children: { content: [{ id: "sku", type: "text", configuration: {} }, { id: "qty", type: "number", configuration: {} }] }
+            children: {
+              content: [
+                { id: "sku", type: "text", configuration: {} },
+                { id: "qty", type: "number", configuration: {} }
+              ]
+            }
           },
-          { id: "empty", type: "dataGrid", configuration: {}, collection: { collectionPath: "empty" }, children: { content: [] } },
+          {
+            id: "empty",
+            type: "dataGrid",
+            configuration: {},
+            collection: { collectionPath: "empty" },
+            children: { content: [] }
+          },
           { id: "send", type: "button", configuration: { label: "Send" } }
         ]
       }
@@ -2489,7 +2920,9 @@ describe("an agent's way in", () => {
     changes.length = 0;
     mode.applyCatalogForAgent(next, "quick");
     expect(mode.journeyConfiguration).toEqual(before);
-    expect(changes).toEqual([expect.objectContaining({ reason: "journeys", journey: expect.objectContaining({ id: "quick" }) })]);
+    expect(changes).toEqual([
+      expect.objectContaining({ reason: "journeys", journey: expect.objectContaining({ id: "quick" }) })
+    ]);
     // The page keeps its journey, and the person's step on it is still theirs to undo.
     expect(mode.journeyId).toBe("intake");
     expect(mode.controller).toBe(controller);
@@ -2588,7 +3021,11 @@ describe("an agent's way in", () => {
     const designer = held(DESIGNER_MODULE);
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const log: string[] = [];
-    const mode = fresh.createJourneyBuilderMode({ form: formController(), journey: seed(), onChange: (detail) => log.push(`change:${detail.reason}`) });
+    const mode = fresh.createJourneyBuilderMode({
+      form: formController(),
+      journey: seed(),
+      onChange: (detail) => log.push(`change:${detail.reason}`)
+    });
     const around = vi.fn((step: () => void) => {
       log.push("in");
       step();
@@ -2629,7 +3066,8 @@ describe("the Step view's inspection", () => {
     const setup = await activated();
     const adapter = await import("../form-engine/builder/journey-designer/step-canvas-adapter.js");
     const journey = setup.mode.controller;
-    const pageNode = (id: string): ComponentNode => pages(journey).find((node) => (node.configuration as { pageId?: string }).pageId === id)!;
+    const pageNode = (id: string): ComponentNode =>
+      pages(journey).find((node) => (node.configuration as { pageId?: string }).pageId === id)!;
     const page = { id: pageNode(pageId).id as string | undefined };
     let on = true;
     const canvas = adapter.createStepCanvas({
@@ -2639,10 +3077,18 @@ describe("the Step view's inspection", () => {
       formRevision: () => setup.form.changeRevision(),
       journeyRevision: () => journey.changeRevision()
     });
-    const inspection = adapter.createStepInspection({ journey: () => setup.mode.controller, form: setup.form, canvas, words: () => WORDS, active: () => on });
+    const inspection = adapter.createStepInspection({
+      journey: () => setup.mode.controller,
+      form: setup.form,
+      canvas,
+      words: () => WORDS,
+      active: () => on
+    });
     const placement = (id: string, componentId: string): string =>
       (pageNode(id).children?.[JOURNEY_CONTENT_SLOT] ?? []).find(
-        (node) => node.type === JOURNEY_FIELD_TYPE && (node.configuration as { componentId?: string }).componentId === componentId
+        (node) =>
+          node.type === JOURNEY_FIELD_TYPE &&
+          (node.configuration as { componentId?: string }).componentId === componentId
       )!.id;
     return { ...setup, journey, canvas, inspection, page, pageNode, placement, off: () => (on = false), adapter };
   }
@@ -2671,7 +3117,11 @@ describe("the Step view's inspection", () => {
     s.journey.select(childrenAt);
     expect(s.inspection.inspection()).toEqual({ controller: s.form, componentId: "children" });
     // A click on the field inside routes to the group, never the inner field.
-    expect(s.canvas.route("childName", s.journey.previewSnapshot()).inspect).toEqual({ controller: "form", componentId: "children", placementId: childrenAt });
+    expect(s.canvas.route("childName", s.journey.previewSnapshot()).inspect).toEqual({
+      controller: "form",
+      componentId: "children",
+      placementId: childrenAt
+    });
   });
 
   it("offers Take it off this step, one undo step on the journey's controller, the form field untouched", async () => {
@@ -2680,10 +3130,16 @@ describe("the Step view's inspection", () => {
     s.journey.select(fullNameAt);
     const [action, ...rest] = s.inspection.inspectorActions();
     expect(rest).toEqual([]);
-    expect(action).toMatchObject({ id: s.adapter.STEP_TAKE_OFF_ACTION, label: "Take it off this step", deleteLabel: "Take off this step" });
+    expect(action).toMatchObject({
+      id: s.adapter.STEP_TAKE_OFF_ACTION,
+      label: "Take it off this step",
+      deleteLabel: "Take off this step"
+    });
     const formBefore = JSON.stringify(s.form.snapshot());
     action!.run();
-    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).map((node) => node.id)).not.toContain(fullNameAt);
+    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).map((node) => node.id)).not.toContain(
+      fullNameAt
+    );
     expect(s.mode.journey?.pages[0]?.components).toEqual(["contactMethod"]);
     expect(JSON.stringify(s.form.snapshot())).toBe(formBefore);
     expect(s.form.canUndo()).toBe(false);
@@ -2707,7 +3163,12 @@ describe("the Step view's inspection", () => {
 describe("the Step view in the mode", () => {
   /** The `intake` journey with the mode's Step view up on a step, the way the bar's Step button puts it. */
   async function stepView(pageId = "about") {
-    const definition = (type: string): ComponentDefinition => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: { label: type } }), capabilities: [] });
+    const definition = (type: string): ComponentDefinition => ({
+      type,
+      version: "1.0.0",
+      createDefault: () => ({ id: type, type, configuration: { label: type } }),
+      capabilities: []
+    });
     const types = ["text", "number", "file", "dataGrid", "container"];
     const form = new BuilderController({
       initialRoot: formRoot(),
@@ -2726,14 +3187,17 @@ describe("the Step view in the mode", () => {
     await mode.activate?.(context());
     const setup = { form, mode, changes, errors };
     const journey = setup.mode.controller;
-    const pageNode = (id: string): ComponentNode => pages(journey).find((node) => (node.configuration as { pageId?: string }).pageId === id)!;
+    const pageNode = (id: string): ComponentNode =>
+      pages(journey).find((node) => (node.configuration as { pageId?: string }).pageId === id)!;
     setup.mode.view = "step";
     if (pageId !== "about") {
       journey.select(pageNode(pageId).id);
     }
     const placement = (id: string, componentId: string): string =>
       (pageNode(id).children?.[JOURNEY_CONTENT_SLOT] ?? []).find(
-        (node) => node.type === JOURNEY_FIELD_TYPE && (node.configuration as { componentId?: string }).componentId === componentId
+        (node) =>
+          node.type === JOURNEY_FIELD_TYPE &&
+          (node.configuration as { componentId?: string }).componentId === componentId
       )!.id;
     return { ...setup, journey, pageNode, placement };
   }
@@ -2846,11 +3310,15 @@ describe("the Step view in the mode", () => {
     const own = s.journey.selectedComponentId()!;
     const node = (s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).find((entry) => entry.id === own)!;
     expect(node).toMatchObject({ type: "text", configuration: { fills: "fullName" } });
-    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).some((entry) => entry.id === fullNameAt)).toBe(false);
+    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).some((entry) => entry.id === fullNameAt)).toBe(
+      false
+    );
     // The field of the journey's own offers no Ask differently: it is inspected on the journey's controller.
     expect((s.mode.inspectorActions?.() ?? []).some((action) => action.id === "ask-differently")).toBe(false);
     s.journey.undo();
-    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).some((entry) => entry.id === fullNameAt)).toBe(true);
+    expect((s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).some((entry) => entry.id === fullNameAt)).toBe(
+      true
+    );
   });
 
   it("holds one Undo over the form and the journey while the Step view is up", async () => {
@@ -2867,14 +3335,17 @@ describe("the Step view in the mode", () => {
     expect(history.undo()).toBe(true);
     expect(pages(s.journey)[0]?.children?.[JOURNEY_CONTENT_SLOT]).toHaveLength(2);
     expect(history.undo()).toBe(true);
-    expect((s.form.snapshot().children?.content ?? []).find((node) => node.id === "fullName")?.configuration).toMatchObject({ label: "Full name" });
+    expect(
+      (s.form.snapshot().children?.content ?? []).find((node) => node.id === "fullName")?.configuration
+    ).toMatchObject({ label: "Full name" });
   });
 
   it("opens the Wording section when the step's buttons are pressed, not its heading, and folds it again on another selection", async () => {
     const s = await stepView();
     const about = s.pageNode("about");
     s.journey.select(about.id);
-    const wording = (): boolean => s.journey.inspectorModel()?.sections.find((section) => section.id === "wording")?.folded === true;
+    const wording = (): boolean =>
+      s.journey.inspectorModel()?.sections.find((section) => section.id === "wording")?.folded === true;
     expect(wording()).toBe(true);
     s.journey.canvasRegionOwner()!.onPress!("heading");
     expect(wording()).toBe(true);
@@ -2889,7 +3360,9 @@ describe("the Step view in the mode", () => {
     const s = await stepView();
     const about = s.pageNode("about");
     s.journey.setProperty(about.id, "kind", "exit");
-    expect(s.mode.formFields!.refusal?.()).toBe("An ending sends nothing, so a form field on it would never be checked.");
+    expect(s.mode.formFields!.refusal?.()).toBe(
+      "An ending sends nothing, so a form field on it would never be checked."
+    );
     expect(s.mode.formFields!.add("notes")).toBe(false);
     const before = (s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT] ?? []).length;
     s.journey.requestAdd("text", about.id, JOURNEY_CONTENT_SLOT);
@@ -2912,7 +3385,9 @@ describe("the Step view in the mode", () => {
     expect(s.journey.componentTypes().map((entry) => entry.type)).toContain(JOURNEY_FIELD_TYPE);
     const aboutNode = s.pageNode("about");
     const before = (aboutNode.children?.[JOURNEY_CONTENT_SLOT] ?? []).length;
-    s.journey.requestAdd(JOURNEY_FIELD_TYPE, aboutNode.id, JOURNEY_CONTENT_SLOT, { configuration: { componentId: "notes" } });
+    s.journey.requestAdd(JOURNEY_FIELD_TYPE, aboutNode.id, JOURNEY_CONTENT_SLOT, {
+      configuration: { componentId: "notes" }
+    });
     expect(s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT]).toHaveLength(before + 1);
     s.journey.undo();
     expect(s.pageNode("about").children?.[JOURNEY_CONTENT_SLOT]).toHaveLength(before);
@@ -3030,7 +3505,12 @@ describe("the Step view in the mode", () => {
   it("says in the inspector what the step's drawing left out: a field placed before the container around it", async () => {
     const s = await stepView();
     const root = formRoot();
-    root.children!.content!.push({ id: "address", type: "panel", configuration: { label: "Address" }, children: { content: [{ id: "street", type: "text", configuration: { label: "Street" } }] } });
+    root.children!.content!.push({
+      id: "address",
+      type: "panel",
+      configuration: { label: "Address" },
+      children: { content: [{ id: "street", type: "text", configuration: { label: "Street" } }] }
+    });
     s.form.setOptions({ initialRoot: root });
     s.mode.replaceJourney("intake", {
       id: "intake",
@@ -3046,7 +3526,11 @@ describe("the Step view in the mode", () => {
     expect(notes.some((message) => message.includes("Street") && message.includes("not drawn again here"))).toBe(true);
     // It is one of the journey's findings, so it stands out of the Step view too, and the findings card and the map's counts carry it.
     s.mode.view = "map";
-    expect(placements.flatMap((id) => s.journey.notesOf(id).map((note) => note.message)).some((message) => message.includes("not drawn again here"))).toBe(true);
+    expect(
+      placements
+        .flatMap((id) => s.journey.notesOf(id).map((note) => note.message))
+        .some((message) => message.includes("not drawn again here"))
+    ).toBe(true);
     const twice = s.mode.findings?.().filter((found) => found.message.includes("not drawn again here")) ?? [];
     expect(twice).toHaveLength(1);
     expect(twice[0]?.severity).toBe("warning");
@@ -3056,7 +3540,14 @@ describe("the Step view in the mode", () => {
   it("starts the Step view over when its designer is built again", async () => {
     const s = await stepView();
     s.journey.canvasStepper()!.go(1);
-    const replacement = { ...(seed().journeys![0] as Journey), name: "Step by step", pages: [{ id: "solo", components: ["fullName"] }, { id: "duo", components: ["notes"] }] } as Journey;
+    const replacement = {
+      ...(seed().journeys![0] as Journey),
+      name: "Step by step",
+      pages: [
+        { id: "solo", components: ["fullName"] },
+        { id: "duo", components: ["notes"] }
+      ]
+    } as Journey;
     s.mode.replaceJourney("intake", replacement);
     expect(s.journey.canvasStepper()).toMatchObject({ index: 0, total: 2 });
     expect(s.journey.canvasRootId()).toBe(pages(s.journey)[0]!.id);
@@ -3112,7 +3603,9 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
     consent.fixes.find((fix) => fix.label === "Ask it here")!.run();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mode.journey?.pages[0]?.components).toEqual(["consent"]);
-    expect(mode.findings?.().some((entry) => entry.message.includes("I agree") && entry.severity === "error")).toBe(false);
+    expect(mode.findings?.().some((entry) => entry.message.includes("I agree") && entry.severity === "error")).toBe(
+      false
+    );
     // The finding goes, and the count with it.
     expect(mode.findings?.().length).toBeLessThan(before);
     journey.undo();
@@ -3122,11 +3615,17 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
   it("opens the form field from Make it optional on the form, and selects a finding's node", async () => {
     const form = formController();
     form.setProperty("consent", "required", true);
-    const mode = createJourneyBuilderMode({ form, journey: { journeys: [{ id: "j", pages: [{ id: "about", components: ["fullName", "ghost"] }] }] } });
+    const mode = createJourneyBuilderMode({
+      form,
+      journey: { journeys: [{ id: "j", pages: [{ id: "about", components: ["fullName", "ghost"] }] }] }
+    });
     await mode.activate?.(context());
     const journey = mode.controller;
     const found = mode.findings?.() ?? [];
-    found.find((entry) => entry.message.includes("I agree"))!.fixes.find((fix) => fix.id === "optional")!.run();
+    found
+      .find((entry) => entry.message.includes("I agree"))!
+      .fixes.find((fix) => fix.id === "optional")!
+      .run();
     expect(form.selectedComponentId()).toBe("consent");
     // A placement whose form field is gone: Remove takes it off, in one undo, and selecting it selects the node.
     const ghost = found.find((entry) => entry.fixes.some((fix) => fix.id === "remove"))!;
@@ -3232,14 +3731,25 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
     const found = mode.findings?.() ?? [];
     const fill = found.flatMap((entry) => entry.fixes).find((fix) => fix.id === "fill");
     const remove = found.flatMap((entry) => entry.fixes).find((fix) => fix.label === "Remove this worked-out value");
-    expect(fill?.label, JSON.stringify(found.map((entry) => [entry.message, entry.fixes.map((fix) => fix.id)]))).toBe("Fill a form field…");
+    expect(fill?.label, JSON.stringify(found.map((entry) => [entry.message, entry.fixes.map((fix) => fix.id)]))).toBe(
+      "Fill a form field…"
+    );
     expect(remove).toBeDefined();
     fill!.run();
     expect(mode.controller.selectedComponentId()).toBe("lonely");
     remove!.run();
-    expect(mode.journey?.pages[0]?.components?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual(["fullName", "nick", "lonely"]);
+    expect(mode.journey?.pages[0]?.components?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual([
+      "fullName",
+      "nick",
+      "lonely"
+    ]);
     mode.controller.undo();
-    expect(mode.journey?.pages[0]?.components?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual(["fullName", "nick", "again", "lonely"]);
+    expect(mode.journey?.pages[0]?.components?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual([
+      "fullName",
+      "nick",
+      "again",
+      "lonely"
+    ]);
   });
 
   it("places no form field on a Check answers step or an ending from the panel, by click or drag, and says why", async () => {
@@ -3259,7 +3769,10 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
     mode.view = "step";
     expect(fields.refusal?.()).toBeUndefined();
     expect(fields.drag("notes")).toBeDefined();
-    for (const words of ["A Check answers step lists the answers. It asks no form field.", "An ending sends nothing, so a form field on it would never be checked."]) {
+    for (const words of [
+      "A Check answers step lists the answers. It asks no form field.",
+      "An ending sends nothing, so a form field on it would never be checked."
+    ]) {
       // The picker's next: the Check answers step, then the ending.
       mode.controller.canvasStepper()!.go(1);
       expect(fields.refusal?.()).toBe(words);
@@ -3270,7 +3783,11 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
     // A step's Logic tab: its Go to rules then Otherwise; a Check answers step and an ending try none and offer no New rule.
     const ways = (at: number) => {
       const found = rules(mode).ways!(pages(mode.controller)[at]!.id)!;
-      return { note: found.note, rows: found.rows.map((row) => [row.title, row.reads, typeof row.open]), newRule: found.newRule?.label };
+      return {
+        note: found.note,
+        rows: found.rows.map((row) => [row.title, row.reads, typeof row.open]),
+        newRule: found.newRule?.label
+      };
     };
     expect(ways(0)).toEqual({
       note: "Tried in order: the first rule that holds is taken. Each opens in the Logic editor.",
@@ -3280,7 +3797,8 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
       ],
       newRule: "New rule"
     });
-    const never = "Its rules are never tried: an ending stops the journey, and a Check answers step goes on to the end.";
+    const never =
+      "Its rules are never tried: an ending stops the journey, and a Check answers step goes on to the end.";
     expect(ways(1)).toEqual({ note: never, rows: [], newRule: undefined });
     expect(ways(2)).toEqual({ note: never, rows: [], newRule: undefined });
     expect(rules(mode).ways!(pages(mode.controller)[0]!.children!.routes![0]!.id)).toBeUndefined();
@@ -3304,7 +3822,8 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
         }
       ]
     });
-    const ways = (at: number) => rules(mode).ways!(pages(mode.controller)[at]!.id)!.rows.map((row) => [row.title, row.reads]);
+    const ways = (at: number) =>
+      rules(mode).ways!(pages(mode.controller)[at]!.id)!.rows.map((row) => [row.title, row.reads]);
     // To an unknown step and back to an earlier one: the walk ignores both and goes on to the next step.
     expect(ways(0)).toEqual([
       ["1 · Go to “gone”", "Go to “gone” always"],
@@ -3321,7 +3840,10 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
 
 describe("a Check answers step in the mode", () => {
   /** `intake`'s two question steps and a Check answers step after them, over this file's form. */
-  function reviewed(review?: Record<string, unknown>, extra: Array<Record<string, unknown>> = []): JourneyConfiguration {
+  function reviewed(
+    review?: Record<string, unknown>,
+    extra: Array<Record<string, unknown>> = []
+  ): JourneyConfiguration {
     return {
       journeys: [
         {
@@ -3338,7 +3860,8 @@ describe("a Check answers step in the mode", () => {
     } as unknown as JourneyConfiguration;
   }
 
-  const sectionIds = (controller: BuilderController, pageNodeId: string): string[] => (controller.inspectorModel(pageNodeId)?.sections ?? []).map((section) => section.id);
+  const sectionIds = (controller: BuilderController, pageNodeId: string): string[] =>
+    (controller.inspectorModel(pageNodeId)?.sections ?? []).map((section) => section.id);
   const fieldOf = (controller: BuilderController, pageNodeId: string, path: string) =>
     controller
       .inspectorModel(pageNodeId)
@@ -3350,7 +3873,11 @@ describe("a Check answers step in the mode", () => {
     const controller = mode.controller;
     const [about, , check] = pages(controller);
     const kind = fieldOf(controller, about!.id, "kind")!;
-    expect(kind.choices.map((choice) => choice.label)).toEqual(["Questions", "Exit: content only, the journey stops here", "Check answers"]);
+    expect(kind.choices.map((choice) => choice.label)).toEqual([
+      "Questions",
+      "Exit: content only, the journey stops here",
+      "Check answers"
+    ]);
     expect(sectionIds(controller, about!.id)).toEqual(["page", "validation", "wording"]);
     expect(sectionIds(controller, check!.id)).toEqual(["page", "review", "validation", "wording"]);
     expect(fieldOf(controller, check!.id, "kind")!.value).toBe("review");
@@ -3370,15 +3897,29 @@ describe("a Check answers step in the mode", () => {
       { value: "notes", label: "Notes", group: "More" }
     ]);
     // Read-only: no box carries it.
-    expect(fieldOf(controller, check.id, "review.emptyOptional")).toMatchObject({ control: "select", value: undefined });
-    expect(fieldOf(controller, check.id, "review.emptyOptional")!.choices.map((choice) => choice.label)).toEqual(["Show “Not provided”", "Leave it out"]);
-    expect(fieldOf(controller, check.id, "review.change")).toMatchObject({ control: "checkbox", value: true, label: "Show Change links" });
+    expect(fieldOf(controller, check.id, "review.emptyOptional")).toMatchObject({
+      control: "select",
+      value: undefined
+    });
+    expect(fieldOf(controller, check.id, "review.emptyOptional")!.choices.map((choice) => choice.label)).toEqual([
+      "Show “Not provided”",
+      "Leave it out"
+    ]);
+    expect(fieldOf(controller, check.id, "review.change")).toMatchObject({
+      control: "checkbox",
+      value: true,
+      label: "Show Change links"
+    });
   });
 
   it("says so when there is nothing to list yet", async () => {
-    const { mode } = await activated({ journeys: [{ id: "j", pages: [{ id: "check", kind: "review", components: [] }] }] } as unknown as JourneyConfiguration);
+    const { mode } = await activated({
+      journeys: [{ id: "j", pages: [{ id: "check", kind: "review", components: [] }] }]
+    } as unknown as JourneyConfiguration);
     const check = pages(mode.controller)[0]!;
-    expect(fieldOf(mode.controller, check.id, "review.listed")!.choices).toEqual([{ value: "", label: "Nothing to list yet: ask a question on an earlier step." }]);
+    expect(fieldOf(mode.controller, check.id, "review.listed")!.choices).toEqual([
+      { value: "", label: "Nothing to list yet: ask a question on an earlier step." }
+    ]);
   });
 
   it("writes the step's settings as the engine reads them, and nothing for what is the default", async () => {
@@ -3422,7 +3963,17 @@ describe("a Check answers step in the mode", () => {
   });
 
   it("lets a step with nothing of the form on it become a Check answers step, own content kept", async () => {
-    const { mode } = await activated({ journeys: [{ id: "j", pages: [{ id: "about", components: ["fullName"] }, { id: "declare", components: [{ id: "note", type: "text", configuration: { label: "Declaration" } }] }] }] } as unknown as JourneyConfiguration);
+    const { mode } = await activated({
+      journeys: [
+        {
+          id: "j",
+          pages: [
+            { id: "about", components: ["fullName"] },
+            { id: "declare", components: [{ id: "note", type: "text", configuration: { label: "Declaration" } }] }
+          ]
+        }
+      ]
+    } as unknown as JourneyConfiguration);
     const declare = pages(mode.controller)[1]!;
     mode.controller.select(declare.id);
     mode.controller.setDraftProperty(declare.id, "kind", "review");
@@ -3439,13 +3990,21 @@ describe("a Check answers step in the mode", () => {
       mode.view = "step";
       controller.select(check.id);
       const wording = () => controller.inspectorModel(check.id)?.sections.find((section) => section.id === "wording");
-      expect(wording()?.fields.map((field) => field.propertyPath)).toEqual(["texts.continue", "texts.submit", "texts.back"]);
+      expect(wording()?.fields.map((field) => field.propertyPath)).toEqual([
+        "texts.continue",
+        "texts.submit",
+        "texts.back"
+      ]);
       expect(wording()?.folded).toBe(true);
       // The step's own rows are named by the drawing's ids: `<step>__review-<value path>`.
       controller.canvasRegionOwner()!.onPress!("heading", "check__review-contactMethod");
       expect(wording()?.folded).toBeFalsy();
       const box = wording()!.fields[0]!;
-      expect(box).toMatchObject({ propertyPath: "review.labels.contactMethod", control: "localized-text", label: "Wording of Contact method" });
+      expect(box).toMatchObject({
+        propertyPath: "review.labels.contactMethod",
+        control: "localized-text",
+        label: "Wording of Contact method"
+      });
       controller.setDraftProperty(check.id, "review.labels.contactMethod", "How should we reach you?");
       expect(controller.commitDraft(check.id)).toBe(true);
       expect(mode.journey?.pages[2]?.review).toEqual({ labels: { contactMethod: "How should we reach you?" } });
@@ -3455,7 +4014,11 @@ describe("a Check answers step in the mode", () => {
       expect(mode.journey?.pages[2]?.review).toBeUndefined();
       // A press on the heading puts the row's box away; another selection folds the section.
       controller.canvasRegionOwner()!.onPress!("heading");
-      expect(wording()?.fields.map((field) => field.propertyPath)).toEqual(["texts.continue", "texts.submit", "texts.back"]);
+      expect(wording()?.fields.map((field) => field.propertyPath)).toEqual([
+        "texts.continue",
+        "texts.submit",
+        "texts.back"
+      ]);
     });
 
     it("opens no row's box for a press that lands on no row", async () => {
@@ -3468,7 +4031,11 @@ describe("a Check answers step in the mode", () => {
       controller.canvasRegionOwner()!.onPress!("heading", "elsewhere");
       const wording = controller.inspectorModel(check.id)?.sections.find((section) => section.id === "wording");
       expect(wording?.folded).toBe(true);
-      expect(wording?.fields.map((field) => field.propertyPath)).toEqual(["texts.continue", "texts.submit", "texts.back"]);
+      expect(wording?.fields.map((field) => field.propertyPath)).toEqual([
+        "texts.continue",
+        "texts.submit",
+        "texts.back"
+      ]);
     });
 
     it("draws the step as a Check answers step: the whole journey, the path, and the step submits", async () => {
@@ -3477,7 +4044,14 @@ describe("a Check answers step in the mode", () => {
       mode.view = "step";
       controller.select(pages(controller)[2]!.id);
       const view = controller.canvasJourneyView()!;
-      expect(view).toMatchObject({ kind: "review", pageId: "check", final: true, number: 3, total: 3, path: ["about", "more", "check"] });
+      expect(view).toMatchObject({
+        kind: "review",
+        pageId: "check",
+        final: true,
+        number: 3,
+        total: 3,
+        path: ["about", "more", "check"]
+      });
       expect(view.journey.pages.map((page) => page.id)).toEqual(["about", "more", "check"]);
       expect(view.pageOf).toMatchObject({ fullName: "about", contactMethod: "about", consent: "more", notes: "more" });
       // The form rides in a slot the canvas never offers a drop on.
@@ -3490,15 +4064,21 @@ describe("a Check answers step in the mode", () => {
       found.find((entry) => entry.message.includes(code))?.fixes.find((fix) => fix.label === label);
 
     it("offers Move to the end for a Check answers step with a step after it, in one undo", async () => {
-      const { mode } = await activated(reviewed(undefined, [{ id: "extra", title: "Extra", components: ["children"] }]));
+      const { mode } = await activated(
+        reviewed(undefined, [{ id: "extra", title: "Extra", components: ["children"] }])
+      );
       const found = mode.findings?.() ?? [];
-      const entry = found.find((candidate) => candidate.message.includes("last page") || candidate.message.includes("Check answers"));
+      const entry = found.find(
+        (candidate) => candidate.message.includes("last page") || candidate.message.includes("Check answers")
+      );
       expect(entry).toBeDefined();
       const move = entry!.fixes.find((fix) => fix.label === "Move to the end");
       expect(move).toBeDefined();
       move!.run();
       expect(mode.journey?.pages.map((page) => page.id)).toEqual(["about", "more", "extra", "check"]);
-      expect((mode.findings?.() ?? []).some((candidate) => candidate.fixes.some((fix) => fix.label === "Move to the end"))).toBe(false);
+      expect(
+        (mode.findings?.() ?? []).some((candidate) => candidate.fixes.some((fix) => fix.label === "Move to the end"))
+      ).toBe(false);
       mode.controller.undo();
       expect(mode.journey?.pages.map((page) => page.id)).toEqual(["about", "more", "check", "extra"]);
     });
@@ -3518,11 +4098,16 @@ describe("a Check answers step in the mode", () => {
       const found = mode.findings?.() ?? [];
       const take = fixOf(found, "lists Notes", "Take it off this step");
       expect(take).toBeDefined();
-      const route = found.find((entry) => entry.fixes.some((fix) => fix.label === "Remove" && entry.message.includes("Route 1")));
+      const route = found.find((entry) =>
+        entry.fixes.some((fix) => fix.label === "Remove" && entry.message.includes("Route 1"))
+      );
       expect(route).toBeDefined();
       take!.run();
       expect(mode.journey?.pages[1]?.components ?? []).toEqual([]);
-      (mode.findings?.() ?? []).find((entry) => entry.message.includes("Route 1"))!.fixes.find((fix) => fix.label === "Remove")!.run();
+      (mode.findings?.() ?? [])
+        .find((entry) => entry.message.includes("Route 1"))!
+        .fixes.find((fix) => fix.label === "Remove")!
+        .run();
       expect(mode.journey?.pages[1]?.routes ?? []).toEqual([]);
     });
 
@@ -3548,7 +4133,9 @@ describe("a Check answers step in the mode", () => {
       expect(bypassed!.fixes).toEqual([]);
       repeated!.fixes[0]!.run();
       expect(mode.journey?.pages.map((page) => page.kind)).toEqual([undefined, "review", undefined]);
-      expect((mode.findings?.() ?? []).some((entry) => entry.message.includes("is a second Check answers step"))).toBe(false);
+      expect((mode.findings?.() ?? []).some((entry) => entry.message.includes("is a second Check answers step"))).toBe(
+        false
+      );
     });
   });
 
@@ -3578,11 +4165,16 @@ describe("a new journey asked for while the designer's chunk loads", () => {
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const form = formController();
     const changes: string[] = [];
-    const mode = fresh.createJourneyBuilderMode({ form, journey: seed(), onChange: (change) => changes.push(change.reason) });
+    const mode = fresh.createJourneyBuilderMode({
+      form,
+      journey: seed(),
+      onChange: (change) => changes.push(change.reason)
+    });
     return { mode, form, changes, release };
   }
 
-  const ids = (configuration: JourneyConfiguration | undefined): string[] => (configuration?.journeys ?? []).map((journey) => journey.id);
+  const ids = (configuration: JourneyConfiguration | undefined): string[] =>
+    (configuration?.journeys ?? []).map((journey) => journey.id);
 
   it("is made in no mode the host removed meanwhile", async () => {
     const { mode, form, changes, release } = await gated();
@@ -3621,7 +4213,9 @@ describe("Ask it here while the page-only fields load again", () => {
     });
     const fresh = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
     const form = formController();
-    const journeys = (): JourneyConfiguration => ({ journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }] });
+    const journeys = (): JourneyConfiguration => ({
+      journeys: [{ id: "a", pages: [{ id: "one", components: ["fullName"] }] }]
+    });
     const mode = fresh.createJourneyBuilderMode({ form, journey: journeys(), onError: () => undefined });
     await mode.activate?.(context());
     // The page-only fields failed once: the next ask loads them again, and waits.

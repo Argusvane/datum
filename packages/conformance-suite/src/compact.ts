@@ -21,20 +21,39 @@ export function compactObservation(observation: Observation | null): Observation
   if (errors !== observation.errors) {
     cut["errorCount"] = observation.errors.length;
   }
-  const logs = observation.logs !== undefined && observation.logs.length > MAX_LOGS ? observation.logs.slice(0, MAX_LOGS) : observation.logs;
+  const logs =
+    observation.logs !== undefined && observation.logs.length > MAX_LOGS
+      ? observation.logs.slice(0, MAX_LOGS)
+      : observation.logs;
   if (logs !== observation.logs && observation.logs !== undefined) {
     cut["logCount"] = observation.logs.length;
   }
-  const trimmedLogs = logs?.map((entry) => (entry.message.length > MAX_TEXT ? { ...entry, message: `${entry.message.slice(0, MAX_TEXT)}... [report cut ${entry.message.length - MAX_TEXT} characters]` } : entry));
-  const values = observation.values !== undefined && sizeOf(observation.values) > MAX_JSON ? ({ "(report)": `values cut, ${sizeOf(observation.values)} characters` } as Json) : observation.values;
-  const raw = observation.raw !== undefined && sizeOf(observation.raw) > MAX_JSON ? ({ "(report)": `outcome cut, ${sizeOf(observation.raw)} characters` } as Json) : observation.raw;
+  const trimmedLogs = logs?.map((entry) =>
+    entry.message.length > MAX_TEXT
+      ? {
+          ...entry,
+          message: `${entry.message.slice(0, MAX_TEXT)}... [report cut ${entry.message.length - MAX_TEXT} characters]`
+        }
+      : entry
+  );
+  const values =
+    observation.values !== undefined && sizeOf(observation.values) > MAX_JSON
+      ? ({ "(report)": `values cut, ${sizeOf(observation.values)} characters` } as Json)
+      : observation.values;
+  const raw =
+    observation.raw !== undefined && sizeOf(observation.raw) > MAX_JSON
+      ? ({ "(report)": `outcome cut, ${sizeOf(observation.raw)} characters` } as Json)
+      : observation.raw;
   if (values !== observation.values) {
     cut["valuesCut"] = true;
   }
   if (raw !== observation.raw) {
     cut["outcomeCut"] = true;
   }
-  const canonical = observation.canonical !== undefined && observation.canonical.length > MAX_TEXT ? `${observation.canonical.slice(0, MAX_TEXT)}... [report cut ${observation.canonical.length - MAX_TEXT} characters]` : observation.canonical;
+  const canonical =
+    observation.canonical !== undefined && observation.canonical.length > MAX_TEXT
+      ? `${observation.canonical.slice(0, MAX_TEXT)}... [report cut ${observation.canonical.length - MAX_TEXT} characters]`
+      : observation.canonical;
   if (Object.keys(cut).length === 0 && trimmedLogs === observation.logs && canonical === observation.canonical) {
     return observation;
   }

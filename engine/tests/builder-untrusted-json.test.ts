@@ -99,14 +99,24 @@ describe("the PDF box face draws a colour or nothing", () => {
   const box = pdfCanvasComponents()[PDF_BOX_COMPONENT_TYPE] as GroupAdapter;
   const draw = (configuration: Record<string, unknown>): string => {
     const node = { id: "b", type: PDF_BOX_COMPONENT_TYPE, configuration };
-    const state = { id: "b", key: "b", type: PDF_BOX_COMPONENT_TYPE, base: PDF_BOX_COMPONENT_TYPE, model: { node }, slots: [] } as unknown as GroupState;
+    const state = {
+      id: "b",
+      key: "b",
+      type: PDF_BOX_COMPONENT_TYPE,
+      base: PDF_BOX_COMPONENT_TYPE,
+      model: { node },
+      slots: []
+    } as unknown as GroupState;
     const host = document.createElement("div");
     render(box.template(state, html``), host);
     return host.innerHTML;
   };
 
   it("drops a fill or border that is not a hex colour", () => {
-    const html = draw({ fill: "red;background-image:url(https://evil.example/x)", borderColor: "#000;position:fixed;inset:0" });
+    const html = draw({
+      fill: "red;background-image:url(https://evil.example/x)",
+      borderColor: "#000;position:fixed;inset:0"
+    });
     expect(html).not.toMatch(/url\(|position|evil/);
     // Set through the CSSOM, which reads the colours back as rgb().
     expect(html).toContain("rgb(153, 153, 153)");
@@ -129,8 +139,14 @@ describe("the PDF designer draws area rects as numbers", () => {
       onAreaRemove: () => undefined,
       onFieldClick: () => undefined
     });
-    viewer.setDocument({ pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo, undefined);
-    viewer.setAreas([{ id: "a", page: 1, rect: { x: '1" onload="alert(1)', y: 2, width: "3", height: 4 } }] as never, undefined);
+    viewer.setDocument(
+      { pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo,
+      undefined
+    );
+    viewer.setAreas(
+      [{ id: "a", page: 1, rect: { x: '1" onload="alert(1)', y: 2, width: "3", height: 4 } }] as never,
+      undefined
+    );
     const html = viewer.element.innerHTML;
     expect(html).not.toContain("onload");
     expect(viewer.element.querySelector(".dpd-area__box")?.getAttribute("x")).toBe("0");
@@ -169,7 +185,9 @@ describe("the preview's calculations are linear in their number", () => {
 
   it("still reads each calculation's source from the one before", () => {
     const runtime = new BuilderPreviewRuntime(flat(5));
-    expect((runtime as unknown as { store: { snapshot(): { values: Record<string, unknown> } } }).store.snapshot().values).toMatchObject({ c0: 2, c1: 3, c2: 4, c3: 5, c4: 6 });
+    expect(
+      (runtime as unknown as { store: { snapshot(): { values: Record<string, unknown> } } }).store.snapshot().values
+    ).toMatchObject({ c0: 2, c1: 3, c2: 4, c3: 5, c4: 6 });
   });
 });
 
@@ -182,7 +200,12 @@ describe("an id that is not a path segment, with a value rule", () => {
       children: {
         content: [
           { id: "ok", type: "text", configuration: { label: "OK" } },
-          { id: "a b.c", type: "text", configuration: { label: "L" }, rules: { value: { kind: "literal", value: "1" } } }
+          {
+            id: "a b.c",
+            type: "text",
+            configuration: { label: "L" },
+            rules: { value: { kind: "literal", value: "1" } }
+          }
         ]
       }
     } as unknown as ComponentNode;

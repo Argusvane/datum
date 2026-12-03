@@ -26,4 +26,5 @@ export const PALETTE_EN = {
   "palette.group.host": "Page"
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(PALETTE_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(PALETTE_EN);

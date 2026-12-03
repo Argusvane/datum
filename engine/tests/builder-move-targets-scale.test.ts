@@ -20,7 +20,13 @@ function wide(groups: number, per: number): ComponentNode {
       id: `g${g}`,
       type: scoped ? "container" : "panel",
       configuration: { label: `Group ${g}` },
-      children: { content: Array.from({ length: per }, (_, f) => ({ id: `f${g}_${f}`, type: "text", configuration: { label: `Field ${g}.${f}`, ...(f === 0 ? { dataKey: "shared" } : {}) } })) }
+      children: {
+        content: Array.from({ length: per }, (_, f) => ({
+          id: `f${g}_${f}`,
+          type: "text",
+          configuration: { label: `Field ${g}.${f}`, ...(f === 0 ? { dataKey: "shared" } : {}) }
+        }))
+      }
     });
   }
   return { id: "root", type: "form", configuration: {}, children: { content } };

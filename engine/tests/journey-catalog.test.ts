@@ -63,7 +63,9 @@ describe("listing", () => {
   it("names a journey by its name in the locale (the map's translation, a host's catalog over it), else its id", () => {
     const configuration = mixed();
     const [intake, short] = journeysOf(configuration) as [Journey, Journey];
-    const translations = { fr: { journeys: { intake: { name: { text: "Étape par étape", source: sourceHash("Step by step") } } } } };
+    const translations = {
+      fr: { journeys: { intake: { name: { text: "Étape par étape", source: sourceHash("Step by step") } } } }
+    };
     expect(journeyLabel(intake, "fr", { translations })).toBe("Étape par étape");
     // The map's `fr` serves a `fr-CA` form, `en` has no entry: the default string.
     expect(journeyLabel(intake, "fr-CA", { translations })).toBe("Étape par étape");
@@ -71,27 +73,56 @@ describe("listing", () => {
     expect(journeyLabel(intake, "fr")).toBe("Step by step");
     expect(journeyLabel(short, "en")).toBe("short");
     expect(journeyLabel(journey("blank", "  "), "en")).toBe("blank");
-    expect(journeyLabel(intake, "fr", { translations, catalog: { fr: { journeys: { intake: { name: "Pas à pas" } } } } })).toBe("Pas à pas");
+    expect(
+      journeyLabel(intake, "fr", { translations, catalog: { fr: { journeys: { intake: { name: "Pas à pas" } } } } })
+    ).toBe("Pas à pas");
   });
 
   it("addresses a journey's texts by journey and page id, never by an index", () => {
     expect(journeyTextAddress("apply", "name")).toEqual({ kind: "journeys", owner: "apply", path: ["name"] });
-    expect(journeyTextAddress("apply", "texts.back")).toEqual({ kind: "journeys", owner: "apply", path: ["texts", "back"] });
-    expect(journeyTextAddress("apply", "title", "start")).toEqual({ kind: "journeys", owner: "apply", path: ["pages", "start", "title"] });
-    expect(journeyTextAddress("apply", "texts.continue", "start")).toEqual({ kind: "journeys", owner: "apply", path: ["pages", "start", "texts", "continue"] });
+    expect(journeyTextAddress("apply", "texts.back")).toEqual({
+      kind: "journeys",
+      owner: "apply",
+      path: ["texts", "back"]
+    });
+    expect(journeyTextAddress("apply", "title", "start")).toEqual({
+      kind: "journeys",
+      owner: "apply",
+      path: ["pages", "start", "title"]
+    });
+    expect(journeyTextAddress("apply", "texts.continue", "start")).toEqual({
+      kind: "journeys",
+      owner: "apply",
+      path: ["pages", "start", "texts", "continue"]
+    });
   });
 
   it("lists every journey and page text with its default and its address, written or not", () => {
-    const apply: Journey = { id: "apply", name: "Apply", pages: [{ id: "start", title: "Start here", components: ["name"] }, { id: "end", components: ["name"] }] };
+    const apply: Journey = {
+      id: "apply",
+      name: "Apply",
+      pages: [
+        { id: "start", title: "Start here", components: ["name"] },
+        { id: "end", components: ["name"] }
+      ]
+    };
     const rows = journeyTranslatableTexts([apply], "en");
     const nameRow = rows.find((row) => row.componentId === "journey.apply" && row.propertyPath === "name");
-    expect(nameRow).toMatchObject({ default: "Apply", address: { kind: "journeys", owner: "apply", path: ["name"] }, section: "Journey" });
-    expect(rows.find((row) => row.componentId === "journey.apply.start" && row.propertyPath === "title")).toMatchObject({
-      default: "Start here",
-      address: { kind: "journeys", owner: "apply", path: ["pages", "start", "title"] }
+    expect(nameRow).toMatchObject({
+      default: "Apply",
+      address: { kind: "journeys", owner: "apply", path: ["name"] },
+      section: "Journey"
     });
+    expect(rows.find((row) => row.componentId === "journey.apply.start" && row.propertyPath === "title")).toMatchObject(
+      {
+        default: "Start here",
+        address: { kind: "journeys", owner: "apply", path: ["pages", "start", "title"] }
+      }
+    );
     // Unwritten texts are listed with an empty default so a translator can see them.
-    expect(rows.find((row) => row.componentId === "journey.apply.end" && row.propertyPath === "description")).toMatchObject({ default: "" });
+    expect(
+      rows.find((row) => row.componentId === "journey.apply.end" && row.propertyPath === "description")
+    ).toMatchObject({ default: "" });
     // No row carries a locales map or a key: translations are the map's.
     expect(rows.every((row) => !("locales" in row) && !("key" in row) && !("keyDefault" in row))).toBe(true);
   });
@@ -130,7 +161,9 @@ describe("adding", () => {
     const first = addJourney(undefined, journey("intake"));
     expect(first).toEqual({ journeys: [journey("intake")], opensAs: "journey" });
     // Only readable journeys count: a block of broken ones has no first yet.
-    expect(addJourney({ journeys: [UNREADABLE] } as unknown as JourneyConfiguration, journey("intake")).opensAs).toBe("journey");
+    expect(addJourney({ journeys: [UNREADABLE] } as unknown as JourneyConfiguration, journey("intake")).opensAs).toBe(
+      "journey"
+    );
     // Unset or "form" with no journey listed: the first journey sets it.
     expect(addJourney({ journeys: [], opensAs: "form" }, journey("intake")).opensAs).toBe("journey");
     expect(addJourney({ journeys: [] }, journey("intake")).opensAs).toBe("journey");
@@ -194,7 +227,11 @@ describe("replacing, removing and the default", () => {
   });
 
   it("removes down to none, clearing a removed default and, at none, what only journeys meant", () => {
-    const configuration: JourneyConfiguration = { journeys: [journey("intake"), journey("short")], defaultJourneyId: "short", opensAs: "journey" };
+    const configuration: JourneyConfiguration = {
+      journeys: [journey("intake"), journey("short")],
+      defaultJourneyId: "short",
+      opensAs: "journey"
+    };
     const one = removeJourney(configuration, "short");
     // The journey the form opened as is gone: the form opens whole rather than as another journey.
     expect(one).toEqual({ journeys: [journey("intake")], opensAs: "form" });
@@ -212,37 +249,67 @@ describe("replacing, removing and the default", () => {
     expect(journeysOf(next).map((entry) => entry.name ?? entry.id)).toEqual(["Another intake", "short"]);
     expect((next as unknown as Record<string, unknown>)["x-review"]).toEqual({ by: "someone" });
     // With journeys still declared, even unlisted ones, the block keeps saying how it opens.
-    const onlyBroken = removeJourney({ journeys: [journey("intake"), UNREADABLE] } as unknown as JourneyConfiguration, "intake");
+    const onlyBroken = removeJourney(
+      { journeys: [journey("intake"), UNREADABLE] } as unknown as JourneyConfiguration,
+      "intake"
+    );
     expect(onlyBroken).toEqual({ journeys: [UNREADABLE] });
   });
 
   it("resets what the form opens as when the journey it opens as is removed, and only then", () => {
-    const two = (extra: Partial<JourneyConfiguration>): JourneyConfiguration => ({ journeys: [journey("intake"), journey("short")], ...extra });
+    const two = (extra: Partial<JourneyConfiguration>): JourneyConfiguration => ({
+      journeys: [journey("intake"), journey("short")],
+      ...extra
+    });
     // The declared default, the first when none is declared, and a key that is unset (read as a journey).
     expect(removeJourney(two({ defaultJourneyId: "short", opensAs: "journey" }), "short").opensAs).toBe("form");
     expect(removeJourney(two({ opensAs: "journey" }), "intake").opensAs).toBe("form");
     expect(removeJourney(two({}), "intake").opensAs).toBe("form");
     // Another journey going, or a form that opens whole, changes nothing.
     expect(removeJourney(two({ defaultJourneyId: "short", opensAs: "journey" }), "intake").opensAs).toBe("journey");
-    expect(removeJourney(two({ defaultJourneyId: "short" }), "intake")).toEqual({ journeys: [journey("short")], defaultJourneyId: "short" });
-    expect(removeJourney(two({ opensAs: "form" }), "intake")).toEqual({ journeys: [journey("short")], opensAs: "form" });
+    expect(removeJourney(two({ defaultJourneyId: "short" }), "intake")).toEqual({
+      journeys: [journey("short")],
+      defaultJourneyId: "short"
+    });
+    expect(removeJourney(two({ opensAs: "form" }), "intake")).toEqual({
+      journeys: [journey("short")],
+      opensAs: "form"
+    });
     // The default journey of a form that opens whole is removed: still whole, and the default is cleared.
-    expect(removeJourney(two({ defaultJourneyId: "short", opensAs: "form" }), "short")).toEqual({ journeys: [journey("intake")], opensAs: "form" });
+    expect(removeJourney(two({ defaultJourneyId: "short", opensAs: "form" }), "short")).toEqual({
+      journeys: [journey("intake")],
+      opensAs: "form"
+    });
     // At none the key goes, so the next first journey sets it again.
     expect(removeJourney({ journeys: [journey("intake")], opensAs: "journey" }, "intake")).toEqual({ journeys: [] });
   });
 
   it("chooses what the form opens as in one edit: the default and the key together", () => {
-    const configuration: JourneyConfiguration = { journeys: [journey("intake"), journey("short")], opensAs: "form", "x-owner": "team" } as JourneyConfiguration;
+    const configuration: JourneyConfiguration = {
+      journeys: [journey("intake"), journey("short")],
+      opensAs: "form",
+      "x-owner": "team"
+    } as JourneyConfiguration;
     const chosen = chooseOpensAs(configuration, "short");
     expect(chosen).toMatchObject({ defaultJourneyId: "short", opensAs: "journey" });
     expect(Object.keys(chosen)).toEqual(["journeys", "opensAs", "x-owner", "defaultJourneyId"]);
     // The journey that is the default already is not written as one; an unset key already means a journey.
-    expect(chooseOpensAs(configuration, "intake")).toEqual({ journeys: [journey("intake"), journey("short")], opensAs: "journey", "x-owner": "team" });
-    expect(chooseOpensAs({ journeys: [journey("intake"), journey("short")] }, "intake")).toEqual({ journeys: [journey("intake"), journey("short")] });
-    expect(chooseOpensAs({ journeys: [journey("intake"), journey("short")] }, "short")).toEqual({ journeys: [journey("intake"), journey("short")], defaultJourneyId: "short" });
+    expect(chooseOpensAs(configuration, "intake")).toEqual({
+      journeys: [journey("intake"), journey("short")],
+      opensAs: "journey",
+      "x-owner": "team"
+    });
+    expect(chooseOpensAs({ journeys: [journey("intake"), journey("short")] }, "intake")).toEqual({
+      journeys: [journey("intake"), journey("short")]
+    });
+    expect(chooseOpensAs({ journeys: [journey("intake"), journey("short")] }, "short")).toEqual({
+      journeys: [journey("intake"), journey("short")],
+      defaultJourneyId: "short"
+    });
     // The whole form leaves the default where it was.
-    expect(chooseOpensAs({ journeys: [journey("intake")], defaultJourneyId: "intake", opensAs: "journey" }, "form")).toEqual({ journeys: [journey("intake")], defaultJourneyId: "intake", opensAs: "form" });
+    expect(
+      chooseOpensAs({ journeys: [journey("intake")], defaultJourneyId: "intake", opensAs: "journey" }, "form")
+    ).toEqual({ journeys: [journey("intake")], defaultJourneyId: "intake", opensAs: "form" });
     expect(() => chooseOpensAs(configuration, "broken")).toThrow(/No journey/);
   });
 
@@ -268,7 +335,10 @@ describe("duplicating", () => {
     expect(next.defaultJourneyId).toBe("short");
     expect(duplicateJourney(next, "intake").journey.id).toBe("intake-copy-2");
     expect(duplicateJourney(configuration, "short").journey.name).toBe("short (copy)");
-    expect(duplicateJourney(configuration, "short", { id: "brief", name: "Brief" }).journey).toMatchObject({ id: "brief", name: "Brief" });
+    expect(duplicateJourney(configuration, "short", { id: "brief", name: "Brief" }).journey).toMatchObject({
+      id: "brief",
+      name: "Brief"
+    });
   });
 
   it("gives a journey whose id is off the grammar a copy whose id is on it", () => {
@@ -317,7 +387,10 @@ describe("a journey with page-only fields", () => {
     const before = JSON.stringify(configuration);
     const apply = configuration.journeys?.[0];
     const variant = configuration.journeys?.[2];
-    const edited = replaceJourney(configuration, "plain", { ...journey("plain"), pages: [{ id: "one", title: "Edited", components: ["name", "email"] }] });
+    const edited = replaceJourney(configuration, "plain", {
+      ...journey("plain"),
+      pages: [{ id: "one", title: "Edited", components: ["name", "email"] }]
+    });
     expect(edited.journeys?.[0]).toBe(apply);
     expect(edited.journeys?.[2]).toBe(variant);
     expect(JSON.stringify(edited.journeys?.[0])).toBe(JSON.stringify(applyJourney()));
@@ -338,7 +411,9 @@ describe("a journey with page-only fields", () => {
     const renamed = replaceJourney(configuration, "apply", { ...apply, name: "Apply for support" });
     expect(renamed.journeys?.[0]?.name).toBe("Apply for support");
     expect(renamed.journeys?.[0]?.pages).toBe(apply.pages);
-    expect(JSON.stringify(renamed.journeys?.[0])).toBe(JSON.stringify({ ...applyJourney(), name: "Apply for support" }));
+    expect(JSON.stringify(renamed.journeys?.[0])).toBe(
+      JSON.stringify({ ...applyJourney(), name: "Apply for support" })
+    );
   });
 
   it("is copied deep: the copy has every own node, and shares none with the original", () => {
@@ -348,20 +423,29 @@ describe("a journey with page-only fields", () => {
     expect(copy.name).toBe("Apply (copy)");
     expect(copied.journeys?.[3]).toBe(copy);
     expect(JSON.stringify(copy.pages)).toBe(JSON.stringify(applyJourney().pages));
-    expect(readJourneys({ journey: copied }).map((entry) => entry.id)).toEqual(["apply", "plain", "public", "apply-copy"]);
+    expect(readJourneys({ journey: copied }).map((entry) => entry.id)).toEqual([
+      "apply",
+      "plain",
+      "public",
+      "apply-copy"
+    ]);
     // Nothing shared: changing the copy's alias, its worked-out value or a nested reference leaves the original alone.
     const original = configuration.journeys?.[0] as Journey;
     const alias = copy.pages[0]?.components?.[0] as unknown as { configuration: { fills: string } };
     const total = copy.pages[1]?.components?.[3] as unknown as { configuration: { value: string } };
     expect(alias).not.toBe(original.pages[0]?.components?.[0]);
-    expect(alias.configuration).not.toBe((original.pages[0]?.components?.[0] as unknown as { configuration: unknown }).configuration);
+    expect(alias.configuration).not.toBe(
+      (original.pages[0]?.components?.[0] as unknown as { configuration: unknown }).configuration
+    );
     alias.configuration.fills = "name";
     total.configuration.value = "0";
     expect(JSON.stringify(original)).toBe(JSON.stringify(applyJourney()));
     expect(copied.journeys?.[0]).toBe(original);
 
     const variantCopy = duplicateJourney(configuration, "public").journey;
-    const columns = variantCopy.pages[0]?.components?.[0] as unknown as { children: { content: Array<{ configuration: { componentId: string } }> } };
+    const columns = variantCopy.pages[0]?.components?.[0] as unknown as {
+      children: { content: Array<{ configuration: { componentId: string } }> };
+    };
     columns.children.content[0]!.configuration.componentId = "changed";
     expect(JSON.stringify(configuration.journeys?.[2])).toBe(JSON.stringify(publicVariant()));
   });
@@ -375,7 +459,8 @@ describe("a journey with page-only fields", () => {
   });
 
   it("keeps a __proto__ key of the block as a key of it through every catalog action", () => {
-    const text = '{"__proto__":{"x-owner":"team"},"journeys":[{"id":"g","pages":[{"id":"p","components":[{"id":"own","type":"text"}]}]},{"id":"h","pages":[]}]}';
+    const text =
+      '{"__proto__":{"x-owner":"team"},"journeys":[{"id":"g","pages":[{"id":"p","components":[{"id":"own","type":"text"}]}]},{"id":"h","pages":[]}]}';
     const given = (): JourneyConfiguration => JSON.parse(text) as JourneyConfiguration;
     const kept = (block: JourneyConfiguration): void => {
       expect(Object.prototype.hasOwnProperty.call(block, "__proto__")).toBe(true);
@@ -392,14 +477,18 @@ describe("a journey with page-only fields", () => {
 });
 
 describe("the ids a host names something else by", () => {
-  it("never gives a journey the id \"form\" or \"journey\", which a host reads as the whole form and the default journey", () => {
+  it('never gives a journey the id "form" or "journey", which a host reads as the whole form and the default journey', () => {
     expect(RESERVED_JOURNEY_IDS).toEqual(["form", "journey"]);
     expect(uniqueJourneyId(journeyIdFromName("Form"), [])).toBe("form-1");
     expect(uniqueJourneyId(journeyIdFromName(""), [])).toBe("journey-1");
     expect(uniqueJourneyId("journey", ["journey-1"])).toBe("journey-2");
     expect(() => addJourney(undefined, journey("form"))).toThrow(/host names the whole form/);
-    expect(() => replaceJourney({ journeys: [journey("intake")] }, "intake", journey("journey"))).toThrow(/default journey/);
-    expect(() => duplicateJourney({ journeys: [journey("intake")] }, "intake", { id: "form" })).toThrow(/cannot be a journey id/);
+    expect(() => replaceJourney({ journeys: [journey("intake")] }, "intake", journey("journey"))).toThrow(
+      /default journey/
+    );
+    expect(() => duplicateJourney({ journeys: [journey("intake")] }, "intake", { id: "form" })).toThrow(
+      /cannot be a journey id/
+    );
     // One a file already declares is listed and edited as it is.
     const declared = { journeys: [journey("form")] };
     expect(journeysOf(declared).map((entry) => entry.id)).toEqual(["form"]);

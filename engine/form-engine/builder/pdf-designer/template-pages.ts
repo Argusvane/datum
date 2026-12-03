@@ -49,7 +49,11 @@ export interface TemplatePageViewer {
   /** Redraws the areas; `selectedId` gets the handles. */
   setAreas(areas: readonly PdfTemplateArea[], selectedId: string | undefined): void;
   /** Redraws the template's field boxes: filled when mapped, highlighted when focused. */
-  setMapped(mapped: ReadonlySet<string>, focusedField: string | undefined, unresolved?: ReadonlyMap<string, string>): void;
+  setMapped(
+    mapped: ReadonlySet<string>,
+    focusedField: string | undefined,
+    unresolved?: ReadonlyMap<string, string>
+  ): void;
   select(id: string | undefined): void;
   /** A zoom factor over the width that fits the column, or `"fit"`. */
   zoom(value: number | "fit"): void;
@@ -86,15 +90,44 @@ interface PageEntry {
 }
 
 type Drag =
-  | { kind: "draw"; page: PageEntry; start: { x: number; y: number }; draft: SVGRectElement; rect: PdfAreaRect | undefined }
-  | { kind: "move"; page: PageEntry; id: string; start: { x: number; y: number }; from: PdfAreaRect; rect: PdfAreaRect; moved: boolean }
-  | { kind: "resize"; page: PageEntry; id: string; handle: Handle; start: { x: number; y: number }; from: PdfAreaRect; rect: PdfAreaRect; moved: boolean };
+  | {
+      kind: "draw";
+      page: PageEntry;
+      start: { x: number; y: number };
+      draft: SVGRectElement;
+      rect: PdfAreaRect | undefined;
+    }
+  | {
+      kind: "move";
+      page: PageEntry;
+      id: string;
+      start: { x: number; y: number };
+      from: PdfAreaRect;
+      rect: PdfAreaRect;
+      moved: boolean;
+    }
+  | {
+      kind: "resize";
+      page: PageEntry;
+      id: string;
+      handle: Handle;
+      start: { x: number; y: number };
+      from: PdfAreaRect;
+      rect: PdfAreaRect;
+      moved: boolean;
+    };
 
 /**
  * `from` with the edges `handle` names moved by `dx`, `dy`, each stopped at the page's edge so
  * the edges the author did not drag stay where they were.
  */
-function resized(from: PdfAreaRect, handle: Handle, dx: number, dy: number, page: { width: number; height: number }): PdfAreaRect {
+function resized(
+  from: PdfAreaRect,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  page: { width: number; height: number }
+): PdfAreaRect {
   const within = (value: number, limit: number): number => Math.min(Math.max(0, value), limit);
   let left = from.x;
   let right = from.x + from.width;
@@ -113,7 +146,12 @@ function resized(from: PdfAreaRect, handle: Handle, dx: number, dy: number, page
     bottom = within(bottom + dy, page.height);
   }
   // A handle dragged past the opposite edge flips the box rather than folding it.
-  return { x: Math.min(left, right), y: Math.min(top, bottom), width: Math.abs(right - left), height: Math.abs(bottom - top) };
+  return {
+    x: Math.min(left, right),
+    y: Math.min(top, bottom),
+    width: Math.abs(right - left),
+    height: Math.abs(bottom - top)
+  };
 }
 
 function sameRect(a: PdfAreaRect, b: PdfAreaRect): boolean {
@@ -206,7 +244,12 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     const esc = options.escape;
     // Numbers at the write site, whatever the layout held: these go into SVG attributes.
     const finite = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
-    const rect = { x: finite(area.rect.x), y: finite(area.rect.y), width: finite(area.rect.width), height: finite(area.rect.height) };
+    const rect = {
+      x: finite(area.rect.x),
+      y: finite(area.rect.y),
+      width: finite(area.rect.width),
+      height: finite(area.rect.height)
+    };
     const check = area.draw?.kind === "check";
     const fillable = area.field !== undefined;
     const label = area.label ?? area.id;
@@ -214,8 +257,16 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     const handles = isSelected
       ? HANDLES.map((handle) => {
           const size = handleSize();
-          const cx = handle.includes("w") ? rect.x : handle.includes("e") ? rect.x + rect.width : rect.x + rect.width / 2;
-          const cy = handle.includes("n") ? rect.y : handle.includes("s") ? rect.y + rect.height : rect.y + rect.height / 2;
+          const cx = handle.includes("w")
+            ? rect.x
+            : handle.includes("e")
+              ? rect.x + rect.width
+              : rect.x + rect.width / 2;
+          const cy = handle.includes("n")
+            ? rect.y
+            : handle.includes("s")
+              ? rect.y + rect.height
+              : rect.y + rect.height / 2;
           return `<rect class="dpd-area__handle" data-handle="${handle}" x="${(cx - size / 2).toFixed(2)}" y="${(cy - size / 2).toFixed(2)}" width="${size.toFixed(2)}" height="${size.toFixed(2)}" vector-effect="non-scaling-stroke"></rect>`;
         }).join("")
       : "";
@@ -241,7 +292,12 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       return;
     }
     for (const page of pages) {
-      page.fields.innerHTML = templateFieldBoxesHtml(inspection, page.index, { mapped, unresolved, escape: options.escape, text: words() });
+      page.fields.innerHTML = templateFieldBoxesHtml(inspection, page.index, {
+        mapped,
+        unresolved,
+        escape: options.escape,
+        text: words()
+      });
       if (focusedField !== undefined) {
         page.fields.querySelector(byAttribute("data-field", focusedField))?.classList.add("is-focused");
       }
@@ -338,7 +394,14 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       }
     } catch (failure) {
       if (ticket() && status === "loading") {
-        setStatus("blank", builderText("pdf.pages.unavailable", { reason: failure instanceof Error ? failure.message : String(failure) }, words()));
+        setStatus(
+          "blank",
+          builderText(
+            "pdf.pages.unavailable",
+            { reason: failure instanceof Error ? failure.message : String(failure) },
+            words()
+          )
+        );
       }
     } finally {
       if (page.rendering === wanted) {
@@ -425,7 +488,14 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         renderVisible(ticket);
       } catch (failure) {
         if (ticket()) {
-          setStatus("blank", builderText("pdf.pages.unavailable", { reason: failure instanceof Error ? failure.message : String(failure) }, words()));
+          setStatus(
+            "blank",
+            builderText(
+              "pdf.pages.unavailable",
+              { reason: failure instanceof Error ? failure.message : String(failure) },
+              words()
+            )
+          );
         }
       }
     })();
@@ -451,7 +521,15 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       overlay.append(fields, areasGroup);
       wrapper.append(overlay);
       scroll.append(wrapper);
-      return { index: page.index, width: page.width, height: page.height, element: wrapper, overlay, fields, areas: areasGroup };
+      return {
+        index: page.index,
+        width: page.width,
+        height: page.height,
+        element: wrapper,
+        overlay,
+        fields,
+        areas: areasGroup
+      };
     });
   };
 
@@ -499,7 +577,16 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       if (!area) {
         return;
       }
-      drag = { kind: "resize", page, id, handle: handleEl.getAttribute("data-handle") as Handle, start, from: { ...area.rect }, rect: { ...area.rect }, moved: false };
+      drag = {
+        kind: "resize",
+        page,
+        id,
+        handle: handleEl.getAttribute("data-handle") as Handle,
+        start,
+        from: { ...area.rect },
+        rect: { ...area.rect },
+        moved: false
+      };
     } else if (areaEl) {
       const id = areaEl.getAttribute("data-area") ?? "";
       const area = areas.find((entry) => entry.id === id);
@@ -556,7 +643,10 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       setAttributes(drag.draft, { x: drag.rect.x, y: drag.rect.y, width: drag.rect.width, height: drag.rect.height });
       return;
     }
-    const next = drag.kind === "move" ? { ...drag.from, x: drag.from.x + dx, y: drag.from.y + dy } : resized(drag.from, drag.handle, dx, dy, size);
+    const next =
+      drag.kind === "move"
+        ? { ...drag.from, x: drag.from.x + dx, y: drag.from.y + dy }
+        : resized(drag.from, drag.handle, dx, dy, size);
     drag.rect = clampAreaRect(next, size);
     drag.moved = true;
     const group = page.areas.querySelector<SVGGElement>(byAttribute("data-area", drag.id));
@@ -604,13 +694,21 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       return;
     }
     const step = event.shiftKey ? NUDGE_FAST : NUDGE;
-    const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step]
+    };
     const move = delta[event.key];
     if (!move) {
       return;
     }
     event.preventDefault();
-    const next = clampAreaRect({ ...area.rect, x: area.rect.x + move[0], y: area.rect.y + move[1] }, { width: page.width, height: page.height });
+    const next = clampAreaRect(
+      { ...area.rect, x: area.rect.x + move[0], y: area.rect.y + move[1] },
+      { width: page.width, height: page.height }
+    );
     if (!sameRect(next, area.rect)) {
       options.onAreaChange(area.id, next);
     }

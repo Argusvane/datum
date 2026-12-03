@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
-import { BuilderController, DatumBuilderElement, type BuilderMode, type BuilderModeContext, type ComponentNode } from "@argusvane/datum-engine";
+import {
+  BuilderController,
+  DatumBuilderElement,
+  type BuilderMode,
+  type BuilderModeContext,
+  type ComponentNode
+} from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { FormDefinition, PdfGeneratedLayout, PdfRenderProvider } from "@argusvane/datum-engine";
 
@@ -25,7 +31,11 @@ interface Canvas extends HTMLElement {
   zoomTo(value: number | "fit" | "fit-width"): void;
   measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number };
   fitIfOverflowing(): void;
-  showSurface(surface: HTMLElement | undefined, styles?: string, options?: { zoom?: (to: number | "fit") => void; zoomable?: boolean; tryable?: boolean }): void;
+  showSurface(
+    surface: HTMLElement | undefined,
+    styles?: string,
+    options?: { zoom?: (to: number | "fit") => void; zoomable?: boolean; tryable?: boolean }
+  ): void;
 }
 
 function generated(id: string): PdfGeneratedLayout {
@@ -37,7 +47,11 @@ function generated(id: string): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
@@ -46,15 +60,31 @@ const provider = (): PdfRenderProvider =>
   ({
     id: "fake",
     abiVersion: "1.0.0",
-    render: async () => ({ bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" }),
-    inspect: async () => ({ pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false })
+    render: async () => ({
+      bytes: new TextEncoder().encode("%PDF-fake"),
+      pageCount: 1,
+      pages: [],
+      warnings: [],
+      providerId: "fake"
+    }),
+    inspect: async () => ({
+      pageCount: 1,
+      pages: [{ index: 1, width: 612, height: 792 }],
+      fields: [],
+      hasXfa: false,
+      encrypted: false
+    })
   }) as unknown as PdfRenderProvider;
 
-const canvasOf = (element: DatumFormBuilderElement): Canvas => element.builder!.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
+const canvasOf = (element: DatumFormBuilderElement): Canvas =>
+  element.builder!.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
 
 async function onPdf(): Promise<{ element: DatumFormBuilderElement; canvas: Canvas; root: ShadowRoot }> {
   const element = document.createElement("datum-form-builder");
-  element.definition = { ...sampleDefinition(), pdf: { layouts: [generated("letter"), generated("a4")] } } as FormDefinition;
+  element.definition = {
+    ...sampleDefinition(),
+    pdf: { layouts: [generated("letter"), generated("a4")] }
+  } as FormDefinition;
   element.pdfSupport = { provider: provider() };
   document.body.append(element);
   await until(() => element.pdfMode !== undefined);
@@ -108,13 +138,22 @@ describe("the canvas bar on a PDF layout", () => {
 });
 
 describe("a surface on the canvas", () => {
-  const root: ComponentNode = { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } };
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: { title: "Sample" },
+    children: { content: [] }
+  };
 
   it("hides the zoom tools for a surface that says it is not zoomable, and Try it unless it opts in", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: root };
     document.body.append(element);
-    await until(() => (element.shadowRoot?.querySelector("datum-builder-canvas") as Canvas | null)?.shadowRoot?.querySelector(".canvas-page"));
+    await until(() =>
+      (element.shadowRoot?.querySelector("datum-builder-canvas") as Canvas | null)?.shadowRoot?.querySelector(
+        ".canvas-page"
+      )
+    );
     const canvas = element.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
     const shadow = canvas.shadowRoot!;
     expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(false);
@@ -169,7 +208,10 @@ const OVERFLOW = { sheetWidth: 816, sheetHeight: 1056, roomWidth: 600, roomHeigh
 describe("the auto-fit of a fixed sheet", () => {
   it("fits on first show through the paint, and again for another layout after the author zoomed", async () => {
     const element = document.createElement("datum-form-builder");
-    element.definition = { ...sampleDefinition(), pdf: { layouts: [generated("letter"), generated("a4")] } } as FormDefinition;
+    element.definition = {
+      ...sampleDefinition(),
+      pdf: { layouts: [generated("letter"), generated("a4")] }
+    } as FormDefinition;
     element.pdfSupport = { provider: provider() };
     document.body.append(element);
     await until(() => canvasOf(element)?.shadowRoot?.querySelector(".canvas-page"));
@@ -198,7 +240,11 @@ describe("the auto-fit of a fixed sheet", () => {
     expect(fitted).toBeLessThan(1);
     const page = root.querySelector<HTMLElement>(".canvas-page")!;
     const writes: number[] = [];
-    Object.defineProperty(page, "scrollTop", { configurable: true, get: () => 40, set: (value: number) => void writes.push(value) });
+    Object.defineProperty(page, "scrollTop", {
+      configurable: true,
+      get: () => 40,
+      set: (value: number) => void writes.push(value)
+    });
     canvas.fitIfOverflowing();
     canvas.fitIfOverflowing();
     expect(canvas.zoom).toBe(fitted);
@@ -268,7 +314,10 @@ describe("the auto-fit of a fixed sheet", () => {
 describe("surfaces through the shell", () => {
   function notesMode(): BuilderMode & { context: BuilderModeContext | undefined } {
     const controller = new BuilderController();
-    controller.setOptions({ initialRoot: { id: "notes-root", type: "form", configuration: { title: "Notes" }, children: { content: [] } }, componentTypes: [{ type: "text", label: "Note" }] });
+    controller.setOptions({
+      initialRoot: { id: "notes-root", type: "form", configuration: { title: "Notes" }, children: { content: [] } },
+      componentTypes: [{ type: "text", label: "Note" }]
+    });
     const mode: BuilderMode & { context: BuilderModeContext | undefined } = {
       id: "notes",
       label: "Notes",
@@ -283,9 +332,15 @@ describe("surfaces through the shell", () => {
 
   async function withNotes(): Promise<{ mode: ReturnType<typeof notesMode>; shadow: ShadowRoot; canvas: Canvas }> {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
-    element.options = { initialRoot: { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } } };
+    element.options = {
+      initialRoot: { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } }
+    };
     document.body.append(element);
-    await until(() => (element.shadowRoot?.querySelector("datum-builder-canvas") as Canvas | null)?.shadowRoot?.querySelector(".canvas-page"));
+    await until(() =>
+      (element.shadowRoot?.querySelector("datum-builder-canvas") as Canvas | null)?.shadowRoot?.querySelector(
+        ".canvas-page"
+      )
+    );
     const mode = notesMode();
     element.addMode(mode);
     element.setMode("notes");

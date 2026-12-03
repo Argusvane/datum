@@ -6,7 +6,14 @@
  * capabilities it was asked for; and the builder canvas may wrap what was drawn.
  */
 import type { RenderComponentModel } from "../core/component-model.js";
-import { usedContainerCapabilities, type AdapterSource, type GridAdapter, type ResolvedAdapter, type StepsAdapter, type TabsAdapter } from "./contract.js";
+import {
+  usedContainerCapabilities,
+  type AdapterSource,
+  type GridAdapter,
+  type ResolvedAdapter,
+  type StepsAdapter,
+  type TabsAdapter
+} from "./contract.js";
 import type { TemplateResult } from "./lit.js";
 import type { LiveContext } from "./mount.js";
 
@@ -26,7 +33,10 @@ export interface ContainerDrawn<A> {
   inner: TemplateResult;
 }
 
-export function drawContainer<S extends CapabilityState, A extends (TabsAdapter | GridAdapter | StepsAdapter) & { template(state: S): TemplateResult }>(
+export function drawContainer<
+  S extends CapabilityState,
+  A extends (TabsAdapter | GridAdapter | StepsAdapter) & { template(state: S): TemplateResult }
+>(
   live: LiveContext,
   node: { id: string; type: string; key: string; model: RenderComponentModel },
   resolved: ResolvedAdapter<A> | undefined,
@@ -41,7 +51,10 @@ export function drawContainer<S extends CapabilityState, A extends (TabsAdapter 
   let via = resolved?.via ?? node.type;
   if (resolved === undefined || resolved.from === "datum" || resolved.from === "datum-base") {
     live.report(`${node.id}: component "${node.type}"`);
-    live.warnOnce(`type:${node.type}`, `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`);
+    live.warnOnce(
+      `type:${node.type}`,
+      `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`
+    );
   }
   let drawn = live.call("template", node.key, () => adapter.template(state));
   if (drawn === undefined && adapter !== datums) {
@@ -58,7 +71,10 @@ export function drawContainer<S extends CapabilityState, A extends (TabsAdapter 
   const hook = live.options.canvasHooks?.renderContainer;
   if (hook) {
     const base = inner;
-    inner = live.call("renderContainer", node.key, () => hook({ model: node.model, kind: canvas.kind, label: canvas.label, slots: canvas.slots() }, base)) ?? base;
+    inner =
+      live.call("renderContainer", node.key, () =>
+        hook({ model: node.model, kind: canvas.kind, label: canvas.label, slots: canvas.slots() }, base)
+      ) ?? base;
   }
   return { adapter, from, inner };
 }

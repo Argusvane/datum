@@ -6,7 +6,12 @@
  * cycle or a bigint inside); anything else (null, undefined) is empty.
  */
 export function answerText(value: unknown): string {
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
+  ) {
     return String(value);
   }
   if (value !== null && typeof value === "object") {

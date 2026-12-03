@@ -131,7 +131,12 @@ function merge(a: Shape, b: Shape): Shape {
   switch (a.kind) {
     case "string": {
       const other = b as Extract<Shape, { kind: "string" }>;
-      return { kind: "string", nullable, formats: new Set([...a.formats, ...other.formats]), multiline: a.multiline || other.multiline };
+      return {
+        kind: "string",
+        nullable,
+        formats: new Set([...a.formats, ...other.formats]),
+        multiline: a.multiline || other.multiline
+      };
     }
     case "array": {
       const other = b as Extract<Shape, { kind: "array" }>;
@@ -188,7 +193,9 @@ function toNode(shape: Shape, key: string, path: string, words: BuilderWords, co
       addNote(node, {
         code: "several-kinds",
         level: "warning",
-        message: words.text("dataModel.sample.severalKinds", { kinds: [...shape.kinds].sort().join(words.text("dataModel.sep")) })
+        message: words.text("dataModel.sample.severalKinds", {
+          kinds: [...shape.kinds].sort().join(words.text("dataModel.sep"))
+        })
       });
       return node;
     }
@@ -202,7 +209,13 @@ function toNode(shape: Shape, key: string, path: string, words: BuilderWords, co
       return node;
     }
     case "object": {
-      const node: DataModelNode = { key, path, kind: "object", children: [], ...(shape.nullable ? { nullable: true } : {}) };
+      const node: DataModelNode = {
+        key,
+        path,
+        kind: "object",
+        children: [],
+        ...(shape.nullable ? { nullable: true } : {})
+      };
       // Each member is a place, so an object with more than the cap ends here, before its keys are made.
       if (count.places + shape.keys.size > MAX_SCHEMA_NODES) {
         throw new Error(words.text("dataModel.sample.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));

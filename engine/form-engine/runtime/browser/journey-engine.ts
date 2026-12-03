@@ -217,7 +217,11 @@ export interface JourneyChecks {
   /** The check out at the host's server, while it is out. */
   pending(): { readonly inSubmit: boolean } | undefined;
   /** Continue's check against the host's server; `undefined` when the page may be left, else why not. */
-  checkPage(active: ActiveJourney, pageId: string, onUnavailable: JourneyServerUnavailable): Promise<JourneyBlockReason | undefined>;
+  checkPage(
+    active: ActiveJourney,
+    pageId: string,
+    onUnavailable: JourneyServerUnavailable
+  ): Promise<JourneyBlockReason | undefined>;
   /** The journey's check at its end, over the values the envelope will carry; `undefined` when the submission may go on. */
   checkEnd(
     active: ActiveJourney | undefined,
@@ -273,7 +277,12 @@ export interface JourneyNavigation {
    * `translations` is the definition's map and `catalog` the host's,
    * so a message is worded in the run's locale, the catalog first.
    */
-  ownFieldErrors(state: { values: Record<string, unknown>; locale: string; translations?: FormTranslations | undefined; catalog?: TranslationCatalog | undefined }): Promise<ValidationResult["errors"]>;
+  ownFieldErrors(state: {
+    values: Record<string, unknown>;
+    locale: string;
+    translations?: FormTranslations | undefined;
+    catalog?: TranslationCatalog | undefined;
+  }): Promise<ValidationResult["errors"]>;
   /**
    * Takes the person to the earliest page on the path that holds one of `componentIds` (the
    * components of the errors that block, read only once a journey runs), at once and without
@@ -410,8 +419,14 @@ export interface JourneyServerCheckKit {
   /** The reply's errors, or `undefined` when it is no reply at all. */
   normalizeReply(reply: unknown, resolve?: JourneyPathResolver): HostError[] | undefined;
   /** A page's check keeps the errors naming its components, those naming none, and those naming a component the form does not have (as the form's own). */
-  scopeToPage(errors: readonly HostError[], members: ReadonlySet<string>, isComponent: (componentId: string) => boolean): HostError[];
-  outcomeOf(errors: readonly { severity?: HostError["severity"] }[]): Extract<JourneyCheckOutcome, "clean" | "invalid" | "warnings">;
+  scopeToPage(
+    errors: readonly HostError[],
+    members: ReadonlySet<string>,
+    isComponent: (componentId: string) => boolean
+  ): HostError[];
+  outcomeOf(
+    errors: readonly { severity?: HostError["severity"] }[]
+  ): Extract<JourneyCheckOutcome, "clean" | "invalid" | "warnings">;
 }
 
 export interface JourneyEngine {
@@ -445,14 +460,20 @@ export interface JourneyEngine {
   renderRoot(root: ComponentNode, presentation: PresentationIndex): ComponentNode;
   /** What to do with the journey a draft carries. */
   restore(
-    saved: { id: string; page: string; completed: readonly string[]; written?: unknown; returnTo?: unknown } | undefined,
+    saved:
+      { id: string; page: string; completed: readonly string[]; written?: unknown; returnTo?: unknown } | undefined,
     journeys: readonly Journey[],
     running: boolean
   ): JourneyRestorePlan;
   /** The paths a presentation's worked-out values still work out (what a draft's `written` is kept to). */
   workedOutTargets(presentation: PresentationIndex | undefined): Set<string>;
   /** Where a restored journey lands. */
-  landing(trace: JourneyTrace, completed: readonly string[], pageId: string, wanted: string | undefined): JourneyLanding;
+  landing(
+    trace: JourneyTrace,
+    completed: readonly string[],
+    pageId: string,
+    wanted: string | undefined
+  ): JourneyLanding;
   /** The journey as a draft, a submission and the sandbox name it. */
   describe(active: ActiveJourneyPlan | undefined): { journeyId: string } | undefined;
   readonly serverCheck: JourneyServerCheckKit;

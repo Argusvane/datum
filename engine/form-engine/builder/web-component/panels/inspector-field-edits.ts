@@ -5,15 +5,16 @@
  * stale entries, and a Pattern preset. Each writes the draft; the inspector calls these from its
  * listeners, handing itself over as an {@link InspectorInternals}.
  */
-import { base64ToBytes, matchesAccept, readAcceptTokens, type Base64FileAttachment } from "../../../core/schema/file-upload.js";
+import {
+  base64ToBytes,
+  matchesAccept,
+  readAcceptTokens,
+  type Base64FileAttachment
+} from "../../../core/schema/file-upload.js";
 import { readIccColorSpace } from "../../../core/schema/pdf-layout.js";
 import { embeddedBytesProblem } from "../../definition-budget.js";
 import { encodeBase64 } from "../../../render/core/file-storage.js";
-import {
-  patternPresetWrites,
-  valueMapWith,
-  valueMapWithout
-} from "../../property-editor/inspector-model.js";
+import { patternPresetWrites, valueMapWith, valueMapWithout } from "../../property-editor/inspector-model.js";
 import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../builder-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { formLoad, hold, newest } from "../../held.js";
@@ -34,7 +35,12 @@ export function fileErrors(panel: InspectorInternals, nodeId: string): Map<strin
  * nothing. The input is reset so the same file can be picked again after a fix. A file picked
  * into the same control after it wins: this one, still being read, is dropped.
  */
-export async function applyFileEdit(panel: InspectorInternals, nodeId: string, path: string, input: HTMLInputElement): Promise<void> {
+export async function applyFileEdit(
+  panel: InspectorInternals,
+  nodeId: string,
+  path: string,
+  input: HTMLInputElement
+): Promise<void> {
   const file = input.files?.[0];
   input.value = "";
   if (!file) {
@@ -52,7 +58,10 @@ export async function applyFileEdit(panel: InspectorInternals, nodeId: string, p
   }
   // Picked for this form's component: another form loaded while the file is read gets none of
   // it, and neither does a newer pick into the same control.
-  const ticket = hold(formLoad(() => panel.ctrl), newest(panel, `file\u0000${nodeId}\u0000${path}`));
+  const ticket = hold(
+    formLoad(() => panel.ctrl),
+    newest(panel, `file\u0000${nodeId}\u0000${path}`)
+  );
   let data: string;
   try {
     data = await encodeBase64(file);
@@ -66,13 +75,16 @@ export async function applyFileEdit(panel: InspectorInternals, nodeId: string, p
     return;
   }
   if (accept.some((token) => /icc/i.test(token)) && readIccColorSpace(base64ToBytes(data)) === undefined) {
-    refuse(`"${file.name}" is not an ICC profile (no profile signature, or a colour space other than Gray, RGB or CMYK).`);
+    refuse(
+      `"${file.name}" is not an ICC profile (no profile signature, or a colour space other than Gray, RGB or CMYK).`
+    );
     return;
   }
   const envelope: Base64FileAttachment = { storage: "base64", name: file.name, type: file.type, size: file.size, data };
   // The file is embedded in the definition as base64: the one it replaces is counted out, and a
   // form that would pass the load limit with this one in is left as it is (it would never reopen).
-  const bytesOf = (value: unknown): number => (value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length);
+  const bytesOf = (value: unknown): number =>
+    value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length;
   const replaced = panel.ctrl?.draftProperty(nodeId, path) as { storage?: unknown } | undefined;
   const heavy = embeddedBytesProblem(
     "file.embed.heavy",
@@ -99,7 +111,13 @@ export async function applyFileEdit(panel: InspectorInternals, nodeId: string, p
  * removed on "Same value", and goes to the draft whole — and is removed when it becomes empty,
  * so a layout never carries `values: {}`. Save lands it as one undo step with the rest of the draft.
  */
-export function applyValueMapEdit(panel: InspectorInternals, nodeId: string, path: string, key: string, target: string): void {
+export function applyValueMapEdit(
+  panel: InspectorInternals,
+  nodeId: string,
+  path: string,
+  key: string,
+  target: string
+): void {
   panel.ctrl?.setDraftProperty(nodeId, path, valueMapWith(panel.ctrl.draftProperty(nodeId, path), key, target));
 }
 
@@ -147,7 +165,12 @@ export function applyValueMapStale(panel: InspectorInternals, nodeId: string, pa
   }
 }
 
-export function applyFileChoice(panel: InspectorInternals, nodeId: string, path: string, select: HTMLSelectElement): void {
+export function applyFileChoice(
+  panel: InspectorInternals,
+  nodeId: string,
+  path: string,
+  select: HTMLSelectElement
+): void {
   const value = select.value;
   if (value === FILE_CHOICE_UPLOAD) {
     // No repaint here: the picker's `change` must reach the input that opened the dialog,

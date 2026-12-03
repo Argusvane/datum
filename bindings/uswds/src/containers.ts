@@ -34,7 +34,11 @@ export function createContainers(lit: Lit) {
   const { html, ifDefined, nothing } = lit;
 
   /** A heading of `level`, clamped to what HTML has. */
-  const heading = (level: number, props: { id?: string | undefined; className: string; focusable?: boolean }, content: View | string): TemplateResult => {
+  const heading = (
+    level: number,
+    props: { id?: string | undefined; className: string; focusable?: boolean },
+    content: View | string
+  ): TemplateResult => {
     const id = ifDefined(props.id);
     const tabindex = props.focusable === true ? "-1" : nothing;
     switch (Math.min(6, Math.max(1, Math.round(level)))) {
@@ -56,7 +60,9 @@ export function createContainers(lit: Lit) {
   /** The asterisk a labelled container's legend carries when its mark is required (USWDS marks the required ones). */
   const requiredOf = (s: Pick<GroupState, "legendMark" | "words">): View => {
     const mark = s.legendMark === "required" ? s.words("required") : "";
-    return mark === "" ? nothing : html` <abbr title=${s.words("requiredTitle")} class="usa-hint usa-hint--required">${mark}</abbr>`;
+    return mark === ""
+      ? nothing
+      : html` <abbr title=${s.words("requiredTitle")} class="usa-hint usa-hint--required">${mark}</abbr>`;
   };
 
   // ── Fieldset ───────────────────────────────────────────────────────────────────────────────
@@ -84,7 +90,8 @@ export function createContainers(lit: Lit) {
     kind: "group",
     name: "uswds-button-group",
     capabilities: {},
-    template: (s) => html`<ul class=${cls("usa-button-group", ...s.classNames)}>${s.eachItem((item) => html`<li class="usa-button-group__item">${item.content}</li>`)}</ul>`
+    template: (s) =>
+      html`<ul class=${cls("usa-button-group", ...s.classNames)}>${s.eachItem((item) => html`<li class="usa-button-group__item">${item.content}</li>`)}</ul>`
   };
 
   // ── Tabs ───────────────────────────────────────────────────────────────────────────────────
@@ -96,7 +103,10 @@ export function createContainers(lit: Lit) {
     behaviour: { keyboard: "renderer" },
     template(s: TabsState): TemplateResult {
       const legendId = `${s.key}__name`;
-      const legend = s.legend !== undefined ? html`<p id=${legendId} class=${cls("usa-legend", s.hideLegend && "usa-sr-only")}>${s.legend}</p>` : nothing;
+      const legend =
+        s.legend !== undefined
+          ? html`<p id=${legendId} class=${cls("usa-legend", s.hideLegend && "usa-sr-only")}>${s.legend}</p>`
+          : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
@@ -159,7 +169,14 @@ export function createContainers(lit: Lit) {
     template(s: GridState): TemplateResult {
       const stacked = s.layout === "stacked";
       const actions = s.offers.remove || s.offers.reorder;
-      const rowButton = (offered: boolean, press: (() => void) | undefined, caption: string, action: string, row: GridRow, extra?: string): View =>
+      const rowButton = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        action: string,
+        row: GridRow,
+        extra?: string
+      ): View =>
         offered
           ? html`<li class="usa-button-group__item"><button
               type="button"
@@ -177,33 +194,40 @@ export function createContainers(lit: Lit) {
         return html`<tr data-row-index=${row.index}>
           ${s.showRowNumbers ? html`<th scope="row" id=${nameId} data-label=${row.label}>${row.label}</th>` : nothing}
           ${row.cells.map((cell, at) => html`<td data-label=${labelOf(cell.columnId)} data-column-id=${cell.columnId}>${at === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="usa-sr-only">${row.label}</span>` : nothing}${cell.content}</td>`)}
-          ${actions
-            ? html`<td class="datum-usa-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="usa-sr-only">${row.label}</span>` : nothing}<ul class="usa-button-group">${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "datum-usa-remove")}</ul></td>`
-            : nothing}
+          ${
+            actions
+              ? html`<td class="datum-usa-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="usa-sr-only">${row.label}</span>` : nothing}<ul class="usa-button-group">${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "datum-usa-remove")}</ul></td>`
+              : nothing
+          }
         </tr>`;
       });
 
-      const head =
-        s.showHeader
-          ? html`<thead><tr>
+      const head = s.showHeader
+        ? html`<thead><tr>
               ${s.showRowNumbers ? html`<td class="datum-usa-grid-number"></td>` : nothing}
               ${s.columns.map((column) => html`<th scope="col" data-column-id=${column.id}>${column.label}${column.required ? requiredOf({ legendMark: "required", words: s.words }) : nothing}</th>`)}
               ${actions ? html`<th scope="col">${s.captions.actions}</th>` : nothing}
             </tr></thead>`
-          : nothing;
+        : nothing;
 
-      const described = [s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [
+        s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
       const invalid = s.errors.length > 0;
       return html`<div class=${cls("usa-form-group", invalid && "usa-form-group--error", ...s.classNames)}>
         <fieldset id=${s.id} class="usa-fieldset" aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
           ${s.legend !== undefined ? html`<legend id="${s.key}__group-label" class=${cls("usa-legend", s.hideLegend ? "usa-sr-only" : s.level <= 1 && "usa-legend--large")}>${s.legend}${requiredOf(s)}</legend>` : nothing}
           ${s.legend !== undefined && s.hint !== undefined ? html`<span id=${ifDefined(s.hintId)} class="usa-hint">${s.hint}</span>` : nothing}
           ${invalid && s.errorId !== undefined ? html`<span id=${s.errorId} class="usa-error-message" role="alert">${s.errors.join("; ")}</span>` : nothing}
-          ${s.rows.length === 0
-            ? html`<p class="usa-hint">${s.captions.empty}</p>`
-            : html`<table class=${cls("usa-table", "usa-table--borderless", !stacked && "usa-table--stacked", stacked && "datum-usa-grid--stacked", "datum-usa-grid")}>${head}<tbody>${rows}</tbody></table>`}
-          ${s.offers.add
-            ? html`<button
+          ${
+            s.rows.length === 0
+              ? html`<p class="usa-hint">${s.captions.empty}</p>`
+              : html`<table class=${cls("usa-table", "usa-table--borderless", !stacked && "usa-table--stacked", stacked && "datum-usa-grid--stacked", "datum-usa-grid")}>${head}<tbody>${rows}</tbody></table>`
+          }
+          ${
+            s.offers.add
+              ? html`<button
                 type="button"
                 id=${s.addId}
                 class="usa-button usa-button--outline"
@@ -211,7 +235,8 @@ export function createContainers(lit: Lit) {
                 ?disabled=${s.add === undefined}
                 @click=${() => s.add?.()}
               >${s.captions.add}</button>`
-            : nothing}
+              : nothing
+          }
         </fieldset>
       </div>`;
     }
@@ -248,7 +273,10 @@ export function createContainers(lit: Lit) {
       if (s.flat || s.steps.length === 0) {
         return html`<div class=${root} data-step-container=${s.id}>${panels}</div>`;
       }
-      const at = Math.max(0, s.steps.findIndex((step) => step.shown));
+      const at = Math.max(
+        0,
+        s.steps.findIndex((step) => step.shown)
+      );
       const current = s.steps[at];
       // complete / current / incomplete are usa-step-indicator's three; a step visited and not completed is still to do.
       const segment = (step: StepState): TemplateResult => html`<li

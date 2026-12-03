@@ -19,11 +19,21 @@ const fixedClock = (): (() => number) => {
 };
 
 function run(inputs: FormTestsInput[], extra: Partial<Parameters<typeof runFormTests>[0]> = {}): Promise<Report> {
-  return runFormTests({ inputs, runner: "both", coverage: false, failOn: "failed", startedAt: STARTED_AT, now: fixedClock(), ...extra });
+  return runFormTests({
+    inputs,
+    runner: "both",
+    coverage: false,
+    failOn: "failed",
+    startedAt: STARTED_AT,
+    now: fixedClock(),
+    ...extra
+  });
 }
 
 function statuses(report: Report): Record<string, string> {
-  return Object.fromEntries(report.forms.flatMap((form) => form.scenarios.map((scenario) => [scenario.name, scenario.status])));
+  return Object.fromEntries(
+    report.forms.flatMap((form) => form.scenarios.map((scenario) => [scenario.name, scenario.status]))
+  );
 }
 
 function plainForm(tests?: string[]): FormDefinition {
@@ -37,7 +47,9 @@ function plainForm(tests?: string[]): FormDefinition {
       configuration: { label: "Plain form" },
       children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] }
     },
-    ...(tests !== undefined ? { tests: { scenarios: tests.map((source, index) => ({ id: `t${index + 1}`, source })) } } : {})
+    ...(tests !== undefined
+      ? { tests: { scenarios: tests.map((source, index) => ({ id: `t${index + 1}`, source })) } }
+      : {})
   } as unknown as FormDefinition;
 }
 
@@ -47,20 +59,37 @@ describe("runFormTests over the fixture forms", () => {
     const all = report.forms.flatMap((form) => form.scenarios);
     expect(all.length).toBeGreaterThan(10);
     for (const scenario of all) {
-      expect(scenario.status, `${scenario.name}: ${JSON.stringify(scenario.sides)} ${JSON.stringify(scenario.parity)}`).toBe("passed");
+      expect(
+        scenario.status,
+        `${scenario.name}: ${JSON.stringify(scenario.sides)} ${JSON.stringify(scenario.parity)}`
+      ).toBe("passed");
       expect(Object.keys(scenario.sides).sort()).toEqual(["kernel", "runtime"]);
       expect(scenario.parity?.status).toMatch(/^(agree|one-sided)$/);
     }
     expect(report.verdict).toBe("passed");
     expect(exitCodeOf(report)).toBe(EXIT.passed);
-    expect(report).toMatchObject({ tool: { name: "datum-form-test", version: "0.1.0" }, startedAt: STARTED_AT, runner: "both", program: null, failOn: "failed" });
+    expect(report).toMatchObject({
+      tool: { name: "datum-form-test", version: "0.1.0" },
+      startedAt: STARTED_AT,
+      runner: "both",
+      program: null,
+      failOn: "failed"
+    });
     expect(report.forms.map((form) => form.title)).toEqual(["Form tests fixture", undefined]);
     // The sidecar beside main.json ran after the stored scenarios, as a file source.
     const sidecar = report.forms[0]?.scenarios.at(-1) as ScenarioReport;
     expect(sidecar.source).toEqual({ kind: "file", path: fixture("main.datum-test") });
     expect(sidecar.line).toBe(1);
-    expect(report.forms[0]?.sources.map((source) => source.source.kind)).toEqual([...Array(report.forms[0]!.sources.length - 1).fill("definition"), "file"]);
-    expect(report.summary).toEqual(summarize(all, report.forms.flatMap((form) => form.sources)));
+    expect(report.forms[0]?.sources.map((source) => source.source.kind)).toEqual([
+      ...Array(report.forms[0]!.sources.length - 1).fill("definition"),
+      "file"
+    ]);
+    expect(report.summary).toEqual(
+      summarize(
+        all,
+        report.forms.flatMap((form) => form.sources)
+      )
+    );
     expect(report.summary.passed).toBe(all.length);
     // The fixed clock: every duration is a whole number of ticks.
     expect(all.every((scenario) => scenario.durationMs > 0 && Number.isInteger(scenario.durationMs))).toBe(true);
@@ -101,7 +130,13 @@ describe("runFormTests over the fixture forms", () => {
   });
 
   it("is inconclusive when every scenario is skipped", async () => {
-    const report = await run([{ definition: plainForm(['test "later"\n  skip "not yet"\n  expect name visible']), path: "plain.json", sources: [] }]);
+    const report = await run([
+      {
+        definition: plainForm(['test "later"\n  skip "not yet"\n  expect name visible']),
+        path: "plain.json",
+        sources: []
+      }
+    ]);
     expect(statuses(report)).toEqual({ later: "skipped" });
     expect(report.verdict).toBe("inconclusive");
   });
@@ -150,7 +185,12 @@ describe("runFormTests over the fixture forms", () => {
 
   it("computes coverage when asked, and fails on an untested rule under failOn untested", async () => {
     const definition = plainForm(['test "fine"\n  expect name visible']);
-    (definition.root.children as unknown as { content: unknown[] }).content.push({ id: "extra", type: "text", configuration: { label: "Extra" }, rules: { visibleWhen: "name = \"x\"" } });
+    (definition.root.children as unknown as { content: unknown[] }).content.push({
+      id: "extra",
+      type: "text",
+      configuration: { label: "Extra" },
+      rules: { visibleWhen: 'name = "x"' }
+    });
     const input: FormTestsInput = { definition, path: "plain.json", sources: [] };
     const listed = await run([input], { coverage: true });
     expect(listed.forms[0]?.coverage?.untested).toBeGreaterThan(0);
@@ -166,7 +206,13 @@ describe("runFormTests over the fixture forms", () => {
   // alone (the vitest helper always gives one) would hide today() and age() from the kernel only.
   it("keeps the built-in functions on the kernel side when signatures are given", async () => {
     const clock = loadDefinitionFile(fixture("clock.json"));
-    for (const extra of [{ signatures: [] }, { signatures: [{ name: "double", min: 1, max: 1 }], functions: { double: (args: unknown[]) => Number(args[0]) * 2 } }]) {
+    for (const extra of [
+      { signatures: [] },
+      {
+        signatures: [{ name: "double", min: 1, max: 1 }],
+        functions: { double: (args: unknown[]) => Number(args[0]) * 2 }
+      }
+    ]) {
       const report = await run([clock], extra);
       for (const scenario of report.forms[0]!.scenarios) {
         expect(scenario.status, `${scenario.name}: ${JSON.stringify(scenario.sides)}`).toBe("passed");
@@ -178,14 +224,19 @@ describe("runFormTests over the fixture forms", () => {
   // The runtime checks every rule against its sandbox at submit, so a sandbox without the
   // plugin's functions refused a rule that calls one even though the runtime reads it.
   it("gives the runtime side's sandbox the plugin functions a rule calls", async () => {
-    const definition = plainForm(['test "submits"\n  set name = "ada"\n  submit\n  expect accepted\n  expect shouted = "ADA"']);
+    const definition = plainForm([
+      'test "submits"\n  set name = "ada"\n  submit\n  expect accepted\n  expect shouted = "ADA"'
+    ]);
     (definition.root.children as unknown as { content: unknown[] }).content.push({
       id: "shouted",
       type: "text",
       configuration: { label: "Shouted" },
       rules: { value: "shout(name)" }
     });
-    const extra = { signatures: [{ name: "shout", min: 1, max: 1 }], functions: { shout: (args: unknown[]) => String(args[0]).toUpperCase() } };
+    const extra = {
+      signatures: [{ name: "shout", min: 1, max: 1 }],
+      functions: { shout: (args: unknown[]) => String(args[0]).toUpperCase() }
+    };
     const report = await run([{ definition, path: "plugin.json", sources: [] }], { ...extra, runner: "runtime" });
     const scenario = report.forms[0]!.scenarios[0]!;
     expect(scenario.status, JSON.stringify(scenario.sides)).toBe("passed");
@@ -196,14 +247,22 @@ describe("runFormTests over the fixture forms", () => {
   it("refuses a program that has no sandbox entry point as an input error", async () => {
     const input = loadDefinitionFile(fixture("main.json"));
     await expect(run([input], { program: { path: "noop.js", text: "var x = 1;" } })).rejects.toThrow(InputError);
-    await expect(run([input], { program: { path: "noop.js", text: "var x = 1;" } })).rejects.toThrow(/noop\.js is not a validation program/);
-    const accepted = await run([input], { program: { path: "program.js", text: builtProgramText() }, runner: "kernel" });
+    await expect(run([input], { program: { path: "noop.js", text: "var x = 1;" } })).rejects.toThrow(
+      /noop\.js is not a validation program/
+    );
+    const accepted = await run([input], {
+      program: { path: "program.js", text: builtProgramText() },
+      runner: "kernel"
+    });
     expect(accepted.verdict).toBe("passed");
   }, 60_000);
 
   // The runtime side never loads a program, so the report must not claim one.
   it("records no program when the kernel side did not run", async () => {
-    const report = await run([loadDefinitionFile(fixture("main.json"))], { runner: "runtime", program: { path: "never-loaded.js", text: "var x = 1;" } });
+    const report = await run([loadDefinitionFile(fixture("main.json"))], {
+      runner: "runtime",
+      program: { path: "never-loaded.js", text: "var x = 1;" }
+    });
     expect(report.program).toBeNull();
     expect(report.verdict).toBe("passed");
   });
@@ -219,7 +278,8 @@ describe("runFormTests over the fixture forms", () => {
 });
 
 describe("runScenarioOnSides", () => {
-  const scenario = kernelParseFormTests('test "one"\n  expect name required', formulaFunctionSignatures()).scenarios[0]!;
+  const scenario = kernelParseFormTests('test "one"\n  expect name required', formulaFunctionSignatures())
+    .scenarios[0]!;
 
   it("plays the scenario on each side asked for", async () => {
     expect(sidesOf("both")).toEqual(["runtime", "kernel"]);

@@ -102,7 +102,8 @@ async function mount(setup?: (element: DatumFormBuilderElement) => void): Promis
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const host = (element: DatumFormBuilderElement, tag: string): HTMLElement => shell(element).querySelector<HTMLElement>(tag)!;
+const host = (element: DatumFormBuilderElement, tag: string): HTMLElement =>
+  shell(element).querySelector<HTMLElement>(tag)!;
 const stripItem = (element: DatumFormBuilderElement, panel: string): HTMLButtonElement =>
   shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
 const formPanelRoot = (element: DatumFormBuilderElement): ShadowRoot => {
@@ -160,7 +161,9 @@ describe("the lazy Header & footer and Variables panels", () => {
     fetches.failVariables = 1;
     const element = await mount();
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     stripItem(element, "variables").click();
     const panel = host(element, "datum-builder-variables-panel");
     expect(panel.hidden).toBe(false);
@@ -232,7 +235,7 @@ describe("the lazy Header & footer and Variables panels", () => {
       expect(fetches).toMatchObject({ chrome: 1, variables: 0 });
       expect(panel.hidden).toBe(false);
       expect(panel.querySelector('[role="status"]')).toBeTruthy();
-      expect(panel.querySelector('[aria-busy]')).toBeNull();
+      expect(panel.querySelector("[aria-busy]")).toBeNull();
       const before = paints;
       gate.open();
       await until(() => panel.shadowRoot?.querySelector(".chrome-head"));
@@ -301,7 +304,9 @@ describe("the lazy Header & footer and Variables panels", () => {
     try {
       const element = await mount();
       const errors: Array<{ message: string; cause: unknown }> = [];
-      element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+      element.addEventListener("datum-error", (event) =>
+        errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+      );
       const panel = host(element, "datum-builder-chrome-panel");
       stripItem(element, "chrome").click();
       await until(() => panel.querySelector("[data-panel-retry]"));
@@ -328,14 +333,19 @@ describe("the lazy Header & footer and Variables panels", () => {
     });
     const element = await mount();
     const errors: Array<{ cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ cause: unknown }>).detail as { cause: unknown }));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ cause: unknown }>).detail as { cause: unknown })
+    );
     const panel = host(element, "datum-builder-chrome-panel");
     stripItem(element, "chrome").click();
     await until(() => errors.length > 0);
     expect((errors[0]!.cause as Error).message).toBe("setter broke");
     // The finally put the host's visibility back and released the suspension: the next change draws.
     expect(panel.hidden).toBe(false);
-    const render = vi.spyOn(chromeModule.DatumBuilderChromePanelElement.prototype as unknown as { render(): void }, "render");
+    const render = vi.spyOn(
+      chromeModule.DatumBuilderChromePanelElement.prototype as unknown as { render(): void },
+      "render"
+    );
     (panel as unknown as { primary: boolean }).primary = false;
     expect(render).toHaveBeenCalled();
   }, 20000);

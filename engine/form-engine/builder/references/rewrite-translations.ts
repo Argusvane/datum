@@ -15,10 +15,19 @@ import { collectTranslationReferences } from "./collect-translations.js";
  * has a page's row decides where the page comes). Each row moved is pushed on `renamed` when the
  * caller passes a list, for the change event.
  */
-export function moveReviewLabelReferences(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
+export function moveReviewLabelReferences(
+  map: FormTranslations,
+  from: string,
+  to: string,
+  renamed?: RenamedTextId[]
+): FormTranslations {
   const rows = new Map<string, { journeyId: string; pageId: string }>();
   for (const reference of collectTranslationReferences(map)) {
-    if (reference.kind === "translation-review-label" && reference.target.type === "component" && reference.target.id === from) {
+    if (
+      reference.kind === "translation-review-label" &&
+      reference.target.type === "component" &&
+      reference.target.id === from
+    ) {
       const journeyId = reference.site.journey!.id;
       const pageId = reference.site.page!.id;
       rows.set(JSON.stringify([journeyId, pageId]), { journeyId, pageId });
@@ -27,7 +36,11 @@ export function moveReviewLabelReferences(map: FormTranslations, from: string, t
   let next = map;
   for (const { journeyId, pageId } of rows.values()) {
     const path = ["pages", pageId, "review", "labels"];
-    next = moveTranslations(next, { kind: "journeys", owner: journeyId, path: [...path, from] }, { kind: "journeys", owner: journeyId, path: [...path, to] });
+    next = moveTranslations(
+      next,
+      { kind: "journeys", owner: journeyId, path: [...path, from] },
+      { kind: "journeys", owner: journeyId, path: [...path, to] }
+    );
     renamed?.push({ kind: "journeys", owner: journeyId, within: "labels", path, from, to });
   }
   return next;
@@ -37,8 +50,18 @@ export function moveReviewLabelReferences(map: FormTranslations, from: string, t
  * `map` with the component `from`'s translations under `to`: its own texts, and the row wording
  * of every Check answers step that words it ({@link moveReviewLabelReferences}).
  */
-export function moveComponentTranslations(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
-  return moveReviewLabelReferences(moveTranslations(map, { kind: "components", owner: from }, { kind: "components", owner: to }), from, to, renamed);
+export function moveComponentTranslations(
+  map: FormTranslations,
+  from: string,
+  to: string,
+  renamed?: RenamedTextId[]
+): FormTranslations {
+  return moveReviewLabelReferences(
+    moveTranslations(map, { kind: "components", owner: from }, { kind: "components", owner: to }),
+    from,
+    to,
+    renamed
+  );
 }
 
 /**
@@ -49,8 +72,16 @@ export function moveComponentTranslations(map: FormTranslations, from: string, t
 export function withoutReviewLabelTranslations(map: FormTranslations, ids: ReadonlySet<string>): FormTranslations {
   let next = map;
   for (const reference of collectTranslationReferences(map)) {
-    if (reference.kind === "translation-review-label" && reference.target.type === "component" && ids.has(reference.target.id)) {
-      next = pruneTranslations(next, { kind: "journeys", owner: reference.site.journey!.id, path: ["pages", reference.site.page!.id, "review", "labels", reference.target.id] });
+    if (
+      reference.kind === "translation-review-label" &&
+      reference.target.type === "component" &&
+      ids.has(reference.target.id)
+    ) {
+      next = pruneTranslations(next, {
+        kind: "journeys",
+        owner: reference.site.journey!.id,
+        path: ["pages", reference.site.page!.id, "review", "labels", reference.target.id]
+      });
     }
   }
   return next;

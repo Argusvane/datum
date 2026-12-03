@@ -39,7 +39,11 @@ import {
 } from "./field-scaffold.js";
 
 /** The state of a file field with what the files module adds read back from the model when it did not. */
-function figuresOf(state: FileFieldState): { files: readonly FileItem[]; multiple: boolean; accept: string | undefined } {
+function figuresOf(state: FileFieldState): {
+  files: readonly FileItem[];
+  multiple: boolean;
+  accept: string | undefined;
+} {
   const file = state.model.file;
   return {
     files: state.files ?? [],
@@ -54,7 +58,10 @@ function labelOf(state: FileFieldState, options: DatumFieldOptions, picker: bool
   const tip = tooltipTextOf(state);
   const className = state.hideLabel ? "datum-form__label datum-form__visually-hidden" : "datum-form__label";
   // The help mark is a focusable button named "Help": the label's name stays the words alone.
-  const content = tip === undefined ? words : html`<span id=${state.labelId}>${words}</span>${tooltipMark(state, tip, options.parts)}`;
+  const content =
+    tip === undefined
+      ? words
+      : html`<span id=${state.labelId}>${words}</span>${tooltipMark(state, tip, options.parts)}`;
   const id = tip === undefined ? state.labelId : undefined;
   return picker
     ? html`<label id=${ifDefined(id)} class=${className} for=${state.id}>${content}</label>`
@@ -75,7 +82,10 @@ export function createDatumFileAdapter(input?: DatumFieldOptionsInput): FieldAda
         const name = item.downloadable
           ? html`<button type="button" class="datum-form__file-name" title=${state.words("fileDownload", { name: item.name })} @click=${() => on.download?.(item.id)}>${item.name}</button>`
           : html`<span class="datum-form__file-name">${item.name}</span>`;
-        const size = item.size !== undefined ? html` <span class="datum-form__file-size">${formatFileSize(item.size)}</span>` : nothing;
+        const size =
+          item.size !== undefined
+            ? html` <span class="datum-form__file-size">${formatFileSize(item.size)}</span>`
+            : nothing;
         const remove = locked
           ? nothing
           : html` <button type="button" class="datum-form__file-remove" aria-label=${state.words("fileRemoveFile", { name: item.name })} @click=${() => on.remove?.(item.id)}>${state.words("fileRemove")}</button>`;

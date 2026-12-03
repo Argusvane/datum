@@ -51,7 +51,16 @@ export function rng(seed: number): Rng {
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 /** The folders the repository keeps form definitions in. */
-const FIXTURE_DIRS = ["engine/tests", "engine/print-fixtures", "engine/feature-coverage", "packages", "site/docs/public/forms", "integrations", "bindings", "examples"];
+const FIXTURE_DIRS = [
+  "engine/tests",
+  "engine/print-fixtures",
+  "engine/feature-coverage",
+  "packages",
+  "site/docs/public/forms",
+  "integrations",
+  "bindings",
+  "examples"
+];
 
 function walk(dir: string, out: string[]): void {
   let entries: string[];
@@ -61,7 +70,13 @@ function walk(dir: string, out: string[]): void {
     return;
   }
   for (const entry of entries) {
-    if (entry === "node_modules" || entry === "dist" || entry === "build" || entry === "target" || entry.startsWith(".")) {
+    if (
+      entry === "node_modules" ||
+      entry === "dist" ||
+      entry === "build" ||
+      entry === "target" ||
+      entry.startsWith(".")
+    ) {
       continue;
     }
     const full = join(dir, entry);
@@ -76,7 +91,15 @@ function walk(dir: string, out: string[]): void {
 
 function isDefinition(value: unknown): value is FormDefinition {
   const record = value as { root?: { id?: unknown; type?: unknown } } | null;
-  return typeof value === "object" && value !== null && !Array.isArray(value) && typeof record!.root === "object" && record!.root !== null && typeof record!.root.id === "string" && typeof record!.root.type === "string";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof record!.root === "object" &&
+    record!.root !== null &&
+    typeof record!.root.id === "string" &&
+    typeof record!.root.type === "string"
+  );
 }
 
 /** Every definition found in `value`, itself or nested (a golden file holds many). */
@@ -165,7 +188,23 @@ export function repositoryDefinitions(): Array<{ name: string; definition: FormD
 
 // --- the generator -------------------------------------------------------------------------
 
-const WORDS = ["amount", "name", "email", "items", "sku", "qty", "address", "city", "row", "host", "page", "total", "and", "lines", "note"];
+const WORDS = [
+  "amount",
+  "name",
+  "email",
+  "items",
+  "sku",
+  "qty",
+  "address",
+  "city",
+  "row",
+  "host",
+  "page",
+  "total",
+  "and",
+  "lines",
+  "note"
+];
 
 interface Made {
   root: ComponentNode;
@@ -209,15 +248,31 @@ function makeTree(r: Rng): Made {
       return { id, type: "group", configuration: { label: id }, children: { content: children } };
     }
     if (kind === 1) {
-      return { id, type: "container", configuration: { label: id, ...(r.chance(0.3) ? { scopeData: false } : {}), ...(r.chance(0.3) ? { dataKey: `d_${id}` } : {}) }, children: { content: children } };
+      return {
+        id,
+        type: "container",
+        configuration: {
+          label: id,
+          ...(r.chance(0.3) ? { scopeData: false } : {}),
+          ...(r.chance(0.3) ? { dataKey: `d_${id}` } : {})
+        },
+        children: { content: children }
+      };
     }
-    const keys = children.map((child) => (typeof (child.configuration as Record<string, unknown>).dataKey === "string" ? ((child.configuration as Record<string, unknown>).dataKey as string) : child.id));
+    const keys = children.map((child) =>
+      typeof (child.configuration as Record<string, unknown>).dataKey === "string"
+        ? ((child.configuration as Record<string, unknown>).dataKey as string)
+        : child.id
+    );
     sections.push({ id, keys });
     return {
       id,
       type: kind === 2 ? "repeatingSection" : "dataGrid",
       configuration: { label: id },
-      collection: { ...(r.chance(0.3) ? { collectionPath: r.chance(0.5) ? id : `c_${id}` } : {}), ...(r.chance(0.7) ? { itemFields: children.map((child) => child.id) } : {}) },
+      collection: {
+        ...(r.chance(0.3) ? { collectionPath: r.chance(0.5) ? id : `c_${id}` } : {}),
+        ...(r.chance(0.7) ? { itemFields: children.map((child) => child.id) } : {})
+      },
       children: { content: children }
     };
   };
@@ -243,7 +298,9 @@ function makeFormula(r: Rng, made: Made, rowKeys: readonly string[]): string {
         return `ancestor.${any()}`;
       case 3: {
         const section = made.sections.length > 0 ? r.pick(made.sections) : undefined;
-        return section ? `count(pluck(${section.id}, ${r.chance(0.5) ? '"' : "'"}${section.keys.length > 0 ? r.pick(section.keys) : "x"}${r.chance(0.2) ? ".sub" : ""}${r.chance(0.5) ? '"' : "'"}))` : "1";
+        return section
+          ? `count(pluck(${section.id}, ${r.chance(0.5) ? '"' : "'"}${section.keys.length > 0 ? r.pick(section.keys) : "x"}${r.chance(0.2) ? ".sub" : ""}${r.chance(0.5) ? '"' : "'"}))`
+          : "1";
       }
       case 4:
         return `"${any()}"`;
@@ -265,7 +322,12 @@ function makeFormula(r: Rng, made: Made, rowKeys: readonly string[]): string {
 
 function makeExpressionTree(r: Rng, made: Made): unknown {
   const path = (): unknown => ({ kind: "path", path: r.chance(0.8) ? r.pick(made.ids) : `row.${r.pick(made.ids)}` });
-  return { kind: "binary", operator: "gt", left: path(), right: r.chance(0.5) ? { kind: "literal", value: 1 } : path() };
+  return {
+    kind: "binary",
+    operator: "gt",
+    left: path(),
+    right: r.chance(0.5) ? { kind: "literal", value: 1 } : path()
+  };
 }
 
 function makeRuleSource(r: Rng, made: Made, rowKeys: readonly string[]): unknown {
@@ -330,9 +392,20 @@ function makeJourneys(r: Rng, made: Made): unknown {
       return { id, type: "journey-field", configuration: { componentId: r.pick(made.ids) } };
     }
     if (kind === 1) {
-      return { id, type: "journey-value", configuration: { to: r.pick(made.ids), value: r.chance(0.5) ? makeCondition(r, made) : `${r.pick(made.ids)} + 1` } };
+      return {
+        id,
+        type: "journey-value",
+        configuration: {
+          to: r.pick(made.ids),
+          value: r.chance(0.5) ? makeCondition(r, made) : `${r.pick(made.ids)} + 1`
+        }
+      };
     }
-    const node: Record<string, unknown> = { id, type: r.pick(["text", "group"]), configuration: { label: id, ...(r.chance(0.5) ? { fills: r.pick(made.ids) } : {}) } };
+    const node: Record<string, unknown> = {
+      id,
+      type: r.pick(["text", "group"]),
+      configuration: { label: id, ...(r.chance(0.5) ? { fills: r.pick(made.ids) } : {}) }
+    };
     if (r.chance(0.6)) {
       const rules: Record<string, unknown> = {};
       for (const key of ["visibleWhen", "enabledWhen", "requiredWhen", "readonlyWhen", "validWhen"]) {
@@ -352,11 +425,16 @@ function makeJourneys(r: Rng, made: Made): unknown {
       const components = Array.from({ length: 1 + r.int(4) }, () => (r.chance(0.5) ? r.pick(made.ids) : ownNode(0)));
       const page: Record<string, unknown> = { id: `p${j}_${p}`, title: r.chance(0.7) ? `Page ${p}` : "", components };
       if (r.chance(0.5)) {
-        page.routes = Array.from({ length: 1 + r.int(3) }, () => ({ ...(r.chance(0.8) ? { when: makeCondition(r, made) } : {}), to: r.chance(0.8) ? `p${j}_${r.int(3)}` : "end" }));
+        page.routes = Array.from({ length: 1 + r.int(3) }, () => ({
+          ...(r.chance(0.8) ? { when: makeCondition(r, made) } : {}),
+          to: r.chance(0.8) ? `p${j}_${r.int(3)}` : "end"
+        }));
       }
       if (r.chance(0.3)) {
         page.kind = "review";
-        page.review = { labels: Object.fromEntries(Array.from({ length: 1 + r.int(3) }, () => [r.pick(made.ids), `Row ${r.int(9)}`])) };
+        page.review = {
+          labels: Object.fromEntries(Array.from({ length: 1 + r.int(3) }, () => [r.pick(made.ids), `Row ${r.int(9)}`]))
+        };
       }
       return page;
     });
@@ -376,15 +454,31 @@ function makePdf(r: Rng, made: Made): unknown {
       case 0:
         return { id, type: "pdf-field", configuration: { componentId: r.chance(0.9) ? r.pick(made.ids) : "" } };
       case 1:
-        return { id, type: r.pick(["pdf-repeat", "pdf-table"]), configuration: { collectionPath: r.chance(0.3) ? `${sectionPath()}` : sectionPath() }, ...(depth < 2 ? { children: { body: [node(depth + 1)] } } : {}) };
+        return {
+          id,
+          type: r.pick(["pdf-repeat", "pdf-table"]),
+          configuration: { collectionPath: r.chance(0.3) ? `${sectionPath()}` : sectionPath() },
+          ...(depth < 2 ? { children: { body: [node(depth + 1)] } } : {})
+        };
       case 2:
-        return { id, type: "pdf-text", configuration: { text: r.chance(0.7) ? placeholders(r, made) : { default: placeholders(r, made), fr: placeholders(r, made) } } };
+        return {
+          id,
+          type: "pdf-text",
+          configuration: {
+            text: r.chance(0.7) ? placeholders(r, made) : { default: placeholders(r, made), fr: placeholders(r, made) }
+          }
+        };
       case 3:
         return { id, type: "pdf-text", configuration: { text: "x", expression: makeExpressionTree(r, made) } };
       case 4:
         return { id, type: "pdf-signature", configuration: { label: placeholders(r, made) } };
       default:
-        return { id, type: "pdf-section", configuration: { label: "Section" }, ...(depth < 2 ? { children: { body: [node(depth + 1), node(depth + 1)] } } : {}) };
+        return {
+          id,
+          type: "pdf-section",
+          configuration: { label: "Section" },
+          ...(depth < 2 ? { children: { body: [node(depth + 1), node(depth + 1)] } } : {})
+        };
     }
   };
   const source = (): Record<string, unknown> => {
@@ -404,7 +498,19 @@ function makePdf(r: Rng, made: Made): unknown {
   const layouts = Array.from({ length: 1 + r.int(3) }, (_, at) => {
     const when = r.chance(0.5) ? { when: makeRuleSource(r, made, []) } : {};
     if (r.chance(0.5)) {
-      return { id: `l${at}`, kind: "generated", name: r.chance(0.7) ? `Layout ${at}` : "", ...when, ...(r.chance(0.2) ? { accessibility: { lang: "en" } } : {}), root: { id: "document", type: "pdf-document", configuration: {}, children: { body: Array.from({ length: 1 + r.int(5) }, () => node(0)) } } };
+      return {
+        id: `l${at}`,
+        kind: "generated",
+        name: r.chance(0.7) ? `Layout ${at}` : "",
+        ...when,
+        ...(r.chance(0.2) ? { accessibility: { lang: "en" } } : {}),
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: { body: Array.from({ length: 1 + r.int(5) }, () => node(0)) }
+        }
+      };
     }
     return {
       id: `l${at}`,
@@ -413,7 +519,17 @@ function makePdf(r: Rng, made: Made): unknown {
       ...when,
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 0 },
       fields: Array.from({ length: r.int(4) }, (_, f) => ({ pdfField: `F${f}`, source: source() })),
-      ...(r.chance(0.7) ? { areas: Array.from({ length: r.int(3) }, (_, a) => ({ id: `a${a}`, ...(r.chance(0.5) ? { label: `Area ${a}` } : {}), page: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, source: source() })) } : {})
+      ...(r.chance(0.7)
+        ? {
+            areas: Array.from({ length: r.int(3) }, (_, a) => ({
+              id: `a${a}`,
+              ...(r.chance(0.5) ? { label: `Area ${a}` } : {}),
+              page: 1,
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+              source: source()
+            }))
+          }
+        : {})
     };
   });
   return { layouts };
@@ -424,16 +540,39 @@ function makeTranslations(r: Rng, made: Made, definition: FormDefinition): unkno
   const fr: Record<string, unknown> = {
     components: Object.fromEntries(made.ids.filter(() => r.chance(0.3)).map((id) => [id, { label: entry(`L ${id}`) }]))
   };
-  const journeys = (definition.journey as { journeys?: Array<{ id: string; pages: Array<{ id: string; review?: { labels: Record<string, string> } }> }> } | undefined)?.journeys ?? [];
-  const labelled = journeys.flatMap((journey) => journey.pages.filter((page) => page.review).map((page) => [journey.id, page.id, Object.keys(page.review!.labels)] as const));
+  const journeys =
+    (
+      definition.journey as
+        | {
+            journeys?: Array<{ id: string; pages: Array<{ id: string; review?: { labels: Record<string, string> } }> }>;
+          }
+        | undefined
+    )?.journeys ?? [];
+  const labelled = journeys.flatMap((journey) =>
+    journey.pages
+      .filter((page) => page.review)
+      .map((page) => [journey.id, page.id, Object.keys(page.review!.labels)] as const)
+  );
   if (labelled.length > 0) {
-    fr.journeys = Object.fromEntries(labelled.map(([journeyId, pageId, keys]) => [journeyId, { pages: { [pageId]: { review: { labels: Object.fromEntries(keys.map((key) => [key, entry(`R ${key}`)])) } } } }]));
+    fr.journeys = Object.fromEntries(
+      labelled.map(([journeyId, pageId, keys]) => [
+        journeyId,
+        { pages: { [pageId]: { review: { labels: Object.fromEntries(keys.map((key) => [key, entry(`R ${key}`)])) } } } }
+      ])
+    );
   }
   // A print slot's translation, as fresh as its default (its fingerprint is the default's) or stale.
-  const print = (definition.root.configuration as { print?: { header?: { start?: string }; footer?: { end?: string } } }).print;
-  const slot = (text: string | undefined): unknown => ({ text: placeholders(r, made), source: text !== undefined && r.chance(0.5) ? sourceHash(text) : "h" });
+  const print = (
+    definition.root.configuration as { print?: { header?: { start?: string }; footer?: { end?: string } } }
+  ).print;
+  const slot = (text: string | undefined): unknown => ({
+    text: placeholders(r, made),
+    source: text !== undefined && r.chance(0.5) ? sourceHash(text) : "h"
+  });
   fr.form = { print: { header: { start: slot(print?.header?.start) }, footer: { end: slot(print?.footer?.end) } } };
-  const layouts = ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []).filter((layout) => layout.kind === "generated");
+  const layouts = ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []).filter(
+    (layout) => layout.kind === "generated"
+  );
   if (layouts.length > 0) {
     fr.pdf = Object.fromEntries(
       layouts.map((layout) => {
@@ -528,7 +667,10 @@ export function generatedDefinition(seed: number): FormDefinition {
 export function generatedDefinitions(count: number): Array<{ name: string; definition: FormDefinition }> {
   return Array.from({ length: runsOf(count) }, (_, at) => {
     const seed = seedFor(at + 1);
-    return { name: FRESH_SEED ? `generated #${at} (generatedDefinition(${seed}))` : `generated #${at}`, definition: generatedDefinition(seed) };
+    return {
+      name: FRESH_SEED ? `generated #${at} (generatedDefinition(${seed}))` : `generated #${at}`,
+      definition: generatedDefinition(seed)
+    };
   });
 }
 

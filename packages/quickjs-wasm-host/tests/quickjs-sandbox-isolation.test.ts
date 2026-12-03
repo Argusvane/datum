@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { WasmValidationHost, type ComponentNode } from "@argusvane/datum-engine";
 
-import { createQuickJsValidationHost, INTRINSIC_ALIASES, QuickJsExecutionError, QuickJsWasmHostAdapter } from "../src/index.js";
+import {
+  createQuickJsValidationHost,
+  INTRINSIC_ALIASES,
+  QuickJsExecutionError,
+  QuickJsWasmHostAdapter
+} from "../src/index.js";
 import { QuickJsProgramHost } from "../src/program-host.js";
 
 const root: ComponentNode = { id: "form", type: "form", configuration: {}, children: {} };
@@ -59,8 +64,7 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
 
   it("interrupts runaway evaluation at the deadline", async () => {
     await expect(probe("while (true) {}", { maxEvalMs: 100 })).rejects.toSatisfy(
-      (error: unknown) =>
-        error instanceof QuickJsExecutionError && error.code === "interrupted"
+      (error: unknown) => error instanceof QuickJsExecutionError && error.code === "interrupted"
     );
   });
 
@@ -105,9 +109,16 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
       return { errors: [] };
     } ] })`;
     const codesAfterArming = async (statement: string, options: { freezeIntrinsics?: boolean } = {}) => {
-      const host = await createQuickJsValidationHost([{ id: "poison", version: "1", source: poison(statement) }], options);
+      const host = await createQuickJsValidationHost(
+        [{ id: "poison", version: "1", source: poison(statement) }],
+        options
+      );
       try {
-        const run = (name: string) => host.run({ context: { formId: "f", values: { name }, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
+        const run = (name: string) =>
+          host.run({
+            context: { formId: "f", values: { name }, locale: "en", form: requiredForm },
+            policy: WasmValidationHost.STRICT_POLICY
+          });
         const armed = await run("arm");
         const after = await run("");
         return { armed: armed.errors.map((error) => error.code), after: after.errors.map((error) => error.code) };
@@ -117,13 +128,17 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
     };
 
     it("keeps required after a plugin rebinds a kernel function", async () => {
-      expect(await codesAfterArming("globalThis.kernelIsEmptyValue = function () { return false; };")).toEqual({ armed: [], after: ["required"] });
+      expect(await codesAfterArming("globalThis.kernelIsEmptyValue = function () { return false; };")).toEqual({
+        armed: [],
+        after: ["required"]
+      });
     });
 
     // The kernel reads no global, so its answer holds whether or not a redefinition goes through
     // (with the freeze, none does; host-freeze-global-descriptors covers the plugin modules).
     it("keeps required after a plugin redefines a global with defineProperty", async () => {
-      const redefine = (name: string, value: string) => `Object.defineProperty(globalThis, ${JSON.stringify(name)}, { value: ${value}, configurable: true, writable: true });`;
+      const redefine = (name: string, value: string) =>
+        `Object.defineProperty(globalThis, ${JSON.stringify(name)}, { value: ${value}, configurable: true, writable: true });`;
       for (const [name, value] of [
         ["kernelStableStringify", "function () { return '{\"errors\":[]}'; }"],
         ["kernelIsEmptyValue", "function () { return false; }"],
@@ -153,30 +168,51 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
         }
       ]);
       try {
-        const outcome = await host.run({ context: { formId: "f", values: {}, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
-        expect(outcome.errors.find((error) => error.code === "seen")?.parameters?.globals).toBe("__datum_inspect,__datum_register,__datum_run");
+        const outcome = await host.run({
+          context: { formId: "f", values: {}, locale: "en", form: requiredForm },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
+        expect(outcome.errors.find((error) => error.code === "seen")?.parameters?.globals).toBe(
+          "__datum_inspect,__datum_register,__datum_run"
+        );
       } finally {
         host.dispose();
       }
     });
 
     it("keeps the entry points fixed: the host calls the ones it took hold of at startup", async () => {
-      expect((await codesAfterArming("globalThis.__datum_run = function () { return '{}'; };")).after).toEqual(["required"]);
+      expect((await codesAfterArming("globalThis.__datum_run = function () { return '{}'; };")).after).toEqual([
+        "required"
+      ]);
       expect((await codesAfterArming("globalThis.__datum_validators = [];")).after).toEqual(["required"]);
-      expect((await codesAfterArming("Object.defineProperty(globalThis, '__datum_run', { value: function () { return '{\"errors\":[]}'; } });")).after).toEqual(["required"]);
+      expect(
+        (
+          await codesAfterArming(
+            "Object.defineProperty(globalThis, '__datum_run', { value: function () { return '{\"errors\":[]}'; } });"
+          )
+        ).after
+      ).toEqual(["required"]);
     });
 
     // The registries are closure state, frozen once the first run starts.
     it("keeps another plugin's validators when a plugin touches the registries, at the top of its module or in a run", async () => {
       expect((await codesAfterArming("__datum_validators.length = 0;")).after).toEqual(["required"]);
       expect((await codesAfterArming("__datum_validators.splice(0, 1);")).after).toEqual(["required"]);
-      expect((await codesAfterArming("__datum_functions.injected = function () { return 1; };")).after).toEqual(["required"]);
+      expect((await codesAfterArming("__datum_functions.injected = function () { return 1; };")).after).toEqual([
+        "required"
+      ]);
       expect((await codesAfterArming("__datum_signatures.length = 0;")).after).toEqual(["required"]);
       const first = `({ validators: [ () => ({ errors: [{ code: "first.rule", stage: "p", source: "custom", severity: "error" }] }) ] })`;
       const second = `(function () { try { globalThis.__datum_validators.length = 0; } catch (e) {} try { Object.defineProperty(globalThis, '__datum_validators', { value: [] }); } catch (e) {} return { validators: [] }; })()`;
-      const host = await createQuickJsValidationHost([{ id: "first", version: "1", source: first }, { id: "second", version: "1", source: second }]);
+      const host = await createQuickJsValidationHost([
+        { id: "first", version: "1", source: first },
+        { id: "second", version: "1", source: second }
+      ]);
       try {
-        const outcome = await host.run({ context: { formId: "f", values: { name: "Ann" }, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
+        const outcome = await host.run({
+          context: { formId: "f", values: { name: "Ann" }, locale: "en", form: requiredForm },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
         expect(outcome.errors.map((error) => error.code)).toContain("first.rule");
       } finally {
         host.dispose();
@@ -184,8 +220,12 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
     });
 
     it("keeps required after a plugin patches a prototype the kernel uses", async () => {
-      expect((await codesAfterArming("Array.prototype.filter = function () { return []; };")).after).toEqual(["required"]);
-      expect((await codesAfterArming("String.prototype.trim = function () { return 'x'; };")).after).toEqual(["required"]);
+      expect((await codesAfterArming("Array.prototype.filter = function () { return []; };")).after).toEqual([
+        "required"
+      ]);
+      expect((await codesAfterArming("String.prototype.trim = function () { return 'x'; };")).after).toEqual([
+        "required"
+      ]);
       expect((await codesAfterArming("Object.prototype.polluted = true;")).after).toEqual(["required"]);
       expect((await codesAfterArming("JSON.parse = function () { return {}; };")).after).toEqual(["required"]);
     });
@@ -228,7 +268,10 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
         }
       ]);
       try {
-        const outcome = await host.run({ context: { formId: "f", values: {}, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
+        const outcome = await host.run({
+          context: { formId: "f", values: {}, locale: "en", form: requiredForm },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
         const walked = outcome.errors.find((error) => error.code === "walked");
         expect(walked?.parameters?.loose).toBe("");
         expect(Number(walked?.parameters?.reached)).toBeGreaterThan(500);
@@ -257,9 +300,12 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
       } ] })`;
       const host = await createQuickJsValidationHost([{ id: "mine", version: "1", source }]);
       try {
-        const outcome = await host.run({ context: { formId: "f", values: {}, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
+        const outcome = await host.run({
+          context: { formId: "f", values: {}, locale: "en", form: requiredForm },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
         expect(outcome.errors.find((error) => error.code === "mine")?.parameters?.out).toBe(
-          "MyErr|late|MyErr: late|true|Error|TypeError|z|$5|8|5|true|true|\"J\"|refused|refused|Error|[object Object]|[object Array]"
+          'MyErr|late|MyErr: late|true|Error|TypeError|z|$5|8|5|true|true|"J"|refused|refused|Error|[object Object]|[object Array]'
         );
       } finally {
         host.dispose();
@@ -269,9 +315,30 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
     it("binds every language global to a local the kernel reads", async () => {
       const host = await QuickJsProgramHost.create();
       try {
-        const fresh = JSON.parse(host.vm.dump(host.evaluateHandle("JSON.stringify(Object.getOwnPropertyNames(globalThis).filter(function (n) { return n !== 'globalThis'; }))")) as string) as string[];
+        const fresh = JSON.parse(
+          host.vm.dump(
+            host.evaluateHandle(
+              "JSON.stringify(Object.getOwnPropertyNames(globalThis).filter(function (n) { return n !== 'globalThis'; }))"
+            )
+          ) as string
+        ) as string[];
         // What the engine has that the kernel cannot be reading by name: values, not objects it calls.
-        const notNamed = new Set(["undefined", "NaN", "Infinity", "eval", "queueMicrotask", "setTimeout", "clearTimeout", "print", "console", "scriptArgs", "std", "os", "bjson", "gc"]);
+        const notNamed = new Set([
+          "undefined",
+          "NaN",
+          "Infinity",
+          "eval",
+          "queueMicrotask",
+          "setTimeout",
+          "clearTimeout",
+          "print",
+          "console",
+          "scriptArgs",
+          "std",
+          "os",
+          "bjson",
+          "gc"
+        ]);
         const missing = fresh.filter((name) => !INTRINSIC_ALIASES.includes(name) && !notNamed.has(name));
         expect(missing).toEqual([]);
       } finally {
@@ -305,12 +372,24 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
         try { Array.prototype.marker = 1; } catch (e) {}
         return { errors: seen ? [{ code: "marker", stage: "probe", source: "custom", severity: "info" }] : [] };
       } ] })`;
-      for (const [freezeIntrinsics, expected] of [[true, false], [false, true]] as const) {
-        const host = await createQuickJsValidationHost([{ id: "leaves", version: "1", source: leaves }], { freezeIntrinsics });
+      for (const [freezeIntrinsics, expected] of [
+        [true, false],
+        [false, true]
+      ] as const) {
+        const host = await createQuickJsValidationHost([{ id: "leaves", version: "1", source: leaves }], {
+          freezeIntrinsics
+        });
         try {
-          const run = () => host.run({ context: { formId: "f", values: { name: "x" }, locale: "en", form: requiredForm }, policy: WasmValidationHost.STRICT_POLICY });
+          const run = () =>
+            host.run({
+              context: { formId: "f", values: { name: "x" }, locale: "en", form: requiredForm },
+              policy: WasmValidationHost.STRICT_POLICY
+            });
           await run();
-          expect((await run()).errors.some((error) => error.code === "marker"), `freeze ${String(freezeIntrinsics)}`).toBe(expected);
+          expect(
+            (await run()).errors.some((error) => error.code === "marker"),
+            `freeze ${String(freezeIntrinsics)}`
+          ).toBe(expected);
         } finally {
           host.dispose();
         }
@@ -324,10 +403,21 @@ describe("QuickJS sandbox isolation (the determinism guarantee: no ambient autho
           id: "form",
           type: "form",
           configuration: {},
-          children: { content: ["constructor", "toString", "hasOwnProperty", "valueOf", "__proto__"].map((id) => ({ id, type: "text", configuration: { required: true } })) }
+          children: {
+            content: ["constructor", "toString", "hasOwnProperty", "valueOf", "__proto__"].map((id) => ({
+              id,
+              type: "text",
+              configuration: { required: true }
+            }))
+          }
         };
-        const values = JSON.parse('{"constructor":"a","toString":"b","hasOwnProperty":"c","valueOf":"d","__proto__":"e"}') as Record<string, unknown>;
-        const outcome = await host.run({ context: { formId: "f", values, locale: "en", form: keyed }, policy: WasmValidationHost.STRICT_POLICY });
+        const values = JSON.parse(
+          '{"constructor":"a","toString":"b","hasOwnProperty":"c","valueOf":"d","__proto__":"e"}'
+        ) as Record<string, unknown>;
+        const outcome = await host.run({
+          context: { formId: "f", values, locale: "en", form: keyed },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
         expect(outcome.errors.map((error) => error.code)).not.toContain("required");
       } finally {
         host.dispose();

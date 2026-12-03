@@ -62,7 +62,9 @@ function labeledRowHtml(
   const errorId = problemDomId(field.propertyPath);
   const open = openHelp.has(field.propertyPath);
   const noteIds = notes.map((_, index) => noteDomId(field.propertyPath, index));
-  const describedBy = [field.description ? helpId : undefined, problem !== undefined ? errorId : undefined, ...noteIds].filter(Boolean).join(" ");
+  const describedBy = [field.description ? helpId : undefined, problem !== undefined ? errorId : undefined, ...noteIds]
+    .filter(Boolean)
+    .join(" ");
   const help = field.description
     ? `<button type="button" class="property-help-toggle" data-help-toggle="${esc(field.propertyPath)}"
         aria-expanded="${open ? "true" : "false"}" aria-controls="${helpId}"
@@ -107,7 +109,11 @@ export function identityHelpHtml(
  * to where the component's data is stored, which the Saved as line shows when the two differ
  *. A PDF layout's components store nothing: they show the form's answers.
  */
-export function idHelpText(node: ComponentNode, place: { isRoot: boolean; formTree: boolean }, words?: BuilderTextOptions): string {
+export function idHelpText(
+  node: ComponentNode,
+  place: { isRoot: boolean; formTree: boolean },
+  words?: BuilderTextOptions
+): string {
   if (!place.formTree) {
     return builderText(place.isRoot ? "idHelp.layoutRoot" : "idHelp.layout", undefined, words);
   }
@@ -135,10 +141,17 @@ export function savedAsHelpText(node: ComponentNode, path: string, words?: Build
     return builderText("savedAsHelp.collection", undefined, words);
   }
   const made = builderText("savedAsHelp.made", undefined, words);
-  const entry = path.includes("[]") ? builderText("savedAsHelp.entry", { example: path.replace("[]", "[0]") }, words) : "";
+  const entry = path.includes("[]")
+    ? builderText("savedAsHelp.entry", { example: path.replace("[]", "[0]") }, words)
+    : "";
   const sentences = isDataScopeContainer(node)
     ? [builderText("savedAsHelp.container", undefined, words), made, entry]
-    : [builderText("savedAsHelp.answer", undefined, words), made, entry, builderText("savedAsHelp.tail", undefined, words)];
+    : [
+        builderText("savedAsHelp.answer", undefined, words),
+        made,
+        entry,
+        builderText("savedAsHelp.tail", undefined, words)
+      ];
   return sentences.filter((sentence) => sentence !== "").join(" ");
 }
 
@@ -212,12 +225,18 @@ export interface TranslationCoverageEntry {
  * grid cannot disagree: a text the page's catalog words counts as translated, a stale one as
  * missing. Empty when the form declares one language or `pick` chooses no text.
  */
-export function translationCoverageOf(controller: CoverageSource, pick: (text: TranslatableText) => boolean): TranslationCoverageEntry[] {
+export function translationCoverageOf(
+  controller: CoverageSource,
+  pick: (text: TranslatableText) => boolean
+): TranslationCoverageEntry[] {
   return translationCoverageReader(controller)(pick);
 }
 
 /** What {@link translationCoverageOf} reads from the controller. */
-type CoverageSource = Pick<BuilderController, "localization" | "translatableTexts" | "translations" | "translationCatalog">;
+type CoverageSource = Pick<
+  BuilderController,
+  "localization" | "translatableTexts" | "translations" | "translationCatalog"
+>;
 
 /**
  * {@link translationCoverageOf} for several picks over one read of the form: the Header & footer
@@ -226,7 +245,9 @@ type CoverageSource = Pick<BuilderController, "localization" | "translatableText
  * the same texts listed, the same cell status), so the pointer and the Texts grid cannot
  * disagree, and the model's chunk stays lazy.
  */
-export function translationCoverageReader(controller: CoverageSource): (pick: (text: TranslatableText) => boolean) => TranslationCoverageEntry[] {
+export function translationCoverageReader(
+  controller: CoverageSource
+): (pick: (text: TranslatableText) => boolean) => TranslationCoverageEntry[] {
   const localization = controller.localization();
   const others = translationColumns(localization);
   let texts: TranslatableText[] | undefined;
@@ -256,7 +277,12 @@ export function translationCoverageReader(controller: CoverageSource): (pick: (t
  * for the Header & footer panel's goto). Nothing is drawn for a single-language form, or when
  * the component shows no text (`coverage` empty).
  */
-export function translationPointerHtml(coverage: readonly TranslationCoverageEntry[], words?: BuilderTextOptions, offerOpen = true, target?: { id: string; label: string }): string {
+export function translationPointerHtml(
+  coverage: readonly TranslationCoverageEntry[],
+  words?: BuilderTextOptions,
+  offerOpen = true,
+  target?: { id: string; label: string }
+): string {
   if (coverage.length === 0) {
     return "";
   }
@@ -264,7 +290,9 @@ export function translationPointerHtml(coverage: readonly TranslationCoverageEnt
   const lacking = coverage.filter((entry) => entry.missing > 0);
   const parts = [
     ...(complete.length > 0 ? [builderText("inspector.pointer.done", { languages: complete.join(" · ") }, words)] : []),
-    ...lacking.map((entry) => builderText("inspector.pointer.missing", { language: entry.label, count: entry.missing }, words))
+    ...lacking.map((entry) =>
+      builderText("inspector.pointer.missing", { language: entry.label, count: entry.missing }, words)
+    )
   ];
   return `<div class="translation-pointer" data-translation-pointer>
     <span class="translation-pointer-text" data-translation-coverage>${esc(parts.join(" · "))}</span>
@@ -321,7 +349,11 @@ export interface FieldRenderContext {
  */
 export function inspectorSectionRowsHtml(
   section: Pick<InspectorSection, "fields">,
-  options: { problems?: ReadonlyArray<{ target: string; message: string }>; words?: BuilderTextOptions | undefined; openHelp?: ReadonlySet<string> } = {}
+  options: {
+    problems?: ReadonlyArray<{ target: string; message: string }>;
+    words?: BuilderTextOptions | undefined;
+    openHelp?: ReadonlySet<string>;
+  } = {}
 ): string {
   const context: FieldRenderContext = {
     openHelp: options.openHelp ?? new Set<string>(),
@@ -415,12 +447,18 @@ function optionsFieldHtml(field: InspectorField, words?: BuilderTextOptions): st
     // set: nothing renders it, and a failing source never falls back to it. The editor is
     // not offered — a control with no effect is one an author learns to distrust — but the
     // saved list is kept and named, so clearing the source brings it straight back.
-    const note = count === 0 ? builderText("inspector.sourceNote", undefined, words) : builderPlural("inspector.sourceNoteKept", count, undefined, words);
+    const note =
+      count === 0
+        ? builderText("inspector.sourceNote", undefined, words)
+        : builderPlural("inspector.sourceNoteKept", count, undefined, words);
     return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
     <span class="options-summary" data-options-source="${esc(editor.sourceId)}"><span data-options-count>${htmlWith((slots) => builderText("inspector.fromSource", slots, words), { source: `<code>${esc(editor.sourceId)}</code>` })}</span></span></div>
     <p class="options-note">${esc(note)}</p>`;
   }
-  const summary = count === 0 ? builderText("inspector.optionsCount.none", undefined, words) : builderPlural("inspector.optionsCount", count, undefined, words);
+  const summary =
+    count === 0
+      ? builderText("inspector.optionsCount.none", undefined, words)
+      : builderPlural("inspector.optionsCount", count, undefined, words);
   return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
     <span class="options-summary"><span data-options-count>${esc(summary)}</span>
       <button type="button" class="btn" data-options-edit="${esc(field.propertyPath)}">${esc(builderText("inspector.editOptions", undefined, words))}</button></span></div>`;
@@ -432,7 +470,10 @@ function optionsFieldHtml(field: InspectorField, words?: BuilderTextOptions): st
  */
 function messagesFieldHtml(field: InspectorField, words?: BuilderTextOptions): string {
   const count = field.messagesEditor?.entries.length ?? 0;
-  const summary = count === 0 ? builderText("inspector.messagesCount.none", undefined, words) : builderPlural("inspector.messagesCount", count, undefined, words);
+  const summary =
+    count === 0
+      ? builderText("inspector.messagesCount.none", undefined, words)
+      : builderPlural("inspector.messagesCount", count, undefined, words);
   return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
     <span class="options-summary"><span data-messages-count>${esc(summary)}</span>
       <button type="button" class="btn" data-messages-edit="${esc(field.propertyPath)}">${esc(builderText("inspector.editMessages", undefined, words))}</button></span></div>${
@@ -441,7 +482,10 @@ function messagesFieldHtml(field: InspectorField, words?: BuilderTextOptions): s
 }
 
 /** The ready-made value an envelope is, if it is one: the same storage and reference. */
-export function assetChoiceOf(value: unknown, choices: readonly InspectorAssetChoice[]): InspectorAssetChoice | undefined {
+export function assetChoiceOf(
+  value: unknown,
+  choices: readonly InspectorAssetChoice[]
+): InspectorAssetChoice | undefined {
   if (!isFileAttachment(value)) {
     return undefined;
   }
@@ -484,7 +528,8 @@ function fileFieldHtml(field: InspectorField, context: FieldRenderContext): stri
       groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
     }
     const selected = chosen ? chosen.id : isFileAttachment(value) ? FILE_CHOICE_CUSTOM : FILE_CHOICE_NONE;
-    const option = (id: string, label: string, extra = ""): string => `<option value="${esc(id)}"${id === selected ? " selected" : ""}${extra}>${esc(label)}</option>`;
+    const option = (id: string, label: string, extra = ""): string =>
+      `<option value="${esc(id)}"${id === selected ? " selected" : ""}${extra}>${esc(label)}</option>`;
     const grouped = [...groups.entries()]
       .map(([group, entries]) => {
         const options = entries.map((choice) => option(choice.id, choice.label)).join("");
@@ -520,16 +565,26 @@ function valueMapFieldHtml(field: InspectorField, context: FieldRenderContext): 
   const notes = context.notes.get(field.propertyPath) ?? [];
   const problem = context.problems.get(field.propertyPath);
   const noteIds = notes.map((_, index) => noteDomId(field.propertyPath, index));
-  const describedBy = [field.description ? `${id}-help` : undefined, problem !== undefined ? problemDomId(field.propertyPath) : undefined, ...noteIds].filter(Boolean).join(" ");
+  const describedBy = [
+    field.description ? `${id}-help` : undefined,
+    problem !== undefined ? problemDomId(field.propertyPath) : undefined,
+    ...noteIds
+  ]
+    .filter(Boolean)
+    .join(" ");
   const rows = map.rows
     .map((row, index) => {
       const known = row.target === "" || map.targets.some((target) => target.value === row.target);
       const options = [
         `<option value=""${row.target === "" ? " selected" : ""}>${esc(map.sameLabel)}</option>`,
         ...(known ? [] : [`<option value="${esc(row.target)}" selected>${esc(row.target)}</option>`]),
-        ...map.targets.map((target) => `<option value="${esc(target.value)}"${target.value === row.target ? " selected" : ""}>${esc(target.label)}</option>`)
+        ...map.targets.map(
+          (target) =>
+            `<option value="${esc(target.value)}"${target.value === row.target ? " selected" : ""}>${esc(target.label)}</option>`
+        )
       ].join("");
-      const shown = row.label !== row.value ? `${esc(row.label)} <code>${esc(row.value)}</code>` : `<code>${esc(row.value)}</code>`;
+      const shown =
+        row.label !== row.value ? `${esc(row.label)} <code>${esc(row.value)}</code>` : `<code>${esc(row.value)}</code>`;
       return `<li><label for="${id}-${index}">${shown}</label><select id="${id}-${index}" data-value-map-row="${esc(row.value)}" data-value-map-prop="${esc(field.propertyPath)}">${options}</select></li>`;
     })
     .join("");
@@ -538,7 +593,9 @@ function valueMapFieldHtml(field: InspectorField, context: FieldRenderContext): 
     ${field.description ? `<p class="options-note" id="${id}-help">${esc(field.description)}</p>` : ""}
     <ul class="value-map-rows">${rows}</ul>
     <span class="options-summary">${
-      map.rows.length > 0 ? `<button type="button" class="btn" data-value-map-order="${esc(field.propertyPath)}"${map.byOrderHint ? ` title="${esc(map.byOrderHint)}"` : ""}>${esc(map.byOrderLabel)}</button>` : ""
+      map.rows.length > 0
+        ? `<button type="button" class="btn" data-value-map-order="${esc(field.propertyPath)}"${map.byOrderHint ? ` title="${esc(map.byOrderHint)}"` : ""}>${esc(map.byOrderLabel)}</button>`
+        : ""
     }${
       map.stale.length > 0
         ? `<button type="button" class="btn" data-value-map-stale="${esc(field.propertyPath)}"${map.removeStaleHint ? ` title="${esc(map.removeStaleHint)}"` : ""}>${esc(map.removeStaleLabel)}</button>`
@@ -638,16 +695,27 @@ export function inspectorFieldHtml(field: InspectorField, context: FieldRenderCo
     const hidden = context.hiddenChoices?.get(field.propertyPath);
     const offered = hidden === undefined ? field.choices : field.choices.filter((choice) => choice.value !== hidden);
     const known = offered.some((choice) => choice.value === current);
-    const options = ([
-      ...(current !== "" && !known ? [{ value: current, label: builderText("inspector.unknownChoice", { value: current }, context.words) }] : []),
-      ...offered
-    ] as InspectorChoice[])
+    const options = (
+      [
+        ...(current !== "" && !known
+          ? [{ value: current, label: builderText("inspector.unknownChoice", { value: current }, context.words) }]
+          : []),
+        ...offered
+      ] as InspectorChoice[]
+    )
       .map(
         (choice) =>
           `<option value="${esc(choice.value)}"${choice.value === current ? " selected" : ""}${choice.disabled === true ? " disabled" : ""}>${esc(choice.label)}</option>`
       )
       .join("");
-    return labeledRowHtml(field, context.openHelp, (extra) => `<select ${attrs}${extra}>${options}</select>`, problem, notes, context.words);
+    return labeledRowHtml(
+      field,
+      context.openHelp,
+      (extra) => `<select ${attrs}${extra}>${options}</select>`,
+      problem,
+      notes,
+      context.words
+    );
   }
   const type = field.control === "number" ? "number" : "text";
   const bounds =
@@ -658,7 +726,8 @@ export function inspectorFieldHtml(field: InspectorField, context: FieldRenderCo
           .join("")
       : "";
   const placeholder = field.placeholder !== undefined ? ` placeholder="${esc(field.placeholder)}"` : "";
-  const listId = field.suggestions && field.suggestions.length > 0 ? `${propertyDomId(field.propertyPath)}-list` : undefined;
+  const listId =
+    field.suggestions && field.suggestions.length > 0 ? `${propertyDomId(field.propertyPath)}-list` : undefined;
   const list = listId !== undefined ? ` list="${listId}"` : "";
   const datalist =
     listId !== undefined
@@ -707,7 +776,13 @@ const RULE_MODE_LABELS: ReadonlyArray<{ value: RuleEditorMode; key: "rules.off" 
 const RUN_SCOPES = ["both", "browser", "server", "server-secret"] as const;
 
 function runLabelKey(run: string): "run.both" | "run.browser" | "run.server" | "run.secret" {
-  return run === "browser" ? "run.browser" : run === "server" ? "run.server" : run === "server-secret" ? "run.secret" : "run.both";
+  return run === "browser"
+    ? "run.browser"
+    : run === "server"
+      ? "run.server"
+      : run === "server-secret"
+        ? "run.secret"
+        : "run.both";
 }
 
 /** The Runs control: a select-looking button opening the four scopes, each with its one-line consequence. */
@@ -763,13 +838,19 @@ export interface RuleHtmlOptions {
  * its problem line, else by the notes under it (the ids `ruleFeedbackHtml` draws). A panel
  * refreshing a box in place while the author types sets these the way a paint would.
  */
-export function ruleBoxDescription(key: string, options: Pick<RuleHtmlOptions, "error" | "notes">): { invalid: boolean; describedBy: string | undefined } {
+export function ruleBoxDescription(
+  key: string,
+  options: Pick<RuleHtmlOptions, "error" | "notes">
+): { invalid: boolean; describedBy: string | undefined } {
   // The notes under the rule are named by its box, as a property box names its own
   // (`labeledRowHtml`): a screen reader moving by Tab hears them with the formula. A box
   // that does not parse names its problem instead.
   const noteIds = options.error ? [] : (options.notes ?? []).map((_, index) => noteDomId(`rules:${key}`, index));
   const described = options.error ? problemDomId(`rules:${key}`) : noteIds.join(" ");
-  return { invalid: options.error !== undefined && options.error !== "", describedBy: described === "" ? undefined : described };
+  return {
+    invalid: options.error !== undefined && options.error !== "",
+    describedBy: described === "" ? undefined : described
+  };
 }
 
 /**
@@ -793,10 +874,15 @@ export function ruleFeedbackHtml(state: RuleView, options: RuleHtmlOptions): str
   const examples =
     state.text.trim() === "" && state.examples && state.examples.length > 0
       ? `<div class="rule-try"><span>${esc(builderText("editor.tryOne", undefined, words))}</span>${state.examples
-          .map((example) => `<button type="button" class="try-chip" data-rule="${esc(key)}" data-rule-try="${esc(example)}">${esc(example)}</button>`)
+          .map(
+            (example) =>
+              `<button type="button" class="try-chip" data-rule="${esc(key)}" data-rule-try="${esc(example)}">${esc(example)}</button>`
+          )
           .join("")}</div>`
       : "";
-  const warnings = (state.warnings ?? []).map((warning) => `<p class="rule-warning" data-rule-warning="${esc(key)}">${esc(warning)}</p>`).join("");
+  const warnings = (state.warnings ?? [])
+    .map((warning) => `<p class="rule-warning" data-rule-warning="${esc(key)}">${esc(warning)}</p>`)
+    .join("");
   const secret =
     state.run === "server-secret"
       ? `<p class="note" data-rule-secret-note>${esc(builderText("run.secret.note", undefined, words))}</p>`
@@ -811,7 +897,11 @@ export function ruleFeedbackHtml(state: RuleView, options: RuleHtmlOptions): str
 }
 
 /** The textarea a rule's formula is typed in (the editor mounts over it); also the box of a `formula` control. */
-export function ruleFormulaBoxHtml(state: RuleView, options: Pick<RuleHtmlOptions, "error" | "notes" | "words">, label: string): string {
+export function ruleFormulaBoxHtml(
+  state: RuleView,
+  options: Pick<RuleHtmlOptions, "error" | "notes" | "words">,
+  label: string
+): string {
   const key = state.key;
   const description = ruleBoxDescription(key, options);
   const multiline = state.descriptor.kind === "value";
@@ -874,7 +964,8 @@ export interface RulesTabOptions {
 
 /** A step's Go to rules, as {@link ruleHtml} draws a rule: its words, "Reads as" and Open in Logic; New rule last. */
 function waysHtml(ways: BuilderModeWays, words: BuilderTextOptions | undefined): string {
-  const link = (way: string, label: string): string => `<p class="rule-links"><button type="button" class="link-btn" data-rule-way="${way}">${esc(label)}</button></p>`;
+  const link = (way: string, label: string): string =>
+    `<p class="rule-links"><button type="button" class="link-btn" data-rule-way="${way}">${esc(label)}</button></p>`;
   return `<p class="rules-note">${esc(ways.note)}</p>${ways.rows
     .map(
       (row, index) => `<details class="rule" data-rule-section="way:${index}" open>
@@ -919,10 +1010,7 @@ export function rulesTabHtml(options: RulesTabOptions): string {
 }
 
 /** Selectable ids for a rule's field box: every component on the form except the one edited. */
-export function ruleFieldOptions(
-  view: NestedTreeNodeView,
-  excludeId: string | undefined
-): InspectorChoice[] {
+export function ruleFieldOptions(view: NestedTreeNodeView, excludeId: string | undefined): InspectorChoice[] {
   const out: InspectorChoice[] = [];
   const walk = (node: NestedTreeNodeView): void => {
     if (node.id !== excludeId && node.depth > 0) {

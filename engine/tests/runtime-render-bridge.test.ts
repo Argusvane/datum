@@ -74,7 +74,10 @@ describe("buildRuntimeRenderOutput — locale", () => {
     expect((await buildRuntimeRenderOutput(off, "interactive")).meta.presentation.focusFirstError).toBe(false);
 
     const host = { showComponentErrors: true, showErrorSummary: true, focusFirstError: true };
-    expect((await buildRuntimeRenderOutput(off, "interactive", { errorPresentation: host })).meta.presentation.focusFirstError).toBe(true);
+    expect(
+      (await buildRuntimeRenderOutput(off, "interactive", { errorPresentation: host })).meta.presentation
+        .focusFirstError
+    ).toBe(true);
 
     // Anything but a boolean is not a setting.
     const odd = { ...runtime, accessibility: () => ({ focusFirstError: "false" as unknown as boolean }) };
@@ -89,7 +92,10 @@ describe("buildRuntimeRenderOutput — locale", () => {
 });
 
 describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
-  function runtimeFor(journeyId: string | undefined, dataSources?: FormRuntimeDependencies["dataSources"]): FormRuntime {
+  function runtimeFor(
+    journeyId: string | undefined,
+    dataSources?: FormRuntimeDependencies["dataSources"]
+  ): FormRuntime {
     const definition = presentationForm();
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
@@ -165,10 +171,18 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
         id: "document",
         type: "pdf-document",
         configuration: {},
-        children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "Month one: {{@apply.m1}}; email: {{email}}" } }] }
+        children: {
+          body: [{ id: "t", type: "pdf-text", configuration: { text: "Month one: {{@apply.m1}}; email: {{email}}" } }]
+        }
       }
     };
-    const letter = JSON.stringify(((await buildRuntimeRenderOutput(runtime, "pdf", { pdf: { layout: generated as never } })) as { document?: unknown }).document);
+    const letter = JSON.stringify(
+      (
+        (await buildRuntimeRenderOutput(runtime, "pdf", { pdf: { layout: generated as never } })) as {
+          document?: unknown;
+        }
+      ).document
+    );
     expect(letter).not.toContain("41234");
     expect(letter).toContain("email: ada@example.org");
     // The page being filled in is where the answer lives.
@@ -193,15 +207,21 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
       client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1.0.0" }
     });
     expect(result.accepted).toBe(false);
-    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`).sort()).toEqual([
-      "annual_income:required",
-      "email:required",
-      "m1:required",
-      "work_email:required"
-    ]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => `${error.componentId}:${error.code}`)
+        .sort()
+    ).toEqual(["annual_income:required", "email:required", "m1:required", "work_email:required"]);
     const review = await buildRuntimeRenderOutput(runtime, "readonly");
-    expect(review.meta.errorSummary).toMatchObject({ total: 2, byComponent: { email: 1, annual_income: 1 }, formErrors: [] });
-    expect(review.components.find((model) => model.id === "email")?.errors.map((error) => error.code)).toEqual(["required"]);
+    expect(review.meta.errorSummary).toMatchObject({
+      total: 2,
+      byComponent: { email: 1, annual_income: 1 },
+      formErrors: []
+    });
+    expect(review.components.find((model) => model.id === "email")?.errors.map((error) => error.code)).toEqual([
+      "required"
+    ]);
     const summarised = review.meta.errorSummary.entries.map((entry) => entry.componentId);
     for (const id of ["m1", "work_email"]) {
       expect(summarised, id).not.toContain(id);
@@ -217,7 +237,12 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
     const runtime = runtimeFor("apply");
     expect(await runtime.nextPage()).toMatchObject({ ok: false, reason: "validation" });
     // The form field's Required and the alias's own, both `required`.
-    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`).sort()).toEqual(["email:required", "work_email:required"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => `${error.componentId}:${error.code}`)
+        .sort()
+    ).toEqual(["email:required", "work_email:required"]);
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
     expect(output.meta.errorSummary).toMatchObject({ total: 1, byComponent: { work_email: 1 }, formErrors: [] });
     expect(output.meta.firstErrorFocus?.componentId).toBe("work_email");
@@ -238,7 +263,9 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
     expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`)).toEqual(["annual_income:required"]);
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
     expect(output.meta.errorSummary.byComponent).toEqual({ income_total: 1 });
-    expect(output.components.find((model) => model.id === "income_total")?.errors.map((error) => error.code)).toEqual(["required"]);
+    expect(output.components.find((model) => model.id === "income_total")?.errors.map((error) => error.code)).toEqual([
+      "required"
+    ]);
   });
 
   it("hands a host's data source the form's values, never a presentation's own answers, and asks it for form fields and worked-out copies alone", async () => {
@@ -253,13 +280,20 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
       "topic",
       { id: "nickname", type: "text", configuration: { label: "Nickname" } },
       // An own field naming a source draws its inline options alone (a v1 limit): the host's set is not asked for it.
-      { id: "own_topic", type: "select", configuration: { label: "Own topic", data: { sourceId: "topics" }, options: [{ value: "z", label: "Zed" }] } },
+      {
+        id: "own_topic",
+        type: "select",
+        configuration: { label: "Own topic", data: { sourceId: "topics" }, options: [{ value: "z", label: "Zed" }] }
+      },
       // A worked-out value's copy is drawn with its form field's options, from the host's set.
       { id: "shelf_copy", type: "journey-value", configuration: { to: "shelf", value: "nickname" } }
     );
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([])
+    });
     runtime.startJourney("public");
     runtime.setValue("name", "Ada");
     runtime.setValue("@public.nickname", "Addy");
@@ -271,8 +305,14 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
     });
     const output = await buildRuntimeRenderOutput(runtime, "interactive", { dataSources: topics });
     expect(output.components.find((model) => model.id === "topic")?.optionState).toMatchObject({ status: "ready" });
-    expect(output.components.find((model) => model.id === "shelf_copy")?.optionState).toMatchObject({ status: "ready", items: [{ value: "a", label: "Alpha" }] });
-    expect(output.components.find((model) => model.id === "own_topic")?.optionState).toMatchObject({ status: "ready", items: [{ value: "z", label: "Zed" }] });
+    expect(output.components.find((model) => model.id === "shelf_copy")?.optionState).toMatchObject({
+      status: "ready",
+      items: [{ value: "a", label: "Alpha" }]
+    });
+    expect(output.components.find((model) => model.id === "own_topic")?.optionState).toMatchObject({
+      status: "ready",
+      items: [{ value: "z", label: "Zed" }]
+    });
     expect(contexts.length).toBeGreaterThan(0);
     for (const values of contexts) {
       expect(values).toMatchObject({ name: "Ada" });
@@ -307,7 +347,9 @@ describe("buildRuntimeRenderOutput — a worked-out copy's texts", () => {
       type: "journey-value" as const,
       configuration: { to: "shelf", value: '"a"', ...(label !== undefined ? { label } : {}) }
     });
-    definition.journey!.journeys![0]!.pages[1]!.components!.push((ownLabel !== undefined ? copy("shelf_copy", ownLabel) : copy("shelf_copy")) as never);
+    definition.journey!.journeys![0]!.pages[1]!.components!.push(
+      (ownLabel !== undefined ? copy("shelf_copy", ownLabel) : copy("shelf_copy")) as never
+    );
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
     const runtime = new FormRuntime(definition, {
@@ -323,7 +365,9 @@ describe("buildRuntimeRenderOutput — a worked-out copy's texts", () => {
     runtime.setValue("email", "ada@example.org");
     expect(await runtime.nextPage()).toMatchObject({ ok: true, pageId: "income" });
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
-    return (id: string) => output.components.find((component) => component.id === id) as { label?: string; description?: string; optionState?: { items: Array<{ label: string }> } } | undefined;
+    return (id: string) =>
+      output.components.find((component) => component.id === id) as
+        { label?: string; description?: string; optionState?: { items: Array<{ label: string }> } } | undefined;
   }
 
   it("words the inherited label, description and options at the target's address", async () => {

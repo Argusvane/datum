@@ -23,8 +23,18 @@ function tabsRoot(first: string, second: string): ComponentNode {
           configuration: {},
           children: {
             content: [
-              { id: "tab1", type: "tab", configuration: { label: "T1" }, children: { content: [{ id: first, type: "text", configuration: { label: "A field" } }] } },
-              { id: "tab2", type: "tab", configuration: { label: "T2" }, children: { content: [{ id: second, type: "text", configuration: { label: "B field" } }] } }
+              {
+                id: "tab1",
+                type: "tab",
+                configuration: { label: "T1" },
+                children: { content: [{ id: first, type: "text", configuration: { label: "A field" } }] }
+              },
+              {
+                id: "tab2",
+                type: "tab",
+                configuration: { label: "T2" },
+                children: { content: [{ id: second, type: "text", configuration: { label: "B field" } }] }
+              }
             ]
           }
         }
@@ -47,8 +57,22 @@ async function render(root: ComponentNode, errors: FormError[]) {
 describe("the error summary outside a journey", () => {
   it("lists each error on a component the render does not carry, with its message, and counts them all", async () => {
     const output = await render(tabsRoot("a", "b"), [
-      { id: "s1", code: "server.a", message: "Email already registered", componentId: "emailAddress", stage: "server", source: "server" },
-      { id: "s2", code: "server.b", message: "Email domain blocked", componentId: "emailAddress", stage: "server", source: "server" }
+      {
+        id: "s1",
+        code: "server.a",
+        message: "Email already registered",
+        componentId: "emailAddress",
+        stage: "server",
+        source: "server"
+      },
+      {
+        id: "s2",
+        code: "server.b",
+        message: "Email domain blocked",
+        componentId: "emailAddress",
+        stage: "server",
+        source: "server"
+      }
     ]);
     const summary = output.meta.errorSummary;
     expect(summary.heading).toBe("2 errors");
@@ -65,7 +89,11 @@ describe("the error summary outside a journey", () => {
       { id: "e3", code: "required", componentId: "valueOf", stage: "field", source: "client" }
     ]);
     expect({ ...output.meta.errorSummary.byComponent }).toEqual({ toString: 1, valueOf: 2 });
-    expect(output.meta.errorSummary.entries.map((entry) => entry.componentId)).toEqual(["toString", "valueOf", "valueOf"]);
+    expect(output.meta.errorSummary.entries.map((entry) => entry.componentId)).toEqual([
+      "toString",
+      "valueOf",
+      "valueOf"
+    ]);
   });
 });
 
@@ -73,7 +101,15 @@ describe("the first error's focus", () => {
   it("takes its component, its tabs and its control from the one error the summary lists first", async () => {
     // The warning puts `a` first in the summary's order; its blocking error comes after `b`'s.
     const output = await render(tabsRoot("a", "b"), [
-      { id: "w", code: "custom", message: "Heads up", severity: "warning", componentId: "a", stage: "server", source: "server" },
+      {
+        id: "w",
+        code: "custom",
+        message: "Heads up",
+        severity: "warning",
+        componentId: "a",
+        stage: "server",
+        source: "server"
+      },
       { id: "r", code: "required", componentId: "b", stage: "field", source: "client" },
       { id: "s", code: "server", message: "Server says no", componentId: "a", stage: "server", source: "server" }
     ]);

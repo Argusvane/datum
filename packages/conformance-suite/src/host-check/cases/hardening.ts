@@ -1,6 +1,17 @@
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
 import { check, expectCode, expectNotContains, expectStatus } from "../expect.js";
-import { checked, envelope, envelopeOf, HUGE, LOOP, MEMORY, STRAY, validValues, VERSION, delivered } from "../fixtures.js";
+import {
+  checked,
+  envelope,
+  envelopeOf,
+  HUGE,
+  LOOP,
+  MEMORY,
+  STRAY,
+  validValues,
+  VERSION,
+  delivered
+} from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { has } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
@@ -48,12 +59,18 @@ function refused(reply: Reply, attack: string): void {
   const code = reply.isJson() ? reply.code() : "";
   if (RUN_FAILED.has(code)) {
     expectStatus(reply, 503, `${attack}: a run that failed is the server's 503 (${HINT})`);
-    check(reply.header("retry-after") === undefined, () => `${attack}: only server.busy carries Retry-After, got ${reply.describe()}`);
+    check(
+      reply.header("retry-after") === undefined,
+      () => `${attack}: only server.busy carries Retry-After, got ${reply.describe()}`
+    );
   } else {
     expectStatus(reply, 422, `${attack}: a verdict the kernel reached is a 422 (${HINT})`);
   }
   check(reply.code() !== "", () => `${attack}: the refusal carries no error code in ${reply.describe()}`);
-  check(reply.body.length < 64 * 1024, () => `${attack}: a refusal never carries the guest's answer, got ${reply.body.length} bytes`);
+  check(
+    reply.body.length < 64 * 1024,
+    () => `${attack}: a refusal never carries the guest's answer, got ${reply.body.length} bytes`
+  );
 }
 
 export const HARDENING: CapabilityModule = {
@@ -73,7 +90,10 @@ export const HARDENING: CapabilityModule = {
         refused(reply, "a looping validator");
         expectCode(reply, "wasm.execution_error", "a looping validator");
         expectStatus(reply, 503, "a looping validator");
-        check(took < STOPPED_WITHIN_MS, () => `the loop was stopped after ${Math.round(took)} ms, not within ${STOPPED_WITHIN_MS} ms`);
+        check(
+          took < STOPPED_WITHIN_MS,
+          () => `the loop was stopped after ${Math.round(took)} ms, not within ${STOPPED_WITHIN_MS} ms`
+        );
         await theNextRunAnswers(context);
       }
     }),
@@ -132,8 +152,14 @@ export const HARDENING: CapabilityModule = {
         refused(reply, "a looping validator on a journey check");
         expectCode(reply, "wasm.execution_error", "a looping validator on a journey check");
         expectStatus(reply, 503, "a looping validator on a journey check");
-        check(!has(reply.json(), "accepted"), () => `a failed run is no verdict, but the answer has an accepted member: ${reply.describe()}`);
-        check(took < STOPPED_WITHIN_MS, () => `the loop was stopped after ${Math.round(took)} ms, not within ${STOPPED_WITHIN_MS} ms`);
+        check(
+          !has(reply.json(), "accepted"),
+          () => `a failed run is no verdict, but the answer has an accepted member: ${reply.describe()}`
+        );
+        check(
+          took < STOPPED_WITHIN_MS,
+          () => `the loop was stopped after ${Math.round(took)} ms, not within ${STOPPED_WITHIN_MS} ms`
+        );
         await theNextRunAnswers(context);
       }
     })

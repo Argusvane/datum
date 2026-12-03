@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
 import type { BuilderCommand } from "../form-engine/builder/palette/palette-filter.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -51,7 +54,9 @@ describe("a workspace switch held behind the prompt, the workspace taken away me
     it(`setWorkspace: a Discard enters no workspace ${how} took away`, () => {
       const element = mount();
       const changes: string[] = [];
-      element.addEventListener("builder-workspace-change", (event) => changes.push((event as CustomEvent).detail.workspace));
+      element.addEventListener("builder-workspace-change", (event) =>
+        changes.push((event as CustomEvent).detail.workspace)
+      );
       draft(element);
       expect(element.setWorkspace("languages")).toBe(false);
       hide(element);

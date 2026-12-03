@@ -220,7 +220,10 @@ export function capWarnings(warnings: readonly string[]): string[] {
  * and, as a last resort, `details` shrinks to a note. `code`, `hint`, `retryable`, the handle and
  * `revision` always stay.
  */
-export function capRefusal(envelope: Record<string, unknown>, limit: number = RESULT_BYTE_LIMIT): Record<string, unknown> {
+export function capRefusal(
+  envelope: Record<string, unknown>,
+  limit: number = RESULT_BYTE_LIMIT
+): Record<string, unknown> {
   let result = envelope;
   const details = envelope.details;
   if (isRecord(details) && Array.isArray(details.problems) && details.problems.length > PROBLEM_CAP) {

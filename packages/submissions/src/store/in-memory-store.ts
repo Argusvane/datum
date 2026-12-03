@@ -1,4 +1,12 @@
-import type { CatalogKey, FormCatalogEntry, Page, RecordFilter, RecordListOptions, StoredKeyMaterial, SubmissionRecord } from "../types.js";
+import type {
+  CatalogKey,
+  FormCatalogEntry,
+  Page,
+  RecordFilter,
+  RecordListOptions,
+  StoredKeyMaterial,
+  SubmissionRecord
+} from "../types.js";
 import { pageRecords, recordMatches, type SubmissionStore } from "./submission-store.js";
 
 /**
@@ -22,7 +30,11 @@ export class InMemorySubmissionStore implements SubmissionStore {
   }
 
   public async listCatalog(): Promise<FormCatalogEntry[]> {
-    return [...this.catalog.values()].map((entry) => structuredClone(entry)).sort((a, b) => (a.registeredAt < b.registeredAt ? 1 : a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key)));
+    return [...this.catalog.values()]
+      .map((entry) => structuredClone(entry))
+      .sort((a, b) =>
+        a.registeredAt < b.registeredAt ? 1 : a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key)
+      );
   }
 
   public async deleteCatalogEntry(key: CatalogKey, options: { cascade?: boolean } = {}): Promise<void> {

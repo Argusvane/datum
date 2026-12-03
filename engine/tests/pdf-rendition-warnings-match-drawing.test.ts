@@ -25,7 +25,12 @@ function layout(binding: Record<string, unknown>): PdfGeneratedLayout {
   return {
     id: "g",
     kind: "generated",
-    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "b", type: "pdf-field", configuration: binding }] } }
+    root: {
+      id: "document",
+      type: "pdf-document",
+      configuration: {},
+      children: { body: [{ id: "b", type: "pdf-field", configuration: binding }] }
+    }
   };
 }
 
@@ -53,7 +58,13 @@ describe("a rendition a repeating component cannot draw", () => {
         ]
       }
     };
-    const model = await buildPdfRenderModel(root, state({ "grid[0].sku": "A1" }), resolver, {}, { layout: layout({ componentId: "grid", rendition: "checklist" }) });
+    const model = await buildPdfRenderModel(
+      root,
+      state({ "grid[0].sku": "A1" }),
+      resolver,
+      {},
+      { layout: layout({ componentId: "grid", rendition: "checklist" }) }
+    );
     expect(kinds(model.document!.blocks)).toContain("table");
     expect(model.warnings).toContainEqual(expect.objectContaining({ code: "rendition.unknown", componentId: "grid" }));
   });
@@ -67,7 +78,13 @@ describe("an unknown type bound with a generic rendition", () => {
       configuration: {},
       children: { content: [{ id: "x", type: "acme-widget", configuration: { label: "Widget" } }] }
     };
-    const model = await buildPdfRenderModel(root, state({ x: "hello" }), resolver, {}, { layout: layout({ componentId: "x", rendition: "field" }) });
+    const model = await buildPdfRenderModel(
+      root,
+      state({ x: "hello" }),
+      resolver,
+      {},
+      { layout: layout({ componentId: "x", rendition: "field" }) }
+    );
     expect(kinds(model.document!.blocks)).toContain("widget");
     const codes = model.warnings.map((warning) => warning.code);
     expect(codes).not.toContain("rendition.unknown");
@@ -82,7 +99,13 @@ describe("an unknown type bound with a generic rendition", () => {
       configuration: {},
       children: { content: [{ id: "x", type: "acme-widget", configuration: { label: "Widget" } }] }
     };
-    const model = await buildPdfRenderModel(root, state({ x: "hello" }), resolver, {}, { layout: layout({ componentId: "x", rendition: "sparkles" }) });
+    const model = await buildPdfRenderModel(
+      root,
+      state({ x: "hello" }),
+      resolver,
+      {},
+      { layout: layout({ componentId: "x", rendition: "sparkles" }) }
+    );
     expect(model.warnings.map((warning) => warning.code)).toContain("rendition.unknown");
   });
 });

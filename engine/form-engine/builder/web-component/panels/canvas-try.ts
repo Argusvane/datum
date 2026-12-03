@@ -138,13 +138,23 @@ export function startTry(canvas: CanvasInternals): Promise<TryItController | und
 }
 
 /** The Try it chunk did not load (or could not be made): the panel says so with Try again, and the host hears it. */
-function tryLoadFailedWith(canvas: CanvasInternals, loading: Promise<TryItController | undefined>, cause: unknown): undefined {
+function tryLoadFailedWith(
+  canvas: CanvasInternals,
+  loading: Promise<TryItController | undefined>,
+  cause: unknown
+): undefined {
   if (canvas.tryLoading === loading) {
     canvas.tryLoading = undefined;
   }
   canvas.tryLoadFailed = true;
   renderTryPanel(canvas);
-  canvas.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message: canvas.words.text("canvas.tryLoadFailed"), cause } }));
+  canvas.dispatchEvent(
+    new CustomEvent("datum-error", {
+      bubbles: true,
+      composed: true,
+      detail: { code: "file.unavailable", message: canvas.words.text("canvas.tryLoadFailed"), cause }
+    })
+  );
   return undefined;
 }
 
@@ -202,7 +212,7 @@ export function renderTryPanel(canvas: CanvasInternals): void {
     syncTryGrab(canvas, panel);
     return;
   }
-  if (!panel.querySelector("[data-try-load=\"loading\"]")) {
+  if (!panel.querySelector('[data-try-load="loading"]')) {
     panel.innerHTML = `${head}<p class="try-load" data-try-load="loading" role="status" tabindex="-1">${esc(canvas.words.text("canvas.tryStarting"))}</p>`;
     syncTryGrab(canvas, panel);
   }
@@ -354,7 +364,10 @@ export function showScenario(canvas: CanvasInternals, showing: CanvasScenarioSho
  *. Rows past the count (the form's starting rows) are left; a collection the preview
  * cannot add to (no Add, at its maximum, not a collection here) keeps what it has.
  */
-function seedShowingRows(preview: BuilderPreviewRuntime | BuilderTrySession["runtime"], rows: Record<string, number> | undefined): void {
+function seedShowingRows(
+  preview: BuilderPreviewRuntime | BuilderTrySession["runtime"],
+  rows: Record<string, number> | undefined
+): void {
   const add = (preview as { addRow?: (path: string) => number }).addRow;
   const remove = (preview as { removeRow?: (path: string, index: number) => void }).removeRow;
   if (rows === undefined || typeof add !== "function") {
@@ -468,7 +481,12 @@ export function applyTryHostContext(canvas: CanvasInternals, preview: BuilderPre
   // A showing's own `given host` stands in for Try it's values while it is shown.
   const context = canvas.showingGivens?.hostContext ?? trySettingsSource(canvas)?.tryHostContext();
   preview.setHostContext(context);
-  const runtime = canvas.trySession?.runtime as { setHostContext?(context: Record<string, unknown> | undefined): void; hostContext?(): Record<string, unknown> | undefined } | undefined;
+  const runtime = canvas.trySession?.runtime as
+    | {
+        setHostContext?(context: Record<string, unknown> | undefined): void;
+        hostContext?(): Record<string, unknown> | undefined;
+      }
+    | undefined;
   if (runtime?.setHostContext && JSON.stringify(runtime.hostContext?.() ?? null) !== JSON.stringify(context ?? null)) {
     runtime.setHostContext(context);
   }
@@ -536,7 +554,9 @@ function applyShowingGivens(canvas: CanvasInternals, givens: TestsShowingGivens 
         continue;
       }
       const prior = controller.simulatedDataSources().get(sourceId);
-      applied.restores.push(() => controller.setSimulatedDataSource(sourceId, prior ? prior.map((item) => ({ ...item })) : undefined));
+      applied.restores.push(() =>
+        controller.setSimulatedDataSource(sourceId, prior ? prior.map((item) => ({ ...item })) : undefined)
+      );
       // Each value its own label, as the test runner gives them (`given options for`).
       controller.setSimulatedDataSource(
         sourceId,
@@ -615,11 +635,23 @@ export function recordTry(canvas: CanvasInternals, listener: TestsRecordListener
     void startTry(canvas).then((tryIt) => {
       tryIt?.recordingChanged();
       if (tryIt && canvas.recordingListener === listener) {
-        canvas.dispatchEvent(new CustomEvent<{ recording: boolean; ready: boolean }>("canvas-record-change", { detail: { recording: true, ready: true }, bubbles: true, composed: true }));
+        canvas.dispatchEvent(
+          new CustomEvent<{ recording: boolean; ready: boolean }>("canvas-record-change", {
+            detail: { recording: true, ready: true },
+            bubbles: true,
+            composed: true
+          })
+        );
       }
     });
   }
-  canvas.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: true }, bubbles: true, composed: true }));
+  canvas.dispatchEvent(
+    new CustomEvent<{ recording: boolean }>("canvas-record-change", {
+      detail: { recording: true },
+      bubbles: true,
+      composed: true
+    })
+  );
   return () => {
     if (canvas.recordingListener === listener) {
       endRecording(canvas);
@@ -634,7 +666,13 @@ export function endRecording(canvas: CanvasInternals): void {
   }
   canvas.recordingListener = undefined;
   canvas.tryIt?.recordingChanged();
-  canvas.dispatchEvent(new CustomEvent<{ recording: boolean }>("canvas-record-change", { detail: { recording: false }, bubbles: true, composed: true }));
+  canvas.dispatchEvent(
+    new CustomEvent<{ recording: boolean }>("canvas-record-change", {
+      detail: { recording: false },
+      bubbles: true,
+      composed: true
+    })
+  );
 }
 
 /**
@@ -671,7 +709,9 @@ export function watchSession(canvas: CanvasInternals, session: BuilderTrySession
     return;
   }
   canvas.sessionWatch?.stop();
-  const stop = session.runtime.events().subscribe(FormEventType.COMPONENT_CHANGED, () => canvas.tryIt?.answersChanged());
+  const stop = session.runtime
+    .events()
+    .subscribe(FormEventType.COMPONENT_CHANGED, () => canvas.tryIt?.answersChanged());
   canvas.sessionWatch = { runtime: session.runtime, stop };
 }
 

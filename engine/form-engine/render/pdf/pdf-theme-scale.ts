@@ -3,7 +3,13 @@
  * multiplied, ratios, counts and fractions kept.
  */
 import { PDF_BLOCK_KINDS } from "./pdf-document.js";
-import type { PdfFontSpec, PdfSpacingTable, PdfThemeComponentChoice, PdfTypography, ResolvedPdfTheme } from "./pdf-theme-types.js";
+import type {
+  PdfFontSpec,
+  PdfSpacingTable,
+  PdfThemeComponentChoice,
+  PdfTypography,
+  ResolvedPdfTheme
+} from "./pdf-theme-types.js";
 
 // --- Scale --------------------------------------------------------------------------------------
 
@@ -98,9 +104,20 @@ export function scaleTheme(theme: ResolvedPdfTheme, scale: number): ResolvedPdfT
       ...(typeof fields.inlineLabelWidth === "number" ? { inlineLabelWidth: s(fields.inlineLabelWidth) } : {})
     },
     headings: { ...headings, bandPadding: s(headings.bandPadding), titleRuleWidth: s(headings.titleRuleWidth) },
-    table: { ...table, cellPadding: s(table.cellPadding), borderWidth: s(table.borderWidth), rowMinHeight: s(table.rowMinHeight) },
+    table: {
+      ...table,
+      cellPadding: s(table.cellPadding),
+      borderWidth: s(table.borderWidth),
+      rowMinHeight: s(table.rowMinHeight)
+    },
     box: { ...box, borderWidth: s(box.borderWidth), padding: s(box.padding), radius: s(box.radius) },
-    panel: { ...panel, borderWidth: s(panel.borderWidth), radius: s(panel.radius), padding: s(panel.padding), headerPadding: s(panel.headerPadding) },
+    panel: {
+      ...panel,
+      borderWidth: s(panel.borderWidth),
+      radius: s(panel.radius),
+      padding: s(panel.padding),
+      headerPadding: s(panel.headerPadding)
+    },
     list: { ...list, indent: s(list.indent), gap: s(list.gap) },
     spacing,
     components

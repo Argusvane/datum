@@ -1,8 +1,4 @@
-import type {
-  ValidationContext,
-  ValidationResult,
-  ValidationStage
-} from "../../core/schema/contracts.js";
+import type { ValidationContext, ValidationResult, ValidationStage } from "../../core/schema/contracts.js";
 
 export interface ValidationPipelineResult {
   stageResults: Array<{ stageId: string; result: ValidationResult }>;
@@ -109,7 +105,11 @@ export class ValidationPipeline {
    * declares no paths is form-wide and does not run. The errors are every stage's, as
    * {@link run} reports them: keeping only `path`'s is the caller's.
    */
-  public runFor(context: ValidationContext, path: string, options: ValidationRunOptions = {}): Promise<ValidationPipelineResult> {
+  public runFor(
+    context: ValidationContext,
+    path: string,
+    options: ValidationRunOptions = {}
+  ): Promise<ValidationPipelineResult> {
     const planned: PlannedStage[] = [];
     for (const stage of this.ordered()) {
       if (isDeterministic(stage)) {
@@ -137,7 +137,9 @@ export class ValidationPipeline {
     const mergedErrors: ValidationResult["errors"] = [];
     const signal = context.signal;
     const finish = (aborted: boolean): ValidationPipelineResult =>
-      aborted ? { stageResults, merged: { errors: mergedErrors }, aborted: true } : { stageResults, merged: { errors: mergedErrors } };
+      aborted
+        ? { stageResults, merged: { errors: mergedErrors }, aborted: true }
+        : { stageResults, merged: { errors: mergedErrors } };
 
     for (const entry of planned) {
       if (isAborted(signal)) {
@@ -151,7 +153,13 @@ export class ValidationPipeline {
       const kind = isDeterministic(stage) ? "deterministic" : "async";
       const paths = entry.paths ?? declaredPaths(stage, context);
       const report = (extra: Pick<ValidationStageEvent, "failed" | "aborted"> = {}): void => {
-        options.onStage?.({ phase: "settle", stageId: stage.id, kind, ...(paths !== undefined ? { paths } : {}), ...extra });
+        options.onStage?.({
+          phase: "settle",
+          stageId: stage.id,
+          kind,
+          ...(paths !== undefined ? { paths } : {}),
+          ...extra
+        });
       };
       options.onStage?.({ phase: "start", stageId: stage.id, kind, ...(paths !== undefined ? { paths } : {}) });
       let result: ValidationResult;

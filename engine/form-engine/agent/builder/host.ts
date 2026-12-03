@@ -24,19 +24,37 @@ import type { FormulaFunctionSignature } from "../../core/expressions/formula-ty
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormDefinition } from "../../core/schema/types.js";
 import type { Journey, JourneyConfiguration } from "../../core/schema/journey.js";
-import type { PdfConfiguration, PdfLayoutDocument, PdfTemplateLayout, PdfTemplateSource } from "../../core/schema/pdf-layout.js";
+import type {
+  PdfConfiguration,
+  PdfLayoutDocument,
+  PdfTemplateLayout,
+  PdfTemplateSource
+} from "../../core/schema/pdf-layout.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { loadDataModelPlan, type DataModelPlanModule } from "../../builder/data/data-model-plan-loader.js";
 import { formulaEditorLoaded, type FormulaEditorModule } from "../../builder/formula/formula-editor-loader.js";
 import { BuilderWords } from "../../builder/logic/builder-texts.js";
 import type { BuilderFeature } from "../../builder/web-component/builder-features.js";
 import { loadTestsPanel, type TestsPanelModule } from "../../builder/web-component/tests-panel-loader.js";
-import type { BuilderAgentLanguageInputs, BuilderSaveOutcome, BuilderWorkspace } from "../../builder/web-component/default-builder-element.js";
+import type {
+  BuilderAgentLanguageInputs,
+  BuilderSaveOutcome,
+  BuilderWorkspace
+} from "../../builder/web-component/default-builder-element.js";
 import type { FormulaFunctionsSource } from "../../builder/web-component/builder-panels.js";
 import type { BuilderDocument, BuilderTrySession } from "../../builder/web-component/builder-modes.js";
 import type { TryCheckOutcome, TrySubmitOutcome } from "../../builder/web-component/try-it-types.js";
 import type { JourneyBuilderMode, NewJourneyOptions } from "../../builder/journey-designer/journey-builder-mode.js";
-import type { CreateFormFieldsOptions, CreateFormFieldsResult, NewPdfLayoutOptions, PdfBuilderMode, PdfOpenState, PdfPreviewReport, PdfPreviewReportOptions, SuggestMappingsOptions } from "../../builder/pdf-designer/pdf-builder-mode.js";
+import type {
+  CreateFormFieldsOptions,
+  CreateFormFieldsResult,
+  NewPdfLayoutOptions,
+  PdfBuilderMode,
+  PdfOpenState,
+  PdfPreviewReport,
+  PdfPreviewReportOptions,
+  SuggestMappingsOptions
+} from "../../builder/pdf-designer/pdf-builder-mode.js";
 import type { PdfLayoutFinding } from "../../builder/pdf-designer/layout-conditions.js";
 import type { JourneyDiagnostic } from "../../core/journey/journey-diagnostics.js";
 import type { AgentEventType } from "../tool-types.js";
@@ -58,7 +76,8 @@ export type TriedRuntime = BuilderTrySession["runtime"];
 export type PdfPreviewRuntime = NonNullable<PdfPreviewReportOptions["runtime"]>;
 
 /** How a journey or a layout opens in its designer, as the shell's document waiter answers. */
-export type SelectDocumentOutcome = { status: "opened" } | { status: "failed"; message: string } | { status: "timeout" };
+export type SelectDocumentOutcome =
+  { status: "opened" } | { status: "failed"; message: string } | { status: "timeout" };
 
 /** One fillable PDF the site offers as a template (`wrapper.pdfTemplates.list()`). */
 export interface PdfTemplateOption {
@@ -335,7 +354,9 @@ export type ControllerHostExtras = Partial<Omit<BuilderToolHost, "ui" | "feature
 };
 
 /** The shell's lazy-chunk loaders, as the module instances the shell itself uses, with the data-model planner's. */
-export function shellLoaders(): Required<Pick<BuilderToolHost, "loadTests" | "formulaEditorLoaded" | "loadDataModelKit">> {
+export function shellLoaders(): Required<
+  Pick<BuilderToolHost, "loadTests" | "formulaEditorLoaded" | "loadDataModelKit">
+> {
   return {
     loadTests: () => loadTestsPanel(),
     formulaEditorLoaded: () => formulaEditorLoaded(),
@@ -406,7 +427,11 @@ export function createControllerHost(
  * is the form's, no leave guard, no managed paths, no Try it adapter, both designers `off`, no
  * templates, no Save; the seams that act record their call.
  */
-function recordingUi(given: Partial<BuilderToolUi>, record: (method: string, args: unknown[]) => void, controller: BuilderController): BuilderToolUi {
+function recordingUi(
+  given: Partial<BuilderToolUi>,
+  record: (method: string, args: unknown[]) => void,
+  controller: BuilderController
+): BuilderToolUi {
   const noop =
     <R>(method: string, answer: R) =>
     (...args: unknown[]): R => {

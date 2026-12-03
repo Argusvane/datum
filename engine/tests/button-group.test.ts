@@ -36,7 +36,10 @@ import type { PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.j
 import { ComponentRegistry } from "../form-engine/registry/components/component-registry.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
-import { canAcceptInSlot, createParentConstraintsResolverFromRegistry } from "../form-engine/builder/tree-editor/slot-constraints.js";
+import {
+  canAcceptInSlot,
+  createParentConstraintsResolverFromRegistry
+} from "../form-engine/builder/tree-editor/slot-constraints.js";
 import {
   groupPaletteEntries,
   paletteGlyphName,
@@ -54,10 +57,22 @@ afterEach(unmountAll);
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 
-const submit = (id = "send"): ComponentNode => ({ id, type: "button", configuration: { label: "Send", action: "submit" } });
-const later = (id = "later"): ComponentNode => ({ id, type: "button", configuration: { label: "Save for later", action: "download", variant: "link" } });
+const submit = (id = "send"): ComponentNode => ({
+  id,
+  type: "button",
+  configuration: { label: "Send", action: "submit" }
+});
+const later = (id = "later"): ComponentNode => ({
+  id,
+  type: "button",
+  configuration: { label: "Save for later", action: "download", variant: "link" }
+});
 
-function group(children: ComponentNode[] = [submit(), later()], configuration: Record<string, unknown> = {}, id = "actions"): ComponentNode {
+function group(
+  children: ComponentNode[] = [submit(), later()],
+  configuration: Record<string, unknown> = {},
+  id = "actions"
+): ComponentNode {
   return { id, type: BUTTON_GROUP_COMPONENT_TYPE, configuration, children: { [BUTTON_GROUP_SLOT_ID]: children } };
 }
 
@@ -70,7 +85,12 @@ async function render(
   options: { mode?: "form" | "readonly"; controls?: DatumControls } = {}
 ): Promise<string> {
   unmountAll();
-  return (await markupOf(root, { ...(options.mode ? { mode: options.mode as never } : {}), ...(options.controls ? { binding: { controls: options.controls } } : {}) })).html;
+  return (
+    await markupOf(root, {
+      ...(options.mode ? { mode: options.mode as never } : {}),
+      ...(options.controls ? { binding: { controls: options.controls } } : {})
+    })
+  ).html;
 }
 
 /** The markup of the element carrying `data-container-id="<id>"`, from its opening tag to the end of the string. */
@@ -97,26 +117,36 @@ describe("button group markup", () => {
     expect(html).toContain('<div class="datum-form__button-group acme-actions">');
   });
 
-  it("draws a list of items under controls.buttonGroup \"list\"", async () => {
+  it('draws a list of items under controls.buttonGroup "list"', async () => {
     const html = await render(form([group()]), { controls: { buttonGroup: "list" } });
     expect(html).toContain('<ul class="datum-form__button-group">');
     expect(html.match(/<li class="datum-form__button-group-item">/g)).toHaveLength(2);
     expect(html).toContain("</li></ul>");
     // The default stays a div.
-    expect(await render(form([group()]), { controls: { buttonGroup: "div" } })).toContain('<div class="datum-form__button-group"');
+    expect(await render(form([group()]), { controls: { buttonGroup: "div" } })).toContain(
+      '<div class="datum-form__button-group"'
+    );
   });
 
   it("draws no item for a hidden button, and nothing at all when every button is hidden", async () => {
-    const hidden = (node: ComponentNode): ComponentNode => ({ ...node, configuration: { ...(node.configuration as object), hidden: true } });
+    const hidden = (node: ComponentNode): ComponentNode => ({
+      ...node,
+      configuration: { ...(node.configuration as object), hidden: true }
+    });
     const one = await render(form([group([submit(), hidden(later())])]), { controls: { buttonGroup: "list" } });
     expect(one.match(/<li /g)).toHaveLength(1);
     expect(one).not.toContain('data-component-id="later"');
-    const none = await render(form([{ id: "name", type: "text", configuration: { label: "Name" } }, group([hidden(submit())])]), { controls: { buttonGroup: "list" } });
+    const none = await render(
+      form([{ id: "name", type: "text", configuration: { label: "Name" } }, group([hidden(submit())])]),
+      { controls: { buttonGroup: "list" } }
+    );
     expect(none).not.toContain("<li");
   });
 
   it("still draws what a hand-written definition puts in it beside the buttons", async () => {
-    const html = await render(form([group([submit(), { id: "note", type: "text", configuration: { label: "Note" } }])]));
+    const html = await render(
+      form([group([submit(), { id: "note", type: "text", configuration: { label: "Note" } }])])
+    );
     const box = from(html, 'data-container-id="actions"');
     expect(box).toContain('data-component-id="note"');
     expect(box.indexOf('data-component-id="send"')).toBeLessThan(box.indexOf('data-component-id="note"'));
@@ -128,8 +158,18 @@ describe("button group markup", () => {
 
   it("works inside every other container: a fieldset, a panel, a tab, a step and a grid cell", async () => {
     const root = form([
-      { id: "set", type: "fieldset", configuration: { label: "Set" }, children: { content: [group([submit("s1")], {}, "g1")] } },
-      { id: "card", type: "panel", configuration: { label: "Card" }, children: { content: [group([submit("s2")], {}, "g2")] } },
+      {
+        id: "set",
+        type: "fieldset",
+        configuration: { label: "Set" },
+        children: { content: [group([submit("s1")], {}, "g1")] }
+      },
+      {
+        id: "card",
+        type: "panel",
+        configuration: { label: "Card" },
+        children: { content: [group([submit("s2")], {}, "g2")] }
+      },
       {
         id: "tabs",
         type: "tabs",
@@ -140,14 +180,34 @@ describe("button group markup", () => {
         id: "steps",
         type: "steps",
         configuration: {},
-        children: { content: [{ id: "step_1", type: "step", configuration: { label: "First" }, children: { content: [group([submit("s4")], {}, "g4")] } }] }
+        children: {
+          content: [
+            {
+              id: "step_1",
+              type: "step",
+              configuration: { label: "First" },
+              children: { content: [group([submit("s4")], {}, "g4")] }
+            }
+          ]
+        }
       },
-      { id: "cols", type: "grid", configuration: { columns: 2 }, children: { column_2: [group([submit("s5")], {}, "g5")] } }
+      {
+        id: "cols",
+        type: "grid",
+        configuration: { columns: 2 },
+        children: { column_2: [group([submit("s5")], {}, "g5")] }
+      }
     ]);
     for (const controls of [undefined, { buttonGroup: "list" as const }]) {
       const html = await render(root, controls ? { controls } : {});
       const tag = controls ? "ul" : "div";
-      for (const [id, button] of [["g1", "s1"], ["g2", "s2"], ["g3", "s3"], ["g4", "s4"], ["g5", "s5"]] as const) {
+      for (const [id, button] of [
+        ["g1", "s1"],
+        ["g2", "s2"],
+        ["g3", "s3"],
+        ["g4", "s4"],
+        ["g5", "s5"]
+      ] as const) {
         const inside = from(html, `data-container-id="${id}"`);
         const at = inside.indexOf(`<${tag} class="datum-form__button-group">`);
         expect(at, id).toBeGreaterThan(-1);
@@ -179,7 +239,9 @@ describe("a button group and the data", () => {
     expect(holdsData(group())).toBe(false);
     expect(holdsData(submit())).toBe(false);
     // The builder's Data workspace reads it as a group, a hand-written one with no children map too.
-    expect(classifyComponentForDataModel({ id: "g", type: BUTTON_GROUP_COMPONENT_TYPE, configuration: {} })).toEqual({ role: "group" });
+    expect(classifyComponentForDataModel({ id: "g", type: BUTTON_GROUP_COMPONENT_TYPE, configuration: {} })).toEqual({
+      role: "group"
+    });
   });
 });
 
@@ -189,7 +251,10 @@ describe("a button group on paper", () => {
   }
 
   it("offers the children-only group rendition, in the catalog and the renderers alike", () => {
-    expect(PDF_RENDITION_CATALOG[BUTTON_GROUP_COMPONENT_TYPE]).toEqual({ defaultRendition: "group", renditions: [{ id: "group", label: expect.any(String) }] });
+    expect(PDF_RENDITION_CATALOG[BUTTON_GROUP_COMPONENT_TYPE]).toEqual({
+      defaultRendition: "group",
+      renditions: [{ id: "group", label: expect.any(String) }]
+    });
     expect(BUILT_IN_PDF_RENDITIONS[BUTTON_GROUP_COMPONENT_TYPE]?.defaultRendition).toBe("group");
   });
 
@@ -198,7 +263,9 @@ describe("a button group on paper", () => {
     const text = JSON.stringify(deriveDefaultPdfLayout(root));
     expect(text).not.toContain("actions");
     expect(text).not.toContain('"send"');
-    const stray = JSON.stringify(deriveDefaultPdfLayout(form([group([submit(), { id: "note", type: "text", configuration: {} }])])));
+    const stray = JSON.stringify(
+      deriveDefaultPdfLayout(form([group([submit(), { id: "note", type: "text", configuration: {} }])]))
+    );
     expect(stray).toContain('"componentId":"note"');
     expect(stray).not.toContain("sec-actions");
   });
@@ -216,7 +283,13 @@ describe("a button group on paper", () => {
         id: "document",
         type: "pdf-document",
         configuration: {},
-        children: { body: ["card", "bottom"].map((id) => ({ id: `f-${id}`, type: "pdf-field", configuration: { componentId: id } })) }
+        children: {
+          body: ["card", "bottom"].map((id) => ({
+            id: `f-${id}`,
+            type: "pdf-field",
+            configuration: { componentId: id }
+          }))
+        }
       }
     };
     for (const options of [{}, { layout, unknownComponents: "fail" as const }]) {
@@ -242,7 +315,9 @@ describe("a button group in the builder", () => {
     const constraints = createParentConstraintsResolverFromRegistry(registry);
     expect(canAcceptInSlot(group([]), submit(), BUTTON_GROUP_SLOT_ID, 0, constraints).ok).toBe(true);
     expect(canAcceptInSlot(group([]), later(), BUTTON_GROUP_SLOT_ID, 1, constraints).ok).toBe(true);
-    expect(canAcceptInSlot(group([]), { id: "t", type: "text", configuration: {} }, BUTTON_GROUP_SLOT_ID, 0, constraints)).toEqual({
+    expect(
+      canAcceptInSlot(group([]), { id: "t", type: "text", configuration: {} }, BUTTON_GROUP_SLOT_ID, 0, constraints)
+    ).toEqual({
       ok: false,
       reason: `Child type text is not allowed in slot ${BUTTON_GROUP_SLOT_ID}`
     });
@@ -250,7 +325,13 @@ describe("a button group in the builder", () => {
 
   it("adds, refuses, moves, deletes and undoes through the controller like any container", () => {
     const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition =>
-      ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: [], ...extra }) as ComponentDefinition;
+      ({
+        type,
+        version: "1.0.0",
+        createDefault: () => ({ id: type, type, configuration: {} }),
+        capabilities: [],
+        ...extra
+      }) as ComponentDefinition;
     const ctrl = new BuilderController({
       componentTypes: [{ type: BUTTON_GROUP_COMPONENT_TYPE, label: "Button group" }],
       initialRoot: form([group(), { id: "name", type: "text", configuration: {} }]),
@@ -258,13 +339,19 @@ describe("a button group in the builder", () => {
         def("form", { children: { slots: [{ id: "content", multiple: true }] } }),
         def(BUTTON_GROUP_COMPONENT_TYPE, {
           createDefault: () => group([], {}, BUTTON_GROUP_COMPONENT_TYPE),
-          children: { slots: [{ id: BUTTON_GROUP_SLOT_ID, multiple: true, allowedTypes: [...BUTTON_GROUP_CHILD_TYPES] }] }
+          children: {
+            slots: [{ id: BUTTON_GROUP_SLOT_ID, multiple: true, allowedTypes: [...BUTTON_GROUP_CHILD_TYPES] }]
+          }
         }),
         def("button"),
         def("text")
       ]
     });
-    const kids = (id: string) => ctrl.snapshot().children!.content!.find((node) => node.id === id)?.children?.[BUTTON_GROUP_SLOT_ID]?.map((node) => node.id);
+    const kids = (id: string) =>
+      ctrl
+        .snapshot()
+        .children!.content!.find((node) => node.id === id)
+        ?.children?.[BUTTON_GROUP_SLOT_ID]?.map((node) => node.id);
     ctrl.add(BUTTON_GROUP_COMPONENT_TYPE);
     const added = ctrl.selectedComponentId()!;
     expect(kids(added)).toEqual([]);
@@ -276,7 +363,12 @@ describe("a button group in the builder", () => {
     expect(kids(added)).toEqual(["later"]);
     expect(kids("actions")).toEqual(["send"]);
     // A text field dropped into a group is refused the same way.
-    ctrl.applyDrop({ getData: () => JSON.stringify(ctrl.dragPayloadForComponent("name")), setData: () => undefined }, added, BUTTON_GROUP_SLOT_ID, 0);
+    ctrl.applyDrop(
+      { getData: () => JSON.stringify(ctrl.dragPayloadForComponent("name")), setData: () => undefined },
+      added,
+      BUTTON_GROUP_SLOT_ID,
+      0
+    );
     expect(kids(added)).toEqual(["later"]);
     ctrl.undo();
     expect(kids("actions")).toEqual(["send", "later"]);
@@ -302,7 +394,6 @@ describe("a button group in the builder", () => {
       ["Actions", ["button"]]
     ]);
   });
-
 });
 
 describe("a button group on a journey page, the peer's two checks", () => {
@@ -311,7 +402,13 @@ describe("a button group on a journey page, the peer's two checks", () => {
       { id: "name", type: "text", configuration: { label: "Name" } },
       { id: "card", type: "fieldset", configuration: { label: "Finish" }, children: { content: [group()] } }
     ]);
-  const journey = (components: string[]): Journey => ({ id: "apply", pages: [{ id: "one", components: ["name"] }, { id: "end", components }] });
+  const journey = (components: string[]): Journey => ({
+    id: "apply",
+    pages: [
+      { id: "one", components: ["name"] },
+      { id: "end", components }
+    ]
+  });
   function view(components: string[]): JourneyView {
     const shape = journey(components);
     const page = shape.pages[1]!;
@@ -355,7 +452,9 @@ describe("a button group on a journey page, the peer's two checks", () => {
     for (const members of [["actions"], ["card"], ["send"]]) {
       expect(buildJourneyMeta(root(), view(members), { locale: "en" }).hasOwnSubmit, members.join()).toBe(true);
       const output = await buildRuntimeRenderOutput(runtime(view(members)), "interactive");
-      const submits = journeyPageComponents(output.components, view(members)).filter((model) => model.buttonAction === "submit");
+      const submits = journeyPageComponents(output.components, view(members)).filter(
+        (model) => model.buttonAction === "submit"
+      );
       expect(submits, members.join()).toHaveLength(1);
       expect(output.meta.journey?.hasOwnSubmit, members.join()).toBe(true);
     }
@@ -366,11 +465,21 @@ describe("a button group on a journey page, the peer's two checks", () => {
     const variant = definition.journey!.journeys![1]!;
     variant.pages[0]!.components = [
       ...variant.pages[0]!.components!,
-      { id: "public_actions", type: BUTTON_GROUP_COMPONENT_TYPE, configuration: {}, children: { content: [{ id: "public_send", type: "button", configuration: { label: "Send", action: "submit" } }] } }
+      {
+        id: "public_actions",
+        type: BUTTON_GROUP_COMPONENT_TYPE,
+        configuration: {},
+        children: {
+          content: [{ id: "public_send", type: "button", configuration: { label: "Send", action: "submit" } }]
+        }
+      }
     ];
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+    });
     runtime.startJourney("public");
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
     expect(output.meta.journey?.hasOwnSubmit).toBe(true);
@@ -381,7 +490,12 @@ describe("a button group on a journey page, the peer's two checks", () => {
   });
 
   it("draws a listed group with its buttons, and a button listed alone without its group", async () => {
-    const output = await buildRenderOutput({ mode: "interactive", root: root(), state: new FormStateStore("en").snapshot(), resolver });
+    const output = await buildRenderOutput({
+      mode: "interactive",
+      root: root(),
+      state: new FormStateStore("en").snapshot(),
+      resolver
+    });
     const whole = journeyPageComponents(output.components, { members: ["actions"] });
     expect(whole.map((model) => [model.id, model.parentId])).toEqual([
       ["root", undefined],
@@ -394,7 +508,10 @@ describe("a button group on a journey page, the peer's two checks", () => {
       ["root", undefined],
       ["send", "root"]
     ]);
-    const shown = journeyPageComponents((await buildRuntimeRenderOutput(runtime(view(["send"])), "interactive")).components, { members: ["send"] });
+    const shown = journeyPageComponents(
+      (await buildRuntimeRenderOutput(runtime(view(["send"])), "interactive")).components,
+      { members: ["send"] }
+    );
     expect(shown.map((model) => model.id)).toContain("send");
     expect(shown.map((model) => model.id)).not.toContain("actions");
   });

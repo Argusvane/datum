@@ -11,18 +11,33 @@
  * by the one the renderer needs: an alert on the summary, none on the receipt (its region carries
  * the status).
  */
-import type { FormNoticeState, LanguageSwitcherState, LiveBinding, PageState, RequiredNoteState, SummaryEntry, SummaryState } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  FormNoticeState,
+  LanguageSwitcherState,
+  LiveBinding,
+  PageState,
+  RequiredNoteState,
+  SummaryEntry,
+  SummaryState
+} from "../../../engine/form-engine/render/live/contract.js";
 import type { TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { createHeading } from "./heading.js";
 import { VISUALLY_HIDDEN, type Lit } from "./shared.js";
 
 /** The binding members chrome.ts may fill; each left out is Datum's. */
-export type FluentChrome = Partial<Pick<LiveBinding, "summary" | "notice" | "status" | "requiredNote" | "page" | "languageSwitcher" | "chrome">>;
+export type FluentChrome = Partial<
+  Pick<LiveBinding, "summary" | "notice" | "status" | "requiredNote" | "page" | "languageSwitcher" | "chrome">
+>;
 
 type Kind = FormNoticeState["kind"];
 
 /** The bar's intent for a receipt's kind. */
-const INTENT: Readonly<Record<Kind, "success" | "info" | "warning" | "error">> = { success: "success", info: "info", warning: "warning", error: "error" };
+const INTENT: Readonly<Record<Kind, "success" | "info" | "warning" | "error">> = {
+  success: "success",
+  info: "info",
+  warning: "warning",
+  error: "error"
+};
 
 /**
  * The 20px icons of Fluent's own message-bar documentation (message-bar.stories.ts): CheckmarkCircle
@@ -97,7 +112,10 @@ export function createChrome(lit: Lit): FluentChrome {
   const notice = (state: FormNoticeState): TemplateResult => {
     const word = state.kindWord !== "" ? html`<span class=${VISUALLY_HIDDEN}>${state.kindWord} </span>` : nothing;
     const title = state.title !== undefined ? heading(state.headingLevel, {}, html`${word}${state.title}`) : nothing;
-    const message = state.message !== undefined ? html`<fluent-text block>${state.title !== undefined ? nothing : word}${state.message}</fluent-text>` : nothing;
+    const message =
+      state.message !== undefined
+        ? html`<fluent-text block>${state.title !== undefined ? nothing : word}${state.message}</fluent-text>`
+        : nothing;
     const details =
       state.details.length > 0
         ? html`<dl class="datum-fluent-receipt-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
@@ -124,23 +142,31 @@ export function createChrome(lit: Lit): FluentChrome {
   /** The page's heading (focusable, so the renderer can move focus to it after a page change) with its progress line, and the description. */
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
-      html`${p.title !== ""
-        ? heading(
-            p.headingLevel,
-            { id: p.headingId, size: "600", focusable: true, journey: true },
-            html`${p.progress !== undefined && p.progress !== "" ? html`<span class="datum-fluent-progress" data-journey-progress>${p.progress}<span class=${VISUALLY_HIDDEN}>: </span></span>` : nothing}${p.title}`
-          )
-        : nothing}${p.description !== undefined && p.description !== "" ? html`<fluent-text block class="datum-fluent-page-description">${p.description}</fluent-text>` : nothing}${p.redirected === true
-        ? html`<fluent-text block role="status">${p.words("pageRedirected")}</fluent-text>`
-        : nothing}`,
+      html`${
+        p.title !== ""
+          ? heading(
+              p.headingLevel,
+              { id: p.headingId, size: "600", focusable: true, journey: true },
+              html`${p.progress !== undefined && p.progress !== "" ? html`<span class="datum-fluent-progress" data-journey-progress>${p.progress}<span class=${VISUALLY_HIDDEN}>: </span></span>` : nothing}${p.title}`
+            )
+          : nothing
+      }${p.description !== undefined && p.description !== "" ? html`<fluent-text block class="datum-fluent-page-description">${p.description}</fluent-text>` : nothing}${
+        p.redirected === true
+          ? html`<fluent-text block role="status">${p.words("pageRedirected")}</fluent-text>`
+          : nothing
+      }`,
     // `role="button"` on the host too: the element's own role lives in ElementInternals, which a selector cannot see. A busy page draws the button disabled-focusable (Fluent's aria-disabled that keeps focus), never disabled; the press is dropped here too.
     actions: (p: PageState): TemplateResult => html`<div class="datum-fluent-page-actions">
-        ${p.back !== undefined
-          ? html`<fluent-button type="button" role="button" appearance="outline" ?disabled-focusable=${p.busy} data-journey-back @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</fluent-button>`
-          : nothing}
-        ${p.next !== undefined
-          ? html`<fluent-button type="button" role="button" appearance="primary" ?disabled-focusable=${p.busy} data-journey-continue @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</fluent-button>`
-          : nothing}
+        ${
+          p.back !== undefined
+            ? html`<fluent-button type="button" role="button" appearance="outline" ?disabled-focusable=${p.busy} data-journey-back @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</fluent-button>`
+            : nothing
+        }
+        ${
+          p.next !== undefined
+            ? html`<fluent-button type="button" role="button" appearance="primary" ?disabled-focusable=${p.busy} data-journey-continue @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</fluent-button>`
+            : nothing
+        }
       </div>
       ${p.checking !== undefined && p.checking !== "" ? html`<fluent-text size="200" block role="status" aria-live="polite" data-journey-checking>${p.checking}</fluent-text>` : nothing}`
   };

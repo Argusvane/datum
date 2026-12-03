@@ -2,11 +2,18 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_PROPERTIES_TAG,
+  defineBuilderPanels,
+  type DatumBuilderPropertiesElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { ruleNotes } from "../form-engine/builder/web-component/panels/inspector-rules.js";
 import type { InspectorInternals } from "../form-engine/builder/web-component/panels/inspector-shared.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { createEmptyPdfTemplateRoot, pdfTemplateComponentDefinitions } from "../form-engine/render/pdf/pdf-template-components.js";
+import {
+  createEmptyPdfTemplateRoot,
+  pdfTemplateComponentDefinitions
+} from "../form-engine/render/pdf/pdf-template-components.js";
 import { PDF_AREA_COMPONENT_TYPE, PDF_TEMPLATE_AREAS_SLOT } from "../form-engine/render/pdf/pdf-template-constants.js";
 
 /**
@@ -29,14 +36,21 @@ function template(): ComponentNode {
     children: {
       ...root.children,
       [PDF_TEMPLATE_AREAS_SLOT]: [
-        { id: "a1", type: PDF_AREA_COMPONENT_TYPE, configuration: { page: 1, rect: { x: 10, y: 10, width: 100, height: 20 }, source: { kind: "expression" } } }
+        {
+          id: "a1",
+          type: PDF_AREA_COMPONENT_TYPE,
+          configuration: { page: 1, rect: { x: 10, y: 10, width: 100, height: 20 }, source: { kind: "expression" } }
+        }
       ]
     }
   };
 }
 
 function mount(): { controller: BuilderController; panel: DatumBuilderPropertiesElement; root: ShadowRoot } {
-  const controller = new BuilderController({ initialRoot: template(), componentDefinitions: pdfTemplateComponentDefinitions() });
+  const controller = new BuilderController({
+    initialRoot: template(),
+    componentDefinitions: pdfTemplateComponentDefinitions()
+  });
   const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
   // As a PDF layout's workspace sets it: no Rules tab, only the Field tab.
   panel.showRulesTab = false;
@@ -54,7 +68,9 @@ describe("a Field-tab formula box's feedback", () => {
     const example = chip!.dataset.ruleTry!;
     chip!.click();
     expect(controller.draftProperty("a1", "source.expression")).toBe(example);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[data-rule-formula][data-rule="field:source.expression"]')!.value).toBe(example);
+    expect(
+      root.querySelector<HTMLTextAreaElement>('textarea[data-rule-formula][data-rule="field:source.expression"]')!.value
+    ).toBe(example);
   });
 
   it("asks for the formula editor again on Retry", () => {
@@ -78,7 +94,12 @@ describe("a Rules-tab formula box's Try one chip", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }, { id: "age", type: "number", configuration: { label: "Age" } }] }
+        children: {
+          content: [
+            { id: "name", type: "text", configuration: { label: "Name" } },
+            { id: "age", type: "number", configuration: { label: "Age" } }
+          ]
+        }
       } as ComponentNode
     });
     const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
@@ -92,7 +113,9 @@ describe("a Rules-tab formula box's Try one chip", () => {
     const example = chip.dataset.ruleTry!;
     chip.click();
     expect(controller.editedNode("name")?.rules?.visibleWhen).toBe(example);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[data-rule-formula][data-rule="visibleWhen"]')!.value).toBe(example);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[data-rule-formula][data-rule="visibleWhen"]')!.value).toBe(
+      example
+    );
   });
 });
 
@@ -151,14 +174,18 @@ describe("a rule that reads its own field", () => {
   it("says under the box what the compile refuses and a condition that never holds, as the editor's lint does", () => {
     // The words under the box are all the author sees while the editor's chunk loads, or when it never does.
     const { root } = mountOn({ validWhen: 'matches(email, "(a+)+$")', visibleWhen: "len(email) + 1" });
-    expect(root.querySelector<HTMLElement>('[data-rule-feedback="validWhen"]')!.textContent).toContain("repeats a repeat");
+    expect(root.querySelector<HTMLElement>('[data-rule-feedback="validWhen"]')!.textContent).toContain(
+      "repeats a repeat"
+    );
     expect(root.querySelector<HTMLElement>('[data-rule-feedback="visibleWhen"]')!.textContent).toContain("never holds");
   });
 
   it("still offers no Try one example that reads the field itself", () => {
     const { root } = mountOn({});
     root.querySelector<HTMLElement>('[data-rule="visibleWhen"][data-rule-mode="formula"]')!.click();
-    const examples = [...root.querySelectorAll<HTMLElement>('[data-rule="visibleWhen"][data-rule-try]')].map((chip) => chip.dataset.ruleTry!);
+    const examples = [...root.querySelectorAll<HTMLElement>('[data-rule="visibleWhen"][data-rule-try]')].map(
+      (chip) => chip.dataset.ruleTry!
+    );
     expect(examples.length).toBeGreaterThan(0);
     expect(examples.some((example) => example.includes("email2"))).toBe(false);
   });

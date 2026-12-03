@@ -8,8 +8,25 @@ import { isEngineTextAddress } from "../languages/engine-texts.js";
 import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
 import { supportedLocaleCodes, supportedLocaleEntries } from "../../core/localization/supported-locales.js";
-import { isStale, makeDefaultLocale as swapDefaultTranslations, reconcileTranslation, removeLocale as removeLocaleTranslations, renameLocale as renameLocaleTranslations, readTranslation, writeTranslations, type FormTranslations, type TranslationEdit, type TextAddress } from "../../core/localization/translations.js";
-import { carryChange, carryLocalization, sameData, type OutsideDefaultEdit, type OutsideDocument } from "../../core/localization/locale-documents.js";
+import {
+  isStale,
+  makeDefaultLocale as swapDefaultTranslations,
+  reconcileTranslation,
+  removeLocale as removeLocaleTranslations,
+  renameLocale as renameLocaleTranslations,
+  readTranslation,
+  writeTranslations,
+  type FormTranslations,
+  type TranslationEdit,
+  type TextAddress
+} from "../../core/localization/translations.js";
+import {
+  carryChange,
+  carryLocalization,
+  sameData,
+  type OutsideDefaultEdit,
+  type OutsideDocument
+} from "../../core/localization/locale-documents.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { normalizeLocalizationConfiguration } from "./controller-form-settings.js";
@@ -18,7 +35,17 @@ import { isPlainObject } from "./controller-property-paths.js";
 import { renameLayoutLanguage } from "./controller-renames.js";
 import { defaultsByAddress, allTexts } from "./controller-texts.js";
 import type { DefaultSwapPlan } from "./controller-types.js";
-import { defaultAfterRemoval, effectiveDefaultLocale, languageCodeProblem, languageRenameProblem, withDefaultLanguage, withLanguageAdded, withLanguageLabel, withLanguageRemoved, withLanguageRenamed } from "./language-edits.js";
+import {
+  defaultAfterRemoval,
+  effectiveDefaultLocale,
+  languageCodeProblem,
+  languageRenameProblem,
+  withDefaultLanguage,
+  withLanguageAdded,
+  withLanguageLabel,
+  withLanguageRemoved,
+  withLanguageRenamed
+} from "./language-edits.js";
 import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
 
 /**
@@ -27,7 +54,10 @@ import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./tran
  * change onto the block as it stands then ({@link carryChange}), so what the author did to a
  * journey or a layout in its own tab since is not thrown away with it.
  */
-export function outsideCommand(controller: ControllerInternals, rewrite: (document: OutsideDocument, value: unknown) => unknown): BuilderCommand | undefined {
+export function outsideCommand(
+  controller: ControllerInternals,
+  rewrite: (document: OutsideDocument, value: unknown) => unknown
+): BuilderCommand | undefined {
   const changes: Array<{ document: OutsideDocument; before: unknown; after: unknown }> = [];
   for (const document of controller.outsideDocuments?.() ?? []) {
     const before = document.read();
@@ -82,10 +112,19 @@ export function localizationCommand(
   return {
     id: "LOCALIZATION",
     execute: () => {
-      put(first ? after : normalizeLocalizationConfiguration(carryLocalization(controller.localizationValue, before, after)), renamed);
+      put(
+        first
+          ? after
+          : normalizeLocalizationConfiguration(carryLocalization(controller.localizationValue, before, after)),
+        renamed
+      );
       first = false;
     },
-    undo: () => put(normalizeLocalizationConfiguration(carryLocalization(controller.localizationValue, after, before)), renamed && { from: renamed.to, to: renamed.from })
+    undo: () =>
+      put(
+        normalizeLocalizationConfiguration(carryLocalization(controller.localizationValue, after, before)),
+        renamed && { from: renamed.to, to: renamed.from }
+      )
   };
 }
 
@@ -125,7 +164,11 @@ export function followLocales(controller: ControllerInternals, move?: { from: st
  * lost with it.
  * `undefined` when `after` is the map as it was.
  */
-export function translationsCommand(controller: ControllerInternals, before: FormTranslations | undefined, after: FormTranslations | undefined): BuilderCommand | undefined {
+export function translationsCommand(
+  controller: ControllerInternals,
+  before: FormTranslations | undefined,
+  after: FormTranslations | undefined
+): BuilderCommand | undefined {
   if (sameData(before ?? {}, after ?? {})) {
     return undefined;
   }
@@ -173,7 +216,8 @@ export function rewriteTranslations(
   if (!command) {
     return false;
   }
-  const extra: readonly BuilderCommand[] = alongside === undefined ? [] : Array.isArray(alongside) ? alongside : [alongside as BuilderCommand];
+  const extra: readonly BuilderCommand[] =
+    alongside === undefined ? [] : Array.isArray(alongside) ? alongside : [alongside as BuilderCommand];
   controller.executeJoining(extra.length === 0 ? command : new CompositeCommand(command.id, [command, ...extra]));
   controller.announceRenames(renamed);
   controller.emitChange("edit");
@@ -225,7 +269,11 @@ export function setTranslations(
     const known = defaults.get(addressKey(edit.address));
     // An engine word's source is its English, not the default language's string, so the
     // default language takes a translation of it like any other.
-    if (known === undefined || (edit.locale === defaultLocale && !isEngineTextAddress(edit.address)) || !declared.has(edit.locale)) {
+    if (
+      known === undefined ||
+      (edit.locale === defaultLocale && !isEngineTextAddress(edit.address)) ||
+      !declared.has(edit.locale)
+    ) {
       continue;
     }
     accepted.push({
@@ -260,7 +308,10 @@ export function setTranslations(
  * say ("this still reads right"), as **one** undo step. Returns how many entries
  * were confirmed; an address with no entry, or an entry already current, is passed over.
  */
-export function reconcileTranslations(controller: ControllerInternals, items: ReadonlyArray<{ locale: string; address: TextAddress }>): number {
+export function reconcileTranslations(
+  controller: ControllerInternals,
+  items: ReadonlyArray<{ locale: string; address: TextAddress }>
+): number {
   if (items.length === 0) {
     return 0;
   }
@@ -287,7 +338,12 @@ export function reconcileTranslations(controller: ControllerInternals, items: Re
  * when it names one other than `code`: the language its strings are written in, which stays
  * the default.
  */
-export function addLocale(controller: ControllerInternals, code: string, label: string, sourceLocale?: string): boolean {
+export function addLocale(
+  controller: ControllerInternals,
+  code: string,
+  label: string,
+  sourceLocale?: string
+): boolean {
   const next = localizationWithAdded(controller, controller.localizationValue, code, label, sourceLocale);
   if (next === undefined) {
     return false;
@@ -301,7 +357,13 @@ export function addLocale(controller: ControllerInternals, code: string, label: 
  * or `undefined` when the code is malformed or taken. Shared by {@link addLocale} and the
  * additions {@link setTranslations} makes in its one step.
  */
-export function localizationWithAdded(controller: ControllerInternals, current: LocalizationConfiguration | undefined, code: string, label: string, sourceLocale?: string): LocalizationConfiguration | undefined {
+export function localizationWithAdded(
+  controller: ControllerInternals,
+  current: LocalizationConfiguration | undefined,
+  code: string,
+  label: string,
+  sourceLocale?: string
+): LocalizationConfiguration | undefined {
   if (languageCodeProblem(code, current) !== undefined) {
     return undefined;
   }
@@ -343,7 +405,9 @@ export function removeLocale(controller: ControllerInternals, code: string): boo
     return false;
   }
   const swap = successor !== undefined ? defaultSwapPlan(controller, code, successor) : undefined;
-  const after = normalizeLocalizationConfiguration(withLanguageRemoved(successor !== undefined ? withDefaultLanguage(current, successor) : current, code));
+  const after = normalizeLocalizationConfiguration(
+    withLanguageRemoved(successor !== undefined ? withDefaultLanguage(current, successor) : current, code)
+  );
   const translations = removeLocaleTranslations(swap?.translations ?? controller.translationsValue, code);
   return runLanguageStep(controller, "REMOVE_LOCALE", current, after, translations, swap);
 }
@@ -360,15 +424,28 @@ export function makeDefaultLocale(controller: ControllerInternals, requested: st
   const from = effectiveDefaultLocale(current);
   // Codes are read as the form reads them (case-insensitive, `_` as `-`); the language is
   // written as the list declares it.
-  const declared = supportedLocaleEntries(current).find((entry) => normalizeLocaleTag(entry.code) === normalizeLocaleTag(requested));
-  if (declared === undefined || normalizeLocaleTag(declared.code) === normalizeLocaleTag(from) || controller.hasPendingChanges(controller.rootId())) {
+  const declared = supportedLocaleEntries(current).find(
+    (entry) => normalizeLocaleTag(entry.code) === normalizeLocaleTag(requested)
+  );
+  if (
+    declared === undefined ||
+    normalizeLocaleTag(declared.code) === normalizeLocaleTag(from) ||
+    controller.hasPendingChanges(controller.rootId())
+  ) {
     return false;
   }
   const code = declared.code;
   // The strings are in `from` whether or not the list declares it (an unwritten default is "en"):
   // they move to the new default's wording and stay as `from`'s translations, as for a declared one.
   const swap = defaultSwapPlan(controller, from, code);
-  return runLanguageStep(controller, "MAKE_DEFAULT_LOCALE", current, normalizeLocalizationConfiguration(withDefaultLanguage(current, code)), swap?.translations ?? controller.translationsValue, swap);
+  return runLanguageStep(
+    controller,
+    "MAKE_DEFAULT_LOCALE",
+    current,
+    normalizeLocalizationConfiguration(withDefaultLanguage(current, code)),
+    swap?.translations ?? controller.translationsValue,
+    swap
+  );
 }
 
 /**
@@ -380,7 +457,12 @@ export function makeDefaultLocale(controller: ControllerInternals, requested: st
  */
 export function defaultSwapPlan(controller: ControllerInternals, from: string, to: string): DefaultSwapPlan {
   const texts = allTexts(controller);
-  const swapped = swapDefaultTranslations(controller.translationsValue, texts.map((text) => ({ address: text.address, default: text.default })), from, to);
+  const swapped = swapDefaultTranslations(
+    controller.translationsValue,
+    texts.map((text) => ({ address: text.address, default: text.default })),
+    from,
+    to
+  );
   const byComponent = new Map<string, Array<{ propertyPath: string; value: string }>>();
   const outside: OutsideDefaultEdit[] = [];
   texts.forEach((text, index) => {
@@ -415,7 +497,11 @@ export function defaultSwapPlan(controller: ControllerInternals, from: string, t
       commands.push(command);
     }
   }
-  return { translations: swapped.translations, commands, drafts: [...byComponent].map(([componentId, edits]) => ({ componentId, edits })) };
+  return {
+    translations: swapped.translations,
+    commands,
+    drafts: [...byComponent].map(([componentId, edits]) => ({ componentId, edits }))
+  };
 }
 
 /**
@@ -470,12 +556,28 @@ export function renameLocale(controller: ControllerInternals, from: string, to: 
   // The one rule the Languages workspace and the agent check first: a code of the right shape,
   // not taken by another language in any case. A host calling the controller directly gets the
   // same refusal, so a malformed code (`__proto__`, one with a space) never reaches the list.
-  if (target === from || !entries.some((entry) => entry.code === from) || languageRenameProblem(from, target, current) !== undefined || controller.hasPendingChanges(controller.rootId())) {
+  if (
+    target === from ||
+    !entries.some((entry) => entry.code === from) ||
+    languageRenameProblem(from, target, current) !== undefined ||
+    controller.hasPendingChanges(controller.rootId())
+  ) {
     return false;
   }
   const after = normalizeLocalizationConfiguration(withLanguageRenamed(current, from, target));
-  const layoutLanguage = outsideCommand(controller, (document, value) => (document.id === "pdf" ? renameLayoutLanguage(value, from, target) : value));
-  return runLanguageStep(controller, "RENAME_LOCALE", current, after, renameLocaleTranslations(controller.translationsValue, from, target), undefined, { from, to: target }, layoutLanguage ? [layoutLanguage] : []);
+  const layoutLanguage = outsideCommand(controller, (document, value) =>
+    document.id === "pdf" ? renameLayoutLanguage(value, from, target) : value
+  );
+  return runLanguageStep(
+    controller,
+    "RENAME_LOCALE",
+    current,
+    after,
+    renameLocaleTranslations(controller.translationsValue, from, target),
+    undefined,
+    { from, to: target },
+    layoutLanguage ? [layoutLanguage] : []
+  );
 }
 
 /**
@@ -498,7 +600,11 @@ export function leaveLocaleIfGone(controller: ControllerInternals, before: reado
  * the change event, for a caller whose tree did not change and who repaints itself (a mode
  * declaring the form's locales on its own controller).
  */
-export function setLocalization(controller: ControllerInternals, value: LocalizationConfiguration | undefined, meta: { silent?: boolean } = {}): void {
+export function setLocalization(
+  controller: ControllerInternals,
+  value: LocalizationConfiguration | undefined,
+  meta: { silent?: boolean } = {}
+): void {
   const next = normalizeLocalizationConfiguration(value);
   if (!meta.silent && !sameData(next, controller.localizationValue)) {
     // A host changing the languages is an edit of the form like any other: its own history

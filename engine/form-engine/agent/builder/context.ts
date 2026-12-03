@@ -28,7 +28,12 @@ import { agentWords } from "./agent-texts-en.js";
 import type { FormulaChecker } from "./formulas.js";
 import type { BuilderToolHost } from "./host.js";
 import { buildOutline, closestId, type Outline, type OutlineOptions } from "./outline.js";
-import { createOutsideJournal, type LayoutFollower, type OutsideEntry, type OutsideJournal } from "./outside-journal.js";
+import {
+  createOutsideJournal,
+  type LayoutFollower,
+  type OutsideEntry,
+  type OutsideJournal
+} from "./outside-journal.js";
 import type { TestRefs } from "./test-refs.js";
 import type { Finding, UndoInfo, WritePayload } from "./types.js";
 
@@ -39,7 +44,10 @@ import type { Finding, UndoInfo, WritePayload } from "./types.js";
  * main chunk (this module, and the `save` descriptor in tools.ts, read it), so a hint such as
  * `unknown-source`'s "(describe_builder dataSourceIds)" never copies the word into a body chunk.
  */
-export const SENTINEL_TOOLS = { describeBuilder: "describe_builder", listComponentTypes: "list_component_types" } as const;
+export const SENTINEL_TOOLS = {
+  describeBuilder: "describe_builder",
+  listComponentTypes: "list_component_types"
+} as const;
 
 /** One tool call's view of the builder: the controller read once, the words widened with AGENT_EN, a per-call cache. */
 export interface BuilderCallScope {
@@ -61,7 +69,9 @@ export interface BuilderCallScope {
 
 /** Where the outline keeps each type's declared slots between calls: the catalogue memory's. */
 export interface SlotsCache {
-  value: { controller: BuilderController; generation: number; slots: ReadonlyMap<string, readonly SlotDefinition[]> } | undefined;
+  value:
+    | { controller: BuilderController; generation: number; slots: ReadonlyMap<string, readonly SlotDefinition[]> }
+    | undefined;
   generation(): number;
 }
 
@@ -89,7 +99,14 @@ export type WriteKind =
   | "fields";
 
 /** The additional kinds: their own yield rules, read on the active controller too. */
-const ADDITIONAL_KINDS: ReadonlySet<WriteKind> = new Set<WriteKind>(["try", "languages", "catalog", "save", "identity", "fields"]);
+const ADDITIONAL_KINDS: ReadonlySet<WriteKind> = new Set<WriteKind>([
+  "try",
+  "languages",
+  "catalog",
+  "save",
+  "identity",
+  "fields"
+]);
 
 /** What an additional kind's yield also reads. */
 export interface YieldOptions {
@@ -349,7 +366,10 @@ export interface BuilderToolsShared {
   /** After a successful write, once its last controller call returned (the notice's button is good only while the history has not moved since); returns WritePayload.shown (undefined under a bare controller or when the selection was left alone). */
   show(scope: BuilderCallScope, touched: ShowRequest): { componentId?: string } | undefined;
   formulas: FormulaChecker;
-  outline(scope: BuilderCallScope, options?: { componentId?: string; depth?: number; detail?: "outline" | "full" }): { rootId: string; nodes: Outline["nodes"]; total: number };
+  outline(
+    scope: BuilderCallScope,
+    options?: { componentId?: string; depth?: number; detail?: "outline" | "full" }
+  ): { rootId: string; nodes: Outline["nodes"]; total: number };
   refs: TestRefs;
   /** Committed-check findings for the current revision, cached per revision (checks.ts fills the areas). */
   findings(scope: BuilderCallScope): readonly Finding[];
@@ -531,7 +551,11 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
   const journal = createOutsideJournal(host, memory);
 
   /** The open designer document a controller other than the form's edits, for `"<documentId>/<nodeId>"`. */
-  const documentIdOf = (controller: BuilderController, form: BuilderController, options: YieldOptions): string | undefined => {
+  const documentIdOf = (
+    controller: BuilderController,
+    form: BuilderController,
+    options: YieldOptions
+  ): string | undefined => {
     if (controller === form) {
       return undefined;
     }
@@ -542,7 +566,11 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
   };
 
   /** Any pending draft on `controller`, named as the person sees it (a designer's prefixed by its document). */
-  const anyDraft = (controller: BuilderController, form: BuilderController, options: YieldOptions): ToolRefusal | undefined => {
+  const anyDraft = (
+    controller: BuilderController,
+    form: BuilderController,
+    options: YieldOptions
+  ): ToolRefusal | undefined => {
     if (!controller.hasPendingChanges()) {
       return undefined;
     }
@@ -637,7 +665,13 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
         const layout = document !== undefined && document !== form ? document : active !== form ? active : undefined;
         const selected = form.selectedComponentId();
         first(
-          () => (selected !== undefined && selected !== root && options.vanishing?.has(selected) !== true && form.hasPendingChanges(selected) ? draftRefusal(selected) : undefined),
+          () =>
+            selected !== undefined &&
+            selected !== root &&
+            options.vanishing?.has(selected) !== true &&
+            form.hasPendingChanges(selected)
+              ? draftRefusal(selected)
+              : undefined,
           () => (layout !== undefined ? anyDraft(layout, form, options) : undefined),
           () => (layout !== undefined ? leaveGuard(layout) : undefined)
         );
@@ -687,18 +721,34 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
     scope(ctx) {
       const controller = host.controller();
       if (controller === undefined) {
-        throw new ToolRefusal("builder-not-ready", "The builder is still loading.", "Wait a moment and call describe_builder again.", { state: "loading" });
+        throw new ToolRefusal(
+          "builder-not-ready",
+          "The builder is still loading.",
+          "Wait a moment and call describe_builder again.",
+          { state: "loading" }
+        );
       }
       deps.follow(controller);
       // The agent's tried answers and its last Check end with Try it: a call
       // that finds Try it off forgets them, so a later Try it starts from the person's answers alone.
       const ui = host.ui;
-      if ((memory.tried.size > 0 || memory.tryLast.lastCheck !== undefined || memory.tryLast.lastSubmit !== undefined) && ui !== undefined && !ui.trying()) {
+      if (
+        (memory.tried.size > 0 || memory.tryLast.lastCheck !== undefined || memory.tryLast.lastSubmit !== undefined) &&
+        ui !== undefined &&
+        !ui.trying()
+      ) {
         memory.tried.clear();
         memory.tryLast = {};
       }
       memory.callSeq += 1;
-      return { ctx, controller, words: agentWords(host.words()), cache: new Map(), slots: slotsCache(memory), call: `call-${memory.callSeq}` };
+      return {
+        ctx,
+        controller,
+        words: agentWords(host.words()),
+        cache: new Map(),
+        slots: slotsCache(memory),
+        call: `call-${memory.callSeq}`
+      };
     },
 
     around(scope) {
@@ -717,12 +767,17 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
       const out: Blockers = { reasons: [] };
       // The active controller (a designer document's in Journeys / PDF) counts too.
       const active = host.ui?.activeController?.() ?? controller;
-      if (controller.unsavedChangesPrompt() !== undefined || (active !== controller && active.unsavedChangesPrompt() !== undefined)) {
+      if (
+        controller.unsavedChangesPrompt() !== undefined ||
+        (active !== controller && active.unsavedChangesPrompt() !== undefined)
+      ) {
         out.reasons.push("prompt");
       }
       if (controller.hasPendingChanges() || controller.hasPendingLeaveGuard()) {
         out.reasons.push("draft");
-        out.draftComponentId = controller.hasPendingChanges() ? pendingDraftId(controller) : (controller.leaveGuardSubject() ?? "tests-panel");
+        out.draftComponentId = controller.hasPendingChanges()
+          ? pendingDraftId(controller)
+          : (controller.leaveGuardSubject() ?? "tests-panel");
       } else if (active !== controller && (active.hasPendingChanges() || active.hasPendingLeaveGuard())) {
         out.reasons.push("draft");
         if (active.hasPendingChanges()) {
@@ -767,7 +822,12 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
         }
       } else {
         const selected = controller.selectedComponentId();
-        if (selected !== undefined && selected !== root && options.vanishing?.has(selected) !== true && controller.hasPendingChanges(selected)) {
+        if (
+          selected !== undefined &&
+          selected !== root &&
+          options.vanishing?.has(selected) !== true &&
+          controller.hasPendingChanges(selected)
+        ) {
           throw draftRefusal(selected);
         }
         if (kind === "properties" || kind === "rename") {
@@ -848,7 +908,12 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
     },
 
     undoInfo(scope, steps) {
-      return { steps, ownSteps: memory.ownSteps, canUndo: scope.controller.canUndo(), canRedo: scope.controller.canRedo() };
+      return {
+        steps,
+        ownSteps: memory.ownSteps,
+        canUndo: scope.controller.canUndo(),
+        canRedo: scope.controller.canRedo()
+      };
     },
 
     payload(scope, steps, shown) {
@@ -964,7 +1029,8 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
 
     findings(scope) {
       const revision = scope.ctx.revision();
-      const cached = scope.ctx.state.get(STATE_KEYS.findings) as { revision: number; controller: BuilderController; findings: Finding[] } | undefined;
+      const cached = scope.ctx.state.get(STATE_KEYS.findings) as
+        { revision: number; controller: BuilderController; findings: Finding[] } | undefined;
       if (cached !== undefined && cached.revision === revision && cached.controller === scope.controller) {
         return cached.findings;
       }

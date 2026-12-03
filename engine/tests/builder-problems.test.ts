@@ -21,13 +21,23 @@ function controller(content: ComponentNode[]): BuilderController {
   return new BuilderController({
     initialRoot: { id: "root", type: "form", configuration: {}, children: { content } },
     componentDefinitions: [
-      { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
+      {
+        type: "form",
+        version: "1.0.0",
+        createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+        capabilities: [],
+        children: { slots: [{ id: "content", multiple: true }] }
+      },
       leaf("text")
     ]
   });
 }
 
-const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration });
+const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
+  id,
+  type: "text",
+  configuration
+});
 
 describe("problems, per component", () => {
   it("lists a draft's unusable id, CSS class and data key, in the order the panel shows their boxes", () => {
@@ -92,7 +102,13 @@ describe("a data grid's row bounds", () => {
   const gridDefinition: ComponentDefinition = {
     type: "dataGrid",
     version: "1.0.0",
-    createDefault: () => ({ id: "dataGrid", type: "dataGrid", configuration: {}, collection: { collectionPath: "dataGrid" }, children: { content: [] } }),
+    createDefault: () => ({
+      id: "dataGrid",
+      type: "dataGrid",
+      configuration: {},
+      collection: { collectionPath: "dataGrid" },
+      children: { content: [] }
+    }),
     capabilities: [],
     children: { slots: [{ id: "content", multiple: true }] }
   };
@@ -102,10 +118,26 @@ describe("a data grid's row bounds", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "people", type: "dataGrid", configuration, collection: { collectionPath: "people" }, children: { content: [text("name")] } }] }
+        children: {
+          content: [
+            {
+              id: "people",
+              type: "dataGrid",
+              configuration,
+              collection: { collectionPath: "people" },
+              children: { content: [text("name")] }
+            }
+          ]
+        }
       },
       componentDefinitions: [
-        { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
+        {
+          type: "form",
+          version: "1.0.0",
+          createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+          capabilities: [],
+          children: { slots: [{ id: "content", multiple: true }] }
+        },
         gridDefinition,
         leaf("text")
       ]
@@ -115,7 +147,9 @@ describe("a data grid's row bounds", () => {
     const ctrl = gridController({ minRows: 2 });
     ctrl.select("people");
     ctrl.setDraftProperty("people", "maxRows", 1);
-    expect(ctrl.problemsOf("people")).toEqual([{ target: "maxRows", message: expect.stringContaining("Maximum rows is below the minimum") }]);
+    expect(ctrl.problemsOf("people")).toEqual([
+      { target: "maxRows", message: expect.stringContaining("Maximum rows is below the minimum") }
+    ]);
     expect(ctrl.commitDraft("people")).toBe(false);
     ctrl.setDraftProperty("people", "maxRows", 2);
     expect(ctrl.problemsOf("people")).toEqual([]);

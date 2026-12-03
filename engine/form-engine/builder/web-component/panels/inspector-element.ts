@@ -7,8 +7,17 @@
  * (inspector-mode-parts.ts), the Field tab's file and value map edits (inspector-field-edits.ts)
  * and focus across a repaint (inspector-focus.ts). The Form panel extends it in a file of its own.
  */
-import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../../controller/builder-controller.js";
-import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import {
+  BuilderController,
+  type BuilderChangeEvent,
+  type BuilderChangeReason
+} from "../../controller/builder-controller.js";
+import {
+  BuilderWords,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../../logic/builder-texts.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
 import type { DefinitionBudget } from "../../definition-budget.js";
@@ -16,7 +25,15 @@ import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { parseExpressionJson } from "../../property-editor/rules-model.js";
-import type { BuilderFormSettingReadOnlyRow, BuilderFormSettingRow, BuilderInspectorAction, BuilderModeChoice, BuilderModeFinding, BuilderModeRules, BuilderOpenModeDetail } from "../builder-modes.js";
+import type {
+  BuilderFormSettingReadOnlyRow,
+  BuilderFormSettingRow,
+  BuilderInspectorAction,
+  BuilderModeChoice,
+  BuilderModeFinding,
+  BuilderModeRules,
+  BuilderOpenModeDetail
+} from "../builder-modes.js";
 import {
   inspectorHints,
   PATTERN_PRESET_PATH,
@@ -95,9 +112,24 @@ import {
   type LogicModelModule,
   type MountedFormulaEditor
 } from "./inspector-rules.js";
-import { numberBoxValue, type ExpressionWorkingState, emptyExpressionState, type RulesWorkingState, emptyRulesState, type InspectorInternals } from "./inspector-shared.js";
+import {
+  numberBoxValue,
+  type ExpressionWorkingState,
+  emptyExpressionState,
+  type RulesWorkingState,
+  emptyRulesState,
+  type InspectorInternals
+} from "./inspector-shared.js";
 import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
-import { applyJsonEdit, jsonEditView, jsonProblem, liftJsonViewer, mountJsonViewer, unmountJsonViewer, type JsonWorkingState } from "./inspector-json.js";
+import {
+  applyJsonEdit,
+  jsonEditView,
+  jsonProblem,
+  liftJsonViewer,
+  mountJsonViewer,
+  unmountJsonViewer,
+  type JsonWorkingState
+} from "./inspector-json.js";
 import {
   choicesHtml,
   findingsCardHtml,
@@ -230,7 +262,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (this.subjectId() !== componentId || this.optionsEditor) {
       return false;
     }
-    const offered = this.ctrl?.inspectorModel(componentId)?.sections.some((section) => section.fields.some((field) => field.propertyPath === path && field.control === "options"));
+    const offered = this.ctrl
+      ?.inspectorModel(componentId)
+      ?.sections.some((section) =>
+        section.fields.some((field) => field.propertyPath === path && field.control === "options")
+      );
     if (!offered) {
       return false;
     }
@@ -251,7 +287,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     const controls = [...body.querySelectorAll<HTMLElement>('input:not([type="hidden"]), select, textarea, button')];
     const next = controls.slice(controls.indexOf(label) + 1).find((control) => {
-      if ((control as HTMLInputElement).disabled || control.classList.contains("property-help-toggle") || control.closest("[hidden]")) {
+      if (
+        (control as HTMLInputElement).disabled ||
+        control.classList.contains("property-help-toggle") ||
+        control.closest("[hidden]")
+      ) {
         return false;
       }
       const section = control.closest("details");
@@ -315,7 +355,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   public set modeActions(value: readonly BuilderInspectorAction[]) {
     const next = [...(value ?? [])];
-    const key = (actions: readonly BuilderInspectorAction[]): string => JSON.stringify(actions.map((action) => [action.id, action.label, action.deleteLabel ?? null]));
+    const key = (actions: readonly BuilderInspectorAction[]): string =>
+      JSON.stringify(actions.map((action) => [action.id, action.label, action.deleteLabel ?? null]));
     const same = key(next) === key(this.modeActionsValue);
     // The runs are taken whatever the words: they close over the selection they were made for.
     this.modeActionsValue = next;
@@ -340,7 +381,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   public set modeFindings(value: readonly BuilderModeFinding[]) {
     const next = [...(value ?? [])];
     const key = (list: readonly BuilderModeFinding[]): string =>
-      JSON.stringify(list.map((found) => [found.id, found.severity, found.message, found.select !== undefined, found.fixes.map((fix) => [fix.id, fix.label])]));
+      JSON.stringify(
+        list.map((found) => [
+          found.id,
+          found.severity,
+          found.message,
+          found.select !== undefined,
+          found.fixes.map((fix) => [fix.id, fix.label])
+        ])
+      );
     const same = key(next) === key(this.modeFindingsValue);
     // The runs are taken whatever the words: they close over the journey they were made for.
     this.modeFindingsValue = next;
@@ -373,7 +422,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   public set modeChoices(value: readonly BuilderModeChoice[]) {
     const next = [...(value ?? [])];
     const key = (list: readonly BuilderModeChoice[]): string =>
-      JSON.stringify(list.map((choice) => [choice.id, choice.label, choice.description ?? null, choice.choices, choice.value()]));
+      JSON.stringify(
+        list.map((choice) => [choice.id, choice.label, choice.description ?? null, choice.choices, choice.value()])
+      );
     const same = key(next) === key(this.modeChoicesValue);
     this.modeChoicesValue = next;
     if (!same && this.subjectValue === "root") {
@@ -397,7 +448,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private languagesWorkspaceValue = false;
 
   /** Which optional parts of the inspector exist (the builder's `features`); all of them unless the shell says otherwise. */
-  private inspectorFeaturesValue = { json: true, translations: true, advancedFields: true, headerFooter: true, pdf: true, print: true, logic: true };
+  private inspectorFeaturesValue = {
+    json: true,
+    translations: true,
+    advancedFields: true,
+    headerFooter: true,
+    pdf: true,
+    print: true,
+    logic: true
+  };
 
   /**
    * The optional parts of the inspector that exist (the builder's `features`): the JSON
@@ -462,7 +521,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   public set managedSettings(value: readonly string[]) {
     const next = [...(value ?? [])];
-    if (next.length === this.managedSettingsValue.length && next.every((path, i) => path === this.managedSettingsValue[i])) {
+    if (
+      next.length === this.managedSettingsValue.length &&
+      next.every((path, i) => path === this.managedSettingsValue[i])
+    ) {
       return;
     }
     this.managedSettingsValue = next;
@@ -547,7 +609,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * against. `held` is what it was opened on (the form under the panel, the component it
    * shows): once either moves, the dialog is dropped, its rows with it.
    */
-  private optionsEditor: (OptionsEditorView & { nodeId: string; opened: readonly OptionsEditorRow[]; held: Ticket }) | undefined;
+  private optionsEditor:
+    (OptionsEditorView & { nodeId: string; opened: readonly OptionsEditorRow[]; held: Ticket }) | undefined;
   /**
    * The question Escape puts over the options dialog when it holds changes: how
    * many, and the control the author was on, which Keep editing gives focus back to.
@@ -640,7 +703,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return this.formulaFunctionsValue;
   }
 
-
   public set formulaFunctions(value: FormulaFunctionsSource | undefined) {
     if (this.formulaFunctionsValue === value) {
       return;
@@ -713,7 +775,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     const subjectId = this.subjectId();
     const type = this.ctrl?.editedNode(subjectId)?.type;
-    return type === undefined || ruleDescriptorsFor(this.internals, type, subjectId).length > 0 || waysOf(this.internals, subjectId) !== undefined;
+    return (
+      type === undefined ||
+      ruleDescriptorsFor(this.internals, type, subjectId).length > 0 ||
+      waysOf(this.internals, subjectId) !== undefined
+    );
   }
 
   /**
@@ -730,7 +796,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The model is built without the builder's words (the controller hands it none), so the Format
     // box is drawn afresh in them; a model that has no such box passes through as it was.
     const subject = this.ctrl?.editedNode(this.subjectId());
-    const hasFormat = subject !== undefined && model.sections.some((section) => section.fields.some((field) => field.propertyPath === PATTERN_PRESET_PATH));
+    const hasFormat =
+      subject !== undefined &&
+      model.sections.some((section) => section.fields.some((field) => field.propertyPath === PATTERN_PRESET_PATH));
     if (hasFormat) {
       model = rewordPatternPreset(model, subject, this.wordsFor(undefined));
     }
@@ -742,7 +810,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       sections: model.sections.map((section) => ({
         ...section,
         fields: section.fields.filter(
-          (field) => (advancedFields || field.propertyPath !== DATA_KEY_PROPERTY) && (headerFooter || field.control !== "chrome")
+          (field) =>
+            (advancedFields || field.propertyPath !== DATA_KEY_PROPERTY) && (headerFooter || field.control !== "chrome")
         )
       }))
     };
@@ -839,18 +908,28 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const controller = this.ctrl;
     // Style only for a component with style sections; the root's settings stay on one tab.
     const style =
-      !!controller && subjectId !== undefined && subjectId !== controller.rootId() && hasStyleSections(drawnModel(controller.inspectorModel(subjectId)));
+      !!controller &&
+      subjectId !== undefined &&
+      subjectId !== controller.rootId() &&
+      hasStyleSections(drawnModel(controller.inspectorModel(subjectId)));
     const rules = this.subjectHasRules();
     // The form root's settings are not a field's: its first tab says Settings. A type may name
     // what it is instead of a field (a journey's step: Step).
     const isRoot = !!controller && subjectId !== undefined && subjectId === controller.rootId();
     const type = !isRoot && controller && subjectId !== undefined ? controller.editedNode(subjectId)?.type : undefined;
-    const kind = type !== undefined ? controller?.componentTypes().find((entry) => entry.type === type)?.inspectorTab : undefined;
-    const first: BuilderTextKey = isRoot ? "inspector.tab.settings" : kind === "step" ? "inspector.tab.step" : "inspector.tab.properties";
-    return INSPECTOR_TABS.filter((tab) => (tab.id !== "rules" || rules) && (tab.id !== "style" || style)).map((tab) => ({
-      id: tab.id,
-      label: this.words.text(tab.id === "properties" ? first : tab.label)
-    }));
+    const kind =
+      type !== undefined ? controller?.componentTypes().find((entry) => entry.type === type)?.inspectorTab : undefined;
+    const first: BuilderTextKey = isRoot
+      ? "inspector.tab.settings"
+      : kind === "step"
+        ? "inspector.tab.step"
+        : "inspector.tab.properties";
+    return INSPECTOR_TABS.filter((tab) => (tab.id !== "rules" || rules) && (tab.id !== "style" || style)).map(
+      (tab) => ({
+        id: tab.id,
+        label: this.words.text(tab.id === "properties" ? first : tab.label)
+      })
+    );
   }
 
   /** A tab the panel may show: one of its tabs, or the JSON behind the ⋯. */
@@ -878,7 +957,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   private syncInspectorMenu(): void {
     this.root.querySelector<HTMLElement>("[data-inspector-menu]")?.toggleAttribute("hidden", !this.inspectorMenuOpen);
-    this.root.querySelector<HTMLElement>("[data-inspector-more]")?.setAttribute("aria-expanded", String(this.inspectorMenuOpen));
+    this.root
+      .querySelector<HTMLElement>("[data-inspector-more]")
+      ?.setAttribute("aria-expanded", String(this.inspectorMenuOpen));
   }
 
   /** How many rules the component carries, for the Logic tab's count. */
@@ -919,30 +1000,42 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * for first, and the prompt about the draft comes up.
    */
   private readonly pressListeners: Array<[string, (event: Event) => void]> = [
-    ["pointerdown", () => {
-      this.press = { dragging: false, queued: this.press?.queued ?? [] };
-    }],
-    ["dragstart", () => {
-      if (this.press) {
-        this.press.dragging = true;
+    [
+      "pointerdown",
+      () => {
+        this.press = { dragging: false, queued: this.press?.queued ?? [] };
       }
-    }],
+    ],
+    [
+      "dragstart",
+      () => {
+        if (this.press) {
+          this.press.dragging = true;
+        }
+      }
+    ],
     ["pointerup", () => this.endPress()],
     // A drag cancels its pointer: it ends where it drops.
-    ["pointercancel", () => {
-      if (!this.press?.dragging) {
-        this.endPress();
+    [
+      "pointercancel",
+      () => {
+        if (!this.press?.dragging) {
+          this.endPress();
+        }
       }
-    }],
+    ],
     ["drop", () => this.endPress()],
     ["dragend", () => this.endPress()],
     // The window losing focus mid-press (another app) may never send the release. An element's
     // blur passes the window's capture too, and is no end of anything.
-    ["blur", (event) => {
-      if (event.target === window) {
-        this.endPress();
+    [
+      "blur",
+      (event) => {
+        if (event.target === window) {
+          this.endPress();
+        }
       }
-    }]
+    ]
   ];
 
   private endPress(): void {
@@ -1035,7 +1128,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The parts a live text write moves: the node as drafted (the box holds it already), whether
     // anything is waiting to be applied (the footer is refreshed in place instead) and the
     // leave prompt.
-    const dirty = JSON.stringify([controller.editedNode(id), controller.hasPendingChanges(id), controller.unsavedChangesPrompt()]);
+    const dirty = JSON.stringify([
+      controller.editedNode(id),
+      controller.hasPendingChanges(id),
+      controller.unsavedChangesPrompt()
+    ]);
     const clean = JSON.stringify([
       id,
       // This panel's own component's problems — another's never repaint it (nor hold its Save).
@@ -1068,7 +1165,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private drawingKey(): string {
     const controller = this.ctrl;
     const id = this.subjectId();
-    return JSON.stringify([controller?.drawnByLine(id) ?? null, controller !== undefined && id !== undefined ? (controller.drawingOf(id)?.answers ?? null) : null]);
+    return JSON.stringify([
+      controller?.drawnByLine(id) ?? null,
+      controller !== undefined && id !== undefined ? (controller.drawingOf(id)?.answers ?? null) : null
+    ]);
   }
 
   /** What {@link drawingKey} said when the panel was last painted. */
@@ -1093,7 +1193,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.expressionState = emptyExpressionState("");
       }
       const typing = this.liveBoxWrite;
-      if (event?.live && typing && typing.nodeId === this.subjectId() && key !== undefined && this.subjectKey !== undefined && keys?.clean === this.subjectKeyClean) {
+      if (
+        event?.live &&
+        typing &&
+        typing.nodeId === this.subjectId() &&
+        key !== undefined &&
+        this.subjectKey !== undefined &&
+        keys?.clean === this.subjectKeyClean
+      ) {
         // This panel's own keystroke in a plain box: only whether something is waiting to be
         // applied moved. The footer (Apply, Discard, Not applied) is refreshed in place; the
         // typed box is never replaced and nothing is painted.
@@ -1165,7 +1272,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.writeMarkup("");
       // The component the tab was chosen for was deleted: whatever is selected next is another.
       const chosenFor = this.tabSubject;
-      if (chosenFor?.id !== undefined && chosenFor.controller === controller && controller?.editedNode(chosenFor.id) === undefined) {
+      if (
+        chosenFor?.id !== undefined &&
+        chosenFor.controller === controller &&
+        controller?.editedNode(chosenFor.id) === undefined
+      ) {
         this.tab = "properties";
         this.tabSubject = undefined;
       }
@@ -1174,8 +1285,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // Another component opens on the Field tab (see tabSubject). One renamed by its
     // own Save is no longer in the tree under its old id, and keeps the tab it was saved from.
     const chosenFor = this.tabSubject;
-    if (!isRootPanel && (chosenFor === undefined || chosenFor.id !== committedId || chosenFor.controller !== controller)) {
-      const renamed = chosenFor !== undefined && chosenFor.id !== undefined && chosenFor.controller === controller && controller?.editedNode(chosenFor.id) === undefined;
+    if (
+      !isRootPanel &&
+      (chosenFor === undefined || chosenFor.id !== committedId || chosenFor.controller !== controller)
+    ) {
+      const renamed =
+        chosenFor !== undefined &&
+        chosenFor.id !== undefined &&
+        chosenFor.controller === controller &&
+        controller?.editedNode(chosenFor.id) === undefined;
       if (chosenFor !== undefined && !renamed) {
         this.tab = "properties";
       }
@@ -1207,13 +1325,20 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const held = controller?.unsavedChangesPrompt();
     // What holds this component's Save back: the controller's reading of the draft, and what
     // this panel could not read (an expression or a rule that does not parse).
-    const problems = controller && committedId !== undefined ? panelProblems(this.internals, controller, committedId, completeModel) : [];
+    const problems =
+      controller && committedId !== undefined
+        ? panelProblems(this.internals, controller, committedId, completeModel)
+        : [];
     if (problems.length < 2) {
       this.problemListOpen = false;
     }
     const prompt =
       held && controller && !held.external && held.componentId === committedId && !this.promptsElsewhereValue
-        ? describeUnsavedChanges(controller, held, localProblems(this.internals, committedId, completeModel).map((problem) => problem.message))
+        ? describeUnsavedChanges(
+            controller,
+            held,
+            localProblems(this.internals, committedId, completeModel).map((problem) => problem.message)
+          )
         : undefined;
     if (prompt) {
       this.pendingDeleteId = undefined;
@@ -1222,9 +1347,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.optionsEditor = undefined;
       this.optionsDiscard = undefined;
     }
-    const pending = this.pendingDeleteId && this.deleteHeld?.()
-      ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
-      : undefined;
+    const pending =
+      this.pendingDeleteId && this.deleteHeld?.()
+        ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
+        : undefined;
     if (this.pendingDeleteId && !pending) {
       this.pendingDeleteId = undefined;
     }
@@ -1240,8 +1366,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
     // The definition's identity rides the root's draft — but only when the host handed the
     // builder one to edit; otherwise the identity is the host's alone.
-    const draftIdentity =
-      controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
+    const draftIdentity = controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
 
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
@@ -1256,15 +1381,20 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         }
         <div class="inspector-tabs">
           <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
-          ${this.inspectorTabs().map((tab) => {
-            const count = tab.id === "rules" ? (waysOf(this.internals, committedId)?.rows.filter((way) => way.open).length ?? this.ruleCount(node)) : 0;
-            // The visible "Rules 2" (the space keeps the label and the badge two words, WCAG 2.5.3 Label in
-            // Name; the tab is an inline-flex box, so it draws nothing) sits in order inside "Rules, 2 rules".
-            const name = count > 0 ? this.words.plural("inspector.tabRules", count, { label: tab.label }) : tab.label;
-            return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}"${
-              name !== tab.label ? ` aria-label="${esc(name)}"` : ""
-            }>${esc(tab.label)}${count > 0 ? ` <span class="inspector-tab-count" aria-hidden="true">${count}</span>` : ""}</button>`;
-          }).join("")}
+          ${this.inspectorTabs()
+            .map((tab) => {
+              const count =
+                tab.id === "rules"
+                  ? (waysOf(this.internals, committedId)?.rows.filter((way) => way.open).length ?? this.ruleCount(node))
+                  : 0;
+              // The visible "Rules 2" (the space keeps the label and the badge two words, WCAG 2.5.3 Label in
+              // Name; the tab is an inline-flex box, so it draws nothing) sits in order inside "Rules, 2 rules".
+              const name = count > 0 ? this.words.plural("inspector.tabRules", count, { label: tab.label }) : tab.label;
+              return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}"${
+                name !== tab.label ? ` aria-label="${esc(name)}"` : ""
+              }>${esc(tab.label)}${count > 0 ? ` <span class="inspector-tab-count" aria-hidden="true">${count}</span>` : ""}</button>`;
+            })
+            .join("")}
           </div>
           ${
             // The ⋯ menu holds the JSON view alone: without the `json` feature there is no menu.
@@ -1284,107 +1414,140 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         </div>
         <div class="inspector-body">
           ${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
-          ${withModeActions(this.internals, this.presetSuggestionButton(node, propertiesPanelHtml(this.shownModel(model), node, {
-            ...(controller && committedId !== undefined ? { translationCoverage: this.translationCoverage(controller, committedId) } : {}),
-            openInLanguages: this.languagesWorkspaceValue,
-            parts: this.inspectorParts(),
-            managedSettings: this.managedSettingsValue,
-            tab: this.tab,
-            words: this.wordsFor(undefined),
-            splitStyle: this.inspectorTabs().some((entry) => entry.id === "style"),
-            treeView: controller?.treeView() ?? EMPTY_TREE_VIEW,
-            hiddenIds: new Set<string>(),
-            problems,
-            idEditable: !!controller && !isRoot,
-            // The component id is an advanced field: without that feature the row is not drawn.
-            idRow: this.inspectorFeaturesValue.advancedFields ? controller?.idRow(committedId) : { ...controller?.idRow(committedId), mode: "hidden" as const },
-            isRoot,
-            openHelp: this.openHelp,
-            collapsedSections: this.collapsedSections,
-            openedSections: this.openedSections,
-            // What the tree's owner notes about the component: advisory, beside the problems;
-            // then the advice under Label, read with the box and never counted.
-            notes: [
-              ...(controller?.notesOf(committedId) ?? []),
-              ...(committedId !== undefined ? warningsOf(this.internals, committedId).map((warning) => ({ target: warning.fieldId, message: warning.message, severity: "warning" as const })) : [])
-            ],
-            // A line above the sections when a rule calculates the answer.
-            ...(node ? { hints: inspectorHints(node, this.wordsFor(undefined)).map((hint) => hint.message) } : {}),
-            // Which adapter the canvas drew it with: the binding's, its base's, Datum's behind it.
-            ...(controller?.drawnByLine(committedId) !== undefined ? { drawnBy: controller.drawnByLine(committedId) } : {}),
-            cssClassWarning: controller?.cssClassWarningOf(committedId),
-            ...(this.tab === "style" && controller && node
-              ? {
-                  styleOptions: {
-                    choices: controller.styleOptions(committedId),
-                    active: cssClassTokens((node.configuration as Record<string, unknown> | undefined)?.cssClass)
-                  }
-                }
-              : {}),
-            // A PDF layout's components store no answers: no Saved as line, and ID help that says so.
-            formTree: this.primaryValue,
-            ...(!isRootPanel && controller && committedId && this.primaryValue && this.inspectorFeaturesValue.advancedFields
-              ? { dataPath: controller.dataPathOf(committedId) }
-              : {}),
-            ...(committedId
-              ? {
-                  expressionDrafts: this.expressions(committedId).texts,
-                  expressionErrors: this.expressions(committedId).errors,
-                  fileErrors: fileErrors(this.internals, committedId)
-                }
-              : {}),
-            ...(committedId && controller && node && hasRules
-              ? { rules: rulesTabOptions(this.internals, controller, committedId, node.type) }
-              : {}),
-            // The Field tab's own formula boxes (a `formula` control), drawn with the Rules tab's feedback.
-            ...(committedId && controller && node && this.tab !== "rules" ? { formulas: fieldFormulaViews(this.internals, controller, committedId) } : {}),
-            // The JSON view edits what the draft holds.
-            ...(this.tab === "json" && committedId !== undefined && controller && node
-              ? { jsonEdit: jsonEditView(this.internals, committedId, node, isRoot) }
-              : {}),
-            ...(draftIdentity ? { identity: { value: draftIdentity, problems: controller?.identityProblems() ?? {} } } : {}),
-            // What the form does with a formula it cannot read (Formulas), drafted on the root.
-            ...(controller && isRoot && this.primaryValue
-              ? {
-                  formulaSettings: {
-                    value: formulaErrorsOf(controller.draftProperty(controller.rootId(), "formulaErrors")),
-                    texts: this.wordsFor(undefined)
-                  }
-                }
-              : {}),
-            // Whether assistants in the browser may fill the form (Browser assistants), drafted on the root.
-            ...(controller && isRoot && this.primaryValue
-              ? {
-                  assistantsSettings: {
-                    value: assistantsChoiceOf(controller.draftProperty(controller.rootId(), "agentTools")),
-                    managed: this.managedSettingsValue.includes("agentTools"),
-                    texts: this.wordsFor(undefined)
-                  }
-                }
-              : {}),
-            // Other modes' rows on the form's settings, drafted on the root.
-            ...(controller && isRoot && this.shownModeSettings().length > 0
-              ? {
-                  modeSettings: this.shownModeSettings().map((group) => ({
-                    mode: group.mode,
-                    title: group.title,
-                    rows: group.rows.map((row) => ({
-                      id: row.id,
-                      label: row.label,
-                      description: row.description,
-                      choices: row.choices,
-                      value: controller.draftRootSetting(row),
-                      note: row.note,
-                      open: row.open
-                    })),
-                    // Said, not chosen: read afresh on every paint, never drafted.
-                    ...(group.readOnlyRows && group.readOnlyRows.length > 0
-                      ? { readOnlyRows: group.readOnlyRows.map((row) => ({ id: row.id, label: row.label, note: row.note, open: row.open })) }
-                      : {})
-                  }))
-                }
-              : {})
-          })))}
+          ${withModeActions(
+            this.internals,
+            this.presetSuggestionButton(
+              node,
+              propertiesPanelHtml(this.shownModel(model), node, {
+                ...(controller && committedId !== undefined
+                  ? { translationCoverage: this.translationCoverage(controller, committedId) }
+                  : {}),
+                openInLanguages: this.languagesWorkspaceValue,
+                parts: this.inspectorParts(),
+                managedSettings: this.managedSettingsValue,
+                tab: this.tab,
+                words: this.wordsFor(undefined),
+                splitStyle: this.inspectorTabs().some((entry) => entry.id === "style"),
+                treeView: controller?.treeView() ?? EMPTY_TREE_VIEW,
+                hiddenIds: new Set<string>(),
+                problems,
+                idEditable: !!controller && !isRoot,
+                // The component id is an advanced field: without that feature the row is not drawn.
+                idRow: this.inspectorFeaturesValue.advancedFields
+                  ? controller?.idRow(committedId)
+                  : { ...controller?.idRow(committedId), mode: "hidden" as const },
+                isRoot,
+                openHelp: this.openHelp,
+                collapsedSections: this.collapsedSections,
+                openedSections: this.openedSections,
+                // What the tree's owner notes about the component: advisory, beside the problems;
+                // then the advice under Label, read with the box and never counted.
+                notes: [
+                  ...(controller?.notesOf(committedId) ?? []),
+                  ...(committedId !== undefined
+                    ? warningsOf(this.internals, committedId).map((warning) => ({
+                        target: warning.fieldId,
+                        message: warning.message,
+                        severity: "warning" as const
+                      }))
+                    : [])
+                ],
+                // A line above the sections when a rule calculates the answer.
+                ...(node ? { hints: inspectorHints(node, this.wordsFor(undefined)).map((hint) => hint.message) } : {}),
+                // Which adapter the canvas drew it with: the binding's, its base's, Datum's behind it.
+                ...(controller?.drawnByLine(committedId) !== undefined
+                  ? { drawnBy: controller.drawnByLine(committedId) }
+                  : {}),
+                cssClassWarning: controller?.cssClassWarningOf(committedId),
+                ...(this.tab === "style" && controller && node
+                  ? {
+                      styleOptions: {
+                        choices: controller.styleOptions(committedId),
+                        active: cssClassTokens((node.configuration as Record<string, unknown> | undefined)?.cssClass)
+                      }
+                    }
+                  : {}),
+                // A PDF layout's components store no answers: no Saved as line, and ID help that says so.
+                formTree: this.primaryValue,
+                ...(!isRootPanel &&
+                controller &&
+                committedId &&
+                this.primaryValue &&
+                this.inspectorFeaturesValue.advancedFields
+                  ? { dataPath: controller.dataPathOf(committedId) }
+                  : {}),
+                ...(committedId
+                  ? {
+                      expressionDrafts: this.expressions(committedId).texts,
+                      expressionErrors: this.expressions(committedId).errors,
+                      fileErrors: fileErrors(this.internals, committedId)
+                    }
+                  : {}),
+                ...(committedId && controller && node && hasRules
+                  ? { rules: rulesTabOptions(this.internals, controller, committedId, node.type) }
+                  : {}),
+                // The Field tab's own formula boxes (a `formula` control), drawn with the Rules tab's feedback.
+                ...(committedId && controller && node && this.tab !== "rules"
+                  ? { formulas: fieldFormulaViews(this.internals, controller, committedId) }
+                  : {}),
+                // The JSON view edits what the draft holds.
+                ...(this.tab === "json" && committedId !== undefined && controller && node
+                  ? { jsonEdit: jsonEditView(this.internals, committedId, node, isRoot) }
+                  : {}),
+                ...(draftIdentity
+                  ? { identity: { value: draftIdentity, problems: controller?.identityProblems() ?? {} } }
+                  : {}),
+                // What the form does with a formula it cannot read (Formulas), drafted on the root.
+                ...(controller && isRoot && this.primaryValue
+                  ? {
+                      formulaSettings: {
+                        value: formulaErrorsOf(controller.draftProperty(controller.rootId(), "formulaErrors")),
+                        texts: this.wordsFor(undefined)
+                      }
+                    }
+                  : {}),
+                // Whether assistants in the browser may fill the form (Browser assistants), drafted on the root.
+                ...(controller && isRoot && this.primaryValue
+                  ? {
+                      assistantsSettings: {
+                        value: assistantsChoiceOf(controller.draftProperty(controller.rootId(), "agentTools")),
+                        managed: this.managedSettingsValue.includes("agentTools"),
+                        texts: this.wordsFor(undefined)
+                      }
+                    }
+                  : {}),
+                // Other modes' rows on the form's settings, drafted on the root.
+                ...(controller && isRoot && this.shownModeSettings().length > 0
+                  ? {
+                      modeSettings: this.shownModeSettings().map((group) => ({
+                        mode: group.mode,
+                        title: group.title,
+                        rows: group.rows.map((row) => ({
+                          id: row.id,
+                          label: row.label,
+                          description: row.description,
+                          choices: row.choices,
+                          value: controller.draftRootSetting(row),
+                          note: row.note,
+                          open: row.open
+                        })),
+                        // Said, not chosen: read afresh on every paint, never drafted.
+                        ...(group.readOnlyRows && group.readOnlyRows.length > 0
+                          ? {
+                              readOnlyRows: group.readOnlyRows.map((row) => ({
+                                id: row.id,
+                                label: row.label,
+                                note: row.note,
+                                open: row.open
+                              }))
+                            }
+                          : {})
+                      }))
+                    }
+                  : {})
+              })
+            )
+          )}
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
@@ -1415,7 +1578,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // repaints the panel under the control still in their hand. Before focus is put back, so
     // focusing the control scrolls nothing.
     const view = JSON.stringify([committedId ?? null, this.tab]);
-    const scrollTop = view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
+    const scrollTop =
+      view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
     this.paintedView = view;
     this.writeMarkup(markup);
     applyTreeIndents(this.root);
@@ -1545,11 +1709,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // A Save with a problem saves nothing: it takes the author to the first problem instead,
     // as an invalid submit takes a person to the first invalid field.
     const nodeId = this.subjectId();
-    const problems = nodeId !== undefined ? panelProblems(this.internals, this.ctrl, nodeId, this.ctrl.inspectorModel(nodeId)) : [];
+    const problems =
+      nodeId !== undefined ? panelProblems(this.internals, this.ctrl, nodeId, this.ctrl.inspectorModel(nodeId)) : [];
     const first = problems[0];
     if (first) {
       const words = this.wordsFor(undefined);
-      this.goToProblem(first.target, this.words.text("panel.notSaved", { count: problemCountText(problems.length, words), problem: problemText(first, words) }));
+      this.goToProblem(
+        first.target,
+        this.words.text("panel.notSaved", {
+          count: problemCountText(problems.length, words),
+          problem: problemText(first, words)
+        })
+      );
       return;
     }
     this.ctrl.commitDraft(this.subjectId());
@@ -1573,8 +1744,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // A box on the Style tab is found there.
     const onStyle =
       rule === undefined &&
-      model?.sections.some((section) => STYLE_SECTION_IDS.has(section.id) && section.fields.some((field) => field.propertyPath === target)) === true;
-    const shownTab: InspectorTab = onStyle && this.inspectorTabs().some((entry) => entry.id === "style") ? "style" : tab;
+      model?.sections.some(
+        (section) => STYLE_SECTION_IDS.has(section.id) && section.fields.some((field) => field.propertyPath === target)
+      ) === true;
+    const shownTab: InspectorTab =
+      onStyle && this.inspectorTabs().some((entry) => entry.id === "style") ? "style" : tab;
     if (this.tab !== shownTab && this.tabShown(shownTab)) {
       this.tab = shownTab;
     }
@@ -1592,7 +1766,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     this.paint();
     const element = problemElement(this.internals, target);
-    if (element && (element.closest<HTMLElement>(".property-row")?.hidden || element.closest<HTMLElement>("details.inspector-section")?.hidden)) {
+    if (
+      element &&
+      (element.closest<HTMLElement>(".property-row")?.hidden ||
+        element.closest<HTMLElement>("details.inspector-section")?.hidden)
+    ) {
       // A filter that hides the box would hide the problem too.
       this.propertyFilter = "";
       const box = this.root.querySelector<HTMLInputElement>("[data-property-filter]");
@@ -1665,9 +1843,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     for (const section of body.querySelectorAll<HTMLElement>("details.inspector-section")) {
       const rows = section.querySelectorAll<HTMLElement>(".property-row");
       const anyVisible = Array.from(rows).some((row) => !row.hidden);
-      const summaryMatch = (section.querySelector("summary")?.textContent ?? "")
-        .toLowerCase()
-        .includes(filter);
+      const summaryMatch = (section.querySelector("summary")?.textContent ?? "").toLowerCase().includes(filter);
       section.hidden = filter !== "" && rows.length > 0 && !anyVisible && !summaryMatch;
       const details = section as HTMLDetailsElement;
       const matched = filter !== "" && rows.length > 0 && anyVisible;
@@ -1695,7 +1871,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const rootId = controller.rootId();
     const choice = formulaErrorsOf(word);
     const committed = controller.getProperty(rootId, "formulaErrors");
-    controller.setDraftProperty(rootId, "formulaErrors", choice === DEFAULT_FORMULA_ERRORS && committed === undefined ? undefined : choice);
+    controller.setDraftProperty(
+      rootId,
+      "formulaErrors",
+      choice === DEFAULT_FORMULA_ERRORS && committed === undefined ? undefined : choice
+    );
     // The line under the select says what the new choice does, whether or not the panel repaints.
     const hint = this.root.querySelector<HTMLElement>("[data-formula-errors-hint]");
     if (hint) {
@@ -1883,7 +2063,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (target.closest?.("[data-open-in-languages]")) {
         const componentId = this.subjectId();
         if (componentId !== undefined) {
-          this.dispatchEvent(new CustomEvent<{ componentId: string }>("builder-languages-goto", { detail: { componentId }, bubbles: true, composed: true }));
+          this.dispatchEvent(
+            new CustomEvent<{ componentId: string }>("builder-languages-goto", {
+              detail: { componentId },
+              bubbles: true,
+              composed: true
+            })
+          );
         }
         return;
       }
@@ -1906,7 +2092,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         const documentId = openMode.dataset.rootSettingDocument;
         this.dispatchEvent(
           new CustomEvent<BuilderOpenModeDetail>("builder-open-mode", {
-            detail: { mode: openMode.dataset.rootSettingOpen ?? "", ...(documentId !== undefined ? { document: documentId } : {}) },
+            detail: {
+              mode: openMode.dataset.rootSettingOpen ?? "",
+              ...(documentId !== undefined ? { document: documentId } : {})
+            },
             bubbles: true,
             composed: true
           })
@@ -2022,8 +2211,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
       const menuWasOpen = this.inspectorMenuOpen;
       this.inspectorMenuOpen = false;
-      const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset
-        .inspectorTab as InspectorTab | undefined;
+      const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
       if (tab && this.tabShown(tab)) {
         this.tab = tab;
         this.noteTabSubject();
@@ -2038,13 +2226,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (target.closest?.("[data-inspector-problems]")) {
         const controller = this.ctrl;
         const nodeId = this.subjectId();
-        const problems = controller && nodeId !== undefined ? panelProblems(this.internals, controller, nodeId, controller.inspectorModel(nodeId)) : [];
+        const problems =
+          controller && nodeId !== undefined
+            ? panelProblems(this.internals, controller, nodeId, controller.inspectorModel(nodeId))
+            : [];
         if (problems.length === 1) {
           this.showProblem(problems[0]!.target);
         } else if (problems.length > 1) {
           this.problemListOpen = !this.problemListOpen;
           this.paint();
-          this.root.querySelector<HTMLElement>(this.problemListOpen ? "[data-problem-go]" : "[data-inspector-problems]")?.focus();
+          this.root
+            .querySelector<HTMLElement>(this.problemListOpen ? "[data-problem-go]" : "[data-inspector-problems]")
+            ?.focus();
         }
         return;
       }
@@ -2071,7 +2264,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
       if (target.closest?.("[data-inspector-delete]")) {
         this.pendingDeleteId = this.subjectId();
-        this.deleteHeld = hold(formLoad(() => this.ctrl), () => this.subjectId());
+        this.deleteHeld = hold(
+          formLoad(() => this.ctrl),
+          () => this.subjectId()
+        );
         this.paint();
         return;
       }
@@ -2088,7 +2284,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         const index = this.modeFindingsValue.findIndex((found) => found.id === fixButton.dataset.findingFix);
         const fix = this.modeFindingsValue[index]?.fixes.find((entry) => entry.id === fixButton.dataset.fixId);
         if (fix) {
-          this.findingFixFocus = { id: fixButton.dataset.findingFix ?? "", fixId: fixButton.dataset.fixId ?? "", index, until: Date.now() + FINDING_FOCUS_LIFE_MS };
+          this.findingFixFocus = {
+            id: fixButton.dataset.findingFix ?? "",
+            fixId: fixButton.dataset.fixId ?? "",
+            index,
+            until: Date.now() + FINDING_FOCUS_LIFE_MS
+          };
           fix.run();
           // A fix that repainted the card as it ran: focus has fallen already.
           placeFindingFocus(this.internals);
@@ -2115,10 +2316,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         return;
       }
 
-      if (nodeId && (this.tab === "rules" ? handleRulesClick(this.internals, target, nodeId) : handleFormulaFeedbackClick(this.internals, target, nodeId))) {
+      if (
+        nodeId &&
+        (this.tab === "rules"
+          ? handleRulesClick(this.internals, target, nodeId)
+          : handleFormulaFeedbackClick(this.internals, target, nodeId))
+      ) {
         return;
       }
-
     });
 
     // `<details>` toggles itself; the panel only has to remember which ones are open so the
@@ -2217,12 +2422,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         return;
       }
       const value =
-        control === "checkbox"
-          ? input.checked
-          : control === "number"
-            ? numberBoxValue(input.value)
-            : input.value;
-      if (control === "checkbox" || (control === "select" && this.ctrl?.inspectorModel(nodeId)?.shapeDependsOn?.includes(path))) {
+        control === "checkbox" ? input.checked : control === "number" ? numberBoxValue(input.value) : input.value;
+      if (
+        control === "checkbox" ||
+        (control === "select" && this.ctrl?.inspectorModel(nodeId)?.shapeDependsOn?.includes(path))
+      ) {
         // A choice that decides which fields are drawn (a source's kind) is a plain write: the panel paints the fields that appear.
         this.ctrl?.setDraftProperty(nodeId, path, value);
       } else {
@@ -2243,7 +2447,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         if (eventType === "change" && nodeId !== undefined && this.ctrl) {
           const controller = this.ctrl;
           if (styleOption !== undefined) {
-            this.writeStyleLive(nodeId, (meta) => controller.setStyleClass(nodeId, styleOption, (target as HTMLInputElement).checked, meta));
+            this.writeStyleLive(nodeId, (meta) =>
+              controller.setStyleClass(nodeId, styleOption, (target as HTMLInputElement).checked, meta)
+            );
           } else if (styleGroupClear !== undefined && (target as HTMLInputElement).checked) {
             this.writeStyleLive(nodeId, (meta) => controller.clearStyleGroup(nodeId, styleGroupClear, meta));
           }
@@ -2298,7 +2504,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const valueMapRow = target.dataset?.valueMapRow;
       if (valueMapRow !== undefined) {
         if (eventType === "change" && nodeId) {
-          applyValueMapEdit(this.internals, nodeId, target.dataset.valueMapProp ?? "values", valueMapRow, (target as HTMLSelectElement).value);
+          applyValueMapEdit(
+            this.internals,
+            nodeId,
+            target.dataset.valueMapProp ?? "values",
+            valueMapRow,
+            (target as HTMLSelectElement).value
+          );
         }
         return;
       }
@@ -2328,9 +2540,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const key = target?.dataset?.rule;
       const nodeId = this.subjectId();
       // Where Keep editing goes back to: a box of the body, not a dialog's.
-      const left = target && nodeId !== undefined && target.matches?.("input, select, textarea") && target.closest(".inspector-body") && !target.closest("dialog")
-        ? focusOf(target)
-        : undefined;
+      const left =
+        target &&
+        nodeId !== undefined &&
+        target.matches?.("input, select, textarea") &&
+        target.closest(".inspector-body") &&
+        !target.closest("dialog")
+          ? focusOf(target)
+          : undefined;
       if (left && nodeId !== undefined) {
         this.leftBox = { nodeId, focus: left };
       }
@@ -2362,7 +2579,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
       // Enter in a box of several lines is a new line, and Escape there is not Discard — the
       // JSON view's editor included, which is no textarea.
-      if (keyEvent.target instanceof HTMLTextAreaElement || (keyEvent.target as HTMLElement | null)?.closest?.(".json-editor")) {
+      if (
+        keyEvent.target instanceof HTMLTextAreaElement ||
+        (keyEvent.target as HTMLElement | null)?.closest?.(".json-editor")
+      ) {
         return;
       }
       // While the options editor is up, Enter in its add row adds the option, Escape closes

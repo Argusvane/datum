@@ -7,7 +7,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runHostCheckCli } from "../../src/host-check/cli.js";
 import { decide, selectCases, SelectionError, type CapabilitySummary } from "../../src/host-check/runner.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
-import { dryRunReport, GOLDEN_CTL01_VALUES, startMockHost, type MockHost, type MockHostOptions } from "./helpers/mock-host.js";
+import {
+  dryRunReport,
+  GOLDEN_CTL01_VALUES,
+  startMockHost,
+  type MockHost,
+  type MockHostOptions
+} from "./helpers/mock-host.js";
 
 const hosts: MockHost[] = [];
 afterEach(async () => {
@@ -23,7 +29,10 @@ async function host(options: MockHostOptions = {}): Promise<MockHost> {
 async function check(argv: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = "";
   let err = "";
-  const code = await runHostCheckCli(argv, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
+  const code = await runHostCheckCli(argv, {
+    stdout: (text) => void (out += text),
+    stderr: (text) => void (err += text)
+  });
   return { code, out, err };
 }
 
@@ -34,15 +43,52 @@ describe("datum-host-check against a good host", () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
-      const result = await check(["--endpoint", good.url, "--capabilities", `flood,${ALL_N1}`, "--header", "Authorization=Bearer secret-value", "--out", out]);
+      const result = await check([
+        "--endpoint",
+        good.url,
+        "--capabilities",
+        `flood,${ALL_N1}`,
+        "--header",
+        "Authorization=Bearer secret-value",
+        "--out",
+        out
+      ]);
       expect(result.code, result.out + result.err).toBe(0);
       expect(result.out).toContain("== PASS: 21 passed, 0 failed, 0 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
       expect(report.summary).toMatchObject({ pass: 21, fail: 0, skip: 0 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
-      expect(report.results.map((result) => result.id)).toEqual(["SUB-01", "SUB-02", "SUB-03", "SUB-04", "SUB-05", "SUB-06", "SUB-07", "DRY-01", "DRY-02", "DRY-03", "FRM-01", "FRM-02", "FRM-03", "FRM-04", "AST-01", "AST-02", "AST-03", "AST-04", "AST-05", "FLD-01", "FLD-02"]);
-      expect(report.capabilities.map((summary) => summary.capability)).toEqual(["submissions", "submissions-test", "forms", "assets", "flood"]);
+      expect(report.results.map((result) => result.id)).toEqual([
+        "SUB-01",
+        "SUB-02",
+        "SUB-03",
+        "SUB-04",
+        "SUB-05",
+        "SUB-06",
+        "SUB-07",
+        "DRY-01",
+        "DRY-02",
+        "DRY-03",
+        "FRM-01",
+        "FRM-02",
+        "FRM-03",
+        "FRM-04",
+        "AST-01",
+        "AST-02",
+        "AST-03",
+        "AST-04",
+        "AST-05",
+        "FLD-01",
+        "FLD-02"
+      ]);
+      expect(report.capabilities.map((summary) => summary.capability)).toEqual([
+        "submissions",
+        "submissions-test",
+        "forms",
+        "assets",
+        "flood"
+      ]);
       expect(report.host.preflight.ok).toBe(true);
       expect(report.results[0]?.exchanges[0]).toMatchObject({ method: "POST", path: "/api/submissions", status: 200 });
       expect(JSON.stringify(report)).not.toContain("secret-value");
@@ -66,11 +112,22 @@ describe("datum-host-check against a good host", () => {
 
   it("skips FRM-04 when the builder is on, and fails it when a host with the builder off serves the author's copy", async () => {
     const builderHost = await host({ builderEnabled: true });
-    const skipped = await check(["--endpoint", builderHost.url, "--capabilities", "forms", "--builder-enabled", "--only", "FRM-04"]);
+    const skipped = await check([
+      "--endpoint",
+      builderHost.url,
+      "--capabilities",
+      "forms",
+      "--builder-enabled",
+      "--only",
+      "FRM-04"
+    ]);
     expect(skipped.out).toContain("SKIP FRM-04");
     const leaking = await host({
       fault: (request, response) => {
-        if (request.method === "GET" && request.target.startsWith("/api/forms/datum-security-suite/definition?public=false")) {
+        if (
+          request.method === "GET" &&
+          request.target.startsWith("/api/forms/datum-security-suite/definition?public=false")
+        ) {
           response.writeHead(200, { "Content-Type": "application/json", ETag: '"abc"' });
           response.end('{"id":"datum-security-suite"}');
           return true;
@@ -89,7 +146,9 @@ describe("datum-host-check against a good host", () => {
     expect(result.code).toBe(1);
     expect(result.out).toContain("FAIL FLD-02");
     expect(result.out).toMatch(/expected HTTP 429/);
-    const bodies = open.seen.filter((entry) => entry.method === "POST" && entry.target === "/api/submissions" && entry.body.toString() === "{");
+    const bodies = open.seen.filter(
+      (entry) => entry.method === "POST" && entry.target === "/api/submissions" && entry.body.toString() === "{"
+    );
     expect(bodies).toHaveLength(400);
   });
 
@@ -98,10 +157,16 @@ describe("datum-host-check against a good host", () => {
     // hostile rule module's attacks, which the fault below stands in for: a run that gave no answer (503) for the
     // attacks that crash, a 422 for the two the kernel judges.
     const stopsAttacks: NonNullable<MockHostOptions["fault"]> = (request, response) => {
-      if (request.method !== "POST" || (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")) return false;
+      if (
+        request.method !== "POST" ||
+        (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")
+      )
+        return false;
       let name: unknown;
       try {
-        name = (JSON.parse(request.body.toString("utf8")) as { document?: { submission?: { values?: { name?: unknown } } } }).document?.submission?.values?.name;
+        name = (
+          JSON.parse(request.body.toString("utf8")) as { document?: { submission?: { values?: { name?: unknown } } } }
+        ).document?.submission?.values?.name;
       } catch {
         return false;
       }
@@ -130,8 +195,18 @@ describe("datum-host-check against a good host", () => {
     const builderHost = await host({ builderEnabled: true });
     const off = await check(["--endpoint", builderHost.url, "--capabilities", "assets", "--only", "AST-04"]);
     expect(off.code).toBe(1);
-    expect(off.out).toMatch(/FAIL AST-04[\s\S]*expected HTTP 404, got GET \/datum\/assets\/b1d2c3\/datum-builder.js -> 200/);
-    const on = await check(["--endpoint", builderHost.url, "--capabilities", "assets", "--builder-enabled", "--only", "ast-04"]);
+    expect(off.out).toMatch(
+      /FAIL AST-04[\s\S]*expected HTTP 404, got GET \/datum\/assets\/b1d2c3\/datum-builder.js -> 200/
+    );
+    const on = await check([
+      "--endpoint",
+      builderHost.url,
+      "--capabilities",
+      "assets",
+      "--builder-enabled",
+      "--only",
+      "ast-04"
+    ]);
     expect(on.code, on.out).toBe(0);
   });
 });
@@ -140,7 +215,9 @@ describe("datum-host-check against a good host", () => {
 function dryRunValues(request: { method: string; target: string; body: Buffer }): Record<string, unknown> | undefined {
   if (request.method !== "POST" || request.target !== "/api/submissions/test") return undefined;
   try {
-    const parsed = JSON.parse(request.body.toString()) as { document?: { submission?: { values?: Record<string, unknown> } } };
+    const parsed = JSON.parse(request.body.toString()) as {
+      document?: { submission?: { values?: Record<string, unknown> } };
+    };
     return parsed.document?.submission?.values;
   } catch {
     return undefined;
@@ -161,13 +238,23 @@ function dryRunFault(change: (report: Record<string, unknown>) => void): NonNull
 }
 
 describe("datum-host-check against a broken host: one fault at a time fails the case that holds it", () => {
-  const faults: { name: string; caseId: string; capabilities: string; fault: NonNullable<MockHostOptions["fault"]>; message: RegExp }[] = [
+  const faults: {
+    name: string;
+    caseId: string;
+    capabilities: string;
+    fault: NonNullable<MockHostOptions["fault"]>;
+    message: RegExp;
+  }[] = [
     {
       name: "a 500 on a submission",
       caseId: "SUB-02",
       capabilities: "submissions",
       fault: (request, response) => {
-        if (request.method === "POST" && request.target === "/api/submissions" && request.body.toString().includes('"name":""')) {
+        if (
+          request.method === "POST" &&
+          request.target === "/api/submissions" &&
+          request.body.toString().includes('"name":""')
+        ) {
           response.writeHead(500, { "Content-Type": "application/json" });
           response.end('{"errors":[{"code":"internal"}]}');
           return true;
@@ -197,7 +284,15 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       fault: (request, response) => {
         if (request.body.toString().includes("Grace Hopper")) {
           response.writeHead(200, { "Content-Type": "application/json" });
-          response.end(JSON.stringify({ status: "accepted", id: `r${Math.random()}`, reference: "x", digest: "d".repeat(64), handled: false }));
+          response.end(
+            JSON.stringify({
+              status: "accepted",
+              id: `r${Math.random()}`,
+              reference: "x",
+              digest: "d".repeat(64),
+              handled: false
+            })
+          );
           return true;
         }
         return false;
@@ -226,7 +321,13 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       fault: (request, response) => {
         if (request.method === "GET" && request.target === "/api/forms/datum-security-suite/definition") {
           response.writeHead(200, { "Content-Type": "application/json" });
-          response.end(JSON.stringify({ id: "datum-security-suite", version: "1", root: { configuration: { securitySuiteFixture: "1" } } }));
+          response.end(
+            JSON.stringify({
+              id: "datum-security-suite",
+              version: "1",
+              root: { configuration: { securitySuiteFixture: "1" } }
+            })
+          );
           return true;
         }
         return false;
@@ -310,7 +411,11 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       caseId: "SUB-04",
       capabilities: "submissions",
       fault: (request, response) => {
-        if (request.method === "POST" && request.target === "/api/submissions" && request.headers["content-type"] === "text/plain") {
+        if (
+          request.method === "POST" &&
+          request.target === "/api/submissions" &&
+          request.headers["content-type"] === "text/plain"
+        ) {
           response.writeHead(404, { "Content-Type": "application/json" });
           response.end('{"errors":[{"code":"not_found"}]}');
           return true;
@@ -372,7 +477,14 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
 describe("--csrf (the cookie-token recipe of the Java example ITs)", () => {
   it("passes the five capabilities against a host that checks the token, sending only the token cookie", async () => {
     const guarded = await host({ csrf: true });
-    const result = await check(["--endpoint", guarded.url, "--capabilities", ALL_N1, "--csrf", "cookie:XSRF-TOKEN:X-XSRF-TOKEN"]);
+    const result = await check([
+      "--endpoint",
+      guarded.url,
+      "--capabilities",
+      ALL_N1,
+      "--csrf",
+      "cookie:XSRF-TOKEN:X-XSRF-TOKEN"
+    ]);
     expect(result.code, result.out).toBe(0);
     const writes = guarded.seen.filter((entry) => entry.method === "POST");
     expect(writes.length).toBeGreaterThan(0);
@@ -381,7 +493,14 @@ describe("--csrf (the cookie-token recipe of the Java example ITs)", () => {
 
   it("3, naming --csrf and the cookie, when the host hands out no such cookie; nothing is posted", async () => {
     const plain = await host();
-    const result = await check(["--endpoint", plain.url, "--capabilities", "submissions", "--csrf", "cookie:XSRF-TOKEN:X-XSRF-TOKEN"]);
+    const result = await check([
+      "--endpoint",
+      plain.url,
+      "--capabilities",
+      "submissions",
+      "--csrf",
+      "cookie:XSRF-TOKEN:X-XSRF-TOKEN"
+    ]);
     expect(result.code, result.out).toBe(3);
     expect(result.out).toMatch(/preflight csrf-token: MISSING --csrf names the cookie XSRF-TOKEN/);
     expect(plain.seen.filter((entry) => entry.method !== "GET")).toEqual([]);
@@ -400,7 +519,9 @@ describe("the exit codes", () => {
     const missing = await host({ fixture: false });
     const result = await check(["--endpoint", missing.url, "--capabilities", "forms"]);
     expect(result.code).toBe(3);
-    expect(result.out).toMatch(/fixture form datum-security-suite is not installed[\s\S]*datum-host-check fixtures --out/);
+    expect(result.out).toMatch(
+      /fixture form datum-security-suite is not installed[\s\S]*datum-host-check fixtures --out/
+    );
     expect(missing.seen.filter((entry) => entry.method === "POST")).toEqual([]);
     const other = await host({ fixtureVersion: "7" });
     const second = await check(["--endpoint", other.url, "--capabilities", "submissions"]);
@@ -420,7 +541,9 @@ describe("the exit codes", () => {
       const result = await check(["--endpoint", routeOff.url, "--capabilities", capability]);
       expect(result.code, `${route} ${capability}: ${result.out}`).toBe(3);
       expect(result.out).toContain(property);
-      expect(routeOff.seen.filter((entry) => entry.method === "POST" && entry.headers["content-type"] === "application/json")).toEqual([]);
+      expect(
+        routeOff.seen.filter((entry) => entry.method === "POST" && entry.headers["content-type"] === "application/json")
+      ).toEqual([]);
     }
   });
 
@@ -442,7 +565,9 @@ describe("the exit codes", () => {
     const on = await host();
     const passed = await check(["--endpoint", on.url, "--capabilities", "submissions-test"]);
     expect(passed.code, passed.out).toBe(0);
-    expect(on.seen.filter((entry) => entry.target === "/api/submissions/test").map((entry) => entry.headers["content-type"])).toEqual(["text/plain", "application/json", "application/json", "application/json"]);
+    expect(
+      on.seen.filter((entry) => entry.target === "/api/submissions/test").map((entry) => entry.headers["content-type"])
+    ).toEqual(["text/plain", "application/json", "application/json", "application/json"]);
   });
 
   it("2 when a named capability asserted nothing (every case skipped by its assumption), and nothing is sent for it", async () => {
@@ -462,24 +587,48 @@ describe("the exit codes", () => {
     const outside = await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--only", "SUB-01"]);
     expect(outside.code).toBe(2);
     expect(outside.err).toContain("SUB-01 belongs to submissions");
-    expect((await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--only", "XYZ-01"])).code).toBe(2);
+    expect(
+      (await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--only", "XYZ-01"])).code
+    ).toBe(2);
     // An empty API or WebAuthn path would switch off the JSON half of the never-5xx rule unseen.
     const emptyApi = await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--api-path", ""]);
     expect(emptyApi.code).toBe(2);
     expect(emptyApi.err).toContain("datum.tck.api-path must not be empty");
-    expect((await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "datum.tck.webauthn-path="])).code).toBe(2);
+    expect(
+      (await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "datum.tck.webauthn-path="])).code
+    ).toBe(2);
     expect(() => selectCases(["forms", "assets"], ["FRM-01"], [])).toThrow(SelectionError);
-    expect(selectCases(["forms"], [], ["frm-02"]).cases.get("forms")?.map((entry) => entry.id)).toEqual(["FRM-01", "FRM-03", "FRM-04"]);
+    expect(
+      selectCases(["forms"], [], ["frm-02"])
+        .cases.get("forms")
+        ?.map((entry) => entry.id)
+    ).toEqual(["FRM-01", "FRM-03", "FRM-04"]);
   });
 
   it("follows HostTck.Outcome: 1 beats 2, 2 when every case of a capability was skipped, 0 only when each one passed something (KitTest)", () => {
-    const summary = (capability: CapabilitySummary["capability"], pass: number, fail: number, skip: number): CapabilitySummary => ({ capability, pass, fail, skip, exercised: pass > 0 });
+    const summary = (
+      capability: CapabilitySummary["capability"],
+      pass: number,
+      fail: number,
+      skip: number
+    ): CapabilitySummary => ({ capability, pass, fail, skip, exercised: pass > 0 });
     const ok = { ok: true, probes: [] };
     expect(decide(ok, [{ id: "BLD-01", status: "SKIP" }], [summary("builder", 0, 0, 1)]).exitCode).toBe(2);
     expect(decide(ok, [{ id: "FRM-01", status: "PASS" }], [summary("forms", 1, 0, 0)]).exitCode).toBe(0);
     expect(decide(ok, [], []).exitCode).toBe(2);
-    expect(decide(ok, [{ id: "FRM-01", status: "FAIL" }, { id: "BLD-01", status: "SKIP" }], [summary("forms", 0, 1, 0), summary("builder", 0, 0, 1)]).exitCode).toBe(1);
-    expect(decide({ ok: false, probes: [{ id: "reachable", status: "missing", message: "x" }] }, [], []).exitCode).toBe(3);
+    expect(
+      decide(
+        ok,
+        [
+          { id: "FRM-01", status: "FAIL" },
+          { id: "BLD-01", status: "SKIP" }
+        ],
+        [summary("forms", 0, 1, 0), summary("builder", 0, 0, 1)]
+      ).exitCode
+    ).toBe(1);
+    expect(decide({ ok: false, probes: [{ id: "reachable", status: "missing", message: "x" }] }, [], []).exitCode).toBe(
+      3
+    );
   });
 
   it("answers list, explain, --help and --version", async () => {
@@ -499,7 +648,14 @@ describe("the exit codes", () => {
     try {
       const file = join(scratch, "a-file");
       writeFileSync(file, "");
-      const inconclusive = await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--out", join(file, "report")]);
+      const inconclusive = await check([
+        "--endpoint",
+        "http://127.0.0.1:9",
+        "--capabilities",
+        "forms",
+        "--out",
+        join(file, "report")
+      ]);
       expect(inconclusive.code).toBe(3);
       expect(inconclusive.err).toMatch(/could not write the report under .*a-file/);
       expect(inconclusive.out + inconclusive.err).not.toMatch(/\n\s+at /);

@@ -36,10 +36,17 @@ describe("images drawn from bytes", () => {
     const layout: PdfGeneratedLayout = {
       id: "g",
       kind: "generated",
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [image("one", first), image("two", second), image("again", first)] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: { body: [image("one", first), image("two", second), image("again", first)] }
+      }
     };
     const model = await buildPdfRenderModel(root, state(), resolver, {}, { layout });
-    const images = model.document!.blocks.filter((block): block is Extract<PdfBlock, { kind: "image" }> => block.kind === "image");
+    const images = model.document!.blocks.filter(
+      (block): block is Extract<PdfBlock, { kind: "image" }> => block.kind === "image"
+    );
     const ids = images.map((block) => block.resourceId);
     expect(ids[0]).not.toBe(ids[1]);
     expect(ids[2]).toBe(ids[0]);

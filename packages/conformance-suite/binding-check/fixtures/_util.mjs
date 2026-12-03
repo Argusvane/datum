@@ -4,7 +4,13 @@ export const form = (content, extra = {}) => ({
   id: "bc-" + Math.random().toString(36).slice(2, 7),
   version: "1.0.0",
   schemaVersion: "1",
-  localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français" }] },
+  localization: {
+    defaultLocale: "en",
+    supportedLocales: [
+      { code: "en", label: "English" },
+      { code: "fr-CA", label: "Français" }
+    ]
+  },
   root: { id: "root", type: "form", configuration: {}, children: { content } },
   ...extra
 });

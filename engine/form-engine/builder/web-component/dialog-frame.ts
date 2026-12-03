@@ -19,7 +19,10 @@ export interface DialogFrameState {
  * drawn maximized (including the repaint that restores it) its rect is the viewport, not a
  * frame worth keeping.
  */
-export function captureDialogFrame(dialog: HTMLDialogElement | null | undefined, state: DialogFrameState | undefined): void {
+export function captureDialogFrame(
+  dialog: HTMLDialogElement | null | undefined,
+  state: DialogFrameState | undefined
+): void {
   if (!state || !dialog || dialog.classList.contains("maximized")) {
     return;
   }
@@ -69,8 +72,14 @@ export function beginDialogDrag(
   // The dialog is dragged about the builder's own box (modal-place.ts), which is the window's when the builder fills it.
   const box = modalBox(dialog);
   const onMove = (move: PointerEvent): void => {
-    const left = Math.min(Math.max(start.left + move.clientX - startX, box.left), Math.max(box.left, box.left + box.width - start.width));
-    const top = Math.min(Math.max(start.top + move.clientY - startY, box.top), Math.max(box.top, box.top + box.height - start.height));
+    const left = Math.min(
+      Math.max(start.left + move.clientX - startX, box.left),
+      Math.max(box.left, box.left + box.width - start.width)
+    );
+    const top = Math.min(
+      Math.max(start.top + move.clientY - startY, box.top),
+      Math.max(box.top, box.top + box.height - start.height)
+    );
     dialog.style.inset = "auto";
     dialog.style.margin = "0";
     dialog.style.left = `${left}px`;
@@ -100,7 +109,12 @@ export function beginDialogDrag(
  * the dialog (a repaint restored their cell): `showModal` itself lands focus on the first
  * button, which is nowhere to start typing.
  */
-export function openDialogModally(dialog: HTMLDialogElement, root: DocumentOrShadowRoot, firstInput: string, onCancel: () => void): void {
+export function openDialogModally(
+  dialog: HTMLDialogElement,
+  root: DocumentOrShadowRoot,
+  firstInput: string,
+  onCancel: () => void
+): void {
   if (typeof dialog.showModal === "function") {
     if (!dialog.open) {
       showBuilderModal(dialog);
@@ -116,8 +130,12 @@ export function openDialogModally(dialog: HTMLDialogElement, root: DocumentOrSha
   const typing =
     !!active &&
     dialog.contains(active) &&
-    (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement);
+    (active instanceof HTMLInputElement ||
+      active instanceof HTMLTextAreaElement ||
+      active instanceof HTMLSelectElement);
   if (!typing) {
-    (dialog.querySelector<HTMLElement>(firstInput) ?? dialog.querySelector<HTMLElement>("button:not([disabled])"))?.focus();
+    (
+      dialog.querySelector<HTMLElement>(firstInput) ?? dialog.querySelector<HTMLElement>("button:not([disabled])")
+    )?.focus();
   }
 }

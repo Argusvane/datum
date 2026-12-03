@@ -22,9 +22,12 @@ export function configFor(url: string, overrides: Partial<EndpointConfig> = {}):
   };
 }
 
-export const statusOf = (results: readonly VectorResult[], id: string): string | undefined => results.find((result) => result.id === id)?.status;
+export const statusOf = (results: readonly VectorResult[], id: string): string | undefined =>
+  results.find((result) => result.id === id)?.status;
 
 /** The results that are enforced and not PASS or SKIP: what a conforming server must not have. */
 export function enforcedProblems(results: readonly VectorResult[]): string[] {
-  return results.filter((result) => result.gate === "enforced" && result.status !== "PASS" && result.status !== "SKIP").map((result) => `${result.id} ${result.status}: ${result.notes ?? ""}`);
+  return results
+    .filter((result) => result.gate === "enforced" && result.status !== "PASS" && result.status !== "SKIP")
+    .map((result) => `${result.id} ${result.status}: ${result.notes ?? ""}`);
 }

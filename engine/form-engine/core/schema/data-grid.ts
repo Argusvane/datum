@@ -123,7 +123,8 @@ export function dataGridSettingsOf(node: ComponentNode): DataGridSettings {
       ? configuration.layout
       : "auto";
   const minRows = wholeNumber(configuration.minRows, 0);
-  const configuredMax = configuration.maxRows === undefined ? undefined : wholeNumber(configuration.maxRows, Number.NaN);
+  const configuredMax =
+    configuration.maxRows === undefined ? undefined : wholeNumber(configuration.maxRows, Number.NaN);
   const maxRows = configuredMax === undefined || isNaN(configuredMax) ? undefined : Math.max(configuredMax, minRows);
   let initialRows = wholeNumber(configuration.initialRows, 1);
   if (initialRows < minRows) {
@@ -229,7 +230,12 @@ export function normalizeDataGrids(root: ComponentNode): ComponentNode {
       frame.open = true;
       frame.next = normalizedNode(frame.node);
       const children: unknown = frame.next.children;
-      if (frame.level < DATA_GRID_NORMALIZE_DEPTH && children !== null && typeof children === "object" && !Array.isArray(children)) {
+      if (
+        frame.level < DATA_GRID_NORMALIZE_DEPTH &&
+        children !== null &&
+        typeof children === "object" &&
+        !Array.isArray(children)
+      ) {
         for (const slotId of Object.keys(children)) {
           const group: unknown = (children as Record<string, unknown>)[slotId];
           frame.slots.push(slotId);
@@ -242,7 +248,16 @@ export function normalizeDataGrids(root: ComponentNode): ComponentNode {
           for (let at = walked.length - 1; at >= 0; at -= 1) {
             const child: unknown = walked[at];
             if (child !== null && typeof child === "object") {
-              stack.push({ node: child as ComponentNode, next: child as ComponentNode, level: frame.level + 1, into: walked, at, open: false, slots: [], lists: [] });
+              stack.push({
+                node: child as ComponentNode,
+                next: child as ComponentNode,
+                level: frame.level + 1,
+                into: walked,
+                at,
+                open: false,
+                slots: [],
+                lists: []
+              });
             }
           }
         }

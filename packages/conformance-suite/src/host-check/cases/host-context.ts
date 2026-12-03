@@ -3,7 +3,14 @@ import { check, expectEqual, expectStatus, textAt } from "../expect.js";
 import { checked, delivered, hostContextEnvelope, TEST_ROLE_HEADER, wrapped } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { has, isRecord, path, type JsonValue } from "../json.js";
-import { CSRF_TOKEN, DRY_RUN_SWITCH, HOST_CONTEXT_FORM_PROBE, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
+import {
+  CSRF_TOKEN,
+  DRY_RUN_SWITCH,
+  HOST_CONTEXT_FORM_PROBE,
+  REACHABLE,
+  SUBMIT_ROUTE,
+  VALIDATE_ROUTE
+} from "../preflight.js";
 
 /**
  * HCX: the server supplies the host context (the Java kit's HostContextContract, @Order 1951-1954). A host judges the
@@ -30,11 +37,26 @@ function nameOnly(): Record<string, JsonValue> {
 
 /** A POST with the test role header, or none: the visitor sends it. */
 function post(context: CaseContext, route: string, body: string, role?: string): Promise<Reply> {
-  return context.http.postJson(context.api(route), body, "visitor", role === undefined ? {} : { [TEST_ROLE_HEADER]: role });
+  return context.http.postJson(
+    context.api(route),
+    body,
+    "visitor",
+    role === undefined ? {} : { [TEST_ROLE_HEADER]: role }
+  );
 }
 
-function checkOf(context: CaseContext, document: Record<string, JsonValue>, scope: "journey" | "page", role?: string): Promise<Reply> {
-  return post(context, "/submissions/validate", scope === "page" ? checked(document, "page", "p1") : checked(document, "journey"), role);
+function checkOf(
+  context: CaseContext,
+  document: Record<string, JsonValue>,
+  scope: "journey" | "page",
+  role?: string
+): Promise<Reply> {
+  return post(
+    context,
+    "/submissions/validate",
+    scope === "page" ? checked(document, "page", "p1") : checked(document, "journey"),
+    role
+  );
 }
 
 function verdict(reply: Reply, what: string): unknown {
@@ -43,7 +65,10 @@ function verdict(reply: Reply, what: string): unknown {
 }
 
 function namesAdminNoteRequired(errors: unknown): boolean {
-  return Array.isArray(errors) && errors.some((error) => isRecord(error) && error["field"] === "admin_note" && error["code"] === "required");
+  return (
+    Array.isArray(errors) &&
+    errors.some((error) => isRecord(error) && error["field"] === "admin_note" && error["code"] === "required")
+  );
 }
 
 function isAccepted(body: unknown): boolean {
@@ -63,12 +88,21 @@ export const HOST_CONTEXT: CapabilityModule = {
       async run(context) {
         for (const scope of ["journey", "page"] as const) {
           const refused = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), scope, "admin"), scope);
-          check(path(refused, "accepted") === false, () => `${scope}: an admin context refuses a document with no admin_note: ${JSON.stringify(refused)}`);
-          check(namesAdminNoteRequired(path(refused, "errors")), () => `${scope}: the errors do not name admin_note required: ${JSON.stringify(refused)}`);
+          check(
+            path(refused, "accepted") === false,
+            () => `${scope}: an admin context refuses a document with no admin_note: ${JSON.stringify(refused)}`
+          );
+          check(
+            namesAdminNoteRequired(path(refused, "errors")),
+            () => `${scope}: the errors do not name admin_note required: ${JSON.stringify(refused)}`
+          );
         }
         const delivery = await post(context, "/submissions", delivered(hostContextEnvelope(nameOnly())), "admin");
         expectStatus(delivery, 422, "a delivery under an admin context");
-        check(namesAdminNoteRequired(path(delivery.json(), "errors")), () => `the delivery's errors do not name admin_note required: ${delivery.describe()}`);
+        check(
+          namesAdminNoteRequired(path(delivery.json(), "errors")),
+          () => `the delivery's errors do not name admin_note required: ${delivery.describe()}`
+        );
       }
     }),
     hostCase({
@@ -78,8 +112,14 @@ export const HOST_CONTEXT: CapabilityModule = {
       oracle: "HostContextContract#hcx02AUserContextLeavesTheAdminNoteOut",
       expects: `with ${TEST_ROLE_HEADER}: user, POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions {document, submissionKey} -> 200`,
       async run(context) {
-        const accepted = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), "journey", "user"), "the check");
-        check(isAccepted(accepted), () => `a user context leaves admin_note out, so the check is accepted: ${JSON.stringify(accepted)}`);
+        const accepted = verdict(
+          await checkOf(context, hostContextEnvelope(nameOnly()), "journey", "user"),
+          "the check"
+        );
+        check(
+          isAccepted(accepted),
+          () => `a user context leaves admin_note out, so the check is accepted: ${JSON.stringify(accepted)}`
+        );
         const delivery = await post(context, "/submissions", delivered(hostContextEnvelope(nameOnly())), "user");
         expectStatus(delivery, 200, "a delivery under a user context");
       }
@@ -92,11 +132,17 @@ export const HOST_CONTEXT: CapabilityModule = {
       expects: `with no ${TEST_ROLE_HEADER} header (no context), POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions/test {document} -> 200, outcome accepted, visibilitySkipped naming admin_note (the host-shown field was not replayed)`,
       async run(context) {
         const accepted = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), "journey"), "the check");
-        check(isAccepted(accepted), () => `no context is the lenient reading, so the check is accepted: ${JSON.stringify(accepted)}`);
+        check(
+          isAccepted(accepted),
+          () => `no context is the lenient reading, so the check is accepted: ${JSON.stringify(accepted)}`
+        );
         const report = await post(context, "/submissions/test", wrapped(hostContextEnvelope(nameOnly())));
         expectStatus(report, 200, "the dry run");
         expectEqual(textAt(report.json(), "outcome"), "accepted", "the dry run's outcome");
-        check(JSON.stringify(path(report.json(), "visibilitySkipped") ?? null).includes("admin_note"), () => `the host-shown field was not replayed (visibilitySkipped names admin_note): ${report.describe()}`);
+        check(
+          JSON.stringify(path(report.json(), "visibilitySkipped") ?? null).includes("admin_note"),
+          () => `the host-shown field was not replayed (visibilitySkipped names admin_note): ${report.describe()}`
+        );
       }
     }),
     hostCase({
@@ -112,7 +158,10 @@ export const HOST_CONTEXT: CapabilityModule = {
         (forged["submission"] as Record<string, JsonValue>)["hostContext"] = { role: "admin" };
 
         const accepted = verdict(await checkOf(context, forged, "journey", "user"), "the check");
-        check(isAccepted(accepted), () => `a context the client writes is never read, so the check is accepted: ${JSON.stringify(accepted)}`);
+        check(
+          isAccepted(accepted),
+          () => `a context the client writes is never read, so the check is accepted: ${JSON.stringify(accepted)}`
+        );
 
         const report = await post(context, "/submissions/test", wrapped(forged), "user");
         expectStatus(report, 200, "the dry run");

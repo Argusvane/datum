@@ -42,7 +42,13 @@ describe("a field a step asks on its own and a later step's container holds", ()
     const view = runtime.journeyView()!;
     expect(view.pageId).toBe("check");
     const output = await buildRuntimeRenderOutput(runtime, "interactive", { journeyKit: EagerJourneyRenderKit });
-    const model = buildReviewModel({ view, components: output.components, locale: "en", sources: {}, text: createFormTextResolver("en") })!;
+    const model = buildReviewModel({
+      view,
+      components: output.components,
+      locale: "en",
+      sources: {},
+      text: createFormTextResolver("en")
+    })!;
     expect(model.sections.map((section) => [section.pageId, section.items.map((item) => item.key)])).toEqual([
       ["p1", ["email"]],
       ["p2", ["phone"]]
@@ -51,7 +57,9 @@ describe("a field a step asks on its own and a later step's container holds", ()
 });
 
 describe("a printed journey's pages", () => {
-  const pageFields = async (pages: Array<{ pageId: string; members: string[] }>): Promise<Array<[string, string[]]>> => {
+  const pageFields = async (
+    pages: Array<{ pageId: string; members: string[] }>
+  ): Promise<Array<[string, string[]]>> => {
     const runtime = runtimeOf(definitionOf(fields));
     const output = await buildRuntimeRenderOutput(runtime, "readonly");
     const tree = foldPresentation(output, {
@@ -59,18 +67,31 @@ describe("a printed journey's pages", () => {
       journeyKit: EagerJourneyRenderKit,
       pages: pages.map((page) => ({ ...page, title: page.pageId }))
     });
-    return tree.nodes.map((page) => [page.id, presentationNodes([page]).flatMap((node) => (node.kind === "field" ? [node.id] : []))]);
+    return tree.nodes.map((page) => [
+      page.id,
+      presentationNodes([page]).flatMap((node) => (node.kind === "field" ? [node.id] : []))
+    ]);
   };
 
   it("draws a field a container on an earlier page holds on that page alone", async () => {
-    expect(await pageFields([{ pageId: "p1", members: ["box"] }, { pageId: "p2", members: ["email"] }])).toEqual([
+    expect(
+      await pageFields([
+        { pageId: "p1", members: ["box"] },
+        { pageId: "p2", members: ["email"] }
+      ])
+    ).toEqual([
       ["p1", ["email", "phone"]],
       ["p2", []]
     ]);
   });
 
   it("leaves a field an earlier page lists out of a later page's container", async () => {
-    expect(await pageFields([{ pageId: "p1", members: ["email"] }, { pageId: "p2", members: ["box"] }])).toEqual([
+    expect(
+      await pageFields([
+        { pageId: "p1", members: ["email"] },
+        { pageId: "p2", members: ["box"] }
+      ])
+    ).toEqual([
       ["p1", ["email"]],
       ["p2", ["phone"]]
     ]);

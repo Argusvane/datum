@@ -7,21 +7,17 @@ describe("remote data source provider", () => {
     let calledUrl = "";
     let calledBody = "";
 
-    const provider = new RemoteDataSourceProvider(
-      "remote",
-      "https://example.test/data",
-      async (input, init) => {
-        calledUrl = input;
-        calledBody = String(init?.body ?? "");
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            items: [{ value: "CA", label: "Canada" }]
-          })
-        } as Response;
-      }
-    );
+    const provider = new RemoteDataSourceProvider("remote", "https://example.test/data", async (input, init) => {
+      calledUrl = input;
+      calledBody = String(init?.body ?? "");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [{ value: "CA", label: "Canada" }]
+        })
+      } as Response;
+    });
 
     const result = await provider.load(
       { sourceId: "countries", query: { region: "americas" } },
@@ -46,8 +42,6 @@ describe("remote data source provider", () => {
         }) as Response
     );
 
-    await expect(
-      provider.load({ sourceId: "countries" }, { environment: "server" })
-    ).rejects.toThrow(/503/);
+    await expect(provider.load({ sourceId: "countries" }, { environment: "server" })).rejects.toThrow(/503/);
   });
 });

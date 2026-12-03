@@ -9,9 +9,7 @@
 
 /** `svg` as a css `url()` data URI, encoded for a stylesheet: quotes, `#` and `<` become escapes; parentheses stay balanced. */
 export function svgDataUri(svg: string): string {
-  const encoded = encodeURIComponent(svg.replace(/\s+/g, " ").trim())
-    .replace(/\(/g, "%28")
-    .replace(/\)/g, "%29");
+  const encoded = encodeURIComponent(svg.replace(/\s+/g, " ").trim()).replace(/\(/g, "%28").replace(/\)/g, "%29");
   return `url("data:image/svg+xml,${encoded}")`;
 }
 

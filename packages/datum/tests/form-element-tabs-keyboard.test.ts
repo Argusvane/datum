@@ -25,7 +25,13 @@ function tabsForm(): FormDefinition {
           {
             id: "period",
             type: "tabs",
-            configuration: { tabs: [{ id: "day", label: "Past day" }, { id: "week", label: "Past week" }, { id: "month", label: "Past month" }] },
+            configuration: {
+              tabs: [
+                { id: "day", label: "Past day" },
+                { id: "week", label: "Past week" },
+                { id: "month", label: "Past month" }
+              ]
+            },
             children: {
               day: [{ id: "dayNote", type: "text", configuration: { label: "Day note" } }],
               week: [{ id: "weekNote", type: "text", configuration: { label: "Week note" } }],
@@ -51,8 +57,12 @@ describe("<datum-form> tabs by keyboard", () => {
     await until(() => element.renderer?.shadowRoot?.querySelector('[role="tab"][data-tab-select="week"]'));
     const root = element.renderer!.shadowRoot!;
     const tab = (slot: string) => root.querySelector<HTMLElement>(`[role="tab"][data-tab-select="${slot}"]`)!;
-    const press = (key: string) => root.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
-    const selected = () => ["day", "week", "month"].filter((slot) => tab(slot).getAttribute("aria-selected") === "true");
+    const press = (key: string) =>
+      root.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true })
+      );
+    const selected = () =>
+      ["day", "week", "month"].filter((slot) => tab(slot).getAttribute("aria-selected") === "true");
 
     expect(tab("week").getAttribute("tabindex")).toBe("-1");
     tab("day").focus();

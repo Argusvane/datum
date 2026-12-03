@@ -37,15 +37,30 @@ export function readManifest(dir) {
 /** The status of one case's baseline: `{ state: "missing" | "unsigned" | "changed" | "signed", reason }`. */
 export function baselineStatus(dir, id, manifest = readManifest(dir)) {
   const file = join(dir, `${id}.png`);
-  if (!existsSync(file)) return { state: "missing", reason: `no baseline ${id}.png: write a candidate with --update-baseline, look at it, and record the sign-off in ${MANIFEST}` };
+  if (!existsSync(file))
+    return {
+      state: "missing",
+      reason: `no baseline ${id}.png: write a candidate with --update-baseline, look at it, and record the sign-off in ${MANIFEST}`
+    };
   const actual = sha256(readFileSync(file));
   const { reviewer, date, pngs } = manifest.signOff;
   const listed = (pngs ?? []).find((entry) => entry.file === `${id}.png`);
   if (!reviewer || !String(reviewer).trim() || !date || !DATE.test(String(date))) {
-    return { state: "unsigned", reason: `baseline ${id}.png has no recorded sign-off (${MANIFEST}: signOff.reviewer and signOff.date, YYYY-MM-DD, are blank): a person looks at the PNG and fills them in` };
+    return {
+      state: "unsigned",
+      reason: `baseline ${id}.png has no recorded sign-off (${MANIFEST}: signOff.reviewer and signOff.date, YYYY-MM-DD, are blank): a person looks at the PNG and fills them in`
+    };
   }
-  if (!listed) return { state: "unsigned", reason: `baseline ${id}.png is not in signOff.pngs of ${MANIFEST}: it was added after the last sign-off` };
-  if (listed.sha256 !== actual) return { state: "changed", reason: `baseline ${id}.png changed after it was signed off (sha-256 differs from signOff.pngs): sign it off again` };
+  if (!listed)
+    return {
+      state: "unsigned",
+      reason: `baseline ${id}.png is not in signOff.pngs of ${MANIFEST}: it was added after the last sign-off`
+    };
+  if (listed.sha256 !== actual)
+    return {
+      state: "changed",
+      reason: `baseline ${id}.png changed after it was signed off (sha-256 differs from signOff.pngs): sign it off again`
+    };
   return { state: "signed", reason: `signed off by ${reviewer} on ${date}` };
 }
 
@@ -68,7 +83,9 @@ export function writeCandidates(dir, pictures, environment) {
     written.push(file);
   }
   manifest.environment = environment;
-  manifest.signOff.pngs = Object.keys(manifest.files).sort().map((file) => ({ file, sha256: manifest.files[file].sha256 }));
+  manifest.signOff.pngs = Object.keys(manifest.files)
+    .sort()
+    .map((file) => ({ file, sha256: manifest.files[file].sha256 }));
   if (changed || !manifest.signOff.reviewer) {
     manifest.signOff.reviewer = "";
     manifest.signOff.date = "";

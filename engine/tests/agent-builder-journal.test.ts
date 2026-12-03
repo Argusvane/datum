@@ -14,7 +14,14 @@ import type { FormState } from "../form-engine/core/state/form-state.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
 import { fakePage, type FakePage } from "./fixtures/agent-builder-adapters.js";
-import { AGENT_BUILDER_DEFINITIONS, agentBuilder, okOf, uiStub, type AgentBuilder, type UiStub } from "./fixtures/agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  agentBuilder,
+  okOf,
+  uiStub,
+  type AgentBuilder,
+  type UiStub
+} from "./fixtures/agent-builder.js";
 
 /**
  * The builder catalogue's outside journal: every entry kind recorded after its act and reversed through the fake adapters and the
@@ -45,14 +52,24 @@ interface Page {
 function setUp(options: { pdf?: PdfConfiguration; journeys?: JourneyConfiguration } = {}): Page {
   const stub = uiStub();
   const builder = agentBuilder({ ui: stub });
-  const page = fakePage(builder.controller, { tryIt: false, ...(options.pdf !== undefined ? { pdf: options.pdf } : {}), ...(options.journeys !== undefined ? { journeys: options.journeys } : {}) });
+  const page = fakePage(builder.controller, {
+    tryIt: false,
+    ...(options.pdf !== undefined ? { pdf: options.pdf } : {}),
+    ...(options.journeys !== undefined ? { journeys: options.journeys } : {})
+  });
   stub.state.journeys = page.journeys.side();
   stub.state.pdf = page.pdf.side();
   return { builder, stub, page };
 }
 
 function scopeOf(builder: AgentBuilder): BuilderCallScope {
-  return builder.catalogue.shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+  return builder.catalogue.shared.scope({
+    host: builder.host,
+    signal: new AbortController().signal,
+    revision: () => builder.registration.revision(),
+    session: undefined,
+    state: new Map()
+  });
 }
 
 /** Runs `run` as a tool's write (the writing flag up). */
@@ -62,14 +79,21 @@ function asTool(builder: AgentBuilder, scope: BuilderCallScope, run: () => void)
 
 /** A layout's own controller (one per layout, PBM), holding one field. */
 function layoutController(): BuilderController {
-  const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "field", type: "text", configuration: { label: "Field" } }] } };
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "field", type: "text", configuration: { label: "Field" } }] }
+  };
   return new BuilderController({ initialRoot: root, componentDefinitions: AGENT_BUILDER_DEFINITIONS });
 }
 
 /** What the session hooks' `end()` returned the last time the registrar called it. */
 function lastEnd(builder: AgentBuilder): ReturnType<BuilderSessionHooks["end"]> {
   const hooks = builder.catalogue.sessionHooks as BuilderSessionHooks;
-  return (hooks.end as unknown as { mock: { results: Array<{ value: ReturnType<BuilderSessionHooks["end"]> }> } }).mock.results.at(-1)?.value as ReturnType<BuilderSessionHooks["end"]>;
+  return (
+    hooks.end as unknown as { mock: { results: Array<{ value: ReturnType<BuilderSessionHooks["end"]> }> } }
+  ).mock.results.at(-1)?.value as ReturnType<BuilderSessionHooks["end"]>;
 }
 
 const JSON_OF = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -84,11 +108,17 @@ describe("each entry kind is recorded after its act and reversed by Undo all", (
     const scope = scopeOf(builder);
     // new
     let before = journal.captureCatalog("journeys", "short");
-    asTool(builder, scope, () => page.journeys.actions.addJourney({ id: "short", name: "Short", pages: [{ id: "p1", components: [] }] }));
+    asTool(builder, scope, () =>
+      page.journeys.actions.addJourney({ id: "short", name: "Short", pages: [{ id: "p1", components: [] }] })
+    );
     journal.record(scope, { kind: "catalog", side: "journeys", action: "new", id: "short", before: before! });
     // rename
     before = journal.captureCatalog("journeys", "intake");
-    expect(before).toMatchObject({ document: { id: "intake", name: "Intake" }, index: 0, defaults: { defaultJourneyId: "intake", opensAs: "journey" } });
+    expect(before).toMatchObject({
+      document: { id: "intake", name: "Intake" },
+      index: 0,
+      defaults: { defaultJourneyId: "intake", opensAs: "journey" }
+    });
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Intake form"));
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: before! });
     // set_default
@@ -99,7 +129,12 @@ describe("each entry kind is recorded after its act and reversed by Undo all", (
     before = journal.captureCatalog("pdf", "cra-t2125");
     asTool(builder, scope, () => page.pdf.actions.move("cra-t2125", 0));
     journal.record(scope, { kind: "catalog", side: "pdf", action: "move", id: "cra-t2125", before: before! });
-    expect(journal.forCall(scope.call).map((entry) => entry.kind)).toEqual(["catalog", "catalog", "catalog", "catalog"]);
+    expect(journal.forCall(scope.call).map((entry) => entry.kind)).toEqual([
+      "catalog",
+      "catalog",
+      "catalog",
+      "catalog"
+    ]);
 
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 4, undoable: 0 });
@@ -108,13 +143,37 @@ describe("each entry kind is recorded after its act and reversed by Undo all", (
     // Through the adapters only, the catalog seam for each (what it made included: the mode's own
     // removal is a step of the form's history, the seam writes none; a rename back included, so
     // no designer history moves).
-    expect(page.journeys.calls.map((call) => call.method)).toEqual(["addJourney", "rename", "chooseOpensAs", "applyCatalog", "applyCatalog", "applyCatalog"]);
+    expect(page.journeys.calls.map((call) => call.method)).toEqual([
+      "addJourney",
+      "rename",
+      "chooseOpensAs",
+      "applyCatalog",
+      "applyCatalog",
+      "applyCatalog"
+    ]);
     expect(page.pdf.calls.map((call) => call.method)).toEqual(["move", "applyCatalog"]);
     expect(builder.catalogue.shared.memory.outside).toEqual([]);
   });
 
   it("catalog round trips are exact, an undeclared default included", async () => {
-    const { builder, page } = setUp({ pdf: { layouts: [{ id: "a", kind: "generated", name: "A", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } }, { id: "b", kind: "generated", name: "B", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } }] } });
+    const { builder, page } = setUp({
+      pdf: {
+        layouts: [
+          {
+            id: "a",
+            kind: "generated",
+            name: "A",
+            root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+          },
+          {
+            id: "b",
+            kind: "generated",
+            name: "B",
+            root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+          }
+        ]
+      }
+    });
     const journal = builder.catalogue.shared.journal;
     const before = JSON_OF(page.pdf.configuration);
     expect(before).not.toHaveProperty("defaultLayoutId");
@@ -207,8 +266,14 @@ describe("each entry kind is recorded after its act and reversed by Undo all", (
       controller.setTrySubmission({ outcome: "refuse", refusalMessage: "Closed." });
       controller.setSimulatedDataSource("provinces", [{ value: "on", label: "Ontario" }]);
     });
-    journal.record(scope, { kind: "settings", trySubmission: { before: submissionBefore as never }, sources: [{ sourceId: "provinces", before: undefined }] });
-    asTool(builder, scope, () => controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" }));
+    journal.record(scope, {
+      kind: "settings",
+      trySubmission: { before: submissionBefore as never },
+      sources: [{ sourceId: "provinces", before: undefined }]
+    });
+    asTool(builder, scope, () =>
+      controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" })
+    );
     journal.record(scope, { kind: "identity", before: identityBefore });
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 2 });
@@ -224,13 +289,20 @@ describe("each entry kind is recorded after its act and reversed by Undo all", (
     vi.spyOn(hooks, "end");
     okOf(await builder.execute("begin_session", { purpose: "Save" }));
     const scope = scopeOf(builder);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     const saved = journal.record(scope, { kind: "save", revision: builder.registration.revision() });
-    expect(builder.catalogue.shared.memory.lastSave).toEqual({ revision: builder.registration.revision(), at: saved.at });
+    expect(builder.catalogue.shared.memory.lastSave).toEqual({
+      revision: builder.registration.revision(),
+      at: saved.at
+    });
     const ended = okOf(await builder.execute("end_session", { undo: true, summary: "Saved." }));
     expect(ended.session).toMatchObject({ undone: 1, undoable: 0 });
     // The barrier stays (it is never undone) and is reported once on the hooks' result.
-    expect(lastEnd(builder).note).toEqual([`The site keeps the version saved at ${new Date(saved.at).toISOString()}; save again to keep the undo.`]);
+    expect(lastEnd(builder).note).toEqual([
+      `The site keeps the version saved at ${new Date(saved.at).toISOString()}; save again to keep the undo.`
+    ]);
     const banner = stub.state.session as { open: false; summary?: string };
     expect(banner.summary).toMatch(/^Saved\. The site keeps the version saved at .+; save again to keep the undo\.$/u);
   });
@@ -252,7 +324,9 @@ describe("kept entries", () => {
     asTool(builder, scope, () => controller.setTrySubmission({ outcome: "fail" }));
     journal.record(scope, { kind: "settings", trySubmission: { before: submission as never } });
     const identity = controller.identity();
-    asTool(builder, scope, () => controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" }));
+    asTool(builder, scope, () =>
+      controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" })
+    );
     journal.record(scope, { kind: "identity", before: identity });
     // The person's own changes, outside any call.
     page.journeys.actions.rename("intake", "Their name");
@@ -279,7 +353,12 @@ describe("kept entries", () => {
     const before = journal.captureCatalog("pdf", "cra-t2125");
     asTool(builder, scope, () => page.pdf.actions.setDefault("cra-t2125"));
     journal.record(scope, { kind: "catalog", side: "pdf", action: "set_default", id: "cra-t2125", before: before! });
-    page.pdf.actions.addLayout({ id: "extra", kind: "generated", name: "Extra", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } });
+    page.pdf.actions.addLayout({
+      id: "extra",
+      kind: "generated",
+      name: "Extra",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    });
     page.pdf.actions.setDefault("extra");
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 0 });
@@ -317,7 +396,11 @@ describe("kept entries", () => {
       controller.setTrySubmission({ outcome: "refuse", refusalMessage: "Closed." });
       controller.setSimulatedDataSource("provinces", [{ value: "on", label: "Ontario" }]);
     });
-    journal.record(scope, { kind: "settings", trySubmission: { before: submissionBefore as never }, sources: [{ sourceId: "provinces", before: undefined }] });
+    journal.record(scope, {
+      kind: "settings",
+      trySubmission: { before: submissionBefore as never },
+      sources: [{ sourceId: "provinces", before: undefined }]
+    });
     controller.setSimulatedDataSource("provinces", [{ value: "qc", label: "Quebec" }]);
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 0 });
@@ -336,7 +419,12 @@ describe("kept entries", () => {
     const capture = journal.captureRemoval("pdf", "summary");
     asTool(builder, scope, () => page.pdf.actions.remove("summary"));
     journal.record(scope, { kind: "removed", ...capture! });
-    page.pdf.actions.addLayout({ id: "summary", kind: "generated", name: "Theirs", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } });
+    page.pdf.actions.addLayout({
+      id: "summary",
+      kind: "generated",
+      name: "Theirs",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    });
     okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(page.pdf.configuration.layouts?.find((layout) => layout.id === "summary")?.name).toBe("Theirs");
     expect(lastEnd(builder).warnings).toEqual(["kept: PDF layout summary was not put back: its id is in use again"]);
@@ -373,7 +461,10 @@ describe("kept entries", () => {
     // says so at once: a reseeded controller the person goes on editing (PBM's rebuild on the
     // next visit reseeds the same one) would otherwise have steps an undo could take back, so the
     // canUndo() check at Undo all is not what reports it.
-    second.setOptions({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: AGENT_BUILDER_DEFINITIONS });
+    second.setOptions({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+      componentDefinitions: AGENT_BUILDER_DEFINITIONS
+    });
     expect(memory.layoutTop.get("cra-t2125")).toBe(0);
     expect(memory.layoutFollowers.get("cra-t2125")?.gone).toBe(true);
     okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
@@ -392,7 +483,8 @@ describe("kept entries", () => {
     const scope = scopeOf(builder);
     builder.catalogue.shared.followLayout(scope, "one", layout);
     builder.catalogue.shared.journal.record(scope, { kind: "layout-steps", layoutId: "one", steps: 2 });
-    const step = (value: string): void => layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
+    const step = (value: string): void =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
     asTool(builder, scope, () => step("a"));
     asTool(builder, scope, () => step("b"));
     expect(memory.layoutTop.get("one")).toBe(2);
@@ -418,7 +510,8 @@ describe("kept entries", () => {
     const layout = layoutController();
     const scope = scopeOf(builder);
     builder.catalogue.shared.followLayout(scope, "one", layout);
-    const step = (value: string): void => layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
+    const step = (value: string): void =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
     step("person");
     asTool(builder, scope, () => step("agent"));
     builder.catalogue.shared.journal.record(scope, { kind: "layout-steps", layoutId: "one", steps: 1 });
@@ -439,7 +532,8 @@ describe("kept entries", () => {
     page.pdf.state.layoutController = layout;
     okOf(await builder.execute("begin_session", { purpose: "x" }));
     const scope = scopeOf(builder);
-    const step = (value: string): void => layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
+    const step = (value: string): void =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value }]);
     builder.catalogue.shared.followLayout(scope, "cra-t2125", layout);
     asTool(builder, scope, () => step("agent"));
     builder.catalogue.shared.journal.record(scope, { kind: "layout-steps", layoutId: "cra-t2125", steps: 1 });
@@ -494,7 +588,9 @@ describe("the journal's scope and size", () => {
     }
     expect(builder.catalogue.shared.memory.outside).toHaveLength(OUTSIDE_JOURNAL_CAP);
     okOf(await builder.execute("end_session", { summary: "Done." }));
-    expect(lastEnd(builder).warnings).toEqual(["journal-full: the 2 oldest changes outside the undo history were dropped and cannot be undone"]);
+    expect(lastEnd(builder).warnings).toEqual([
+      "journal-full: the 2 oldest changes outside the undo history were dropped and cannot be undone"
+    ]);
     expect(lastEnd(builder).undoable).toBe(OUTSIDE_JOURNAL_CAP);
   });
 
@@ -510,12 +606,22 @@ describe("the journal's scope and size", () => {
     };
     okOf(await builder.execute("begin_session", { purpose: "x" }));
     const scope = scopeOf(builder);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     const capture = journal.captureCatalog("journeys", "intake");
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Renamed"));
-    const entry = journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
+    const entry = journal.record(scope, {
+      kind: "catalog",
+      side: "journeys",
+      action: "rename",
+      id: "intake",
+      before: capture!
+    });
     expect(entry.depthAt).toBe(1);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    );
     order.length = 0;
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 3 });
@@ -527,16 +633,22 @@ describe("the journal's scope and size", () => {
     const journal = builder.catalogue.shared.journal;
     okOf(await builder.execute("begin_session", { purpose: "x" }));
     const scope = scopeOf(builder);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     const capture = journal.captureCatalog("journeys", "intake");
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Renamed"));
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    );
     builder.controller.undo();
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 2 });
     expect(page.journeys.configuration.journeys?.[0]?.name).toBe("Intake");
-    const labels = (builder.controller.snapshot().children?.content ?? []).map((node) => (node.configuration as { label?: string }).label);
+    const labels = (builder.controller.snapshot().children?.content ?? []).map(
+      (node) => (node.configuration as { label?: string }).label
+    );
     expect(labels.slice(0, 3)).toEqual(["Full name", "Email", "Topic"]);
   });
 
@@ -545,11 +657,15 @@ describe("the journal's scope and size", () => {
     const journal = builder.catalogue.shared.journal;
     okOf(await builder.execute("begin_session", { purpose: "x" }));
     const scope = scopeOf(builder);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     const capture = journal.captureCatalog("journeys", "intake");
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Renamed"));
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    );
     // history never runs journal entries: it takes back the form step alone.
     expect(okOf(await builder.execute("history", { action: "undo" })).done).toBe(1);
     expect(page.journeys.configuration.journeys?.[0]?.name).toBe("Renamed");
@@ -582,14 +698,16 @@ describe("the journal's scope and size", () => {
     builder.catalogue.shared.followLayout(scope, "one", layout);
     journal.record(scope, { kind: "layout-steps", layoutId: "one", steps: 1 });
     journal.record(scope, { kind: "save", revision: 1 });
-    memory.tried.set("full_name", "\"Ana\"");
+    memory.tried.set("full_name", '"Ana"');
     builder.registration.runtimeReplaced();
     expect(builder.catalogue.shared.memory.outside).toEqual([]);
     expect(builder.catalogue.shared.memory.layoutFollowers.size).toBe(0);
     expect(builder.catalogue.shared.memory.tried.size).toBe(0);
     expect(builder.catalogue.shared.memory.lastSave).toBeUndefined();
     // The follower no longer counts the layout's steps.
-    asTool(builder, scopeOf(builder), () => layout.setProperties([{ componentId: "field", propertyPath: "label", value: "x" }]));
+    asTool(builder, scopeOf(builder), () =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value: "x" }])
+    );
     expect(builder.catalogue.shared.memory.layoutTop.size).toBe(0);
   });
 });
@@ -612,7 +730,9 @@ describe("the person always wins over an inverse", () => {
     expect(ended.session).toMatchObject({ undone: 0 });
     expect(page.pdf.configuration.layouts?.map((layout) => layout.id)).toEqual(["summary", "cra-t2125"]);
     expect(page.pdf.configuration.defaultLayoutId).toBe("cra-t2125");
-    expect(lastEnd(builder).warnings).toEqual(["kept: the default PDF layout the person chose since; PDF layout summary was put back without being made the default again"]);
+    expect(lastEnd(builder).warnings).toEqual([
+      "kept: the default PDF layout the person chose since; PDF layout summary was put back without being made the default again"
+    ]);
   });
 
   it("removed: a journey's opens-as the person changed after the removal stays theirs", async () => {
@@ -625,7 +745,9 @@ describe("the person always wins over an inverse", () => {
     // The person has the form open as a form from now on.
     page.journeys.actions.chooseOpensAs("form");
     const out = journal.undo(undefined, journal.forCall(scope.call), "notice");
-    expect(out.kept.map((item) => item.warning)).toEqual(["kept: the default journey the person chose since; journey intake was put back without being made the default again"]);
+    expect(out.kept.map((item) => item.warning)).toEqual([
+      "kept: the default journey the person chose since; journey intake was put back without being made the default again"
+    ]);
     expect(page.journeys.configuration.journeys?.map((journey) => journey.id)).toEqual(["intake"]);
     expect(page.journeys.configuration.opensAs).toBe("form");
     expect(page.journeys.configuration).not.toHaveProperty("defaultJourneyId");
@@ -639,7 +761,12 @@ describe("the person always wins over an inverse", () => {
     const capture = journal.captureRemoval("pdf", "cra-t2125");
     asTool(builder, scope, () => page.pdf.actions.remove("cra-t2125"));
     journal.record(scope, { kind: "removed", ...capture! });
-    page.pdf.actions.addLayout({ id: "extra", kind: "generated", name: "Extra", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } });
+    page.pdf.actions.addLayout({
+      id: "extra",
+      kind: "generated",
+      name: "Extra",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    });
     page.pdf.actions.setDefault("extra");
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 1 });
@@ -648,7 +775,9 @@ describe("the person always wins over an inverse", () => {
   });
 
   it("rename: the document's name goes back to the string it had (its translations are the definition's map, never the document's)", () => {
-    const { builder, page } = setUp({ journeys: { journeys: [{ id: "intake", name: "Intake", pages: [] }], defaultJourneyId: "intake" } });
+    const { builder, page } = setUp({
+      journeys: { journeys: [{ id: "intake", name: "Intake", pages: [] }], defaultJourneyId: "intake" }
+    });
     const journal = builder.catalogue.shared.journal;
     const scope = scopeOf(builder);
     const capture = journal.captureCatalog("journeys", "intake");
@@ -684,7 +813,9 @@ describe("layout steps whose designer the person took away", () => {
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 0, undoable: 0 });
     expect(layout.canUndo()).toBe(true);
-    expect(lastEnd(builder).warnings).toEqual(["kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"]);
+    expect(lastEnd(builder).warnings).toEqual([
+      "kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"
+    ]);
   });
 
   it("the agent's own removal of the layout (remove_part) marks its steps history-gone when recorded: Undo all puts the layout back and keeps the steps", async () => {
@@ -704,7 +835,9 @@ describe("layout steps whose designer the person took away", () => {
     expect(ended.session).toMatchObject({ undone: 1 });
     expect(page.pdf.configuration.layouts?.map((entry) => entry.id)).toEqual(["summary", "cra-t2125"]);
     expect(layout.canUndo()).toBe(true);
-    expect(lastEnd(builder).warnings).toEqual(["kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"]);
+    expect(lastEnd(builder).warnings).toEqual([
+      "kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"
+    ]);
   });
 
   it("the open layout's designer on another controller (built anew) is history-gone", async () => {
@@ -713,7 +846,9 @@ describe("layout steps whose designer the person took away", () => {
     page.pdf.state.layoutController = layoutController();
     okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(layout.canUndo()).toBe(true);
-    expect(lastEnd(builder).warnings).toEqual(["kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"]);
+    expect(lastEnd(builder).warnings).toEqual([
+      "kept: the steps on PDF layout cra-t2125: its designer's undo history is gone"
+    ]);
   });
 
   it("waits while the PDF designer is not on the page, and is undone once it is back", async () => {
@@ -735,13 +870,17 @@ describe("the journal's lifecycle and the banner's counts", () => {
     const layout = layoutController();
     const scope = scopeOf(builder);
     builder.catalogue.shared.followLayout(scope, "summary", layout);
-    asTool(builder, scope, () => layout.setProperties([{ componentId: "field", propertyPath: "label", value: "agent" }]));
+    asTool(builder, scope, () =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value: "agent" }])
+    );
     builder.catalogue.shared.journal.record(scope, { kind: "layout-steps", layoutId: "summary", steps: 1 });
     expect(memory.layoutTop.get("summary")).toBe(1);
     builder.connection.abort();
     expect(memory.layoutFollowers.size).toBe(0);
     expect(memory.outside).toEqual([]);
-    asTool(builder, scope, () => layout.setProperties([{ componentId: "field", propertyPath: "label", value: "later" }]));
+    asTool(builder, scope, () =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value: "later" }])
+    );
     expect(memory.layoutTop.size).toBe(0);
   });
 
@@ -753,17 +892,21 @@ describe("the journal's lifecycle and the banner's counts", () => {
     builder.catalogue.shared.followLayout(scope, "summary", layout);
     builder.catalogue.shared.journal.record(scope, { kind: "layout-steps", layoutId: "summary", steps: 1 });
     builder.catalogue.shared.journal.record(scope, { kind: "save", revision: 1 });
-    memory.tried.set("full_name", "\"Ana\"");
+    memory.tried.set("full_name", '"Ana"');
     memory.tryLast.lastCheck = { at: 1, problemCount: 0 };
     memory.tryLast.lastSubmit = { at: 2, outcome: "accepted" };
     expect(memory.lastSave).toEqual({ revision: 1, at: expect.any(Number) });
-    builder.controller.setOptions({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } } });
+    builder.controller.setOptions({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+    });
     expect(memory.outside).toEqual([]);
     expect(memory.layoutFollowers.size).toBe(0);
     expect(memory.tried.size).toBe(0);
     expect(memory.lastSave).toBeUndefined();
     expect(memory.tryLast).toEqual({});
-    asTool(builder, scope, () => layout.setProperties([{ componentId: "field", propertyPath: "label", value: "later" }]));
+    asTool(builder, scope, () =>
+      layout.setProperties([{ componentId: "field", propertyPath: "label", value: "later" }])
+    );
     expect(memory.layoutTop.size).toBe(0);
   });
 
@@ -772,7 +915,9 @@ describe("the journal's lifecycle and the banner's counts", () => {
     const journal = builder.catalogue.shared.journal;
     okOf(await builder.execute("begin_session", { purpose: "x" }));
     const scope = scopeOf(builder);
-    asTool(builder, scope, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    asTool(builder, scope, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     const capture = journal.captureCatalog("journeys", "intake");
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Renamed"));
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
@@ -795,7 +940,9 @@ describe("the journal's lifecycle and the banner's counts", () => {
     asTool(builder, scope, () => page.journeys.actions.rename("intake", "Renamed"));
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
     const identity = controller.identity();
-    asTool(builder, scope, () => controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" }));
+    asTool(builder, scope, () =>
+      controller.setIdentity({ id: "contact-request", version: "2.0.0", schemaVersion: "1" })
+    );
     journal.record(scope, { kind: "identity", before: identity });
     const seen: string[] = [];
     const applyCatalog = page.journeys.actions.applyCatalog;
@@ -827,9 +974,13 @@ describe("the journal's lifecycle and the banner's counts", () => {
     journal.record(scope, { kind: "catalog", side: "journeys", action: "rename", id: "intake", before: capture! });
     page.journeys.actions.rename("intake", "Their name");
     const saved = journal.record(scope, { kind: "save", revision: builder.registration.revision() });
-    const ended = okOf<{ warnings?: string[]; note?: string[] }>(await builder.execute("end_session", { summary: "Done.", undo: true }));
+    const ended = okOf<{ warnings?: string[]; note?: string[] }>(
+      await builder.execute("end_session", { summary: "Done.", undo: true })
+    );
     expect(ended.warnings).toContain("kept: journey intake was edited by the person");
-    expect(ended.note).toEqual([`The site keeps the version saved at ${new Date(saved.at).toISOString()}; save again to keep the undo.`]);
+    expect(ended.note).toEqual([
+      `The site keeps the version saved at ${new Date(saved.at).toISOString()}; save again to keep the undo.`
+    ]);
   });
 });
 
@@ -843,7 +994,12 @@ const MODE_FORM: ComponentNode = {
 };
 
 function modeLayout(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
 async function until(check: () => unknown): Promise<void> {
@@ -875,13 +1031,23 @@ async function realPdfMode(pdf: PdfConfiguration): Promise<PdfBuilderMode> {
     resolveDataSource: async () => undefined,
     pdfConfiguration: () => mode?.pdfConfiguration
   };
-  const made = createPdfBuilderMode({ formRoot: () => structuredClone(MODE_FORM), runtime: () => runtime, locale: () => "en", pdf });
+  const made = createPdfBuilderMode({
+    formRoot: () => structuredClone(MODE_FORM),
+    runtime: () => runtime,
+    locale: () => "en",
+    pdf
+  });
   mode = made;
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.append(...(made.overlays ?? []));
-  await made.activate!({ host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+  await made.activate!({
+    host,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  });
   await until(() => made.ready);
   return made;
 }
@@ -895,7 +1061,13 @@ function pdfSide(mode: PdfBuilderMode): DesignerSide<PdfActions> {
     remove: (id: string) => mode.removeLayout(id),
     layoutController: () => mode.controller
   } as unknown as PdfActions;
-  return { state: "ready", workspace: () => "pdf", openId: () => mode.openState().id, controller: () => mode.controller, actions };
+  return {
+    state: "ready",
+    workspace: () => "pdf",
+    openId: () => mode.openState().id,
+    controller: () => mode.controller,
+    actions
+  };
 }
 
 describe("over the real PDF mode (the fakes push no name step)", () => {
@@ -908,8 +1080,17 @@ describe("over the real PDF mode (the fakes push no name step)", () => {
   });
 
   /** An agent's mapping step on layout `a`, then its rename of `a` through the mode, both journaled. */
-  async function mappedThenRenamed(): Promise<{ builder: AgentBuilder; mode: PdfBuilderMode; layout: BuilderController; bodyBefore: string; call: string }> {
-    const mode = await realPdfMode({ layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" });
+  async function mappedThenRenamed(): Promise<{
+    builder: AgentBuilder;
+    mode: PdfBuilderMode;
+    layout: BuilderController;
+    bodyBefore: string;
+    call: string;
+  }> {
+    const mode = await realPdfMode({
+      layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")],
+      defaultLayoutId: "a"
+    });
     modes.push(mode);
     const stub = uiStub({ mode: "pdf", workspace: "pdf" });
     const builder = agentBuilder({ ui: stub });
@@ -952,13 +1133,24 @@ describe("over the real PDF mode (the fakes push no name step)", () => {
     expect(shared.memory.layoutTop.get("a")).toBe(1);
     const out = shared.journal.undo(undefined, shared.journal.forCall(call), "notice");
     // The mapping is taken back; the rename's inverse finds the person's name and keeps it.
-    expect({ undone: out.undone, kept: out.kept.map((item) => item.warning) }).toEqual({ undone: 1, kept: ["kept: PDF layout a was edited by the person"] });
+    expect({ undone: out.undone, kept: out.kept.map((item) => item.warning) }).toEqual({
+      undone: 1,
+      kept: ["kept: PDF layout a was edited by the person"]
+    });
     expect(mode.layouts.find((layout) => layout.id === "a")?.name).toBe("Person's name");
-    expect(JSON.stringify({ ...layout.snapshot(), configuration: { ...(layout.snapshot().configuration as object), name: "Summary" } })).toBe(bodyBefore);
+    expect(
+      JSON.stringify({
+        ...layout.snapshot(),
+        configuration: { ...(layout.snapshot().configuration as object), name: "Summary" }
+      })
+    ).toBe(bodyBefore);
   });
 
   it("a layout the person removed in the designer is history-gone: nothing is reported undone", async () => {
-    const mode = await realPdfMode({ layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" });
+    const mode = await realPdfMode({
+      layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")],
+      defaultLayoutId: "a"
+    });
     modes.push(mode);
     const stub = uiStub({ mode: "pdf", workspace: "pdf" });
     const builder = agentBuilder({ ui: stub });
@@ -972,6 +1164,9 @@ describe("over the real PDF mode (the fakes push no name step)", () => {
     mode.removeLayout("a");
     expect(mode.controller).not.toBe(layout);
     const out = shared.journal.undo(undefined, shared.journal.forCall(scope.call), "notice");
-    expect({ undone: out.undone, kept: out.kept.map((item) => item.warning) }).toEqual({ undone: 0, kept: ["kept: the steps on PDF layout a: its designer's undo history is gone"] });
+    expect({ undone: out.undone, kept: out.kept.map((item) => item.warning) }).toEqual({
+      undone: 0,
+      kept: ["kept: the steps on PDF layout a: its designer's undo history is gone"]
+    });
   });
 });

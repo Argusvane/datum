@@ -11,7 +11,8 @@ export function guardInForce(controller: ControllerInternals): LeaveGuard | unde
   if (controller.stackedLeaveGuards.length === 0) {
     return controller.leaveGuard;
   }
-  const all = (): LeaveGuard[] => [...controller.stackedLeaveGuards].reverse().concat(controller.leaveGuard ? [controller.leaveGuard] : []);
+  const all = (): LeaveGuard[] =>
+    [...controller.stackedLeaveGuards].reverse().concat(controller.leaveGuard ? [controller.leaveGuard] : []);
   const holding = (): LeaveGuard[] => all().filter((guard) => guard.pending());
   return {
     pending: () => holding().length > 0,
@@ -72,17 +73,25 @@ export function answerUnsavedChangesPrompt(controller: ControllerInternals, deci
   }
   // A Save that renamed the component: what the action names by its old id it now finds under the new.
   const tree = controller.editor.componentTree();
-  const renamed = decision === "save" && to !== undefined && to !== from && !tree.find(from) && tree.find(to) !== undefined;
+  const renamed =
+    decision === "save" && to !== undefined && to !== from && !tree.find(from) && tree.find(to) !== undefined;
   // Back through the guard: the draft is settled, but a leave may still have a leave
   // guard's edits to ask about (a second prompt); anything else runs now.
-  holdUnlessClean(controller, held.prompt.action, (follow) => held.run((id) => follow(renamed && id === from ? to : id)));
+  holdUnlessClean(controller, held.prompt.action, (follow) =>
+    held.run((id) => follow(renamed && id === from ? to : id))
+  );
 }
 
 /**
  * Runs `run` now, or holds it behind a prompt while the selection has unsaved edits. A
  * newer held action replaces an older one: the author's latest click is the one that counts.
  */
-export function holdUnlessClean(controller: ControllerInternals, action: HeldActionKind, run: HeldRun, vanishing?: ReadonlySet<string>): boolean {
+export function holdUnlessClean(
+  controller: ControllerInternals,
+  action: HeldActionKind,
+  run: HeldRun,
+  vanishing?: ReadonlySet<string>
+): boolean {
   /*
    * Which drafts count depends on where the author is going.
    *

@@ -24,10 +24,20 @@ describe("FormulaFunctionRegistry", () => {
     const registry = new FormulaFunctionRegistry();
     registry.register(double, "p1");
     registry.register(
-      { name: "pick", params: ["a", "b?"], summary: "s", example: "pick(1)", evaluate: () => 1, snippets: [{ label: "x", insert: "pick()" }] },
+      {
+        name: "pick",
+        params: ["a", "b?"],
+        summary: "s",
+        example: "pick(1)",
+        evaluate: () => 1,
+        snippets: [{ label: "x", insert: "pick()" }]
+      },
       "p1"
     );
-    registry.register({ name: "total", params: ["n"], variadic: true, min: 1, summary: "s", example: "e", evaluate: () => 0 }, "p2");
+    registry.register(
+      { name: "total", params: ["n"], variadic: true, min: 1, summary: "s", example: "e", evaluate: () => 0 },
+      "p2"
+    );
     expect(registry.functions().double?.([4])).toBe(8);
     expect(registry.signatures()).toEqual([
       { name: "double", min: 1, max: 1 },
@@ -93,7 +103,9 @@ describe("plugin platform formula functions", () => {
     regs.plugins.register({ id: "a", version: "1.0.0", formulaFunctions: [double] });
     regs.plugins.register({ id: "b", version: "1.0.0", formulaFunctions: [double] });
     const errors: unknown[] = [];
-    const result = new PluginPlatform(regs, { onError: (error) => errors.push(error) }).installAndInitialize({ environment: "browser" });
+    const result = new PluginPlatform(regs, { onError: (error) => errors.push(error) }).installAndInitialize({
+      environment: "browser"
+    });
     expect(result.installedPluginIds).toEqual(["a"]);
     expect(result.failedPluginIds).toEqual(["b"]);
     expect(String(errors[0])).toMatch(/already registered/);
@@ -112,7 +124,11 @@ describe("formulaFunctionParity", () => {
   it("reports a vector where the sandbox disagrees", async () => {
     const report = await formulaFunctionParity(
       double,
-      [{ args: [2], expected: 4 }, { args: ["x"], expected: undefined }, { args: [3], expected: 6 }],
+      [
+        { args: [2], expected: 4 },
+        { args: ["x"], expected: undefined },
+        { args: [3], expected: 6 }
+      ],
       (_name, args) => (args[0] === 3 ? 7 : double.evaluate(args))
     );
     expect(report.checked).toBe(3);

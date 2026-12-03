@@ -10,10 +10,7 @@ export function nextFocusableId(state: KeyboardNavigationState): string | undefi
     return undefined;
   }
 
-  const nextIndex = Math.min(
-    state.currentFocusIndex + 1,
-    state.orderedFocusableIds.length - 1
-  );
+  const nextIndex = Math.min(state.currentFocusIndex + 1, state.orderedFocusableIds.length - 1);
 
   return state.orderedFocusableIds[nextIndex];
 }

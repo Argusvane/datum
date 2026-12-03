@@ -81,7 +81,14 @@ export function pageSpace(page: PDFPage): PageSpace {
     rotation,
     matrix,
     // The page's own space, the one pdf-lib's `getHeight()` flips in: no turn, all of a media box at the origin.
-    identity: rotation === 0 && cx === 0 && cy === 0 && media.x === 0 && media.y === 0 && cw === media.width && ch === media.height
+    identity:
+      rotation === 0 &&
+      cx === 0 &&
+      cy === 0 &&
+      media.x === 0 &&
+      media.y === 0 &&
+      cw === media.width &&
+      ch === media.height
   };
 }
 

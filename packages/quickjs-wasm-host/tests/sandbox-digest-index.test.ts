@@ -29,20 +29,50 @@ const root: ComponentNode = {
   children: {
     content: [
       { id: "fullName", type: "text", configuration: { required: true } },
-      { id: "colours", type: "checkboxes", configuration: { options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] } },
+      {
+        id: "colours",
+        type: "checkboxes",
+        configuration: {
+          options: [
+            { value: "red", label: "Red" },
+            { value: "blue", label: "Blue" }
+          ]
+        }
+      },
       { id: "tags", type: "tags", configuration: {} },
-      { id: "contact", type: "container", configuration: {}, children: { content: [{ id: "email", type: "email", configuration: {} }] } },
+      {
+        id: "contact",
+        type: "container",
+        configuration: {},
+        children: { content: [{ id: "email", type: "email", configuration: {} }] }
+      },
       {
         id: "items",
         type: "repeatingSection",
         configuration: {},
         collection: { collectionPath: "items" },
-        children: { content: [{ id: "sku", type: "text", configuration: {} }, { id: "qty", type: "number", configuration: {} }] }
+        children: {
+          content: [
+            { id: "sku", type: "text", configuration: {} },
+            { id: "qty", type: "number", configuration: {} }
+          ]
+        }
       },
       // A grid: its field a number keyed `qty` in each row.
-      { id: "orders_grid", type: "dataGrid", configuration: {}, collection: { collectionPath: "orders" }, children: { content: [{ id: "order_qty", type: "number", configuration: { label: "Qty", dataKey: "qty" } }] } },
+      {
+        id: "orders_grid",
+        type: "dataGrid",
+        configuration: {},
+        collection: { collectionPath: "orders" },
+        children: { content: [{ id: "order_qty", type: "number", configuration: { label: "Qty", dataKey: "qty" } }] }
+      },
       { id: "go", type: "button", configuration: {} },
-      { id: "box", type: "fieldset", configuration: {}, children: { content: [{ id: "note", type: "textarea", configuration: {} }] } }
+      {
+        id: "box",
+        type: "fieldset",
+        configuration: {},
+        children: { content: [{ id: "note", type: "textarea", configuration: {} }] }
+      }
     ]
   }
 };
@@ -61,7 +91,10 @@ const values = {
 };
 
 const envelope = {
-  versionContext: { form: { id: "contact", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "contact", version: "1.0.0" },
+    client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+  },
   submission: { locale: "fr", values: { ...values, B: 1, a: 2, a_b: 3, ab: 4, "\u{1F600}": 5, "10": 6, "2": 7 } }
 };
 
@@ -86,7 +119,10 @@ describe("sandbox: QuickJS and the in-process kernel agree on the digest, the in
   });
 
   async function run(context: Record<string, unknown>): Promise<WasmSubmissionOutcome> {
-    const payload = abi.serializeContext({ formId: "contact", locale: "fr", form: root, values, ...context } as never, WasmValidationHost.STRICT_POLICY);
+    const payload = abi.serializeContext(
+      { formId: "contact", locale: "fr", form: root, values, ...context } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
     const fromKernel = await inProcess.run(payload);
     const fromSandbox = await quickJs.run(payload);
     expect(fromSandbox).toBe(fromKernel);
@@ -97,7 +133,11 @@ describe("sandbox: QuickJS and the in-process kernel agree on the digest, the in
     for (const document of [envelope, wrapper]) {
       const outcome = await run({ document });
       expect(outcome.canonical).toBe(stableStringify(document));
-      expect(outcome.digest).toBe(createHash("sha256").update(Buffer.from(outcome.canonical as string, "utf8")).digest("hex"));
+      expect(outcome.digest).toBe(
+        createHash("sha256")
+          .update(Buffer.from(outcome.canonical as string, "utf8"))
+          .digest("hex")
+      );
     }
     expect((await run({ document: envelope })).canonical).toBe(serializeCanonicalSubmission(envelope as never));
   });
@@ -107,11 +147,26 @@ describe("sandbox: QuickJS and the in-process kernel agree on the digest, the in
     // 2 ms per kilobyte of the request, so a host need not raise `maxEvalMs` for a document. This
     // one is set, to hold the hash to the in-process one however slow the machine.
     const roomy = await new QuickJsWasmHostAdapter({ maxEvalMs: 10_000 }).instantiate([], abi);
-    const big = { ...envelope, submission: { locale: "fr", values: Object.fromEntries(Array.from({ length: 4000 }, (_, index) => [`k${index}`, `value ${index} café \u{1F600}`])) } };
-    const payload = abi.serializeContext({ formId: "contact", locale: "fr", form: root, values, document: big } as never, WasmValidationHost.STRICT_POLICY);
+    const big = {
+      ...envelope,
+      submission: {
+        locale: "fr",
+        values: Object.fromEntries(
+          Array.from({ length: 4000 }, (_, index) => [`k${index}`, `value ${index} café \u{1F600}`])
+        )
+      }
+    };
+    const payload = abi.serializeContext(
+      { formId: "contact", locale: "fr", form: root, values, document: big } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
     const fromSandbox = await roomy.run(payload);
     expect(fromSandbox).toBe(await inProcess.run(payload));
-    expect(abi.deserializeOutcome(fromSandbox).digest).toBe(createHash("sha256").update(Buffer.from(stableStringify(big), "utf8")).digest("hex"));
+    expect(abi.deserializeOutcome(fromSandbox).digest).toBe(
+      createHash("sha256")
+        .update(Buffer.from(stableStringify(big), "utf8"))
+        .digest("hex")
+    );
     roomy.dispose?.();
   });
 
@@ -143,25 +198,47 @@ describe("sandbox: QuickJS and the in-process kernel agree on the digest, the in
       configuration: {},
       children: {
         content: [
-          { id: "province", type: "select", configuration: { hidden: true, hiddenValueBehavior: "retain", data: { sourceId: "provinces" } } },
+          {
+            id: "province",
+            type: "select",
+            configuration: { hidden: true, hiddenValueBehavior: "retain", data: { sourceId: "provinces" } }
+          },
           { id: "colours", type: "checkboxes", configuration: { options: [{ value: "red", label: "Red" }] } }
         ]
       }
     };
     const optionSnapshot = { provinces: [{ value: "ON", label: "Ontario" }] };
-    const refused = await run({ form: choices, values: { province: "XX", colours: { red: true, green: true } }, optionSnapshot });
-    expect(refused.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["province:option.notAllowed", "colours:option.notAllowed"]);
+    const refused = await run({
+      form: choices,
+      values: { province: "XX", colours: { red: true, green: true } },
+      optionSnapshot
+    });
+    expect(refused.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+      "province:option.notAllowed",
+      "colours:option.notAllowed"
+    ]);
     // A source the snapshot lacks fails closed, alike in QuickJS and in process.
-    const unavailable = await run({ form: choices, values: { province: "XX", colours: { red: true, green: false } }, optionSnapshot: {} });
-    expect(unavailable.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["province:option.sourceUnavailable"]);
+    const unavailable = await run({
+      form: choices,
+      values: { province: "XX", colours: { red: true, green: false } },
+      optionSnapshot: {}
+    });
+    expect(unavailable.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+      "province:option.sourceUnavailable"
+    ]);
     // An answer that picks nothing needs no source; the inline options of `colours` are checked as ever.
     expect((await run({ form: choices, values: { colours: { red: true } }, optionSnapshot: {} })).errors).toEqual([]);
   });
 
   it("reads rows posted whole as flat keys alike, flat keys winning over a list beside them", async () => {
-    const outcome = await run({ values: { fullName: "Ada", items: [{ sku: "A-1", qty: 2 }], orders: [{ qty: 1 }], extra: 1 } });
+    const outcome = await run({
+      values: { fullName: "Ada", items: [{ sku: "A-1", qty: 2 }], orders: [{ qty: 1 }], extra: 1 }
+    });
     expect(outcome.values).toEqual({ fullName: "Ada", "items[0].sku": "A-1", "items[0].qty": 2, "orders[0].qty": 1 });
-    const both = await run({ values: { fullName: "Ada", items: [{ sku: "ZZ" }], "items[0].sku": "A-1" }, logLevel: "info" });
+    const both = await run({
+      values: { fullName: "Ada", items: [{ sku: "ZZ" }], "items[0].sku": "A-1" },
+      logLevel: "info"
+    });
     expect(both.values).toEqual({ fullName: "Ada", "items[0].sku": "A-1" });
     const malformed = await run({ values: { fullName: "Ada", items: "A-1" }, unknownFields: "reject" });
     expect(malformed.errors.map((error) => error.parameters?.field)).toEqual(["items"]);
@@ -193,17 +270,26 @@ describe("sandbox: QuickJS and the in-process kernel agree on the digest, the in
     };
     const inProcessPlugged = new InProcessWasmHostAdapter().instantiate([plugin as never], abi);
     const quickJsPlugged = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin as never)], abi);
-    const payload = abi.serializeContext({ formId: "contact", locale: "fr", form: root, values, document: envelope } as never, WasmValidationHost.STRICT_POLICY);
+    const payload = abi.serializeContext(
+      { formId: "contact", locale: "fr", form: root, values, document: envelope } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
     const fromSandbox = await quickJsPlugged.run(payload);
     expect(fromSandbox).toBe(await inProcessPlugged.run(payload));
     const outcome = abi.deserializeOutcome(fromSandbox);
-    expect(outcome.errors).toEqual([{ code: "validator.failed", stage: "validation", source: "wasm", parameters: { validator: 2 } }]);
+    expect(outcome.errors).toEqual([
+      { code: "validator.failed", stage: "validation", source: "wasm", parameters: { validator: 2 } }
+    ]);
     expect(outcome.canonical).toBe(stableStringify(envelope));
     quickJsPlugged.dispose?.();
   });
 
   it("answers inspect's paths alike", async () => {
-    const request = stableStringify({ abi: WASM_ABI_VERSION, op: "inspect", definition: { id: "contact", version: "1", schemaVersion: "1", root } });
+    const request = stableStringify({
+      abi: WASM_ABI_VERSION,
+      op: "inspect",
+      definition: { id: "contact", version: "1", schemaVersion: "1", root }
+    });
     const fromKernel = await inProcess.inspect!(request);
     const fromSandbox = await quickJs.inspect!(request);
     expect(fromSandbox).toBe(fromKernel);

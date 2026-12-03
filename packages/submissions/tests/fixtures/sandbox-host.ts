@@ -1,4 +1,9 @@
-import { VALIDATION_PROFILE, buildSandboxProgram, createQuickJsProgramHost, type QuickJsProgramHost } from "@argusvane/datum-quickjs-wasm-host";
+import {
+  VALIDATION_PROFILE,
+  buildSandboxProgram,
+  createQuickJsProgramHost,
+  type QuickJsProgramHost
+} from "@argusvane/datum-quickjs-wasm-host";
 
 /**
  * A QuickJS host with the sandbox program loaded, as a server sample runs it: the program is

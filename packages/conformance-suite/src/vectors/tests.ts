@@ -22,18 +22,35 @@ import type { Applic, Fixture, Variant, Vector, VectorInput } from "./schema.js"
  */
 const PROGRAM_ONLY: Applic = {};
 const provenance = {
-  tests: [{ path: "engine/tests/form-tests/kernel-test-op.test.ts" }, { path: "packages/quickjs-wasm-host/tests/sandbox-test-op.test.ts" }]
+  tests: [
+    { path: "engine/tests/form-tests/kernel-test-op.test.ts" },
+    { path: "packages/quickjs-wasm-host/tests/sandbox-test-op.test.ts" }
+  ]
 };
 
 const answerIs = (path: string, equals: Json): Expectation => ({ op: "answerPath", path, equals });
 const ok = answerIs("ok", true);
-const summary = (counts: { total: number; passed: number; failed: number; skipped: number; error: number }): Expectation =>
-  all(...(Object.entries(counts) as [string, number][]).map(([key, value]) => answerIs(`report.summary.${key}`, value)));
+const summary = (counts: {
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  error: number;
+}): Expectation =>
+  all(
+    ...(Object.entries(counts) as [string, number][]).map(([key, value]) => answerIs(`report.summary.${key}`, value))
+  );
 const refused = (code: string, where?: string, limit?: number): Expectation =>
-  all(answerIs("ok", false), answerIs("error.code", code), ...(where !== undefined ? [answerIs("error.where", where)] : []), ...(limit !== undefined ? [answerIs("error.limit", limit)] : []));
+  all(
+    answerIs("ok", false),
+    answerIs("error.code", code),
+    ...(where !== undefined ? [answerIs("error.where", where)] : []),
+    ...(limit !== undefined ? [answerIs("error.limit", limit)] : [])
+  );
 
 /** The fixture form accepts this answer (a name, a city, a code of two letters and four digits). */
-const VALID = '  given journey = none\n  set name = "Ada"\n  set addr.city = "Ottawa"\n  set code = "AB1234"\n  submit\n';
+const VALID =
+  '  given journey = none\n  set name = "Ada"\n  set addr.city = "Ottawa"\n  set code = "AB1234"\n  submit\n';
 
 /** One scenario that passes and one that fails (its `expect accepted` meets a refused code), lines 1 to 7 and 9 to 15. */
 const SIDECAR = `test "a valid answer is accepted"\n${VALID}  expect accepted\n\ntest "a code that does not fit its pattern is accepted"\n${VALID.replace("AB1234", "nope")}  expect accepted\n`;
@@ -46,14 +63,28 @@ const testRequest = (tests?: string): VectorInput => ({
 });
 
 /** A request as an object, so a `$gen` can stand in `tests` (the definition is the fixture form's). */
-const generated = (tests: unknown, abi: string = "$detected"): VectorInput => ({ kind: "inspect", request: { abi, op: "test", definition: BASE_DEFINITION, tests } });
+const generated = (tests: unknown, abi: string = "$detected"): VectorInput => ({
+  kind: "inspect",
+  request: { abi, op: "test", definition: BASE_DEFINITION, tests }
+});
 
 /** The fixture form with a `tests` block of its own: entries `{ id, source }`. */
-const withEntries = (entries: { id: string; source: string }[]): NonNullable<Fixture["definitionText"]> => (base) => JSON.stringify({ ...base, tests: { scenarios: entries } });
+const withEntries =
+  (entries: { id: string; source: string }[]): NonNullable<Fixture["definitionText"]> =>
+  (base) =>
+    JSON.stringify({ ...base, tests: { scenarios: entries } });
 
-const variant = (id: string, input: VectorInput, expect: Expectation, fixture?: Partial<Fixture>): Variant => ({ id, input, expect, ...(fixture !== undefined ? { fixture } : {}) });
+const variant = (id: string, input: VectorInput, expect: Expectation, fixture?: Partial<Fixture>): Variant => ({
+  id,
+  input,
+  expect,
+  ...(fixture !== undefined ? { fixture } : {})
+});
 
-const test = (options: Pick<Vector, "id" | "title" | "severity" | "input" | "expect"> & Partial<Pick<Vector, "attacker" | "variants" | "fixture" | "applies">>): Vector =>
+const test = (
+  options: Pick<Vector, "id" | "title" | "severity" | "input" | "expect"> &
+    Partial<Pick<Vector, "attacker" | "variants" | "fixture" | "applies">>
+): Vector =>
   vector({
     class: "test",
     attacker: "author",
@@ -65,7 +96,8 @@ const test = (options: Pick<Vector, "id" | "title" | "severity" | "input" | "exp
 export const TEST_VECTORS: Vector[] = [
   test({
     id: "TST-01",
-    title: "A sidecar of two scenarios is run and reported in order: one passed, one failed with the verdict it met, the summary counting both",
+    title:
+      "A sidecar of two scenarios is run and reported in order: one passed, one failed with the verdict it met, the summary counting both",
     severity: "S3",
     input: testRequest(SIDECAR),
     expect: all(
@@ -86,11 +118,20 @@ export const TEST_VECTORS: Vector[] = [
       answerIs("report.scenarios.1.steps.4.actual", "refused")
     ),
     variants: [
-      variant("empty-sidecar", testRequest(""), all(ok, answerIs("report.problems", []), summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 }))),
+      variant(
+        "empty-sidecar",
+        testRequest(""),
+        all(ok, answerIs("report.problems", []), summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 }))
+      ),
       variant(
         "parse-problem-is-listed",
         testRequest('test "a"\n  set name = "Ada"\n  flurb\n  expect name visible\n'),
-        all(ok, answerIs("report.problems.0.code", "unknownStatement"), answerIs("report.problems.0.line", 3), summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 }))
+        all(
+          ok,
+          answerIs("report.problems.0.code", "unknownStatement"),
+          answerIs("report.problems.0.line", 3),
+          summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 })
+        )
       ),
       // A list set on a field that holds one value is refused as the browser's write refuses it.
       variant(
@@ -135,8 +176,15 @@ export const TEST_VECTORS: Vector[] = [
       // A list in a checkbox group cell is stored as the group's record, as a `set` of the cell stores it: the row is accepted.
       variant(
         "list-in-an-added-checkbox-cell-is-stored-as-the-group",
-        testRequest(`test "a"\n${VALID.replace("  submit\n", "")}  add row to lines with tags = ("a")\n  submit\n  expect accepted\n`),
-        all(ok, answerIs("report.scenarios.0.status", "passed"), answerIs("report.scenarios.0.steps.3.status", "ran"), answerIs("report.scenarios.0.steps.5.status", "passed")),
+        testRequest(
+          `test "a"\n${VALID.replace("  submit\n", "")}  add row to lines with tags = ("a")\n  submit\n  expect accepted\n`
+        ),
+        all(
+          ok,
+          answerIs("report.scenarios.0.status", "passed"),
+          answerIs("report.scenarios.0.steps.3.status", "ran"),
+          answerIs("report.scenarios.0.steps.5.status", "passed")
+        ),
         {
           definition: "base",
           definitionText: (base) =>
@@ -148,7 +196,18 @@ export const TEST_VECTORS: Vector[] = [
                 configuration: { initialRows: 0 },
                 collection: { collectionPath: "lines" },
                 children: {
-                  content: [{ id: "tags", type: "checkboxes", configuration: { options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }]
+                  content: [
+                    {
+                      id: "tags",
+                      type: "checkboxes",
+                      configuration: {
+                        options: [
+                          { value: "a", label: "A" },
+                          { value: "b", label: "B" }
+                        ]
+                      }
+                    }
+                  ]
                 }
               })(structuredClone(base["root"]) as Record<string, unknown>)
             })
@@ -159,15 +218,32 @@ export const TEST_VECTORS: Vector[] = [
         testRequest(
           `test "a"\n${VALID.replace("  submit\n", "")}  expect only optional\n  expect both required\n  submit\n  expect refused\n  expect no error on only\n  expect error on both: required\n`
         ),
-        all(ok, answerIs("report.scenarios.0.status", "passed"), summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 })),
+        all(
+          ok,
+          answerIs("report.scenarios.0.status", "passed"),
+          summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 })
+        ),
         {
           definition: "base",
           definitionText: (base) =>
             JSON.stringify({
               ...base,
               root: addComponents(
-                { id: "only", type: "text", configuration: { hidden: true, required: true, hiddenRequiredBehavior: "required" } },
-                { id: "both", type: "text", configuration: { hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" } }
+                {
+                  id: "only",
+                  type: "text",
+                  configuration: { hidden: true, required: true, hiddenRequiredBehavior: "required" }
+                },
+                {
+                  id: "both",
+                  type: "text",
+                  configuration: {
+                    hidden: true,
+                    required: true,
+                    hiddenRequiredBehavior: "required",
+                    hiddenValidationBehavior: "validate"
+                  }
+                }
               )(structuredClone(base["root"]) as Record<string, unknown>)
             })
         }
@@ -175,13 +251,19 @@ export const TEST_VECTORS: Vector[] = [
       variant(
         "scenario-that-cannot-start-is-an-error",
         testRequest('test "a"\n  given journey = nothere\n  expect name visible\n'),
-        all(ok, answerIs("report.scenarios.0.status", "error"), answerIs("report.scenarios.0.reason", "scenario.unknownJourney"), summary({ total: 1, passed: 0, failed: 0, skipped: 0, error: 1 }))
+        all(
+          ok,
+          answerIs("report.scenarios.0.status", "error"),
+          answerIs("report.scenarios.0.reason", "scenario.unknownJourney"),
+          summary({ total: 1, passed: 0, failed: 0, skipped: 0, error: 1 })
+        )
       )
     ]
   }),
   test({
     id: "TST-02",
-    title: "Without a sidecar the definition's own tests run, one entry each and reported under its id; a sidecar replaces them",
+    title:
+      "Without a sidecar the definition's own tests run, one entry each and reported under its id; a sidecar replaces them",
     severity: "S3",
     fixture: {
       definition: "base",
@@ -203,26 +285,48 @@ export const TEST_VECTORS: Vector[] = [
     variants: [
       variant(
         "sidecar-replaces-entries",
-        { kind: "inspect", request: null, requestText: `{"abi":"$detected","op":"test","definition":$definition,"tests":${JSON.stringify('test "only"\n  expect name visible\n')}}` },
-        all(ok, answerIs("report.scenarios.0.name", "only"), summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 }))
+        {
+          kind: "inspect",
+          request: null,
+          requestText: `{"abi":"$detected","op":"test","definition":$definition,"tests":${JSON.stringify('test "only"\n  expect name visible\n')}}`
+        },
+        all(
+          ok,
+          answerIs("report.scenarios.0.name", "only"),
+          summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 })
+        )
       ),
-      variant("no-tests-block-is-an-empty-report", { kind: "inspect", request: null, requestText: '{"abi":"$detected","op":"test","definition":$definition}' }, all(ok, summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 })), {
-        definition: "base",
-        definitionText: (base) => JSON.stringify(base)
-      })
+      variant(
+        "no-tests-block-is-an-empty-report",
+        { kind: "inspect", request: null, requestText: '{"abi":"$detected","op":"test","definition":$definition}' },
+        all(ok, summary({ total: 0, passed: 0, failed: 0, skipped: 0, error: 0 })),
+        {
+          definition: "base",
+          definitionText: (base) => JSON.stringify(base)
+        }
+      )
     ]
   }),
   test({
     id: "TST-03",
-    title: "A request over a cap is refused as invalid_request naming where: more than 256 KiB of test text, more than 200 scenarios, more than 1,000 statements in one scenario, or a definition past a structure size cap",
+    title:
+      "A request over a cap is refused as invalid_request naming where: more than 256 KiB of test text, more than 200 scenarios, more than 1,000 statements in one scenario, or a definition past a structure size cap",
     severity: "S3",
     attacker: "network",
     // 257 comment lines of 1,025 bytes: over 256 KiB (262,144) and nothing else wrong with them.
     input: generated({ $gen: "repeat", n: 257, text: `# ${"x".repeat(1022)}\n` }),
     expect: refused("invalid_request", "tests", 262144),
     variants: [
-      variant("201-scenarios", generated({ $gen: "repeat", n: 201, text: 'test "t$n"\n  expect name visible\n' }), refused("invalid_request", "scenarios", 200)),
-      variant("1001-statements", generated({ $gen: "repeat", n: 1001, head: 'test "long"\n', text: "  expect name visible\n" }), refused("invalid_request", "steps", 1000)),
+      variant(
+        "201-scenarios",
+        generated({ $gen: "repeat", n: 201, text: 'test "t$n"\n  expect name visible\n' }),
+        refused("invalid_request", "scenarios", 200)
+      ),
+      variant(
+        "1001-statements",
+        generated({ $gen: "repeat", n: 1001, head: 'test "long"\n', text: "  expect name visible\n" }),
+        refused("invalid_request", "steps", 1000)
+      ),
       variant(
         "entries-together-over-256-KiB",
         { kind: "inspect", request: null, requestText: '{"abi":"$detected","op":"test","definition":$definition}' },
@@ -230,7 +334,10 @@ export const TEST_VECTORS: Vector[] = [
         {
           definition: "base",
           definitionText: withEntries(
-            ["a", "b"].map((id) => ({ id, source: `test "${id}"\n  expect name visible\n${`# ${"x".repeat(1022)}\n`.repeat(130)}` }))
+            ["a", "b"].map((id) => ({
+              id,
+              source: `test "${id}"\n  expect name visible\n${`# ${"x".repeat(1022)}\n`.repeat(130)}`
+            }))
           )
         }
       ),
@@ -243,7 +350,13 @@ export const TEST_VECTORS: Vector[] = [
           definition: "base",
           definitionText: (base) => {
             const root = base["root"] as { children: { content: unknown[] } };
-            root.children.content.push({ id: "wide", type: "select", configuration: { options: Array.from({ length: 2001 }, (_, at) => ({ value: `o${at}`, label: `Option ${at}` })) } });
+            root.children.content.push({
+              id: "wide",
+              type: "select",
+              configuration: {
+                options: Array.from({ length: 2001 }, (_, at) => ({ value: `o${at}`, label: `Option ${at}` }))
+              }
+            });
             return JSON.stringify(base);
           }
         }
@@ -252,21 +365,30 @@ export const TEST_VECTORS: Vector[] = [
   }),
   test({
     id: "TST-04",
-    title: "The ABI check comes first and the tests must be text: a newer minor or another major is abi_mismatch, tests that are not text are invalid_request",
+    title:
+      "The ABI check comes first and the tests must be text: a newer minor or another major is abi_mismatch, tests that are not text are invalid_request",
     severity: "S4",
     attacker: "network",
     input: generated('test "a"\n  expect name visible\n', "$nextMinor"),
     expect: refused("abi_mismatch"),
     variants: [
       variant("major-next", generated('test "a"\n  expect name visible\n', "$nextMajor"), refused("abi_mismatch")),
-      variant("no-abi", { kind: "inspect", request: { op: "test", definition: BASE_DEFINITION, tests: 'test "a"\n  expect name visible\n' } }, refused("abi_mismatch")),
+      variant(
+        "no-abi",
+        {
+          kind: "inspect",
+          request: { op: "test", definition: BASE_DEFINITION, tests: 'test "a"\n  expect name visible\n' }
+        },
+        refused("abi_mismatch")
+      ),
       variant("tests-is-a-number", generated(42), refused("invalid_request")),
       variant("tests-is-a-list", generated(['test "a"']), refused("invalid_request"))
     ]
   }),
   test({
     id: "TST-05",
-    title: "The same request answers the same bytes twice on one sandbox: the report carries no clock, no order of hash keys, nothing from the first run",
+    title:
+      "The same request answers the same bytes twice on one sandbox: the report carries no clock, no order of hash keys, nothing from the first run",
     severity: "S3",
     input: { kind: "series", compareSteps: true, steps: [testRequest(SIDECAR), testRequest(SIDECAR)] },
     expect: { op: "custom", name: "series-repeats-identically" }
@@ -279,6 +401,12 @@ export const TEST_VECTORS: Vector[] = [
     applies: { program: { heavy: true }, endpoint: false, parity: false },
     input: generated({ $gen: "repeat", n: 200, text: 'test "t$n"\n  expect name visible\n' }),
     expect: all(ok, summary({ total: 200, passed: 200, failed: 0, skipped: 0, error: 0 })),
-    variants: [variant("1000-statements", generated({ $gen: "repeat", n: 1000, head: 'test "long"\n', text: "  expect name visible\n" }), all(ok, summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 })))]
+    variants: [
+      variant(
+        "1000-statements",
+        generated({ $gen: "repeat", n: 1000, head: 'test "long"\n', text: "  expect name visible\n" }),
+        all(ok, summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 }))
+      )
+    ]
   })
 ];

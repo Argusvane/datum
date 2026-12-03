@@ -30,7 +30,11 @@ export function createContainers(lit: Lit) {
   const { html, ifDefined, nothing } = lit;
 
   /** A heading of `level`, clamped to what HTML has. */
-  const heading = (level: number, props: { id?: string | undefined; className: string; focusable?: boolean }, content: View | string): TemplateResult => {
+  const heading = (
+    level: number,
+    props: { id?: string | undefined; className: string; focusable?: boolean },
+    content: View | string
+  ): TemplateResult => {
     const id = ifDefined(props.id);
     const tabindex = props.focusable === true ? "-1" : nothing;
     switch (Math.min(6, Math.max(1, Math.round(level)))) {
@@ -50,7 +54,8 @@ export function createContainers(lit: Lit) {
   };
 
   /** Legend sizes by how deep the group sits: a top-level group is a medium heading. */
-  const legendSize = (level: number): string => (level <= 1 ? "govuk-fieldset__legend--m" : "govuk-fieldset__legend--s");
+  const legendSize = (level: number): string =>
+    level <= 1 ? "govuk-fieldset__legend--m" : "govuk-fieldset__legend--s";
 
   /** The optional marker a labelled container's legend carries; GOV.UK marks optional, never required. */
   const optionalOf = (s: Pick<GroupState, "legendMark" | "words">): string => {
@@ -100,8 +105,12 @@ export function createContainers(lit: Lit) {
     behaviour: { keyboard: "renderer" },
     template(s: TabsState): TemplateResult {
       const level = s.level + 1;
-      const panelHeading = (label: string, id?: string, focusable = false): TemplateResult => heading(level, { id, className: "govuk-heading-m", focusable }, label);
-      const legend = s.legend !== undefined ? html`<p class=${cls("govuk-body", s.hideLegend && "govuk-visually-hidden")}>${s.legend}</p>` : nothing;
+      const panelHeading = (label: string, id?: string, focusable = false): TemplateResult =>
+        heading(level, { id, className: "govuk-heading-m", focusable }, label);
+      const legend =
+        s.legend !== undefined
+          ? html`<p class=${cls("govuk-body", s.hideLegend && "govuk-visually-hidden")}>${s.legend}</p>`
+          : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
@@ -116,10 +125,13 @@ export function createContainers(lit: Lit) {
           ${legend}${heading(level, { className: "govuk-heading-s" }, s.words("tabsContents"))}
           <ul class="govuk-list govuk-list--bullet">
             ${s.tabs.map(
-              (tab) => html`<li><a class="govuk-link" href="#${tab.panelId}" id=${tab.tabId} data-has-errors=${ifDefined(tab.errorCount > 0 ? "true" : undefined)} @click=${(event: Event) => {
-                event.preventDefault();
-                tab.select();
-              }}>${tab.label}</a></li>`
+              (tab) =>
+                html`<li><a class="govuk-link" href="#${tab.panelId}" id=${tab.tabId} data-has-errors=${ifDefined(tab.errorCount > 0 ? "true" : undefined)} @click=${(
+                  event: Event
+                ) => {
+                  event.preventDefault();
+                  tab.select();
+                }}>${tab.label}</a></li>`
             )}
           </ul>
           ${s.tabs.map((tab) => html`<div class="datum-govuk-tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id}>${panelHeading(tab.label, undefined, true)}${tab.content}</div>`)}
@@ -131,7 +143,9 @@ export function createContainers(lit: Lit) {
         ${legend}${heading(level, { className: "govuk-tabs__title" }, s.words("tabsContents"))}
         <ul class="govuk-tabs__list" role="tablist">
           ${s.tabs.map(
-            (tab) => html`<li class=${cls("govuk-tabs__list-item", tab.selected && "govuk-tabs__list-item--selected")} role="presentation">
+            (
+              tab
+            ) => html`<li class=${cls("govuk-tabs__list-item", tab.selected && "govuk-tabs__list-item--selected")} role="presentation">
               <a
                 class="govuk-tabs__tab"
                 href="#${tab.panelId}"
@@ -179,7 +193,14 @@ export function createContainers(lit: Lit) {
     layouts: ["stacked"],
     capabilities: { rowNumbers: "drawn", hideLabel: "drawn" },
     template(s: GridState): TemplateResult {
-      const rowButton = (offered: boolean, press: (() => void) | undefined, caption: string, action: string, row: GridRow, variant?: string): View =>
+      const rowButton = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        action: string,
+        row: GridRow,
+        variant?: string
+      ): View =>
         offered
           ? html`<button
               type="button"
@@ -196,13 +217,18 @@ export function createContainers(lit: Lit) {
         (row) => html`<fieldset class="govuk-fieldset datum-govuk-row" data-row-index=${row.index}>
           <legend id=${rowNameId(s.id, row.index)} class=${cls("govuk-fieldset__legend", s.showRowNumbers ? "govuk-fieldset__legend--s" : "govuk-visually-hidden")}>${row.label}</legend>
           ${row.cells.map((cell) => cell.content)}
-          ${s.offers.remove || s.offers.reorder
-            ? html`<div class="govuk-button-group">${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "govuk-button--warning")}</div>`
-            : nothing}
+          ${
+            s.offers.remove || s.offers.reorder
+              ? html`<div class="govuk-button-group">${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "govuk-button--warning")}</div>`
+              : nothing
+          }
         </fieldset>`
       );
 
-      const described = [s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [
+        s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
       const errorPrefix = s.words("errorPrefix");
       return html`<div class=${cls("govuk-form-group", s.errors.length > 0 && "govuk-form-group--error", ...s.classNames)}>
         <fieldset id=${s.id} class="govuk-fieldset" aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
@@ -210,8 +236,9 @@ export function createContainers(lit: Lit) {
           ${s.legend !== undefined && s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="govuk-hint">${s.hint}</div>` : nothing}
           ${s.errors.length > 0 && s.errorId !== undefined ? html`<p id=${s.errorId} class="govuk-error-message">${errorPrefix === "" ? nothing : html`<span class="govuk-visually-hidden">${errorPrefix}</span> `}${s.errors.join("; ")}</p>` : nothing}
           ${s.rows.length === 0 ? html`<p class="govuk-hint">${s.captions.empty}</p>` : rows}
-          ${s.offers.add
-            ? html`<button
+          ${
+            s.offers.add
+              ? html`<button
                 type="button"
                 id=${s.addId}
                 class=${cls("govuk-button", "govuk-button--secondary", s.add === undefined && "govuk-button--disabled")}
@@ -221,7 +248,8 @@ export function createContainers(lit: Lit) {
                 aria-disabled=${s.add === undefined ? "true" : nothing}
                 @click=${() => s.add?.()}
               >${s.captions.add}</button>`
-            : nothing}
+              : nothing
+          }
         </fieldset>
       </div>`;
     }

@@ -8,7 +8,11 @@
 export function adoptPreUpgradeProperties(element: HTMLElement): void {
   const target = element as unknown as Record<string, unknown>;
   const seen = new Set<string>();
-  for (let proto = Object.getPrototypeOf(element) as object | null; proto && proto !== HTMLElement.prototype; proto = Object.getPrototypeOf(proto) as object | null) {
+  for (
+    let proto = Object.getPrototypeOf(element) as object | null;
+    proto && proto !== HTMLElement.prototype;
+    proto = Object.getPrototypeOf(proto) as object | null
+  ) {
     for (const name of Object.getOwnPropertyNames(proto)) {
       if (seen.has(name)) {
         continue;

@@ -93,11 +93,21 @@ describe("expression evaluator: if", () => {
     kind: "if",
     cases: [
       {
-        when: { kind: "binary", operator: "eq", left: { kind: "path", path: "plan" }, right: { kind: "literal", value: "basic" } },
+        when: {
+          kind: "binary",
+          operator: "eq",
+          left: { kind: "path", path: "plan" },
+          right: { kind: "literal", value: "basic" }
+        },
         then: { kind: "literal", value: 10 }
       },
       {
-        when: { kind: "binary", operator: "eq", left: { kind: "path", path: "plan" }, right: { kind: "literal", value: "pro" } },
+        when: {
+          kind: "binary",
+          operator: "eq",
+          left: { kind: "path", path: "plan" },
+          right: { kind: "literal", value: "pro" }
+        },
         then: { kind: "path", path: "proPrice" }
       }
     ]
@@ -131,7 +141,11 @@ describe("expression evaluator: if", () => {
  * no answer leaves its field empty, on both sides alike.
  */
 describe("expression evaluator: arithmetic over no answer", () => {
-  const arith = (operator: "add" | "subtract" | "multiply" | "divide", left: Expression, right: Expression): Expression => ({ kind: "arithmetic", operator, left, right });
+  const arith = (
+    operator: "add" | "subtract" | "multiply" | "divide",
+    left: Expression,
+    right: Expression
+  ): Expression => ({ kind: "arithmetic", operator, left, right });
   const path = (name: string): Expression => ({ kind: "path", path: name });
   const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
 
@@ -158,14 +172,22 @@ describe("expression evaluator: arithmetic over no answer", () => {
     expect(evaluateExpression(arith("multiply", path("employees"), lit(2)), { values: { employees: "21" } })).toBe(42);
     expect(evaluateExpression(arith("multiply", path("employees"), lit(2)), { values: { employees: 0 } })).toBe(0);
     expect(evaluateExpression(arith("divide", lit(0), lit(4)), { values: {} })).toBe(0);
-    expect(evaluateExpression(arith("divide", path("income"), path("members")), { values: { income: 1200, members: 3 } })).toBe(400);
+    expect(
+      evaluateExpression(arith("divide", path("income"), path("members")), { values: { income: 1200, members: 3 } })
+    ).toBe(400);
   });
 
   it("gives the one-argument number functions no answer over a non-number", () => {
     for (const name of ["abs", "round", "floor", "ceil"] as const) {
       expect(evaluateExpression({ kind: "call", name, args: [path("n")] }, { values: {} }), name).toBeUndefined();
-      expect(evaluateExpression({ kind: "call", name, args: [path("n")] }, { values: { n: "x" } }), name).toBeUndefined();
-      expect(evaluateExpression({ kind: "call", name, args: [path("n")] }, { values: { n: Number.NaN } }), name).toBeUndefined();
+      expect(
+        evaluateExpression({ kind: "call", name, args: [path("n")] }, { values: { n: "x" } }),
+        name
+      ).toBeUndefined();
+      expect(
+        evaluateExpression({ kind: "call", name, args: [path("n")] }, { values: { n: Number.NaN } }),
+        name
+      ).toBeUndefined();
     }
     expect(evaluateExpression({ kind: "call", name: "abs", args: [lit(-2.5)] }, { values: {} })).toBe(2.5);
     expect(evaluateExpression({ kind: "call", name: "round", args: [lit("2.5")] }, { values: {} })).toBe(3);
@@ -205,7 +227,12 @@ function read(text: string): Expression {
 }
 
 /** A tree leaning left `terms` deep: `a0 op a1 op a2 ...`, built directly (no parser). */
-function chain(kind: "logical" | "arithmetic" | "binary", operator: string, terms: number, leaf: (i: number) => Expression): Expression {
+function chain(
+  kind: "logical" | "arithmetic" | "binary",
+  operator: string,
+  terms: number,
+  leaf: (i: number) => Expression
+): Expression {
   let tree = leaf(0);
   for (let i = 1; i < terms; i += 1) {
     tree = { kind, operator, left: tree, right: leaf(i) } as Expression;
@@ -263,7 +290,9 @@ describe("expression evaluator: long chains", () => {
     expect(isEvaluableExpression(tree)).toBe(true);
     const host = chain("logical", "or", TERMS, (i) => ({ kind: "path", path: i === 0 ? "host.region" : `a${i}` }));
     expect(kernelExprReadsHost(host)).toBe(true);
-    const clock = chain("arithmetic", "add", TERMS, (i) => (i === 0 ? { kind: "call", name: "today", args: [] } : leaf(i)));
+    const clock = chain("arithmetic", "add", TERMS, (i) =>
+      i === 0 ? { kind: "call", name: "today", args: [] } : leaf(i)
+    );
     expect(kernelExprReadsClock(clock)).toBe(true);
     const broken = chain("logical", "and", TERMS, leaf) as { left: Expression };
     let spine: { left: unknown } = broken;
@@ -353,34 +382,76 @@ describe("expression evaluator: functions in a formula", () => {
   it("refuses a list over the 10,000 item cap with one warning naming the function", () => {
     const big = Array.from({ length: 10001 }, (_, i) => i);
     const ok = Array.from({ length: 10000 }, () => 1);
-    for (const name of ["sum", "min", "max", "count", "first", "last", "distinct", "sort", "reverse", "any", "all", "join"]) {
+    for (const name of [
+      "sum",
+      "min",
+      "max",
+      "count",
+      "first",
+      "last",
+      "distinct",
+      "sort",
+      "reverse",
+      "any",
+      "all",
+      "join"
+    ]) {
       const lines: string[] = [];
       const context: RuleEvaluationContext = { values: { big }, warn: (message) => lines.push(message) };
-      const args = name === "join" ? "big, \",\"" : "big";
+      const args = name === "join" ? 'big, ","' : "big";
       expect(evaluateExpression(read(`${name}(${args})`), context), name).toBeUndefined();
       expect(lines, name).toEqual([`${name}: the list is over the 10000 item cap; no answer`]);
     }
     expect(evaluateExpression(read("sum(ok)"), { values: { ok } })).toBe(10000);
     expect(evaluateExpression(read("append(big, 1)"), { values: { big } })).toBeUndefined();
-    expect(evaluateExpression(read("pluck(big, \"a\")"), { values: { big } })).toBeUndefined();
+    expect(evaluateExpression(read('pluck(big, "a")'), { values: { big } })).toBeUndefined();
     const pieces: string[] = [];
-    expect(evaluateExpression(read('split(t, "a")'), { values: { t: "a".repeat(10000) }, warn: (m) => pieces.push(m) })).toBeUndefined();
+    expect(
+      evaluateExpression(read('split(t, "a")'), { values: { t: "a".repeat(10000) }, warn: (m) => pieces.push(m) })
+    ).toBeUndefined();
     expect(pieces).toEqual(["split: the result is over the 10000 item cap; no answer"]);
   });
 
   it("never throws out of a call: a failing function is no answer and a line to warn", () => {
     const lines: string[] = [];
     const list = [1, 2, 3];
-    Object.defineProperty(list, 1, { get: () => { throw new Error("unreadable"); } });
+    Object.defineProperty(list, 1, {
+      get: () => {
+        throw new Error("unreadable");
+      }
+    });
     const context: RuleEvaluationContext = { values: { list }, warn: (message) => lines.push(message) };
     expect(evaluateExpression(read("max(list)"), context)).toBeUndefined();
     expect(lines).toEqual(["max: the call failed (unreadable); no answer"]);
     // A warn sink that itself throws changes nothing.
-    expect(evaluateExpression(read("max(list)"), { values: { list }, warn: () => { throw new Error("sink"); } })).toBeUndefined();
+    expect(
+      evaluateExpression(read("max(list)"), {
+        values: { list },
+        warn: () => {
+          throw new Error("sink");
+        }
+      })
+    ).toBeUndefined();
     // A plugin that throws, or returns a value that cannot be inspected, is no answer either.
-    const hostile = new Proxy({}, { getPrototypeOf: () => { throw new Error("no proto"); } });
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf: () => {
+          throw new Error("no proto");
+        }
+      }
+    );
     expect(evaluateExpression(read("odd()"), { values: {}, functions: { odd: () => hostile } })).toBeUndefined();
-    expect(evaluateExpression(read("odd()"), { values: {}, functions: { odd: () => { throw new Error("boom"); } } })).toBeUndefined();
+    expect(
+      evaluateExpression(read("odd()"), {
+        values: {},
+        functions: {
+          odd: () => {
+            throw new Error("boom");
+          }
+        }
+      })
+    ).toBeUndefined();
   });
 });
 
@@ -415,7 +486,11 @@ describe("expression evaluator: plugin results", () => {
   it.each(results)("%s", (_label, result, problem) => {
     expect(kernelExprPluginProblem(result) !== undefined).toBe(problem);
     const lines: string[] = [];
-    const context: RuleEvaluationContext = { values: {}, functions: { plugin: () => result }, warn: (message) => lines.push(message) };
+    const context: RuleEvaluationContext = {
+      values: {},
+      functions: { plugin: () => result },
+      warn: (message) => lines.push(message)
+    };
     const answer = evaluateExpression(read("plugin()"), context);
     if (problem) {
       expect(answer).toBeUndefined();
@@ -437,8 +512,32 @@ describe("expression evaluator: plugin results", () => {
 // A condition holds only for the boolean true, and
 // two texts order by UTF-16 code unit.
 describe("expression evaluator: strict truthiness", () => {
-  const values = { yes: true, no: false, text: "yes", falseText: "false", one: 1, zero: 0, none: null, list: ["a"], emptyList: [], flags: { a: true }, noneTicked: { a: false } };
-  const NOT_TRUE = ["no", "text", "falseText", "one", "zero", "none", "missing", "list", "emptyList", "flags", "noneTicked"];
+  const values = {
+    yes: true,
+    no: false,
+    text: "yes",
+    falseText: "false",
+    one: 1,
+    zero: 0,
+    none: null,
+    list: ["a"],
+    emptyList: [],
+    flags: { a: true },
+    noneTicked: { a: false }
+  };
+  const NOT_TRUE = [
+    "no",
+    "text",
+    "falseText",
+    "one",
+    "zero",
+    "none",
+    "missing",
+    "list",
+    "emptyList",
+    "flags",
+    "noneTicked"
+  ];
 
   it("holds for the boolean true alone", () => {
     expect(evaluateExpression(read("if yes then 1 else 2"), { values })).toBe(1);
@@ -472,7 +571,8 @@ describe("expression evaluator: strict truthiness", () => {
 });
 
 describe("expression evaluator: text ordering by code unit", () => {
-  const holds = (text: string, values: Record<string, unknown> = {}): unknown => evaluateExpression(read(text), { values });
+  const holds = (text: string, values: Record<string, unknown> = {}): unknown =>
+    evaluateExpression(read(text), { values });
 
   it("orders two texts by UTF-16 code unit, equal texts included", () => {
     expect(holds(`"abc" <= "abc"`)).toBe(true);
@@ -534,7 +634,8 @@ function scanReadKeyed(source: unknown, path: string): unknown {
 }
 
 describe("expression evaluator: keyed reads walk the path's dots", () => {
-  const proto = <T extends Record<string, unknown>>(entries: T): Record<string, unknown> => Object.assign(Object.create(null) as Record<string, unknown>, entries);
+  const proto = <T extends Record<string, unknown>>(entries: T): Record<string, unknown> =>
+    Object.assign(Object.create(null) as Record<string, unknown>, entries);
   const record: Record<string, unknown> = {
     name: "Ada",
     "addr.city": "Paris",
@@ -551,17 +652,57 @@ describe("expression evaluator: keyed reads walk the path's dots", () => {
   };
   Object.defineProperty(record, "hidden", { value: { inside: "non-enumerable" }, enumerable: false });
   const paths = [
-    "name", "name.x", "missing", "missing.deeper", "addr.city", "addr.geo.lat", "addr.geo.lng", "addr.nothing",
-    "order.items.0.sku", "order.items.0", "order.items", "order", "a.b.c.d", "a.b.c", "a.b", "a", "a.b.c.d.e",
-    ".x", "x", "", ".", "..", "name.", ".name", "a..b", "addr..city", "constructor", "constructor.x", "toString.valueOf",
-    "toString", "valueOf", "hasOwnProperty", "__proto__", "__proto__.x", "__proto__.y", "list.0", "list.2.n", "list.length",
-    "deep.deeper.deepest", "deep.deeper", "deep.missing.deepest", "hidden.inside", "hidden"
+    "name",
+    "name.x",
+    "missing",
+    "missing.deeper",
+    "addr.city",
+    "addr.geo.lat",
+    "addr.geo.lng",
+    "addr.nothing",
+    "order.items.0.sku",
+    "order.items.0",
+    "order.items",
+    "order",
+    "a.b.c.d",
+    "a.b.c",
+    "a.b",
+    "a",
+    "a.b.c.d.e",
+    ".x",
+    "x",
+    "",
+    ".",
+    "..",
+    "name.",
+    ".name",
+    "a..b",
+    "addr..city",
+    "constructor",
+    "constructor.x",
+    "toString.valueOf",
+    "toString",
+    "valueOf",
+    "hasOwnProperty",
+    "__proto__",
+    "__proto__.x",
+    "__proto__.y",
+    "list.0",
+    "list.2.n",
+    "list.length",
+    "deep.deeper.deepest",
+    "deep.deeper",
+    "deep.missing.deepest",
+    "hidden.inside",
+    "hidden"
   ];
 
   it("reads what the scan of every key read, path by path", () => {
     for (const path of paths) {
       expect(kernelExprReadKeyed(record, path), path).toStrictEqual(scanReadKeyed(record, path));
-      expect(kernelExprReadKeyed(proto(record), path), `bare ${path}`).toStrictEqual(scanReadKeyed(proto(record), path));
+      expect(kernelExprReadKeyed(proto(record), path), `bare ${path}`).toStrictEqual(
+        scanReadKeyed(proto(record), path)
+      );
     }
   });
 
@@ -605,7 +746,26 @@ describe("expression evaluator: list cap check looks at the arguments first", ()
   };
 
   it("refuses a list function over the cap, saying so once, and no other function", () => {
-    for (const name of ["sum", "min", "max", "avg", "count", "contains", "indexOf", "first", "last", "distinct", "sort", "reverse", "append", "pluck", "any", "all", "join", "split"]) {
+    for (const name of [
+      "sum",
+      "min",
+      "max",
+      "avg",
+      "count",
+      "contains",
+      "indexOf",
+      "first",
+      "last",
+      "distinct",
+      "sort",
+      "reverse",
+      "append",
+      "pluck",
+      "any",
+      "all",
+      "join",
+      "split"
+    ]) {
       const { said, context } = lines();
       expect(kernelExprListTooLong(name, [big], context), name).toBe(true);
       expect(said, name).toEqual([`${name}: the list is over the 10000 item cap; no answer`]);
@@ -630,13 +790,27 @@ describe("expression evaluator: list cap check looks at the arguments first", ()
     const { said, context } = lines();
     expect(kernelExprListTooLong("join", ["x", 1, [1], big], context)).toBe(true);
     expect(said).toEqual(["join: the list is over the 10000 item cap; no answer"]);
-    expect(evaluateExpression({ kind: "call", name: "sum", args: [{ kind: "path", path: "items" }] }, { values: { items: big } })).toBeUndefined();
-    expect(evaluateExpression({ kind: "call", name: "len", args: [{ kind: "path", path: "items" }] }, { values: { items: big } })).toBe(10001);
+    expect(
+      evaluateExpression(
+        { kind: "call", name: "sum", args: [{ kind: "path", path: "items" }] },
+        { values: { items: big } }
+      )
+    ).toBeUndefined();
+    expect(
+      evaluateExpression(
+        { kind: "call", name: "len", args: [{ kind: "path", path: "items" }] },
+        { values: { items: big } }
+      )
+    ).toBe(10001);
   });
 });
 
 describe("expression evaluator: the item cap counts the tree a list expands to", () => {
-  const append = (list: Expression, item: Expression): Expression => ({ kind: "call", name: "append", args: [list, item] });
+  const append = (list: Expression, item: Expression): Expression => ({
+    kind: "call",
+    name: "append",
+    args: [list, item]
+  });
   const path = (name: string): Expression => ({ kind: "path", path: name });
 
   it("refuses an append chain whose items share structure, at the link that crosses the cap", () => {
@@ -659,8 +833,18 @@ describe("expression evaluator: the item cap counts the tree a list expands to",
       shared = [shared, shared];
     }
     expect(kernelExprExpandedOver(shared, 10000)).toBe(true);
-    expect(kernelExprExpandedOver(Array.from({ length: 10000 }, (_, i) => i), 10000)).toBe(false);
-    expect(kernelExprExpandedOver(Array.from({ length: 10001 }, (_, i) => i), 10000)).toBe(true);
+    expect(
+      kernelExprExpandedOver(
+        Array.from({ length: 10000 }, (_, i) => i),
+        10000
+      )
+    ).toBe(false);
+    expect(
+      kernelExprExpandedOver(
+        Array.from({ length: 10001 }, (_, i) => i),
+        10000
+      )
+    ).toBe(true);
     expect(kernelExprExpandedOver([[1, 2], { a: [3] }], 10000)).toBe(false);
     expect(kernelExprExpandedOver("text", 1)).toBe(false);
     expect(kernelExprExpandedOver(null, 1)).toBe(false);
@@ -673,33 +857,56 @@ describe("expression evaluator: one operator over two operands, and call argumen
 
   it("reads and, or, comparisons and arithmetic as before, short-circuits included", () => {
     let reads = 0;
-    const functions = { probe: () => { reads += 1; return true; } };
+    const functions = {
+      probe: () => {
+        reads += 1;
+        return true;
+      }
+    };
     const probe: Expression = { kind: "call", name: "probe", args: [] };
     const context: RuleEvaluationContext = { values: { yes: true, no: false, n: 6, text: "6" }, functions };
-    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("no"), right: probe }, context)).toBe(false);
+    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("no"), right: probe }, context)).toBe(
+      false
+    );
     expect(reads).toBe(0);
-    expect(evaluateExpression({ kind: "logical", operator: "or", left: path("yes"), right: probe }, context)).toBe(true);
+    expect(evaluateExpression({ kind: "logical", operator: "or", left: path("yes"), right: probe }, context)).toBe(
+      true
+    );
     expect(reads).toBe(0);
-    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("yes"), right: probe }, context)).toBe(true);
+    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("yes"), right: probe }, context)).toBe(
+      true
+    );
     expect(evaluateExpression({ kind: "logical", operator: "or", left: path("no"), right: probe }, context)).toBe(true);
     expect(reads).toBe(2);
-    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("n"), right: probe }, context)).toBe(false);
-    expect(evaluateExpression({ kind: "binary", operator: "eq", left: path("n"), right: literal(6) }, context)).toBe(true);
-    expect(evaluateExpression({ kind: "binary", operator: "gt", left: path("text"), right: literal(5) }, context)).toBe(true);
-    expect(evaluateExpression({ kind: "arithmetic", operator: "add", left: path("n"), right: literal(1) }, context)).toBe(7);
-    expect(evaluateExpression({ kind: "arithmetic", operator: "divide", left: path("n"), right: literal(0) }, context)).toBeUndefined();
+    expect(evaluateExpression({ kind: "logical", operator: "and", left: path("n"), right: probe }, context)).toBe(
+      false
+    );
+    expect(evaluateExpression({ kind: "binary", operator: "eq", left: path("n"), right: literal(6) }, context)).toBe(
+      true
+    );
+    expect(evaluateExpression({ kind: "binary", operator: "gt", left: path("text"), right: literal(5) }, context)).toBe(
+      true
+    );
+    expect(
+      evaluateExpression({ kind: "arithmetic", operator: "add", left: path("n"), right: literal(1) }, context)
+    ).toBe(7);
+    expect(
+      evaluateExpression({ kind: "arithmetic", operator: "divide", left: path("n"), right: literal(0) }, context)
+    ).toBeUndefined();
   });
 
   it("gives a chain the value its single operators give, left to right", () => {
     const context: RuleEvaluationContext = { values: { a: 2, b: 3, c: 4 } };
     const sum: Expression = {
-      kind: "arithmetic", operator: "add",
+      kind: "arithmetic",
+      operator: "add",
       left: { kind: "arithmetic", operator: "multiply", left: path("a"), right: path("b") },
       right: path("c")
     };
     expect(evaluateExpression(sum, context)).toBe(10);
     const nested: Expression = {
-      kind: "arithmetic", operator: "multiply",
+      kind: "arithmetic",
+      operator: "multiply",
       left: path("a"),
       right: { kind: "arithmetic", operator: "add", left: path("b"), right: path("c") }
     };
@@ -710,11 +917,21 @@ describe("expression evaluator: one operator over two operands, and call argumen
     const order: string[] = [];
     const seen: unknown[][] = [];
     const functions = {
-      note: (args: unknown[]) => { order.push(String(args[0])); return args[0]; },
-      take: (args: unknown[]) => { seen.push(args); return args.length; }
+      note: (args: unknown[]) => {
+        order.push(String(args[0]));
+        return args[0];
+      },
+      take: (args: unknown[]) => {
+        seen.push(args);
+        return args.length;
+      }
     };
     const note = (text: string): Expression => ({ kind: "call", name: "note", args: [literal(text)] });
-    const call: Expression = { kind: "call", name: "take", args: [note("one"), note("two"), literal(3), path("missing")] };
+    const call: Expression = {
+      kind: "call",
+      name: "take",
+      args: [note("one"), note("two"), literal(3), path("missing")]
+    };
     expect(evaluateExpression(call, { values: {}, functions })).toBe(4);
     expect(order).toEqual(["one", "two"]);
     expect(seen).toEqual([["one", "two", 3, undefined]]);

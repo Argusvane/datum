@@ -23,17 +23,40 @@ export interface RouteSpec {
 }
 
 export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
-  { method: "POST", path: "/api/submissions", operation: "receive", summary: "A form delivers its envelope with its submit attempt's key (`{ document, submissionKey }`); validated in the sandbox, stored, answered with a receipt or the errors. A retry with the same key and document is answered with the first record; a body without a key is refused (400).", responds: "200 { id, status, digest, receipt } | 400 | 404 | 409 { code: \"version_superseded\" } or { code: \"submission.keyConflict\" } | 413 | 422 { errors: [{ field, code }] } | 503" },
+  {
+    method: "POST",
+    path: "/api/submissions",
+    operation: "receive",
+    summary:
+      "A form delivers its envelope with its submit attempt's key (`{ document, submissionKey }`); validated in the sandbox, stored, answered with a receipt or the errors. A retry with the same key and document is answered with the first record; a body without a key is refused (400).",
+    responds:
+      '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } or { code: "submission.keyConflict" } | 413 | 422 { errors: [{ field, code }] } | 503'
+  },
   {
     method: "POST",
     path: "/api/submissions/validate",
     operation: "validate",
     summary:
-      "The same checks and verdict as a delivery — the sandbox, then the server's hooks — with nothing stored: what a journey asks on Continue (`{ document, scope: \"page\", pageId }`) and before its final Submit (`{ document, scope: \"journey\" }`). `scope` is required; `parseValidateRequest` reads the body strictly.",
-    responds: "200 { accepted, errors: [{ field?, code, message? }], notes?: [{ field?, code, severity, message? }] } | 400 | 404 | 409 { code: \"version_superseded\" } | 413 | 503"
+      'The same checks and verdict as a delivery — the sandbox, then the server\'s hooks — with nothing stored: what a journey asks on Continue (`{ document, scope: "page", pageId }`) and before its final Submit (`{ document, scope: "journey" }`). `scope` is required; `parseValidateRequest` reads the body strictly.',
+    responds:
+      '200 { accepted, errors: [{ field?, code, message? }], notes?: [{ field?, code, severity, message? }] } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 503'
   },
-  { method: "GET", path: "/api/forms", operation: "listCatalog", summary: "The forms the server accepts submissions for, with their counts, each as its public copy (the `server-secret` rules removed from `definition` and `compiled`, no text of one in `formulaProblems`, no registered option rows). The registering host reads the whole entries through `listCatalogFull`, never through a route.", responds: "200 [{ key, formId, formVersion, title, definition, counts, settings }]" },
-  { method: "POST", path: "/api/forms", operation: "register", summary: "Registers a form definition (its id and version key it) with optional settings; formulas that do not parse are listed (`formulaProblems`) or, under the `fail` policy, refuse it.", responds: "201 { key, formulaProblems? } | 422 { code }" },
+  {
+    method: "GET",
+    path: "/api/forms",
+    operation: "listCatalog",
+    summary:
+      "The forms the server accepts submissions for, with their counts, each as its public copy (the `server-secret` rules removed from `definition` and `compiled`, no text of one in `formulaProblems`, no registered option rows). The registering host reads the whole entries through `listCatalogFull`, never through a route.",
+    responds: "200 [{ key, formId, formVersion, title, definition, counts, settings }]"
+  },
+  {
+    method: "POST",
+    path: "/api/forms",
+    operation: "register",
+    summary:
+      "Registers a form definition (its id and version key it) with optional settings; formulas that do not parse are listed (`formulaProblems`) or, under the `fail` policy, refuse it.",
+    responds: "201 { key, formulaProblems? } | 422 { code }"
+  },
   {
     method: "GET",
     path: "/api/forms/:key/definition",
@@ -50,18 +73,90 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
       "Operator only, never to a browser: the sandbox's answer about the registered definition; `?op=public|check|inspect` (default `inspect`): the public copy, the compile's problems with the policy and verdict (a problem on a `server-secret` rule names where and code, never the text), or the rules inventory (scope, reads, functions, plugins needed), which names secret rules.",
     responds: "200 { ok: true, op, ... } | 400 | 404"
   },
-  { method: "DELETE", path: "/api/forms/:key", operation: "deleteEntry", summary: "Removes a form; `?cascade=true` removes its records too.", responds: "204" },
-  { method: "POST", path: "/api/forms/:key/settings", operation: "updateSettings", summary: "Changes what happens on receipt: unknown fields, PDF, signing, receipt text.", responds: "200 { settings }" },
-  { method: "GET", path: "/api/forms/:key/submissions", operation: "listRecords", summary: "The records for a form, newest first; `?status=&cursor=&limit=`.", responds: "200 { items, total, cursor? }" },
-  { method: "GET", path: "/api/forms/:key/stats", operation: "aggregate", summary: "Counts per day, per-field distributions and numeric summaries, by locale and version.", responds: "200 AggregateResult" },
-  { method: "GET", path: "/api/forms/:key/export", operation: "exportRecords", summary: "Every accepted record as CSV or JSON; `?format=csv|json`.", responds: "200 text/csv | application/json" },
-  { method: "GET", path: "/api/submissions/:id", operation: "getRecord", summary: "One record: the delivered document, the verdict, the log, the PDF's summary.", responds: "200 SubmissionRecord | 404" },
-  { method: "DELETE", path: "/api/submissions/:id", operation: "deleteRecord", summary: "Removes a record and its PDF.", responds: "204" },
-  { method: "GET", path: "/api/submissions/:id/pdf", operation: "getPdf", summary: "The server's PDF for the record.", responds: "200 application/pdf | 404" },
-  { method: "GET", path: "/api/submissions/:id/signatures", operation: "inspectRecord", summary: "Every signature on the record, envelope and PDF, check by check.", responds: "200 { envelope, pdf? }" },
-  { method: "POST", path: "/api/inspect", operation: "inspectDocument", summary: "A submission JSON or a PDF, inspected without being stored.", responds: "200 { envelope, pdf? } | 400" },
-  { method: "POST", path: "/api/pdf/import", operation: "importPdf", summary: "A server PDF back into a record: its `submission.json`, or its template fields.", responds: "201 { id } | 422 { code }" },
-  { method: "GET", path: "/api/server/certificate", operation: "serverKey", summary: "The server's signing certificate, PEM, so a verifier can trust it.", responds: "200 application/x-pem-file" }
+  {
+    method: "DELETE",
+    path: "/api/forms/:key",
+    operation: "deleteEntry",
+    summary: "Removes a form; `?cascade=true` removes its records too.",
+    responds: "204"
+  },
+  {
+    method: "POST",
+    path: "/api/forms/:key/settings",
+    operation: "updateSettings",
+    summary: "Changes what happens on receipt: unknown fields, PDF, signing, receipt text.",
+    responds: "200 { settings }"
+  },
+  {
+    method: "GET",
+    path: "/api/forms/:key/submissions",
+    operation: "listRecords",
+    summary: "The records for a form, newest first; `?status=&cursor=&limit=`.",
+    responds: "200 { items, total, cursor? }"
+  },
+  {
+    method: "GET",
+    path: "/api/forms/:key/stats",
+    operation: "aggregate",
+    summary: "Counts per day, per-field distributions and numeric summaries, by locale and version.",
+    responds: "200 AggregateResult"
+  },
+  {
+    method: "GET",
+    path: "/api/forms/:key/export",
+    operation: "exportRecords",
+    summary: "Every accepted record as CSV or JSON; `?format=csv|json`.",
+    responds: "200 text/csv | application/json"
+  },
+  {
+    method: "GET",
+    path: "/api/submissions/:id",
+    operation: "getRecord",
+    summary: "One record: the delivered document, the verdict, the log, the PDF's summary.",
+    responds: "200 SubmissionRecord | 404"
+  },
+  {
+    method: "DELETE",
+    path: "/api/submissions/:id",
+    operation: "deleteRecord",
+    summary: "Removes a record and its PDF.",
+    responds: "204"
+  },
+  {
+    method: "GET",
+    path: "/api/submissions/:id/pdf",
+    operation: "getPdf",
+    summary: "The server's PDF for the record.",
+    responds: "200 application/pdf | 404"
+  },
+  {
+    method: "GET",
+    path: "/api/submissions/:id/signatures",
+    operation: "inspectRecord",
+    summary: "Every signature on the record, envelope and PDF, check by check.",
+    responds: "200 { envelope, pdf? }"
+  },
+  {
+    method: "POST",
+    path: "/api/inspect",
+    operation: "inspectDocument",
+    summary: "A submission JSON or a PDF, inspected without being stored.",
+    responds: "200 { envelope, pdf? } | 400"
+  },
+  {
+    method: "POST",
+    path: "/api/pdf/import",
+    operation: "importPdf",
+    summary: "A server PDF back into a record: its `submission.json`, or its template fields.",
+    responds: "201 { id } | 422 { code }"
+  },
+  {
+    method: "GET",
+    path: "/api/server/certificate",
+    operation: "serverKey",
+    summary: "The server's signing certificate, PEM, so a verifier can trust it.",
+    responds: "200 application/x-pem-file"
+  }
 ];
 
 /**
@@ -122,8 +217,14 @@ export function errorResponse(error: unknown): WireResponse | undefined {
 }
 
 /** A 422's body from a rejected record's errors: codes and fields, never text; `field` is left out when the error names no component. */
-export function errorsBody(errors: readonly { code: string; componentId?: string | undefined }[]): { errors: Array<{ field?: string; code: string }> } {
-  return { errors: errors.map((error) => (error.componentId === undefined ? { code: error.code } : { field: error.componentId, code: error.code })) };
+export function errorsBody(errors: readonly { code: string; componentId?: string | undefined }[]): {
+  errors: Array<{ field?: string; code: string }>;
+} {
+  return {
+    errors: errors.map((error) =>
+      error.componentId === undefined ? { code: error.code } : { field: error.componentId, code: error.code }
+    )
+  };
 }
 
 /**
@@ -133,7 +234,15 @@ export function errorsBody(errors: readonly { code: string; componentId?: string
  */
 export function receiveResponse(result: ReceiveResult): WireResponse {
   if (result.record.status === "accepted") {
-    return { status: 200, body: { id: result.record.id, status: result.record.status, digest: result.record.digest, receipt: result.receipt ?? null } };
+    return {
+      status: 200,
+      body: {
+        id: result.record.id,
+        status: result.record.status,
+        digest: result.record.digest,
+        receipt: result.receipt ?? null
+      }
+    };
   }
   return { status: 422, body: errorsBody(result.errors) };
 }
@@ -171,7 +280,12 @@ export interface WireVerdict {
  */
 export function validationBody(verdict: {
   accepted: boolean;
-  errors: readonly { code: string; componentId?: string | undefined; severity?: string | undefined; message?: string | undefined }[];
+  errors: readonly {
+    code: string;
+    componentId?: string | undefined;
+    severity?: string | undefined;
+    message?: string | undefined;
+  }[];
 }): WireVerdict {
   const errors: WireFinding[] = [];
   const notes: WireNote[] = [];

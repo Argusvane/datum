@@ -23,8 +23,18 @@ const holder = (type: string): ComponentDefinition => ({
 const DEFS: ComponentDefinition[] = [
   holder("form"),
   holder("container"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() },
-  { type: "number", version: "1.0.0", createDefault: () => ({ id: "number", type: "number", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  },
+  {
+    type: "number",
+    version: "1.0.0",
+    createDefault: () => ({ id: "number", type: "number", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 function make(content: ComponentNode[]): BuilderController {
@@ -49,7 +59,8 @@ const form = (): ComponentNode[] => [
 ];
 
 const ids = (ctrl: BuilderController): string[] => (ctrl.snapshot().children?.content ?? []).map((node) => node.id);
-const rulesOf = (ctrl: BuilderController, id: string) => (ctrl.snapshot().children?.content ?? []).find((node) => node.id === id)?.rules;
+const rulesOf = (ctrl: BuilderController, id: string) =>
+  (ctrl.snapshot().children?.content ?? []).find((node) => node.id === id)?.rules;
 
 describe("a rename is one step of the history", () => {
   it("undo puts back the id, the rules, the row fields and the translations at once; redo renames them all again", () => {

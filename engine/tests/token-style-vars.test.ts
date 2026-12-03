@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildThemeStyleVars, responsiveTokensCss, themeStyleVarsToCssText } from "../form-engine/render/core/token-style-vars.js";
+import {
+  buildThemeStyleVars,
+  responsiveTokensCss,
+  themeStyleVarsToCssText
+} from "../form-engine/render/core/token-style-vars.js";
 
 const theme = {
   responsiveTokens: [
@@ -30,7 +34,10 @@ describe("responsive tokens", () => {
         responsiveTokens: [
           { media: "(min-width: 1px) } body { color: red", tokens: { "color-text": "#000" } },
           { media: "   ", tokens: { "color-text": "#000" } },
-          { media: "(min-width: 1px)", tokens: { "color-text": "#000; } body { color: red", "bad name!": "1px", "": "1px" } },
+          {
+            media: "(min-width: 1px)",
+            tokens: { "color-text": "#000; } body { color: red", "bad name!": "1px", "": "1px" }
+          },
           { media: "(min-width: 2px)", tokens: { "color-text": "#111" } }
         ]
       })
@@ -52,9 +59,13 @@ describe("responsive tokens", () => {
       "red; @import 'x.css'"
     ];
     for (const value of breakouts) {
-      const css = responsiveTokensCss({ responsiveTokens: [{ media: "(min-width: 1px)", tokens: { "color-x": value, ok: "blue" } }] });
+      const css = responsiveTokensCss({
+        responsiveTokens: [{ media: "(min-width: 1px)", tokens: { "color-x": value, ok: "blue" } }]
+      });
       expect(css, value).toBe("@media (min-width: 1px) { .datum-form { --ok: blue !important; } }");
-      const media = responsiveTokensCss({ responsiveTokens: [{ media: `(min-width: 1px)${value}`, tokens: { ok: "blue" } }] });
+      const media = responsiveTokensCss({
+        responsiveTokens: [{ media: `(min-width: 1px)${value}`, tokens: { ok: "blue" } }]
+      });
       expect(media, value).toBe("");
     }
     // An image data URI, a page-relative or https url stay usable: hosts draw marks with them.
@@ -63,7 +74,11 @@ describe("responsive tokens", () => {
         responsiveTokens: [
           {
             media: "(min-width: 1px)",
-            tokens: { mark: 'url("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")', logo: "url(https://cdn.example/logo.png)", icon: "url(/icons/x.svg)" }
+            tokens: {
+              mark: 'url("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")',
+              logo: "url(https://cdn.example/logo.png)",
+              icon: "url(/icons/x.svg)"
+            }
           }
         ]
       })
@@ -93,14 +108,24 @@ describe("responsive tokens", () => {
 
 describe("buildThemeStyleVars", () => {
   it("writes each token as a custom property, with or without its dashes", () => {
-    expect(buildThemeStyleVars({ tokens: { "db-accent": "#3d8fe6", "--db-border-w": "2px" } })).toEqual({ "--db-accent": "#3d8fe6", "--db-border-w": "2px" });
+    expect(buildThemeStyleVars({ tokens: { "db-accent": "#3d8fe6", "--db-border-w": "2px" } })).toEqual({
+      "--db-accent": "#3d8fe6",
+      "--db-border-w": "2px"
+    });
     expect(buildThemeStyleVars({})).toEqual({});
     expect(themeStyleVarsToCssText({ "--a": "1", "--b": "2" })).toBe("--a: 1; --b: 2;");
   });
 
   it("drops values that break out of the declaration and names that are not custom properties", () => {
     const vars = buildThemeStyleVars({
-      tokens: { "--ok": "#fff", "--bad": "red;background:url(javascript:1)", "--brace": "a}b", "--tag": "</style>", "a b": "1", "--n:x": "1" }
+      tokens: {
+        "--ok": "#fff",
+        "--bad": "red;background:url(javascript:1)",
+        "--brace": "a}b",
+        "--tag": "</style>",
+        "a b": "1",
+        "--n:x": "1"
+      }
     });
     expect(vars).toEqual({ "--ok": "#fff" });
   });

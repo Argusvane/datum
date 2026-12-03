@@ -1,4 +1,8 @@
-import type { JourneyServerValidator, JourneyValidationRequest, JourneyValidationResponse } from "@argusvane/datum-engine";
+import type {
+  JourneyServerValidator,
+  JourneyValidationRequest,
+  JourneyValidationResponse
+} from "@argusvane/datum-engine";
 
 import { ChunkLoadError } from "./chunk-load-error.js";
 import type { FetchJourneyValidatorOptions } from "./server-validator.js";
@@ -49,9 +53,15 @@ export function loadServerValidator(): Promise<ServerValidatorModule> {
  * `<datum-form validate-url>` calls `loadServerValidator()` itself when the URL is applied, so
  * the first Continue does not wait on the network for the code.
  */
-export function createFetchJourneyValidator(url: string, options: FetchJourneyValidatorOptions = {}): JourneyServerValidator {
+export function createFetchJourneyValidator(
+  url: string,
+  options: FetchJourneyValidatorOptions = {}
+): JourneyServerValidator {
   let real: JourneyServerValidator | undefined;
-  return async (request: JourneyValidationRequest, call?: Parameters<JourneyServerValidator>[1]): Promise<JourneyValidationResponse> => {
+  return async (
+    request: JourneyValidationRequest,
+    call?: Parameters<JourneyServerValidator>[1]
+  ): Promise<JourneyValidationResponse> => {
     if (!real) {
       const module = await loadServerValidator();
       real = module.createFetchJourneyValidator(url, options);

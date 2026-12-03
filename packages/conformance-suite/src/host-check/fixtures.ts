@@ -72,7 +72,11 @@ export const STRAY = "datum-tck-stray";
 
 /** The files `datum-host-check fixtures --out <dir>` writes, under the names the Java kit's jar uses. */
 export const FIXTURE_FILES: readonly { name: string; text: string; what: string }[] = [
-  { name: "fixture-form.json", text: fixtureFormText, what: "the fixture form (datum-security-suite, version 1): add it to the host's forms" },
+  {
+    name: "fixture-form.json",
+    text: fixtureFormText,
+    what: "the fixture form (datum-security-suite, version 1): add it to the host's forms"
+  },
   {
     name: "fixture-form-b.json",
     text: `${JSON.stringify({ ...(JSON.parse(fixtureFormText) as Record<string, unknown>), id: "datum-security-suite-b" }, null, 2)}\n`,
@@ -88,7 +92,11 @@ export const FIXTURE_FILES: readonly { name: string; text: string; what: string 
     text: pdfThemeText,
     what: `the kit's PDF theme (${PDF_THEME_ID}, text ${PDF_THEME_TEXT}), only for the pdf-bindings case: supply it as the PDF theme of the binding datum-security-suite-b is routed to`
   },
-  { name: "golden.json", text: goldenText, what: "the golden control verdicts the cases compare with (read only by the kit)" },
+  {
+    name: "golden.json",
+    text: goldenText,
+    what: "the golden control verdicts the cases compare with (read only by the kit)"
+  },
   {
     name: "hardening-rules.js",
     text: hardeningRulesText,
@@ -181,7 +189,11 @@ export function envelopeOf(version: string, values: Record<string, JsonValue>): 
 }
 
 /** The envelope of a form of this id (the fixture form, or its copy under {@link FORM_B}). */
-export function envelopeFor(formId: string, version: string, values: Record<string, JsonValue>): Record<string, JsonValue> {
+export function envelopeFor(
+  formId: string,
+  version: string,
+  values: Record<string, JsonValue>
+): Record<string, JsonValue> {
   return {
     versionContext: {
       form: { id: formId, version },

@@ -132,9 +132,7 @@ function reviewIdInParentheses(subject: string, file: FileContext): boolean {
 
 // A comment led by an id and a colon (F1: ..., C10: ...) labels a section with a review id.
 // A Python docstring opens with a triple quote, optionally prefixed (r, b, u, f).
-const LEADING_ID = new RegExp(
-  `^\\s*(?:\\/\\/|\\/\\*+|\\*|#|--|;|<!--|[rbuf]?(?:"""|'''))\\s*(${ID_TOKEN}):`
-);
+const LEADING_ID = new RegExp(`^\\s*(?:\\/\\/|\\/\\*+|\\*|#|--|;|<!--|[rbuf]?(?:"""|'''))\\s*(${ID_TOKEN}):`);
 // A line inside a Python docstring has no marker: only comment and docstring lines reach a comment-only
 // rule, so a Python line that starts with an id and a colon is a docstring body line.
 const LEADING_ID_IN_DOCSTRING = new RegExp(`^\\s*(${ID_TOKEN}):`);
@@ -146,7 +144,8 @@ const NOT_A_LEADING_ID = /^(?:A[3-5]|MD5|ES[56]|IE11|EC2|V\d+(?:\.\d+)*|P-\d{3})
 
 function leadingIdLabel(subject: string, file: FileContext): boolean {
   const id =
-    LEADING_ID.exec(subject)?.[1] ?? (file.path.endsWith(".py") ? LEADING_ID_IN_DOCSTRING.exec(subject)?.[1] : undefined);
+    LEADING_ID.exec(subject)?.[1] ??
+    (file.path.endsWith(".py") ? LEADING_ID_IN_DOCSTRING.exec(subject)?.[1] : undefined);
   return id !== undefined && !NOT_A_LEADING_ID.test(id) && !definedInFile(id, file);
 }
 
@@ -167,7 +166,9 @@ function pythonTestNameWithId(subject: string): boolean {
   if (name === undefined) {
     return false;
   }
-  return [...name.matchAll(/_([a-z]{1,2}\d{1,2})(?:_|\b)/g)].some((token) => !NOT_AN_ID.test((token[1] ?? "").toUpperCase()));
+  return [...name.matchAll(/_([a-z]{1,2}\d{1,2})(?:_|\b)/g)].some(
+    (token) => !NOT_AN_ID.test((token[1] ?? "").toUpperCase())
+  );
 }
 
 // Bare ids that are not the ones a label leads with: "R1 and R2 cover", "per D35". A pair or a "per" cite
@@ -221,7 +222,11 @@ const DATE = /(?<!["']|\bafter )\b20\d\d-\d\d-\d\d\b(?!["'])/;
 const RULES: Rule[] = [
   { name: "ADR number", test: /\bADRs?[\s-]?#?\d/, skipFiles: [/\.md$/] },
   // The id after "audit" is matched case-sensitively, so "audit" near a lowercase token such as v2 or h2 is prose.
-  { name: "audit with a date or id", test: /\b(?:[Aa]udit|AUDIT)s?\b[^\n]{0,20}?(\b20\d\d-\d\d-\d\d\b|\b[A-Z]\d{1,2}\b)/, skip: AUDIT_PRODUCT_PATHS },
+  {
+    name: "audit with a date or id",
+    test: /\b(?:[Aa]udit|AUDIT)s?\b[^\n]{0,20}?(\b20\d\d-\d\d-\d\d\b|\b[A-Z]\d{1,2}\b)/,
+    skip: AUDIT_PRODUCT_PATHS
+  },
   // A date quoted as an example value ("2026-05-14", @"2026-01-01", `2026-01-31`) or a threshold a rule
   // compares against ("after 2020-01-01") is data, not a decision date.
   // A dated upstream commit or release (a hash beside its date, "QuickJS of 2021-03-27") is an upstream fact.
@@ -231,14 +236,22 @@ const RULES: Rule[] = [
     name: "date in a comment",
     test: (subject) => DATE.test(subject.replace(/`[^`]*`/g, "``")),
     commentOnly: true,
-    except: /^## \[\d+\.\d+\.\d+[^\]]*\] - 20\d\d-\d\d-\d\d$|\bcommit [0-9a-f]{7,}, 20\d\d-\d\d-\d\d|\b[0-9a-f]{7,} \(20\d\d-\d\d-\d\d|20\d\d-\d\d-\d\d \([0-9a-f]{7,}\)|\bQuickJS (?:of|since) 20\d\d-\d\d-\d\d|\[--date 20\d\d-\d\d-\d\d\]|\b20\d\d-\d\d-\d\d to 20\d\d-\d\d-\d\d\b/
+    except:
+      /^## \[\d+\.\d+\.\d+[^\]]*\] - 20\d\d-\d\d-\d\d$|\bcommit [0-9a-f]{7,}, 20\d\d-\d\d-\d\d|\b[0-9a-f]{7,} \(20\d\d-\d\d-\d\d|20\d\d-\d\d-\d\d \([0-9a-f]{7,}\)|\bQuickJS (?:of|since) 20\d\d-\d\d-\d\d|\[--date 20\d\d-\d\d-\d\d\]|\b20\d\d-\d\d-\d\d to 20\d\d-\d\d-\d\d\b/
   },
   { name: "refuter", test: /\brefuters?\b/i },
   { name: "spike", test: /(?<!\b(?:heap|memory|cpu|load|traffic|latency|usage) )\bspikes?\b/i },
   { name: "user decision", test: /\buser[- ]decisions?\b/i },
-  { name: "the user asked/chose/decided", test: /\bthe user (asked|chose|decided|wanted|approved|rejected|said|requested)\b/i },
+  {
+    name: "the user asked/chose/decided",
+    test: /\bthe user (asked|chose|decided|wanted|approved|rejected|said|requested)\b/i
+  },
   // The root .gitignore names the folder it ignores; the walk's own tests feed it that folder as a fixture.
-  { name: ".claude/ folder", test: /\.claude\//, skip: [/^\.gitignore$/, /^packages\/datum\/tests\/repo-files\.test\.ts$/] },
+  {
+    name: ".claude/ folder",
+    test: /\.claude\//,
+    skip: [/^\.gitignore$/, /^packages\/datum\/tests\/repo-files\.test\.ts$/]
+  },
   { name: "decision id", test: /\bdecisions? [A-Z]\d{1,3}\b/ },
   // "the Q-J1 decision", "the K8 decision".
   { name: "named decision", test: /\b[A-Z]-[A-Z]\d+ decision\b|\bthe [A-Z]{1,2}-?[A-Z]?\d+ decision\b/ },
@@ -274,7 +287,11 @@ const RULES: Rule[] = [
     commentOrTitle: true
   },
   // "the K8 budget", "L10's recipe", "G1 spellings", "engine spec E2".
-  { name: "id naming a corpus or budget", test: /\b[A-Z]{1,2}\d{1,2}(?:'s)? (?:corpus|recipe|budget|spellings?)\b|\bspec [A-Z]\d/, commentOrTitle: true },
+  {
+    name: "id naming a corpus or budget",
+    test: /\b[A-Z]{1,2}\d{1,2}(?:'s)? (?:corpus|recipe|budget|spellings?)\b|\bspec [A-Z]\d/,
+    commentOrTitle: true
+  },
   { name: "the user's request", test: /\bthe user'?s (?:request|choice|ruling)\b/i, commentOrTitle: true },
   // A divider that labels a section with an id: "// ---- C9 ----".
   { name: "divider led by an id", test: dividerLedById, commentOnly: true },
@@ -295,17 +312,37 @@ const RULES: Rule[] = [
   { name: "finding number", test: /\bfindings? \d/i, commentOrTitle: true },
   { name: "research section", test: /\bresearch sections?\b/i, commentOrTitle: true },
   { name: "ruling number", test: /\brulings? \d/i, commentOrTitle: true },
-  { name: "decisions file or coordinator", test: /\bdecisions(?:\.md| file)\b|\(decisions, |\bcoordinator\b/i, commentOrTitle: true },
-  { name: "review number or round", test: /\breview \d(?! of \d)|\((?:first|second|third|fourth|fifth|final) review\)/i, commentOrTitle: true },
-  { name: "wave or sweep", test: /\b[Ff]inal wave\b|\b[Ww]aves? (?:[A-Z]|\d+)\b|\bi18n sweeps?\b/, commentOrTitle: true },
+  {
+    name: "decisions file or coordinator",
+    test: /\bdecisions(?:\.md| file)\b|\(decisions, |\bcoordinator\b/i,
+    commentOrTitle: true
+  },
+  {
+    name: "review number or round",
+    test: /\breview \d(?! of \d)|\((?:first|second|third|fourth|fifth|final) review\)/i,
+    commentOrTitle: true
+  },
+  {
+    name: "wave or sweep",
+    test: /\b[Ff]inal wave\b|\b[Ww]aves? (?:[A-Z]|\d+)\b|\bi18n sweeps?\b/,
+    commentOrTitle: true
+  },
   {
     name: "item or request id",
     test: /\(items? \d+\)|\b[a-z]-[a-z]+(?:-[a-z]+)*[ -](?:request|driver|ruling|item) \d/,
     commentOrTitle: true
   },
-  { name: "spec section number", test: new RegExp(`(?<!\\b${STANDARD}\\s)\\bspec sections? \\d`, "i"), commentOrTitle: true },
+  {
+    name: "spec section number",
+    test: new RegExp(`(?<!\\b${STANDARD}\\s)\\bspec sections? \\d`, "i"),
+    commentOrTitle: true
+  },
   { name: "design board", test: /\bboards? [A-Z]\b/, commentOrTitle: true },
-  { name: "build batch or change scope", test: /\b(?:later|earlier|next) batches\b|\boutside this change\b/i, commentOrTitle: true },
+  {
+    name: "build batch or change scope",
+    test: /\b(?:later|earlier|next) batches\b|\boutside this change\b/i,
+    commentOrTitle: true
+  },
   { name: "phase numeral", test: /\(Phase [IVX]+\)/, commentOrTitle: true },
   { name: "mockup", test: /\bmock-?ups?\b/i, commentOrTitle: true }
 ];
@@ -371,7 +408,6 @@ function matches(rule: Rule, subject: string, file: FileContext): boolean {
   return typeof rule.test === "function" ? rule.test(subject, file) : rule.test.test(subject);
 }
 
-
 /*
  * Personal data. A path from someone's machine, the scratch folder a tool session writes to, or a
  * personal mailbox reaches the public tree by accident and cannot be taken back once published.
@@ -386,7 +422,20 @@ const SESSION_SCRATCH = /\/tmp\/claude-/;
 
 // Names that stand for "some user" in a negative test: the strings a redaction or a leak check is
 // fed, a container's service account, and the placeholder users of an example path.
-const PLACEHOLDER_HOMES = new Set(["someone", "app", "a", "ada", "a.wasm", "user", "username", "runner", "node", "ubuntu", "vscode", "root"]);
+const PLACEHOLDER_HOMES = new Set([
+  "someone",
+  "app",
+  "a",
+  "ada",
+  "a.wasm",
+  "user",
+  "username",
+  "runner",
+  "node",
+  "ubuntu",
+  "vscode",
+  "root"
+]);
 
 // An email address: a local part, an at sign and a domain that ends in letters, so a package pinned as
 // name@1.2.3 and an image called icon@2x.png are not read as one.
@@ -399,7 +448,8 @@ const PLACEHOLDER_DOMAIN =
 // The project's own role mailboxes; a person's address at the project domain is still personal.
 const PROJECT_ADDRESS = /^(?:conduct|contact|hello|maintainers|security|noreply)@argusvane\.com$/i;
 // A file name after an at sign (icon@2x.png, a retina image) ends in an extension, not a top-level domain.
-const FILE_SUFFIX = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|js|mjs|cjs|ts|tsx|json|woff2?|ttf|map|html|md|txt)$/i;
+const FILE_SUFFIX =
+  /\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|js|mjs|cjs|ts|tsx|json|woff2?|ttf|map|html|md|txt)$/i;
 // A local part that is a role or a Git remote's user, not a person.
 const ROLE_LOCAL = /^(?:noreply|no-reply|git|user|maintainers|security)$/i;
 // A refusal's `code@path` (kinds.base.invalid@definition.kinds) and a presentation alias's
@@ -411,12 +461,26 @@ const IDENTIFIER_EMAILS = new Set(["their_phone@reach.tel", "text@address.city"]
 const THIRD_PARTY_TEXT = /(^|\/)(?:licenses?|vendor|vendored|third_party)\/|(^|\/)(?:LICEN[CS]E|NOTICE|COPYING)[^/]*$/;
 const LOCKFILE = /(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|uv\.lock|poetry\.lock)$/;
 // A lockfile's reference to a package by an absolute path on the machine that resolved it.
-const LOCKFILE_ABSOLUTE_REFERENCE = /["'](?:file|link):(?:\/\/)?(?:\/|[A-Za-z]:[\\/])|\b(?:path|directory)\s*=\s*"(?:\/|[A-Za-z]:[\\/])/;
+const LOCKFILE_ABSOLUTE_REFERENCE =
+  /["'](?:file|link):(?:\/\/)?(?:\/|[A-Za-z]:[\\/])|\b(?:path|directory)\s*=\s*"(?:\/|[A-Za-z]:[\\/])/;
 
 // Paths that name the tooling of the process or a person's machine. The current user's own name counts
 // too, unless it is a name every runner shares.
-const PERSONAL_PATH_PARTS = /(^|\/)(?:\.claude|\.rtk|CLAUDE\.md|tasks\.md|Users)(\/|$)|^home\/[^/]+\/|-Users-|claude-\d{3,}|private-tmp/;
-const SHARED_ACCOUNT_NAMES = new Set(["runner", "ubuntu", "docker", "vagrant", "builder", "buildkite", "jenkins", "gitpod", "codespace", "github", "node"]);
+const PERSONAL_PATH_PARTS =
+  /(^|\/)(?:\.claude|\.rtk|CLAUDE\.md|tasks\.md|Users)(\/|$)|^home\/[^/]+\/|-Users-|claude-\d{3,}|private-tmp/;
+const SHARED_ACCOUNT_NAMES = new Set([
+  "runner",
+  "ubuntu",
+  "docker",
+  "vagrant",
+  "builder",
+  "buildkite",
+  "jenkins",
+  "gitpod",
+  "codespace",
+  "github",
+  "node"
+]);
 
 function currentUserName(): string | undefined {
   try {
@@ -431,7 +495,13 @@ function personalPathHit(path: string, account: string | undefined): string | un
   if (PERSONAL_PATH_PARTS.test(path)) {
     return "a path of the process tooling or a home directory";
   }
-  if (account !== undefined && path.toLowerCase().split(/[^a-z0-9]+/).includes(account)) {
+  if (
+    account !== undefined &&
+    path
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .includes(account)
+  ) {
     return "the name of the account that built the tree";
   }
   return undefined;
@@ -459,7 +529,14 @@ function personalContentHits(line: string, path: string): string[] {
   if (line.includes("@") && !THIRD_PARTY_TEXT.test(path)) {
     for (const email of line.matchAll(EMAIL)) {
       const [address = "", local = "", domain = ""] = email;
-      if (!PLACEHOLDER_DOMAIN.test(domain) && !FILE_SUFFIX.test(domain) && !ROLE_LOCAL.test(local) && !IDENTIFIER_DOMAIN.test(domain) && !IDENTIFIER_EMAILS.has(address) && !PROJECT_ADDRESS.test(address)) {
+      if (
+        !PLACEHOLDER_DOMAIN.test(domain) &&
+        !FILE_SUFFIX.test(domain) &&
+        !ROLE_LOCAL.test(local) &&
+        !IDENTIFIER_DOMAIN.test(domain) &&
+        !IDENTIFIER_EMAILS.has(address) &&
+        !PROJECT_ADDRESS.test(address)
+      ) {
         hits.push("email address");
       }
     }
@@ -570,13 +647,20 @@ describe("process references", () => {
     expect(kinds("cwd: /private/tmp/claude-501/session")).toEqual(["scratch folder of a tool session"]);
     expect(kinds("contact jane.doe@gmail.com")).toEqual(["email address"]);
     expect(kinds("contact jane.doe@acme.example, ada@example.com, hello@argusvane.com, a@b.co")).toEqual([]);
-    expect(kinds("git@github.com:org/repo.git, 12345+jdoe@users.noreply.github.com, pkg@1.2.3, icon@2x.png")).toEqual([]);
+    expect(kinds("git@github.com:org/repo.git, 12345+jdoe@users.noreply.github.com, pkg@1.2.3, icon@2x.png")).toEqual(
+      []
+    );
     expect(kinds("ignores /Users/someone/own.wasm and /home/app/src")).toEqual([]);
     expect(kinds("WORKDIR /home/node/app, /home/runner/work/x, https://www.example.ca/en/home/page")).toEqual([]);
     expect(kinds("contact jane@argusvane.com")).toEqual(["email address"]);
-    expect(kinds('Copyright 2020 Jane <jane@uni.edu>', "packages/x/notices/licenses/y-1.0.txt")).toEqual([]);
-    expect(kinds('"resolved": "file:/Users/jdoe/lib"', "package-lock.json")).toEqual(["home directory path", "lockfile reference by an absolute path"]);
-    expect(kinds('"resolved": "file:/srv/lib"', "package-lock.json")).toEqual(["lockfile reference by an absolute path"]);
+    expect(kinds("Copyright 2020 Jane <jane@uni.edu>", "packages/x/notices/licenses/y-1.0.txt")).toEqual([]);
+    expect(kinds('"resolved": "file:/Users/jdoe/lib"', "package-lock.json")).toEqual([
+      "home directory path",
+      "lockfile reference by an absolute path"
+    ]);
+    expect(kinds('"resolved": "file:/srv/lib"', "package-lock.json")).toEqual([
+      "lockfile reference by an absolute path"
+    ]);
     expect(kinds('"resolved": "file:../lib", "author": "Jane <jane@uni.edu>"', "package-lock.json")).toEqual([]);
     expect(personalPathHit("docs/Users/jdoe/notes.md", undefined)).toBeDefined();
     expect(personalPathHit(".claude/settings.json", undefined)).toBeDefined();

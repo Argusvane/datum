@@ -30,11 +30,26 @@ function viewport(width: number, height: number): void {
 }
 
 function rectOf(left: number, top: number, width: number, height: number): DOMRect {
-  return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({})
+  } as DOMRect;
 }
 
 /** A shell with its box, a panel inside it, and the panel's dialog two shadow roots down. */
-function mountShell(box: DOMRect): { shell: HTMLElement; wrap: HTMLElement; dialog: HTMLDialogElement; setBox: (next: DOMRect) => void } {
+function mountShell(box: DOMRect): {
+  shell: HTMLElement;
+  wrap: HTMLElement;
+  dialog: HTMLDialogElement;
+  setBox: (next: DOMRect) => void;
+} {
   const shell = document.createElement("datum-builder");
   const shellRoot = shell.attachShadow({ mode: "open" });
   const wrap = document.createElement("div");
@@ -167,14 +182,18 @@ describe("builder modal placement", () => {
   it("has every dialog's styles read the builder's box", () => {
     // Each sheet that styles a <dialog> places it by the shared inset, and no rule of a dialog
     // (or of the two boxes inside one that are sized against it) sizes by the bare window.
-    const sheets = sources(BUILDER_DIR).filter((path) => /^\s*(:host\(\[data-phone\]\) )?dialog\.[\w-]+ \{/m.test(readFileSync(path, "utf8")));
+    const sheets = sources(BUILDER_DIR).filter((path) =>
+      /^\s*(:host\(\[data-phone\]\) )?dialog\.[\w-]+ \{/m.test(readFileSync(path, "utf8"))
+    );
     expect(sheets.length).toBeGreaterThanOrEqual(5);
     for (const path of sheets) {
       const text = readFileSync(path, "utf8");
       const name = relative(BUILDER_DIR, path);
       expect(text.includes("${MODAL_INSET}"), `${name} places its dialog by MODAL_INSET`).toBe(true);
       const rules = text.match(/^[^\n{}]*(?:dialog\.|\.palette-box|\.ex-table-wrap)[^\n{}]*\{[^}]*\}/gm) ?? [];
-      const windowSized = rules.filter((rule) => /\b100d?v[wh]\b|\b\d+v[wh]\b/.test(rule.replace(/var\(--db-modal-[hw], 100d?v[hw]\)/g, "")));
+      const windowSized = rules.filter((rule) =>
+        /\b100d?v[wh]\b|\b\d+v[wh]\b/.test(rule.replace(/var\(--db-modal-[hw], 100d?v[hw]\)/g, ""))
+      );
       expect(windowSized, `${name} sizes a dialog by the window`).toEqual([]);
     }
     expect(MODAL_INSET).toContain("--db-modal-inset");

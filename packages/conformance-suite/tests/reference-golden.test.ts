@@ -1,10 +1,24 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { formulaFunctionSignatures, kernelDocumentDigest, kernelSha256Hex, kernelStableStringify, kernelUtf8Binary, runKernel } from "@argusvane/datum-engine";
+import {
+  formulaFunctionSignatures,
+  kernelDocumentDigest,
+  kernelSha256Hex,
+  kernelStableStringify,
+  kernelUtf8Binary,
+  runKernel
+} from "@argusvane/datum-engine";
 import { describe, expect, it } from "vitest";
 
-import { BUNDLED_GOLDEN, BUNDLED_GOLDEN_ABI, chooseGolden, GOLDEN_DOCUMENT_INPUTS, goldenCaseContext, type GoldenFile } from "../src/fixtures/golden.js";
+import {
+  BUNDLED_GOLDEN,
+  BUNDLED_GOLDEN_ABI,
+  chooseGolden,
+  GOLDEN_DOCUMENT_INPUTS,
+  goldenCaseContext,
+  type GoldenFile
+} from "../src/fixtures/golden.js";
 import { canonicalText, referenceDigest, sha256Hex } from "../src/reference/canonical.js";
 import { ProgramSession } from "../src/runners/program/session.js";
 import { builtProgramText } from "./helpers/programs.js";
@@ -19,7 +33,9 @@ interface SharedCase {
   codeUnit: string;
   divergent: boolean;
 }
-const sharedCases = JSON.parse(readFileSync(join(REPO_ROOT, "integrations/shared/fixtures/canonical.json"), "utf8")) as SharedCase[];
+const sharedCases = JSON.parse(
+  readFileSync(join(REPO_ROOT, "integrations/shared/fixtures/canonical.json"), "utf8")
+) as SharedCase[];
 
 describe("the independent reference serializer", () => {
   it("writes the canonical form the shared fixtures pin, for every case", () => {
@@ -49,7 +65,9 @@ describe("the independent reference serializer", () => {
   });
 
   it("puts array-index keys first and ascending, then the rest by UTF-16 code unit", () => {
-    expect(canonicalText(JSON.parse('{"b":1,"10":1,"a":1,"2":1,"01":1,"B":1}'))).toBe('{"2":1,"10":1,"01":1,"B":1,"a":1,"b":1}');
+    expect(canonicalText(JSON.parse('{"b":1,"10":1,"a":1,"2":1,"01":1,"B":1}'))).toBe(
+      '{"2":1,"10":1,"01":1,"B":1,"a":1,"b":1}'
+    );
     expect(canonicalText({ z: undefined, a: [undefined, 1] })).toBe('{"a":[null,1]}');
   });
 });
@@ -63,14 +81,21 @@ describe("golden/abi-1.0.json", () => {
   });
 
   it("judges a program of another ABI, or of an unknown one, against the same file with a warning", () => {
-    expect(chooseGolden("2.0.0")).toMatchObject({ golden, file: BUNDLED_GOLDEN_ABI, warning: expect.stringMatching(/answers ABI 2\.0\.0/) });
+    expect(chooseGolden("2.0.0")).toMatchObject({
+      golden,
+      file: BUNDLED_GOLDEN_ABI,
+      warning: expect.stringMatching(/answers ABI 2\.0\.0/)
+    });
     expect(chooseGolden("1.2.0").warning).toMatch(/answers ABI 1\.2\.0/);
     expect(chooseGolden(undefined).warning).toMatch(/unknown/);
   });
 
   it("holds canonical text and digests the independent reference reproduces from the stored input", () => {
     const own = GOLDEN_DOCUMENT_INPUTS.map((document) => document.name);
-    expect(golden.documents.map((document) => document.name)).toEqual([...own, ...sharedCases.map((fixture) => `shared: ${fixture.name}`)]);
+    expect(golden.documents.map((document) => document.name)).toEqual([
+      ...own,
+      ...sharedCases.map((fixture) => `shared: ${fixture.name}`)
+    ]);
     for (const document of golden.documents) {
       const reference = referenceDigest(JSON.parse(document.input));
       expect(document.canonical, document.name).toBe(reference.canonical);
@@ -95,7 +120,9 @@ describe("golden/abi-1.0.json", () => {
       expect(run.text?.length).toBe(golden.goldenCase.canonicalLength);
       expect(sha256Hex(run.text ?? "")).toBe(golden.goldenCase.canonicalSha256);
       // The in-process kernel over the same wire text gives the same bytes: the golden file is the kernel's, not a lucky program's.
-      const inProcess = kernelStableStringify(runKernel(JSON.parse(wire) as never, [], undefined, formulaFunctionSignatures()));
+      const inProcess = kernelStableStringify(
+        runKernel(JSON.parse(wire) as never, [], undefined, formulaFunctionSignatures())
+      );
       expect(sha256Hex(inProcess)).toBe(golden.goldenCase.canonicalSha256);
     } finally {
       session.dispose();

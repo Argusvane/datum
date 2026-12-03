@@ -119,7 +119,10 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         options.program = value;
         break;
       case "--report": {
-        const formats = value.split(",").map((part) => part.trim()).filter((part) => part !== "");
+        const formats = value
+          .split(",")
+          .map((part) => part.trim())
+          .filter((part) => part !== "");
         for (const format of formats) {
           if (!(REPORT_FORMATS as readonly string[]).includes(format)) {
             throw new UsageError(`--report is json, junit or md, not "${format}"`);
@@ -181,7 +184,9 @@ export function parseArgs(argv: readonly string[]): CliOptions {
   if (options.program !== undefined && options.runner === "runtime") {
     // The runtime side never loads a sandbox program, so a broken one would pass unseen and the
     // report would name a program nothing ran on.
-    throw new UsageError("--program is the kernel side's program; --runner runtime does not run it (use kernel or both)");
+    throw new UsageError(
+      "--program is the kernel side's program; --runner runtime does not run it (use kernel or both)"
+    );
   }
   return options;
 }

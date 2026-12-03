@@ -91,7 +91,13 @@ function editDistance(a: string, b: string): number {
     const current = [row];
     for (let column = 1; column <= b.length; column += 1) {
       const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      current.push(Math.min((previous[column] as number) + 1, (current[column - 1] as number) + 1, (previous[column - 1] as number) + cost));
+      current.push(
+        Math.min(
+          (previous[column] as number) + 1,
+          (current[column - 1] as number) + 1,
+          (previous[column - 1] as number) + cost
+        )
+      );
     }
     previous = current;
   }
@@ -410,7 +416,11 @@ export function locateJsonSyntaxError(text: string): { message: string; offset: 
  * parse, or parses to something that is not this component's JSON, is a problem; anything else
  * is the id, configuration and rules to draft.
  */
-export function readComponentJson(text: string, node: ComponentNode, options: ComponentJsonReadOptions): ComponentJsonRead {
+export function readComponentJson(
+  text: string,
+  node: ComponentNode,
+  options: ComponentJsonReadOptions
+): ComponentJsonRead {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -434,7 +444,10 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
     if ((SHOWN_KEYS as readonly string[]).includes(key) || (FIXED_KEYS as readonly string[]).includes(key)) {
       continue;
     }
-    return refuse(`"${key}" is not part of a component, which has "id", "type", "configuration" and "rules". A setting goes inside "configuration".`, key);
+    return refuse(
+      `"${key}" is not part of a component, which has "id", "type", "configuration" and "rules". A setting goes inside "configuration".`,
+      key
+    );
   }
   if (!("id" in parsed)) {
     return refuse('The component needs an "id".');
@@ -450,7 +463,10 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
     return refuse(componentIdProblem(parsed.id)!, "id");
   }
   if ("type" in parsed && parsed.type !== node.type) {
-    return refuse(`The type cannot change: this component is a "${node.type}". Add a new component of the other type instead.`, "type");
+    return refuse(
+      `The type cannot change: this component is a "${node.type}". Add a new component of the other type instead.`,
+      "type"
+    );
   }
   if (!isRecord(parsed.configuration)) {
     return refuse(
@@ -468,7 +484,10 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
     }
   }
   if ("children" in parsed && !same(parsed.children, node.children)) {
-    return refuse('"children" cannot be applied here: children are edited on the canvas. Take it out to apply the rest.', "children");
+    return refuse(
+      '"children" cannot be applied here: children are edited on the canvas. Take it out to apply the rest.',
+      "children"
+    );
   }
   if ("collection" in parsed && !same(parsed.collection, node.collection)) {
     return refuse('"collection" cannot change here. Take it out to apply the rest.', "collection");
@@ -486,16 +505,27 @@ export function readComponentJson(text: string, node: ComponentNode, options: Co
       // Only a rule the text changes is checked: one the component already carries applies as it is.
       // The compile copies a key it does not know as written and never runs it, so a misspelt
       // key (`visiblewhen`) would sit in the definition doing nothing.
-      const changed = rule !== null && !(Object.prototype.hasOwnProperty.call(current, key) && same(rule, current[key]));
+      const changed =
+        rule !== null && !(Object.prototype.hasOwnProperty.call(current, key) && same(rule, current[key]));
       if (changed && !kernelIsRuleKey(key)) {
-        return refuse(`"${key}" is not a rule the form applies, so it would never run. ${ruleKeySuggestion(key)}`, key, "rules");
+        return refuse(
+          `"${key}" is not a rule the form applies, so it would never run. ${ruleKeySuggestion(key)}`,
+          key,
+          "rules"
+        );
       }
       // A rule is a formula string, or the object form { formula, run }.
       if (changed && !isRuleSourceShape(rule)) {
-        return refuse(`The rule "${key}" is not a valid rule: a formula string, or { "formula", "run" }.`, key, "rules");
+        return refuse(
+          `The rule "${key}" is not a valid rule: a formula string, or { "formula", "run" }.`,
+          key,
+          "rules"
+        );
       }
     }
-    const kept = Object.fromEntries(Object.entries(parsed.rules).filter(([, rule]) => rule !== null && rule !== undefined));
+    const kept = Object.fromEntries(
+      Object.entries(parsed.rules).filter(([, rule]) => rule !== null && rule !== undefined)
+    );
     rules = Object.keys(kept).length > 0 ? (kept as ComponentRules) : undefined;
   }
   // A setting the site manages stays as it is: the text may carry it unchanged, never change it.

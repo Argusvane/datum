@@ -42,11 +42,18 @@ describe("the flow map's words", () => {
 
   it("name a page by its title in the preview locale, through the page's address", () => {
     const translations: FormTranslations = {
-      fr: { journeys: { apply: { pages: { details: { title: { text: "Vos coordonnées", source: sourceHash("Your details") } } } } } }
+      fr: {
+        journeys: {
+          apply: { pages: { details: { title: { text: "Vos coordonnées", source: sourceHash("Your details") } } } }
+        }
+      }
     };
     expect(addressOf.journeyPage("apply", "details", "title").path).toEqual(["pages", "details", "title"]);
     const index = indexJourneyForm(FORM, "fr");
-    const map = mapOver((name, id) => ({ ...mapWords(FORM, name), pageName: (page) => pageName(page, index, "fr", { translations }, id) }));
+    const map = mapOver((name, id) => ({
+      ...mapWords(FORM, name),
+      pageName: (page) => pageName(page, index, "fr", { translations }, id)
+    }));
     map.show(subjectOf(JOURNEY));
     const text = map.element.textContent ?? "";
     expect(text).toContain("Vos coordonnées");

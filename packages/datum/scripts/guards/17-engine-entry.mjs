@@ -47,9 +47,15 @@ const FORBIDDEN = [
   [/^bindings\//, "a design-system binding"],
   [/(^|\/)node_modules\/lit(-html)?\//, "lit-html"],
   [/^engine\/form-engine\/render\/(pdf|print)\//, "a drawing pipeline (PDF or print)"],
-  [/^engine\/form-engine\/builder\/(web-component|journey-designer|pdf-designer|logic|data|languages)\//, "a builder surface"],
+  [
+    /^engine\/form-engine\/builder\/(web-component|journey-designer|pdf-designer|logic|data|languages)\//,
+    "a builder surface"
+  ],
   [/^engine\/form-engine\/agent\//, "the agent tools"],
-  [/^engine\/form-engine\/render\/core\/journey-(render|review)/, "a journey's drawing (the render kit or the Check answers list)"],
+  [
+    /^engine\/form-engine\/render\/core\/journey-(render|review)/,
+    "a journey's drawing (the render kit or the Check answers list)"
+  ],
   [/^src\/journey-(engine|review)-(chunk|loader)\.ts$/, "the element's journeys chunk or its loader"]
 ];
 const DOM_GLOBALS = ["document", "window", "customElements", "HTMLElement"];
@@ -69,27 +75,48 @@ export default function guard({ files, read, expect, sourcesOf }) {
   if (!files.includes(name)) {
     return;
   }
-  expect(!files.some((file) => file.startsWith("datum-engine-")), "datum-engine.js has chunks beside it; the entry is one file (vite.config.ts codeSplitting: false)");
+  expect(
+    !files.some((file) => file.startsWith("datum-engine-")),
+    "datum-engine.js has chunks beside it; the entry is one file (vite.config.ts codeSplitting: false)"
+  );
   const text = PROSE.reduce((left, prose) => left.split(prose).join(""), read(name));
   expect(!/\bimport\s*\(/.test(text), "datum-engine.js imports a file at run time; the entry is one file");
-  expect(!/(?:from|import)\s*["'`]\.{0,2}\//.test(text), "datum-engine.js imports another file statically; the entry is one file");
+  expect(
+    !/(?:from|import)\s*["'`]\.{0,2}\//.test(text),
+    "datum-engine.js imports another file statically; the entry is one file"
+  );
   for (const global of DOM_GLOBALS) {
-    expect(!new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text), `datum-engine.js names the DOM global ${global}; the entry must load and run with no DOM`);
+    expect(
+      !new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text),
+      `datum-engine.js names the DOM global ${global}; the entry must load and run with no DOM`
+    );
   }
   expect(!text.includes(SANDBOX), "datum-engine.js carries the validation sandbox; it is datum-wasm.js's alone");
   expect(!text.includes(KERNEL), "datum-engine.js carries the PDF kernel; it is datum-pdf.js's");
-  expect(text.includes(JOURNEY_ENGINE), "datum-engine.js does not carry the journeys runtime; src/engine.ts builds every runtime with EagerJourneyEngine");
+  expect(
+    text.includes(JOURNEY_ENGINE),
+    "datum-engine.js does not carry the journeys runtime; src/engine.ts builds every runtime with EagerJourneyEngine"
+  );
   const sources = sourcesOf(name);
   for (const source of JOURNEY_SOURCES) {
-    expect(sources.includes(source), `datum-engine.js.map does not name ${source}; the journeys runtime is part of the entry`);
+    expect(
+      sources.includes(source),
+      `datum-engine.js.map does not name ${source}; the journeys runtime is part of the entry`
+    );
   }
   for (const source of sources) {
     if (source.startsWith("src/")) {
-      expect(PACKAGE_SOURCES.has(source), `datum-engine.js.map names ${source}; the entry reaches only the runtime factory and its DOM-free sources (guards/17-engine-entry.mjs)`);
+      expect(
+        PACKAGE_SOURCES.has(source),
+        `datum-engine.js.map names ${source}; the entry reaches only the runtime factory and its DOM-free sources (guards/17-engine-entry.mjs)`
+      );
       continue;
     }
     if (source.startsWith("engine/form-engine/render/web-component/")) {
-      expect(WEB_COMPONENT_HELPERS.has(source), `datum-engine.js.map names ${source}, a module of the form element's; the entry draws nothing`);
+      expect(
+        WEB_COMPONENT_HELPERS.has(source),
+        `datum-engine.js.map names ${source}, a module of the form element's; the entry draws nothing`
+      );
       continue;
     }
     for (const [pattern, what] of FORBIDDEN) {

@@ -13,7 +13,14 @@ import {
 } from "../../core/localization/form-texts.js";
 import type { FormError } from "../../core/errors/form-error.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { addressOf, resolveText, type EngineWordSources, type FormTranslations, type LanguagePack, type TextSources } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type EngineWordSources,
+  type FormTranslations,
+  type LanguagePack,
+  type TextSources
+} from "../../core/localization/translations.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { RenderComponentModel, RenderNotice } from "./component-model.js";
 import { asRecord } from "../../core/util/values.js";
@@ -66,7 +73,11 @@ export function createComponentMessageResolver(
   // there is a locale to word them in (see `withWordedErrors`).
   const text =
     options.locale !== undefined
-      ? createFormTextResolver(options.locale, options.texts, options.bindingTexts, { translations: options.translations, catalog: options.translationCatalog, pack: options.pack })
+      ? createFormTextResolver(options.locale, options.texts, options.bindingTexts, {
+          translations: options.translations,
+          catalog: options.translationCatalog,
+          pack: options.pack
+        })
       : undefined;
   const modelsById = new Map(output.components.map((model) => [model.id, model]));
   const authored = new Map<string, ValidationMessageCatalog | undefined>();
@@ -120,7 +131,11 @@ function withWordedErrors(
 ): ValidationMessageCatalog | undefined {
   let filled: ValidationMessageCatalog | undefined;
   for (const error of model.errors) {
-    if ((filled ?? catalog)?.[error.code] !== undefined || error.message !== undefined || error.parameters?.message !== undefined) {
+    if (
+      (filled ?? catalog)?.[error.code] !== undefined ||
+      error.message !== undefined ||
+      error.parameters?.message !== undefined
+    ) {
       continue;
     }
     const params: Record<string, string | number> = { label: labelInSentence(model.label), Label: model.label };
@@ -132,7 +147,11 @@ function withWordedErrors(
     // A date typed in part is worded per missing part first (`error.dateIncomplete.month-year`):
     // a language whose words for the parts `{{missing}}` cannot carry names them itself.
     const missingKey = error.parameters?.missingKey;
-    const worded = [...(typeof missingKey === "string" ? [`error.${error.code}.${missingKey}`] : []), `error.${error.code}.${model.type}`, `error.${error.code}`]
+    const worded = [
+      ...(typeof missingKey === "string" ? [`error.${error.code}.${missingKey}`] : []),
+      `error.${error.code}.${model.type}`,
+      `error.${error.code}`
+    ]
       .map((key) => ({ key, value: text(key, params) }))
       .find((entry) => entry.value !== entry.key)?.value;
     if (worded !== undefined) {
@@ -151,16 +170,27 @@ function withWordedErrors(
  * summary compares an entry's message with it: a message that reads otherwise was written for the
  * error (`ErrorSummaryEntry.authored`).
  */
-export function createDefaultMessageWording(options: ComponentMessageOptions): (model: RenderComponentModel, error: FormError) => string {
+export function createDefaultMessageWording(
+  options: ComponentMessageOptions
+): (model: RenderComponentModel, error: FormError) => string {
   const locale = options.locale ?? "en";
   const text = createFormTextResolver(locale, undefined, options.bindingTexts, { pack: options.pack });
-  const words: EngineWordSources = { translations: options.translations, catalog: options.translationCatalog, pack: options.pack };
+  const words: EngineWordSources = {
+    translations: options.translations,
+    catalog: options.translationCatalog,
+    pack: options.pack
+  };
   return (model, error) => {
     // The error as the engine raised it, without the words a raiser or an author put on it.
     const { message: _carried, parameters, ...raised } = error;
     const { message: _authored, ...bareParameters } = parameters ?? {};
     const bare: FormError = { ...raised, parameters: bareParameters };
-    return resolveValidationMessage(bare, withWordedErrors(undefined, { errors: [bare], label: model.label, type: model.type }, text), locale, words);
+    return resolveValidationMessage(
+      bare,
+      withWordedErrors(undefined, { errors: [bare], label: model.label, type: model.type }, text),
+      locale,
+      words
+    );
   };
 }
 
@@ -175,7 +205,11 @@ export function labelInSentence(label: string): string {
   const trimmed = label.trim();
   const [first = "", second] = trimmed.split(/\s+/);
   const capitalised = (word: string | undefined): boolean => word !== undefined && /^\p{Lu}/u.test(word);
-  if (/^I(?:['’]\p{L}+)?$/u.test(first) || /\p{Lu}/u.test(first.slice(1)) || (capitalised(first) && capitalised(second))) {
+  if (
+    /^I(?:['’]\p{L}+)?$/u.test(first) ||
+    /\p{Lu}/u.test(first.slice(1)) ||
+    (capitalised(first) && capitalised(second))
+  ) {
     return trimmed;
   }
   return trimmed.charAt(0).toLocaleLowerCase() + trimmed.slice(1);
@@ -196,20 +230,24 @@ export function wordComponentErrors(models: readonly RenderComponentModel[], opt
   const locale = options.locale ?? "en";
   const resolver = createComponentMessageResolver({ components: models }, { ...options, locale });
   // The engine's own sentences in the locale: the form's `texts` translations, the host's over them.
-  const words: EngineWordSources = { translations: options.translations, catalog: options.translationCatalog, pack: options.pack };
+  const words: EngineWordSources = {
+    translations: options.translations,
+    catalog: options.translationCatalog,
+    pack: options.pack
+  };
   const word = (model: RenderComponentModel): void => {
     if (model.errors.length > 0) {
       const catalog = resolver.forModel(model);
-      model.errorMessages = model.blockingErrors.map((error) => resolveValidationMessage(error, catalog, locale, words));
+      model.errorMessages = model.blockingErrors.map((error) =>
+        resolveValidationMessage(error, catalog, locale, words)
+      );
       model.notices = model.errors
         .filter((error): error is FormError & { severity: "warning" | "info" } => !isBlockingError(error))
-        .map(
-          (error): RenderNotice => ({
-            code: error.code,
-            severity: error.severity,
-            message: resolveValidationMessage(error, catalog, locale, words)
-          })
-        );
+        .map((error): RenderNotice => ({
+          code: error.code,
+          severity: error.severity,
+          message: resolveValidationMessage(error, catalog, locale, words)
+        }));
     }
     for (const entry of model.rows?.entries ?? []) {
       entry.forEach(word);
@@ -223,9 +261,16 @@ export function wordComponentErrors(models: readonly RenderComponentModel[], opt
  * a string in the form's default language, worded for the locale at
  * `components › <id> › <key>`; `undefined` when unset or blank.
  */
-export function containerCaptionOf(node: ComponentNode, key: string, locale: string, sources: TextSources): string | undefined {
+export function containerCaptionOf(
+  node: ComponentNode,
+  key: string,
+  locale: string,
+  sources: TextSources
+): string | undefined {
   const raw = asRecord(node.configuration)[key];
-  return typeof raw === "string" && raw.length > 0 ? resolveText(raw, addressOf.component(node.id, key), locale, sources) : undefined;
+  return typeof raw === "string" && raw.length > 0
+    ? resolveText(raw, addressOf.component(node.id, key), locale, sources)
+    : undefined;
 }
 
 /**

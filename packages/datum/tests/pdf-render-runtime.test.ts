@@ -59,11 +59,18 @@ async function paintedWithSupport(setup?: (element: DatumFormElement) => void): 
 describe("renderPdf(runtime)", () => {
   it("draws the bytes the element draws for the same runtime", async () => {
     const element = await paintedWithSupport();
-    const [fromElement, fromRuntime] = await still(async () => [await element.renderPdf(), await renderPdf(element.runtime!, { support })] as const);
+    const [fromElement, fromRuntime] = await still(
+      async () => [await element.renderPdf(), await renderPdf(element.runtime!, { support })] as const
+    );
     expect(fromElement.bytes.length).toBeGreaterThan(1000);
     expect(new TextDecoder().decode(fromElement.bytes.slice(0, 5))).toBe("%PDF-");
     expect(Buffer.from(fromRuntime.bytes).equals(Buffer.from(fromElement.bytes))).toBe(true);
-    expect({ layoutId: fromRuntime.layoutId, themeId: fromRuntime.themeId, fileName: fromRuntime.fileName, pageCount: fromRuntime.pageCount }).toEqual({
+    expect({
+      layoutId: fromRuntime.layoutId,
+      themeId: fromRuntime.themeId,
+      fileName: fromRuntime.fileName,
+      pageCount: fromRuntime.pageCount
+    }).toEqual({
       layoutId: fromElement.layoutId,
       themeId: fromElement.themeId,
       fileName: fromElement.fileName,
@@ -74,11 +81,14 @@ describe("renderPdf(runtime)", () => {
   it("follows the element's PDF theme and the call's locale the same way", async () => {
     const element = await paintedWithSupport((el) => el.setAttribute("pdf-theme", ACME_PDF_THEME.id));
     await until(() => element.renderer!.pdfTheme === ACME_PDF_THEME);
-    const [fromElement, fromRuntime, unthemed] = await still(async () => [
-      await element.renderPdf({ locale: "fr-CA" }),
-      await renderPdf(element.runtime!, { support, theme: ACME_PDF_THEME.id, locale: "fr-CA" }),
-      await renderPdf(element.runtime!, { support, locale: "fr-CA" })
-    ] as const);
+    const [fromElement, fromRuntime, unthemed] = await still(
+      async () =>
+        [
+          await element.renderPdf({ locale: "fr-CA" }),
+          await renderPdf(element.runtime!, { support, theme: ACME_PDF_THEME.id, locale: "fr-CA" }),
+          await renderPdf(element.runtime!, { support, locale: "fr-CA" })
+        ] as const
+    );
     expect(fromElement.themeId).toBe(ACME_PDF_THEME.id);
     expect(Buffer.from(fromRuntime.bytes).equals(Buffer.from(fromElement.bytes))).toBe(true);
     expect(fromRuntime.fileName).toBe(fromElement.fileName);
@@ -93,11 +103,14 @@ describe("renderPdf(runtime)", () => {
     runtime.setValue("fullName", "Ada Lovelace");
     runtime.setValue("subscribe", true);
     runtime.setValue("email", "ada@example.org");
-    const [fromElement, loaded, standalone] = await still(async () => [
-      await element.renderPdf(),
-      await renderPdfLoaded(element.runtime!, { pdf: PDF_MODULE, support }),
-      await renderPdf(runtime, { support })
-    ] as const);
+    const [fromElement, loaded, standalone] = await still(
+      async () =>
+        [
+          await element.renderPdf(),
+          await renderPdfLoaded(element.runtime!, { pdf: PDF_MODULE, support }),
+          await renderPdf(runtime, { support })
+        ] as const
+    );
     expect(Buffer.from(loaded.bytes).equals(Buffer.from(fromElement.bytes))).toBe(true);
     expect(Buffer.from(standalone.bytes).equals(Buffer.from(fromElement.bytes))).toBe(true);
   });

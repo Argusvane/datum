@@ -27,7 +27,10 @@ function answer(request: ExampleRequest): ExampleReply | undefined {
   if (url.pathname !== "/api/visit-types") return undefined;
   const locale = url.searchParams.get("locale") ?? "en";
   const words = WORDING[locale] ?? WORDING[locale.split("-")[0]!] ?? WORDING.en!;
-  return { body: { items: Object.entries(words).map(([value, label]) => ({ value, label })) }, log: [`GET ${request.path}`] };
+  return {
+    body: { items: Object.entries(words).map(([value, label]) => ({ value, label })) },
+    log: [`GET ${request.path}`]
+  };
 }
 
 export const languagesDataSourcesExample: ExampleSpec = {
@@ -37,7 +40,10 @@ export const languagesDataSourcesExample: ExampleSpec = {
       key: "answeredBy",
       label: "The first source is answered by",
       default: "page",
-      choices: [{ value: "page", label: "A function in the page" }, { value: "endpoint", label: "An endpoint, asked with ?locale=" }]
+      choices: [
+        { value: "page", label: "A function in the page" },
+        { value: "endpoint", label: "An endpoint, asked with ?locale=" }
+      ]
     }
   ],
   page(options) {

@@ -54,7 +54,8 @@ export const GCDS_TEXTS: LanguagePackTable = {
     pageOf: "Étape {{n}} de {{total}}",
     checking: "Vérification de vos réponses…",
     serverUnavailable: "Nous n'avons pas pu vérifier vos réponses. Réessayez.",
-    pageRedirected: "La page demandée n'est pas encore disponible. Voici la page la plus proche que vous pouvez ouvrir.",
+    pageRedirected:
+      "La page demandée n'est pas encore disponible. Voici la page la plus proche que vous pouvez ouvrir.",
     change: "Modifier",
     changeHidden: "Modifier {{label}}",
     notProvided: "Non fourni",
@@ -97,9 +98,11 @@ export const GCDS_TEXTS: LanguagePackTable = {
     loading: "Chargement du formulaire…",
     retry: "Réessayer",
     unknownComponent: "Composant inconnu « {{type}} »",
-    unknownComponentHint: "Cette partie du formulaire ne peut pas être affichée : aucun composant n'est enregistré pour ce type. Enregistrez le module qui le fournit.",
+    unknownComponentHint:
+      "Cette partie du formulaire ne peut pas être affichée : aucun composant n'est enregistré pour ce type. Enregistrez le module qui le fournit.",
     formNotShown: "Ce formulaire n'a pas pu être affiché. Vérifiez la connexion et réessayez.",
-    formPartlyShown: "Une partie de ce formulaire n'a pas fini de se charger. Il pourrait ne pas fonctionner comme prévu.",
+    formPartlyShown:
+      "Une partie de ce formulaire n'a pas fini de se charger. Il pourrait ne pas fonctionner comme prévu.",
     fieldPending: "Vérification de cette réponse…",
     imageEmpty: "Aucune adresse d'image",
     optionsLoading: "Chargement des choix…",
@@ -113,5 +116,8 @@ export const GCDS_TEXTS: LanguagePackTable = {
 
 export const GCDS_MESSAGES: LanguagePackTable = {
   en: { required: "Enter information to continue.", pattern: "Use the specified format to continue." },
-  fr: { required: "Saisissez des renseignements pour continuer.", pattern: "Utilisez le format indiqué pour continuer." }
+  fr: {
+    required: "Saisissez des renseignements pour continuer.",
+    pattern: "Utilisez le format indiqué pour continuer."
+  }
 };

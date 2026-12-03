@@ -14,10 +14,25 @@ import { SUBMISSIONS_TEST } from "./submissions-test.js";
 import { TSA } from "./tsa.js";
 
 /** Every capability's module, in the fixed run order (flood last). */
-export const MODULES: readonly CapabilityModule[] = [SUBMISSIONS, SUBMISSIONS_TEST, FORMS, ASSETS, BUILDER, PDF, TSA, PASSKEYS, HARDENING, RUNTIME_DOWN, HOST_CONTEXT, FLOOD];
+export const MODULES: readonly CapabilityModule[] = [
+  SUBMISSIONS,
+  SUBMISSIONS_TEST,
+  FORMS,
+  ASSETS,
+  BUILDER,
+  PDF,
+  TSA,
+  PASSKEYS,
+  HARDENING,
+  RUNTIME_DOWN,
+  HOST_CONTEXT,
+  FLOOD
+];
 
 /** Every case, capability by capability in run order, each capability's cases by their Java @Order. */
-export const CASES: readonly HostCase[] = MODULES.flatMap((module) => [...module.cases].sort((a, b) => a.order - b.order));
+export const CASES: readonly HostCase[] = MODULES.flatMap((module) =>
+  [...module.cases].sort((a, b) => a.order - b.order)
+);
 
 export function moduleOf(capability: Capability): CapabilityModule {
   const found = MODULES.find((module) => module.capability === capability);

@@ -9,10 +9,19 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { buildRenderOutput } from "../form-engine/render/core/render-orchestrator.js";
-import { foldPresentation, presentationNodes, type PresentationFoldOptions, type PresentationNode } from "../form-engine/render/core/presentation-tree.js";
+import {
+  foldPresentation,
+  presentationNodes,
+  type PresentationFoldOptions,
+  type PresentationNode
+} from "../form-engine/render/core/presentation-tree.js";
 import { leftOffScreen, paperOnlyApplies } from "../form-engine/render/core/print-options.js";
 import { buildPrintModel, type PrintNode } from "../form-engine/render/print/index.js";
-import { DATUM_FORM_RENDERER_TAG, defineDatumFormRendererElement, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  DATUM_FORM_RENDERER_TAG,
+  defineDatumFormRendererElement,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 import { buildCanvasHooks } from "../form-engine/builder/web-component/canvas-hooks.js";
 
 /**
@@ -45,13 +54,23 @@ const children: ComponentNode[] = [
     id: "mixed",
     type: "fieldset",
     configuration: { label: "Mixed", ...paper },
-    children: { content: [{ id: "mixedNote", type: "html", configuration: { content: "<p>Note</p>" } }, { id: "email", type: "text", configuration: { label: "Email" } }] }
+    children: {
+      content: [
+        { id: "mixedNote", type: "html", configuration: { content: "<p>Note</p>" } },
+        { id: "email", type: "text", configuration: { label: "Email" } }
+      ]
+    }
   },
   // A button is something the person does: never paper only.
   { id: "send", type: "button", configuration: { label: "Send", action: "submit", ...paper } }
 ];
 
-const root: ComponentNode = { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: children } };
+const root: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: { title: "Intake" },
+  children: { content: children }
+};
 
 async function fold(options: Partial<PresentationFoldOptions> = {}) {
   const output = await buildRenderOutput({
@@ -70,7 +89,10 @@ function runtimeOf(): FormRuntime {
   const form = { id: "intake", version: "1", schemaVersion: "1", root } as unknown as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)]) });
+  return new FormRuntime(form, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)])
+  });
 }
 
 describe("paperOnlyApplies and leftOffScreen", () => {
@@ -80,7 +102,12 @@ describe("paperOnlyApplies and leftOffScreen", () => {
     expect(paperOnlyApplies(children[3]!)).toBe(true);
     expect(paperOnlyApplies({ type: "text" })).toBe(false);
     expect(paperOnlyApplies({ type: "button" })).toBe(false);
-    expect(paperOnlyApplies({ type: "button-group", children: { content: [{ id: "b", type: "button", configuration: {} }] } })).toBe(false);
+    expect(
+      paperOnlyApplies({
+        type: "button-group",
+        children: { content: [{ id: "b", type: "button", configuration: {} }] }
+      })
+    ).toBe(false);
     expect(paperOnlyApplies(children[5]!)).toBe(false);
     expect(paperOnlyApplies({ type: "acme-note" })).toBe(false);
     // Odd input reads as no.
@@ -137,21 +164,39 @@ describe("the presentation fold's surface", () => {
             configuration: {},
             children: {
               content: [
-                { id: "one", type: "step", configuration: { label: "One" }, children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] } },
-                { id: "two", type: "step", configuration: { label: "Office", ...paper }, children: { content: [{ id: "n", type: "html", configuration: { content: "<p>N</p>" } }] } }
+                {
+                  id: "one",
+                  type: "step",
+                  configuration: { label: "One" },
+                  children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] }
+                },
+                {
+                  id: "two",
+                  type: "step",
+                  configuration: { label: "Office", ...paper },
+                  children: { content: [{ id: "n", type: "html", configuration: { content: "<p>N</p>" } }] }
+                }
               ]
             }
           }
         ]
       }
     };
-    const output = await buildRenderOutput({ mode: "interactive", root: stepped, state: new FormStateStore("en").snapshot(), resolver: { resolveDataSource: async () => undefined }, componentTree: new ComponentTree(stepped) });
+    const output = await buildRenderOutput({
+      mode: "interactive",
+      root: stepped,
+      state: new FormStateStore("en").snapshot(),
+      resolver: { resolveDataSource: async () => undefined },
+      componentTree: new ComponentTree(stepped)
+    });
     const tree = foldPresentation(output, { locale: "en", surface: "screen" });
     const steps = presentationNodes(tree.nodes).find((node) => node.kind === "steps");
-    expect(steps?.kind === "steps" && steps.steps.map((step) => [step.id, step.visible, step.children.length])).toEqual([
-      ["one", true, 1],
-      ["two", true, 1]
-    ]);
+    expect(steps?.kind === "steps" && steps.steps.map((step) => [step.id, step.visible, step.children.length])).toEqual(
+      [
+        ["one", true, 1],
+        ["two", true, 1]
+      ]
+    );
     expect(paperOnlyApplies(stepped.children!.content![0]!.children!.content![1]!)).toBe(false);
     expect(paperOnlyApplies(stepped.children!.content![0]!)).toBe(false);
   });
@@ -172,7 +217,9 @@ describe("paper only, drawn", () => {
     expect(shadow.querySelector('[data-component-id="phone"] input')).not.toBeNull();
     expect(shadow.querySelector('[data-container-id="mixed"]')).not.toBeNull();
     expect(shadow.querySelector('[data-component-id="send"]')).not.toBeNull();
-    const focusable = [...shadow.querySelectorAll<HTMLElement>("input, button, select, textarea, a[href]")].map((el) => el.closest("[data-component-id]")?.getAttribute("data-component-id"));
+    const focusable = [...shadow.querySelectorAll<HTMLElement>("input, button, select, textarea, a[href]")].map((el) =>
+      el.closest("[data-component-id]")?.getAttribute("data-component-id")
+    );
     expect(focusable.filter((id) => id !== undefined && id !== null)).toEqual(["name", "phone", "email", "send"]);
   });
 
@@ -184,14 +231,20 @@ describe("paper only, drawn", () => {
     await element.painted();
     await element.validate();
     await element.painted();
-    const links = [...element.shadowRoot!.querySelectorAll<HTMLAnchorElement>(".datum-form__summary a")].map((link) => link.getAttribute("href"));
+    const links = [...element.shadowRoot!.querySelectorAll<HTMLAnchorElement>(".datum-form__summary a")].map((link) =>
+      link.getAttribute("href")
+    );
     expect(links).toHaveLength(1);
     expect(links[0]).toContain("name");
   });
 
   it("is on paper", async () => {
     const model = await buildPrintModel(runtimeOf());
-    const flat = (nodes: readonly PrintNode[]): string[] => nodes.flatMap((node) => [node.id, ...(node.kind === "group" || node.kind === "section" ? flat(node.children) : [])]);
+    const flat = (nodes: readonly PrintNode[]): string[] =>
+      nodes.flatMap((node) => [
+        node.id,
+        ...(node.kind === "group" || node.kind === "section" ? flat(node.children) : [])
+      ]);
     const printed = flat(model.nodes);
     expect(printed).toEqual(expect.arrayContaining(["office", "box", "boxNote", "phone", "mixedNote"]));
   });
@@ -200,8 +253,19 @@ describe("paper only, drawn", () => {
 describe("paper only, on the builder's canvas", () => {
   /** A form drawn with the canvas's hooks and hidden components kept, as the canvas draws it. */
   async function canvasOf(kids: ComponentNode[], kinds?: Record<string, string>): Promise<ShadowRoot> {
-    const canvasRoot: ComponentNode = { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: kids } };
-    const form = { id: "intake", version: "1", schemaVersion: "1", root: canvasRoot, ...(kinds ? { kinds } : {}) } as unknown as FormDefinition;
+    const canvasRoot: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: kids }
+    };
+    const form = {
+      id: "intake",
+      version: "1",
+      schemaVersion: "1",
+      root: canvasRoot,
+      ...(kinds ? { kinds } : {})
+    } as unknown as FormDefinition;
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
     defineDatumFormRendererElement();
@@ -213,9 +277,11 @@ describe("paper only, on the builder's canvas", () => {
     await element.painted();
     return element.shadowRoot!;
   }
-  const box = (shadow: ShadowRoot, id: string): HTMLElement => shadow.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
+  const box = (shadow: ShadowRoot, id: string): HTMLElement =>
+    shadow.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
   const tagOf = (shadow: ShadowRoot, id: string): HTMLElement | undefined =>
-    [...box(shadow, id).children].find((element) => element.classList.contains("db-tag--hidden")) as HTMLElement | undefined;
+    [...box(shadow, id).children].find((element) => element.classList.contains("db-tag--hidden")) as
+      HTMLElement | undefined;
 
   it("tags a paper-only component Paper only, dimmed as a hidden one, and one a rule also hides Hidden", async () => {
     const shadow = await canvasOf([
@@ -223,7 +289,12 @@ describe("paper only, on the builder's canvas", () => {
       { id: "office", type: "html", configuration: { content: "<p>Office use only</p>", ...paper } },
       { id: "both", type: "html", configuration: { content: "<p>Both</p>", hidden: true, ...paper } },
       { id: "gone", type: "html", configuration: { content: "<p>Gone</p>", hidden: true } },
-      { id: "clerk", type: "fieldset", configuration: { label: "For the clerk", ...paper }, children: { content: [{ id: "clerkNote", type: "html", configuration: { content: "<p>Clerk</p>" } }] } }
+      {
+        id: "clerk",
+        type: "fieldset",
+        configuration: { label: "For the clerk", ...paper },
+        children: { content: [{ id: "clerkNote", type: "html", configuration: { content: "<p>Clerk</p>" } }] }
+      }
     ]);
     for (const id of ["office", "clerk"]) {
       expect(tagOf(shadow, id)?.hasAttribute("data-db-paper-only"), id).toBe(true);
@@ -241,7 +312,12 @@ describe("paper only, on the builder's canvas", () => {
 
   it("reads a design system's container through the kinds map: paper only where its base holds only static content", async () => {
     const kids: ComponentNode[] = [
-      { id: "aside", type: "acme-aside", configuration: { label: "Aside", ...paper }, children: { content: [{ id: "asideNote", type: "html", configuration: { content: "<p>Aside</p>" } }] } }
+      {
+        id: "aside",
+        type: "acme-aside",
+        configuration: { label: "Aside", ...paper },
+        children: { content: [{ id: "asideNote", type: "html", configuration: { content: "<p>Aside</p>" } }] }
+      }
     ];
     const mapped = await canvasOf(kids, { "acme-aside": "fieldset" });
     expect(tagOf(mapped, "aside")?.hasAttribute("data-db-paper-only")).toBe(true);

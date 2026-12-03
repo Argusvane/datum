@@ -2,9 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { applyImport, previewImport } from "../form-engine/builder/languages/exchange.js";
 import type { ExchangeText } from "../form-engine/builder/languages/exchange.js";
-import { addressOf, isSourceHash, isStale, sourceHash, STALE_SOURCE, writeTranslation, writeTranslationEntry, writeTranslations } from "../form-engine/core/localization/translations.js";
+import {
+  addressOf,
+  isSourceHash,
+  isStale,
+  sourceHash,
+  STALE_SOURCE,
+  writeTranslation,
+  writeTranslationEntry,
+  writeTranslations
+} from "../form-engine/core/localization/translations.js";
 
-const label = (id: string, def: string, texts: Record<string, string> = {}, sources: Record<string, string> = {}): ExchangeText => ({
+const label = (
+  id: string,
+  def: string,
+  texts: Record<string, string> = {},
+  sources: Record<string, string> = {}
+): ExchangeText => ({
   address: { kind: "components", owner: id, path: ["label"] },
   default: def,
   group: "Fields",
@@ -13,8 +27,13 @@ const label = (id: string, def: string, texts: Record<string, string> = {}, sour
   sources
 });
 
-const run = (name: string, body: string, texts: ExchangeText[] = [label("a", "Hi")], declared: string[] = ["en", "fr"], mode: "fill" | "replace" = "replace") =>
-  previewImport({ name, text: body }, texts, declared, { mode, defaultLocale: "en" });
+const run = (
+  name: string,
+  body: string,
+  texts: ExchangeText[] = [label("a", "Hi")],
+  declared: string[] = ["en", "fr"],
+  mode: "fill" | "replace" = "replace"
+) => previewImport({ name, text: body }, texts, declared, { mode, defaultLocale: "en" });
 
 describe("a JSON file with many language columns", () => {
   it("is read in linear time and offers the first hundred new languages", () => {
@@ -30,7 +49,13 @@ describe("a JSON file with many language columns", () => {
   }, 30000);
 
   it("counts only new languages against the cap", () => {
-    const row: Record<string, string> = { kind: "components", key: "a", path: "label", fr: "Salut", "NOT A LANGUAGE": "x" };
+    const row: Record<string, string> = {
+      kind: "components",
+      key: "a",
+      path: "label",
+      fr: "Salut",
+      "NOT A LANGUAGE": "x"
+    };
     for (let i = 0; i < 100; i += 1) {
       row[`xx-${i.toString(36).padStart(3, "0")}`] = "x";
     }
@@ -74,7 +99,10 @@ describe("cells are trimmed", () => {
   });
 
   it("trims JSON cells the same way", () => {
-    const result = run("pad.json", JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", fr: "  \t " }] }));
+    const result = run(
+      "pad.json",
+      JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", fr: "  \t " }] })
+    );
     expect(result.rows).toEqual([]);
   });
 });
@@ -89,9 +117,13 @@ describe("the map does not hold a blank wording, and keeps what the author wrote
   });
 
   it("writeTranslations does the same", () => {
-    const { translations } = writeTranslations(undefined, [{ locale: "fr", address: at, text: "   ", defaultText: "Hi" }]);
+    const { translations } = writeTranslations(undefined, [
+      { locale: "fr", address: at, text: "   ", defaultText: "Hi" }
+    ]);
     expect(translations).toEqual({});
-    const kept = writeTranslations(undefined, [{ locale: "fr", address: at, text: " Salut ", defaultText: "Hi" }]).translations;
+    const kept = writeTranslations(undefined, [
+      { locale: "fr", address: at, text: " Salut ", defaultText: "Hi" }
+    ]).translations;
     expect(kept.fr?.components?.a?.label?.text).toBe(" Salut ");
   });
 
@@ -104,10 +136,14 @@ describe("the map does not hold a blank wording, and keeps what the author wrote
 describe("an imported source fingerprint", () => {
   it("is stored only when it has the shape of a hash", () => {
     const long = "z".repeat(500_000);
-    const body = JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", source: long, fr: "Salut" }] });
+    const body = JSON.stringify({
+      texts: [{ kind: "components", key: "a", path: "label", source: long, fr: "Salut" }]
+    });
     const result = run("long.json", body);
     expect(result.rows[0]?.source).toBeUndefined();
-    expect(applyImport(result, { addLocales: [], mode: "replace" }).edits.every((edit) => edit.source === undefined)).toBe(true);
+    expect(
+      applyImport(result, { addLocales: [], mode: "replace" }).edits.every((edit) => edit.source === undefined)
+    ).toBe(true);
   });
 
   it("keeps a real hash that no longer matches, so the entry stays flagged", () => {
@@ -124,18 +160,31 @@ describe("an imported source fingerprint", () => {
     expect(isSourceHash("")).toBe(false);
     // A source that is no fingerprint never enters the map, and never reads as the current
     // default's either: the entry is kept as a stale marker, so the author is asked.
-    const edited = writeTranslations(undefined, [{ locale: "fr", address: at, text: "Salut", defaultText: "Hi", source: "z".repeat(100_000) }]).translations;
+    const edited = writeTranslations(undefined, [
+      { locale: "fr", address: at, text: "Salut", defaultText: "Hi", source: "z".repeat(100_000) }
+    ]).translations;
     const marker = edited.fr?.components?.a?.label;
     expect(marker?.text).toBe("Salut");
     expect(marker?.source).toBe(STALE_SOURCE);
     expect(isStale(marker as { text: string; source: string }, "Hi")).toBe(true);
-    const entry = writeTranslationEntry(undefined, "fr", at, { text: "Salut", source: "z".repeat(100_000) }).fr?.components?.a?.label;
+    const entry = writeTranslationEntry(undefined, "fr", at, { text: "Salut", source: "z".repeat(100_000) }).fr
+      ?.components?.a?.label;
     expect(entry).toEqual({ text: "Salut", source: STALE_SOURCE });
     // A marker already stored is written again as it is.
-    expect(writeTranslationEntry({ fr: { components: { a: { label: entry } } } } as never, "fr", at, { text: "Salut", source: STALE_SOURCE }).fr?.components?.a?.label).toEqual(entry);
+    expect(
+      writeTranslationEntry({ fr: { components: { a: { label: entry } } } } as never, "fr", at, {
+        text: "Salut",
+        source: STALE_SOURCE
+      }).fr?.components?.a?.label
+    ).toEqual(entry);
     // No source given: the entry answers the current default.
-    expect(writeTranslations(undefined, [{ locale: "fr", address: at, text: "Salut", defaultText: "Hi" }]).translations.fr?.components?.a?.label?.source).toBe(sourceHash("Hi"));
-    expect(writeTranslationEntry(undefined, "fr", at, { text: "Salut", source: "abc12" }).fr?.components?.a?.label?.source).toBe("abc12");
+    expect(
+      writeTranslations(undefined, [{ locale: "fr", address: at, text: "Salut", defaultText: "Hi" }]).translations.fr
+        ?.components?.a?.label?.source
+    ).toBe(sourceHash("Hi"));
+    expect(
+      writeTranslationEntry(undefined, "fr", at, { text: "Salut", source: "abc12" }).fr?.components?.a?.label?.source
+    ).toBe("abc12");
   });
 });
 

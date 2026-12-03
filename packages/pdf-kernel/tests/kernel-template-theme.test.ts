@@ -11,7 +11,9 @@ function pageContent(pdf: PDFDocument, index: number): string {
   const contents = pdf.getPage(index).node.Contents();
   const refs = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
   return refs
-    .map((entry) => Buffer.from(decodePDFRawStream(pdf.context.lookup(entry as PDFRef) as PDFRawStream).decode()).toString("latin1"))
+    .map((entry) =>
+      Buffer.from(decodePDFRawStream(pdf.context.lookup(entry as PDFRef) as PDFRawStream).decode()).toString("latin1")
+    )
     .join("\n");
 }
 
@@ -25,11 +27,31 @@ const AREA: PdfFillArea = {
 
 describe("template areas under a theme", () => {
   it("draws an area in the plan's colours", async () => {
-    const plain = await fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [AREA], undefined, undefined, PLAN_THEME);
-    const themed = await fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [AREA], undefined, undefined, {
-      typography: PDF_KERNEL_FALLBACKS.typography,
-      colors: { ...PDF_KERNEL_FALLBACKS.colors, text: "#ff0000" }
-    });
+    const plain = await fillTemplate(
+      await plainTemplate(),
+      {},
+      FILL_OPTIONS,
+      await fonts(),
+      ENV,
+      [AREA],
+      undefined,
+      undefined,
+      PLAN_THEME
+    );
+    const themed = await fillTemplate(
+      await plainTemplate(),
+      {},
+      FILL_OPTIONS,
+      await fonts(),
+      ENV,
+      [AREA],
+      undefined,
+      undefined,
+      {
+        typography: PDF_KERNEL_FALLBACKS.typography,
+        colors: { ...PDF_KERNEL_FALLBACKS.colors, text: "#ff0000" }
+      }
+    );
     const plainContent = pageContent(await reload(plain.bytes), 0);
     const themedContent = pageContent(await reload(themed.bytes), 0);
     expect(themedContent).toContain("1 0 0 rg");
@@ -39,6 +61,8 @@ describe("template areas under a theme", () => {
   });
 
   it("refuses areas without the plan's type and colours", async () => {
-    await expect(fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [AREA])).rejects.toMatchObject({ code: "invalid_request" });
+    await expect(
+      fillTemplate(await plainTemplate(), {}, FILL_OPTIONS, await fonts(), ENV, [AREA])
+    ).rejects.toMatchObject({ code: "invalid_request" });
   });
 });

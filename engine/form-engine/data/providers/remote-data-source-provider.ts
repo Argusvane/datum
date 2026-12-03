@@ -46,10 +46,7 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
     this.privileges = options.privileges ?? { network: true };
   }
 
-  public async load(
-    request: DataSourceRequest,
-    context: DataSourceContext
-  ): Promise<DataSourceResult> {
+  public async load(request: DataSourceRequest, context: DataSourceContext): Promise<DataSourceResult> {
     const url = new URL(this.baseUrl);
     url.searchParams.set("sourceId", request.sourceId);
     if (context.locale) {

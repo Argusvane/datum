@@ -20,7 +20,10 @@ export function readChecklist(path) {
 }
 
 export function scenarioStatus(record) {
-  const failed = record.error !== undefined || record.checks.some((c) => !c.ok) || record.shared.some((s) => s.checks.some((c) => !c.ok));
+  const failed =
+    record.error !== undefined ||
+    record.checks.some((c) => !c.ok) ||
+    record.shared.some((s) => s.checks.some((c) => !c.ok));
   if (record.pending !== undefined) return { status: "pending", passesNow: !failed };
   return { status: failed ? "fail" : "pass" };
 }
@@ -32,16 +35,28 @@ export function scenarioStatus(record) {
  * scenario covers anywhere is still `uncovered`.
  */
 export function featureStatuses(checklist, records, scenarios = records, everyScenario = scenarios) {
-  return checklist.filter((row) => scenarios.some((s) => s.features.includes(row.id)) || !everyScenario.some((s) => s.features.includes(row.id))).map((row) => {
-    const covering = records.filter((r) => r.features.includes(row.id));
-    if (covering.length === 0 && scenarios.some((s) => s.features.includes(row.id))) {
-      return { id: row.id, title: row.title, status: "not-run", scenarios: [], reason: "its scenarios were not selected" };
-    }
-    if (covering.length === 0) return { id: row.id, title: row.title, status: "uncovered", scenarios: [], reason: "no scenario covers it" };
-    const statuses = covering.map((r) => r.status);
-    const status = statuses.includes("fail") ? "fail" : statuses.every((s) => s === "pending") ? "pending" : "pass";
-    return { id: row.id, title: row.title, status, scenarios: covering.map((r) => r.id) };
-  });
+  return checklist
+    .filter(
+      (row) =>
+        scenarios.some((s) => s.features.includes(row.id)) || !everyScenario.some((s) => s.features.includes(row.id))
+    )
+    .map((row) => {
+      const covering = records.filter((r) => r.features.includes(row.id));
+      if (covering.length === 0 && scenarios.some((s) => s.features.includes(row.id))) {
+        return {
+          id: row.id,
+          title: row.title,
+          status: "not-run",
+          scenarios: [],
+          reason: "its scenarios were not selected"
+        };
+      }
+      if (covering.length === 0)
+        return { id: row.id, title: row.title, status: "uncovered", scenarios: [], reason: "no scenario covers it" };
+      const statuses = covering.map((r) => r.status);
+      const status = statuses.includes("fail") ? "fail" : statuses.every((s) => s === "pending") ? "pending" : "pass";
+      return { id: row.id, title: row.title, status, scenarios: covering.map((r) => r.id) };
+    });
 }
 
 export function summarize(records, features) {
@@ -75,14 +90,17 @@ export function printReport(report, { verbose = false } = {}) {
   for (const r of report.scenarios) {
     const mark = r.status === "pass" ? "PASS" : r.status === "fail" ? "FAIL" : "PEND";
     lines.push(`${mark} ${r.id}  ${r.title}  [${r.features.join(", ")}]  ${r.durationMs} ms`);
-    if (r.status === "pending") lines.push(`     pending: ${r.pending}${r.passesNow ? " (passes now: drop the mark)" : ""}`);
+    if (r.status === "pending")
+      lines.push(`     pending: ${r.pending}${r.passesNow ? " (passes now: drop the mark)" : ""}`);
     if (r.error) lines.push(`     threw: ${r.error}`);
     const show = r.status !== "pass" || verbose;
     if (!show) continue;
-    for (const c of failing(r.checks)) lines.push(`     check failed: ${c.name}${c.detail !== undefined ? `  ${JSON.stringify(c.detail)}` : ""}`);
+    for (const c of failing(r.checks))
+      lines.push(`     check failed: ${c.name}${c.detail !== undefined ? `  ${JSON.stringify(c.detail)}` : ""}`);
     for (const s of r.shared) {
       for (const c of failing(s.checks)) {
-        for (const p of c.problems.slice(0, 8)) lines.push(`     shared ${c.name} @ ${s.label}: ${p.message}${p.at ? `  at ${JSON.stringify(p.at)}` : ""}`);
+        for (const p of c.problems.slice(0, 8))
+          lines.push(`     shared ${c.name} @ ${s.label}: ${p.message}${p.at ? `  at ${JSON.stringify(p.at)}` : ""}`);
         if (c.problems.length > 8) lines.push(`     shared ${c.name} @ ${s.label}: ... ${c.problems.length - 8} more`);
       }
     }

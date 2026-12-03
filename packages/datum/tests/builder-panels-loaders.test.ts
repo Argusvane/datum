@@ -123,7 +123,9 @@ describe("element.dirty and an open draft", () => {
       el.markSaved();
       expect(el.dirty).toBe(false);
       const events: boolean[] = [];
-      el.addEventListener("datum-builder-dirty-change", (event) => events.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty));
+      el.addEventListener("datum-builder-dirty-change", (event) =>
+        events.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+      );
       el.controller!.setDraftProperty("fullName", "label", "Pending");
       expect(JSON.stringify(el.definition)).not.toContain("Pending");
       expect(el.hasUnsavedChanges()).toBe(true);

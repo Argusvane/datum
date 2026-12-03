@@ -3,14 +3,18 @@ import { describe as suite, expect, it } from "vitest";
 import { describe, evaluate, type CustomPredicate, type Expectation, type PredicateEnv } from "../src/predicates.js";
 import type { Observation } from "../src/observation.js";
 
-const verdict = (errors: { code: string; field?: string; severity?: string }[], extra: Partial<Extract<Observation, { kind: "verdict" }>> = {}): Observation => ({
+const verdict = (
+  errors: { code: string; field?: string; severity?: string }[],
+  extra: Partial<Extract<Observation, { kind: "verdict" }>> = {}
+): Observation => ({
   kind: "verdict",
   accepted: errors.every((error) => error.severity === "info" || error.severity === "warning"),
   errors,
   ...extra
 });
 
-const passes = (expectation: Expectation, observation: Observation, env: PredicateEnv = {}) => evaluate(expectation, observation, env).pass;
+const passes = (expectation: Expectation, observation: Observation, env: PredicateEnv = {}) =>
+  evaluate(expectation, observation, env).pass;
 
 suite("accepted", () => {
   it("compares the verdict and refuses a non-verdict", () => {
@@ -21,7 +25,10 @@ suite("accepted", () => {
 });
 
 suite("codes", () => {
-  const observed = verdict([{ code: "required", field: "name" }, { code: "pattern", field: "code" }]);
+  const observed = verdict([
+    { code: "required", field: "name" },
+    { code: "pattern", field: "code" }
+  ]);
 
   it("exactly: the same multiset, a bare code matching any field", () => {
     expect(passes({ op: "codes", exactly: ["required@name", "pattern@code"] }, observed)).toBe(true);
@@ -32,7 +39,10 @@ suite("codes", () => {
   });
 
   it("exactly treats duplicates as a multiset", () => {
-    const twice = verdict([{ code: "x", field: "a" }, { code: "x", field: "a" }]);
+    const twice = verdict([
+      { code: "x", field: "a" },
+      { code: "x", field: "a" }
+    ]);
     expect(passes({ op: "codes", exactly: ["x@a"] }, twice)).toBe(false);
     expect(passes({ op: "codes", exactly: ["x@a", "x@a"] }, twice)).toBe(true);
     expect(passes({ op: "codes", exactly: [] }, verdict([]))).toBe(true);
@@ -89,7 +99,10 @@ suite("refusal", () => {
 suite("golden, digest and canonical", () => {
   const env: PredicateEnv = {
     golden: {
-      controls: { "CTL-02": { accepted: false, errors: ["required@name"] }, "CTL-01": { accepted: true, errors: [], values: { b: 1, a: { d: 1, c: 2 } } } },
+      controls: {
+        "CTL-02": { accepted: false, errors: ["required@name"] },
+        "CTL-01": { accepted: true, errors: [], values: { b: 1, a: { d: 1, c: 2 } } }
+      },
       documents: [{ name: "plain", canonical: '{"a":1}', digest: "abc" }]
     }
   };
@@ -97,7 +110,9 @@ suite("golden, digest and canonical", () => {
   it("golden compares accepted, error tokens and (when pinned) the values, key order aside", () => {
     expect(passes({ op: "golden", key: "CTL-02" }, verdict([{ code: "required", field: "name" }]), env)).toBe(true);
     expect(passes({ op: "golden", key: "CTL-02" }, verdict([{ code: "required", field: "code" }]), env)).toBe(false);
-    expect(passes({ op: "golden", key: "CTL-01" }, verdict([], { values: { a: { c: 2, d: 1 }, b: 1 } }), env)).toBe(true);
+    expect(passes({ op: "golden", key: "CTL-01" }, verdict([], { values: { a: { c: 2, d: 1 }, b: 1 } }), env)).toBe(
+      true
+    );
     expect(passes({ op: "golden", key: "CTL-01" }, verdict([], { values: { a: 1 } }), env)).toBe(false);
     expect(passes({ op: "golden", key: "CTL-99" }, verdict([]), env)).toBe(false);
   });
@@ -140,7 +155,10 @@ suite("answers, time and combinators", () => {
   });
 
   it("custom predicates must be registered, and can warn", () => {
-    const custom: CustomPredicate = { describe: () => "always warns", check: () => ({ pass: true, warn: true, reason: "careful" }) };
+    const custom: CustomPredicate = {
+      describe: () => "always warns",
+      check: () => ({ pass: true, warn: true, reason: "careful" })
+    };
     expect(passes({ op: "custom", name: "missing" }, answer)).toBe(false);
     const result = evaluate({ op: "custom", name: "w" }, answer, { customs: { w: custom } });
     expect(result).toEqual({ pass: true, warn: true, reason: "careful" });
@@ -150,9 +168,22 @@ suite("answers, time and combinators", () => {
 suite("describe", () => {
   it("reads every operator in English, and a custom one by its own words", () => {
     expect(describe({ op: "codes", exactly: ["required@name"] })).toBe("errors exactly [required@name]");
-    expect(describe({ op: "all", of: [{ op: "accepted", value: false }, { op: "refusal", anyOf: ["budget", "too_large"] }] })).toBe("rejected; refusal budget or too_large");
+    expect(
+      describe({
+        op: "all",
+        of: [
+          { op: "accepted", value: false },
+          { op: "refusal", anyOf: ["budget", "too_large"] }
+        ]
+      })
+    ).toBe("rejected; refusal budget or too_large");
     expect(describe({ op: "not", of: { op: "accepted", value: true } })).toBe("not (accepted)");
-    expect(describe({ op: "custom", name: "c" }, { c: { describe: () => "my words", check: () => ({ pass: true, reason: "" }) } })).toBe("my words");
+    expect(
+      describe(
+        { op: "custom", name: "c" },
+        { c: { describe: () => "my words", check: () => ({ pass: true, reason: "" }) } }
+      )
+    ).toBe("my words");
     expect(describe({ op: "custom", name: "unregistered" })).toBe("custom unregistered");
   });
 });

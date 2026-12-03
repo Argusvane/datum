@@ -29,7 +29,9 @@ export function ownSheetsCss(binding: LiveBinding, datum: LiveBinding): string[]
   if (binding.css) {
     out.push(binding.css);
   }
-  const tokens = Object.entries(binding.fallbackTokens ?? {}).filter(([name, value]) => /^--[A-Za-z0-9_-]+$/.test(name) && !/[;{}]/.test(value));
+  const tokens = Object.entries(binding.fallbackTokens ?? {}).filter(
+    ([name, value]) => /^--[A-Za-z0-9_-]+$/.test(name) && !/[;{}]/.test(value)
+  );
   if (datum !== binding && tokens.length > 0) {
     out.push(`[data-fallback] { ${tokens.map(([name, value]) => `${name}: ${value};`).join(" ")} }`);
   }
@@ -42,7 +44,9 @@ export function ownSheetsCss(binding: LiveBinding, datum: LiveBinding): string[]
  */
 export function adoptOwnSheets(root: ShadowRoot, sheets: readonly string[]): () => void {
   const adoptable =
-    typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in root && typeof (CSSStyleSheet.prototype as { replaceSync?: unknown }).replaceSync === "function";
+    typeof CSSStyleSheet === "function" &&
+    "adoptedStyleSheets" in root &&
+    typeof (CSSStyleSheet.prototype as { replaceSync?: unknown }).replaceSync === "function";
   if (adoptable) {
     try {
       const made = sheets.map((css) => {

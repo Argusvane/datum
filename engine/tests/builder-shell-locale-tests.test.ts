@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -55,7 +58,8 @@ async function mount(): Promise<DatumBuilderElement> {
   return element;
 }
 
-const sources = (element: DatumBuilderElement): string[] => (element.controller.tests()?.scenarios ?? []).map((entry) => entry.source);
+const sources = (element: DatumBuilderElement): string[] =>
+  (element.controller.tests()?.scenarios ?? []).map((entry) => entry.source);
 
 describe("a language renamed in the form", () => {
   it("is followed in the scenarios that set it, and a second rename follows the first", async () => {

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { buildInspectorModel } from "../form-engine/builder/property-editor/inspector-model.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { PRINT_OPTION_FIELDS, printOptionsCapability } from "../form-engine/registry/capabilities/field-capabilities.js";
-import type {
-  CapabilityDefinition,
-  PropertyEditorDefinition
-} from "../form-engine/core/schema/contracts.js";
+import {
+  PRINT_OPTION_FIELDS,
+  printOptionsCapability
+} from "../form-engine/registry/capabilities/field-capabilities.js";
+import type { CapabilityDefinition, PropertyEditorDefinition } from "../form-engine/core/schema/contracts.js";
 
 const node: ComponentNode = {
   id: "email",
@@ -23,7 +23,13 @@ describe("buildInspectorModel", () => {
     // is stored, then validation.
     expect(model.sections.map((s) => s.id)).toEqual(["content", "data", "validation"]);
     const fields = model.sections.flatMap((s) => s.fields);
-    expect(fields.map((f) => f.propertyPath)).toEqual(["label", "description", "dataKey", "hiddenValueBehavior", "required"]);
+    expect(fields.map((f) => f.propertyPath)).toEqual([
+      "label",
+      "description",
+      "dataKey",
+      "hiddenValueBehavior",
+      "required"
+    ]);
     // Blank, the key is the id, and the box says so.
     expect(fields.find((f) => f.propertyPath === "dataKey")).toMatchObject({ control: "text", placeholder: "email" });
     expect(fields.find((f) => f.propertyPath === "label")?.value).toBe("Email");
@@ -56,9 +62,9 @@ describe("buildInspectorModel", () => {
       value: 120
     });
     // A field the natural groups do not recognise lands in the component's own Settings.
-    expect(
-      model.sections.find((s) => s.id === "settings")?.fields.map((f) => f.propertyPath)
-    ).toEqual(["maxSuggestions"]);
+    expect(model.sections.find((s) => s.id === "settings")?.fields.map((f) => f.propertyPath)).toEqual([
+      "maxSuggestions"
+    ]);
   });
 
   it("groups a flat editor's fields into natural sections, skipping empty ones", () => {
@@ -105,7 +111,11 @@ describe("buildInspectorModel", () => {
           propertyPath: "layout",
           label: "Layout",
           defaultValue: "auto",
-          choices: [{ value: "auto", label: "Automatic" }, { value: "table", label: "Table" }, { value: "stacked", label: "Stacked" }]
+          choices: [
+            { value: "auto", label: "Automatic" },
+            { value: "table", label: "Table" },
+            { value: "stacked", label: "Stacked" }
+          ]
         },
         { id: "canAdd", type: "boolean", propertyPath: "canAdd", label: "Add rows", defaultValue: true },
         { id: "addLabel", type: "localized-text", propertyPath: "addLabel", label: "Add button label" },
@@ -127,7 +137,16 @@ describe("buildInspectorModel", () => {
     ]);
     const rows = model.sections.find((s) => s.id === "rows")!;
     expect(rows.fields.map((f) => f.propertyPath)).toEqual([
-      "layout", "canAdd", "addLabel", "canRemove", "removeLabel", "canReorder", "minRows", "maxRows", "initialRows", "emptyText"
+      "layout",
+      "canAdd",
+      "addLabel",
+      "canRemove",
+      "removeLabel",
+      "canReorder",
+      "minRows",
+      "maxRows",
+      "initialRows",
+      "emptyText"
     ]);
     // What the grid has not set shows the default it runs with; what it has set shows that.
     expect(rows.fields.find((f) => f.propertyPath === "layout")).toMatchObject({ control: "select", value: "auto" });
@@ -145,20 +164,39 @@ describe("buildInspectorModel", () => {
       fields: [
         { id: "label", type: "localized-text", propertyPath: "label", label: "Label" },
         { id: "layout", type: "text", propertyPath: "layout", label: "Layout" },
-        { id: "showHeader", type: "boolean", propertyPath: "showHeader", label: "Show column headings", defaultValue: true },
+        {
+          id: "showHeader",
+          type: "boolean",
+          propertyPath: "showHeader",
+          label: "Show column headings",
+          defaultValue: true
+        },
         { id: "emptyText", type: "localized-text", propertyPath: "emptyText", label: "Empty text" },
         { id: "maxRows", type: "number", propertyPath: "maxRows", label: "Maximum rows" }
       ]
     };
-    const grid: ComponentNode = { id: "people", type: "dataGrid", configuration: { label: "People", showHeader: false }, collection: { collectionPath: "people" } };
+    const grid: ComponentNode = {
+      id: "people",
+      type: "dataGrid",
+      configuration: { label: "People", showHeader: false },
+      collection: { collectionPath: "people" }
+    };
     const gridRows = buildInspectorModel(grid, [], editor).sections.find((s) => s.id === "rows")!;
     expect(gridRows.fields.map((f) => f.propertyPath)).toEqual(["layout", "showHeader", "emptyText", "maxRows"]);
-    expect(gridRows.fields.find((f) => f.propertyPath === "showHeader")).toMatchObject({ control: "checkbox", value: false });
+    expect(gridRows.fields.find((f) => f.propertyPath === "showHeader")).toMatchObject({
+      control: "checkbox",
+      value: false
+    });
     // The names are common ones (a PDF repeat's layout, emptyText, maxRows): by type, not by name.
     const other: ComponentNode = { id: "pdfRepeat", type: "pdfRepeat", configuration: { label: "Repeat" } };
     const otherModel = buildInspectorModel(other, [], editor);
     expect(otherModel.sections.some((s) => s.id === "rows")).toBe(false);
-    expect(otherModel.sections.find((s) => s.id === "settings")!.fields.map((f) => f.propertyPath)).toEqual(["layout", "showHeader", "emptyText", "maxRows"]);
+    expect(otherModel.sections.find((s) => s.id === "settings")!.fields.map((f) => f.propertyPath)).toEqual([
+      "layout",
+      "showHeader",
+      "emptyText",
+      "maxRows"
+    ]);
   });
 
   it("draws a localized-text field as a plain string: the default-language text, nothing else", () => {
@@ -169,7 +207,8 @@ describe("buildInspectorModel", () => {
         fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: "Label" }]
       })
     } as unknown as CapabilityDefinition;
-    const field = buildInspectorModel({ id: "send", type: "button", configuration: { label: "Submit" } }, [capability]).sections[0]?.fields[0];
+    const field = buildInspectorModel({ id: "send", type: "button", configuration: { label: "Submit" } }, [capability])
+      .sections[0]?.fields[0];
     expect(field?.control).toBe("localized-text");
     expect(field?.value).toBe("Submit");
     expect(field).not.toHaveProperty("localized");
@@ -194,16 +233,29 @@ describe("buildInspectorModel", () => {
       id: "icc",
       version: "1.0.0",
       configureEditor: () => ({
-        fields: [{ id: "profile", type: "file", propertyPath: "conformance.outputIntent.profile", label: "Output intent profile", accept: ".icc,.icm" }]
+        fields: [
+          {
+            id: "profile",
+            type: "file",
+            propertyPath: "conformance.outputIntent.profile",
+            label: "Output intent profile",
+            accept: ".icc,.icm"
+          }
+        ]
       })
     } as unknown as CapabilityDefinition;
     const envelope = { storage: "base64", name: "org.icc", type: "application/vnd.iccprofile", size: 3, data: "AAAA" };
-    const withFile: ComponentNode = { id: "doc", type: "pdf-document", configuration: { conformance: { outputIntent: { profile: envelope } } } };
+    const withFile: ComponentNode = {
+      id: "doc",
+      type: "pdf-document",
+      configuration: { conformance: { outputIntent: { profile: envelope } } }
+    };
     const field = buildInspectorModel(withFile, [capability]).sections[0]?.fields[0];
     expect(field?.control).toBe("file");
     expect(field?.accept).toBe(".icc,.icm");
     expect(field?.value).toEqual(envelope);
-    const empty = buildInspectorModel({ id: "doc", type: "pdf-document", configuration: {} }, [capability]).sections[0]?.fields[0];
+    const empty = buildInspectorModel({ id: "doc", type: "pdf-document", configuration: {} }, [capability]).sections[0]
+      ?.fields[0];
     expect(empty?.value).toBeUndefined();
     expect(empty?.accept).toBe(".icc,.icm");
 
@@ -218,7 +270,14 @@ describe("buildInspectorModel", () => {
             type: "file",
             propertyPath: "conformance.outputIntent.profile",
             label: "Profile",
-            assetChoices: [{ id: "builtin:gray", label: { default: "Gray", locales: { fr: "Gris" } }, group: { default: "Built in", locales: { fr: "Intégrés" } }, source: envelope }]
+            assetChoices: [
+              {
+                id: "builtin:gray",
+                label: { default: "Gray", locales: { fr: "Gris" } },
+                group: { default: "Built in", locales: { fr: "Intégrés" } },
+                source: envelope
+              }
+            ]
           }
         ]
       })
@@ -294,7 +353,12 @@ describe("buildInspectorModel", () => {
     const paperPaths = (model: ReturnType<typeof buildInspectorModel>): string[] =>
       model.sections.find((section) => section.id === "print")?.fields.map((field) => field.propertyPath) ?? [];
     const html: ComponentNode = { id: "intro", type: "html", configuration: { tag: "div", content: "<p>Hi</p>" } };
-    const group: ComponentNode = { id: "about", type: "panel", configuration: { label: "About" }, children: { content: [html] } };
+    const group: ComponentNode = {
+      id: "about",
+      type: "panel",
+      configuration: { label: "About" },
+      children: { content: [html] }
+    };
 
     it("is titled On paper and lists Shown, Start on a new page, then the rule behaviour and the note, for a field", () => {
       const model = buildInspectorModel(node, [printOptionsCapability]);
@@ -302,27 +366,36 @@ describe("buildInspectorModel", () => {
       expect(section?.title).toBe("On paper");
       expect(paperPaths(model)).toEqual(["print.on", "print.breakBefore", "print.show", "print.note"]);
       const fields = section?.fields ?? [];
-      expect(fields.map((field) => field.label)).toEqual(["Shown", "Start on a new page", "When a rule hides it", "Note on paper"]);
-      expect(fields[0]?.choices.map((choice) => choice.label)).toEqual(["On screen and on paper", "On screen only", "On paper only"]);
+      expect(fields.map((field) => field.label)).toEqual([
+        "Shown",
+        "Start on a new page",
+        "When a rule hides it",
+        "Note on paper"
+      ]);
+      expect(fields[0]?.choices.map((choice) => choice.label)).toEqual([
+        "On screen and on paper",
+        "On screen only",
+        "On paper only"
+      ]);
       expect(fields[1]?.control).toBe("checkbox");
       expect(fields[2]?.choices.map((choice) => choice.value)).toEqual(["", "always", "answered"]);
     });
 
     it("offers Keep together to a container and to no field", () => {
-      expect(paperPaths(buildInspectorModel(group, [printOptionsCapability], { mode: "replace", fields: [...PRINT_OPTION_FIELDS] }))).toEqual([
-        "print.on",
-        "print.breakBefore",
-        "print.keepTogether",
-        "print.show",
-        "print.note"
-      ]);
+      expect(
+        paperPaths(
+          buildInspectorModel(group, [printOptionsCapability], { mode: "replace", fields: [...PRINT_OPTION_FIELDS] })
+        )
+      ).toEqual(["print.on", "print.breakBefore", "print.keepTogether", "print.show", "print.note"]);
       expect(paperPaths(buildInspectorModel(node, [printOptionsCapability]))).not.toContain("print.keepTogether");
       expect(paperPaths(buildInspectorModel(html, [printOptionsCapability]))).not.toContain("print.keepTogether");
     });
 
     it("disables On paper only, with the reason, for a component that holds an answer", () => {
       const paperChoice = (target: ComponentNode) =>
-        buildInspectorModel(target, [printOptionsCapability]).sections.find((entry) => entry.id === "print")?.fields.find((field) => field.propertyPath === "print.on");
+        buildInspectorModel(target, [printOptionsCapability])
+          .sections.find((entry) => entry.id === "print")
+          ?.fields.find((field) => field.propertyPath === "print.on");
       const input = paperChoice(node);
       expect(input?.choices.find((choice) => choice.value === "paper")?.disabled).toBe(true);
       expect(input?.choices.find((choice) => choice.value === "screen")?.disabled).toBeUndefined();
@@ -331,15 +404,32 @@ describe("buildInspectorModel", () => {
       expect(paperChoice(html)?.choices.some((choice) => choice.disabled === true)).toBe(false);
       expect(paperChoice(html)?.description).not.toContain("not offered");
       const withAnswer: ComponentNode = { ...group, children: { content: [html, node] } };
-      const around = buildInspectorModel(withAnswer, [printOptionsCapability], { mode: "replace", fields: [...PRINT_OPTION_FIELDS] }).sections.find((entry) => entry.id === "print");
-      expect(around?.fields.find((field) => field.propertyPath === "print.on")?.choices.find((choice) => choice.value === "paper")?.disabled).toBe(true);
+      const around = buildInspectorModel(withAnswer, [printOptionsCapability], {
+        mode: "replace",
+        fields: [...PRINT_OPTION_FIELDS]
+      }).sections.find((entry) => entry.id === "print");
+      expect(
+        around?.fields
+          .find((field) => field.propertyPath === "print.on")
+          ?.choices.find((choice) => choice.value === "paper")?.disabled
+      ).toBe(true);
     });
 
     it("reads a type through the kinds map, so a plugin's container takes Keep together and a plugin's input does not take paper", () => {
       const kinds = { "acme-card": "panel", "acme-pick": "select" };
       const card: ComponentNode = { id: "card", type: "acme-card", configuration: {}, children: { content: [] } };
       const pick: ComponentNode = { id: "pick", type: "acme-pick", configuration: {} };
-      expect(paperPaths(buildInspectorModel(card, [printOptionsCapability], { mode: "replace", fields: [...PRINT_OPTION_FIELDS] }, "en", { kinds }))).toContain("print.keepTogether");
+      expect(
+        paperPaths(
+          buildInspectorModel(
+            card,
+            [printOptionsCapability],
+            { mode: "replace", fields: [...PRINT_OPTION_FIELDS] },
+            "en",
+            { kinds }
+          )
+        )
+      ).toContain("print.keepTogether");
       const choice = buildInspectorModel(pick, [printOptionsCapability], undefined, "en", { kinds })
         .sections.find((entry) => entry.id === "print")
         ?.fields.find((field) => field.propertyPath === "print.on")
@@ -409,10 +499,20 @@ describe("buildInspectorModel", () => {
   it("draws a field with a visibleWhen only while the property holds the value, in a flat editor too", () => {
     const fields = [
       { id: "kind", type: "text", propertyPath: "kind", label: "Kind" },
-      { id: "extra", type: "text", propertyPath: "extra", label: "Extra", visibleWhen: { propertyPath: "kind", equals: "b" } }
+      {
+        id: "extra",
+        type: "text",
+        propertyPath: "extra",
+        label: "Extra",
+        visibleWhen: { propertyPath: "kind", equals: "b" }
+      }
     ];
     const flat = { mode: "replace", fields } as unknown as PropertyEditorDefinition;
-    const sectioned = { mode: "replace", fields, sections: [{ id: "basics", title: "Basics", fieldIds: ["kind", "extra"] }] } as unknown as PropertyEditorDefinition;
+    const sectioned = {
+      mode: "replace",
+      fields,
+      sections: [{ id: "basics", title: "Basics", fieldIds: ["kind", "extra"] }]
+    } as unknown as PropertyEditorDefinition;
     const drawn = (editor: PropertyEditorDefinition, kind: string): string[] => {
       const model = buildInspectorModel({ id: "thing", type: "thing", configuration: { kind } }, [], editor);
       expect(model.shapeDependsOn).toEqual(["kind"]);

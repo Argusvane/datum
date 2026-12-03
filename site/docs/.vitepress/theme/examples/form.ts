@@ -1,5 +1,13 @@
 /** `<datum-form>` on a page of its own: what the page sets, what it hears and what it answers. */
-import { SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript, openTag } from "./page";
+import {
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript,
+  openTag
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 const MESSAGES = {
@@ -15,8 +23,13 @@ function receipt(placement: string, indent: string): string {
     kind: "success",
     placement: PLACES[placement],
     title: { default: "Application received", locales: { "fr-CA": "Demande reçue" } },
-    message: { default: "Keep this number for your records.", locales: { "fr-CA": "Conservez ce numéro pour vos dossiers." } },
-    details: [{ label: { default: "Confirmation number", locales: { "fr-CA": "Numéro de confirmation" } }, value: "__number__" }]
+    message: {
+      default: "Keep this number for your records.",
+      locales: { "fr-CA": "Conservez ce numéro pour vos dossiers." }
+    },
+    details: [
+      { label: { default: "Confirmation number", locales: { "fr-CA": "Numéro de confirmation" } }, value: "__number__" }
+    ]
   };
   return jsLiteral(notice, indent).replace(`"__number__"`, "reference");
 }
@@ -24,13 +37,57 @@ function receipt(placement: string, indent: string): string {
 export const formExample: ExampleSpec = {
   title: "A page with a form",
   options: [
-    { key: "locale", label: "Locale", default: "en", choices: [{ value: "en", label: "English" }, { value: "fr-CA", label: "Français" }] },
-    { key: "mode", label: "Mode", default: "interactive", choices: [{ value: "interactive", label: "Interactive" }, { value: "readonly", label: "Read-only" }] },
-    { key: "frame", label: "Frame", default: "none", choices: [{ value: "none", label: "The page sets none" }, { value: "seamless", label: "Seamless" }, { value: "outlined", label: "Outlined" }, { value: "paper", label: "Paper" }] },
+    {
+      key: "locale",
+      label: "Locale",
+      default: "en",
+      choices: [
+        { value: "en", label: "English" },
+        { value: "fr-CA", label: "Français" }
+      ]
+    },
+    {
+      key: "mode",
+      label: "Mode",
+      default: "interactive",
+      choices: [
+        { value: "interactive", label: "Interactive" },
+        { value: "readonly", label: "Read-only" }
+      ]
+    },
+    {
+      key: "frame",
+      label: "Frame",
+      default: "none",
+      choices: [
+        { value: "none", label: "The page sets none" },
+        { value: "seamless", label: "Seamless" },
+        { value: "outlined", label: "Outlined" },
+        { value: "paper", label: "Paper" }
+      ]
+    },
     { key: "languageSwitcher", label: "Language switcher", default: true },
     { key: "draft", label: "Draft autosave", default: false },
-    { key: "reply", label: "Server reply", default: "accepted", choices: [{ value: "accepted", label: "Accepted (200)" }, { value: "rejected", label: "Rejects a field (422)" }, { value: "unreachable", label: "Unreachable" }] },
-    { key: "placement", label: "Receipt placement", default: "top", choices: [{ value: "top", label: "Top of the form" }, { value: "bottom", label: "Bottom, beside the button" }, { value: "both", label: "Both ends" }] }
+    {
+      key: "reply",
+      label: "Server reply",
+      default: "accepted",
+      choices: [
+        { value: "accepted", label: "Accepted (200)" },
+        { value: "rejected", label: "Rejects a field (422)" },
+        { value: "unreachable", label: "Unreachable" }
+      ]
+    },
+    {
+      key: "placement",
+      label: "Receipt placement",
+      default: "top",
+      choices: [
+        { value: "top", label: "Top of the form" },
+        { value: "bottom", label: "Bottom, beside the button" },
+        { value: "both", label: "Both ends" }
+      ]
+    }
   ],
   page(options) {
     const attributes = [`id="intake"`, `src="${SAMPLE_DEFINITION_URL}"`];
@@ -83,14 +140,24 @@ export const formExample: ExampleSpec = {
         `});`
       );
     }
-    return htmlDocument("Customer intake", bundleTags("form"), [`${openTag("datum-form", attributes)}</datum-form>`, ``, moduleScript(script)]);
+    return htmlDocument("Customer intake", bundleTags("form"), [
+      `${openTag("datum-form", attributes)}</datum-form>`,
+      ``,
+      moduleScript(script)
+    ]);
   },
   serve(request, options) {
     if (request.method !== "POST" || request.path !== "/api/submissions") return undefined;
     if (options.reply === "unreachable") return { fail: true };
     if (options.reply === "rejected") {
-      return { status: 422, body: { errors: [{ field: "fullName", code: "taken", message: "A record with this name already exists." }] } };
+      return {
+        status: 422,
+        body: { errors: [{ field: "fullName", code: "taken", message: "A record with this name already exists." }] }
+      };
     }
-    return { status: 200, body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b", handled: false } };
+    return {
+      status: 200,
+      body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b", handled: false }
+    };
   }
 };

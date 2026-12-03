@@ -4,11 +4,17 @@ import { rovingToolbar } from "../form-engine/builder/web-component/toolbar-rovi
 
 function bar(count: number): HTMLElement {
   const el = document.createElement("div");
-  el.innerHTML = Array.from({ length: count }, (_, index) => `<button type="button" data-n="${index}">${index}</button>`).join("");
+  el.innerHTML = Array.from(
+    { length: count },
+    (_, index) => `<button type="button" data-n="${index}">${index}</button>`
+  ).join("");
   return el;
 }
 
-const stops = (el: HTMLElement): string[] => [...el.querySelectorAll("button")].filter((button) => button.getAttribute("tabindex") === "0").map((button) => button.dataset.n!);
+const stops = (el: HTMLElement): string[] =>
+  [...el.querySelectorAll("button")]
+    .filter((button) => button.getAttribute("tabindex") === "0")
+    .map((button) => button.dataset.n!);
 
 describe("rovingToolbar", () => {
   afterEach(() => {
@@ -36,7 +42,9 @@ describe("rovingToolbar", () => {
     first.focus();
     first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(stops(el)).toEqual(["3"]);
-    el.querySelector<HTMLElement>('[data-n="3"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    el.querySelector<HTMLElement>('[data-n="3"]')!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+    );
     expect(stops(el)).toEqual(["0"]);
   });
 

@@ -18,11 +18,25 @@ let out: string;
 
 beforeAll(() => {
   out = mkdtempSync(join(tmpdir(), "datum-webauthn-entry-"));
-  execFileSync(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "build", "--mode", "webauthn", "--outDir", out, "--emptyOutDir", "--logLevel", "error"], {
-    cwd: root,
-    env: { ...process.env, DATUM_BUNDLE_FORMAT: "es" },
-    stdio: "pipe"
-  });
+  execFileSync(
+    process.execPath,
+    [
+      join(root, "node_modules", "vite", "bin", "vite.js"),
+      "build",
+      "--mode",
+      "webauthn",
+      "--outDir",
+      out,
+      "--emptyOutDir",
+      "--logLevel",
+      "error"
+    ],
+    {
+      cwd: root,
+      env: { ...process.env, DATUM_BUNDLE_FORMAT: "es" },
+      stdio: "pipe"
+    }
+  );
 }, 120_000);
 
 afterAll(() => {
@@ -31,7 +45,11 @@ afterAll(() => {
 
 function runInNode(script: string): string {
   const entry = pathToFileURL(join(out, "datum-webauthn.js")).href;
-  return execFileSync(process.execPath, ["--input-type=module", "-e", `const ENTRY = ${JSON.stringify(entry)};\n${script}`], { encoding: "utf8", stdio: "pipe" });
+  return execFileSync(
+    process.execPath,
+    ["--input-type=module", "-e", `const ENTRY = ${JSON.stringify(entry)};\n${script}`],
+    { encoding: "utf8", stdio: "pipe" }
+  );
 }
 
 describe("datum-webauthn.js", () => {

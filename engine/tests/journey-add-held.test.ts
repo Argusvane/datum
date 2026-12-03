@@ -33,8 +33,12 @@ describe("the Journeys Add in a mode removed while the designer loads", () => {
       await gate;
       return await vi.importActual(DESIGNER_MODULE);
     });
-    const { createJourneyBuilderMode } = await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
-    const mode = createJourneyBuilderMode({ form: new BuilderController({ initialRoot: form() }), journey: { journeys: [] } });
+    const { createJourneyBuilderMode } =
+      await import("../form-engine/builder/journey-designer/journey-builder-mode.js");
+    const mode = createJourneyBuilderMode({
+      form: new BuilderController({ initialRoot: form() }),
+      journey: { journeys: [] }
+    });
     const host = document.createElement("div");
     host.append(...(mode.overlays ?? []));
     document.body.append(host);

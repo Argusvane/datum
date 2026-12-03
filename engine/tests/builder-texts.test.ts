@@ -32,7 +32,28 @@ import { AGENT_EN, agentText } from "../form-engine/agent/builder/agent-texts-en
 import { LANGUAGES_EXCHANGE_EN } from "../form-engine/builder/languages/languages-exchange-texts-en.js";
 
 // The core table and every lazy area's, read through one lookup the way the whole builder is.
-const BUILDER_TEXTS_EN = { ...CORE_TEXTS_EN, ...JOURNEY_EN, ...JOURNEY_MAP_EN, ...JOURNEY_PREVIEW_EN, ...JOURNEY_AUTHORING_EN, ...DATA_EN, ...LANGUAGES_EN, ...PRINT_EN, ...LANGUAGES_EXCHANGE_EN, ...LOGIC_EN, ...OVERVIEW_EN, ...PALETTE_EN, ...FORMULA_EN, ...TRY_EN, ...PDF_EN, ...MOVE_EN, ...TESTS_EN, ...TESTS_PANEL_EN, ...TESTS_EDITOR_EN, ...AGENT_EN };
+const BUILDER_TEXTS_EN = {
+  ...CORE_TEXTS_EN,
+  ...JOURNEY_EN,
+  ...JOURNEY_MAP_EN,
+  ...JOURNEY_PREVIEW_EN,
+  ...JOURNEY_AUTHORING_EN,
+  ...DATA_EN,
+  ...LANGUAGES_EN,
+  ...PRINT_EN,
+  ...LANGUAGES_EXCHANGE_EN,
+  ...LOGIC_EN,
+  ...OVERVIEW_EN,
+  ...PALETTE_EN,
+  ...FORMULA_EN,
+  ...TRY_EN,
+  ...PDF_EN,
+  ...MOVE_EN,
+  ...TESTS_EN,
+  ...TESTS_PANEL_EN,
+  ...TESTS_EDITOR_EN,
+  ...AGENT_EN
+};
 const { builderText, builderPlural, builderTemplateParts, formatListText } = areaText(BUILDER_TEXTS_EN);
 
 const catalog: BuilderTextCatalog = {
@@ -48,7 +69,9 @@ const catalog: BuilderTextCatalog = {
 
 describe("builderText", () => {
   it("reads English by default and fills the slots", () => {
-    expect(builderText("rule.show.when", { target: "Agent", condition: "Type is B" })).toBe("Show Agent when Type is B");
+    expect(builderText("rule.show.when", { target: "Agent", condition: "Type is B" })).toBe(
+      "Show Agent when Type is B"
+    );
     expect(builderText("problems.count.one", { count: 1 })).toBe("1 problem");
   });
 
@@ -136,7 +159,9 @@ describe("builderPlural", () => {
     expect(builderPlural("problems.count", 0)).toBe("0 problems");
     expect(builderPlural("logic.rules.count", 3)).toBe("3 rules");
     // French counts 0 as singular.
-    const fr: BuilderTextCatalog = { fr: { "logic.rules.count.one": "{count} règle", "logic.rules.count.other": "{count} règles" } };
+    const fr: BuilderTextCatalog = {
+      fr: { "logic.rules.count.one": "{count} règle", "logic.rules.count.other": "{count} règles" }
+    };
     expect(builderPlural("logic.rules.count", 0, undefined, { locale: "fr", catalog: fr })).toBe("0 règle");
     expect(builderPlural("logic.rules.count", 2, undefined, { locale: "fr", catalog: fr })).toBe("2 règles");
   });
@@ -286,7 +311,9 @@ describe("formula texts", () => {
     // The Form settings choice list is Fail (the default) and Warn; there is no ignore.
     expect(builderText("settings.formulaErrors.fail.hint")).toBe("The form refuses to run until the formula is fixed");
     expect(Object.keys(BUILDER_TEXTS_EN).filter((key) => key.startsWith("settings.formulaErrors.ignore"))).toEqual([]);
-    expect(builderText("value.case", { value: "250", condition: "Province is Quebec" })).toBe("250 when Province is Quebec");
+    expect(builderText("value.case", { value: "250", condition: "Province is Quebec" })).toBe(
+      "250 when Province is Quebec"
+    );
     expect(builderText("formula.unknownField", { name: "provnce" })).toBe("No field is called provnce.");
   });
 
@@ -294,7 +321,9 @@ describe("formula texts", () => {
     expect(formulaErrorText("expectedValue", {})).toBe("A value is missing at the end of the formula.");
     expect(formulaErrorText("expectedValueHere", { token: ")" })).toBe("A value is missing before ).");
     expect(formulaErrorText("unclosedParen", { expected: '")"' })).toBe('Missing ")" at the end of the formula.');
-    expect(formulaErrorText("unclosedParen", { expected: '"," or ")"', token: "x" })).toBe('Expected "," or ")" but found x.');
+    expect(formulaErrorText("unclosedParen", { expected: '"," or ")"', token: "x" })).toBe(
+      'Expected "," or ")" but found x.'
+    );
     expect(formulaErrorText("unexpected", {})).toBe("The formula could not be read.");
     expect(formulaErrorText("unexpected", { token: "]" })).toBe("Unexpected ].");
     expect(formulaErrorText("ifThen", {})).toBe("Expected then after the condition.");
@@ -304,21 +333,36 @@ describe("formula texts", () => {
   });
 
   it("picks the plural for an argument count and the range form for a range", () => {
-    expect(formulaErrorText("arity", { name: "abs", expected: 1, min: 1, max: 1, got: 2 })).toBe("abs takes 1 argument, not 2.");
-    expect(formulaErrorText("arity", { name: "clamp", expected: 3, min: 3, max: 3, got: 1 })).toBe("clamp takes 3 arguments, not 1.");
-    expect(formulaErrorText("arity", { name: "substring", expected: "2 to 3", min: 2, max: 3, got: 1 })).toBe("substring takes 2 to 3 arguments, not 1.");
-    expect(formulaErrorText("arityMin", { name: "min", min: 1, got: 0 })).toBe("min needs at least 1 arguments; 0 given.");
+    expect(formulaErrorText("arity", { name: "abs", expected: 1, min: 1, max: 1, got: 2 })).toBe(
+      "abs takes 1 argument, not 2."
+    );
+    expect(formulaErrorText("arity", { name: "clamp", expected: 3, min: 3, max: 3, got: 1 })).toBe(
+      "clamp takes 3 arguments, not 1."
+    );
+    expect(formulaErrorText("arity", { name: "substring", expected: "2 to 3", min: 2, max: 3, got: 1 })).toBe(
+      "substring takes 2 to 3 arguments, not 1."
+    );
+    expect(formulaErrorText("arityMin", { name: "min", min: 1, got: 0 })).toBe(
+      "min needs at least 1 arguments; 0 given."
+    );
   });
 
   it("falls back to the code for one the catalog lacks, and takes the host's locale", () => {
     expect(formulaErrorText("somethingNew", { token: "x" })).toBe("somethingNew");
-    const options = { locale: "fr", catalog: { fr: { "formula.err.unknownFunction": "Aucune fonction ne s'appelle {name}." } } };
+    const options = {
+      locale: "fr",
+      catalog: { fr: { "formula.err.unknownFunction": "Aucune fonction ne s'appelle {name}." } }
+    };
     expect(formulaErrorText("unknownFunction", { name: "foo" }, options)).toBe("Aucune fonction ne s'appelle foo.");
   });
 
   it("words compile problems too", () => {
-    expect(formulaProblemText("runScope", { key: "defaultValue", run: "server" })).toBe("The defaultValue rule runs in the browser by nature; it cannot run server.");
-    expect(formulaProblemText("invalidRule", { key: "visibleWhen", got: "number" })).toBe("The visibleWhen rule is a number, not a formula.");
+    expect(formulaProblemText("runScope", { key: "defaultValue", run: "server" })).toBe(
+      "The defaultValue rule runs in the browser by nature; it cannot run server."
+    );
+    expect(formulaProblemText("invalidRule", { key: "visibleWhen", got: "number" })).toBe(
+      "The visibleWhen rule is a number, not a formula."
+    );
     expect(formulaProblemText("ifThen", {})).toBe("Expected then after the condition.");
   });
 });
@@ -326,15 +370,32 @@ describe("formula texts", () => {
 describe("the Variables panel keys per workspace", () => {
   it("defines the Data and Journeys groups and fills their slots", () => {
     expect(builderText("variables.data.group")).toBe("Saved values");
-    expect(builderText("variables.data.note.key", { type: "text", id: "postcode", key: "zip" })).toBe("text, id postcode, data key zip");
+    expect(builderText("variables.data.note.key", { type: "text", id: "postcode", key: "zip" })).toBe(
+      "text, id postcode, data key zip"
+    );
     expect(builderText("variables.journey.pages")).toBe("Steps");
     expect(builderText("variables.journey.own.alias", { target: "email" })).toBe("Stands for the form field email");
-    expect(builderText("variables.journey.pages", undefined, { locale: "fr", catalog: { fr: { "variables.journey.pages": "Pages du parcours" } } })).toBe("Pages du parcours");
+    expect(
+      builderText("variables.journey.pages", undefined, {
+        locale: "fr",
+        catalog: { fr: { "variables.journey.pages": "Pages du parcours" } }
+      })
+    ).toBe("Pages du parcours");
   });
 });
 
 describe("the shell chrome keys", () => {
-  const chromePrefixes = ["shell.", "components.", "outline.", "view.", "settings.", "variables.", "chrome.", "data.", "languages."];
+  const chromePrefixes = [
+    "shell.",
+    "components.",
+    "outline.",
+    "view.",
+    "settings.",
+    "variables.",
+    "chrome.",
+    "data.",
+    "languages."
+  ];
   const keys = Object.keys(BUILDER_TEXTS_EN).filter((key) => chromePrefixes.some((prefix) => key.startsWith(prefix)));
 
   it("defines a non-empty English text for every key (English is the only locale the catalog ships)", () => {
@@ -358,14 +419,22 @@ describe("the shell chrome keys", () => {
       expect(BUILDER_TEXTS_EN[`shell.panel.${id}.label` as keyof typeof BUILDER_TEXTS_EN], id).toBeTruthy();
       expect(BUILDER_TEXTS_EN[`shell.panel.${id}.title` as keyof typeof BUILDER_TEXTS_EN], id).toBeTruthy();
     }
-    expect(keys.filter((key) => key.endsWith(".short")).sort()).toEqual(["shell.panel.chrome.short", "shell.panel.components.short", "shell.panel.form.short"]);
+    expect(keys.filter((key) => key.endsWith(".short")).sort()).toEqual([
+      "shell.panel.chrome.short",
+      "shell.panel.components.short",
+      "shell.panel.form.short"
+    ]);
   });
 
   it("reads a host's French over the English, key by key", () => {
-    const fr: BuilderTextCatalog = { fr: { "shell.panel.outline.label": "Plan", "settings.submit.hint": "Ces valeurs servent à Essayer." } };
+    const fr: BuilderTextCatalog = {
+      fr: { "shell.panel.outline.label": "Plan", "settings.submit.hint": "Ces valeurs servent à Essayer." }
+    };
     expect(builderText("shell.panel.outline.label", undefined, { locale: "fr", catalog: fr })).toBe("Plan");
     expect(builderText("shell.panel.outline.title", undefined, { locale: "fr", catalog: fr })).toBe("Outline");
-    expect(builderText("settings.submit.hint", undefined, { locale: "fr-CA", catalog: fr })).toBe("Ces valeurs servent à Essayer.");
+    expect(builderText("settings.submit.hint", undefined, { locale: "fr-CA", catalog: fr })).toBe(
+      "Ces valeurs servent à Essayer."
+    );
   });
 
   it("counts through the plural rules of the locale", () => {
@@ -425,7 +494,11 @@ describe("the area tables (each lazy surface's English in its own chunk)", () =>
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
         walk(path);
-      } else if (entry.name.endsWith(".ts") && !entry.name.endsWith("builder-texts.ts") && !entry.name.endsWith("-texts-en.ts")) {
+      } else if (
+        entry.name.endsWith(".ts") &&
+        !entry.name.endsWith("builder-texts.ts") &&
+        !entry.name.endsWith("-texts-en.ts")
+      ) {
         sources.push({ file: relative(root, path), text: readFileSync(path, "utf8") });
       }
     }
@@ -440,14 +513,18 @@ describe("the area tables (each lazy surface's English in its own chunk)", () =>
         const key = match[1] as string;
         const where = owner.get(key) ?? owner.get(`${key}.other`);
         if (where !== undefined && where !== "core") {
-          expect(imports.has(where), `${file} names ${key}, which lives in ${where}: import the lookup from that module`).toBe(true);
+          expect(
+            imports.has(where),
+            `${file} names ${key}, which lives in ${where}: import the lookup from that module`
+          ).toBe(true);
         }
       }
     }
   });
 
   it("defines every key the builder's source names as a text", () => {
-    const named = /(?:builderText|builderTemplateParts|\.text|\.html)\(\s*"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)"|(?:builderPlural|\.plural)\(\s*"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)"/g;
+    const named =
+      /(?:builderText|builderTemplateParts|\.text|\.html)\(\s*"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)"|(?:builderPlural|\.plural)\(\s*"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)"/g;
     for (const { file, text } of sources) {
       for (const match of text.matchAll(named)) {
         const key = (match[1] ?? match[2]) as string;
@@ -464,12 +541,16 @@ describe("keys for the shared words the panels take over", () => {
     expect(builderText("confirm.unsaved.keep")).toBe("Keep editing");
     expect(builderText("canvas.action.move")).toBe("Move to…");
     expect(builderText("canvas.action.moveTip")).toBe("Move to… (M)");
-    expect(builderText("inspector.pointer.done", { languages: "French · German" })).toBe("Translated in French · German");
+    expect(builderText("inspector.pointer.done", { languages: "French · German" })).toBe(
+      "Translated in French · German"
+    );
     expect(builderText("inspector.pointer.missing", { language: "French", count: 2 })).toBe("French 2 missing");
     expect(builderText("inspector.pointer.open")).toBe("Open in Languages");
     expect(builderText("inspector.pointer.openPart", { part: "welcome" })).toBe("Open in Languages: welcome");
     expect(builderText("optionsEditor.discard.keep")).toBe("Keep editing");
-    expect(builderText("optionsEditor.err.rowUnfinished", { n: 3 })).toBe("Row 3 is not finished: it has a key but no label. Add a label, or clear the key.");
+    expect(builderText("optionsEditor.err.rowUnfinished", { n: 3 })).toBe(
+      "Row 3 is not finished: it has a key but no label. Add a label, or clear the key."
+    );
     expect(builderPlural("optionsEditor.discard.title", 1)).toBe("Discard 1 change?");
     expect(builderPlural("optionsEditor.discard.title", 4)).toBe("Discard 4 changes?");
     expect(builderText("canvas.keys")).toContain("M asks where to");
@@ -477,7 +558,9 @@ describe("keys for the shared words the panels take over", () => {
   });
 
   it("lets a host's catalog word a Move to... key (MOVE_EN is in BuilderTextKey)", () => {
-    expect(builderText("move.confirm", undefined, { locale: "fr", catalog: { fr: { "move.confirm": "Déplacer" } } })).toBe("Déplacer");
+    expect(
+      builderText("move.confirm", undefined, { locale: "fr", catalog: { fr: { "move.confirm": "Déplacer" } } })
+    ).toBe("Déplacer");
   });
 });
 
@@ -487,7 +570,13 @@ describe("the data grid's builder texts", () => {
     expect(builderText("inspector.problem.rowsMaxBelowMin")).toContain("Maximum rows is below the minimum");
     expect("inspector.problem.rowsCap" in CORE_TEXTS_EN).toBe(true);
     expect("inspector.problem.rowsMaxBelowMin" in CORE_TEXTS_EN).toBe(true);
-    expect(builderText("inspector.problem.rowsCap", { max: 500 }, { locale: "fr", catalog: { fr: { "inspector.problem.rowsCap": "Au plus {max}." } } })).toBe("Au plus 500.");
+    expect(
+      builderText(
+        "inspector.problem.rowsCap",
+        { max: 500 },
+        { locale: "fr", catalog: { fr: { "inspector.problem.rowsCap": "Au plus {max}." } } }
+      )
+    ).toBe("Au plus 500.");
   });
 
   it("no longer carries the refusal that a data grid's columns are configuration, not fields", () => {
@@ -515,6 +604,8 @@ describe("the builder agent tools' texts", () => {
   });
 
   it("reads a host's catalog over the agent's English", () => {
-    expect(agentText("agent.stop", undefined, { locale: "fr", catalog: { fr: { "agent.stop": "Arrêter" } } })).toBe("Arrêter");
+    expect(agentText("agent.stop", undefined, { locale: "fr", catalog: { fr: { "agent.stop": "Arrêter" } } })).toBe(
+      "Arrêter"
+    );
   });
 });

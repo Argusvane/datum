@@ -20,7 +20,13 @@
 import type { FormDefinition } from "../../core/schema/types.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import type { FormTestProblem, FormTestScenario, FormTestScenarioResult, FormTestStepResult, FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import type {
+  FormTestProblem,
+  FormTestScenario,
+  FormTestScenarioResult,
+  FormTestStepResult,
+  FormTestConfiguration
+} from "../../core/form-tests/form-test-types.js";
 import type { FormTestLint } from "../../core/form-tests/form-test-lint.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 
@@ -131,7 +137,10 @@ export interface TestsRunner {
    * with what finished). Never throws: a runtime that cannot be built is that entry's `error`
    * result with reason `scenario.driverFailed`.
    */
-  run(entries: readonly TestsEntryModel[], options?: { onProgress?(entry: TestsEntryModel, result: FormTestScenarioResult): void }): Promise<TestsRunOutcome>;
+  run(
+    entries: readonly TestsEntryModel[],
+    options?: { onProgress?(entry: TestsEntryModel, result: FormTestScenarioResult): void }
+  ): Promise<TestsRunOutcome>;
   /** The state after the first `through + 1` statements of the scenario (0-based index of the last one to run). */
   replay(scenario: FormTestScenario, through: number): Promise<TestsReplay>;
   /** Ends the run in flight, if any; its promise resolves `cancelled`. */
@@ -193,7 +202,10 @@ export interface TestsWords {
   /** A step's outcome: "Expected Registered agent to be shown; it is hidden." A passed step: "". */
   step(step: FormTestStepResult, scenario: FormTestScenario | undefined): string;
   /** What `expected` and `actual` were, each worded, for the failure card's two rows; absent when the step carries neither. */
-  stepSides(step: FormTestStepResult, scenario: FormTestScenario | undefined): { expected: string; actual: string } | undefined;
+  stepSides(
+    step: FormTestStepResult,
+    scenario: FormTestScenario | undefined
+  ): { expected: string; actual: string } | undefined;
   /** A scenario that did not run its steps: its skip reason or error, worded with its params. */
   reason(result: FormTestScenarioResult): string;
   /** One line under a list entry: the failing line and why, the skip reason, "Passes", "Not run yet". */
@@ -216,7 +228,8 @@ export interface TestsWordsOptions {
  * actual is not a thing the language can state (`noActual`), a line that is not an expectation
  * (`notExpectation`), or an action that failed (`action`).
  */
-export type TestsAcceptOutcome = { source: string; line: number; text: string } | { refused: "formula" | "noActual" | "notExpectation" | "action" };
+export type TestsAcceptOutcome =
+  { source: string; line: number; text: string } | { refused: "formula" | "noActual" | "notExpectation" | "action" };
 
 // --- the editor ------------------------------------------------------------------------------
 
@@ -242,7 +255,12 @@ export interface TestsEditorProblem {
 /** What the completions offer, read from the form when the list opens (the tree may have changed). */
 export interface TestsCompletions {
   /** Every field a test may name: its value path (what the language reads), its label and type. */
-  fields(): ReadonlyArray<{ path: string; label: string; type: string; /** a row field: the collection path it sits in */ collection?: string }>;
+  fields(): ReadonlyArray<{
+    path: string;
+    label: string;
+    type: string;
+    /** a row field: the collection path it sits in */ collection?: string;
+  }>;
   pages(): ReadonlyArray<{ id: string; label: string; journey: string }>;
   journeys(): ReadonlyArray<{ id: string; label: string }>;
   layouts(): ReadonlyArray<{ id: string; label: string }>;

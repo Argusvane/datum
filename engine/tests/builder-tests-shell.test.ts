@@ -2,14 +2,24 @@
 import { rootCss } from "./setup/constructed-sheets.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { renameInTests } from "../form-engine/builder/form-tests/tests-rename.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
-import { PANEL_DRAWER_WIDTHS, clearPanelMemory, panelMemoryKey, panelMemoryStore, readPanelMemory, writePanelMemory } from "../form-engine/builder/web-component/panel-memory.js";
+import {
+  PANEL_DRAWER_WIDTHS,
+  clearPanelMemory,
+  panelMemoryKey,
+  panelMemoryStore,
+  readPanelMemory,
+  writePanelMemory
+} from "../form-engine/builder/web-component/panel-memory.js";
 
 /*
  * The Tests panel's place in the shell: a strip item behind the `tests`
@@ -18,9 +28,22 @@ import { PANEL_DRAWER_WIDTHS, clearPanelMemory, panelMemoryKey, panelMemoryStore
  * panel; here the loader is the real one except where a case stands in for the rename seam.
  */
 
-let renameStub: ((tests: FormTestConfiguration | undefined, from: string, to: string, signatures: unknown, options?: { kind?: string }) => FormTestConfiguration | undefined) | undefined;
+let renameStub:
+  | ((
+      tests: FormTestConfiguration | undefined,
+      from: string,
+      to: string,
+      signatures: unknown,
+      options?: { kind?: string }
+    ) => FormTestConfiguration | undefined)
+  | undefined;
 /** The chunk's pins seam: stands in for the coverage module so the shell's feed is tested on its own. */
-let pinsStub: { parseTestsEntries: (tests: FormTestConfiguration) => unknown[]; testsPinsOf: (...args: unknown[]) => ReadonlyMap<string, Array<{ id: string; name: string }>> } | undefined;
+let pinsStub:
+  | {
+      parseTestsEntries: (tests: FormTestConfiguration) => unknown[];
+      testsPinsOf: (...args: unknown[]) => ReadonlyMap<string, Array<{ id: string; name: string }>>;
+    }
+  | undefined;
 /** Makes the page look as if the chunk was never fetched, whatever an earlier case in this file loaded. */
 let chunkNotLoaded = false;
 /** Holds the chunk's load back while set, for a case where something happens before it lands. */
@@ -62,7 +85,9 @@ afterEach(() => {
   loads = 0;
 });
 
-const TESTS: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName visible\n' }] };
+const TESTS: FormTestConfiguration = {
+  scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName visible\n' }]
+};
 
 function formRoot(): ComponentNode {
   return {
@@ -96,13 +121,18 @@ async function mount(setup?: (element: DatumBuilderElement) => void): Promise<Da
 }
 
 const shell = (element: DatumBuilderElement): ShadowRoot => element.shadowRoot!;
-const item = (element: DatumBuilderElement): HTMLButtonElement => shell(element).querySelector<HTMLButtonElement>("[data-tests-panel-item]")!;
+const item = (element: DatumBuilderElement): HTMLButtonElement =>
+  shell(element).querySelector<HTMLButtonElement>("[data-tests-panel-item]")!;
 const host = (element: DatumBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>(".slot.tests")!;
 
 /** Opens the panel from the strip and waits until its chunk is wired. */
 async function openPanel(element: DatumBuilderElement): Promise<HTMLElement> {
   item(element).click();
-  await until(() => customElements.get("datum-builder-tests-panel") && typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function");
+  await until(
+    () =>
+      customElements.get("datum-builder-tests-panel") &&
+      typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function"
+  );
   return host(element);
 }
 
@@ -175,7 +205,9 @@ describe("the tests property", () => {
   it("round-trips through the controller, silently and with no undo step", async () => {
     const element = await mount();
     const changes: string[] = [];
-    element.addEventListener("builder-change", (event) => changes.push((event as CustomEvent<{ reason: string }>).detail.reason));
+    element.addEventListener("builder-change", (event) =>
+      changes.push((event as CustomEvent<{ reason: string }>).detail.reason)
+    );
     const could = element.controller.canUndo();
     element.tests = TESTS;
     expect(element.tests).toEqual(TESTS);
@@ -189,7 +221,9 @@ describe("the tests property", () => {
   it("is an edit when the panel changes it: the host hears builder-change and can read it back", async () => {
     const element = await mount();
     const reasons: string[] = [];
-    element.addEventListener("builder-change", (event) => reasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
+    element.addEventListener("builder-change", (event) =>
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason)
+    );
     element.controller.setTests(TESTS);
     expect(reasons).toEqual(["edit"]);
     expect(element.tests).toEqual(TESTS);
@@ -239,7 +273,9 @@ describe("Show me from a workspace without the canvas", () => {
   it("brings the Form workspace back with the Tests panel open, then shows", async () => {
     const element = await mount();
     const panel = (await openPanel(element)) as unknown as { showOnCanvas: (showing: unknown) => void };
-    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as { showScenario?: (value: unknown) => void };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as {
+      showScenario?: (value: unknown) => void;
+    };
     const show = vi.fn();
     canvas.showScenario = show;
     expect(element.setWorkspace("logic")).toBe(true);
@@ -287,7 +323,9 @@ describe("Open rule", () => {
     const panel = await openPanel(element);
     panel.dispatchEvent(new CustomEvent("builder-tests-open-rule", { detail: { componentId: "fullName" } }));
     await until(() => shell(element).querySelector("datum-builder-logic"));
-    const logic = shell(element).querySelector("datum-builder-logic") as unknown as { openRuleFor(id: string, kind?: string): void };
+    const logic = shell(element).querySelector("datum-builder-logic") as unknown as {
+      openRuleFor(id: string, kind?: string): void;
+    };
     const open = vi.fn();
     logic.openRuleFor = open;
     element.setWorkspace("form");
@@ -305,7 +343,9 @@ describe("Open rule", () => {
 
 describe("a rename in the form", () => {
   it("rewrites the scenarios through the chunk's seam, as one more edit", async () => {
-    const marked: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName2 visible\n' }] };
+    const marked: FormTestConfiguration = {
+      scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName2 visible\n' }]
+    };
     const calls: unknown[][] = [];
     renameStub = (...args) => {
       calls.push(args);
@@ -415,7 +455,9 @@ describe("a rename in the form", () => {
     });
     element.controller.renameId("fullName", "name");
     await until(() => element.tests?.scenarios[0]?.source.includes("upper(name)"));
-    expect(element.tests?.scenarios[0]?.source).toBe('test "Name"\n  set fullName = "ada"\n  expect upper(name) = "ADA"\n');
+    expect(element.tests?.scenarios[0]?.source).toBe(
+      'test "Name"\n  set fullName = "ada"\n  expect upper(name) = "ADA"\n'
+    );
   });
 
   it("drops a follow whose chunk lands after another form was opened", async () => {
@@ -437,7 +479,9 @@ describe("a rename in the form", () => {
     await until(() => loads > 0);
     // Another form comes in while the chunk is on its way, with tests of its own.
     element.controller.setOptions({ initialRoot: formRoot() });
-    const next: FormTestConfiguration = { scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }] };
+    const next: FormTestConfiguration = {
+      scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }]
+    };
     element.tests = next;
     release();
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -467,7 +511,13 @@ describe("a rename and a move of the data are one step with the scenarios they r
     let follows = 0;
     renameStub = (tests, from, to, signatures, options) => {
       follows += 1;
-      return renameInTests(tests, from, to, signatures as Parameters<typeof renameInTests>[3], options as Parameters<typeof renameInTests>[4]);
+      return renameInTests(
+        tests,
+        from,
+        to,
+        signatures as Parameters<typeof renameInTests>[3],
+        options as Parameters<typeof renameInTests>[4]
+      );
     };
     const element = await mount((el) => {
       el.tests = TESTS;
@@ -500,7 +550,13 @@ describe("a rename and a move of the data are one step with the scenarios they r
     });
     chunkNotLoaded = true;
     renameStub = (tests, from, to, signatures, options) =>
-      renameInTests(tests, from, to, signatures as Parameters<typeof renameInTests>[3], options as Parameters<typeof renameInTests>[4]);
+      renameInTests(
+        tests,
+        from,
+        to,
+        signatures as Parameters<typeof renameInTests>[3],
+        options as Parameters<typeof renameInTests>[4]
+      );
     const element = await mount((el) => {
       el.tests = TESTS;
     });
@@ -546,7 +602,9 @@ describe("a rename and a move of the data are one step with the scenarios they r
 
   it("a data key edit leaves an expect <formula> reading the component by id", async () => {
     const element = await mount((el) => {
-      el.tests = { scenarios: [{ id: "test-1", source: 'test "Mail"\n  set fullName = "x"\n  expect upper(fullName) = "X"\n' }] };
+      el.tests = {
+        scenarios: [{ id: "test-1", source: 'test "Mail"\n  set fullName = "x"\n  expect upper(fullName) = "X"\n' }]
+      };
     });
     element.controller.setProperty("fullName", "dataKey", "name");
     await until(() => sourceOf(element).includes("set name ="));
@@ -569,7 +627,10 @@ describe("a rename and a move of the data are one step with the scenarios they r
 describe("closing the panel ends a showing", () => {
   it("asks the canvas to stop showing when the panel is put away, and not before", async () => {
     const element = await mount();
-    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as { showScenario?: (value: unknown) => void; scenarioShowing?: unknown };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as {
+      showScenario?: (value: unknown) => void;
+      scenarioShowing?: unknown;
+    };
     const show = vi.fn();
     canvas.showScenario = show;
     // The canvas class defines scenarioShowing as a getter, so the stand-in goes on the instance.
@@ -585,7 +646,9 @@ describe("closing the panel ends a showing", () => {
 
   it("asks nothing of a canvas that is showing nothing", async () => {
     const element = await mount();
-    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as { showScenario?: (value: unknown) => void };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as unknown as {
+      showScenario?: (value: unknown) => void;
+    };
     const show = vi.fn();
     canvas.showScenario = show;
     await openPanel(element);
@@ -597,7 +660,9 @@ describe("closing the panel ends a showing", () => {
 // --- Record and Assert this -----------------------------------------------------------------------
 
 /** What a rename seam stands in with: a block that differs from TESTS, so storing it is an edit. */
-const MARKED: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName hidden\n' }] };
+const MARKED: FormTestConfiguration = {
+  scenarios: [{ id: "test-1", source: 'test "Name is shown"\n  expect fullName hidden\n' }]
+};
 
 describe("a page or journey rename in the Journeys mode", () => {
   it("is followed as a page rewrite, one more edit, through the chunk's seam", async () => {
@@ -628,7 +693,10 @@ describe("a page or journey rename in the Journeys mode", () => {
     const element = await mount((el) => {
       el.tests = TESTS;
     });
-    element.followJourneyChange({ reason: "page-rename", renamed: { journeyId: "adult", from: "details", to: "adult_details" } } as Parameters<DatumBuilderElement["followJourneyChange"]>[0]);
+    element.followJourneyChange({
+      reason: "page-rename",
+      renamed: { journeyId: "adult", from: "details", to: "adult_details" }
+    } as Parameters<DatumBuilderElement["followJourneyChange"]>[0]);
     await until(() => calls.length > 0);
     expect(calls[0]![4]).toMatchObject({ kind: "page", journeyId: "adult" });
   });
@@ -716,7 +784,9 @@ describe("a page or journey rename in the Journeys mode", () => {
     element.followJourneyChange({ reason: "page-rename", renamed: { from: "a", to: "b" } });
     await until(() => loads > 0);
     element.controller.setOptions({ initialRoot: formRoot() });
-    const next: FormTestConfiguration = { scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }] };
+    const next: FormTestConfiguration = {
+      scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }]
+    };
     element.tests = next;
     release();
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -728,7 +798,9 @@ describe("a page or journey rename in the Journeys mode", () => {
 describe("a rename the Journeys mode announces itself", () => {
   const announce = (element: DatumBuilderElement, detail: unknown): void => {
     // The mode dispatches on the root it was given; any element under the shell's root reaches the shell the same way.
-    (shell(element).querySelector("datum-builder-canvas") as HTMLElement).dispatchEvent(new CustomEvent("builder-journey-rename", { detail, bubbles: true, composed: true }));
+    (shell(element).querySelector("datum-builder-canvas") as HTMLElement).dispatchEvent(
+      new CustomEvent("builder-journey-rename", { detail, bubbles: true, composed: true })
+    );
   };
 
   it("a page rename follows with no host code, as a page rewrite scoped to its journey", async () => {
@@ -817,7 +889,9 @@ describe("a rename the Journeys mode announces itself", () => {
     announce(element, { kind: "page", journeyId: "j", from: "a", to: "b" });
     await until(() => loads > 0);
     element.controller.setOptions({ initialRoot: formRoot() });
-    const next: FormTestConfiguration = { scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }] };
+    const next: FormTestConfiguration = {
+      scenarios: [{ id: "test-9", source: 'test "other"\n  expect fullName visible' }]
+    };
     element.tests = next;
     release();
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -841,7 +915,11 @@ describe("the Tests panel remembered by persist-panels", () => {
     writePanelMemory(key, { panel: "tests", propsCollapsed: false, workspace: "form" });
     const element = await mount((el) => el.setAttribute("persist-panels", key));
     const panel = (await (async () => {
-      await until(() => customElements.get("datum-builder-tests-panel") && typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function");
+      await until(
+        () =>
+          customElements.get("datum-builder-tests-panel") &&
+          typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function"
+      );
       return host(element);
     })()) as unknown as { restored?: boolean; hidden: boolean };
     expect(element.panel).toBe("tests");
@@ -870,7 +948,10 @@ describe("the Tests panel remembered by persist-panels", () => {
     const key = "tests-shell-memory-4";
     writePanelMemory(key, { panel: "tests", propsCollapsed: true, sideWidth: 320 });
     expect(readPanelMemory(key)).toEqual({ panel: "tests", propsCollapsed: true, sideWidth: 320 });
-    panelMemoryStore().setItem(panelMemoryKey(key), JSON.stringify({ v: 1, panel: "tests-panel", propsCollapsed: false }));
+    panelMemoryStore().setItem(
+      panelMemoryKey(key),
+      JSON.stringify({ v: 1, panel: "tests-panel", propsCollapsed: false })
+    );
     expect(readPanelMemory(key)).toBeUndefined();
     clearPanelMemory(key);
   });
@@ -881,7 +962,8 @@ describe("Record and Assert this ride on Try it", () => {
     recordOnCanvas?: (listener: (event: unknown) => void) => () => void;
     assertSnapshot?: () => unknown;
   }
-  const canvasOf = (element: DatumBuilderElement): Record<string, unknown> => shell(element).querySelector("datum-builder-canvas") as unknown as Record<string, unknown>;
+  const canvasOf = (element: DatumBuilderElement): Record<string, unknown> =>
+    shell(element).querySelector("datum-builder-canvas") as unknown as Record<string, unknown>;
 
   it("hands the panel the canvas's recordTry and assertSnapshot while Try it is on, reaching the canvas when called", async () => {
     const element = await mount((el) => el.setAttribute("features", "minimal tests try-it"));
@@ -920,7 +1002,9 @@ describe("Record and Assert this ride on Try it", () => {
     const stopRecording = vi.fn();
     panel.stopRecording = stopRecording;
     const raise = (recording: boolean): void => {
-      (canvasOf(element) as unknown as HTMLElement).dispatchEvent(new CustomEvent("canvas-record-change", { detail: { recording }, bubbles: true, composed: true }));
+      (canvasOf(element) as unknown as HTMLElement).dispatchEvent(
+        new CustomEvent("canvas-record-change", { detail: { recording }, bubbles: true, composed: true })
+      );
     };
     // A recording starting is not the panel's to stop; one ending is.
     raise(true);
@@ -936,7 +1020,9 @@ describe("Record and Assert this ride on Try it", () => {
     const recordingReady = vi.fn();
     Object.assign(panel, { stopRecording, recordingReady });
     const raise = (detail: { recording: boolean; ready?: boolean }): void => {
-      (canvasOf(element) as unknown as HTMLElement).dispatchEvent(new CustomEvent("canvas-record-change", { detail, bubbles: true, composed: true }));
+      (canvasOf(element) as unknown as HTMLElement).dispatchEvent(
+        new CustomEvent("canvas-record-change", { detail, bubbles: true, composed: true })
+      );
     };
     raise({ recording: true });
     expect(recordingReady).not.toHaveBeenCalled();
@@ -1045,7 +1131,11 @@ describe("the Logic editor's Pinned-by buttons", () => {
     const element = await mount();
     expect(host(element).hidden).toBe(true);
     raise(element, "builder-logic-write-test", { ruleId: "r1" });
-    await until(() => customElements.get("datum-builder-tests-panel") && typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function");
+    await until(
+      () =>
+        customElements.get("datum-builder-tests-panel") &&
+        typeof (host(element) as unknown as { suspendPaints?: unknown }).suspendPaints === "function"
+    );
     const panel = host(element) as unknown as Stage4Panel;
     const writeTestFor = vi.fn();
     panel.writeTestFor = writeTestFor;
@@ -1078,7 +1168,8 @@ describe("the Logic surface's pins, fed by the shell", () => {
   interface Surface extends HTMLElement {
     testsPins: ((ruleId: string) => ReadonlyArray<{ id: string; name: string }> | undefined) | undefined;
   }
-  const surface = (element: DatumBuilderElement): Surface => shell(element).querySelector("datum-builder-logic") as Surface;
+  const surface = (element: DatumBuilderElement): Surface =>
+    shell(element).querySelector("datum-builder-logic") as Surface;
 
   async function mountInLogic(setup?: (element: DatumBuilderElement) => void): Promise<DatumBuilderElement> {
     const element = await mount(setup);
@@ -1194,7 +1285,9 @@ describe("the Logic surface's pins, fed by the shell", () => {
 
 describe("a follow-up of a step that was undone before it landed", () => {
   const sourceOf = (element: DatumBuilderElement): string => element.tests?.scenarios[0]?.source ?? "";
-  const SET_NAME: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set fullName = "Ada"\n' }] };
+  const SET_NAME: FormTestConfiguration = {
+    scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set fullName = "Ada"\n' }]
+  };
   /** Everything the shell queued for the scenarios has run. */
   const settled = async (element: DatumBuilderElement): Promise<void> => {
     await (element as unknown as { testsRenameChain: Promise<void> }).testsRenameChain;
@@ -1331,7 +1424,9 @@ describe("a Save that changes the id and the data key together", () => {
   const sourceOf = (element: DatumBuilderElement): string => element.tests?.scenarios[0]?.source ?? "";
 
   it("the scenarios follow the data, not the id, in the Save's step", async () => {
-    const tests: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set fullName = "Ada"\n' }] };
+    const tests: FormTestConfiguration = {
+      scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set fullName = "Ada"\n' }]
+    };
     const element = await mount((el) => {
       el.tests = tests;
     });
@@ -1353,7 +1448,9 @@ describe("a Save that changes the id and the data key together", () => {
   it("a new id that drops the data key follows both the id and the data in the Save's step", async () => {
     const root = formRoot();
     (root.children!.content![0]!.configuration as Record<string, unknown>).dataKey = "name";
-    const tests: FormTestConfiguration = { scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set name = "Ada"\n  expect fullName visible\n' }] };
+    const tests: FormTestConfiguration = {
+      scenarios: [{ id: "test-1", source: 'test "Name is kept"\n  set name = "Ada"\n  expect fullName visible\n' }]
+    };
     const element = await mount((el) => {
       el.options = { initialRoot: root, componentTypes: [{ type: "text", label: "Text" }] };
       el.tests = tests;
@@ -1363,7 +1460,9 @@ describe("a Save that changes the id and the data key together", () => {
     ctrl.setDraftId("fullName", "person");
     ctrl.setDraftProperty("fullName", "dataKey", undefined);
     expect(ctrl.commitDraft("fullName")).toBe(true);
-    await until(() => sourceOf(element).includes("set person =") && sourceOf(element).includes("expect person visible"));
+    await until(
+      () => sourceOf(element).includes("set person =") && sourceOf(element).includes("expect person visible")
+    );
 
     ctrl.undo();
     expect(ctrl.snapshot().children?.content?.[0]?.id).toBe("fullName");

@@ -9,7 +9,19 @@ import { checkActionArgs, type FoldedActionSpec } from "../form-engine/agent/fol
  * `drafts` and `remove_part`.
  */
 
-const DOCUMENT_ACTIONS = ["list", "open", "new", "duplicate", "rename", "set_default", "move", "map_fields", "create_form_fields", "preview_pdf", "restore_removed"];
+const DOCUMENT_ACTIONS = [
+  "list",
+  "open",
+  "new",
+  "duplicate",
+  "rename",
+  "set_default",
+  "move",
+  "map_fields",
+  "create_form_fields",
+  "preview_pdf",
+  "restore_removed"
+];
 
 function documentsSpec(input: Record<string, unknown>): FoldedActionSpec {
   return {
@@ -35,7 +47,13 @@ function documentsSpec(input: Record<string, unknown>): FoldedActionSpec {
       journey: ["list", "open", "new", "duplicate", "rename", "set_default", "restore_removed"],
       pdf_layout: DOCUMENT_ACTIONS
     },
-    kindOnly: { shape: "journey", from: "pdf_layout", templateId: "pdf_layout", toIndex: "pdf_layout", answers: "pdf_layout" }
+    kindOnly: {
+      shape: "journey",
+      from: "pdf_layout",
+      templateId: "pdf_layout",
+      toIndex: "pdf_layout",
+      answers: "pdf_layout"
+    }
   };
 }
 
@@ -67,7 +85,10 @@ describe("checkActionArgs", () => {
   it("answers the documented example exactly: an action the kind does not have, and an argument only another kind reads", () => {
     expect(documents({ action: "move", kind: "journey", id: "intake", toIndex: 0 })).toEqual({
       problems: [
-        { key: "action", expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed" },
+        {
+          key: "action",
+          expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed"
+        },
         { key: "toIndex", expected: "kind 'pdf_layout' only" }
       ],
       warnings: []
@@ -82,7 +103,10 @@ describe("checkActionArgs", () => {
       ],
       warnings: []
     });
-    expect(documents({ action: "rename", kind: "journey", id: "intake", name: "Intake" })).toEqual({ problems: [], warnings: [] });
+    expect(documents({ action: "rename", kind: "journey", id: "intake", name: "Intake" })).toEqual({
+      problems: [],
+      warnings: []
+    });
   });
 
   it("reports every problem at once, in a fixed order", () => {
@@ -99,20 +123,30 @@ describe("checkActionArgs", () => {
   it("does not ask an action the kind lacks for its own arguments", () => {
     expect(documents({ action: "map_fields", kind: "journey", from: "blank" })).toEqual({
       problems: [
-        { key: "action", expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed" },
+        {
+          key: "action",
+          expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed"
+        },
         { key: "from", expected: "kind 'pdf_layout' only" }
       ],
       warnings: []
     });
     expect(documents({ action: "move", kind: "journey" }).problems).toEqual([
-      { key: "action", expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed" }
+      {
+        key: "action",
+        expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed"
+      }
     ]);
   });
 
   it("warns, once each, for arguments the action does not read: ignored argument for action '<action>': <key>", () => {
     expect(documents({ action: "list", kind: "pdf_layout", name: "x", id: "a", discardTriedAnswers: true })).toEqual({
       problems: [],
-      warnings: ["ignored argument for action 'list': name", "ignored argument for action 'list': id", "ignored argument for action 'list': discardTriedAnswers"]
+      warnings: [
+        "ignored argument for action 'list': name",
+        "ignored argument for action 'list': id",
+        "ignored argument for action 'list': discardTriedAnswers"
+      ]
     });
     // An argument of the right kind that this action does not read is a warning, not a problem.
     expect(documents({ action: "open", kind: "pdf_layout", id: "a", from: "blank" })).toEqual({
@@ -120,22 +154,40 @@ describe("checkActionArgs", () => {
       warnings: ["ignored argument for action 'open': from"]
     });
     // What an action reads besides its needs is not warned.
-    expect(documents({ action: "new", kind: "journey", name: "Intake", shape: "questions", discardTriedAnswers: true })).toEqual({ problems: [], warnings: [] });
-    expect(documents({ action: "preview_pdf", kind: "pdf_layout", answers: "host" })).toEqual({ problems: [], warnings: [] });
+    expect(
+      documents({ action: "new", kind: "journey", name: "Intake", shape: "questions", discardTriedAnswers: true })
+    ).toEqual({ problems: [], warnings: [] });
+    expect(documents({ action: "preview_pdf", kind: "pdf_layout", answers: "host" })).toEqual({
+      problems: [],
+      warnings: []
+    });
     // undefined is not given.
     expect(documents({ action: "list", kind: "journey", name: undefined })).toEqual({ problems: [], warnings: [] });
   });
 
   it("never warns for the keys every action reads: the handle, expectedRevision, documents.kind and the action key", () => {
-    expect(documents({ action: "list", kind: "journey", builder: "b", expectedRevision: 3 })).toEqual({ problems: [], warnings: [] });
-    expect(checkActionArgs({ action: "list", expectedRevision: 3 }, draftsSpec({ action: "list" }))).toEqual({ problems: [], warnings: [] });
-    expect(checkActionArgs({ action: "save", form: "claim", replaceAnswers: true }, draftsSpec({ action: "save" }))).toEqual({
+    expect(documents({ action: "list", kind: "journey", builder: "b", expectedRevision: 3 })).toEqual({
+      problems: [],
+      warnings: []
+    });
+    expect(checkActionArgs({ action: "list", expectedRevision: 3 }, draftsSpec({ action: "list" }))).toEqual({
+      problems: [],
+      warnings: []
+    });
+    expect(
+      checkActionArgs({ action: "save", form: "claim", replaceAnswers: true }, draftsSpec({ action: "save" }))
+    ).toEqual({
       problems: [],
       warnings: ["ignored argument for action 'save': replaceAnswers"]
     });
-    expect(checkActionArgs({ action: "restore", form: "claim", replaceAnswers: true }, draftsSpec({ action: "restore" }))).toEqual({ problems: [], warnings: [] });
+    expect(
+      checkActionArgs({ action: "restore", form: "claim", replaceAnswers: true }, draftsSpec({ action: "restore" }))
+    ).toEqual({ problems: [], warnings: [] });
     // Without `always`, the action key itself is still read.
-    expect(checkActionArgs({ action: "list" }, { key: "action", action: "list", needs: {}, reads: {} })).toEqual({ problems: [], warnings: [] });
+    expect(checkActionArgs({ action: "list" }, { key: "action", action: "list", needs: {}, reads: {} })).toEqual({
+      problems: [],
+      warnings: []
+    });
   });
 
   it("reads remove_part's kind as the action (key: 'kind'), with kind and id never warned", () => {
@@ -155,6 +207,8 @@ describe("checkActionArgs", () => {
       reads: {},
       kindActions: { journey: ["list"] }
     };
-    expect(checkActionArgs({ kind: "move" }, keyed).problems).toEqual([{ key: "kind", expected: "an action for kind 'journey': list" }]);
+    expect(checkActionArgs({ kind: "move" }, keyed).problems).toEqual([
+      { key: "kind", expected: "an action for kind 'journey': list" }
+    ]);
   });
 });

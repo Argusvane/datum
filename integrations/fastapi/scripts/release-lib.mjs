@@ -33,11 +33,14 @@ export const readMembers = (packagesRoot = PACKAGES_ROOT) =>
     .sort((a, b) => a.name.localeCompare(b.name));
 
 /** The "==" pins in a pyproject's text: [{ name, extras, version }]. */
-export const findPins = (text) => [...text.matchAll(PIN)].map((match) => ({ name: match[1], extras: match[2] ?? "", version: match[3] }));
+export const findPins = (text) =>
+  [...text.matchAll(PIN)].map((match) => ({ name: match[1], extras: match[2] ?? "", version: match[3] }));
 
 /** The text with every sibling "==" pin set to `version`; pins naming something that is not a member are left alone. */
 export const rewritePins = (text, memberNames, version) =>
-  text.replace(PIN, (whole, name, extras = "") => (memberNames.includes(name) ? `${name}${extras}==${version}` : whole));
+  text.replace(PIN, (whole, name, extras = "") =>
+    memberNames.includes(name) ? `${name}${extras}==${version}` : whole
+  );
 
 /**
  * The problems found in a set of members: a member without a static version, a version other than `expected` (when given),
@@ -63,7 +66,9 @@ export const pinProblems = (members, expected) => {
       if (target === undefined) {
         problems.push(`${member.name}: pins ${pin.name}, which is not a member`);
       } else if (pin.version !== target.version) {
-        problems.push(`${member.name}: pins ${pin.name}${pin.extras}==${pin.version}, but ${pin.name} is ${target.version}`);
+        problems.push(
+          `${member.name}: pins ${pin.name}${pin.extras}==${pin.version}, but ${pin.name} is ${target.version}`
+        );
       }
     }
   }

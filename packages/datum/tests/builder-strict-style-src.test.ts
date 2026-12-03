@@ -31,13 +31,23 @@ function shadowRoots(root: ShadowRoot): ShadowRoot[] {
 
 /** The `<style>` elements in the element's roots, each named by its root's host. */
 function styleElements(element: DatumFormBuilderElement): string[] {
-  return shadowRoots(element.shadowRoot!).flatMap((root) => Array.from(root.querySelectorAll("style"), () => root.host.localName));
+  return shadowRoots(element.shadowRoot!).flatMap((root) =>
+    Array.from(root.querySelectorAll("style"), () => root.host.localName)
+  );
 }
 
 function withEverything(): FormDefinition {
   const definition = sampleDefinition();
-  definition.localization = { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] };
-  definition.journey = { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "p1", components: ["fullName"] }] }] } as NonNullable<FormDefinition["journey"]>;
+  definition.localization = {
+    defaultLocale: "en",
+    supportedLocales: [
+      { code: "en", label: "English" },
+      { code: "fr", label: "Français" }
+    ]
+  };
+  definition.journey = {
+    journeys: [{ id: "apply", name: "Apply", pages: [{ id: "p1", components: ["fullName"] }] }]
+  } as NonNullable<FormDefinition["journey"]>;
   return definition;
 }
 

@@ -17,7 +17,13 @@ export default {
     const heading = await t.composedText("[data-datum-summary] h2, [data-datum-summary] [role=heading]");
     t.check("SUM-01: the heading gives the count", heading.includes(String(blocking.length)), heading);
     const texts = links.map((l) => l.text ?? "");
-    t.check("SUM-01: lines in form order, each with its label and message", /Full name/.test(texts[0] ?? "") && /Amount/.test(texts[1] ?? "") && texts.every((x) => x.includes("This field is required")), texts);
+    t.check(
+      "SUM-01: lines in form order, each with its label and message",
+      /Full name/.test(texts[0] ?? "") &&
+        /Amount/.test(texts[1] ?? "") &&
+        texts.every((x) => x.includes("This field is required")),
+      texts
+    );
     t.check("SUM-01: a row field's line names its row", /Row 1/.test(texts[1] ?? ""), texts[1]);
 
     // Each link goes to its field's control: the href names an id in the same root, a click focuses it.
@@ -32,7 +38,11 @@ export default {
       await t.drawn();
       await t.expectFocus({ valuePath: expected[i], id }, `SUM-02: link ${i + 1} focuses ${expected[i]}'s control`);
       const active = await t.active();
-      t.check(`SUM-02: link ${i + 1} lands on a control, not the wrapper`, ["input", "select", "textarea", "button"].includes(active?.tag ?? ""), active);
+      t.check(
+        `SUM-02: link ${i + 1} lands on a control, not the wrapper`,
+        ["input", "select", "textarea", "button"].includes(active?.tag ?? ""),
+        active
+      );
       // Back to the summary for the next link, as a keyboard user would go.
       await t.page.locator("[data-datum-summary] [tabindex]").first().focus();
     }
@@ -46,6 +56,9 @@ export default {
     t.equal(left.length, 1, "SUM-02: one line left after answering the name");
     await t.page.locator(LINKS).first().click();
     await t.drawn();
-    await t.expectFocus({ valuePath: "grid[0].amount" }, "SUM-02: the redrawn summary's link focuses the grid row's amount");
+    await t.expectFocus(
+      { valuePath: "grid[0].amount" },
+      "SUM-02: the redrawn summary's link focuses the grid row's amount"
+    );
   }
 };

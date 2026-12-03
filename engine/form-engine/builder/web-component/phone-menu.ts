@@ -47,7 +47,8 @@ export const PHONE_MENU_ICONS = {
   document: "M6 2h8l5 5v15H6zM14 2v5h5M9 13h6M9 17h6",
   overview: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   try: "M3 12s3.5-7 9-7 9 7 9 7-3.5 7-9 7-9-7-9-7zM12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0",
-  hidden: "M3 3l18 18M10.6 10.6a2 2 0 102.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5.5 0 9 7 9 7a16 16 0 01-3.2 4.1M6.6 6.6C4.3 8.4 3 12 3 12s3.5 7 9 7c1.2 0 2.3-.3 3.3-.7",
+  hidden:
+    "M3 3l18 18M10.6 10.6a2 2 0 102.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5.5 0 9 7 9 7a16 16 0 01-3.2 4.1M6.6 6.6C4.3 8.4 3 12 3 12s3.5 7 9 7c1.2 0 2.3-.3 3.3-.7",
   zoomIn: "M11 11m-7 0a7 7 0 1014 0 7 7 0 10-14 0M20 20l-4-4M11 8v6M8 11h6",
   zoomOut: "M11 11m-7 0a7 7 0 1014 0 7 7 0 10-14 0M20 20l-4-4M8 11h6",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
@@ -60,7 +61,8 @@ export const PHONE_MENU_ICONS = {
   // A moon: the shell's Dark mode switch.
   darkMode: "M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z",
   // A sun: the same row while dark is on, naming Light mode.
-  lightMode: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9z",
+  lightMode:
+    "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9z",
   fullWindow: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
   leaveFullWindow: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
   rename: "M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z",
@@ -87,7 +89,8 @@ export function phoneMenuRowHtml(row: PhoneMenuRow, words: BuilderWords = new Bu
     .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
     .join("");
   const count = row.count !== undefined && row.count > 0 ? row.count : 0;
-  const name = count > 0 ? words.text("phoneMenu.row", { label: row.label, problems: problemsText(count, words) }) : undefined;
+  const name =
+    count > 0 ? words.text("phoneMenu.row", { label: row.label, problems: problemsText(count, words) }) : undefined;
   const isSwitch = row.checked !== undefined;
   const trail = [
     count > 0 ? `<span class="menu-count" aria-hidden="true">${count}</span>` : "",
@@ -103,7 +106,10 @@ export function phoneMenuRowHtml(row: PhoneMenuRow, words: BuilderWords = new Bu
 }
 
 /** The drawer's sections, each a heading and its rows; a section with no rows is left out. */
-export function phoneMenuSectionsHtml(sections: readonly PhoneMenuSection[], words: BuilderWords = new BuilderWords()): string {
+export function phoneMenuSectionsHtml(
+  sections: readonly PhoneMenuSection[],
+  words: BuilderWords = new BuilderWords()
+): string {
   return sections
     .filter((section) => section.rows.length > 0)
     .map(
@@ -117,7 +123,11 @@ export function phoneMenuSectionsHtml(sections: readonly PhoneMenuSection[], wor
 }
 
 /** The Menu button's accessible name: what it opens, the workspace on the page and its problems. */
-export function phoneMenuButtonName(workspaceLabel: string, count: number, words: BuilderWords = new BuilderWords()): string {
+export function phoneMenuButtonName(
+  workspaceLabel: string,
+  count: number,
+  words: BuilderWords = new BuilderWords()
+): string {
   return count > 0
     ? words.text("phoneMenu.button", { workspace: workspaceLabel, problems: problemsText(count, words) })
     : words.text("phoneMenu.button.plain", { workspace: workspaceLabel });

@@ -56,7 +56,14 @@ export function moveRefusal(
   if (!acceptance.ok) {
     return { code: "slot", reason: acceptance.reason ?? `Slot ${slotId} does not take it` };
   }
-  const leaving = sameSlot ? { ok: true } : canLeaveSlot(found.parent, found.slotId, slotChildren(found.parent, found.slotId)?.length ?? 0, resolveParentConstraints);
+  const leaving = sameSlot
+    ? { ok: true }
+    : canLeaveSlot(
+        found.parent,
+        found.slotId,
+        slotChildren(found.parent, found.slotId)?.length ?? 0,
+        resolveParentConstraints
+      );
   return leaving.ok ? undefined : { code: "slot", reason: leaving.reason ?? `Slot ${found.slotId} keeps it` };
 }
 
@@ -77,7 +84,10 @@ function find(node: ComponentNode, id: string): ComponentNode | undefined {
 }
 
 /** The node `id` with the parent and slot it sits in; `undefined` for the root or an id not in the tree. */
-function locate(root: ComponentNode, id: string): { node: ComponentNode; parent: ComponentNode; parentId: string; slotId: string } | undefined {
+function locate(
+  root: ComponentNode,
+  id: string
+): { node: ComponentNode; parent: ComponentNode; parentId: string; slotId: string } | undefined {
   for (const [slotId, children] of Object.entries(root.children ?? {})) {
     for (const child of children ?? []) {
       if (child.id === id) {

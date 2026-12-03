@@ -23,7 +23,8 @@ export const FLOOD: CapabilityModule = {
       capability: "flood",
       order: 1073741823 + 9000, // Order.DEFAULT + 9000
       oracle: "FloodContract#askingTooOftenIs429WithRetryAfter",
-      expects: "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After header",
+      expects:
+        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After header",
       async run(context) {
         const body = delivered(envelope("CTL-02"));
         let last: Reply | undefined;
@@ -42,7 +43,8 @@ export const FLOOD: CapabilityModule = {
       capability: "flood",
       order: 1073741823 + 9001, // Order.DEFAULT + 9001
       oracle: "FloodContract#aBodyThatDoesNotParseIsCountedBeforeTheParse",
-      expects: "POST <api>/submissions with Content-Type application/json and the body { (it does not parse) up to 400 times until 429 -> the last answer is 429 flood with a Retry-After header",
+      expects:
+        "POST <api>/submissions with Content-Type application/json and the body { (it does not parse) up to 400 times until 429 -> the last answer is 429 flood with a Retry-After header",
       async run(context) {
         let last: Reply | undefined;
         for (let i = 0; i < 400; i += 1) {
@@ -50,7 +52,11 @@ export const FLOOD: CapabilityModule = {
           if (last.status === 429) break;
         }
         check(last !== undefined, "no request was sent");
-        expectStatus(last, 429, "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time)");
+        expectStatus(
+          last,
+          429,
+          "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time)"
+        );
         expectHeader(last, "Retry-After");
         expectCode(last, "flood");
       }

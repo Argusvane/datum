@@ -11,7 +11,8 @@ import { createDatumBinding } from "../form-engine/render/live/datum/options.js"
  * GCDS plugin's `gcds-card`) is offered by the palette and the add command only while that
  * binding draws the canvas; `componentTypes()` still names it, so a form that holds one labels it.
  */
-const root = (): ComponentNode => ({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } }) as ComponentNode;
+const root = (): ComponentNode =>
+  ({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } }) as ComponentNode;
 const datum = createDatumBinding();
 const ACME: LiveBinding = extendBinding(datum, { id: "acme", label: "Acme" });
 const OTHER: LiveBinding = extendBinding(datum, { id: "other", label: "Other" });
@@ -21,8 +22,17 @@ const offered = [
   { id: "other", label: "Other", binding: OTHER }
 ];
 const definition = (type: string, binding?: string): ComponentDefinition =>
-  ({ type, version: "1", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: [], palette: { label: type, ...(binding !== undefined ? { binding } : {}) } }) as ComponentDefinition;
-const types = [{ type: "text", label: "Text" }, ...paletteEntriesOf([definition("acme-card", "acme"), definition("any-note")])];
+  ({
+    type,
+    version: "1",
+    createDefault: () => ({ id: type, type, configuration: {} }),
+    capabilities: [],
+    palette: { label: type, ...(binding !== undefined ? { binding } : {}) }
+  }) as ComponentDefinition;
+const types = [
+  { type: "text", label: "Text" },
+  ...paletteEntriesOf([definition("acme-card", "acme"), definition("any-note")])
+];
 
 describe("palette entries that belong to a binding", () => {
   it("paletteEntriesOf carries the binding", () => {
@@ -31,7 +41,11 @@ describe("palette entries that belong to a binding", () => {
   });
 
   it("are offered only while that binding draws the canvas", () => {
-    const controller = new BuilderController({ initialRoot: root(), componentTypes: types, availableBindings: offered });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      componentTypes: types,
+      availableBindings: offered
+    });
     expect(controller.offeredTypes().map((entry) => entry.type)).toEqual(["text", "any-note"]);
     controller.setBindingId("acme");
     expect(controller.offeredTypes().map((entry) => entry.type)).toEqual(["text", "acme-card", "any-note"]);
@@ -42,7 +56,12 @@ describe("palette entries that belong to a binding", () => {
   });
 
   it("follow the host's own binding when the picker is not used", () => {
-    const controller = new BuilderController({ initialRoot: root(), componentTypes: types, binding: ACME, availableBindings: offered });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      componentTypes: types,
+      binding: ACME,
+      availableBindings: offered
+    });
     expect(controller.offeredTypes().some((entry) => entry.type === "acme-card")).toBe(true);
   });
 

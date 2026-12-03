@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
-import { EMAIL_PRESET_MESSAGE, EMAIL_PRESET_PATTERN, type ComponentNode, type FormDefinition } from "@argusvane/datum-engine";
+import {
+  EMAIL_PRESET_MESSAGE,
+  EMAIL_PRESET_PATTERN,
+  type ComponentNode,
+  type FormDefinition
+} from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
@@ -33,13 +38,19 @@ async function mount(form: FormDefinition = definition()): Promise<DatumFormBuil
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => (shell(element).querySelector("datum-builder-properties") as HTMLElement).shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  (shell(element).querySelector("datum-builder-properties") as HTMLElement).shadowRoot!;
 const controllerOf = (element: DatumFormBuilderElement) => element.builder!.controller;
 const configOf = (element: DatumFormBuilderElement, id: string): Record<string, unknown> =>
-  (controllerOf(element).snapshot().children!.content!.find((node: ComponentNode) => node.id === id)!.configuration ?? {}) as Record<string, unknown>;
-const formatBox = (element: DatumFormBuilderElement): HTMLSelectElement | null => inspector(element).querySelector<HTMLSelectElement>('select[data-prop="patternPreset"]');
-const suggestion = (element: DatumFormBuilderElement): HTMLButtonElement | null => inspector(element).querySelector<HTMLButtonElement>("button[data-preset-apply]");
-const apply = (element: DatumFormBuilderElement): HTMLButtonElement => inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!;
+  (controllerOf(element)
+    .snapshot()
+    .children!.content!.find((node: ComponentNode) => node.id === id)!.configuration ?? {}) as Record<string, unknown>;
+const formatBox = (element: DatumFormBuilderElement): HTMLSelectElement | null =>
+  inspector(element).querySelector<HTMLSelectElement>('select[data-prop="patternPreset"]');
+const suggestion = (element: DatumFormBuilderElement): HTMLButtonElement | null =>
+  inspector(element).querySelector<HTMLButtonElement>("button[data-preset-apply]");
+const apply = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!;
 
 async function select(element: DatumFormBuilderElement, id: string): Promise<void> {
   controllerOf(element).select(id);
@@ -59,7 +70,9 @@ describe("the Format box", () => {
     expect(box).not.toBeNull();
     expect(box.value).toBe("");
     expect([...box.options].map((option) => option.textContent)).toEqual(["Any text", "Email address"]);
-    const rows = [...inspector(element).querySelectorAll<HTMLElement>("[data-prop]")].map((control) => control.dataset.prop);
+    const rows = [...inspector(element).querySelectorAll<HTMLElement>("[data-prop]")].map(
+      (control) => control.dataset.prop
+    );
     expect(rows.indexOf("patternPreset") + 1).toBe(rows.indexOf("pattern"));
   });
 

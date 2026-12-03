@@ -4,7 +4,21 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
-import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFStream, PDFString, StandardFonts, type PDFObject, type SecurityOptions } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFBool,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFRawStream,
+  PDFStream,
+  PDFString,
+  StandardFonts,
+  type PDFObject,
+  type SecurityOptions
+} from "@cantoo/pdf-lib";
 
 /**
  * Encrypted PDFs for the template tests, made with the fork's own `encrypt()`.
@@ -15,7 +29,11 @@ import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumb
  * the fork's own cipher — so the fixture reads as a real file does, field names included.
  */
 type Transform = { encryptString(text: string): string };
-type Factory = new (dict: PDFDict, id: Uint8Array, password: string) => { createCipherTransform(num: number, gen: number): Transform };
+type Factory = new (
+  dict: PDFDict,
+  id: Uint8Array,
+  password: string
+) => { createCipherTransform(num: number, gen: number): Transform };
 type Cipher = new (key: Uint8Array) => { encryptBlock(data: Uint8Array): Uint8Array };
 interface ForkCrypto {
   CipherTransformFactory: Factory;
@@ -30,7 +48,9 @@ async function forkCrypto(): Promise<ForkCrypto> {
   const entry = createRequire(import.meta.url).resolve("@cantoo/pdf-lib");
   const path = join(dirname(dirname(entry)), "es", "core", "crypto.js");
   if (!existsSync(path)) {
-    throw new Error(`The test fixtures need @cantoo/pdf-lib ${FORK_VERSION}'s cipher module at ${path} (es/core/crypto.js beside the package entry ${entry}); it is not there, so the installed release has moved it. Pin ${FORK_VERSION} or update tests/encryption-fixtures.ts.`);
+    throw new Error(
+      `The test fixtures need @cantoo/pdf-lib ${FORK_VERSION}'s cipher module at ${path} (es/core/crypto.js beside the package entry ${entry}); it is not there, so the installed release has moved it. Pin ${FORK_VERSION} or update tests/encryption-fixtures.ts.`
+    );
   }
   return (await import(pathToFileURL(path).href)) as ForkCrypto;
 }
@@ -74,7 +94,10 @@ export async function encryptStrings(bytes: Uint8Array, userPassword = ""): Prom
 
   const encryptDictRef = pdf.context.trailerInfo.Encrypt;
   for (const [ref, object] of pdf.context.enumerateIndirectObjects()) {
-    if (ref === encryptDictRef || (object instanceof PDFRawStream && object.dict.lookup(PDFName.of("Type")) === PDFName.of("XRef"))) {
+    if (
+      ref === encryptDictRef ||
+      (object instanceof PDFRawStream && object.dict.lookup(PDFName.of("Type")) === PDFName.of("XRef"))
+    ) {
       continue;
     }
     const transform = factory.createCipherTransform(ref.objectNumber, ref.generationNumber);
@@ -97,7 +120,10 @@ export async function formTemplate(
   form.createCheckBox("Agree").addToPage(page, { x: 20, y: 200, width: 14, height: 14 });
   if (options.xfa) {
     // The static XFA of a Service Canada form: a packet beside the AcroForm the kernel strips.
-    form.acroForm.dict.set(PDFName.of("XFA"), pdf.context.register(pdf.context.stream("<xdp:xdp xmlns:xdp=\"http://ns.adobe.com/xdp/\"/>")));
+    form.acroForm.dict.set(
+      PDFName.of("XFA"),
+      pdf.context.register(pdf.context.stream('<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"/>'))
+    );
   }
   // Saving would refresh the field appearances through `getForm()`, which strips the XFA just put in.
   const saved = { ...save, objectsPerTick: Infinity, updateFieldAppearances: !options.xfa };
@@ -154,8 +180,16 @@ export async function templateWithClearMetadata(xmp: string): Promise<Uint8Array
 
   const saved = await pdf.save({ useObjectStreams: false, objectsPerTick: Infinity, updateFieldAppearances: false });
   const reopened = await PDFDocument.load(saved, { ignoreEncryption: true, updateMetadata: false });
-  const metadata = reopened.context.stream(deflateSync(Buffer.from(xmp)), { Type: "Metadata", Subtype: "XML", Filter: "FlateDecode" });
+  const metadata = reopened.context.stream(deflateSync(Buffer.from(xmp)), {
+    Type: "Metadata",
+    Subtype: "XML",
+    Filter: "FlateDecode"
+  });
   reopened.catalog.set(PDFName.of("Metadata"), reopened.context.register(metadata));
-  const withMetadata = await reopened.save({ useObjectStreams: false, objectsPerTick: Infinity, updateFieldAppearances: false });
+  const withMetadata = await reopened.save({
+    useObjectStreams: false,
+    objectsPerTick: Infinity,
+    updateFieldAppearances: false
+  });
   return encryptStrings(withMetadata);
 }

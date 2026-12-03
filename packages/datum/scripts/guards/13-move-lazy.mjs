@@ -8,7 +8,13 @@ const SENTINEL = "data-move-position";
 
 export default function guard({ entryText, read, chunksOf, expect }) {
   const entry = entryText("datum-builder.js");
-  expect(!entry.includes(SENTINEL), `datum-builder.js (with its core chunk) carries the Move to UI (${SENTINEL}); move-ui.ts must be reached by dynamic import alone`);
+  expect(
+    !entry.includes(SENTINEL),
+    `datum-builder.js (with its core chunk) carries the Move to UI (${SENTINEL}); move-ui.ts must be reached by dynamic import alone`
+  );
   const holding = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(SENTINEL));
-  expect(holding.length === 1, `exactly one datum-builder-*.js chunk should carry the Move to UI (${SENTINEL}); found ${holding.length}${holding.length ? ` (${holding.join(", ")})` : ""}`);
+  expect(
+    holding.length === 1,
+    `exactly one datum-builder-*.js chunk should carry the Move to UI (${SENTINEL}); found ${holding.length}${holding.length ? ` (${holding.join(", ")})` : ""}`
+  );
 }

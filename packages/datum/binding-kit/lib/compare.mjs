@@ -6,14 +6,23 @@ export function diffLines(reference, binding) {
   const n = reference.length;
   const m = binding.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) dp[i][j] = reference[i] === binding[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  for (let i = n - 1; i >= 0; i -= 1)
+    for (let j = m - 1; j >= 0; j -= 1)
+      dp[i][j] = reference[i] === binding[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   const out = [];
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (reference[i] === binding[j]) { i += 1; j += 1; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ side: "reference only", line: reference[i] }); i += 1; }
-    else { out.push({ side: "binding only", line: binding[j] }); j += 1; }
+    if (reference[i] === binding[j]) {
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      out.push({ side: "reference only", line: reference[i] });
+      i += 1;
+    } else {
+      out.push({ side: "binding only", line: binding[j] });
+      j += 1;
+    }
   }
   for (; i < n; i += 1) out.push({ side: "reference only", line: reference[i] });
   for (; j < m; j += 1) out.push({ side: "binding only", line: binding[j] });
@@ -43,8 +52,14 @@ export function compareBoxes(reference, binding, tolerance = 1, ignore = []) {
   for (let i = 0; i < Math.max(reference.length, binding.length); i += 1) {
     const r = reference[i];
     const b = binding[i];
-    if (!r || !b) { mismatches.push({ index: i, reference: r, binding: b, fields: ["count"] }); continue; }
-    const fields = [...NUMERIC.filter((key) => Math.abs(r[key] - b[key]) > tolerance), ...STRINGS.filter((key) => r[key] !== b[key])];
+    if (!r || !b) {
+      mismatches.push({ index: i, reference: r, binding: b, fields: ["count"] });
+      continue;
+    }
+    const fields = [
+      ...NUMERIC.filter((key) => Math.abs(r[key] - b[key]) > tolerance),
+      ...STRINGS.filter((key) => r[key] !== b[key])
+    ];
     if (fields.length > 0) mismatches.push({ index: i, reference: r, binding: b, fields });
   }
   return { count: { reference: reference.length, binding: binding.length }, mismatches };

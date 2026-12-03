@@ -6,7 +6,14 @@ import { createAgentRegistrar, retryableFor } from "../form-engine/agent/registr
 import { SESSION_IDLE_TIMEOUT_MS } from "../form-engine/agent/session-tools.js";
 import type { AgentRefusal } from "../form-engine/agent/tool-types.js";
 import { InMemoryDraftStore } from "../form-engine/persistence/local-storage/in-memory-draft-store.js";
-import { AGENT_SINGLE_FORM, AGENT_VERSION_CONTEXT, TRAVEL_CLAIM_FORM, agentRuntime, agentSetup, personTypes } from "./fixtures/agent-form.js";
+import {
+  AGENT_SINGLE_FORM,
+  AGENT_VERSION_CONTEXT,
+  TRAVEL_CLAIM_FORM,
+  agentRuntime,
+  agentSetup,
+  personTypes
+} from "./fixtures/agent-form.js";
 
 /**
  * The renderer's session hooks through the registrar:
@@ -18,7 +25,9 @@ import { AGENT_SINGLE_FORM, AGENT_VERSION_CONTEXT, TRAVEL_CLAIM_FORM, agentRunti
 type Row = Record<string, unknown>;
 
 function bannerCalls(setup: ReturnType<typeof agentSetup>): AgentSessionUi[] {
-  return setup.host.calls.filter((call) => call.method === "setSessionUi").map((call) => call.args[0] as AgentSessionUi);
+  return setup.host.calls
+    .filter((call) => call.method === "setSessionUi")
+    .map((call) => call.args[0] as AgentSessionUi);
 }
 
 async function flush(): Promise<void> {
@@ -31,14 +40,20 @@ describe("begin_session on the renderer", () => {
   it("settles the person's typing before the lock, reports pausedTyping, locks nothing on a node host, announces", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM, { host: { focusedValuePath: () => "name" } });
     const result = await setup.ok("begin_session", { purpose: "Filling your claim" });
-    expect(result).toMatchObject({ session: { id: "session-1", purpose: "Filling your claim", idleTimeoutMs: 45_000, revisionAtBegin: 1 }, locked: false, pausedTyping: true });
+    expect(result).toMatchObject({
+      session: { id: "session-1", purpose: "Filling your claim", idleTimeoutMs: 45_000, revisionAtBegin: 1 },
+      locked: false,
+      pausedTyping: true
+    });
     const methods = setup.host.calls.map((call) => call.method);
     expect(methods.indexOf("settleInput")).toBeGreaterThanOrEqual(0);
     expect(methods.indexOf("settleInput")).toBeLessThan(methods.indexOf("setSessionUi"));
     const banner = bannerCalls(setup)[0];
     expect(banner).toMatchObject({ open: true, purpose: "Filling your claim" });
     expect(typeof (banner as { onStop(): void }).onStop).toBe("function");
-    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual(["An assistant started working on this form: Filling your claim. Press Stop to take over."]);
+    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual([
+      "An assistant started working on this form: Filling your claim. Press Stop to take over."
+    ]);
     // A write to the focused field is allowed inside the session.
     const written = await setup.ok("set_answers", { answers: { name: "Ada" } });
     expect((written.written as Row[]).map((entry) => entry.path)).toEqual(["name"]);
@@ -55,7 +70,9 @@ describe("begin_session on the renderer", () => {
   });
 
   it("is idempotent while open and refused busy during a submission", async () => {
-    const setup = agentSetup(AGENT_SINGLE_FORM, { hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] } });
+    const setup = agentSetup(AGENT_SINGLE_FORM, {
+      hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] }
+    });
     const first = await setup.ok("begin_session", { purpose: "One" });
     const second = await setup.ok("begin_session", { purpose: "Two" });
     expect(second).toMatchObject({ session: { id: (first.session as Row).id, purpose: "Two" }, resumed: true });
@@ -64,7 +81,14 @@ describe("begin_session on the renderer", () => {
     expect(bannerCalls(setup)[1]).toMatchObject({ open: true, purpose: "Two", resumed: true });
     await setup.ok("end_session", { summary: "Done." });
     personTypes(setup.runtime, { name: "Ada", "grid[0].amount": 1 });
-    void setup.runtime.submit("embed", { form: { id: "single", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } }, {});
+    void setup.runtime.submit(
+      "embed",
+      {
+        form: { id: "single", version: "1.0.0" },
+        client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+      },
+      {}
+    );
     const busy = await setup.refused("begin_session", { purpose: "Three" });
     expect(busy).toMatchObject({ code: "busy", retryable: true, details: { because: "submission" } });
     expect(bannerCalls(setup).filter((banner) => "open" in banner && banner.open)).toHaveLength(2);
@@ -92,11 +116,28 @@ describe("end_session on the renderer", () => {
     const result = await setup.ok("end_session", { summary: "Filled your name and age." });
     expect(result).toMatchObject({
       wasOpen: true,
-      session: { id: "session-1", durationMs: 15_000, calls: 3, undone: 0, fieldsWritten: 2, rowsAdded: 1, rowsRemoved: 1, pagesMoved: 0, undoable: 3 }
+      session: {
+        id: "session-1",
+        durationMs: 15_000,
+        calls: 3,
+        undone: 0,
+        fieldsWritten: 2,
+        rowsAdded: 1,
+        rowsRemoved: 1,
+        pagesMoved: 0,
+        undoable: 3
+      }
     });
-    const banner = bannerCalls(setup).at(-1) as { open: false; summary?: string; undoAvailable: boolean; onUndoAll?(): void };
+    const banner = bannerCalls(setup).at(-1) as {
+      open: false;
+      summary?: string;
+      undoAvailable: boolean;
+      onUndoAll?(): void;
+    };
     expect(banner).toMatchObject({ open: false, summary: "Filled your name and age.", undoAvailable: true });
-    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["The assistant finished: Filled your name and age."]);
+    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+      "The assistant finished: Filled your name and age."
+    ]);
     // Undo all on the summary banner restores the session's writes, not the one before it.
     banner.onUndoAll?.();
     await flush();
@@ -124,7 +165,9 @@ describe("end_session on the renderer", () => {
     await setup.ok("set_answers", { answers: { name: "Ada" } });
     await vi.advanceTimersByTimeAsync(SESSION_IDLE_TIMEOUT_MS + 1);
     expect(bannerCalls(setup).at(-1)).toMatchObject({ open: false, undoAvailable: true });
-    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["The assistant paused"]);
+    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+      "The assistant paused"
+    ]);
     const next = await setup.ok("describe_form");
     expect(next.sessionEnded).toEqual({ reason: "idle", undone: 0 });
     expect((next.status as Row).session).toBeNull();
@@ -148,10 +191,17 @@ describe("Stop and Allow again", () => {
     expect(setup.runtime.formValues().name).toBeUndefined();
     const stopped = bannerCalls(setup).at(-1) as { stopped: true; undone: number; onAllowAgain(): void };
     expect(stopped).toMatchObject({ stopped: true, undone: 2 });
-    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["The assistant was stopped; 2 changes were undone"]);
+    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+      "The assistant was stopped; 2 changes were undone"
+    ]);
 
     const write = await setup.refused("set_answers", { answers: { name: "Again" } });
-    expect(write).toMatchObject({ code: "stopped", retryable: false, details: { undone: 2 }, sessionEnded: { reason: "stopped", undone: 2 } });
+    expect(write).toMatchObject({
+      code: "stopped",
+      retryable: false,
+      details: { undone: 2 },
+      sessionEnded: { reason: "stopped", undone: 2 }
+    });
     const begin = await setup.refused("begin_session", { purpose: "Again" });
     expect(begin.code).toBe("stopped");
     const read = await setup.ok("describe_form");
@@ -184,7 +234,16 @@ describe("retryable", () => {
       expect(refusal.retryable).toBe(retryableFor(refusal.code, refusal.details));
       expect(refusal.retryable).toBe(false);
     }
-    expect(refusals.map((refusal) => refusal.code)).toEqual(["nothing-written", "no-options", "not-a-table", "bad-input", "locale-unsupported", "rejected", "nothing-to-undo", "bad-input"]);
+    expect(refusals.map((refusal) => refusal.code)).toEqual([
+      "nothing-written",
+      "no-options",
+      "not-a-table",
+      "bad-input",
+      "locale-unsupported",
+      "rejected",
+      "nothing-to-undo",
+      "bad-input"
+    ]);
   });
 });
 
@@ -214,18 +273,37 @@ describe("rebuild and readiness", () => {
     let connected = true;
     let build: "loading" | "failed" | "ready" = "ready";
     const setup = agentSetup(AGENT_SINGLE_FORM, {
-      host: { connected: () => connected, buildState: () => build, notice: () => ({ message: "The journeys chunk did not load" }) }
+      host: {
+        connected: () => connected,
+        buildState: () => build,
+        notice: () => ({ message: "The journeys chunk did not load" })
+      }
     });
     build = "failed";
     const failed = await setup.refused("describe_form");
-    expect(failed).toMatchObject({ code: "form-not-ready", retryable: false, details: { state: "failed", message: "The journeys chunk did not load" }, hint: "Tell the person the form could not load: The journeys chunk did not load." });
+    expect(failed).toMatchObject({
+      code: "form-not-ready",
+      retryable: false,
+      details: { state: "failed", message: "The journeys chunk did not load" },
+      hint: "Tell the person the form could not load: The journeys chunk did not load."
+    });
     build = "loading";
     const loading = await setup.refused("set_answers", { answers: { name: "x" } });
-    expect(loading).toMatchObject({ code: "form-not-ready", retryable: true, details: { state: "loading" }, hint: "Wait a moment and call describe_form again." });
+    expect(loading).toMatchObject({
+      code: "form-not-ready",
+      retryable: true,
+      details: { state: "loading" },
+      hint: "Wait a moment and call describe_form again."
+    });
     build = "ready";
     connected = false;
     const removed = await setup.refused("describe_form");
-    expect(removed).toMatchObject({ code: "form-not-ready", retryable: false, details: { state: "removed" }, hint: "The form is gone; stop." });
+    expect(removed).toMatchObject({
+      code: "form-not-ready",
+      retryable: false,
+      details: { state: "removed" },
+      hint: "The form is gone; stop."
+    });
   });
 });
 
@@ -277,8 +355,20 @@ describe("the summary banner's Undo all", () => {
     await flush();
     expect(setup.runtime.formValues().name).toBeUndefined();
     expect(setup.runtime.formValues().age).toBe(44);
-    const action = setup.host.calls.filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action").map((call) => call.args[1] as Row).at(-1);
-    expect(action).toMatchObject({ tool: "undo_agent_changes", target: "form", readOnly: false, input: { scope: "session" }, outcome: { ok: true }, trigger: "agent", paths: ["name"], changed: true });
+    const action = setup.host.calls
+      .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+      .map((call) => call.args[1] as Row)
+      .at(-1);
+    expect(action).toMatchObject({
+      tool: "undo_agent_changes",
+      target: "form",
+      readOnly: false,
+      input: { scope: "session" },
+      outcome: { ok: true },
+      trigger: "agent",
+      paths: ["name"],
+      changed: true
+    });
     expect(typeof action?.durationMs).toBe("number");
   });
 
@@ -313,7 +403,9 @@ describe("a saved draft restored inside a session", () => {
   /** A travel claim with a draft store, its catalogue built here so the session hooks can be watched. */
   function restoreSetup() {
     const store = new InMemoryDraftStore();
-    const runtime = agentRuntime(TRAVEL_CLAIM_FORM, { deps: { draftStore: store, versionContext: AGENT_VERSION_CONTEXT } });
+    const runtime = agentRuntime(TRAVEL_CLAIM_FORM, {
+      deps: { draftStore: store, versionContext: AGENT_VERSION_CONTEXT }
+    });
     const host = runtimeAgentHost(runtime, { draftKey: "claim-ana", draftStore: store });
     const catalogue = createFormAgentTools(host);
     const end = vi.spyOn(catalogue.sessionHooks as NonNullable<typeof catalogue.sessionHooks>, "end");
@@ -326,7 +418,8 @@ describe("a saved draft restored inside a session", () => {
       }
       return result as unknown as Row;
     };
-    const banners = (): AgentSessionUi[] => host.calls.filter((call) => call.method === "setSessionUi").map((call) => call.args[0] as AgentSessionUi);
+    const banners = (): AgentSessionUi[] =>
+      host.calls.filter((call) => call.method === "setSessionUi").map((call) => call.args[0] as AgentSessionUi);
     return { runtime, host, end, ok, banners };
   }
 
@@ -343,7 +436,9 @@ describe("a saved draft restored inside a session", () => {
     expect(runtime.formValues()).toMatchObject({ traveller: "Saved Name" });
     expect(runtime.formValues().amount).toBeUndefined();
     expect(banners().at(-1)).toMatchObject({ open: false, undoAvailable: false, restoredNote: restoredLine });
-    expect(end.mock.results.at(-1)?.value).toMatchObject({ warnings: ["a saved draft replaced the answers during the session; changes before it cannot be undone"] });
+    expect(end.mock.results.at(-1)?.value).toMatchObject({
+      warnings: ["a saved draft replaced the answers during the session; changes before it cannot be undone"]
+    });
   });
 
   it("a write after the restore is undone by end_session { undo: true }, and session.undone counts it alone", async () => {
@@ -385,12 +480,17 @@ describe("a saved draft restored inside a session", () => {
     await ok("begin_session", { purpose: "Claim" });
     await ok("drafts", { action: "restore", replaceAnswers: true });
     const result = await ok("end_session", { summary: "Done." });
-    expect(result.warnings).toContain("a saved draft replaced the answers during the session; changes before it cannot be undone");
+    expect(result.warnings).toContain(
+      "a saved draft replaced the answers during the session; changes before it cannot be undone"
+    );
   });
 });
 
 describe("an accepted submit inside a session keeps the journal's seqs counting", () => {
-  const VERSION = { form: { id: "single", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } };
+  const VERSION = {
+    form: { id: "single", version: "1.0.0" },
+    client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+  };
 
   it("a write after the page's submit is still undone by end_session { undo: true }, which counts it", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);

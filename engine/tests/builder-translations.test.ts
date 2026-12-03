@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { BuilderController, type BuilderChangeEvent } from "../form-engine/builder/controller/builder-controller.js";
-import { addressOf, listTranslations, readTranslation, sourceHash, type FormTranslations } from "../form-engine/core/localization/translations.js";
+import {
+  addressOf,
+  listTranslations,
+  readTranslation,
+  sourceHash,
+  type FormTranslations
+} from "../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../form-engine/core/localization/locale-documents.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.js";
@@ -14,7 +20,9 @@ import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.
  * default) change the list and the map as one undo step each.
  */
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+) as FormDefinition;
 
 function controller(): BuilderController {
   return new BuilderController({
@@ -26,7 +34,8 @@ function controller(): BuilderController {
 }
 
 const textOf = (ctrl: BuilderController, id: string, path: string): unknown => ctrl.getProperty(id, path);
-const entry = (ctrl: BuilderController, locale: string, address: Parameters<typeof readTranslation>[2]) => readTranslation(ctrl.translations(), locale, address);
+const entry = (ctrl: BuilderController, locale: string, address: Parameters<typeof readTranslation>[2]) =>
+  readTranslation(ctrl.translations(), locale, address);
 const owners = (ctrl: BuilderController, kind: "components" | "chrome", locale: string): string[] =>
   Object.keys((ctrl.translations()?.[locale]?.[kind] ?? {}) as Record<string, unknown>);
 
@@ -54,17 +63,27 @@ describe("translatable texts carry their addresses", () => {
   });
 
   it("lists the form's own texts, messages, options and header and footer parts by id and value, never by index", () => {
-    const byPath = new Map(controller().translatableTexts().map((text) => [`${text.componentId}|${text.propertyPath}`, text]));
+    const byPath = new Map(
+      controller()
+        .translatableTexts()
+        .map((text) => [`${text.componentId}|${text.propertyPath}`, text])
+    );
     expect(byPath.get("root|title")?.address).toEqual(addressOf.form("title"));
     expect(byPath.get("root|messages.required")?.address).toEqual(addressOf.formMessage("required"));
     expect(byPath.get("fullName|messages.required")?.address).toEqual(addressOf.message("fullName", "required"));
     expect(byPath.get("contact|options.1.label")?.address).toEqual(addressOf.option("contact", "phone", "label"));
-    expect(byPath.get("contact|options.1.description")?.address).toEqual(addressOf.option("contact", "phone", "description"));
+    expect(byPath.get("contact|options.1.description")?.address).toEqual(
+      addressOf.option("contact", "phone", "description")
+    );
     expect(byPath.get("root|chrome.header.0.text")?.address).toEqual(addressOf.chrome("welcome", "text"));
     expect(byPath.get("root|chrome.footer.0.text")?.address).toEqual(addressOf.chrome("help", "text"));
     expect(byPath.get("root|chrome.header.1.label")?.address).toEqual(addressOf.chrome("switcher", "label"));
     // A nested property the module does not name (the note printed beside a hidden field) sits under the component's id.
-    expect(byPath.get("fullName|print.note")?.address).toEqual({ kind: "components", owner: "fullName", path: ["print", "note"] });
+    expect(byPath.get("fullName|print.note")?.address).toEqual({
+      kind: "components",
+      owner: "fullName",
+      path: ["print", "note"]
+    });
     for (const text of byPath.values()) {
       expect(text.address.path.every((segment) => !/^\d+$/.test(segment))).toBe(true);
     }
@@ -160,7 +179,9 @@ describe("duplicate copies, a rename moves", () => {
     expect(entry(ctrl, "es", addressOf.option("contact_2", "email", "label"))?.text).toBe("Correo electrónico");
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Téléphone");
     // Editing the copy's translation does not touch the original's.
-    ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.component("contact_2", "label"), text: "Contact (copie)" }]);
+    ctrl.setTranslations([
+      { locale: "fr-CA", address: addressOf.component("contact_2", "label"), text: "Contact (copie)" }
+    ]);
     expect(entry(ctrl, "fr-CA", addressOf.component("contact", "label"))?.text).toBe("Mode de contact préféré");
     // The copy and its entries are one undo step with the insert.
     ctrl.undo();
@@ -172,11 +193,21 @@ describe("duplicate copies, a rename moves", () => {
     const ctrl = controller();
     const node: ComponentNode = { id: "pasted", type: "text", configuration: { label: "Nickname" } };
     const clipboard: FormTranslations = {
-      "fr-CA": { components: { pasted: { label: { text: "Surnom", source: sourceHash("Nickname") }, unknownText: { text: "Pas de texte", source: sourceHash("x") } } } },
+      "fr-CA": {
+        components: {
+          pasted: {
+            label: { text: "Surnom", source: sourceHash("Nickname") },
+            unknownText: { text: "Pas de texte", source: sourceHash("x") }
+          }
+        }
+      },
       de: { components: { pasted: { label: { text: "Spitzname", source: sourceHash("Nickname") } } } }
     };
     expect(ctrl.insertComponents([{ node, translations: clipboard }]).ok).toBe(true);
-    expect(entry(ctrl, "fr-CA", addressOf.component("pasted", "label"))).toEqual({ text: "Surnom", source: sourceHash("Nickname") });
+    expect(entry(ctrl, "fr-CA", addressOf.component("pasted", "label"))).toEqual({
+      text: "Surnom",
+      source: sourceHash("Nickname")
+    });
     expect(entry(ctrl, "fr-CA", addressOf.component("pasted", "unknownText"))).toBeUndefined();
     expect(ctrl.translations()?.de).toBeUndefined();
     expect(undoDepth(ctrl)).toBe(1);
@@ -185,9 +216,14 @@ describe("duplicate copies, a rename moves", () => {
   it("keeps the exact source of a stale clipboard entry, so a paste leaves it flagged", () => {
     const ctrl = controller();
     const node: ComponentNode = { id: "pasted", type: "text", configuration: { label: "Nickname" } };
-    const clipboard: FormTranslations = { "fr-CA": { components: { pasted: { label: { text: "Surnom", source: sourceHash("Alias") } } } } };
+    const clipboard: FormTranslations = {
+      "fr-CA": { components: { pasted: { label: { text: "Surnom", source: sourceHash("Alias") } } } }
+    };
     expect(ctrl.insertComponents([{ node, translations: clipboard }]).ok).toBe(true);
-    expect(entry(ctrl, "fr-CA", addressOf.component("pasted", "label"))).toEqual({ text: "Surnom", source: sourceHash("Alias") });
+    expect(entry(ctrl, "fr-CA", addressOf.component("pasted", "label"))).toEqual({
+      text: "Surnom",
+      source: sourceHash("Alias")
+    });
     expect(ctrl.translatableTexts().find((row) => row.componentId === "pasted")?.default).toBe("Nickname");
   });
 
@@ -195,7 +231,9 @@ describe("duplicate copies, a rename moves", () => {
     const ctrl = controller();
     const first = ctrl.translations();
     expect(ctrl.translations()).toBe(first);
-    ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }]);
+    ctrl.setTranslations([
+      { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }
+    ]);
     const second = ctrl.translations();
     expect(second).not.toBe(first);
     // The earlier object was never mutated by the edit.
@@ -205,7 +243,9 @@ describe("duplicate copies, a rename moves", () => {
 
   it("moves the entries to the new id, reports renamedIds, and an Undo moves them back before an earlier translation step undoes", () => {
     const ctrl = controller();
-    ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }]);
+    ctrl.setTranslations([
+      { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }
+    ]);
     const events: BuilderChangeEvent[] = [];
     ctrl.on("change", (event) => events.push(event));
     ctrl.renameId("fullName", "applicant");
@@ -231,7 +271,10 @@ describe("setTranslations and reconcileTranslations", () => {
       { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "" }
     ]);
     expect(written).toBe(3);
-    expect(entry(ctrl, "es", addressOf.component("fullName", "description"))).toEqual({ text: "Como en su identificación", source: sourceHash("As it appears on a government ID") });
+    expect(entry(ctrl, "es", addressOf.component("fullName", "description"))).toEqual({
+      text: "Como en su identificación",
+      source: sourceHash("As it appears on a government ID")
+    });
     expect(entry(ctrl, "fr-CA", addressOf.component("fullName", "label"))).toBeUndefined();
     expect(undoDepth(ctrl)).toBe(1);
     ctrl.undo();
@@ -256,14 +299,23 @@ describe("setTranslations and reconcileTranslations", () => {
     ctrl.setProperty("fullName", "label", "Your full name");
     const address = addressOf.component("fullName", "label");
     expect(entry(ctrl, "fr-CA", address)).toEqual({ text: "Nom complet", source: sourceHash("Full name") });
-    expect(ctrl.reconcileTranslations([{ locale: "fr-CA", address }, { locale: "es", address: addressOf.component("fullName", "description") }])).toBe(1);
+    expect(
+      ctrl.reconcileTranslations([
+        { locale: "fr-CA", address },
+        { locale: "es", address: addressOf.component("fullName", "description") }
+      ])
+    ).toBe(1);
     expect(entry(ctrl, "fr-CA", address)).toEqual({ text: "Nom complet", source: sourceHash("Your full name") });
     expect(ctrl.reconcileTranslations([{ locale: "fr-CA", address }])).toBe(0);
   });
 
   it("is a no-op the history does not see when nothing changes", () => {
     const ctrl = controller();
-    expect(ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom complet" }])).toBe(0);
+    expect(
+      ctrl.setTranslations([
+        { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom complet" }
+      ])
+    ).toBe(0);
     expect(ctrl.canUndo()).toBe(false);
   });
 });
@@ -274,7 +326,10 @@ describe("make a language the default", () => {
     const before = ctrl.translations();
     expect(ctrl.localizationActions.makeDefaultLocale("fr-CA")).toBe(true);
     expect(textOf(ctrl, "fullName", "label")).toBe("Nom complet");
-    expect(entry(ctrl, "en", addressOf.component("fullName", "label"))).toEqual({ text: "Full name", source: sourceHash("Nom complet") });
+    expect(entry(ctrl, "en", addressOf.component("fullName", "label"))).toEqual({
+      text: "Full name",
+      source: sourceHash("Nom complet")
+    });
     expect(entry(ctrl, "fr-CA", addressOf.component("fullName", "label"))).toBeUndefined();
     // Option wording and the form's title follow; a text with no French entry keeps its string.
     expect(ctrl.getProperty("contact", "options.0.label")).toBe("Courriel");
@@ -282,8 +337,13 @@ describe("make a language the default", () => {
     expect(textOf(ctrl, "root", "title")).toBe("Accueil des clients");
     expect(textOf(ctrl, "fullName", "messages")).toEqual({ required: "Entrez votre nom complet." });
     // The header part's string is in the same entry; Spanish stays current against the new wording only if it was current against the old.
-    expect((ctrl.snapshot().configuration as { chrome: { header: Array<{ text?: string }> } }).chrome.header[0]?.text).toBe("Demander une prestation");
-    expect(entry(ctrl, "es", addressOf.component("fullName", "label"))).toEqual({ text: "Nombre completo", source: sourceHash("Nom complet") });
+    expect(
+      (ctrl.snapshot().configuration as { chrome: { header: Array<{ text?: string }> } }).chrome.header[0]?.text
+    ).toBe("Demander une prestation");
+    expect(entry(ctrl, "es", addressOf.component("fullName", "label"))).toEqual({
+      text: "Nombre completo",
+      source: sourceHash("Nom complet")
+    });
     expect(ctrl.localization()?.defaultLocale).toBe("fr-CA");
     expect(undoDepth(ctrl)).toBe(1);
     ctrl.undo();
@@ -303,7 +363,12 @@ describe("make a language the default", () => {
       write: (value) => {
         held = value;
       },
-      texts: () => [{ address: addressOf.journey("apply", "name"), default: (held as { journeys: Array<{ name: string }> }).journeys[0]!.name }],
+      texts: () => [
+        {
+          address: addressOf.journey("apply", "name"),
+          default: (held as { journeys: Array<{ name: string }> }).journeys[0]!.name
+        }
+      ],
       setDefaults: (value, edits) => {
         const next = structuredClone(value) as { journeys: Array<{ name: string }> };
         for (const edit of edits) {
@@ -315,7 +380,9 @@ describe("make a language the default", () => {
       }
     };
     ctrl.setOutsideDocuments(() => [document]);
-    expect(ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.journey("apply", "name"), text: "Demande" }])).toBe(1);
+    expect(
+      ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.journey("apply", "name"), text: "Demande" }])
+    ).toBe(1);
     expect(ctrl.localizationActions.makeDefaultLocale("fr-CA")).toBe(true);
     expect((held as { journeys: Array<{ name: string }> }).journeys[0]?.name).toBe("Demande");
     expect(entry(ctrl, "en", addressOf.journey("apply", "name"))?.text).toBe("Apply");
@@ -342,7 +409,9 @@ describe("the other language actions", () => {
     expect(ctrl.localizationActions.removeLocale("fr-CA")).toBe(true);
     expect(ctrl.translations()?.["fr-CA"]).toBeUndefined();
     expect(ctrl.translations()?.es).toBeDefined();
-    expect(ctrl.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "es"]);
+    expect(
+      ctrl.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "es"]);
     expect(undoDepth(ctrl)).toBe(1);
     ctrl.undo();
     expect(ctrl.translations()).toEqual(before);
@@ -380,11 +449,17 @@ describe("the other language actions", () => {
   it("renames the document language of the PDF layouts with the code", () => {
     const ctrl = controller();
     let held: unknown = { layouts: [{ id: "copy", accessibility: { lang: "fr-CA" } }, { id: "plain" }] };
-    ctrl.setOutsideDocuments(() => [{ id: "pdf", read: () => held, write: (value) => (held = value), texts: () => [], setDefaults: (value) => value }]);
+    ctrl.setOutsideDocuments(() => [
+      { id: "pdf", read: () => held, write: (value) => (held = value), texts: () => [], setDefaults: (value) => value }
+    ]);
     expect(ctrl.localizationActions.renameLocale("fr-CA", "fr")).toBe(true);
-    expect((held as { layouts: Array<{ accessibility?: { lang: string } }> }).layouts[0]?.accessibility?.lang).toBe("fr");
+    expect((held as { layouts: Array<{ accessibility?: { lang: string } }> }).layouts[0]?.accessibility?.lang).toBe(
+      "fr"
+    );
     ctrl.undo();
-    expect((held as { layouts: Array<{ accessibility?: { lang: string } }> }).layouts[0]?.accessibility?.lang).toBe("fr-CA");
+    expect((held as { layouts: Array<{ accessibility?: { lang: string } }> }).layouts[0]?.accessibility?.lang).toBe(
+      "fr-CA"
+    );
   });
 
   it("adds a language (the first one declares the source first) and relabels one", () => {
@@ -399,7 +474,9 @@ describe("the other language actions", () => {
     const fresh = new BuilderController({ componentDefinitions: AGENT_BUILDER_DEFINITIONS });
     expect(fresh.localizationActions.addLocale("fr", "", { sourceLocale: "en" })).toBe(true);
     expect(fresh.localization()).toMatchObject({ defaultLocale: "en" });
-    expect(fresh.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr"]);
+    expect(
+      fresh.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "fr"]);
   });
 
   it("drops a language the Languages workspace removes, with its entries, in that action's step", () => {
@@ -422,7 +499,11 @@ describe("rewriteTranslations and the host's feed", () => {
   });
 
   it("reads a host's map through the tolerant reader and keeps a mirror's feed out of the history", () => {
-    const ctrl = new BuilderController({ translations: JSON.parse('{"fr":{"components":{"__proto__":{"label":{"text":"x","source":"y"}},"a":{"label":{"text":"A","source":"s"}}}}}') as FormTranslations });
+    const ctrl = new BuilderController({
+      translations: JSON.parse(
+        '{"fr":{"components":{"__proto__":{"label":{"text":"x","source":"y"}},"a":{"label":{"text":"A","source":"s"}}}}}'
+      ) as FormTranslations
+    });
     expect(JSON.stringify(ctrl.translations())).toBe('{"fr":{"components":{"a":{"label":{"text":"A","source":"s"}}}}}');
     ctrl.replaceTranslations(undefined, { silent: true });
     expect(ctrl.translations()).toBeUndefined();
@@ -456,7 +537,9 @@ describe("renames inside a configuration move their entries ", () => {
   it("does not move entries to a new id of another type, or when the old id is still there", () => {
     const ctrl = controller();
     const root = ctrl.snapshot();
-    const configuration = structuredClone(root.configuration) as { chrome: { header: Array<{ id: string; type: string }>; footer: Array<{ id: string }> } };
+    const configuration = structuredClone(root.configuration) as {
+      chrome: { header: Array<{ id: string; type: string }>; footer: Array<{ id: string }> };
+    };
     // The heading is replaced by a part of another type under a new id: nothing carries over.
     configuration.chrome.header[0] = { id: "banner", type: "text", text: "Hello" } as never;
     ctrl.setProperty(root.id, "chrome", configuration.chrome);
@@ -494,7 +577,9 @@ describe("two options' values swapped", () => {
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Courriel");
     expect(entry(ctrl, "es", addressOf.option("contact", "phone", "label"))?.text).toBe("Correo electrónico");
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Téléphone");
-    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "description"))?.text).toBe("En semaine seulement");
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "description"))?.text).toBe(
+      "En semaine seulement"
+    );
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "description"))).toBeUndefined();
     expect(entry(ctrl, "es", addressOf.option("contact", "email", "label"))).toBeUndefined();
     expect(events.at(-1)?.renamedIds).toEqual([
@@ -522,13 +607,21 @@ describe("a component replaced by one of the same id", () => {
     const ctrl = controller();
     const before = ctrl.translations();
     ctrl.setProperty("contact", "messages", { required: "Choose one." });
-    ctrl.setTranslations([{ locale: "fr-CA", address: addressOf.message("contact", "required"), text: "Choisissez un mode." }]);
+    ctrl.setTranslations([
+      { locale: "fr-CA", address: addressOf.message("contact", "required"), text: "Choisissez un mode." }
+    ]);
     const written = ctrl.translations();
     expect(entry(ctrl, "fr-CA", addressOf.message("contact", "required"))?.text).toBe("Choisissez un mode.");
     const result = ctrl.replaceComponent("contact", {
       id: "contact",
       type: "radio",
-      configuration: { label: "Preferred contact method", options: [{ value: "email", label: "Email" }, { value: "post", label: "Post" }] }
+      configuration: {
+        label: "Preferred contact method",
+        options: [
+          { value: "email", label: "Email" },
+          { value: "post", label: "Post" }
+        ]
+      }
     });
     expect(result.ok).toBe(true);
     // The option kept keeps its words; the ones gone, and the message gone, leave none behind.
@@ -547,7 +640,14 @@ describe("a component replaced by one of the same id", () => {
   it("sweeps a reused id the same way when the form's content is replaced", () => {
     const ctrl = controller();
     const kept = ctrl.snapshot().children!.content!.filter((node) => node.id !== "contact");
-    const result = ctrl.replaceContent([...kept, { id: "contact", type: "select", configuration: { label: "Preferred contact method", options: [{ value: "email", label: "Email" }] } }]);
+    const result = ctrl.replaceContent([
+      ...kept,
+      {
+        id: "contact",
+        type: "select",
+        configuration: { label: "Preferred contact method", options: [{ value: "email", label: "Email" }] }
+      }
+    ]);
     expect(result.ok).toBe(true);
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))?.text).toBe("Courriel");
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))).toBeUndefined();
@@ -568,12 +668,16 @@ describe("an option list rewritten whole does not carry words to unrelated optio
       expect(entry(ctrl, "es", addressOf.option("contact", value, "label")), value).toBeUndefined();
     }
     // The old options' entries are pruned, not left as orphans.
-    expect(Object.keys((ctrl.translations()?.["fr-CA"]?.components?.contact ?? {}) as Record<string, unknown>)).not.toContain("options");
+    expect(
+      Object.keys((ctrl.translations()?.["fr-CA"]?.components?.contact ?? {}) as Record<string, unknown>)
+    ).not.toContain("options");
   });
 
   it("still moves an entry with a value retyped in place, the label unchanged", () => {
     const ctrl = controller();
-    const options = (ctrl.getProperty("contact", "options") as Array<{ value: string; label: string }>).map((option) => ({ ...option }));
+    const options = (ctrl.getProperty("contact", "options") as Array<{ value: string; label: string }>).map(
+      (option) => ({ ...option })
+    );
     options[0]!.value = "courriel";
     ctrl.setProperty("contact", "options", options);
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "courriel", "label"))?.text).toBe("Courriel");
@@ -582,16 +686,19 @@ describe("an option list rewritten whole does not carry words to unrelated optio
 });
 
 describe("an id the translations map cannot key is refused", () => {
-  it.each(["constructor", "prototype", "__proto__"])("renameId to %s sets idError and leaves the entries under the old id", (id) => {
-    const ctrl = controller();
-    const before = ctrl.translations();
-    ctrl.renameId("fullName", id);
-    expect(ctrl.idError).toBeTruthy();
-    expect(ctrl.snapshot().id).toBeDefined();
-    expect(ctrl.translations()).toBe(before);
-    expect(entry(ctrl, "fr-CA", addressOf.component("fullName", "label"))?.text).toBe("Nom complet");
-    expect(ctrl.canUndo()).toBe(false);
-  });
+  it.each(["constructor", "prototype", "__proto__"])(
+    "renameId to %s sets idError and leaves the entries under the old id",
+    (id) => {
+      const ctrl = controller();
+      const before = ctrl.translations();
+      ctrl.renameId("fullName", id);
+      expect(ctrl.idError).toBeTruthy();
+      expect(ctrl.snapshot().id).toBeDefined();
+      expect(ctrl.translations()).toBe(before);
+      expect(entry(ctrl, "fr-CA", addressOf.component("fullName", "label"))?.text).toBe("Nom complet");
+      expect(ctrl.canUndo()).toBe(false);
+    }
+  );
 });
 
 describe("the key order of the map across two make-default swaps", () => {
@@ -610,7 +717,10 @@ describe("rewriteTranslations alongside a mode's own change", () => {
   /** A command that counts what the history asks of it; its first run is the caller's own, already applied. */
   function counting() {
     const calls = { execute: 0, undo: 0 };
-    return { calls, command: { id: "MODE_BLOCK", execute: () => void (calls.execute += 1), undo: () => void (calls.undo += 1) } };
+    return {
+      calls,
+      command: { id: "MODE_BLOCK", execute: () => void (calls.execute += 1), undo: () => void (calls.undo += 1) }
+    };
   }
 
   it("composes the command with the map's into one undo step: one Undo undoes both, one Redo does both again", () => {
@@ -639,7 +749,10 @@ describe("rewriteTranslations alongside a mode's own change", () => {
     expect(two.calls.undo).toBe(1);
   });
 
-  const pruneAll = (map: FormTranslations): FormTranslations => ({ ...map, de: { form: { title: { text: "Titel", source: sourceHash("x") } } } });
+  const pruneAll = (map: FormTranslations): FormTranslations => ({
+    ...map,
+    de: { form: { title: { text: "Titel", source: sourceHash("x") } } }
+  });
 });
 
 describe("the change event names every id that was re-keyed, with its kind", () => {
@@ -663,24 +776,18 @@ describe("the change event names every id that was re-keyed, with its kind", () 
       { value: "phone", label: "Phone", description: "Weekdays only" },
       { value: "sms", label: "Text message" }
     ]);
-    expect(events.at(-1)?.renamedIds).toEqual([{ kind: "components", owner: "contact", within: "options", from: "email", to: "courriel" }]);
+    expect(events.at(-1)?.renamedIds).toEqual([
+      { kind: "components", owner: "contact", within: "options", from: "email", to: "courriel" }
+    ]);
 
     // A mode's rule says which ids its update re-keyed.
-    ctrl.rewriteTranslations(
-      (map) => map,
-      undefined,
-      [{ kind: "journeys", from: "apply", to: "claim" }]
-    );
-    ctrl.rewriteTranslations(
-      (map) => ({ ...map, de: { form: { title: { text: "T", source: "s" } } } }),
-      undefined,
-      [
-        { kind: "journeys", from: "apply", to: "claim" },
-        { kind: "journeys", owner: "claim", within: "pages", from: "start", to: "begin" },
-        { kind: "pdf", from: "receipt", to: "invoice" },
-        { kind: "pdf", owner: "invoice", within: "nodes", from: "title", to: "heading" }
-      ]
-    );
+    ctrl.rewriteTranslations((map) => map, undefined, [{ kind: "journeys", from: "apply", to: "claim" }]);
+    ctrl.rewriteTranslations((map) => ({ ...map, de: { form: { title: { text: "T", source: "s" } } } }), undefined, [
+      { kind: "journeys", from: "apply", to: "claim" },
+      { kind: "journeys", owner: "claim", within: "pages", from: "start", to: "begin" },
+      { kind: "pdf", from: "receipt", to: "invoice" },
+      { kind: "pdf", owner: "invoice", within: "nodes", from: "title", to: "heading" }
+    ]);
     expect(events.at(-1)?.renamedIds).toEqual([
       { kind: "journeys", from: "apply", to: "claim" },
       { kind: "journeys", owner: "claim", within: "pages", from: "start", to: "begin" },
@@ -702,7 +809,9 @@ describe("the change event names every id that was re-keyed, with its kind", () 
       { value: "sms", label: "Text message" }
     ]);
     expect(ctrl.commitDraft("contact")).toBe(true);
-    expect(events.at(-1)?.renamedIds).toEqual([{ kind: "components", owner: "contact", within: "options", from: "email", to: "courriel" }]);
+    expect(events.at(-1)?.renamedIds).toEqual([
+      { kind: "components", owner: "contact", within: "options", from: "email", to: "courriel" }
+    ]);
   });
 });
 
@@ -710,7 +819,9 @@ describe("the root chrome refuses a part id the other region already uses", () =
   const repeated = () => {
     const ctrl = controller();
     const root = ctrl.snapshot();
-    const chrome = structuredClone((root.configuration as { chrome: { header: Array<{ id: string }>; footer: Array<{ id: string }> } }).chrome);
+    const chrome = structuredClone(
+      (root.configuration as { chrome: { header: Array<{ id: string }>; footer: Array<{ id: string }> } }).chrome
+    );
     chrome.footer[0]!.id = "welcome";
     return { ctrl, root, chrome };
   };
@@ -736,7 +847,9 @@ describe("the root chrome refuses a part id the other region already uses", () =
 
   it("refuses a batch of writes too, and lets a write that leaves a shared id alone through", () => {
     const { ctrl, root, chrome } = repeated();
-    expect(() => ctrl.setProperties([{ componentId: root.id, propertyPath: "chrome", value: chrome }])).toThrow(/used twice/);
+    expect(() => ctrl.setProperties([{ componentId: root.id, propertyPath: "chrome", value: chrome }])).toThrow(
+      /used twice/
+    );
     expect(ctrl.canUndo()).toBe(false);
   });
 });
@@ -745,14 +858,20 @@ describe("setTranslations carries the file's source and can add languages in the
   it("writes an entry with its own source when the edit has one, so a row from an older file comes in stale", () => {
     const ctrl = controller();
     const address = addressOf.component("fullName", "label");
-    expect(ctrl.setTranslations([{ locale: "es", address, text: "Nombre y apellido", source: sourceHash("Your name") }])).toBe(1);
+    expect(
+      ctrl.setTranslations([{ locale: "es", address, text: "Nombre y apellido", source: sourceHash("Your name") }])
+    ).toBe(1);
     expect(entry(ctrl, "es", address)).toEqual({ text: "Nombre y apellido", source: sourceHash("Your name") });
-    expect(ctrl.translatableTexts().find((text) => text.componentId === "fullName" && text.propertyPath === "label")?.default).toBe("Full name");
+    expect(
+      ctrl.translatableTexts().find((text) => text.componentId === "fullName" && text.propertyPath === "label")?.default
+    ).toBe("Full name");
     // Without a source the entry is current, as before.
     expect(ctrl.setTranslations([{ locale: "es", address, text: "Nombre completo" }])).toBe(1);
     expect(entry(ctrl, "es", address)).toEqual({ text: "Nombre completo", source: sourceHash("Full name") });
     // A source equal to the current default is the same as none.
-    expect(ctrl.setTranslations([{ locale: "es", address, text: "Nombre completo!", source: sourceHash("Full name") }])).toBe(1);
+    expect(
+      ctrl.setTranslations([{ locale: "es", address, text: "Nombre completo!", source: sourceHash("Full name") }])
+    ).toBe(1);
     expect(entry(ctrl, "es", address)?.source).toBe(sourceHash("Full name"));
     // An empty text deletes whatever the source says.
     expect(ctrl.setTranslations([{ locale: "es", address, text: "", source: sourceHash("x") }])).toBe(1);
@@ -762,8 +881,11 @@ describe("setTranslations carries the file's source and can add languages in the
   it("adds languages and writes their entries as one undo step", () => {
     const ctrl = controller();
     const address = addressOf.component("fullName", "label");
-    const codes = () => (ctrl.localization()?.supportedLocales ?? []).map((item) => (typeof item === "string" ? item : item.code));
-    const written = ctrl.setTranslations([{ locale: "de", address, text: "Vollständiger Name" }], { addLocales: [{ code: "de", label: "Deutsch" }] });
+    const codes = () =>
+      (ctrl.localization()?.supportedLocales ?? []).map((item) => (typeof item === "string" ? item : item.code));
+    const written = ctrl.setTranslations([{ locale: "de", address, text: "Vollständiger Name" }], {
+      addLocales: [{ code: "de", label: "Deutsch" }]
+    });
     expect(written).toBe(1);
     expect(codes()).toEqual(["en", "fr-CA", "es", "de"]);
     expect(entry(ctrl, "de", address)?.text).toBe("Vollständiger Name");
@@ -785,7 +907,9 @@ describe("setTranslations carries the file's source and can add languages in the
     fresh.add("text");
     const id = fresh.snapshot().children!.content![0]!.id;
     fresh.setProperty(id, "label", "Name");
-    fresh.setTranslations([{ locale: "fr", address: addressOf.component(id, "label"), text: "Nom" }], { addLocales: [{ code: "fr", sourceLocale: "en" }] });
+    fresh.setTranslations([{ locale: "fr", address: addressOf.component(id, "label"), text: "Nom" }], {
+      addLocales: [{ code: "fr", sourceLocale: "en" }]
+    });
     expect(fresh.localization()).toMatchObject({ defaultLocale: "en" });
     expect(entry(fresh, "fr", addressOf.component(id, "label"))?.text).toBe("Nom");
   });

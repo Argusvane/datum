@@ -1,10 +1,21 @@
-import { PDF_ABI_VERSION, bytesToBase64, deriveDefaultPdfLayout, type PdfDocumentRequest, type PdfFontResource, type PdfKernelEnv } from "@argusvane/datum-engine/render";
+import {
+  PDF_ABI_VERSION,
+  bytesToBase64,
+  deriveDefaultPdfLayout,
+  type PdfDocumentRequest,
+  type PdfFontResource,
+  type PdfKernelEnv
+} from "@argusvane/datum-engine/render";
 import type { ComponentNode } from "@argusvane/datum-engine/core";
 
 import { loadPdfLib } from "./libs.js";
 
 /** A fixed environment, so two runs of one request are comparable byte for byte. */
-export const ENV: PdfKernelEnv = { createdAt: "2026-09-05T10:11:12.000Z", documentId: "security-suite-pdf", producer: "datum-security-check" };
+export const ENV: PdfKernelEnv = {
+  createdAt: "2026-09-05T10:11:12.000Z",
+  documentId: "security-suite-pdf",
+  producer: "datum-security-check"
+};
 
 /**
  * Hostile answers: each one tries to end a PDF string, close a
@@ -27,7 +38,10 @@ export const HOSTILE: Readonly<Record<string, string>> = {
 /** Answers whose text must come back from the text layer as typed (no characters a font may lack). */
 export const TEXT_KEYS = ["paren", "backslash", "dict", "tokens", "eof"] as const;
 
-export function formWith(children: unknown[], configuration: Record<string, unknown> = { title: "Security suite" }): ComponentNode {
+export function formWith(
+  children: unknown[],
+  configuration: Record<string, unknown> = { title: "Security suite" }
+): ComponentNode {
   return { id: "f", type: "form", configuration, children: { content: children } } as never;
 }
 
@@ -35,7 +49,12 @@ export function textForm(ids: readonly string[]): ComponentNode {
   return formWith(ids.map((id) => ({ id, type: "text", configuration: { label: id } })));
 }
 
-export function documentRequest(form: ComponentNode, values: Record<string, unknown>, fonts: PdfFontResource[], extra: Partial<PdfDocumentRequest> = {}): PdfDocumentRequest {
+export function documentRequest(
+  form: ComponentNode,
+  values: Record<string, unknown>,
+  fonts: PdfFontResource[],
+  extra: Partial<PdfDocumentRequest> = {}
+): PdfDocumentRequest {
   return { abi: PDF_ABI_VERSION, op: "document", form, values, locale: "en", fonts, env: ENV, ...extra };
 }
 
@@ -45,10 +64,18 @@ export function upload(name: string, type = "text/plain", body = "hello"): Recor
 
 /** An envelope that lies about its size: declared 0, carrying `bytes` decoded bytes. */
 export function liar(name: string, bytes: number): Record<string, unknown> {
-  return { storage: "base64", name, type: "application/octet-stream", size: 0, data: Buffer.alloc(bytes, 7).toString("base64") };
+  return {
+    storage: "base64",
+    name,
+    type: "application/octet-stream",
+    size: 0,
+    data: Buffer.alloc(bytes, 7).toString("base64")
+  };
 }
 
-export const fileForm = formWith([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }]);
+export const fileForm = formWith([
+  { id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }
+]);
 
 export { deriveDefaultPdfLayout };
 
@@ -72,7 +99,13 @@ export async function templateBytes(): Promise<Uint8Array> {
 export function fillPlan(bytes: Uint8Array, values: Record<string, unknown>, appearances: "viewer" | "regenerate") {
   return {
     layoutId: "t",
-    template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: bytes.length, data: bytesToBase64(bytes) },
+    template: {
+      storage: "base64",
+      name: "t.pdf",
+      type: "application/pdf",
+      size: bytes.length,
+      data: bytesToBase64(bytes)
+    },
     values,
     areas: [],
     options: { flatten: false, readOnly: false, appearances }

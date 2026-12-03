@@ -38,12 +38,30 @@ const GENERIC_FAMILIES: Record<string, "sans" | "serif" | "mono"> = {
 
 function standardFor(kind: "sans" | "serif" | "mono", bold: boolean, italic: boolean): StandardFonts {
   if (kind === "serif") {
-    return bold && italic ? StandardFonts.TimesRomanBoldItalic : bold ? StandardFonts.TimesRomanBold : italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
+    return bold && italic
+      ? StandardFonts.TimesRomanBoldItalic
+      : bold
+        ? StandardFonts.TimesRomanBold
+        : italic
+          ? StandardFonts.TimesRomanItalic
+          : StandardFonts.TimesRoman;
   }
   if (kind === "mono") {
-    return bold && italic ? StandardFonts.CourierBoldOblique : bold ? StandardFonts.CourierBold : italic ? StandardFonts.CourierOblique : StandardFonts.Courier;
+    return bold && italic
+      ? StandardFonts.CourierBoldOblique
+      : bold
+        ? StandardFonts.CourierBold
+        : italic
+          ? StandardFonts.CourierOblique
+          : StandardFonts.Courier;
   }
-  return bold && italic ? StandardFonts.HelveticaBoldOblique : bold ? StandardFonts.HelveticaBold : italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+  return bold && italic
+    ? StandardFonts.HelveticaBoldOblique
+    : bold
+      ? StandardFonts.HelveticaBold
+      : italic
+        ? StandardFonts.HelveticaOblique
+        : StandardFonts.Helvetica;
 }
 
 /** WinAnsi's repertoire, as pdf-lib's standard fonts can encode it. */
@@ -54,7 +72,10 @@ function winAnsiEncodable(code: number): boolean {
   if (code >= 0xa0 && code <= 0xff) {
     return true;
   }
-  return [0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017d, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178].includes(code);
+  return [
+    0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017d, 0x2018,
+    0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178
+  ].includes(code);
 }
 
 export interface FontSetOptions {
@@ -125,19 +146,31 @@ export class FontSet {
     // host's DejaVu), embedded, rather than in a standard font: a theme whose own face failed to
     // load still prints in a face that covers the text, under PDF/A too.
     const own = this.pickResource(family, weight, italic);
-    const substitute = own === undefined && kind === undefined ? this.pickResource("sans-serif", weight, italic) : undefined;
+    const substitute =
+      own === undefined && kind === undefined ? this.pickResource("sans-serif", weight, italic) : undefined;
     const resource = own ?? substitute;
     let loaded: LoadedFont;
     if (resource) {
       if (substitute) {
-        this.warnOnce(`fallback:${family}`, "font.fallback_default", `No font resource for family "${family}"; the default sans-serif face was used.`);
+        this.warnOnce(
+          `fallback:${family}`,
+          "font.fallback_default",
+          `No font resource for family "${family}"; the default sans-serif face was used.`
+        );
       }
       loaded = { font: await this.embedResource(resource), family, weight, italic, standard: false };
     } else if (this.strict) {
-      throw new PdfKernelError("font", `PDF/A needs every font embedded, and no font resource covers the family "${family}"; supply one.`);
+      throw new PdfKernelError(
+        "font",
+        `PDF/A needs every font embedded, and no font resource covers the family "${family}"; supply one.`
+      );
     } else {
       if (kind === undefined) {
-        this.warnOnce(`fallback:${family}`, "font.fallback_standard14", `No font resource for family "${family}" and no default font was supplied; Helvetica was used.`);
+        this.warnOnce(
+          `fallback:${family}`,
+          "font.fallback_standard14",
+          `No font resource for family "${family}" and no default font was supplied; Helvetica was used.`
+        );
       }
       const font = await this.document.embedFont(standardFor(kind ?? "sans", bold, italic));
       loaded = { font, family, weight, italic, standard: true };
@@ -184,7 +217,9 @@ export class FontSet {
     if (loaded.standard) {
       return winAnsiEncodable(code);
     }
-    const embedder = (loaded.font as unknown as { embedder?: { font?: { hasGlyphForCodePoint?(cp: number): boolean } } }).embedder;
+    const embedder = (
+      loaded.font as unknown as { embedder?: { font?: { hasGlyphForCodePoint?(cp: number): boolean } } }
+    ).embedder;
     const has = embedder?.font?.hasGlyphForCodePoint;
     return typeof has === "function" ? has.call(embedder!.font, code) : true;
   }
@@ -201,7 +236,11 @@ export class FontSet {
       // An embedded font draws a missing-glyph box for what it lacks; say so.
       for (const char of text) {
         if (!/\s/.test(char) && !this.covers(loaded, char)) {
-          this.warnOnce("glyphMissing", "text.glyphMissing", "Some characters have no glyph in the font used and were drawn as missing-glyph boxes. Supply a font resource covering them.");
+          this.warnOnce(
+            "glyphMissing",
+            "text.glyphMissing",
+            "Some characters have no glyph in the font used and were drawn as missing-glyph boxes. Supply a font resource covering them."
+          );
           break;
         }
       }
@@ -210,7 +249,8 @@ export class FontSet {
     const drawable = loaded.standard
       ? (char: string) => winAnsiEncodable(char.codePointAt(0)!)
       : (char: string) => /\s/.test(char) || this.covers(loaded, char);
-    const privateUse = (char: string): boolean => !loaded.standard && this.noPrivateUse && isPrivateUse(char.codePointAt(0)!);
+    const privateUse = (char: string): boolean =>
+      !loaded.standard && this.noPrivateUse && isPrivateUse(char.codePointAt(0)!);
     // A font with no `?` of its own (rare) gets the character dropped rather than a notdef.
     const mark = loaded.standard || this.covers(loaded, "?") ? "?" : "";
     let out = "";
@@ -228,7 +268,11 @@ export class FontSet {
       }
     }
     if (privateUseReplaced) {
-      this.warnOnce("privateUse", "font.privateUse", "Some characters are Private Use Area code points, which carry no text a reader can use; PDF/A level \"a\" replaces them with '?'.");
+      this.warnOnce(
+        "privateUse",
+        "font.privateUse",
+        "Some characters are Private Use Area code points, which carry no text a reader can use; PDF/A level \"a\" replaces them with '?'."
+      );
     }
     if (replaced) {
       this.warnOnce(

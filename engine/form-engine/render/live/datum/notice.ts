@@ -21,18 +21,26 @@ import { classes, headingOf } from "./leaf-kit.js";
 
 /** The host's receipt. */
 export function datumNotice(state: FormNoticeState): TemplateResult {
-  const className = classes("datum-form__notice", `datum-form__notice--${state.kind}`, state.echo && "datum-form__notice--echo");
-  const kindWord = state.kindWord !== "" ? html`<span class="datum-form__visually-hidden">${state.kindWord} </span>` : nothing;
+  const className = classes(
+    "datum-form__notice",
+    `datum-form__notice--${state.kind}`,
+    state.echo && "datum-form__notice--echo"
+  );
+  const kindWord =
+    state.kindWord !== "" ? html`<span class="datum-form__visually-hidden">${state.kindWord} </span>` : nothing;
   const title =
     state.title !== undefined
       ? headingOf(state.headingLevel, "datum-form__notice-title", html`${kindWord}${state.title}`)
       : nothing;
   const message =
-    state.message !== undefined ? html`<p class="datum-form__notice-text">${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : nothing;
+    state.message !== undefined
+      ? html`<p class="datum-form__notice-text">${state.title !== undefined ? nothing : kindWord}${state.message}</p>`
+      : nothing;
   const details =
     state.details.length > 0
       ? html`<dl class="datum-form__notice-details">${state.details.map(
-          (detail) => html`<div class="datum-form__notice-detail"><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`
+          (detail) =>
+            html`<div class="datum-form__notice-detail"><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`
         )}</dl>`
       : nothing;
   if (state.echo) {

@@ -22,11 +22,24 @@ const { gone, gate } = vi.hoisted(() => {
     };
   return { gone: state, gate: gateFor };
 });
-vi.mock("../../../engine/form-engine/builder/journey-map/journey-map.ts", async (importOriginal) => gate("map")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/journey-designer/journey-preview.ts", async (importOriginal) => gate("preview")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/journey-designer/journey-authoring.ts", async (importOriginal) => gate("authoring")(importOriginal as never) as never);
+vi.mock(
+  "../../../engine/form-engine/builder/journey-map/journey-map.ts",
+  async (importOriginal) => gate("map")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/journey-designer/journey-preview.ts",
+  async (importOriginal) => gate("preview")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/journey-designer/journey-authoring.ts",
+  async (importOriginal) => gate("authoring")(importOriginal as never) as never
+);
 
-import { loadJourneyAuthoring, loadJourneyMap, loadJourneyPreview } from "../../../engine/form-engine/builder/journey-designer/journey-designer.js";
+import {
+  loadJourneyAuthoring,
+  loadJourneyMap,
+  loadJourneyPreview
+} from "../../../engine/form-engine/builder/journey-designer/journey-designer.js";
 
 describe("the journey designer's lazy chunks", () => {
   const loaders = [

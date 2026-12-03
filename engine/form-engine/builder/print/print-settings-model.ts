@@ -15,7 +15,13 @@ import {
   type PrintRendition
 } from "../../core/schema/print.js";
 import { readComponentPrintSettings, type ComponentPrintSettings } from "../../render/core/print-options.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources,
+  type TranslationCatalog
+} from "../../core/localization/translations.js";
 import { buildValuePaths } from "../../core/tree/data-scope.js";
 import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -79,7 +85,9 @@ export function defaultSlotText(region: PrintRegion, slot: PrintSlotName, words:
   if (region === "footer" && slot === "end") {
     return words.pageNumber;
   }
-  return region === "header" ? DEFAULT_PRINT_CONFIGURATION.header[slot] : (DEFAULT_PRINT_CONFIGURATION.footer.start ?? PRINT_TITLE_SLOT);
+  return region === "header"
+    ? DEFAULT_PRINT_CONFIGURATION.header[slot]
+    : (DEFAULT_PRINT_CONFIGURATION.footer.start ?? PRINT_TITLE_SLOT);
 }
 
 /** The card's view of the form root's configuration. Never throws. */
@@ -90,7 +98,14 @@ export function printSettingsView(configuration: unknown, words: PrintDefaultWor
     const block = isRecord(stored[region]) ? (stored[region] as Record<string, unknown>) : {};
     const authored = typeof block[slot] === "string";
     const defaultText = defaultSlotText(region, slot, words);
-    return { region, slot, propertyPath: `print.${region}.${slot}`, value: authored ? (block[slot] as string) : defaultText, authored, defaultText };
+    return {
+      region,
+      slot,
+      propertyPath: `print.${region}.${slot}`,
+      value: authored ? (block[slot] as string) : defaultText,
+      authored,
+      defaultText
+    };
   });
   return {
     offered: PRINT_RENDITIONS.filter((rendition) => resolved.renditions.includes(rendition)),
@@ -108,7 +123,11 @@ export function printSettingsView(configuration: unknown, words: PrintDefaultWor
  * list is stored in the renditions' own order; offering only Answers is the default, so it is
  * cleared then, and so is a default that is the first of what is offered.
  */
-export function renditionToggleEdits(configuration: unknown, rendition: PrintRendition, on: boolean): PrintEdit[] | undefined {
+export function renditionToggleEdits(
+  configuration: unknown,
+  rendition: PrintRendition,
+  on: boolean
+): PrintEdit[] | undefined {
   const view = printSettingsView(configuration, { pageNumber: "" });
   const next = PRINT_RENDITIONS.filter((entry) => (entry === rendition ? on : view.offered.includes(entry)));
   if (next.length === 0) {
@@ -117,7 +136,9 @@ export function renditionToggleEdits(configuration: unknown, rendition: PrintRen
   if (next.length === view.offered.length && next.every((entry, index) => entry === view.offered[index])) {
     return [];
   }
-  const sameAsDefault = next.length === DEFAULT_PRINT_CONFIGURATION.renditions.length && next.every((entry, index) => entry === DEFAULT_PRINT_CONFIGURATION.renditions[index]);
+  const sameAsDefault =
+    next.length === DEFAULT_PRINT_CONFIGURATION.renditions.length &&
+    next.every((entry, index) => entry === DEFAULT_PRINT_CONFIGURATION.renditions[index]);
   const edits: PrintEdit[] = [{ propertyPath: "print.renditions", value: sameAsDefault ? undefined : next }];
   const stored = storedPrint(configuration).defaultRendition;
   const keepsDefault = next.includes(view.defaultRendition);
@@ -140,7 +161,12 @@ export function defaultRenditionEdits(configuration: unknown, rendition: PrintRe
     return [];
   }
   // What an unwritten default reads as is the first rendition in the order stored, not the canonical one.
-  return [{ propertyPath: "print.defaultRendition", value: rendition === readPrintConfiguration(configuration).renditions[0] ? undefined : rendition }];
+  return [
+    {
+      propertyPath: "print.defaultRendition",
+      value: rendition === readPrintConfiguration(configuration).renditions[0] ? undefined : rendition
+    }
+  ];
 }
 
 /**
@@ -183,7 +209,9 @@ export function settledPrintEdits(configuration: unknown, edits: readonly PrintE
   }
   const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
   if (Object.keys(after).length === 0) {
-    return isRecord(isRecord(configuration) ? configuration.print : undefined) && !same(before, after) ? [{ propertyPath: "print", value: undefined }] : [];
+    return isRecord(isRecord(configuration) ? configuration.print : undefined) && !same(before, after)
+      ? [{ propertyPath: "print", value: undefined }]
+      : [];
   }
   const settled: PrintEdit[] = [];
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
@@ -267,12 +295,19 @@ export function insertAt(text: string, start: number, end: number, insertion: st
 }
 
 /** What a component's name resolves through: the form's translations, then the host's catalog. */
-export function labelSourcesOf(controller: { translations(): FormTranslations | undefined; translationCatalog(): TranslationCatalog | undefined }): TextSources {
+export function labelSourcesOf(controller: {
+  translations(): FormTranslations | undefined;
+  translationCatalog(): TranslationCatalog | undefined;
+}): TextSources {
   return { translations: controller.translations(), catalog: controller.translationCatalog() };
 }
 
 /** A component's name for the card: its label (or title, legend, heading) worded for `locale` through `sources`, else its id. */
-export function componentLabel(node: Pick<ComponentNode, "id" | "configuration">, locale: string, sources: TextSources = {}): string {
+export function componentLabel(
+  node: Pick<ComponentNode, "id" | "configuration">,
+  locale: string,
+  sources: TextSources = {}
+): string {
   const configuration = isRecord(node.configuration) ? node.configuration : {};
   for (const key of ["label", "title", "legend", "heading", "text"]) {
     const value = configuration[key];
@@ -296,7 +331,11 @@ export interface ComponentPrintEntry {
 }
 
 /** Every component (the root aside) that says anything about how it prints, in the form's order. */
-export function componentPrintEntries(root: ComponentNode, locale: string, sources: TextSources = {}): ComponentPrintEntry[] {
+export function componentPrintEntries(
+  root: ComponentNode,
+  locale: string,
+  sources: TextSources = {}
+): ComponentPrintEntry[] {
   const out: ComponentPrintEntry[] = [];
   const walk = (node: ComponentNode): void => {
     for (const group of Object.values(node.children ?? {})) {
@@ -333,7 +372,12 @@ export interface PrintPickerEntry {
  * Every component that can print (the root and buttons aside, which print nothing), in the
  * form's order: what the card's picker lists, so a component is reached without the sheet.
  */
-export function printPickerEntries(root: ComponentNode, locale: string, kinds?: Readonly<Record<string, string>>, sources: TextSources = {}): PrintPickerEntry[] {
+export function printPickerEntries(
+  root: ComponentNode,
+  locale: string,
+  kinds?: Readonly<Record<string, string>>,
+  sources: TextSources = {}
+): PrintPickerEntry[] {
   const out: PrintPickerEntry[] = [];
   const walk = (node: ComponentNode, depth: number): void => {
     for (const group of Object.values(node.children ?? {})) {
@@ -358,8 +402,14 @@ export function printPickerEntries(root: ComponentNode, locale: string, kinds?: 
 }
 
 /** Clear on one entry of the list: its place, its breaks and its rule behaviour back to the defaults (its note stays), one undo step. */
-export function clearComponentPrintEdits(componentId: string): Array<{ componentId: string; propertyPath: string; value: unknown }> {
-  return ["print.on", "print.breakBefore", "print.keepTogether", "print.show"].map((propertyPath) => ({ componentId, propertyPath, value: undefined }));
+export function clearComponentPrintEdits(
+  componentId: string
+): Array<{ componentId: string; propertyPath: string; value: unknown }> {
+  return ["print.on", "print.breakBefore", "print.keepTogether", "print.show"].map((propertyPath) => ({
+    componentId,
+    propertyPath,
+    value: undefined
+  }));
 }
 
 /** A field the Field… insert offers: its value path, and its name. */
@@ -369,7 +419,12 @@ export interface PrintFieldOption {
 }
 
 /** The form's answers a slot can print, by value path: fields that hold an answer, outside a repeating section. */
-export function printFieldOptions(root: ComponentNode, locale: string, kinds?: Readonly<Record<string, string>>, sources: TextSources = {}): PrintFieldOption[] {
+export function printFieldOptions(
+  root: ComponentNode,
+  locale: string,
+  kinds?: Readonly<Record<string, string>>,
+  sources: TextSources = {}
+): PrintFieldOption[] {
   if (!root || typeof root !== "object") {
     return [];
   }

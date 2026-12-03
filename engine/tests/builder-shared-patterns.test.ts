@@ -13,9 +13,15 @@ import {
 } from "../form-engine/builder/web-component/builder-shared.js";
 import { STUDIO_TOKENS } from "../form-engine/builder/web-component/studio-tokens.js";
 
-const SHELL_SOURCE = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)), "utf8");
+const SHELL_SOURCE = readFileSync(
+  fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)),
+  "utf8"
+);
 /** The shell's own stylesheet function, as written: it is not exported. */
-const SHELL_STYLES = SHELL_SOURCE.slice(SHELL_SOURCE.indexOf("function wrapperStyles"), SHELL_SOURCE.indexOf("`;\n}", SHELL_SOURCE.indexOf("function wrapperStyles")));
+const SHELL_STYLES = SHELL_SOURCE.slice(
+  SHELL_SOURCE.indexOf("function wrapperStyles"),
+  SHELL_SOURCE.indexOf("`;\n}", SHELL_SOURCE.indexOf("function wrapperStyles"))
+);
 
 /** How many times `needle` occurs in `text`. */
 function count(text: string, needle: string): number {
@@ -82,7 +88,9 @@ describe("the shared patterns (builder UX unification)", () => {
   });
 
   it("draws checkboxes at 24px in the strong fill, and every element rule at no specificity", () => {
-    expect(SHARED_CONTROL_STYLES).toMatch(/:where\(input\[type="checkbox"\], input\[type="radio"\]\) \{\s+inline-size: 24px; block-size: 24px; flex: none; margin: 0; accent-color: var\(--db-selected\);/);
+    expect(SHARED_CONTROL_STYLES).toMatch(
+      /:where\(input\[type="checkbox"\], input\[type="radio"\]\) \{\s+inline-size: 24px; block-size: 24px; flex: none; margin: 0; accent-color: var\(--db-selected\);/
+    );
     // A box is 14px, a label 13px.
     expect(SHARED_CONTROL_STYLES).toContain("font-size: var(--db-text-base);");
     for (const selector of selectors(SHARED_CONTROL_STYLES)) {
@@ -91,7 +99,9 @@ describe("the shared patterns (builder UX unification)", () => {
       }
     }
     // A chosen segment or a switched-on tool keeps the focus ring in forced colours; a worded canvas tool outranks the square one.
-    expect(SHARED_PATTERN_STYLES).toContain('[aria-checked="true"]):not(:focus-visible) { outline: 2px solid Highlight;');
+    expect(SHARED_PATTERN_STYLES).toContain(
+      '[aria-checked="true"]):not(:focus-visible) { outline: 2px solid Highlight;'
+    );
     expect(TIP_STYLES).toContain("@media (hover: hover) { :where([data-tip]):hover::after");
     // No pattern selector names an id.
     for (const selector of selectors(SHARED_PATTERN_STYLES + TIP_STYLES)) {

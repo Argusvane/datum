@@ -43,7 +43,11 @@ function config(model: { node: { configuration?: unknown } } | undefined): Recor
 
 /** A configuration text in the form's language: a plain string, or a localized one. */
 function text(value: unknown, locale: string): string {
-  return typeof value === "string" ? value : value && typeof value === "object" ? (resolveLocalizedText(value as LocalizedText, locale) ?? "") : "";
+  return typeof value === "string"
+    ? value
+    : value && typeof value === "object"
+      ? (resolveLocalizedText(value as LocalizedText, locale) ?? "")
+      : "";
 }
 
 function safeHref(value: unknown): string {
@@ -79,19 +83,32 @@ const linkAdapter: ComponentAdapterFactory = ({ html }) => ({
 export const acmeNoticeDefinition: ComponentDefinition = {
   type: ACME_NOTICE_TYPE,
   version: ACME_COMPONENTS_VERSION,
-  createDefault: () => ({ id: ACME_NOTICE_TYPE, type: ACME_NOTICE_TYPE, configuration: { noticeTitle: "Notice" }, children: { content: [] } }),
+  createDefault: () => ({
+    id: ACME_NOTICE_TYPE,
+    type: ACME_NOTICE_TYPE,
+    configuration: { noticeTitle: "Notice" },
+    children: { content: [] }
+  }),
   capabilities: [cssClassCapability],
   palette: { label: "Notice", group: ACME_PALETTE_GROUP },
   css: ACME_NOTICE_CSS,
   children: { slots: [{ id: "content", multiple: true }] },
   adapter: noticeAdapter,
-  propertyEditor: { mode: "extend", fields: [{ id: "noticeTitle", type: "localized-text", propertyPath: "noticeTitle", label: "Title" }] }
+  propertyEditor: {
+    mode: "extend",
+    fields: [{ id: "noticeTitle", type: "localized-text", propertyPath: "noticeTitle", label: "Title" }]
+  }
 };
 
 export const acmeCardDefinition: ComponentDefinition = {
   type: ACME_CARD_TYPE,
   version: ACME_COMPONENTS_VERSION,
-  createDefault: () => ({ id: ACME_CARD_TYPE, type: ACME_CARD_TYPE, configuration: { cardTitle: "Card", href: "#" }, children: { content: [] } }),
+  createDefault: () => ({
+    id: ACME_CARD_TYPE,
+    type: ACME_CARD_TYPE,
+    configuration: { cardTitle: "Card", href: "#" },
+    children: { content: [] }
+  }),
   capabilities: [cssClassCapability],
   palette: { label: "Card", group: ACME_PALETTE_GROUP },
   css: ACME_CARD_CSS,

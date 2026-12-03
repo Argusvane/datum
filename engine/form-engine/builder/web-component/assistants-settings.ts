@@ -15,7 +15,11 @@
  * "managed by the site" row the inspector's own managed fields draw, with no select. The words
  * come from the builder's catalog (`settings.agentTools.*`), English where it has none.
  */
-import { AGENT_TOOLS_SETTINGS, readAgentToolsSetting, type AgentToolsSetting } from "../../core/schema/agent-tools-setting.js";
+import {
+  AGENT_TOOLS_SETTINGS,
+  readAgentToolsSetting,
+  type AgentToolsSetting
+} from "../../core/schema/agent-tools-setting.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 
 export const ASSISTANTS_CHOICES = ["unset", "allowed", "off"] as const;
@@ -75,7 +79,8 @@ export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open
   const options = [
     `<option value=""${view.value === "unset" ? " selected" : ""}>${escape(say("settings.agentTools.unset", texts))}</option>`,
     ...AGENT_TOOLS_SETTINGS.map(
-      (choice) => `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escape(say(`settings.agentTools.${choice}`, texts))}</option>`
+      (choice) =>
+        `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escape(say(`settings.agentTools.${choice}`, texts))}</option>`
     )
   ].join("");
   return `${head}

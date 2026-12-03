@@ -20,7 +20,12 @@ import type {
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 
 /** A heading of `level`, clamped to what HTML has. */
-function headingAt(lit: Lit, level: number, props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean }, content: TemplateResult | string): TemplateResult {
+function headingAt(
+  lit: Lit,
+  level: number,
+  props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean },
+  content: TemplateResult | string
+): TemplateResult {
   const { html, ifDefined, nothing } = lit;
   const id = ifDefined(props.id);
   const tabindex = props.focusable === true ? "-1" : nothing;
@@ -81,13 +86,18 @@ export function createForm(lit: Lit) {
   /** The host's receipt: usa-alert by kind (success, info, warning, error), the kind said once for assistive technology. */
   const notice = (state: FormNoticeState): TemplateResult => {
     const kindWord = state.kindWord !== "" ? html`<span class="usa-sr-only">${state.kindWord} </span>` : nothing;
-    const title = state.title !== undefined ? headingAt(lit, state.headingLevel, { className: "usa-alert__heading" }, state.title) : nothing;
+    const title =
+      state.title !== undefined
+        ? headingAt(lit, state.headingLevel, { className: "usa-alert__heading" }, state.title)
+        : nothing;
     const body = html`<div class="usa-alert__body">
       ${state.title !== undefined ? html`${kindWord}${title}` : nothing}
       ${state.message !== undefined ? html`<p class="usa-alert__text">${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : nothing}
-      ${state.details.length > 0
-        ? html`<dl class="datum-usa-notice-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-        : nothing}
+      ${
+        state.details.length > 0
+          ? html`<dl class="datum-usa-notice-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+          : nothing
+      }
     </div>`;
     const className = `usa-alert usa-alert--${state.kind} datum-usa-notice`;
     return state.echo
@@ -136,22 +146,33 @@ export function createForm(lit: Lit) {
   /** A journey page: the progress caption and heading (the page's own heading, which takes focus after a page change), then the buttons. */
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
-      html`${p.title !== ""
-        ? headingAt(
-            lit,
-            p.headingLevel,
-            { id: p.headingId, className: "font-heading-lg text-bold margin-top-0 margin-bottom-1", focusable: true, journey: true },
-            html`${p.progress !== undefined && p.progress !== "" ? html`<span class="display-block text-normal font-sans-sm text-base-dark" data-journey-progress>${p.progress}<span class="usa-sr-only">: </span></span>` : nothing}${p.title}`
-          )
-        : nothing}${p.description !== undefined && p.description !== "" ? html`<p class="margin-top-0">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
+      html`${
+        p.title !== ""
+          ? headingAt(
+              lit,
+              p.headingLevel,
+              {
+                id: p.headingId,
+                className: "font-heading-lg text-bold margin-top-0 margin-bottom-1",
+                focusable: true,
+                journey: true
+              },
+              html`${p.progress !== undefined && p.progress !== "" ? html`<span class="display-block text-normal font-sans-sm text-base-dark" data-journey-progress>${p.progress}<span class="usa-sr-only">: </span></span>` : nothing}${p.title}`
+            )
+          : nothing
+      }${p.description !== undefined && p.description !== "" ? html`<p class="margin-top-0">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // Busy is aria-disabled, never disabled: the button keeps the focus it was pressed with.
     actions: (p: PageState): TemplateResult => html`<ul class="usa-button-group datum-usa-page-actions">
-        ${p.next !== undefined
-          ? html`<li class="usa-button-group__item"><button type="button" class="usa-button" data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button></li>`
-          : nothing}
-        ${p.back !== undefined
-          ? html`<li class="usa-button-group__item"><button type="button" class="usa-button usa-button--outline" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button></li>`
-          : nothing}
+        ${
+          p.next !== undefined
+            ? html`<li class="usa-button-group__item"><button type="button" class="usa-button" data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button></li>`
+            : nothing
+        }
+        ${
+          p.back !== undefined
+            ? html`<li class="usa-button-group__item"><button type="button" class="usa-button usa-button--outline" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button></li>`
+            : nothing
+        }
       </ul>
       ${p.checking !== undefined && p.checking !== "" ? html`<p role="status" aria-live="polite" data-journey-checking>${p.checking}</p>` : nothing}`
   };

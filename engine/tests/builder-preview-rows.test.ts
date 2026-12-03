@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { BuilderPreviewRuntime } from "../form-engine/builder/preview/builder-preview-runtime.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
-import { checkAnswerErrors, previewCheckedAnswers, previewSubmissionAnswers } from "../form-engine/builder/web-component/try-it.js";
+import {
+  checkAnswerErrors,
+  previewCheckedAnswers,
+  previewSubmissionAnswers
+} from "../form-engine/builder/web-component/try-it.js";
 import { definitionOf, drawDatum, unmountAll } from "./live-datum-parts-kit.js";
 
 afterEach(unmountAll);
@@ -19,7 +23,12 @@ const root = (configuration: Record<string, unknown> = {}): ComponentNode => ({
         type: "dataGrid",
         configuration: { label: "Dependants", minRows: 1, canReorder: true, ...configuration },
         collection: { collectionPath: "dependants" },
-        children: { content: [{ id: "dependantName", type: "text", configuration: { label: "Name", required: true } }, { id: "dependantBorn", type: "date", configuration: { label: "Born" } }] }
+        children: {
+          content: [
+            { id: "dependantName", type: "text", configuration: { label: "Name", required: true } },
+            { id: "dependantBorn", type: "date", configuration: { label: "Born" } }
+          ]
+        }
       }
     ]
   }
@@ -42,12 +51,18 @@ describe("the builder's preview runtime draws a grid's rows", () => {
     expect(host.querySelector(".datum-form__datagrid-empty")).toBeNull();
     expect(host.querySelector(".datum-form__datagrid > .datum-form__error")).toBeNull();
     // Try it's answers and checks: one row, no rows.min; its required cell reported.
-    expect(previewSubmissionAnswers(rt.formRoot(), values as Record<string, unknown>, () => true)).toEqual({ dependants: [{}] });
-    const errors = checkAnswerErrors(rt.formRoot(), previewCheckedAnswers(rt.formRoot(), values as Record<string, unknown>), {
-      locale: "en",
-      required: rt.requiredMap(),
-      hidden: () => false
+    expect(previewSubmissionAnswers(rt.formRoot(), values as Record<string, unknown>, () => true)).toEqual({
+      dependants: [{}]
     });
+    const errors = checkAnswerErrors(
+      rt.formRoot(),
+      previewCheckedAnswers(rt.formRoot(), values as Record<string, unknown>),
+      {
+        locale: "en",
+        required: rt.requiredMap(),
+        hidden: () => false
+      }
+    );
     expect(errors.map((error) => [error.code, error.path])).toEqual([["required", "dependants[0].dependantName"]]);
   });
 
@@ -65,7 +80,11 @@ describe("the builder's preview runtime draws a grid's rows", () => {
     expect(rt.state().values["dependants[0].dependantName"]).toBe("Bea");
     expect(rt.state().values["dependants[1].dependantName"]).toBe("Ada");
     rt.removeRow("dependants", 0);
-    expect(Object.keys(rt.state().values).filter((key) => key.startsWith("dependants[")).sort()).toEqual(["dependants[0].dependantBorn", "dependants[0].dependantName"]);
+    expect(
+      Object.keys(rt.state().values)
+        .filter((key) => key.startsWith("dependants["))
+        .sort()
+    ).toEqual(["dependants[0].dependantBorn", "dependants[0].dependantName"]);
     expect(rt.state().values["dependants[0].dependantName"]).toBe("Ada");
     expect(seen.filter((type) => type === FormEventType.COLLECTION_CHANGED)).toHaveLength(3);
     expect(rt.state().dirty.has("dependants")).toBe(true);
@@ -82,8 +101,22 @@ describe("the builder's preview runtime draws a grid's rows", () => {
     rt.setFormRoot(root());
     expect(Object.keys(rt.state().values)).toHaveLength(2);
     rt.setErrors([
-      { id: "a", code: "rows.min", componentId: "dependants", stage: "x", source: "client", severity: "error" } as never,
-      { id: "b", code: "required", componentId: "dependantName", stage: "x", source: "client", severity: "error" } as never,
+      {
+        id: "a",
+        code: "rows.min",
+        componentId: "dependants",
+        stage: "x",
+        source: "client",
+        severity: "error"
+      } as never,
+      {
+        id: "b",
+        code: "required",
+        componentId: "dependantName",
+        stage: "x",
+        source: "client",
+        severity: "error"
+      } as never,
       { id: "c", code: "required", componentId: "other", stage: "x", source: "client", severity: "error" } as never
     ]);
     rt.addRow("dependants");

@@ -1,6 +1,11 @@
 import { negotiateLocale } from "../../core/localization/supported-locales.js";
 import type { FormValues } from "../../core/state/form-state.js";
-import { DraftError, readDraftJourney, type FormDraft, type FormDraftJourney } from "../../persistence/core/draft-store.js";
+import {
+  DraftError,
+  readDraftJourney,
+  type FormDraft,
+  type FormDraftJourney
+} from "../../persistence/core/draft-store.js";
 import { isRecord } from "../../core/util/values.js";
 
 /** A draft as {@link readDraft} hands it to `FormRuntime.hydrateFromDraft`: every member of the type it says it is. */
@@ -47,11 +52,18 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
   const visitedSteps = strings(state.visitedSteps);
   const completedSteps = strings(state.completedSteps);
   if ((mode !== "normal" && mode !== "wizard") || visitedSteps === undefined || completedSteps === undefined) {
-    throw new DraftError("draft.malformed", "Draft is malformed: its state has no navigation mode, visited steps or completed steps");
+    throw new DraftError(
+      "draft.malformed",
+      "Draft is malformed: its state has no navigation mode, visited steps or completed steps"
+    );
   }
   const requested = typeof raw.locale === "string" && raw.locale !== "" ? raw.locale : undefined;
   const locale =
-    requested === undefined ? current : supported.length === 0 ? requested : (negotiateLocale(requested, supported) ?? current);
+    requested === undefined
+      ? current
+      : supported.length === 0
+        ? requested
+        : (negotiateLocale(requested, supported) ?? current);
   const currentStep = typeof state.currentStep === "string" && state.currentStep !== "" ? state.currentStep : undefined;
   return {
     values: raw.values as FormValues,

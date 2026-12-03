@@ -25,7 +25,11 @@ describe("pagination", () => {
 
   it("breaks the page on demand and lets the pages that follow change size", async () => {
     const landscape = resolvePdfPageSetup({ size: "A4", orientation: "landscape" });
-    const doc = document([paragraph("a", "first"), { id: "brk", kind: "pageBreak", page: landscape }, paragraph("b", "second")]);
+    const doc = document([
+      paragraph("a", "first"),
+      { id: "brk", kind: "pageBreak", page: landscape },
+      paragraph("b", "second")
+    ]);
     const laid = await layoutOnly(doc, await fonts());
     expect(laid.pages.map((page) => [page.width, page.height, page.blockIds])).toEqual([
       [612, 792, ["a"]],
@@ -56,7 +60,13 @@ describe("pagination", () => {
         id: "t",
         kind: "table",
         columns: [{ width: { fraction: 0.3 } }, {}],
-        header: { id: "th", cells: [{ id: "h1", header: true, blocks: [paragraph("h1p", "Item")] }, { id: "h2", header: true, blocks: [paragraph("h2p", "Detail")] }] },
+        header: {
+          id: "th",
+          cells: [
+            { id: "h1", header: true, blocks: [paragraph("h1p", "Item")] },
+            { id: "h2", header: true, blocks: [paragraph("h2p", "Detail")] }
+          ]
+        },
         rows,
         repeatHeader: true,
         borders: "all"
@@ -78,7 +88,19 @@ describe("pagination", () => {
     const doc = document(paragraphs(30), {
       page: resolvePdfPageSetup({ header: { height: 24 }, footer: { height: 24 } }),
       header: [paragraph("hdr", "Intake — confidential")],
-      footer: [{ id: "ftr", kind: "paragraph", runs: [{ text: "Page " }, { text: "#", token: "pageNumber" }, { text: " of " }, { text: "#", token: "pageCount" }], style: { align: "center" } }]
+      footer: [
+        {
+          id: "ftr",
+          kind: "paragraph",
+          runs: [
+            { text: "Page " },
+            { text: "#", token: "pageNumber" },
+            { text: " of " },
+            { text: "#", token: "pageCount" }
+          ],
+          style: { align: "center" }
+        }
+      ]
     });
     const rendered = await renderDocument(doc, await fonts(), ENV);
     const text = await extractText(rendered.bytes);
@@ -90,13 +112,22 @@ describe("pagination", () => {
   });
 
   it("pins an anchored box to the first, last or every page and warns when it overflows", async () => {
-    const box = (id: string, text: string): PdfBlock & { kind: "box" } => ({ id, kind: "box", blocks: [paragraph(`${id}-p`, text)], border: { width: 1, color: "#000000" } });
+    const box = (id: string, text: string): PdfBlock & { kind: "box" } => ({
+      id,
+      kind: "box",
+      blocks: [paragraph(`${id}-p`, text)],
+      border: { width: 1, color: "#000000" }
+    });
     const doc = document(paragraphs(30), {
       anchored: [
         { id: "a1", anchor: { page: "first", x: 400, y: 20, width: 150, height: 30 }, box: box("b1", "FIRST ONLY") },
         { id: "a2", anchor: { page: "last", x: 400, y: 20, width: 150, height: 30 }, box: box("b2", "LAST ONLY") },
         { id: "a3", anchor: { page: "every", x: 40, y: 750, width: 200, height: 30 }, box: box("b3", "EVERY PAGE") },
-        { id: "a4", anchor: { page: 2, x: 40, y: 700, width: 60, height: 8 }, box: box("b4", "A box far too tall for eight points of height") }
+        {
+          id: "a4",
+          anchor: { page: 2, x: 40, y: 700, width: 60, height: 8 },
+          box: box("b4", "A box far too tall for eight points of height")
+        }
       ]
     });
     const rendered = await renderDocument(doc, await fonts(), ENV);
@@ -116,7 +147,13 @@ describe("pagination", () => {
     const stamp = (height: number): PdfAnchoredBox => ({
       id: "a1",
       anchor: { page: "first", x: 400, y: 20, width: 150, height },
-      box: { id: "b1", kind: "box", blocks: [trailing("b1-p", "STAMP")], padding: 6, border: { width: 1, color: "#000000" } }
+      box: {
+        id: "b1",
+        kind: "box",
+        blocks: [trailing("b1-p", "STAMP")],
+        padding: 6,
+        border: { width: 1, color: "#000000" }
+      }
     });
     const running = (band: number, box: number) =>
       document(paragraphs(3), {
@@ -127,7 +164,9 @@ describe("pagination", () => {
       });
     // 13.5pt of text in a 14pt band; 13.5pt + twice the 6pt padding in a 26pt box.
     expect((await renderDocument(running(14, 26), await fonts(), ENV)).warnings).toEqual([]);
-    const codes = (await renderDocument(running(10, 20), await fonts(), ENV)).warnings.map((warning) => warning.code).sort();
+    const codes = (await renderDocument(running(10, 20), await fonts(), ENV)).warnings
+      .map((warning) => warning.code)
+      .sort();
     expect(codes).toEqual(["anchored.overflow", "footer.overflow", "header.overflow"]);
   });
 
@@ -137,15 +176,41 @@ describe("pagination", () => {
       { id: "i", kind: "labelValue", label: "Inline", value: [{ text: "two" }], arrangement: "inline" },
       { id: "r", kind: "labelValue", label: "Ruled", value: [{ text: "three" }], arrangement: "ruled", lines: 3 },
       { id: "c", kind: "checkmark", label: "Agreed", checked: true },
-      { id: "cl", kind: "checklist", label: "Contact", items: [{ label: "Email", checked: true }, { label: "Phone", checked: false }] },
+      {
+        id: "cl",
+        kind: "checklist",
+        label: "Contact",
+        items: [
+          { label: "Email", checked: true },
+          { label: "Phone", checked: false }
+        ]
+      },
       { id: "rule", kind: "rule", thickness: 2 },
       { id: "sp", kind: "spacer", height: 30 },
-      { id: "bx", kind: "box", blocks: [paragraph("bxp", "boxed")], fill: "#eeeeee", border: { width: 1, color: "#333333" } }
+      {
+        id: "bx",
+        kind: "box",
+        blocks: [paragraph("bxp", "boxed")],
+        fill: "#eeeeee",
+        border: { width: 1, color: "#333333" }
+      }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);
     expect(rendered.warnings).toEqual([]);
     const text = await extractText(rendered.bytes);
-    for (const expected of ["Stacked", "one", "Inline", "two", "Ruled", "three", "Agreed", "Contact", "Email", "Phone", "boxed"]) {
+    for (const expected of [
+      "Stacked",
+      "one",
+      "Inline",
+      "two",
+      "Ruled",
+      "three",
+      "Agreed",
+      "Contact",
+      "Email",
+      "Phone",
+      "boxed"
+    ]) {
       expect(text[0]).toContain(expected);
     }
     // Nested blocks report too (the paragraph inside the box), so a designer can find any block's page.
@@ -155,7 +220,14 @@ describe("pagination", () => {
   it("lets a widget take less than the column, never more", async () => {
     const doc = document([
       { id: "full", kind: "widget", label: "Full width", field: { name: "full", kind: "signature" } },
-      { id: "narrow", kind: "widget", label: "Narrow", field: { name: "narrow", kind: "signature" }, width: 180, height: 48 },
+      {
+        id: "narrow",
+        kind: "widget",
+        label: "Narrow",
+        field: { name: "narrow", kind: "signature" },
+        width: 180,
+        height: 48
+      },
       { id: "wide", kind: "widget", label: "Too wide", field: { name: "wide", kind: "text", value: "x" }, width: 5000 }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);

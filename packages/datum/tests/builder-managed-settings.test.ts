@@ -41,7 +41,9 @@ describe("managed-settings", () => {
     const root = await inspectPick({ "managed-settings": "answersFree" });
     await until(() => root.querySelector('[data-managed-setting="data.answersFree"]'));
     expect(root.querySelector('[data-prop="data.answersFree"]')).toBeNull();
-    expect(root.querySelector('[data-managed-setting="data.answersFree"]')!.textContent).toContain("Managed by the site.");
+    expect(root.querySelector('[data-managed-setting="data.answersFree"]')!.textContent).toContain(
+      "Managed by the site."
+    );
   });
 
   // The Form panel's Browser assistants section is a managed row, not a select.

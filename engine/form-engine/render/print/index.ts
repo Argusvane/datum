@@ -35,7 +35,14 @@ export {
   type PrintWords,
   type PrintableRuntime
 } from "./model.js";
-export { escapePrintText, isSafeHtml, joinPrintHtml, printHtml, type PrintHtmlValue, type SafeHtml } from "./safe-html.js";
+export {
+  escapePrintText,
+  isSafeHtml,
+  joinPrintHtml,
+  printHtml,
+  type PrintHtmlValue,
+  type SafeHtml
+} from "./safe-html.js";
 export type { PrintAssets, PrintContext, PrintDrawers, PrintTheme } from "./theme.js";
 export { basicPrintTheme, printHeading, printHeadingTag } from "./basic.js";
 export { datumPrintTheme } from "./datum.js";

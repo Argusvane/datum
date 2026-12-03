@@ -8,19 +8,41 @@ import { loadPdfLib, openPdfjs } from "./libs.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Keys whose presence in an output makes a document do something when it is opened or clicked. */
-export const ACTIVE_KEYS = ["/JS", "/JavaScript", "/Launch", "/OpenAction", "/AA", "/SubmitForm", "/GoToR", "/GoToE", "/RichMedia", "/URI", "/ImportData", "/ResetForm", "/Movie", "/Sound", "/Rendition", "/XFA"] as const;
+export const ACTIVE_KEYS = [
+  "/JS",
+  "/JavaScript",
+  "/Launch",
+  "/OpenAction",
+  "/AA",
+  "/SubmitForm",
+  "/GoToR",
+  "/GoToE",
+  "/RichMedia",
+  "/URI",
+  "/ImportData",
+  "/ResetForm",
+  "/Movie",
+  "/Sound",
+  "/Rendition",
+  "/XFA"
+] as const;
 
 /** The active keys found in a text (a dump of objects, or the raw file), name escapes undone. */
 export function activeContent(text: string, declared: readonly string[] = []): string[] {
-  const unescaped = text.replace(/#([0-9A-Fa-f]{2})/g, (_: string, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
-  return ACTIVE_KEYS.filter((key) => !declared.includes(key) && new RegExp(`${key.replace("/", "\\/")}(?![A-Za-z0-9])`).test(unescaped));
+  const unescaped = text.replace(/#([0-9A-Fa-f]{2})/g, (_: string, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16))
+  );
+  return ACTIVE_KEYS.filter(
+    (key) => !declared.includes(key) && new RegExp(`${key.replace("/", "\\/")}(?![A-Za-z0-9])`).test(unescaped)
+  );
 }
 
 /** The raw file as latin1 text: what a byte scan sees. */
 export const rawText = (bytes: Uint8Array): string => Buffer.from(bytes).toString("latin1");
 
 /** The raw file without stream payloads: the object syntax a byte scan should judge (an attachment's own bytes are opaque to the document). */
-export const rawStructure = (bytes: Uint8Array): string => rawText(bytes).replace(/stream\r?\n[\s\S]*?endstream/g, "stream endstream");
+export const rawStructure = (bytes: Uint8Array): string =>
+  rawText(bytes).replace(/stream\r?\n[\s\S]*?endstream/g, "stream endstream");
 
 export interface Dump {
   /** Every object serialised through pdf-lib, plus every readable stream decoded. */
@@ -31,7 +53,8 @@ export interface Dump {
 }
 
 /** Binary stream payloads (fonts, images, attachments) are not scanned: random bytes make random matches. */
-const BINARY_STREAM = /Length1|Length2|FontFile|\/EmbeddedFile|\/Subtype\s*\/Image|\/CIDFontType0C|\/OpenType|\/ICCBased|\/N\s+[134]\b/;
+const BINARY_STREAM =
+  /Length1|Length2|FontFile|\/EmbeddedFile|\/Subtype\s*\/Image|\/CIDFontType0C|\/OpenType|\/ICCBased|\/N\s+[134]\b/;
 
 /** Every object serialised through pdf-lib and every text stream decoded: independent of the writer under test. */
 export async function dumpPdf(bytes: Uint8Array): Promise<Dump> {
@@ -87,7 +110,8 @@ export async function pdfjsAttachments(bytes: Uint8Array): Promise<string[]> {
   const { doc, done } = await openPdfjs(bytes);
   try {
     // pdf.js 6 answers a Map; older versions an object.
-    const found = (await doc.getAttachments()) as Map<string, { filename?: string }> | Record<string, { filename?: string }> | null;
+    const found = (await doc.getAttachments()) as
+      Map<string, { filename?: string }> | Record<string, { filename?: string }> | null;
     if (found === null || found === undefined) {
       return [];
     }
@@ -116,7 +140,9 @@ export async function annotationSubtypes(bytes: Uint8Array): Promise<string[]> {
 }
 
 /** The right edge of every drawn text item that has glyphs, against the page width. */
-export async function overflowingItems(bytes: Uint8Array): Promise<{ pageWidth: number; over: string[]; text: string }> {
+export async function overflowingItems(
+  bytes: Uint8Array
+): Promise<{ pageWidth: number; over: string[]; text: string }> {
   const { doc, done } = await openPdfjs(bytes);
   try {
     const over: string[] = [];
@@ -151,14 +177,24 @@ export async function embeddedSubtypes(bytes: Uint8Array): Promise<string[]> {
     }
     const subtype = dict.get(lib.PDFName.of("Subtype"))?.toString();
     if (subtype !== undefined) {
-      out.push(subtype.slice(1).replace(/#([0-9A-Fa-f]{2})/g, (_: string, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))));
+      out.push(
+        subtype
+          .slice(1)
+          .replace(/#([0-9A-Fa-f]{2})/g, (_: string, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+      );
     }
   }
   return out;
 }
 
 /** Document information as pdf-lib reads it, and the XMP packet text when there is one. */
-export async function metadataOf(bytes: Uint8Array): Promise<{ title: string | undefined; subject: string | undefined; author: string | undefined; keywords: string | undefined; xmp: string | undefined }> {
+export async function metadataOf(bytes: Uint8Array): Promise<{
+  title: string | undefined;
+  subject: string | undefined;
+  author: string | undefined;
+  keywords: string | undefined;
+  xmp: string | undefined;
+}> {
   const lib = await loadPdfLib();
   const pdf = await lib.PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
   let xmp: string | undefined;
@@ -168,7 +204,13 @@ export async function metadataOf(bytes: Uint8Array): Promise<{ title: string | u
     const decoded = stream instanceof lib.PDFRawStream ? lib.decodePDFRawStream(stream).decode() : stream.getContents();
     xmp = Buffer.from(decoded).toString("utf8");
   }
-  return { title: pdf.getTitle(), subject: pdf.getSubject(), author: pdf.getAuthor(), keywords: pdf.getKeywords(), xmp };
+  return {
+    title: pdf.getTitle(),
+    subject: pdf.getSubject(),
+    author: pdf.getAuthor(),
+    keywords: pdf.getKeywords(),
+    xmp
+  };
 }
 
 /** Well-formedness of an XML packet: every `&` starts an entity, tags nest. Enough to catch an unescaped answer, not a full parser. */
@@ -212,9 +254,23 @@ export function findVeraPdf(): string | undefined {
 export function veraPdf(cli: string, file: string, flavour: string): { compliant: boolean; failed: string[] } {
   let xml: string;
   try {
-    xml = execFileSync(cli, ["--flavour", flavour, "--format", "xml", file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"], timeout: 170_000 });
+    xml = execFileSync(cli, ["--flavour", flavour, "--format", "xml", file], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 170_000
+    });
   } catch (error) {
     xml = String((error as { stdout?: string }).stdout ?? "");
   }
-  return { compliant: /isCompliant="true"/.test(xml), failed: [...new Set([...xml.matchAll(/<rule specification="[^"]+" clause="([^"]+)" testNumber="(\d+)" status="failed"/g)].map((m) => `${m[1]}-${m[2]}`))] };
+  return {
+    compliant: /isCompliant="true"/.test(xml),
+    failed: [
+      ...new Set(
+        [...xml.matchAll(/<rule specification="[^"]+" clause="([^"]+)" testNumber="(\d+)" status="failed"/g)].map(
+          (m) => `${m[1]}-${m[2]}`
+        )
+      )
+    ]
+  };
 }

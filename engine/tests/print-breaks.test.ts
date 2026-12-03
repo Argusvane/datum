@@ -14,7 +14,15 @@ describe("estimatePageStarts", () => {
   });
 
   it("keeps blocks that fit on the first page there", () => {
-    expect(estimatePageStarts([{ top: 0, height: 400 }, { top: 400, height: 500 }], 900)).toEqual({ starts: [], pages: 1 });
+    expect(
+      estimatePageStarts(
+        [
+          { top: 0, height: 400 },
+          { top: 400, height: 500 }
+        ],
+        900
+      )
+    ).toEqual({ starts: [], pages: 1 });
   });
 
   it("moves a block that crosses the foot of a page to the next one, whole", () => {
@@ -60,7 +68,13 @@ describe("estimatePageStarts", () => {
   });
 
   it("splits a block taller than a page where each page ends", () => {
-    const result = estimatePageStarts([{ top: 0, height: 100 }, { top: 100, height: 2000, componentId: "long" }], 900);
+    const result = estimatePageStarts(
+      [
+        { top: 0, height: 100 },
+        { top: 100, height: 2000, componentId: "long" }
+      ],
+      900
+    );
     // Taller than a page: it starts where it is and splits at 900 and 1800.
     expect(result.starts.map((start) => start.top)).toEqual([900, 1800]);
     expect(result.starts.every((start) => !start.forced && start.componentId === undefined)).toBe(true);
@@ -74,7 +88,14 @@ describe("estimatePageStarts", () => {
       componentId: `f${index}`,
       ...(index === 5 ? { breakBefore: true } : {})
     }));
-    const result = estimatePageStarts([{ top: 0, height: 100 }, { top: 100, height: 2700, breakBefore: true, container: true, componentId: "group" }, ...fields], 1000);
+    const result = estimatePageStarts(
+      [
+        { top: 0, height: 100 },
+        { top: 100, height: 2700, breakBefore: true, container: true, componentId: "group" },
+        ...fields
+      ],
+      1000
+    );
     expect(result.starts.map((start) => [start.top, start.forced, start.componentId])).toEqual([
       [100, true, "group"],
       [1000, false, "f3"],

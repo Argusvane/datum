@@ -69,7 +69,9 @@ export class DatumLocaleSelectElement extends HTMLElementBase {
           `<option value="${escapeHtml(entry.code)}"${entry.code === this.current ? " selected" : ""}>${escapeHtml(entry.label)}</option>`
       )
       .join("");
-    const name = escapeHtml(this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en"));
+    const name = escapeHtml(
+      this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en")
+    );
     const showLabel = this.hasAttribute("show-label");
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "locale-select", LOCALE_SELECT_STYLES)}

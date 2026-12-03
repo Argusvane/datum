@@ -32,28 +32,15 @@ describe("rules evaluator — extended scopes and operations", () => {
   });
 
   it("reads bare component value and nested form paths", () => {
-    expect(
-      evaluateExpression(
-        { kind: "path", path: "component" },
-        { values: {}, componentValue: 42 }
-      )
-    ).toBe(42);
+    expect(evaluateExpression({ kind: "path", path: "component" }, { values: {}, componentValue: 42 })).toBe(42);
 
     expect(
-      evaluateExpression(
-        { kind: "path", path: "address.city" },
-        { values: { address: { city: "Montreal" } } }
-      )
+      evaluateExpression({ kind: "path", path: "address.city" }, { values: { address: { city: "Montreal" } } })
     ).toBe("Montreal");
   });
 
   it("prefers an exact instance-path key over nested traversal", () => {
-    expect(
-      evaluateExpression(
-        { kind: "path", path: "items[0].qty" },
-        { values: { "items[0].qty": 7 } }
-      )
-    ).toBe(7);
+    expect(evaluateExpression({ kind: "path", path: "items[0].qty" }, { values: { "items[0].qty": 7 } })).toBe(7);
   });
 
   it("evaluates arithmetic with string coercion", () => {
@@ -169,7 +156,9 @@ describe("rules evaluator: empty, selected, count", () => {
     expect(kernelExprSelected("")).toEqual([]);
     expect(kernelExprSelected(undefined)).toEqual([]);
     expect(kernelExprSelected(3)).toEqual([]);
-    expect(evaluateExpression(call("selected", { kind: "path", path: "v" }), { values: { v: { a: true } } })).toEqual(["a"]);
+    expect(evaluateExpression(call("selected", { kind: "path", path: "v" }), { values: { v: { a: true } } })).toEqual([
+      "a"
+    ]);
   });
 
   it("counts what is selected", () => {
@@ -193,7 +182,9 @@ describe("rules evaluator: empty, selected, count", () => {
   it("leaves an empty item out of sum, min and max, and gives no answer for one that is not a number", () => {
     const v = { kind: "path", path: "v" } as const;
     // A total over a page's optional fields fills once one is answered.
-    expect(evaluateExpression(call("sum", lit(1), { kind: "path", path: "missing" }, lit(null), lit("")), { values: {} })).toBe(1);
+    expect(
+      evaluateExpression(call("sum", lit(1), { kind: "path", path: "missing" }, lit(null), lit("")), { values: {} })
+    ).toBe(1);
     expect(evaluateExpression(call("sum", v), { values: { v: [1, undefined, null, " ", 2] } })).toBe(3);
     expect(evaluateExpression(call("min", v, { kind: "path", path: "missing" }), { values: { v: [4, 2] } })).toBe(2);
     expect(evaluateExpression(call("max", { kind: "path", path: "missing" }), { values: {} })).toBeUndefined();
@@ -233,7 +224,9 @@ describe("rules evaluator: the day and the row", () => {
     const huge = evaluateExpression(call("padStart", lit("a"), lit(1000000000), lit("a")), { values: {} });
     expect(huge).toHaveLength(10000);
     // Cut to the first 10,000 characters, not given up.
-    expect(evaluateExpression(call("concat", lit("a".repeat(6000)), lit("b".repeat(6000))), { values: {} })).toBe("a".repeat(6000) + "b".repeat(4000));
+    expect(evaluateExpression(call("concat", lit("a".repeat(6000)), lit("b".repeat(6000))), { values: {} })).toBe(
+      "a".repeat(6000) + "b".repeat(4000)
+    );
     expect(evaluateExpression(call("matches", lit("a"), lit("a".repeat(300))), { values: {} })).toBeUndefined();
   });
 
@@ -283,8 +276,18 @@ describe("rules evaluator: ordering days", () => {
   });
 
   it("keeps eq strict", () => {
-    expect(evaluateExpression({ kind: "binary", operator: "eq", left: lit("2026-10-06"), right: lit("2026-10-06") }, { values: {} })).toBe(true);
-    expect(evaluateExpression({ kind: "binary", operator: "neq", left: lit("2026-10-06"), right: lit("2026-10-07") }, { values: {} })).toBe(true);
+    expect(
+      evaluateExpression(
+        { kind: "binary", operator: "eq", left: lit("2026-10-06"), right: lit("2026-10-06") },
+        { values: {} }
+      )
+    ).toBe(true);
+    expect(
+      evaluateExpression(
+        { kind: "binary", operator: "neq", left: lit("2026-10-06"), right: lit("2026-10-07") },
+        { values: {} }
+      )
+    ).toBe(true);
   });
 });
 
@@ -340,16 +343,39 @@ describe("rules evaluator: reads through if branches", () => {
 
   it("finds a host read in any branch", () => {
     expect(kernelExprReadsHost(tree)).toBe(true);
-    expect(kernelExprReadsHost({ kind: "if", cases: [{ when: lit(true), then: lit(1) }], else: { kind: "path", path: "host.x" } })).toBe(true);
+    expect(
+      kernelExprReadsHost({
+        kind: "if",
+        cases: [{ when: lit(true), then: lit(1) }],
+        else: { kind: "path", path: "host.x" }
+      })
+    ).toBe(true);
     expect(kernelExprReadsHost({ kind: "if", cases: [{ when: lit(true), then: lit(1) }], else: lit(2) })).toBe(false);
   });
 
   it("finds a clock read in any branch, through today and age", () => {
     expect(kernelExprReadsClock(tree)).toBe(true);
-    expect(kernelExprReadsClock({ kind: "if", cases: [{ when: lit(true), then: lit(1) }], else: call("age", { kind: "path", path: "dob" }) })).toBe(true);
-    expect(kernelExprReadsClock({ kind: "if", cases: [{ when: call("empty", { kind: "path", path: "x" }), then: lit(1) }] })).toBe(false);
-    expect(kernelExprReadsClock({ kind: "logical", operator: "and", left: lit(true), right: { kind: "unary", operator: "not", operand: call("today") } })).toBe(true);
-    expect(kernelExprReadsClock({ kind: "arithmetic", operator: "add", left: lit(1), right: call("sum", call("today")) })).toBe(true);
+    expect(
+      kernelExprReadsClock({
+        kind: "if",
+        cases: [{ when: lit(true), then: lit(1) }],
+        else: call("age", { kind: "path", path: "dob" })
+      })
+    ).toBe(true);
+    expect(
+      kernelExprReadsClock({ kind: "if", cases: [{ when: call("empty", { kind: "path", path: "x" }), then: lit(1) }] })
+    ).toBe(false);
+    expect(
+      kernelExprReadsClock({
+        kind: "logical",
+        operator: "and",
+        left: lit(true),
+        right: { kind: "unary", operator: "not", operand: call("today") }
+      })
+    ).toBe(true);
+    expect(
+      kernelExprReadsClock({ kind: "arithmetic", operator: "add", left: lit(1), right: call("sum", call("today")) })
+    ).toBe(true);
     expect(kernelExprReadsClock({ kind: "path", path: "today" })).toBe(false);
   });
 });

@@ -15,7 +15,12 @@ export function resolveGenerators(value: Json | Gen): Json {
     // Own keys only, copied one by one: a `__proto__` key stays an own property.
     const out: Record<string, Json> = {};
     for (const key of Object.keys(record)) {
-      Object.defineProperty(out, key, { value: resolveGenerators(record[key] as Json), enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(out, key, {
+        value: resolveGenerators(record[key] as Json),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     }
     return out;
   }
@@ -34,7 +39,9 @@ function runGenerator(gen: Gen): Json {
     case "rows": {
       const row = resolveGenerators(gen.row);
       // A primitive row needs no copy (a million-entry list stays cheap).
-      return Array.from({ length: gen.n }, () => (row !== null && typeof row === "object" ? structuredClone(row) : row));
+      return Array.from({ length: gen.n }, () =>
+        row !== null && typeof row === "object" ? structuredClone(row) : row
+      );
     }
     case "text":
       return (gen.char ?? "x").repeat(gen.length);
@@ -51,7 +58,12 @@ function runGenerator(gen: Gen): Json {
         const resolved = resolveGenerators(part as Json);
         if (resolved !== null && typeof resolved === "object" && !Array.isArray(resolved)) {
           for (const key of Object.keys(resolved)) {
-            Object.defineProperty(out, key, { value: (resolved as Record<string, Json>)[key], enumerable: true, writable: true, configurable: true });
+            Object.defineProperty(out, key, {
+              value: (resolved as Record<string, Json>)[key],
+              enumerable: true,
+              writable: true,
+              configurable: true
+            });
           }
         }
       }

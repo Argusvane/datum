@@ -56,7 +56,12 @@ function definition(when?: unknown): FormDefinition {
             id: "main",
             name: "Main",
             pages: [
-              { id: "first", title: "First", components: ["contact", "age", "agree", "fullName"], routes: [{ to: "second", ...(when !== undefined ? { when } : {}) }] },
+              {
+                id: "first",
+                title: "First",
+                components: ["contact", "age", "agree", "fullName"],
+                routes: [{ to: "second", ...(when !== undefined ? { when } : {}) }]
+              },
               { id: "second", title: "Second", components: ["address"] }
             ]
           }
@@ -77,11 +82,13 @@ async function mount(form: FormDefinition): Promise<DatumFormBuilderElement> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const propertiesEl = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector("datum-builder-properties") as HTMLElement;
+const propertiesEl = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector("datum-builder-properties") as HTMLElement;
 const properties = (element: DatumFormBuilderElement): ShadowRoot => propertiesEl(element).shadowRoot!;
 
 function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
+  const canvas = shell(element).querySelector("datum-builder-canvas") as
+    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
   return canvas?.previewRoot();
 }
 
@@ -101,7 +108,9 @@ describe("a journey route has no Rules tab", () => {
     for (const when of [undefined, 'contact = "mail"']) {
       const element = await mount(definition(when));
       await openRoute(element);
-      const tabs = [...properties(element).querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab);
+      const tabs = [...properties(element).querySelectorAll<HTMLElement>("[data-inspector-tab]")].map(
+        (tab) => tab.dataset.inspectorTab
+      );
       expect(tabs).not.toContain("rules");
       expect(properties(element).querySelector("[data-rule-section]")).toBeNull();
       document.body.innerHTML = "";
@@ -115,4 +124,3 @@ describe("a journey route has no Rules tab", () => {
     expect(element.journeyMode!.journey!.pages[0]!.routes).toEqual([{ when: 'contact = "mail"', to: "second" }]);
   });
 });
-

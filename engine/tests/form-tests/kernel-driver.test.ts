@@ -92,9 +92,7 @@ const clockDefinition = {
     type: "form",
     configuration: {},
     children: {
-      content: [
-        { id: "late_fee", type: "text", configuration: {}, rules: { visibleWhen: 'today() > "2026-01-31"' } }
-      ]
+      content: [{ id: "late_fee", type: "text", configuration: {}, rules: { visibleWhen: 'today() > "2026-01-31"' } }]
     }
   }
 } as unknown as FormDefinition;
@@ -146,12 +144,19 @@ describe("the kernel driver: verdicts", () => {
   expect accepted`);
     expect(result.status).toBe("failed");
     expect(trouble(result)).toEqual([
-      { line: 4, status: "failed", code: "expect.hidden", expected: true, actual: false, params: { path: "registered_agent" } },
+      {
+        line: 4,
+        status: "failed",
+        code: "expect.hidden",
+        expected: true,
+        actual: false,
+        params: { path: "registered_agent" }
+      },
       { line: 6, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" }
     ]);
   });
 
-  it("applies a `run: \"server\"` rule, which the browser would skip", async () => {
+  it('applies a `run: "server"` rule, which the browser would skip', async () => {
     const result = await run(`test "The server requires a code"
   given journey = none
   set business_structure = "Partnership"
@@ -332,12 +337,18 @@ describe("the kernel driver: what this side cannot replay", () => {
   });
 
   it("ends a clock-reading form's scenario with no day as `scenario.clockUnset`, as the browser's side does, and judges it with one", async () => {
-    const without = await run(`test "No day"
-  expect late_fee visible`, clockDefinition);
+    const without = await run(
+      `test "No day"
+  expect late_fee visible`,
+      clockDefinition
+    );
     expect(without).toMatchObject({ status: "error", reason: "scenario.clockUnset", steps: [] });
-    const withDay = await run(`test "A day"
+    const withDay = await run(
+      `test "A day"
   given today = @"2026-03-01"
-  expect late_fee visible`, clockDefinition);
+  expect late_fee visible`,
+      clockDefinition
+    );
     expect(withDay.status).toBe("passed");
   });
 });
@@ -379,7 +390,12 @@ describe("the kernel driver: rows and calculations", () => {
   expect rows of items = 0`);
     expect(result.status).toBe("error");
     expect(result.steps).toEqual([
-      { line: 3, status: "error", code: "action.refused", params: { action: "addRow", reason: "unknownCollection", path: "subtotal" } }
+      {
+        line: 3,
+        status: "error",
+        code: "action.refused",
+        params: { action: "addRow", reason: "unknownCollection", path: "subtotal" }
+      }
     ]);
   });
 
@@ -409,7 +425,11 @@ describe("the kernel driver: the snapshot", () => {
     // The fold, independently: the definition compiled as the run compiles it, the answers
     // partitioned as the run partitions them, the hidden-required policy applied.
     const prepared = kernelPrepareDefinition(root, journey, undefined, "fail", undefined, formulaFunctionSignatures());
-    const values = kernelPartitionValues({ business_structure: "Partnership", items: [{ qty: 3 }] }, prepared.root, prepared).known;
+    const values = kernelPartitionValues(
+      { business_structure: "Partnership", items: [{ qty: 3 }] },
+      prepared.root,
+      prepared
+    ).known;
     const fold = kernelFoldSubmission(
       prepared.root,
       values,
@@ -529,11 +549,26 @@ describe("the kernel driver: the skip reasons of rules it leaves unevaluated", (
         content: [
           { id: "base", type: "number", configuration: {} },
           { id: "flag", type: "checkbox", configuration: {} },
-          { id: "maybe", type: "number", configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "flag = true" } },
+          {
+            id: "maybe",
+            type: "number",
+            configuration: { hiddenValueBehavior: "exclude-from-submission" },
+            rules: { visibleWhen: "flag = true" }
+          },
           { id: "doubled", type: "number", configuration: {}, rules: { value: "maybe * 2" } },
-          { id: "browser_note", type: "text", configuration: {}, rules: { visibleWhen: { formula: 'base = 1', run: "browser" } } },
+          {
+            id: "browser_note",
+            type: "text",
+            configuration: {},
+            rules: { visibleWhen: { formula: "base = 1", run: "browser" } }
+          },
           { id: "host_note", type: "text", configuration: {}, rules: { visibleWhen: 'host.role = "admin"' } },
-          { id: "browser_total", type: "number", configuration: {}, rules: { value: { formula: "base + 1", run: "browser" } } }
+          {
+            id: "browser_total",
+            type: "number",
+            configuration: {},
+            rules: { value: { formula: "base + 1", run: "browser" } }
+          }
         ]
       }
     }
@@ -544,7 +579,10 @@ describe("the kernel driver: the skip reasons of rules it leaves unevaluated", (
     const driver = createFormTestKernelDriver(reasonsForm, { host });
     await driver.start([none]);
     const snapshot = await driver.snapshot();
-    expect(snapshot.unreplayable).toMatchObject({ browser_note: "unreplayable.browser", host_note: "unreplayable.host" });
+    expect(snapshot.unreplayable).toMatchObject({
+      browser_note: "unreplayable.browser",
+      host_note: "unreplayable.host"
+    });
   });
 
   it("names a calculation kept as sent `unreplayable.clientDerived`, once the run says so", async () => {
@@ -596,9 +634,12 @@ describe("the kernel driver: start errors and coded refusals", () => {
   } as unknown as FormDefinition;
 
   it("a definition whose formulas do not compile ends the start as scenario.formulaInvalid, with code and where", async () => {
-    const result = await run(`test "Broken"
+    const result = await run(
+      `test "Broken"
   given journey = none
-  expect subtotal empty`, brokenForm);
+  expect subtotal empty`,
+      brokenForm
+    );
     expect(result).toMatchObject({ status: "error", reason: "scenario.formulaInvalid", steps: [] });
     const problems = (result.params as { problems: Array<{ code: string; where: string }> }).problems;
     expect(problems[0]).toEqual({ code: expect.any(String), where: "rules:broken_calc:value" });
@@ -610,16 +651,27 @@ describe("the kernel driver: start errors and coded refusals", () => {
       ...clockDefinition,
       root: {
         ...clockDefinition.root,
-        children: { content: [...(clockDefinition.root.children?.content ?? []), { id: "bad", type: "number", configuration: {}, rules: { value: "nosuch(late_fee)" } }] }
+        children: {
+          content: [
+            ...(clockDefinition.root.children?.content ?? []),
+            { id: "bad", type: "number", configuration: {}, rules: { value: "nosuch(late_fee)" } }
+          ]
+        }
       }
     } as unknown as FormDefinition;
-    const unset = await run(`test "no day"
-  expect late_fee hidden`, clocked);
+    const unset = await run(
+      `test "no day"
+  expect late_fee hidden`,
+      clocked
+    );
     expect(unset.reason).toBe("scenario.clockUnset");
-    const given = await run(`test "host and broken"
+    const given = await run(
+      `test "host and broken"
   given today = "2026-02-01"
   given host.role = "admin"
-  expect late_fee visible`, clocked);
+  expect late_fee visible`,
+      clocked
+    );
     expect(given.reason).toBe("scenario.formulaInvalid");
   });
 
@@ -627,18 +679,29 @@ describe("the kernel driver: start errors and coded refusals", () => {
     const journeyFirst = await run(`test "journey first"
   given journey = elsewhere
   given options for subtotal = ("1")`);
-    expect(journeyFirst).toMatchObject({ status: "error", reason: "scenario.unknownJourney", params: { journey: "elsewhere" } });
+    expect(journeyFirst).toMatchObject({
+      status: "error",
+      reason: "scenario.unknownJourney",
+      params: { journey: "elsewhere" }
+    });
     const optionsFirst = await run(`test "options first"
   given options for subtotal = ("1")
   given journey = elsewhere`);
-    expect(optionsFirst).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "options", path: "subtotal" } });
+    expect(optionsFirst).toMatchObject({
+      status: "error",
+      reason: "scenario.badGiven",
+      params: { given: "options", path: "subtotal" }
+    });
   });
 
   it("row actions come back as refusals with the reason and what it is about", async () => {
     const driver = createFormTestKernelDriver(definition, { host });
     await driver.start([{ kind: "given", key: "journey", value: "none", line: 2 }]);
     expect(await driver.addRow("subtotal")).toEqual({ refused: "unknownCollection", params: { path: "subtotal" } });
-    expect(await driver.removeRow("items", 0)).toEqual({ refused: "rowOutOfRange", params: { path: "items", index: 0, count: 0 } });
+    expect(await driver.removeRow("items", 0)).toEqual({
+      refused: "rowOutOfRange",
+      params: { path: "items", index: 0, count: 0 }
+    });
     expect(await driver.addRow("items", { qty: 1 })).toBeUndefined();
     expect(await driver.removeRow("items", 0)).toBeUndefined();
     expect((await driver.snapshot()).rows.items).toBe(0);

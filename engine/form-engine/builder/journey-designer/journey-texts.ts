@@ -56,7 +56,9 @@ function writeOwnText(node: Record<string, unknown>, path: readonly string[], va
     return true;
   }
   if (path.length === 3 && path[0] === "options") {
-    const option = (Array.isArray(holder.options) ? holder.options : []).find((entry) => isRecord(entry) && entry.value === path[1]);
+    const option = (Array.isArray(holder.options) ? holder.options : []).find(
+      (entry) => isRecord(entry) && entry.value === path[1]
+    );
     if (!isRecord(option) || (path[2] !== "label" && path[2] !== "description")) {
       return false;
     }
@@ -77,7 +79,9 @@ function writeOwnText(node: Record<string, unknown>, path: readonly string[], va
     return true;
   }
   if (path.length === 3 && path[0] === "tabs" && path[2] === "label") {
-    const index = (Array.isArray(holder.tabs) ? holder.tabs : []).findIndex((entry) => isRecord(entry) && entry.id === path[1]);
+    const index = (Array.isArray(holder.tabs) ? holder.tabs : []).findIndex(
+      (entry) => isRecord(entry) && entry.id === path[1]
+    );
     if (index < 0) {
       return false;
     }
@@ -92,12 +96,17 @@ function writeOwnText(node: Record<string, unknown>, path: readonly string[], va
  * An edit whose journey, page or node is no longer there, or whose path is not a text the
  * designer edits, is dropped; the input itself comes back when nothing lands.
  */
-export function setJourneyDefaults(configuration: JourneyConfiguration | undefined, edits: readonly OutsideDefaultEdit[]): JourneyConfiguration | undefined {
+export function setJourneyDefaults(
+  configuration: JourneyConfiguration | undefined,
+  edits: readonly OutsideDefaultEdit[]
+): JourneyConfiguration | undefined {
   if (!configuration || edits.length === 0) {
     return configuration;
   }
   const next = structuredClone(configuration);
-  const journeys = (Array.isArray(next.journeys) ? next.journeys : []).filter((entry): entry is Journey => isRecord(entry) && typeof entry.id === "string");
+  const journeys = (Array.isArray(next.journeys) ? next.journeys : []).filter(
+    (entry): entry is Journey => isRecord(entry) && typeof entry.id === "string"
+  );
   let landed = false;
   for (const { address, default: text } of edits) {
     if (address.kind === "journeys" && address.owner !== undefined) {
@@ -141,7 +150,11 @@ export function setJourneyDefaults(configuration: JourneyConfiguration | undefin
  */
 export interface FormTranslationsAccess {
   translations?(): FormTranslations | undefined;
-  rewriteTranslations?(update: (map: FormTranslations) => FormTranslations, alongside?: BuilderCommand, renamed?: readonly RenamedTextId[]): boolean;
+  rewriteTranslations?(
+    update: (map: FormTranslations) => FormTranslations,
+    alongside?: BuilderCommand,
+    renamed?: readonly RenamedTextId[]
+  ): boolean;
   /** A change the mode already made to its block, as a step of the form's history (`BuilderController.recordStep`). */
   recordStep?(command: BuilderCommand): void;
 }
@@ -179,7 +192,12 @@ export function ownNodeIdsOf(journey: Journey | undefined): Set<string> {
   }
   while (stack.length > 0) {
     const node = stack.pop();
-    if (!isRecord(node) || node.type === PRESENTATION_REFERENCE_TYPE || typeof node.id !== "string" || typeof node.type !== "string") {
+    if (
+      !isRecord(node) ||
+      node.type === PRESENTATION_REFERENCE_TYPE ||
+      typeof node.id !== "string" ||
+      typeof node.type !== "string"
+    ) {
       continue;
     }
     ids.add(node.id);

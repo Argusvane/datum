@@ -54,7 +54,15 @@ export interface CssAtRule {
 export type CssRule = CssStyleRule | CssAtRule;
 
 /** At-rules whose block is a list of rules rather than declarations or keyframe selectors. */
-const GROUPING_AT_RULES: ReadonlySet<string> = new Set(["media", "supports", "container", "layer", "scope", "document", "starting-style"]);
+const GROUPING_AT_RULES: ReadonlySet<string> = new Set([
+  "media",
+  "supports",
+  "container",
+  "layer",
+  "scope",
+  "document",
+  "starting-style"
+]);
 
 /** Index just past the comment or string that starts at `index`, or `index` when none does. */
 function skipCommentOrString(text: string, index: number): number {

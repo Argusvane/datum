@@ -69,11 +69,7 @@ export function buildNestedTreeView(
     // Configuration-declared slots lead so a grid's columns come out left to right; the
     // registry's follow; whatever the tree already holds comes last.
     const slotIds = [
-      ...new Set([
-        ...(configuredSlotIds(node) ?? []),
-        ...declaredSlots.map((slot) => slot.id),
-        ...existingSlotIds
-      ])
+      ...new Set([...(configuredSlotIds(node) ?? []), ...declaredSlots.map((slot) => slot.id), ...existingSlotIds])
     ];
 
     const slots: NestedTreeSlotView[] = slotIds.map((slotId) => {

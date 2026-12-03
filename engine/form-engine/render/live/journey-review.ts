@@ -19,7 +19,15 @@ import type { ErrorSummaryEntry } from "../core/error-summary.js";
 import { buildReviewModel, type ReviewAction, type ReviewModel, type ReviewRow } from "../core/journey-review.js";
 import type { PresentationPage } from "../core/presentation-tree.js";
 import type { RenderOutput } from "../core/render-orchestrator.js";
-import type { LiveBinding, ReviewCardState, ReviewItemState, ReviewLinkState, ReviewRowState, ReviewState, View } from "./contract.js";
+import type {
+  LiveBinding,
+  ReviewCardState,
+  ReviewItemState,
+  ReviewLinkState,
+  ReviewRowState,
+  ReviewState,
+  View
+} from "./contract.js";
 import { html, nothing, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveContext, LiveRuntime } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
@@ -96,7 +104,13 @@ function focusItem(live: LiveContext, id: string): boolean {
 }
 
 /** A Change (or Enter) link's press: opens its step, the row remembered for the way back. */
-async function change(live: LiveContext, action: ReviewAction, reviewPageId: string, key: string, ownMove: () => void): Promise<void> {
+async function change(
+  live: LiveContext,
+  action: ReviewAction,
+  reviewPageId: string,
+  key: string,
+  ownMove: () => void
+): Promise<void> {
   const runtime = live.runtime as LiveRuntime & ReviewRuntime;
   if (!runtime.goToPage || !live.mounted() || live.mode !== "interactive" || live.busy() !== undefined) {
     return;
@@ -123,11 +137,20 @@ async function change(live: LiveContext, action: ReviewAction, reviewPageId: str
 }
 
 /** The binding's state of the list: ids, hrefs and presses on the model's rows. */
-function reviewStateOf(draw: DrawContext, model: ReviewModel, headingLevel: number, ownMove: () => void): Omit<ReviewState, "content"> {
+function reviewStateOf(
+  draw: DrawContext,
+  model: ReviewModel,
+  headingLevel: number,
+  ownMove: () => void
+): Omit<ReviewState, "content"> {
   const live = draw.live;
   // A read-only or disabled form draws no links: nothing there could take the person to a step.
   const interactive = live.mode === "interactive";
-  const link = (action: ReviewAction | undefined, key: string, describedBy: string | undefined): ReviewLinkState | undefined =>
+  const link = (
+    action: ReviewAction | undefined,
+    key: string,
+    describedBy: string | undefined
+  ): ReviewLinkState | undefined =>
     action === undefined || !interactive
       ? undefined
       : {
@@ -228,7 +251,8 @@ function datumLink(link: ReviewLinkState, className: string): TemplateResult {
 function datumErrors(errors: readonly string[], id: string, prefix: string): View {
   return errors.length > 0
     ? html`<span id=${id} class="datum-form__review-error">${errors.map(
-        (message) => html`<span class="datum-form__review-error-line">${prefix !== "" ? html`<span class="datum-form__visually-hidden">${prefix} </span>` : nothing}${message}</span>`
+        (message) =>
+          html`<span class="datum-form__review-error-line">${prefix !== "" ? html`<span class="datum-form__visually-hidden">${prefix} </span>` : nothing}${message}</span>`
       )}</span>`
     : nothing;
 }
@@ -249,8 +273,11 @@ function datumRow(row: ReviewRowState, prefix: string): TemplateResult {
 }
 
 /** Consecutive rows in one list, a card between: the items as drawn. */
-export function reviewRuns(items: readonly ReviewItemState[]): Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> {
-  const out: Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> = [];
+export function reviewRuns(
+  items: readonly ReviewItemState[]
+): Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> {
+  const out: Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> =
+    [];
   for (const item of items) {
     if (item.kind === "card") {
       out.push({ card: item });
@@ -326,7 +353,11 @@ export const REVIEW_CSS = `
  */
 function adoptReviewSheet(root: ShadowRoot): () => void {
   try {
-    if (typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in root && typeof (CSSStyleSheet.prototype as { replaceSync?: unknown }).replaceSync === "function") {
+    if (
+      typeof CSSStyleSheet === "function" &&
+      "adoptedStyleSheets" in root &&
+      typeof (CSSStyleSheet.prototype as { replaceSync?: unknown }).replaceSync === "function"
+    ) {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(REVIEW_CSS);
       root.adoptedStyleSheets = [sheet, ...root.adoptedStyleSheets];
@@ -360,7 +391,12 @@ export function stopReview(live: LiveContext): void {
  * Datum's; `undefined` on every other page. `ownMove` is called on a link's press (the person's
  * own move: the page module's quiet focus must not swallow it).
  */
-export function reviewView(draw: DrawContext, page: PresentationPage, headingLevel: number, ownMove: () => void): View | undefined {
+export function reviewView(
+  draw: DrawContext,
+  page: PresentationPage,
+  headingLevel: number,
+  ownMove: () => void
+): View | undefined {
   const model = page.journey?.kind === "review" ? reviewModelOf(draw) : undefined;
   if (!model || model.sections.length === 0) {
     return undefined;
@@ -381,7 +417,10 @@ export function reviewView(draw: DrawContext, page: PresentationPage, headingLev
 }
 
 /** Where a summary entry on a Check answers page goes: the row of the answer, else its grid's first card. */
-export function reviewSummaryTarget(entry: ErrorSummaryEntry, draw: DrawContext): { href: string; focus(): void } | undefined {
+export function reviewSummaryTarget(
+  entry: ErrorSummaryEntry,
+  draw: DrawContext
+): { href: string; focus(): void } | undefined {
   const model = reviewModelOf(draw);
   if (!model) {
     return undefined;

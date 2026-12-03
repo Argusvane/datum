@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -24,14 +27,17 @@ const formRoot = (title: string): ComponentNode =>
     children: { content: [{ id: "name", type: "text", configuration: { label: "Full name" } }] }
   }) as ComponentNode;
 
-const contentIds = (element: DatumBuilderElement): string[] => (element.value.children?.content ?? []).map((node) => node.id);
+const contentIds = (element: DatumBuilderElement): string[] =>
+  (element.value.children?.content ?? []).map((node) => node.id);
 
 function mount(): { element: DatumBuilderElement; reasons: string[] } {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot: formRoot("Loaded"), componentTypes: [{ type: "text", label: "Text" }] };
   document.body.append(element);
   const reasons: string[] = [];
-  element.addEventListener("builder-change", (event) => reasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
+  element.addEventListener("builder-change", (event) =>
+    reasons.push((event as CustomEvent<{ reason: string }>).detail.reason)
+  );
   return { element, reasons };
 }
 

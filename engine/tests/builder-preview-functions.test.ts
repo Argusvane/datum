@@ -24,7 +24,14 @@ function fundForm(): ComponentNode {
 function doubleRegistry(): FormulaFunctionRegistry {
   const registry = new FormulaFunctionRegistry();
   registry.register(
-    { name: "double", params: ["n"], summary: "Twice a number.", example: "double(2)", returns: "number", evaluate: (args) => Number(args[0]) * 2 },
+    {
+      name: "double",
+      params: ["n"],
+      summary: "Twice a number.",
+      example: "double(2)",
+      returns: "number",
+      evaluate: (args) => Number(args[0]) * 2
+    },
     "double-plugin"
   );
   return registry;
@@ -33,7 +40,10 @@ function doubleRegistry(): FormulaFunctionRegistry {
 describe("BuilderPreviewRuntime and plugin formula functions", () => {
   it("works a rule calling a plugin function out with the registry's functions and signatures", () => {
     const registry = doubleRegistry();
-    const preview = new BuilderPreviewRuntime(fundForm(), { functions: registry.functions(), signatures: formulaSignatures(registry) });
+    const preview = new BuilderPreviewRuntime(fundForm(), {
+      functions: registry.functions(),
+      signatures: formulaSignatures(registry)
+    });
     preview.setValue("employees", 21);
     expect(preview.state().values.fee).toBe(42);
   });
@@ -79,7 +89,10 @@ describe("BuilderPreviewRuntime and the tree it is given (Try it shares siblings
   it("never writes into the tree it is given: a deeply frozen tree builds, takes answers and works a rule out", () => {
     const registry = doubleRegistry();
     const root = deepFreeze(fundForm());
-    const preview = new BuilderPreviewRuntime(root, { functions: registry.functions(), signatures: formulaSignatures(registry) });
+    const preview = new BuilderPreviewRuntime(root, {
+      functions: registry.functions(),
+      signatures: formulaSignatures(registry)
+    });
     preview.setValue("employees", 21);
     expect(preview.state().values.fee).toBe(42);
     preview.effectiveStatesMap();

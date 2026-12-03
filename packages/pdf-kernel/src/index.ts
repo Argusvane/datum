@@ -17,10 +17,22 @@ export { installPdfProgramPolyfills } from "./program/polyfills.js";
 export { buildFromInputs, computeEffectiveStates } from "./model/build-document.js";
 export { renderDocument, layoutOnly, type RenderedDocument } from "./kernel/render.js";
 export { fillTemplate, inspectTemplate, type FilledTemplate } from "./kernel/template.js";
-export { completeSignature, prepareSignature, timestampRequestFor, type CompletedSignature, type PreparedSignature } from "./kernel/signature/sign.js";
+export {
+  completeSignature,
+  prepareSignature,
+  timestampRequestFor,
+  type CompletedSignature,
+  type PreparedSignature
+} from "./kernel/signature/sign.js";
 export { verifySignatures, type VerifiedSignatures } from "./kernel/signature/verify.js";
 export { parseCertificate, type ParsedCertificate } from "./kernel/signature/x509.js";
-export { ecdsaSignatureToDer, mintSelfSignedCertificate, verifySelfSignedCertificate, type MintSelfSignedCertificateOptions, type SelfSignedCertificateSubject } from "./kernel/signature/self-signed.js";
+export {
+  ecdsaSignatureToDer,
+  mintSelfSignedCertificate,
+  verifySelfSignedCertificate,
+  type MintSelfSignedCertificateOptions,
+  type SelfSignedCertificateSubject
+} from "./kernel/signature/self-signed.js";
 export {
   DEFAULT_FONT_PACK,
   composeFontProviders,

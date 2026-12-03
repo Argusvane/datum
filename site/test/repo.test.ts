@@ -11,7 +11,9 @@ describe("repository", () => {
   });
 
   it("declares the MIT licence", () => {
-    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { license?: string };
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      license?: string;
+    };
     expect(manifest.license).toBe("MIT");
     const licence = readFileSync(new URL("../../LICENSE", import.meta.url), "utf8");
     expect(licence.startsWith("MIT License")).toBe(true);

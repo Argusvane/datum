@@ -9,7 +9,10 @@ import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { EagerJourneyEngine } from "../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFormTestRuntimeDriver, type FormTestRuntimeFactory } from "../form-engine/runtime/browser/form-test-runtime-driver.js";
+import {
+  createFormTestRuntimeDriver,
+  type FormTestRuntimeFactory
+} from "../form-engine/runtime/browser/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { createFormTestKernelDriver } from "../form-engine/validation/wasm/form-test-kernel-driver.js";
@@ -94,9 +97,17 @@ describe.each(drivers())("the %s driver's set past the rows a grid may hold", (_
   });
 
   it("is recorded by the runner as action.refused", async () => {
-    const parsed = kernelParseFormTests(['test "past max"', "  given journey = none", "  set lines[5].amt = 3"].join("\n"), formulaFunctionSignatures());
+    const parsed = kernelParseFormTests(
+      ['test "past max"', "  given journey = none", "  set lines[5].amt = 3"].join("\n"),
+      formulaFunctionSignatures()
+    );
     expect(parsed.problems).toEqual([]);
     const [result] = await runFormTestScenarios([parsed.scenarios[0]!], make);
-    expect(result!.steps.at(-1)).toEqual({ line: 3, status: "error", code: "action.refused", params: { action: "set", reason: "rows.max", path: "lines", max: 2 } });
+    expect(result!.steps.at(-1)).toEqual({
+      line: 3,
+      status: "error",
+      code: "action.refused",
+      params: { action: "set", reason: "rows.max", path: "lines", max: 2 }
+    });
   });
 });

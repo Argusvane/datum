@@ -41,16 +41,22 @@ function withGrid(): FormDefinition {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const canvasEl = (element: DatumFormBuilderElement) => shell(element).querySelector("datum-builder-canvas")! as HTMLElement & { previewing: boolean };
+const canvasEl = (element: DatumFormBuilderElement) =>
+  shell(element).querySelector("datum-builder-canvas")! as HTMLElement & { previewing: boolean };
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const pane = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>(".canvas-page")!;
-const renderer = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!;
+const pane = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>(".canvas-page")!;
+const renderer = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!;
 const form = (element: DatumFormBuilderElement): ShadowRoot => renderer(element).shadowRoot!;
-const zone = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!;
+const zone = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!;
 const action = (element: DatumFormBuilderElement, id: string): HTMLButtonElement =>
   canvas(element).querySelector<HTMLButtonElement>(`[data-selection-action="${id}"]`)!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const ids = (element: DatumFormBuilderElement): string[] => (element.builder!.controller.treeView().slots[0]?.children ?? []).map((child) => child.id);
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const ids = (element: DatumFormBuilderElement): string[] =>
+  (element.builder!.controller.treeView().slots[0]?.children ?? []).map((child) => child.id);
 const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true, ...init }));
 };
@@ -81,7 +87,9 @@ describe("canvas edit and preview", () => {
   it("previews on Try it: the fields back in the Tab order, chrome away, clicks not selecting; and back", async () => {
     const element = await mount();
     const heard: boolean[] = [];
-    element.builder!.addEventListener("canvas-preview-change", (event) => heard.push((event as CustomEvent<{ previewing: boolean }>).detail.previewing));
+    element.builder!.addEventListener("canvas-preview-change", (event) =>
+      heard.push((event as CustomEvent<{ previewing: boolean }>).detail.previewing)
+    );
     element.builder!.controller.select("fullName");
     await until(() => !zone(element).hidden);
 
@@ -149,7 +157,12 @@ describe("a data grid on the canvas", () => {
     expect(slot).not.toBeNull();
     expect(slot!.closest('[data-container-id="dependants"]')).not.toBeNull();
     expect(slot!.querySelector('[data-component-id="depName"]')).not.toBeNull();
-    expect(element.builder!.controller.treeView().slots[0]?.children.find((child) => child.id === "dependants")?.slots.map((slot) => slot.slotId)).toEqual(["content"]);
+    expect(
+      element
+        .builder!.controller.treeView()
+        .slots[0]?.children.find((child) => child.id === "dependants")
+        ?.slots.map((slot) => slot.slotId)
+    ).toEqual(["content"]);
   });
 });
 
@@ -197,7 +210,17 @@ describe("a data grid's row template takes drops along x", () => {
     const columns = [...zoneEl.querySelectorAll<HTMLElement>("[data-component-id].datum-live-field")];
     expect(columns.map((column) => column.dataset.componentId)).toEqual(["depName", "depAge", "depCity"]);
     columns.forEach((column, i) => {
-      column.getBoundingClientRect = () => ({ left: i * 100, top: 0, width: 100, height: 40, right: i * 100 + 100, bottom: 40, x: i * 100, y: 0, toJSON: () => ({}) });
+      column.getBoundingClientRect = () => ({
+        left: i * 100,
+        top: 0,
+        width: 100,
+        height: 40,
+        right: i * 100 + 100,
+        bottom: 40,
+        x: i * 100,
+        y: 0,
+        toJSON: () => ({})
+      });
     });
 
     // x = 160 is past the middle of the second column (150) and before the third's (250): between them.
@@ -289,7 +312,9 @@ describe("selection bar", () => {
     expect(action(element, "up").disabled).toBe(true);
     expect(action(element, "down").disabled).toBe(false);
     // One Tab stop on the first enabled button (Move to... is the third).
-    expect([...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.getAttribute("tabindex"))).toEqual(["-1", "0", "-1", "-1", "-1", "-1"]);
+    expect(
+      [...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.getAttribute("tabindex"))
+    ).toEqual(["-1", "0", "-1", "-1", "-1", "-1"]);
     element.builder!.controller.select("submit");
     await until(() => action(element, "down").disabled);
     expect(action(element, "up").disabled).toBe(false);

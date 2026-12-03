@@ -202,7 +202,9 @@ export function buildSandboxProgram(options: SandboxProgramOptions = {}): string
     '  __datum_publish("__datum_inspect", __datum_inspect);',
     // Tests only: a read-only view of the cache, never a binding to it.
     ...(options.exposePrepared === true
-      ? ['  Object.defineProperty(globalThis, "__datum_prepared", { get: function () { return __datum_prepared; }, enumerable: false, configurable: false });']
+      ? [
+          '  Object.defineProperty(globalThis, "__datum_prepared", { get: function () { return __datum_prepared; }, enumerable: false, configurable: false });'
+        ]
       : []),
     "})();",
     "",
@@ -225,12 +227,63 @@ export interface SandboxProgramOptions {
  * fresh context's globals.
  */
 export const INTRINSIC_ALIASES: readonly string[] = [
-  "Object", "Function", "Array", "String", "Number", "Boolean", "Symbol", "BigInt", "JSON", "Math", "Reflect", "Proxy", "RegExp", "Date",
-  "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError", "AggregateError", "InternalError",
-  "Map", "Set", "WeakMap", "WeakSet", "WeakRef", "FinalizationRegistry", "Promise", "ArrayBuffer", "SharedArrayBuffer", "DataView", "Atomics",
-  "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array",
-  "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array", "Iterator",
-  "parseInt", "parseFloat", "isNaN", "isFinite", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape"
+  "Object",
+  "Function",
+  "Array",
+  "String",
+  "Number",
+  "Boolean",
+  "Symbol",
+  "BigInt",
+  "JSON",
+  "Math",
+  "Reflect",
+  "Proxy",
+  "RegExp",
+  "Date",
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "AggregateError",
+  "InternalError",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "WeakRef",
+  "FinalizationRegistry",
+  "Promise",
+  "ArrayBuffer",
+  "SharedArrayBuffer",
+  "DataView",
+  "Atomics",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float16Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array",
+  "Iterator",
+  "parseInt",
+  "parseFloat",
+  "isNaN",
+  "isFinite",
+  "decodeURI",
+  "decodeURIComponent",
+  "encodeURI",
+  "encodeURIComponent",
+  "escape",
+  "unescape"
 ];
 
 /**
@@ -360,7 +413,7 @@ export const FREEZE_INTRINSICS_SNIPPET = [
   "  var startProto = getProto(root);",
   '  function isProto(v) { return v === null || typeof v === "object" || typeof v === "function"; }',
   "  function swaps(o, proto) { return o === root && isProto(proto) && proto !== startProto; }",
-  "  function refuseSwap() { throw new TypeError(\"The global object's prototype cannot be changed in the sandbox\"); }",
+  '  function refuseSwap() { throw new TypeError("The global object\'s prototype cannot be changed in the sandbox"); }',
   "  var guardedSetProto = {",
   "    setPrototypeOf(o, proto) { if (swaps(o, proto)) { refuseSwap(); } return setProto(o, proto); }",
   "  };",
@@ -370,7 +423,7 @@ export const FREEZE_INTRINSICS_SNIPPET = [
   '  define(Object, "setPrototypeOf", method(guardedSetProto.setPrototypeOf));',
   '  define(Reflect, "setPrototypeOf", method(guardedReflectSetProto.setPrototypeOf));',
   '  var protoAccessor = getDescriptor(Object.prototype, "__proto__");',
-  "  if (protoAccessor !== undefined && typeof protoAccessor.set === \"function\") {",
+  '  if (protoAccessor !== undefined && typeof protoAccessor.set === "function") {',
   "    var protoSetter = protoAccessor.set;",
   // Method shorthand, so the setter has no `prototype` object of its own to leave unfrozen.
   "    var guardedProtoSetter = { set(proto) { if (swaps(this, proto)) { refuseSwap(); } return apply(protoSetter, this, [proto]); } };",
@@ -504,9 +557,7 @@ export function toSourceModule(validator: WasmValidator): WasmPluginSource {
 
 /** Derives a portable module from a function-backed plugin. Same caveats as {@link toSourceModule}. */
 export function toSourcePlugin(plugin: WasmPlugin): WasmPluginSource {
-  const validators = plugin.validators
-    .map((validator) => functionExpression(validator.validate))
-    .join(", ");
+  const validators = plugin.validators.map((validator) => functionExpression(validator.validate)).join(", ");
   const functions = Object.entries(plugin.functions ?? {})
     .map(([name, fn]) => `${JSON.stringify(name)}: ${functionExpression(fn)}`)
     .join(", ");

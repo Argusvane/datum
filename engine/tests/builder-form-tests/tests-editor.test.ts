@@ -16,13 +16,22 @@ import { createTestsCompletions } from "../../form-engine/builder/form-tests/tes
 import { mountTestsEditor, testsCompletionSource } from "../../form-engine/builder/form-tests/tests-editor.js";
 import { loadTestsEditor } from "../../form-engine/builder/form-tests/tests-editor-loader.js";
 import type { TestsEditor, TestsEditorOptions } from "../../form-engine/builder/form-tests/tests-model.js";
-import { lineStartOffset, SHOWN_CLASS, type TestsInsertLineOptions } from "../../form-engine/builder/form-tests/tests-textarea.js";
+import {
+  lineStartOffset,
+  SHOWN_CLASS,
+  type TestsInsertLineOptions
+} from "../../form-engine/builder/form-tests/tests-textarea.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { FORM_TESTS_FIXTURE } from "../form-tests/fixtures/form-tests-fixture.js";
 
-const SOURCE = ['test "Name is required"', '  set applicant_name = "Ana"  # a note', "  expect applicant_name required", "  submit"].join("\n");
+const SOURCE = [
+  'test "Name is required"',
+  '  set applicant_name = "Ana"  # a note',
+  "  expect applicant_name required",
+  "  submit"
+].join("\n");
 
 const lists = createTestsCompletions(
   () => FORM_TESTS_FIXTURE.root,
@@ -45,7 +54,10 @@ describe("the CodeMirror test editor", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
         restore.push(() => delete range[name]);
       }
     }
@@ -92,7 +104,8 @@ describe("the CodeMirror test editor", () => {
     return source(new CompletionContext(state, doc.length, explicit)) as CompletionResult | null;
   };
   const labels = (result: CompletionResult | null): string[] => (result?.options ?? []).map((option) => option.label);
-  const shown = (result: CompletionResult | null): string[] => (result?.options ?? []).map((option) => option.displayLabel ?? option.label);
+  const shown = (result: CompletionResult | null): string[] =>
+    (result?.options ?? []).map((option) => option.displayLabel ?? option.label);
 
   it("mounts over the text, named for assistive technology", () => {
     const editor = mount();
@@ -122,7 +135,9 @@ describe("the CodeMirror test editor", () => {
   });
 
   it("reads a name after set as a path even when it spells a keyword, and a code after the colon", () => {
-    const editor = mount({ text: "test \"x\"\n  set page = 3\n  expect error on page: required\n  expect age = 5\n  expect age in (1, 2) and TRUE" });
+    const editor = mount({
+      text: 'test "x"\n  set page = 3\n  expect error on page: required\n  expect age = 5\n  expect age in (1, 2) and TRUE'
+    });
     const lines = [...editor.element.querySelectorAll(".cm-line")];
     expect(lines[1]?.querySelector(".t-path")?.textContent).toBe("page");
     expect(lines[1]?.querySelector(".t-num")?.textContent).toBe("3");
@@ -132,7 +147,7 @@ describe("the CodeMirror test editor", () => {
   });
 
   it("reads a name after change as a path even when it spells a keyword", () => {
-    const editor = mount({ text: "test \"x\"\n  change page\n  change errors" });
+    const editor = mount({ text: 'test "x"\n  change page\n  change errors' });
     const lines = [...editor.element.querySelectorAll(".cm-line")];
     expect(lines[1]?.querySelector(".t-kw")?.textContent).toBe("change");
     expect(lines[1]?.querySelector(".t-path")?.textContent).toBe("page");
@@ -177,7 +192,9 @@ describe("the CodeMirror test editor", () => {
     expect(labels(suggest("expect layout = "))).toEqual(expect.arrayContaining(["standard", "pets"]));
     expect(labels(suggest("given journey = "))).toEqual(expect.arrayContaining(["main", "none"]));
     const codes = labels(suggest("expect error on email: "));
-    expect(codes).toEqual(expect.arrayContaining(["required", "rule", "rows.min", "option.notAllowed", "server.refused"]));
+    expect(codes).toEqual(
+      expect.arrayContaining(["required", "rule", "rows.min", "option.notAllowed", "server.refused"])
+    );
   });
 
   it("offers a page as a page-on-path lead right after expect", () => {
@@ -189,7 +206,9 @@ describe("the CodeMirror test editor", () => {
 
   it("offers the states and the comparison after the first word of an expect", () => {
     const result = suggest("expect applicant_name ");
-    expect(labels(result)).toEqual(expect.arrayContaining(["visible", "hidden", "required", "not empty", "=", "!=", "withheld"]));
+    expect(labels(result)).toEqual(
+      expect.arrayContaining(["visible", "hidden", "required", "not empty", "=", "!=", "withheld"])
+    );
     expect(labels(result)).not.toContain("on path");
     const pageSide = suggest("expect intro ");
     expect(labels(pageSide)).toEqual(expect.arrayContaining(["on path", "off path"]));
@@ -224,11 +243,17 @@ describe("the CodeMirror test editor", () => {
     const result = suggest('set contact_method = "e');
     const option = result?.options.find((entry) => entry.label === "email") as Completion;
     const apply = option.apply as (view: EditorView, completion: Completion, from: number, to: number) => void;
-    const view = new EditorView({ state: EditorState.create({ doc: 'set contact_method = "e' }), parent: document.body });
+    const view = new EditorView({
+      state: EditorState.create({ doc: 'set contact_method = "e' }),
+      parent: document.body
+    });
     apply(view, option, result?.from ?? 0, view.state.doc.length);
     expect(view.state.doc.toString()).toBe('set contact_method = "email"');
     view.destroy();
-    const closed = new EditorView({ state: EditorState.create({ doc: 'set contact_method = "e"' }), parent: document.body });
+    const closed = new EditorView({
+      state: EditorState.create({ doc: 'set contact_method = "e"' }),
+      parent: document.body
+    });
     apply(closed, option, result?.from ?? 0, closed.state.doc.length - 1);
     expect(closed.state.doc.toString()).toBe('set contact_method = "email"');
     closed.destroy();
@@ -239,9 +264,21 @@ describe("the CodeMirror test editor", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "size", type: "select", configuration: { label: "Size", options: [{ value: 'say "hi"' }, { value: "a\\b" }, { value: "it's" }] } }] }
+      children: {
+        content: [
+          {
+            id: "size",
+            type: "select",
+            configuration: { label: "Size", options: [{ value: 'say "hi"' }, { value: "a\\b" }, { value: "it's" }] }
+          }
+        ]
+      }
     } as unknown as ComponentNode;
-    const own = createTestsCompletions(() => root, () => ({ id: "f", version: "1.0.0", schemaVersion: "1.0.0", root }) as unknown as FormDefinition, () => []);
+    const own = createTestsCompletions(
+      () => root,
+      () => ({ id: "f", version: "1.0.0", schemaVersion: "1.0.0", root }) as unknown as FormDefinition,
+      () => []
+    );
     const source = testsCompletionSource({ lists: () => own, words: undefined });
     for (const [line, value] of [
       ['set size = "', 'say "hi"'],
@@ -249,10 +286,17 @@ describe("the CodeMirror test editor", () => {
       ["set size = '", "it's"],
       ["set size = '", 'say "hi"']
     ] as const) {
-      const result = source(new CompletionContext(EditorState.create({ doc: line }), line.length, false)) as CompletionResult | null;
+      const result = source(
+        new CompletionContext(EditorState.create({ doc: line }), line.length, false)
+      ) as CompletionResult | null;
       const option = result?.options.find((entry) => entry.label === value) as Completion;
       const view = new EditorView({ state: EditorState.create({ doc: line }), parent: document.body });
-      (option.apply as (v: EditorView, c: Completion, from: number, to: number) => void)(view, option, result?.from ?? 0, line.length);
+      (option.apply as (v: EditorView, c: Completion, from: number, to: number) => void)(
+        view,
+        option,
+        result?.from ?? 0,
+        line.length
+      );
       const text = view.state.doc.toString();
       // The caret lands after the closing quote.
       expect(view.state.selection.main.head, text).toBe(text.length);
@@ -267,7 +311,12 @@ describe("the CodeMirror test editor", () => {
     const result = suggest("  s");
     const option = result?.options.find((entry) => entry.label === "set") as Completion;
     const view = new EditorView({ state: EditorState.create({ doc: "  s" }), parent: document.body });
-    (option.apply as (v: EditorView, c: Completion, from: number, to: number) => void)(view, option, result?.from ?? 0, 3);
+    (option.apply as (v: EditorView, c: Completion, from: number, to: number) => void)(
+      view,
+      option,
+      result?.from ?? 0,
+      3
+    );
     expect(view.state.doc.toString()).toBe("  set ");
     const done = result?.options.find((entry) => entry.label === "submit") as Completion;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "  s" } });
@@ -277,7 +326,10 @@ describe("the CodeMirror test editor", () => {
   });
 
   it("words the sections from the catalog, with a host's French over the English", () => {
-    const source = testsCompletionSource({ lists: () => lists, words: { locale: "fr", catalog: { fr: { "tests.complete.section.fields": "Champs" } } } });
+    const source = testsCompletionSource({
+      lists: () => lists,
+      words: { locale: "fr", catalog: { fr: { "tests.complete.section.fields": "Champs" } } }
+    });
     const result = source(new CompletionContext(EditorState.create({ doc: "set " }), 4, false)) as CompletionResult;
     expect(result.options[0]?.section).toMatchObject({ name: "Champs" });
   });
@@ -291,7 +343,8 @@ describe("the CodeMirror test editor", () => {
     ]);
     const cells = [...editor.element.querySelectorAll<HTMLElement>(".tests-gutter .tests-cell")];
     expect(cells.map((cell) => cell.textContent)).toEqual(expect.arrayContaining(["1", "2", "3", "4"]));
-    const byLine = (line: number): HTMLElement => cells.find((cell) => cell.getAttribute("data-line") === String(line)) as HTMLElement;
+    const byLine = (line: number): HTMLElement =>
+      cells.find((cell) => cell.getAttribute("data-line") === String(line)) as HTMLElement;
     expect(byLine(1).hasAttribute("data-status")).toBe(false);
     expect(byLine(2).getAttribute("data-status")).toBe("passed");
     expect(byLine(2).title).toBe("Passed");
@@ -304,7 +357,9 @@ describe("the CodeMirror test editor", () => {
     expect(lines[3]?.className).not.toContain("t-line-pending");
     editor.setMarks([]);
     expect(editor.element.querySelectorAll("[data-status]")).toHaveLength(0);
-    expect([...editor.element.querySelectorAll(".cm-line")].some((line) => line.className.includes("t-line-"))).toBe(false);
+    expect([...editor.element.querySelectorAll(".cm-line")].some((line) => line.className.includes("t-line-"))).toBe(
+      false
+    );
   });
 
   it("draws the line Show me is on as a line decoration and a marked cell, whatever its status", () => {
@@ -348,11 +403,16 @@ describe("the CodeMirror test editor", () => {
   it("draws the parser's problems as diagnostics in the text, and flags their lines", async () => {
     const editor = mount();
     const start = lineStartOffset(SOURCE, 3) + 9;
-    editor.setProblems([{ line: 3, start, end: start + 14, message: "Unknown field.", severity: "error" }, { line: 4, start: SOURCE.length - 6, end: SOURCE.length, message: "Careful.", severity: "warning" }]);
+    editor.setProblems([
+      { line: 3, start, end: start + 14, message: "Unknown field.", severity: "error" },
+      { line: 4, start: SOURCE.length - 6, end: SOURCE.length, message: "Careful.", severity: "warning" }
+    ]);
     await flush();
     expect(editor.element.querySelector(".cm-lintRange-error")?.textContent).toBe("applicant_name");
     expect(editor.element.querySelector(".cm-lintRange-warning")).not.toBeNull();
-    const flagged = [...editor.element.querySelectorAll<HTMLElement>(".tests-cell[data-problem]")].map((cell) => `${cell.getAttribute("data-line")}:${cell.getAttribute("data-problem")}`);
+    const flagged = [...editor.element.querySelectorAll<HTMLElement>(".tests-cell[data-problem]")].map(
+      (cell) => `${cell.getAttribute("data-line")}:${cell.getAttribute("data-problem")}`
+    );
     expect(flagged).toEqual(["3:error", "4:warning"]);
     expect(contentOf(editor).getAttribute("aria-invalid")).toBe("true");
     editor.setProblems([]);
@@ -363,7 +423,9 @@ describe("the CodeMirror test editor", () => {
 
   it("clamps a problem past the end of the text instead of throwing", () => {
     const editor = mount();
-    expect(() => editor.setProblems([{ line: 9, start: 5000, end: 6000, message: "Gone.", severity: "error" }])).not.toThrow();
+    expect(() =>
+      editor.setProblems([{ line: 9, start: 5000, end: 6000, message: "Gone.", severity: "error" }])
+    ).not.toThrow();
   });
 
   it("hands over the text after an edit and not after setText", async () => {
@@ -374,7 +436,7 @@ describe("the CodeMirror test editor", () => {
     await flush();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(SOURCE + "\n  expect accepted");
-    editor.setText("test \"other\"");
+    editor.setText('test "other"');
     await flush();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(editor.getText()).toBe('test "other"');
@@ -399,7 +461,15 @@ describe("the CodeMirror test editor", () => {
     const view = viewOf(editor);
     view.dispatch({ selection: { anchor: lineStartOffset(SOURCE, 3) + 2 } });
     editor.insertLine("expect age visible");
-    expect(editor.getText()).toBe(['test "Name is required"', '  set applicant_name = "Ana"  # a note', "  expect applicant_name required", "  expect age visible", "  submit"].join("\n"));
+    expect(editor.getText()).toBe(
+      [
+        'test "Name is required"',
+        '  set applicant_name = "Ana"  # a note',
+        "  expect applicant_name required",
+        "  expect age visible",
+        "  submit"
+      ].join("\n")
+    );
     expect(editor.caretLine()).toBe(4);
     expect(view.state.selection.main.head).toBe(view.state.doc.line(4).to);
     await flush();
@@ -421,8 +491,12 @@ describe("the CodeMirror test editor", () => {
     const onSubmit = vi.fn();
     const editor = mount({ onSubmit });
     const content = contentOf(editor);
-    content.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
-    content.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+    content.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })
+    );
+    content.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true })
+    );
     expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 
@@ -441,8 +515,12 @@ describe("the CodeMirror test editor", () => {
     const view = viewOf(editor);
     view.dispatch({ changes: { from: 0, insert: "# hi\n" }, userEvent: "input.paste" });
     expect(editor.getText().startsWith("# hi")).toBe(true);
-    contentOf(editor).dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
-    contentOf(editor).dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true, cancelable: true }));
+    contentOf(editor).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })
+    );
+    contentOf(editor).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true, cancelable: true })
+    );
     expect(editor.getText()).toBe(SOURCE);
   });
 

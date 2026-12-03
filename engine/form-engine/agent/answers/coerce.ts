@@ -31,11 +31,20 @@ function clears(raw: unknown): boolean {
 }
 
 function tooLarge(path: string, got: number): { ok: false; problem: AnswerProblem } {
-  return { ok: false, problem: { code: "too-large", path, got, details: { what: "input", limit: STRING_VALUE_CAP, got, key: path } } };
+  return {
+    ok: false,
+    problem: { code: "too-large", path, got, details: { what: "input", limit: STRING_VALUE_CAP, got, key: path } }
+  };
 }
 
 /** Reads `raw` into the stored shape of `kind`, or a problem; clearing values become `undefined`. */
-export function coerceAnswer(model: RenderComponentModel, kind: FieldKind, raw: unknown, path: string, options: CoerceOptions): AnswerResult {
+export function coerceAnswer(
+  model: RenderComponentModel,
+  kind: FieldKind,
+  raw: unknown,
+  path: string,
+  options: CoerceOptions
+): AnswerResult {
   if (typeof raw === "string" && raw.length > STRING_VALUE_CAP) {
     return tooLarge(path, raw.length);
   }
@@ -61,7 +70,9 @@ export function coerceAnswer(model: RenderComponentModel, kind: FieldKind, raw: 
       }
       if (typeof raw === "string") {
         const parsed = readTypedNumber(raw, options.locale);
-        return parsed !== undefined ? { ok: true, value: parsed, coerced: true } : invalidValueProblem(path, kind, "a number", raw);
+        return parsed !== undefined
+          ? { ok: true, value: parsed, coerced: true }
+          : invalidValueProblem(path, kind, "a number", raw);
       }
       return invalidValueProblem(path, kind, "a number", raw);
     }
@@ -171,7 +182,10 @@ export function coerceRowsAnswer(
         out[column.key] = row[column.key];
         continue;
       }
-      const read = coerceAnswer(model, column.kind, row[column.key], cellPath, { locale: options.locale, acceptsFreeText: options.acceptsFreeText(column) });
+      const read = coerceAnswer(model, column.kind, row[column.key], cellPath, {
+        locale: options.locale,
+        acceptsFreeText: options.acceptsFreeText(column)
+      });
       if (!read.ok) {
         return read;
       }

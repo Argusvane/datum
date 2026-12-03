@@ -25,7 +25,8 @@ const FORM = JSON.parse(readFileSync("forms/customer-intake.json", "utf8"));
 // path skipped is judged hidden, and a form field one of the journey's own fields fills or works
 // out counts as asked on that page. None named, or one the form does not have: null, and the
 // answers are judged as the whole form, which asks for every required field.
-const journeyOf = (submission) => FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
+const journeyOf = (submission) =>
+  FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
 
 // The engine: qjs-wasi.wasm, QuickJS-ng's own WebAssembly build from its release page, on V8 with
 // node:wasi (qjs.mjs) — nothing to install. Every request runs it in a process of its own, so requests
@@ -67,13 +68,15 @@ function qjs(argv, request, seconds, memory) {
     const err = [];
     run.stdout.on("data", (chunk) => out.push(chunk));
     run.stderr.on("data", (chunk) => err.push(chunk));
-    run.stdin.on("error", () => {});  // a run that ended before reading its request: what ended it is on stderr
+    run.stdin.on("error", () => {}); // a run that ended before reading its request: what ended it is on stderr
     run.stdin.end(request);
     run.on("error", reject);
     run.on("close", (code, signal) => {
-      if (signal !== null) {  // the budget: the timeout ended the process
+      if (signal !== null) {
+        // the budget: the timeout ended the process
         reject(new SandboxError("interrupt"));
-      } else if (code !== 0) {  // a throw: qjs printed it to stderr and exited 1
+      } else if (code !== 0) {
+        // a throw: qjs printed it to stderr and exited 1
         reject(new SandboxError(Buffer.concat(err).toString().trim()));
       } else {
         resolve(Buffer.concat(out).toString().trimEnd());
@@ -85,44 +88,57 @@ function qjs(argv, request, seconds, memory) {
 // What one run evaluates: the program, the page's rules registered into it, then the call — the
 // context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
 const RULES = readFileSync("rules/intake-rules.js", "utf8");
-const VALIDATE = ["-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));"];
+const VALIDATE = [
+  "-I",
+  "/app/datum-sandbox-program.js",
+  "-e",
+  "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));"
+];
 
 // What the rules read beside the values. The page injected a copy of its own; the server has the say.
 const PHONE_COUNTRIES = ["CA", "US"];
 
 // What the Country select shows, resolved here: the program never fetches a data source. An answer to a
 // choice whose source is missing from the optionSnapshot below is refused (option.sourceUnavailable).
-const COUNTRIES = [{ value: "CA", label: "Canada" }, { value: "US", label: "United States" }, { value: "MX", label: "Mexico" }];
+const COUNTRIES = [
+  { value: "CA", label: "Canada" },
+  { value: "US", label: "United States" },
+  { value: "MX", label: "Mexico" }
+];
 
 // The run log comes back with the outcome — the sandbox has no console — and goes to this
 // process's console, each entry at its own level: what the kernel did, step by step, and what
 // the rules said, at LOG_LEVEL.
-const LOG_LEVEL = "debug";  // "off", "error", "warn" (the kernel's default), "info" or "debug"
+const LOG_LEVEL = "debug"; // "off", "error", "warn" (the kernel's default), "info" or "debug"
 
 const app = express();
 app.use(express.json());
 
 app.post("/api/submissions", async (req, res) => {
-  const { submissionKey } = req.body;  // the delivery is { document, submissionKey }: one key per attempt, the same key again is the same submission
-  if (typeof submissionKey !== "string" || !submissionKey) {  // without one a retry could not be told from a new submission
+  const { submissionKey } = req.body; // the delivery is { document, submissionKey }: one key per attempt, the same key again is the same submission
+  if (typeof submissionKey !== "string" || !submissionKey) {
+    // without one a retry could not be told from a new submission
     return res.status(400).json({ errors: [{ code: "bad_document" }] });
   }
-  const { document: { submission } } = req.body;
+  const {
+    document: { submission }
+  } = req.body;
   const context = {
     formId: FORM.id,
-    form: FORM.root,  // the schema: field constraints and sanitization come from it
+    form: FORM.root, // the schema: field constraints and sanitization come from it
     values: submission.values,
     locale: submission.locale ?? "en",
     externalData: { phoneCountries: PHONE_COUNTRIES },
-    optionSnapshot: { countries: COUNTRIES },  // the lists a choice's data source holds, by source id
-    journey: journeyOf(submission),  // the path, worked out again from the values (see journeyOf)
+    optionSnapshot: { countries: COUNTRIES }, // the lists a choice's data source holds, by source id
+    journey: journeyOf(submission), // the path, worked out again from the values (see journeyOf)
     logLevel: LOG_LEVEL
   };
   let outcome;
   try {
     outcome = JSON.parse(await qjs(VALIDATE, JSON.stringify(context), 5, 32 * 1024 * 1024));
-  } catch (failure) {  // a limit cut the run off, or a program or rule module would not load: fail closed, as the browser does
-    if (!(failure instanceof SandboxError)) throw failure;  // anything else is this server's own: a 500
+  } catch (failure) {
+    // a limit cut the run off, or a program or rule module would not load: fail closed, as the browser does
+    if (!(failure instanceof SandboxError)) throw failure; // anything else is this server's own: a 500
     console.error("sandbox failed for " + FORM.id, failure);
     return res.status(503).json({ errors: [{ code: "wasm.execution_error" }] });
   }
@@ -134,7 +150,7 @@ app.post("/api/submissions", async (req, res) => {
     const errors = outcome.errors.map((e) => ({ field: e.componentId ?? null, code: e.code }));
     return res.status(422).json({ errors });
   }
-  store(submissionKey, outcome.values);  // the sanitized values: what the form defines, nothing else
+  store(submissionKey, outcome.values); // the sanitized values: what the form defines, nothing else
   res.json({ ok: true });
 });
 

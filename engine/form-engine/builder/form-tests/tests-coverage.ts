@@ -51,8 +51,18 @@ function viewOf(
     covered.push({ scenario: { ...entry.scenario, name: entry.id }, status: "passed" });
   }
   // The root is the builder's committed tree, which may be ahead of the definition's own copy.
-  const words = text === undefined ? undefined : { ...(text.locale !== undefined ? { locale: text.locale } : {}), ...(text.catalog !== undefined ? { catalog: text.catalog } : {}) };
-  const report = coverageOf({ ...definition, root }, covered, { reach: "written", signatures, ...(words !== undefined ? { text: words } : {}) });
+  const words =
+    text === undefined
+      ? undefined
+      : {
+          ...(text.locale !== undefined ? { locale: text.locale } : {}),
+          ...(text.catalog !== undefined ? { catalog: text.catalog } : {})
+        };
+  const report = coverageOf({ ...definition, root }, covered, {
+    reach: "written",
+    signatures,
+    ...(words !== undefined ? { text: words } : {})
+  });
   const pins = new Map<string, TestsPin[]>();
   const rules = report.rules.map((rule) => {
     const pinning: TestsPin[] = [];

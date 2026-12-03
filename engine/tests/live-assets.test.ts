@@ -50,7 +50,9 @@ let served: Record<string, Served> = {};
 let fetches: Array<{ url: string; integrity: string | undefined }> = [];
 
 function serve(files: Record<string, string | Served>): void {
-  served = Object.fromEntries(Object.entries(files).map(([url, file]) => [url, typeof file === "string" ? { body: file } : file]));
+  served = Object.fromEntries(
+    Object.entries(files).map(([url, file]) => [url, typeof file === "string" ? { body: file } : file])
+  );
 }
 
 beforeEach(() => {
@@ -75,7 +77,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  for (const element of Array.from(document.querySelectorAll("[data-datum-binding-script], [data-datum-binding-fonts]"))) {
+  for (const element of Array.from(
+    document.querySelectorAll("[data-datum-binding-script], [data-datum-binding-fonts]")
+  )) {
     element.remove();
   }
   delete (document as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
@@ -149,7 +153,8 @@ describe("live assets: a sheet parsed and rewritten", () => {
       document
     );
     const rules = Array.from(sheet.cssRules);
-    const inner = (index: number): string[] => Array.from((rules[index] as CSSGroupingRule).cssRules, (rule) => (rule as CSSStyleRule).selectorText);
+    const inner = (index: number): string[] =>
+      Array.from((rules[index] as CSSGroupingRule).cssRules, (rule) => (rule as CSSStyleRule).selectorText);
     expect(inner(0)).toEqual([":host"]);
     expect(inner(1)).toEqual([":host"]);
     expect(inner(2)).toEqual([":host"]);
@@ -160,7 +165,10 @@ describe("live assets: a sheet parsed and rewritten", () => {
   });
 
   it("drops page-only declarations from a bare html or body only", () => {
-    const { sheet } = shadowSheet("html,body{height:100%;margin:0;overflow-x:hidden;color:red;line-height:1.5} body.x{margin:0} .a,html{margin:0}", document);
+    const { sheet } = shadowSheet(
+      "html,body{height:100%;margin:0;overflow-x:hidden;color:red;line-height:1.5} body.x{margin:0} .a,html{margin:0}",
+      document
+    );
     const [bare, qualified, mixed] = Array.from(sheet.cssRules) as CSSStyleRule[];
     expect(bare?.style.getPropertyValue("height")).toBe("");
     expect(bare?.style.getPropertyValue("margin-top")).toBe("");
@@ -172,7 +180,10 @@ describe("live assets: a sheet parsed and rewritten", () => {
   });
 
   it("takes the @font-face rules out, wherever they sit, and hands them back in order", () => {
-    const { sheet, faces } = shadowSheet("@font-face{font-family:a} .x{color:red} @media screen{@font-face{font-family:b}}", document);
+    const { sheet, faces } = shadowSheet(
+      "@font-face{font-family:a} .x{color:red} @media screen{@font-face{font-family:b}}",
+      document
+    );
     expect(faces).toHaveLength(2);
     expect(faces[0]).toContain("font-family: a");
     expect(faces[1]).toContain("font-family: b");
@@ -181,11 +192,17 @@ describe("live assets: a sheet parsed and rewritten", () => {
   });
 
   it("scales rem lengths through --datum-rem only when the sheet expects another root size", () => {
-    const scaled = shadowSheet(".x{font-size:1rem;padding:.5rem 2rem} @media (min-width:40rem){.y{margin:-1.25rem}}", document, { rem: { expected: 10, actual: 16 } }).sheet;
+    const scaled = shadowSheet(
+      ".x{font-size:1rem;padding:.5rem 2rem} @media (min-width:40rem){.y{margin:-1.25rem}}",
+      document,
+      { rem: { expected: 10, actual: 16 } }
+    ).sheet;
     expect((scaled.cssRules[0] as CSSStyleRule).style.cssText).toContain("calc(1 * var(--datum-rem))");
     // Media queries read the initial font size, not the root's: they stay as written.
     expect((scaled.cssRules[1] as CSSMediaRule).conditionText ?? scaled.cssRules[1]?.cssText).toContain("40rem");
-    expect(((scaled.cssRules[1] as CSSMediaRule).cssRules[0] as CSSStyleRule).style.cssText).toContain("calc(-1.25 * var(--datum-rem))");
+    expect(((scaled.cssRules[1] as CSSMediaRule).cssRules[0] as CSSStyleRule).style.cssText).toContain(
+      "calc(-1.25 * var(--datum-rem))"
+    );
     const same = shadowSheet(".x{font-size:1rem}", document, { rem: { expected: 16, actual: 16 } }).sheet;
     expect((same.cssRules[0] as CSSStyleRule).style.cssText).toBe("font-size: 1rem;");
   });
@@ -242,9 +259,10 @@ describe("live assets: imports and urls", () => {
   it("resolves relative url()s against the sheet's address and leaves the ones that stand alone", () => {
     const base = "https://cdn.example/ds/css/main.css";
     expect(resolveUrls("a{b:url(../img/x.png)} c{d:url( 'f.woff2' )} e{f:url(\"g h.svg\")}", base)).toBe(
-      'a{b:url(https://cdn.example/ds/img/x.png)} c{d:url(\'https://cdn.example/ds/css/f.woff2\')} e{f:url("https://cdn.example/ds/css/g%20h.svg")}'
+      "a{b:url(https://cdn.example/ds/img/x.png)} c{d:url('https://cdn.example/ds/css/f.woff2')} e{f:url(\"https://cdn.example/ds/css/g%20h.svg\")}"
     );
-    const alone = "a{b:url(data:image/png;base64,AA==)} c{d:url(blob:https://x/1)} e{f:url(#clip)} g{h:url(//other.example/x.png)} i{j:url(https://x/y)}";
+    const alone =
+      "a{b:url(data:image/png;base64,AA==)} c{d:url(blob:https://x/1)} e{f:url(#clip)} g{h:url(//other.example/x.png)} i{j:url(https://x/y)}";
     expect(resolveUrls(alone, base)).toBe(alone);
   });
 });
@@ -254,14 +272,19 @@ describe("live assets: imports and urls", () => {
 describe("live assets: adoptInto", () => {
   it("inlines imports under their conditions and adopts the rewritten sheet ahead of what the root holds", async () => {
     serve({
-      "https://cdn.example/ds/main.css": "@import 'parts/print.css' print;\n@import url(parts/base.css) layer(base);\nhtml{color:red}",
+      "https://cdn.example/ds/main.css":
+        "@import 'parts/print.css' print;\n@import url(parts/base.css) layer(base);\nhtml{color:red}",
       "https://cdn.example/ds/parts/print.css": "body{color:black}",
       "https://cdn.example/ds/parts/base.css": ".x{background:url(x.png)}"
     });
     const root = withAdoptedSheets(shadowRoot());
     const own = new CSSStyleSheet();
     root.adoptedStyleSheets = [own];
-    const adopted = await adoptInto(root, { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] }, { bindingId: "ds" });
+    const adopted = await adoptInto(
+      root,
+      { stylesheets: [{ url: "https://cdn.example/ds/main.css" }] },
+      { bindingId: "ds" }
+    );
     expect(root.adoptedStyleSheets).toEqual([...adopted.sheets, own]);
     const rules = Array.from(adopted.sheets[0]?.cssRules ?? []);
     expect(rules.map((rule) => rule.cssText.split("{")[0]?.trim())).toEqual(["@media print", "@layer base", ":host"]);
@@ -280,24 +303,40 @@ describe("live assets: adoptInto", () => {
     const second = await adoptInto(b, { stylesheets: [{ url: "https://cdn.example/ds.css" }] }, { bindingId: "ds" });
     expect(second.sheets[0]).toBe(first.sheets[0]);
     // Another rewrite (the rem scale) is another sheet from the same fetched text.
-    const scaled = await adoptInto(c, { stylesheets: [{ url: "https://cdn.example/ds.css" }], rootFontSize: 20 }, { bindingId: "ds", expectedRootFontSize: 16 });
+    const scaled = await adoptInto(
+      c,
+      { stylesheets: [{ url: "https://cdn.example/ds.css" }], rootFontSize: 20 },
+      { bindingId: "ds", expectedRootFontSize: 16 }
+    );
     expect(scaled.sheets).toHaveLength(2);
     expect(scaled.sheets[1]).not.toBe(first.sheets[0]);
     expect(scaled.sheets[0]?.cssRules[0]?.cssText.replace(/\s/g, "")).toBe(":host{--datum-rem:calc(1rem*0.8);}");
     expect(fetches).toEqual([{ url: "https://cdn.example/ds.css", integrity: undefined }]);
     // Integrity is part of the key, and goes to the fetch.
-    await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds.css", integrity }] }, { bindingId: "ds" });
+    await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds.css", integrity }] },
+      { bindingId: "ds" }
+    );
     expect(fetches[1]).toEqual({ url: "https://cdn.example/ds.css", integrity });
     first.release();
     second.release();
-    const again = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds.css" }] }, { bindingId: "ds" });
+    const again = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds.css" }] },
+      { bindingId: "ds" }
+    );
     expect(again.sheets[0]).not.toBe(first.sheets[0]);
     expect(fetches).toHaveLength(2);
   });
 
   it("refuses an integrity that is no digest, so a typo is never checked against nothing", async () => {
     serve({ "https://cdn.example/ds.css": ".x{}" });
-    const failure = adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds.css", integrity: "abc123" }] }, { bindingId: "ds" });
+    const failure = adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds.css", integrity: "abc123" }] },
+      { bindingId: "ds" }
+    );
     await expect(failure).rejects.toMatchObject({ name: "AssetLoadError", url: "https://cdn.example/ds.css" });
     expect(fetches).toEqual([]);
   });
@@ -310,24 +349,38 @@ describe("live assets: adoptInto", () => {
       "https://cdn.example/imports.css": "@import 'missing.css';.x{}"
     });
     const root = withAdoptedSheets(shadowRoot());
-    const status = adoptInto(root, { stylesheets: [{ url: "https://cdn.example/ok.css" }, { url: "https://cdn.example/gone.css" }] }, { bindingId: "ds" });
+    const status = adoptInto(
+      root,
+      { stylesheets: [{ url: "https://cdn.example/ok.css" }, { url: "https://cdn.example/gone.css" }] },
+      { bindingId: "ds" }
+    );
     await expect(status).rejects.toThrow("Stylesheet https://cdn.example/gone.css answered 404.");
     expect(root.adoptedStyleSheets).toEqual([]);
     const cors = adoptInto(root, { stylesheets: [{ url: "https://other.example/ds.css" }] }, { bindingId: "ds" });
     await expect(cors).rejects.toMatchObject({ url: "https://other.example/ds.css" });
     await expect(cors).rejects.toThrow(/could not be fetched \(Failed to fetch\).*CORS/);
-    const imported = adoptInto(root, { stylesheets: [{ url: "https://cdn.example/imports.css" }] }, { bindingId: "ds" });
+    const imported = adoptInto(
+      root,
+      { stylesheets: [{ url: "https://cdn.example/imports.css" }] },
+      { bindingId: "ds" }
+    );
     await expect(imported).rejects.toMatchObject({ url: "https://cdn.example/missing.css" });
     await expect(imported).rejects.toThrow("imported by https://cdn.example/imports.css");
     // A failure is not remembered: the next mount asks again.
     const before = fetches.filter((entry) => entry.url === "https://cdn.example/gone.css").length;
-    await adoptInto(root, { stylesheets: [{ url: "https://cdn.example/gone.css" }] }, { bindingId: "ds" }).catch(() => undefined);
+    await adoptInto(root, { stylesheets: [{ url: "https://cdn.example/gone.css" }] }, { bindingId: "ds" }).catch(
+      () => undefined
+    );
     expect(fetches.filter((entry) => entry.url === "https://cdn.example/gone.css").length).toBe(before + 1);
   });
 
   it("skips an import already on its chain, as a browser does", async () => {
     serve({ "https://cdn.example/a.css": "@import 'b.css';.a{}", "https://cdn.example/b.css": "@import 'a.css';.b{}" });
-    const adopted = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/a.css" }] }, { bindingId: "ds" });
+    const adopted = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/a.css" }] },
+      { bindingId: "ds" }
+    );
     expect(selectorsOf(adopted.sheets[0] as CSSStyleSheet)).toEqual([".b", ".a"]);
   });
 
@@ -336,7 +389,11 @@ describe("live assets: adoptInto", () => {
     onTestFinished(hideConstructedSheets());
     const root = shadowRoot();
     root.append(document.createElement("p"));
-    const adopted = await adoptInto(root, { stylesheets: [{ url: "https://cdn.example/ds.css" }] }, { bindingId: "ds" });
+    const adopted = await adoptInto(
+      root,
+      { stylesheets: [{ url: "https://cdn.example/ds.css" }] },
+      { bindingId: "ds" }
+    );
     const first = root.firstElementChild;
     expect(first?.tagName).toBe("STYLE");
     expect(first?.textContent).toContain(":host");
@@ -356,17 +413,26 @@ describe("live assets: the document's font sheet", () => {
       "https://cdn.example/ds.css": "@font-face{font-family:Lato} .x{font-family:Lato}",
       "https://cdn.example/fonts.css": "@font-face{font-family:Noto} .ignored{color:red}"
     });
-    const assets: LiveAssets = { stylesheets: [{ url: "https://cdn.example/ds.css" }], fonts: [{ url: "https://cdn.example/fonts.css" }] };
+    const assets: LiveAssets = {
+      stylesheets: [{ url: "https://cdn.example/ds.css" }],
+      fonts: [{ url: "https://cdn.example/fonts.css" }]
+    };
     const one = await adoptInto(withAdoptedSheets(shadowRoot()), assets, { bindingId: "ds" });
     const two = await adoptInto(withAdoptedSheets(shadowRoot()), assets, { bindingId: "ds" });
-    const other = await adoptInto(withAdoptedSheets(shadowRoot()), { stylesheets: [{ url: "https://cdn.example/ds.css" }] }, { bindingId: "other" });
+    const other = await adoptInto(
+      withAdoptedSheets(shadowRoot()),
+      { stylesheets: [{ url: "https://cdn.example/ds.css" }] },
+      { bindingId: "other" }
+    );
     await vi.waitFor(() => expect(doc.adoptedStyleSheets[1]?.cssRules).toHaveLength(2));
     expect(doc.adoptedStyleSheets).toHaveLength(3);
     expect(doc.adoptedStyleSheets[0]).toBe(pageOwn);
     const faces = Array.from(doc.adoptedStyleSheets[1]?.cssRules ?? [], (rule) => rule.cssText);
     expect(faces.every((face) => face.startsWith("@font-face"))).toBe(true);
     // The shadow root's sheet keeps no face: it is never registered there.
-    expect(Array.from(one.sheets[0]?.cssRules ?? [], (rule) => rule.cssText).some((text) => text.includes("@font-face"))).toBe(false);
+    expect(
+      Array.from(one.sheets[0]?.cssRules ?? [], (rule) => rule.cssText).some((text) => text.includes("@font-face"))
+    ).toBe(false);
     one.release();
     expect(doc.adoptedStyleSheets).toHaveLength(3);
     two.release();
@@ -402,7 +468,10 @@ describe("live assets: the document's font sheet", () => {
 // ── Scripts ────────────────────────────────────────────────────────────────────────────────
 
 describe("live assets: scripts", () => {
-  const added = (url: string): HTMLScriptElement[] => Array.from(document.querySelectorAll<HTMLScriptElement>("script[data-datum-binding-script]")).filter((script) => script.src === url);
+  const added = (url: string): HTMLScriptElement[] =>
+    Array.from(document.querySelectorAll<HTMLScriptElement>("script[data-datum-binding-script]")).filter(
+      (script) => script.src === url
+    );
 
   it("loads a module once per page, and a classic script in order with its attributes and integrity", async () => {
     const one = loadScript({ url: "https://cdn.example/ds.js" });
@@ -414,7 +483,12 @@ describe("live assets: scripts", () => {
     await expect(one).resolves.toBeUndefined();
 
     const integrity = "sha384-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+/ab";
-    const classic = loadScript({ url: "https://cdn.example/qc.js", classic: true, integrity, attributes: { "data-root": "/qc" } });
+    const classic = loadScript({
+      url: "https://cdn.example/qc.js",
+      classic: true,
+      integrity,
+      attributes: { "data-root": "/qc" }
+    });
     const [script] = added("https://cdn.example/qc.js");
     expect(script?.type).toBe("");
     expect(script?.async).toBe(false);
@@ -424,7 +498,9 @@ describe("live assets: scripts", () => {
     script?.dispatchEvent(new Event("load"));
     await classic;
     // The same address with another integrity cannot be checked again: it already ran.
-    await expect(loadScript({ url: "https://cdn.example/qc.js", integrity: "sha256-AAAA" })).rejects.toThrow("another integrity");
+    await expect(loadScript({ url: "https://cdn.example/qc.js", integrity: "sha256-AAAA" })).rejects.toThrow(
+      "another integrity"
+    );
   });
 
   it("rejects naming the address when a script cannot be loaded, and asks again next time", async () => {
@@ -458,17 +534,28 @@ describe("live assets: scripts", () => {
     document.head.append(bare);
     try {
       // The page's digest is not the host's: nothing was checked against the host's, so it is refused.
-      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toMatchObject({ name: "AssetLoadError", url: "https://cdn.example/pinned.js" });
-      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toThrow("another integrity");
+      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toMatchObject({
+        name: "AssetLoadError",
+        url: "https://cdn.example/pinned.js"
+      });
+      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toThrow(
+        "another integrity"
+      );
       // A tag with no integrity cannot vouch for one either.
-      await expect(loadScript({ url: "https://cdn.example/bare.js", integrity: digest })).rejects.toThrow("without an integrity");
+      await expect(loadScript({ url: "https://cdn.example/bare.js", integrity: digest })).rejects.toThrow(
+        "without an integrity"
+      );
       // The same digest passes, and a later host naming another one is refused against what the page carries.
       await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: digest })).resolves.toBeUndefined();
-      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toThrow("another integrity");
+      await expect(loadScript({ url: "https://cdn.example/pinned.js", integrity: other })).rejects.toThrow(
+        "another integrity"
+      );
       // A host that names no integrity takes the page's tag as it is; the page's digest is what is recorded.
       await expect(loadScript({ url: "https://cdn.example/pinned.js" })).resolves.toBeUndefined();
       await expect(loadScript({ url: "https://cdn.example/bare.js" })).resolves.toBeUndefined();
-      await expect(loadScript({ url: "https://cdn.example/bare.js", integrity: digest })).rejects.toThrow("another integrity");
+      await expect(loadScript({ url: "https://cdn.example/bare.js", integrity: digest })).rejects.toThrow(
+        "another integrity"
+      );
       expect(added("https://cdn.example/pinned.js")).toHaveLength(0);
     } finally {
       own.remove();
@@ -478,15 +565,23 @@ describe("live assets: scripts", () => {
 });
 
 describe("live assets: scripts under Trusted Types", () => {
-  const added = (url: string): HTMLScriptElement[] => Array.from(document.querySelectorAll<HTMLScriptElement>("script[data-datum-binding-script]")).filter((script) => script.src === url);
+  const added = (url: string): HTMLScriptElement[] =>
+    Array.from(document.querySelectorAll<HTMLScriptElement>("script[data-datum-binding-script]")).filter(
+      (script) => script.src === url
+    );
 
   /** A stand-in for the browser's `trustedTypes`: records the policies made, and what each was asked to pass. */
-  function fakeTrustedTypes(refuse = false): { names: string[]; rules: Array<{ createScriptURL(input: string): string }> } {
+  function fakeTrustedTypes(refuse = false): {
+    names: string[];
+    rules: Array<{ createScriptURL(input: string): string }>;
+  } {
     const made = { names: [] as string[], rules: [] as Array<{ createScriptURL(input: string): string }> };
     vi.stubGlobal("trustedTypes", {
       createPolicy(name: string, rules: { createScriptURL(input: string): string }) {
         if (refuse) {
-          throw new TypeError(`Failed to execute 'createPolicy' on 'TrustedTypePolicyFactory': Policy "${name}" disallowed.`);
+          throw new TypeError(
+            `Failed to execute 'createPolicy' on 'TrustedTypePolicyFactory': Policy "${name}" disallowed.`
+          );
         }
         made.names.push(name);
         made.rules.push(rules);
@@ -506,7 +601,9 @@ describe("live assets: scripts under Trusted Types", () => {
       },
       set(this: HTMLScriptElement, value: unknown) {
         if (typeof value === "string") {
-          throw new TypeError("Failed to set the 'src' property on 'HTMLScriptElement': This document requires 'TrustedScriptURL' assignment.");
+          throw new TypeError(
+            "Failed to set the 'src' property on 'HTMLScriptElement': This document requires 'TrustedScriptURL' assignment."
+          );
         }
         descriptor.set?.call(this, value);
       }
@@ -542,7 +639,9 @@ describe("live assets: scripts under Trusted Types", () => {
       restore();
     }
     // Nothing else gets through it: an address no binding asked for is refused.
-    expect(() => made.rules[0]?.createScriptURL("https://evil.example/x.js")).toThrow("passes only the scripts a binding's assets list");
+    expect(() => made.rules[0]?.createScriptURL("https://evil.example/x.js")).toThrow(
+      "passes only the scripts a binding's assets list"
+    );
   });
 
   it("makes no policy for a form whose binding lists no script", async () => {
@@ -552,17 +651,34 @@ describe("live assets: scripts under Trusted Types", () => {
       id: "f",
       version: "1",
       schemaVersion: "1",
-      root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+      root: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+      }
     };
-    const text: FieldAdapter = { kind: "field", name: "text", template: (s) => lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} />` };
+    const text: FieldAdapter = {
+      kind: "field",
+      name: "text",
+      template: (s) => lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} />`
+    };
     const binding: LiveBinding = { id: "tt-ds", label: "TT DS", designSystem: { name: "Test" }, components: { text } };
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+    });
     const host = document.createElement("div");
     document.body.append(host);
     const root = withAdoptedSheets(host.attachShadow({ mode: "open" }));
-    const form = mountLive(root, { runtime, binding, assets: { stylesheets: [{ url: "https://cdn.example/tt.css" }] }, features: [assetsFeature()] });
+    const form = mountLive(root, {
+      runtime,
+      binding,
+      assets: { stylesheets: [{ url: "https://cdn.example/tt.css" }] },
+      features: [assetsFeature()]
+    });
     mounts.push(form);
     await form.ready;
     expect(root.querySelector("input")).not.toBeNull();
@@ -596,10 +712,24 @@ describe("live assets: the assets feature", () => {
     id: "f",
     version: "1",
     schemaVersion: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    }
   };
-  const text: FieldAdapter = { kind: "field", name: "text", template: (s) => lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} />` };
-  const binding: LiveBinding = { id: "test-ds", label: "Test DS", designSystem: { name: "Test", rootFontSize: 10 }, components: { text } };
+  const text: FieldAdapter = {
+    kind: "field",
+    name: "text",
+    template: (s) => lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} />`
+  };
+  const binding: LiveBinding = {
+    id: "test-ds",
+    label: "Test DS",
+    designSystem: { name: "Test", rootFontSize: 10 },
+    components: { text }
+  };
   const mounts: LiveForm[] = [];
 
   afterEach(() => {
@@ -611,12 +741,17 @@ describe("live assets: the assets feature", () => {
   function mount(assets: LiveAssets): { root: ShadowRoot; form: LiveForm; errors: BindingErrorDetail[] } {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+    });
     const host = document.createElement("div");
     document.body.append(host);
     const root = withAdoptedSheets(host.attachShadow({ mode: "open" }));
     const errors: BindingErrorDetail[] = [];
-    host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+    host.addEventListener("datum-binding-error", (event) =>
+      errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+    );
     const form = mountLive(root, { runtime, binding, assets, features: [assetsFeature()] });
     mounts.push(form);
     return { root, form, errors };
@@ -641,14 +776,25 @@ describe("live assets: the assets feature", () => {
     const { root, form, errors } = mount({ stylesheets: [{ url: "https://cdn.example/missing.css" }] });
     await expect(form.ready).rejects.toBeInstanceOf(AssetLoadError);
     expect(root.querySelector("form")).toBeNull();
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe("This form could not be shown. Check the connection and try again.");
-    expect(errors).toEqual([{ hook: "assets", message: "Stylesheet https://cdn.example/missing.css answered 404.", url: "https://cdn.example/missing.css" }]);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+      "This form could not be shown. Check the connection and try again."
+    );
+    expect(errors).toEqual([
+      {
+        hook: "assets",
+        message: "Stylesheet https://cdn.example/missing.css answered 404.",
+        url: "https://cdn.example/missing.css"
+      }
+    ]);
   });
 
   it("reports a font sheet that fails with the same event, and still draws the form", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     serve({ "https://cdn.example/ds.css": ".x{}" });
-    const { root, form, errors } = mount({ stylesheets: [{ url: "https://cdn.example/ds.css" }], fonts: [{ url: "https://fonts.example/gone.css" }] });
+    const { root, form, errors } = mount({
+      stylesheets: [{ url: "https://cdn.example/ds.css" }],
+      fonts: [{ url: "https://fonts.example/gone.css" }]
+    });
     await form.ready;
     expect(root.querySelector("input")).not.toBeNull();
     await vi.waitFor(() => expect(errors).toHaveLength(1));

@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -31,16 +34,26 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
 }
 
 const text = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-const tree = (ids: string[]): ComponentNode => ({ id: "root", type: "form", configuration: { title: "T" }, children: { content: ids.map(text) } });
-const ids = (controller: BuilderController): string[] => (controller.snapshot().children?.content ?? []).map((node) => node.id);
-const canvasRoot = (element: DatumBuilderElement): ShadowRoot => (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
+const tree = (ids: string[]): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: { title: "T" },
+  children: { content: ids.map(text) }
+});
+const ids = (controller: BuilderController): string[] =>
+  (controller.snapshot().children?.content ?? []).map((node) => node.id);
+const canvasRoot = (element: DatumBuilderElement): ShadowRoot =>
+  (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
 
 describe("a canvas Delete held behind the inspected component's prompt when the host removes the mode", () => {
   it("removes nothing from the removed mode's tree when the prompt is answered", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: tree(["fullName"]), componentTypes: [{ type: "text", label: "Text" }] };
     document.body.append(element);
-    const designer = new BuilderController({ initialRoot: tree(["x", "y"]), componentTypes: [{ type: "text", label: "Text" }] });
+    const designer = new BuilderController({
+      initialRoot: tree(["x", "y"]),
+      componentTypes: [{ type: "text", label: "Text" }]
+    });
     const mode: BuilderMode = {
       id: "steps",
       label: "Steps",

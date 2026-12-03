@@ -128,7 +128,9 @@ export interface PdfRenderProvider {
    * Form + layout + values to bytes in one call — what a host without the engine's model builder
    * uses. The result names the layout that printed and how it was chosen.
    */
-  document?(request: PdfDocumentRequest): Promise<PdfRenderResult & { fields?: PdfFillReport[]; areas?: PdfAreaReport[] } & PdfLayoutReply>;
+  document?(
+    request: PdfDocumentRequest
+  ): Promise<PdfRenderResult & { fields?: PdfFillReport[]; areas?: PdfAreaReport[] } & PdfLayoutReply>;
   /** Prepare a signature over any PDF. */
   sign?(request: PdfSignRequest): Promise<PdfSignResult>;
   /** Embed the host's signature value into a prepared PDF. */
@@ -381,11 +383,21 @@ export function buildPdfRenderRequest(
   };
 }
 
-export function buildPdfLayoutRequest(document: PdfDocument, fonts: PdfFontResource[], env: PdfKernelEnv): PdfLayoutRequest {
+export function buildPdfLayoutRequest(
+  document: PdfDocument,
+  fonts: PdfFontResource[],
+  env: PdfKernelEnv
+): PdfLayoutRequest {
   return { abi: PDF_ABI_VERSION, op: "layout", document, fonts, env };
 }
 
-export function buildPdfFillRequest(plan: PdfFillPlan, templateBytes: Uint8Array, fonts: PdfFontResource[], env: PdfKernelEnv, signature?: PdfSignatureSpec): PdfFillRequest {
+export function buildPdfFillRequest(
+  plan: PdfFillPlan,
+  templateBytes: Uint8Array,
+  fonts: PdfFontResource[],
+  env: PdfKernelEnv,
+  signature?: PdfSignatureSpec
+): PdfFillRequest {
   return {
     abi: PDF_ABI_VERSION,
     op: "fill",
@@ -397,19 +409,41 @@ export function buildPdfFillRequest(plan: PdfFillPlan, templateBytes: Uint8Array
     env,
     options: plan.options,
     ...(plan.conformance ? { conformance: plan.conformance } : {}),
-    ...(plan.attachments && plan.attachments.length > 0 ? { attachments: plan.attachments, ...(plan.attachmentPolicy ? { attachmentPolicy: plan.attachmentPolicy } : {}) } : {}),
+    ...(plan.attachments && plan.attachments.length > 0
+      ? { attachments: plan.attachments, ...(plan.attachmentPolicy ? { attachmentPolicy: plan.attachmentPolicy } : {}) }
+      : {}),
     typography: plan.typography,
     colors: plan.colors,
     ...(signature ? { signature } : {})
   };
 }
 
-export function buildPdfInspectRequest(templateBytes: Uint8Array, options: { attachments?: PdfInspectAttachments } = {}): PdfInspectRequest {
-  return { abi: PDF_ABI_VERSION, op: "inspect", template: { data: bytesToBase64(templateBytes) }, ...(options.attachments ? { attachments: options.attachments } : {}) };
+export function buildPdfInspectRequest(
+  templateBytes: Uint8Array,
+  options: { attachments?: PdfInspectAttachments } = {}
+): PdfInspectRequest {
+  return {
+    abi: PDF_ABI_VERSION,
+    op: "inspect",
+    template: { data: bytesToBase64(templateBytes) },
+    ...(options.attachments ? { attachments: options.attachments } : {})
+  };
 }
 
-export function buildPdfSignRequest(bytes: Uint8Array, signature: PdfSignatureSpec, env: PdfKernelEnv, fonts?: PdfFontResource[]): PdfSignRequest {
-  return { abi: PDF_ABI_VERSION, op: "sign", pdf: { data: bytesToBase64(bytes) }, signature, env, ...(fonts ? { fonts } : {}) };
+export function buildPdfSignRequest(
+  bytes: Uint8Array,
+  signature: PdfSignatureSpec,
+  env: PdfKernelEnv,
+  fonts?: PdfFontResource[]
+): PdfSignRequest {
+  return {
+    abi: PDF_ABI_VERSION,
+    op: "sign",
+    pdf: { data: bytesToBase64(bytes) },
+    signature,
+    env,
+    ...(fonts ? { fonts } : {})
+  };
 }
 
 export function buildPdfCompleteRequest(prepared: Uint8Array, signing: PdfSignatureCompletion): PdfCompleteRequest {
@@ -426,7 +460,9 @@ export function buildPdfVerifyRequest(bytes: Uint8Array, knownCertificates?: rea
     abi: PDF_ABI_VERSION,
     op: "verify",
     pdf: { data: bytesToBase64(bytes) },
-    ...(knownCertificates && knownCertificates.length > 0 ? { knownCertificates: knownCertificates.map((certificate) => bytesToBase64(certificate)) } : {})
+    ...(knownCertificates && knownCertificates.length > 0
+      ? { knownCertificates: knownCertificates.map((certificate) => bytesToBase64(certificate)) }
+      : {})
   };
 }
 
@@ -435,7 +471,11 @@ export function buildPdfVerifyRequest(bytes: Uint8Array, knownCertificates?: rea
  * `undefined` when the host has no signer — the kernel then warns or refuses by
  * the layout's `required`.
  */
-export function pdfSignatureSpec(settings: Partial<Omit<PdfSignatureSpec, "certificates">> | undefined, signer: PdfSigner | undefined, overrides?: Partial<Omit<PdfSignatureSpec, "certificates">>): PdfSignatureSpec | undefined {
+export function pdfSignatureSpec(
+  settings: Partial<Omit<PdfSignatureSpec, "certificates">> | undefined,
+  signer: PdfSigner | undefined,
+  overrides?: Partial<Omit<PdfSignatureSpec, "certificates">>
+): PdfSignatureSpec | undefined {
   if (!signer) {
     return undefined;
   }

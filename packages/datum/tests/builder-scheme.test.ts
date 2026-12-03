@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 
 import "../src/builder.js";
 import type { DatumBuilderElement, DatumFormBuilderElement } from "../src/builder.js";
-import { DATUM_DARK_BUILDER_THEME, SCHEME_MEMORY_KEY, STUDIO_DARK_TOKENS, panelMemoryStore } from "@argusvane/datum-engine";
+import {
+  DATUM_DARK_BUILDER_THEME,
+  SCHEME_MEMORY_KEY,
+  STUDIO_DARK_TOKENS,
+  panelMemoryStore
+} from "@argusvane/datum-engine";
 import { themes } from "../src/themes.js";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
@@ -38,7 +43,8 @@ async function mount(prepare?: (el: DatumFormBuilderElement) => void): Promise<D
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => shell(element).querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  shell(element).querySelector<T>(selector)!;
 /** The shell's host: where applyTheme writes the vars (with every panel host), which the wrap inherits. */
 const wrap = (element: DatumFormBuilderElement): HTMLElement => element.builder!;
 /** The shell's own stylesheet text, as the page ships it (shadow <style> elements). */
@@ -73,7 +79,9 @@ describe("the builder's dark mode", () => {
     expect(surfaceVar(wrap(element))).toBe("");
 
     const heard: string[] = [];
-    element.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme));
+    element.addEventListener("datum-builder-scheme-change", (event) =>
+      heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+    );
     q(element, "[data-file-menu]").click();
     expect(q(element, "[data-file-menu-list]").hidden).toBe(false);
     item.click();
@@ -172,7 +180,9 @@ describe("the builder's dark mode", () => {
     (inner as unknown as { onMenuGo(row: HTMLElement): void }).onMenuGo(row!);
     await until(() => inner.scheme === "dark");
     (inner as unknown as { renderMenu(): void }).renderMenu();
-    expect(shell(element).querySelector<HTMLElement>('[data-menu-go="scheme"] .menu-row-label')!.textContent).toBe("Light mode");
+    expect(shell(element).querySelector<HTMLElement>('[data-menu-go="scheme"] .menu-row-label')!.textContent).toBe(
+      "Light mode"
+    );
   });
 
   it("reaches the lazy surfaces and the palette: themed while dark whether made before or after the switch", async () => {
@@ -189,7 +199,11 @@ describe("the builder's dark mode", () => {
     await until(() => surfaceVar(wrap(element)) === dark);
     expect(surfaceVar(host("datum-builder-logic")!)).toBe(dark);
     // The rest made while dark: painted where they are created.
-    for (const [workspace, tag] of [["data", "datum-builder-data"], ["languages", "datum-builder-languages"], ["journeys", "datum-builder-overview"]] as const) {
+    for (const [workspace, tag] of [
+      ["data", "datum-builder-data"],
+      ["languages", "datum-builder-languages"],
+      ["journeys", "datum-builder-overview"]
+    ] as const) {
       inner.setWorkspace(workspace);
       await until(() => host(tag), 8000);
       expect(surfaceVar(host(tag)!), tag).toBe(dark);
@@ -200,14 +214,25 @@ describe("the builder's dark mode", () => {
     // Back to light: every one of them gives the vars up.
     element.scheme = "light";
     await until(() => surfaceVar(wrap(element)) === "");
-    for (const tag of ["datum-builder-logic", "datum-builder-data", "datum-builder-languages", "datum-builder-overview", "datum-builder-palette"]) {
+    for (const tag of [
+      "datum-builder-logic",
+      "datum-builder-data",
+      "datum-builder-languages",
+      "datum-builder-overview",
+      "datum-builder-palette"
+    ]) {
       expect(surfaceVar(host(tag)!), tag).toBe("");
     }
   });
 
   it("lays dark over the host theme: the host's type survives, its colours give way", async () => {
     const element = await mount((el) => {
-      el.theme = { id: "host-look", version: "1.0.0", target: "builder", tokens: { "db-font": "Fancy, serif", "db-accent": "#3d8fe6" } };
+      el.theme = {
+        id: "host-look",
+        version: "1.0.0",
+        target: "builder",
+        tokens: { "db-font": "Fancy, serif", "db-accent": "#3d8fe6" }
+      };
     });
     await until(() => wrap(element).style.getPropertyValue("--db-font") === "Fancy, serif");
     element.scheme = "dark";
@@ -221,7 +246,11 @@ describe("the builder's dark mode", () => {
   it("shows a remembered dark scheme on the wrapper without an event, and on its own host's tokens", async () => {
     store().setItem(SCHEME_MEMORY_KEY, "dark");
     const heard: string[] = [];
-    const element = await mount((el) => el.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)));
+    const element = await mount((el) =>
+      el.addEventListener("datum-builder-scheme-change", (event) =>
+        heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+      )
+    );
     expect(element.getAttribute("scheme")).toBe("dark");
     expect(element.builder!.scheme).toBe("dark");
     expect(heard).toEqual([]);
@@ -243,7 +272,9 @@ describe("the builder's dark mode", () => {
     const heard: string[] = [];
     const element = await mount((el) => {
       el.setAttribute("scheme", "light");
-      el.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme));
+      el.addEventListener("datum-builder-scheme-change", (event) =>
+        heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+      );
     });
     expect(element.builder!.scheme).toBe("light");
     element.removeAttribute("scheme");
@@ -259,7 +290,9 @@ describe("the builder's dark mode", () => {
     heard.length = 0;
     const light = await mount((el) => {
       el.setAttribute("scheme", "dark");
-      el.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme));
+      el.addEventListener("datum-builder-scheme-change", (event) =>
+        heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+      );
     });
     light.removeAttribute("scheme");
     await until(() => light.builder!.scheme === "light");
@@ -306,7 +339,18 @@ describe("the builder's dark mode", () => {
     // The drawer and its opener are the phone tier's (display none at any other width), and jsdom
     // since 30 applies the shell's shadow stylesheet: a button that is not drawn takes no focus.
     // So the shell is told it is 390px wide, as a phone's layout would.
-    q(element, "[data-shell=wrap]").getBoundingClientRect = () => ({ width: 390, height: 844, x: 0, y: 0, top: 0, left: 0, right: 390, bottom: 844, toJSON: () => ({}) }) as DOMRect;
+    q(element, "[data-shell=wrap]").getBoundingClientRect = () =>
+      ({
+        width: 390,
+        height: 844,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 390,
+        bottom: 844,
+        toJSON: () => ({})
+      }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
     await until(() => element.builder!.phoneLayout);
     const inner = element.builder as DatumBuilderElement;
@@ -326,7 +370,11 @@ describe("the builder's dark mode", () => {
 
   it("reads the remembered scheme once, at connect: a later write from outside changes nothing until the next toggle", async () => {
     const heard: string[] = [];
-    const element = await mount((el) => el.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)));
+    const element = await mount((el) =>
+      el.addEventListener("datum-builder-scheme-change", (event) =>
+        heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+      )
+    );
     await modesReady(element);
     expect(element.builder!.scheme).toBe("light");
     // Another tab (or anything else) writes the store after this builder connected.
@@ -342,14 +390,18 @@ describe("the builder's dark mode", () => {
     q(element, "[data-file-scheme]").click();
     await until(() => element.builder!.scheme === "dark");
     expect(heard).toEqual(["dark"]);
-    expect(surfaceVar(shell(element).querySelector<HTMLElement>("datum-builder-logic")!)).toBe(STUDIO_DARK_TOKENS["db-surface"]);
+    expect(surfaceVar(shell(element).querySelector<HTMLElement>("datum-builder-logic")!)).toBe(
+      STUDIO_DARK_TOKENS["db-surface"]
+    );
   });
 
   it("shows a datum-dark host theme as scheme dark on the wrapper, like the remembered dark, with no event", async () => {
     const heard: string[] = [];
     const element = await mount((el) => {
       el.setAttribute("theme", "datum-dark");
-      el.addEventListener("datum-builder-scheme-change", (event) => heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme));
+      el.addEventListener("datum-builder-scheme-change", (event) =>
+        heard.push((event as CustomEvent<{ scheme: string }>).detail.scheme)
+      );
     });
     await until(() => element.getAttribute("scheme") === "dark");
     expect(element.builder!.scheme).toBe("dark");
@@ -368,10 +420,13 @@ describe("the builder's dark mode", () => {
   it("draws the form on the canvas in the dark colour scheme while dark, and leaves the binding pick alone", async () => {
     const element = await mount();
     const canvas = shell(element).querySelector<HTMLElement>("datum-builder-canvas")!;
-    const preview = (): (HTMLElement & { colorScheme?: string; drawnBinding?: { id: string } }) | null => canvas.shadowRoot!.querySelector("[data-preview]");
+    const preview = (): (HTMLElement & { colorScheme?: string; drawnBinding?: { id: string } }) | null =>
+      canvas.shadowRoot!.querySelector("[data-preview]");
     await until(() => preview()?.colorScheme === "light");
     const picks: string[] = [];
-    element.addEventListener("datum-builder-binding-change", (event) => picks.push((event as CustomEvent<{ bindingId: string }>).detail.bindingId));
+    element.addEventListener("datum-builder-binding-change", (event) =>
+      picks.push((event as CustomEvent<{ bindingId: string }>).detail.bindingId)
+    );
 
     element.scheme = "dark";
     await until(() => preview()?.colorScheme === "dark");
@@ -387,7 +442,11 @@ describe("the builder's dark mode", () => {
   it("draws a dark canvas from the first paint when the page mounts the builder dark", async () => {
     const element = await mount((el) => el.setAttribute("scheme", "dark"));
     const canvas = shell(element).querySelector<HTMLElement>("datum-builder-canvas")!;
-    await until(() => (canvas.shadowRoot?.querySelector("[data-preview]") as (HTMLElement & { colorScheme?: string }) | null)?.colorScheme === "dark");
+    await until(
+      () =>
+        (canvas.shadowRoot?.querySelector("[data-preview]") as (HTMLElement & { colorScheme?: string }) | null)
+          ?.colorScheme === "dark"
+    );
   });
 
   it("gives back what the page set inline on the wrapper when the dark look leaves", async () => {

@@ -9,8 +9,17 @@ import { fileURLToPath } from "node:url";
 
 import { promote } from "../../../../scripts/changelog-promote.mjs";
 
-const script = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "scripts", "changelog-promote.mjs");
-const changelog = "# Changelog\n\nIntro.\n\n## [Unreleased]\n\n### Added\n\n- A thing.\n\n## [0.0.9] - 2026-01-01\n\n- Older.\n";
+const script = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+  "..",
+  "scripts",
+  "changelog-promote.mjs"
+);
+const changelog =
+  "# Changelog\n\nIntro.\n\n## [Unreleased]\n\n### Added\n\n- A thing.\n\n## [0.0.9] - 2026-01-01\n\n- Older.\n";
 
 test("the Unreleased notes move under the version and a fresh Unreleased heading is left above", () => {
   const text = promote(changelog, "0.1.0", "2026-12-01");
@@ -38,7 +47,9 @@ test("the command writes the file, and leaves it alone when it refuses", () => {
   try {
     const file = join(dir, "CHANGELOG.md");
     writeFileSync(file, changelog);
-    const ok = spawnSync(process.execPath, [script, "--version", "0.1.0", "--date", "2026-12-01", "--file", file], { encoding: "utf8" });
+    const ok = spawnSync(process.execPath, [script, "--version", "0.1.0", "--date", "2026-12-01", "--file", file], {
+      encoding: "utf8"
+    });
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(readFileSync(file, "utf8"), /^## \[0\.1\.0\] - 2026-12-01$/m);
     const again = spawnSync(process.execPath, [script, "--version", "0.1.0", "--file", file], { encoding: "utf8" });

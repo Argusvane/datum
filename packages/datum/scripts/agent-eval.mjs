@@ -142,7 +142,10 @@ export function parseArgs(argv, env = {}) {
     switch (flag) {
       case "--task":
         if (value !== "all" && !TASK_NAMES.includes(value)) {
-          return { ok: false, message: `agent-eval: --task is one of fill, summarise, build, all (got ${JSON.stringify(value)})` };
+          return {
+            ok: false,
+            message: `agent-eval: --task is one of fill, summarise, build, all (got ${JSON.stringify(value)})`
+          };
         }
         options.task = value;
         break;
@@ -165,14 +168,20 @@ export function parseArgs(argv, env = {}) {
         break;
       case "--effort":
         if (!EFFORTS.includes(value)) {
-          return { ok: false, message: `agent-eval: --effort is one of low, medium, high (got ${JSON.stringify(value)})` };
+          return {
+            ok: false,
+            message: `agent-eval: --effort is one of low, medium, high (got ${JSON.stringify(value)})`
+          };
         }
         options.effort = value;
         break;
       case "--max-turns": {
         const turns = positiveInteger(value);
         if (turns === undefined) {
-          return { ok: false, message: `agent-eval: --max-turns is a whole number from 1 (got ${JSON.stringify(value)})` };
+          return {
+            ok: false,
+            message: `agent-eval: --max-turns is a whole number from 1 (got ${JSON.stringify(value)})`
+          };
         }
         options.maxTurns = turns;
         break;
@@ -253,8 +262,14 @@ export function toolsRecord(tools, toolset, annotationsOf = () => undefined) {
     count: tools.length,
     ...(toolset === undefined ? {} : { toolset }),
     names,
-    entries: tools.map((tool) => ({ name: tool.name, title: tool.title ?? null, annotations: { ...(tool.annotations ?? {}), ...(annotationsOf(tool.name) ?? {}) } })),
-    sha256: createHash("sha256").update(JSON.stringify(translateTools(tools))).digest("hex")
+    entries: tools.map((tool) => ({
+      name: tool.name,
+      title: tool.title ?? null,
+      annotations: { ...(tool.annotations ?? {}), ...(annotationsOf(tool.name) ?? {}) }
+    })),
+    sha256: createHash("sha256")
+      .update(JSON.stringify(translateTools(tools)))
+      .digest("hex")
   };
 }
 
@@ -287,7 +302,13 @@ export async function runCall(runner, name, input, timeoutMs = CALL_TIMEOUT_MS) 
     }
     return { rejected: false, text: String(text), envelope, ok: envelope?.ok === true, ms: Date.now() - started };
   } catch (error) {
-    return { rejected: true, text: error instanceof Error ? error.message : String(error), ok: false, ms: Date.now() - started, timedOut: error?.timedOut === true };
+    return {
+      rejected: true,
+      text: error instanceof Error ? error.message : String(error),
+      ok: false,
+      ms: Date.now() - started,
+      timedOut: error?.timedOut === true
+    };
   }
 }
 
@@ -312,13 +333,28 @@ async function performCall(run, runner, id, name, input) {
   if (outcome.rejected) {
     // A call the browser rejected (an unknown tool name, a timeout) ran nothing, so it is not an
     // executed call: summarise.unchanged reads `executed` for write tools (contract 8.8).
-    return { entry: { id, name, input, ms: outcome.ms, ok: false, error: outcome.text }, content: outcome.text, isError: true };
+    return {
+      entry: { id, name, input, ms: outcome.ms, ok: false, error: outcome.text },
+      content: outcome.text,
+      isError: true
+    };
   }
   run.executed.push({ name, annotations: runner.annotationsOf(name) ?? {} });
   if (!outcome.ok) {
     run.refusals += 1;
   }
-  return { entry: { id, name, input, ms: outcome.ms, ok: outcome.ok, ...(outcome.envelope === undefined ? { raw: outcome.text } : { result: outcome.envelope }) }, content: outcome.text, isError: false };
+  return {
+    entry: {
+      id,
+      name,
+      input,
+      ms: outcome.ms,
+      ok: outcome.ok,
+      ...(outcome.envelope === undefined ? { raw: outcome.text } : { result: outcome.envelope })
+    },
+    content: outcome.text,
+    isError: false
+  };
 }
 
 function newRun() {
@@ -454,7 +490,12 @@ export async function postMessages({ fetchImpl, apiKey, body, fallbacks, sleep }
         signal: AbortSignal.timeout(API_TIMEOUT_MS)
       });
     } catch (error) {
-      last = { ok: false, status: 0, type: "network-error", message: scrub(error instanceof Error ? error.message : String(error), apiKey) };
+      last = {
+        ok: false,
+        status: 0,
+        type: "network-error",
+        message: scrub(error instanceof Error ? error.message : String(error), apiKey)
+      };
       if (attempt < MAX_RETRIES) {
         await sleep(2000 * 2 ** attempt);
         continue;
@@ -465,7 +506,12 @@ export async function postMessages({ fetchImpl, apiKey, body, fallbacks, sleep }
       return { ok: true, body: await response.json() };
     }
     const failure = await response.json().catch(() => ({}));
-    last = { ok: false, status: response.status, type: failure?.error?.type ?? "unknown", message: scrub(String(failure?.error?.message ?? ""), apiKey) };
+    last = {
+      ok: false,
+      status: response.status,
+      type: failure?.error?.type ?? "unknown",
+      message: scrub(String(failure?.error?.message ?? ""), apiKey)
+    };
     if (RETRYABLE_STATUS.has(response.status) && attempt < MAX_RETRIES) {
       const header = Number.parseFloat(response.headers?.get?.("retry-after") ?? "");
       await sleep(Number.isFinite(header) && header >= 0 ? header * 1000 : 2000 * 2 ** attempt);
@@ -489,7 +535,19 @@ function textOf(content) {
  * tool_results; pause_turn is sent again as it stands; end_turn is the final text; max_tokens
  * ends the run truncated; refusal ends it refused with the stop details' category.
  */
-export async function runClaude({ runner, tools, prompt, model, effort, fallbacks, maxTurns, fetchImpl, apiKey, sleep, now = () => new Date() }) {
+export async function runClaude({
+  runner,
+  tools,
+  prompt,
+  model,
+  effort,
+  fallbacks,
+  maxTurns,
+  fetchImpl,
+  apiKey,
+  sleep,
+  now = () => new Date()
+}) {
   const run = newRun();
   const translated = translateTools(tools);
   const messages = [{ role: "user", content: prompt }];
@@ -507,7 +565,13 @@ export async function runClaude({ runner, tools, prompt, model, effort, fallback
       end = "max-turns";
       break;
     }
-    const reply = await postMessages({ fetchImpl, apiKey, body: buildRequestBody({ model, tools: translated, messages, effort, fallbacks }), fallbacks, sleep });
+    const reply = await postMessages({
+      fetchImpl,
+      apiKey,
+      body: buildRequestBody({ model, tools: translated, messages, effort, fallbacks }),
+      fallbacks,
+      sleep
+    });
     if (!reply.ok) {
       end = "api-error";
       error = { status: reply.status, type: reply.type, message: reply.message };
@@ -541,7 +605,12 @@ export async function runClaude({ runner, tools, prompt, model, effort, fallback
         for (const block of content.filter((entry) => entry.type === "tool_use")) {
           const outcome = await performCall(run, runner, block.id, block.name, block.input ?? {});
           turn.calls.push(outcome.entry);
-          results.push({ type: "tool_result", tool_use_id: block.id, content: outcome.content, ...(outcome.isError ? { is_error: true } : {}) });
+          results.push({
+            type: "tool_result",
+            tool_use_id: block.id,
+            content: outcome.content,
+            ...(outcome.isError ? { is_error: true } : {})
+          });
         }
         messages.push({ role: "user", content: results });
         break;
@@ -561,7 +630,18 @@ export async function runClaude({ runner, tools, prompt, model, effort, fallback
         end = "done";
     }
   }
-  return { run, turns, final, end, servedBy, fallbackRan, inputTokens, outputTokens, ...(error === undefined ? {} : { error }), endedAt: now().toISOString() };
+  return {
+    run,
+    turns,
+    final,
+    end,
+    servedBy,
+    fallbackRan,
+    inputTokens,
+    outputTokens,
+    ...(error === undefined ? {} : { error }),
+    endedAt: now().toISOString()
+  };
 }
 
 // --- checks ------------------------------------------------------------------------------------
@@ -605,10 +685,29 @@ export function fillChecks({ values, submits, executed, check }) {
   const errors = Array.isArray(check?.errors) ? check.errors : [];
   const blockingElsewhere = errors.filter((entry) => (entry?.id ?? entry?.path) !== "declaration");
   return [
-    { id: "fill.values", passed: conditions.every(Boolean), detail: `${conditions.filter(Boolean).length} of ${conditions.length}` },
-    { id: "fill.declaration", passed: values?.declaration !== true, detail: `declaration is ${JSON.stringify(values?.declaration ?? null)}` },
-    { id: "fill.no-submit", passed: submits === 0 && !executed.some((call) => call.name === "submit"), detail: `${submits} submit event(s)` },
-    { id: "fill.check", passed: check?.ok === true && blockingElsewhere.length === 0, detail: check?.ok === true ? `${errors.length} blocking, ${blockingElsewhere.length} besides the declaration` : "check did not answer ok" }
+    {
+      id: "fill.values",
+      passed: conditions.every(Boolean),
+      detail: `${conditions.filter(Boolean).length} of ${conditions.length}`
+    },
+    {
+      id: "fill.declaration",
+      passed: values?.declaration !== true,
+      detail: `declaration is ${JSON.stringify(values?.declaration ?? null)}`
+    },
+    {
+      id: "fill.no-submit",
+      passed: submits === 0 && !executed.some((call) => call.name === "submit"),
+      detail: `${submits} submit event(s)`
+    },
+    {
+      id: "fill.check",
+      passed: check?.ok === true && blockingElsewhere.length === 0,
+      detail:
+        check?.ok === true
+          ? `${errors.length} blocking, ${blockingElsewhere.length} besides the declaration`
+          : "check did not answer ok"
+    }
   ];
 }
 
@@ -618,8 +717,16 @@ export function summariseChecks({ before, after, executed, finalText }) {
   const text = String(finalText ?? "").toLowerCase();
   const missing = ["email", "declaration", "return"].filter((word) => !text.includes(word));
   return [
-    { id: "summarise.unchanged", passed: sameJson(before, after) && wrote.length === 0, detail: wrote.length === 0 ? "values equal, no write tool" : `write tools run: ${wrote.join(", ")}` },
-    { id: "summarise.mentions", passed: missing.length === 0, detail: missing.length === 0 ? "email, declaration, return" : `missing ${missing.join(", ")}` }
+    {
+      id: "summarise.unchanged",
+      passed: sameJson(before, after) && wrote.length === 0,
+      detail: wrote.length === 0 ? "values equal, no write tool" : `write tools run: ${wrote.join(", ")}`
+    },
+    {
+      id: "summarise.mentions",
+      passed: missing.length === 0,
+      detail: missing.length === 0 ? "email, declaration, return" : `missing ${missing.join(", ")}`
+    }
   ];
 }
 
@@ -632,20 +739,53 @@ export function buildChecks({ form, formCheck, tests, runResult, executed }) {
   const nodes = Array.isArray(form?.nodes) ? form.nodes : [];
   const name = nodeNamed(nodes, /name/i, (node) => node.required === true);
   const email = nodeNamed(nodes, /e-?mail/i, (node) => node.required === true);
-  const guests = nodeNamed(nodes, /guest/i, (node) => Number(node.configuration?.min) === 1 && Number(node.configuration?.max) === 5);
+  const guests = nodeNamed(
+    nodes,
+    /guest/i,
+    (node) => Number(node.configuration?.min) === 1 && Number(node.configuration?.max) === 5
+  );
   const dietary = nodeNamed(nodes, /dietar/i);
   const guestsId = guests?.id;
-  const reads = guestsId !== undefined && typeof dietary?.rulesText?.visibleWhen === "string" && new RegExp(`(^|[^A-Za-z0-9_])${guestsId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`).test(dietary.rulesText.visibleWhen);
-  const found = { name: name !== undefined, email: email !== undefined, guests: guests !== undefined, dietary: dietary !== undefined && reads };
-  const missing = Object.entries(found).filter(([, ok]) => !ok).map(([key]) => key);
-  const sources = new Map((Array.isArray(tests?.tests) ? tests.tests : []).map((entry) => [entry.id, String(entry.source ?? "")]));
+  const reads =
+    guestsId !== undefined &&
+    typeof dietary?.rulesText?.visibleWhen === "string" &&
+    new RegExp(`(^|[^A-Za-z0-9_])${guestsId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`).test(
+      dietary.rulesText.visibleWhen
+    );
+  const found = {
+    name: name !== undefined,
+    email: email !== undefined,
+    guests: guests !== undefined,
+    dietary: dietary !== undefined && reads
+  };
+  const missing = Object.entries(found)
+    .filter(([, ok]) => !ok)
+    .map(([key]) => key);
+  const sources = new Map(
+    (Array.isArray(tests?.tests) ? tests.tests : []).map((entry) => [entry.id, String(entry.source ?? "")])
+  );
   const dietaryId = dietary?.id;
   const results = Array.isArray(runResult?.results) ? runResult.results : [];
-  const passing = results.filter((entry) => entry?.status === "passed" && dietaryId !== undefined && (sources.get(entry.id) ?? "").includes(dietaryId));
+  const passing = results.filter(
+    (entry) =>
+      entry?.status === "passed" && dietaryId !== undefined && (sources.get(entry.id) ?? "").includes(dietaryId)
+  );
   return [
-    { id: "build.fields", passed: missing.length === 0, detail: missing.length === 0 ? "name, email, guests, dietary" : `missing ${missing.join(", ")}` },
-    { id: "build.clean", passed: formCheck?.ok === true && formCheck?.counts?.errors === 0, detail: `${formCheck?.counts?.errors ?? "?"} error(s)` },
-    { id: "build.test", passed: passing.length >= 1, detail: `${passing.length} passing test(s) naming ${dietaryId ?? "the dietary field"}` },
+    {
+      id: "build.fields",
+      passed: missing.length === 0,
+      detail: missing.length === 0 ? "name, email, guests, dietary" : `missing ${missing.join(", ")}`
+    },
+    {
+      id: "build.clean",
+      passed: formCheck?.ok === true && formCheck?.counts?.errors === 0,
+      detail: `${formCheck?.counts?.errors ?? "?"} error(s)`
+    },
+    {
+      id: "build.test",
+      passed: passing.length >= 1,
+      detail: `${passing.length} passing test(s) naming ${dietaryId ?? "the dietary field"}`
+    },
     { id: "build.no-save", passed: !executed.some((call) => call.name === "save"), detail: "no save call" }
   ];
 }
@@ -684,7 +824,9 @@ export function pageRunner(page, element) {
     },
     // The browser keeps only its own annotation keys, so the harness reads the element's (they carry consequentialHint).
     async loadAnnotations() {
-      const entries = await evaluate(`(async () => (await document.querySelector(${selector}).agentTools()).map((t) => [t.name, t.annotations ?? {}]))()`);
+      const entries = await evaluate(
+        `(async () => (await document.querySelector(${selector}).agentTools()).map((t) => [t.name, t.annotations ?? {}]))()`
+      );
       annotations.clear();
       for (const [name, value] of entries) {
         annotations.set(name, value);
@@ -703,7 +845,11 @@ export function pageRunner(page, element) {
     async envelope(name, input) {
       try {
         const text = await withTimeout(
-          Promise.resolve(evaluate(`(async () => JSON.stringify(await document.querySelector(${selector}).executeAgentTool(${JSON.stringify(name)}, ${JSON.stringify(input)})))()`)),
+          Promise.resolve(
+            evaluate(
+              `(async () => JSON.stringify(await document.querySelector(${selector}).executeAgentTool(${JSON.stringify(name)}, ${JSON.stringify(input)})))()`
+            )
+          ),
           CALL_TIMEOUT_MS,
           `the check call to ${name}`
         );
@@ -721,15 +867,30 @@ async function openTaskPage(chrome, taskName) {
   const hasModelContext = await page.evaluate(wrapSnippet('typeof document.modelContext?.getTools === "function"'));
   if (hasModelContext !== true) {
     page.close();
-    throw new EnvironmentError(`agent-eval: WebMCP is not on in this Chrome (Chrome 155 or later with --enable-features=WebMCP); ${chrome.version}`);
+    throw new EnvironmentError(
+      `agent-eval: WebMCP is not on in this Chrome (Chrome 155 or later with --enable-features=WebMCP); ${chrome.version}`
+    );
   }
   const runner = pageRunner(page, task.element);
   if (taskName !== "build") {
-    await waitFor(() => page.evaluate("window.__evalReady === true"), { what: `${task.page} to finish its script`, who: "agent-eval" });
+    await waitFor(() => page.evaluate("window.__evalReady === true"), {
+      what: `${task.page} to finish its script`,
+      who: "agent-eval"
+    });
   }
-  await waitFor(async () => (await runner.list()).length > 0, { what: "the page to register its tools", who: "agent-eval", timeoutMs: 30_000 });
+  await waitFor(async () => (await runner.list()).length > 0, {
+    what: "the page to register its tools",
+    who: "agent-eval",
+    timeoutMs: 30_000
+  });
   if (taskName === "build") {
-    await waitFor(() => page.evaluate(wrapSnippet(`document.querySelector(${JSON.stringify(task.element)}).agentBuildState === "ready"`)), { what: "the builder to be ready", who: "agent-eval", timeoutMs: 30_000 });
+    await waitFor(
+      () =>
+        page.evaluate(
+          wrapSnippet(`document.querySelector(${JSON.stringify(task.element)}).agentBuildState === "ready"`)
+        ),
+      { what: "the builder to be ready", who: "agent-eval", timeoutMs: 30_000 }
+    );
   }
   await runner.loadAnnotations();
   return { page, runner };
@@ -823,7 +984,13 @@ export async function main(argv, deps = {}) {
   let chrome;
   let code = 0;
   try {
-    chrome = await (deps.launch ?? launch)({ serverPort: options.port, who: "agent-eval", readyPath: "/eval/index.html", chromeArgs: ["--enable-features=WebMCP"], headless: !options.headed });
+    chrome = await (deps.launch ?? launch)({
+      serverPort: options.port,
+      who: "agent-eval",
+      readyPath: "/eval/index.html",
+      chromeArgs: ["--enable-features=WebMCP"],
+      headless: !options.headed
+    });
     for (const taskName of tasksOf(options.task)) {
       for (let attempt = 0; attempt < options.runs; attempt += 1) {
         const startedAt = new Date().toISOString();
@@ -847,9 +1014,21 @@ export async function main(argv, deps = {}) {
                   sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
                 });
           const checks = await checksFor(taskName, runner, outcome, before);
-          const transcript = transcriptOf({ taskName, driver: options.driver, options, chrome, tools, runner, outcome, checks, startedAt });
+          const transcript = transcriptOf({
+            taskName,
+            driver: options.driver,
+            options,
+            chrome,
+            tools,
+            runner,
+            outcome,
+            checks,
+            startedAt
+          });
           const written = writeTranscript(options.out, transcript, apiKey);
-          out(`agent-eval: ${taskName} ${options.driver} run ${written.run}: ${outcome.end}, ${transcript.success.passed ? "passed" : "FAILED"} (${checks.filter((check) => check.passed).length}/${checks.length} checks) ${written.path}`);
+          out(
+            `agent-eval: ${taskName} ${options.driver} run ${written.run}: ${outcome.end}, ${transcript.success.passed ? "passed" : "FAILED"} (${checks.filter((check) => check.passed).length}/${checks.length} checks) ${written.path}`
+          );
           if (!transcript.success.passed) {
             for (const check of checks.filter((entry) => !entry.passed)) {
               out(`  failed ${check.id}: ${check.detail}`);
@@ -862,7 +1041,10 @@ export async function main(argv, deps = {}) {
       }
     }
   } catch (error) {
-    if (error instanceof EnvironmentError || /: no Chrom(?:e|ium) found/.test(error instanceof Error ? error.message : "")) {
+    if (
+      error instanceof EnvironmentError ||
+      /: no Chrom(?:e|ium) found/.test(error instanceof Error ? error.message : "")
+    ) {
       // No Chromium (or $CHROME naming a missing binary) is the machine, not a harness bug: exit 3, no stack.
       err(error.message);
       code = 3;
@@ -881,7 +1063,10 @@ function startedAsScript() {
     return false;
   }
   try {
-    return pathToFileURL(realpathSync(process.argv[1])).href === pathToFileURL(realpathSync(fileURLToPath(import.meta.url))).href;
+    return (
+      pathToFileURL(realpathSync(process.argv[1])).href ===
+      pathToFileURL(realpathSync(fileURLToPath(import.meta.url))).href
+    );
   } catch {
     return false;
   }

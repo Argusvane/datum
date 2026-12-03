@@ -17,8 +17,25 @@ import { normalizeFormIdentity } from "./controller-form-settings.js";
 import { releaseHeldAction } from "./controller-held-actions.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
-import { validateId, nestingProblemsFor, chromeIdProblemsFor, pageIdProblemsFor, rowBoundProblemsFor, ruleProblemsFor, hookProblemsFor } from "./controller-problems.js";
-import { canonicalJson, isPlainObject, writeRule, UNSET_WHEN_EMPTY, UNSET_WHEN_DEFAULT, removeNestedValue, setNestedValue, getNestedValue } from "./controller-property-paths.js";
+import {
+  validateId,
+  nestingProblemsFor,
+  chromeIdProblemsFor,
+  pageIdProblemsFor,
+  rowBoundProblemsFor,
+  ruleProblemsFor,
+  hookProblemsFor
+} from "./controller-problems.js";
+import {
+  canonicalJson,
+  isPlainObject,
+  writeRule,
+  UNSET_WHEN_EMPTY,
+  UNSET_WHEN_DEFAULT,
+  removeNestedValue,
+  setNestedValue,
+  getNestedValue
+} from "./controller-property-paths.js";
 import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
 import type { FormIdentity, BuilderRootSetting } from "./controller-types.js";
@@ -132,7 +149,10 @@ export function hasPendingChanges(controller: ControllerInternals, componentId?:
 }
 
 /** The drafted {@link BuilderRootSetting} values that differ from what their owners hold now. */
-export function changedRootSettings(controller: ControllerInternals, draft: ComponentDraft): Array<{ setting: BuilderRootSetting; value: string }> {
+export function changedRootSettings(
+  controller: ControllerInternals,
+  draft: ComponentDraft
+): Array<{ setting: BuilderRootSetting; value: string }> {
   return [...(draft.settings?.values() ?? [])].filter((entry) => entry.value !== entry.setting.get());
 }
 
@@ -140,7 +160,13 @@ export function changedRootSettings(controller: ControllerInternals, draft: Comp
  * Buffers a configuration edit. Nothing reaches the tree until {@link commitDraft}. `live`
  * marks a write made under a control still being typed into (see {@link setDraftRules}).
  */
-export function setDraftProperty(controller: ControllerInternals, componentId: string, propertyPath: string, value: unknown, meta: { live?: boolean } = {}): void {
+export function setDraftProperty(
+  controller: ControllerInternals,
+  componentId: string,
+  propertyPath: string,
+  value: unknown,
+  meta: { live?: boolean } = {}
+): void {
   assertSafePropertyPath(propertyPath);
   assertFitsAt(controller, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
   const draft = ensureDraft(controller, componentId);
@@ -155,13 +181,17 @@ export function setDraftProperty(controller: ControllerInternals, componentId: s
   // no edit at all: ticking a box and unticking it again leaves nothing to apply.
   const committedNode = controller.editor.componentTree().find(componentId);
   const committed = getNestedValue(committedNode?.configuration, propertyPath);
-  const unchanged = committed !== undefined ? canonicalJson(value) === canonicalJson(committed) : committedNode !== undefined && showsAsUnset(controller, committedNode, propertyPath, value);
+  const unchanged =
+    committed !== undefined
+      ? canonicalJson(value) === canonicalJson(committed)
+      : committedNode !== undefined && showsAsUnset(controller, committedNode, propertyPath, value);
   if (unchanged && committed !== undefined) {
     setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(committed));
   } else if (
     unchanged ||
     (value === "" && UNSET_WHEN_EMPTY.has(propertyPath)) ||
-    (Object.prototype.hasOwnProperty.call(UNSET_WHEN_DEFAULT, propertyPath) && value === UNSET_WHEN_DEFAULT[propertyPath]!(draft.configuration))
+    (Object.prototype.hasOwnProperty.call(UNSET_WHEN_DEFAULT, propertyPath) &&
+      value === UNSET_WHEN_DEFAULT[propertyPath]!(draft.configuration))
   ) {
     removeNestedValue(draft.configuration as Record<string, unknown>, propertyPath);
   } else {
@@ -187,9 +217,20 @@ export function setDraftProperty(controller: ControllerInternals, componentId: s
  * its field's declared default when it has one, else a blank — nothing, an empty box, an
  * unticked switch.
  */
-export function showsAsUnset(controller: ControllerInternals, node: ComponentNode, propertyPath: string, value: unknown): boolean {
+export function showsAsUnset(
+  controller: ControllerInternals,
+  node: ComponentNode,
+  propertyPath: string,
+  value: unknown
+): boolean {
   const blank = value === undefined || value === null || value === "" || value === false;
-  const field = buildInspectorModel(node, controller.capabilitiesFor(node.type), controller.componentEditorFor(node.type), controller.locale, {})
+  const field = buildInspectorModel(
+    node,
+    controller.capabilitiesFor(node.type),
+    controller.componentEditorFor(node.type),
+    controller.locale,
+    {}
+  )
     .sections.flatMap((section) => section.fields)
     .find((entry) => entry.propertyPath === propertyPath);
   const shown = field?.value;
@@ -200,7 +241,10 @@ export function showsAsUnset(controller: ControllerInternals, node: ComponentNod
  * Writes the draft to the tree as a single undoable edit, then clears it. Refuses — leaving
  * the draft intact so nothing is lost — when the pending id is not usable.
  */
-export function commitDraft(controller: ControllerInternals, componentId: string | undefined = controller.selectedId): boolean {
+export function commitDraft(
+  controller: ControllerInternals,
+  componentId: string | undefined = controller.selectedId
+): boolean {
   if (!componentId) {
     return false;
   }
@@ -284,7 +328,14 @@ export function commitDraft(controller: ControllerInternals, componentId: string
   const isRoot = componentId === controller.rootId();
   const nextConfiguration = (() => {
     const edited = controller.normalizeCommitHook ? controller.editedNode(componentId) : undefined;
-    return (edited && controller.normalizeCommitHook?.({ ...edited, configuration: draft.configuration }, controller.editor.snapshot())) ?? draft.configuration;
+    return (
+      (edited &&
+        controller.normalizeCommitHook?.(
+          { ...edited, configuration: draft.configuration },
+          controller.editor.snapshot()
+        )) ??
+      draft.configuration
+    );
   })();
 
   // An identity-only save must not spend an undo entry on an identical tree edit; the
@@ -298,7 +349,14 @@ export function commitDraft(controller: ControllerInternals, componentId: string
   let translations = controller.translationsValue ?? {};
   const renamedTexts: RenamedTextId[] = [];
   if (treeChanged) {
-    translations = sweepConfigurationTexts(translations, componentId, isRoot, node?.configuration, nextConfiguration, renamedTexts);
+    translations = sweepConfigurationTexts(
+      translations,
+      componentId,
+      isRoot,
+      node?.configuration,
+      nextConfiguration,
+      renamedTexts
+    );
   }
   const translationsStep = translationsCommand(controller, controller.translationsValue, translations);
   let edit: BuilderCommand | undefined;
@@ -307,12 +365,7 @@ export function commitDraft(controller: ControllerInternals, componentId: string
     const commands: BuilderCommand[] = [];
     if (treeChanged) {
       commands.push(
-        new EditComponentCommand(
-          controller.editor.componentTree(),
-          componentId,
-          nextConfiguration,
-          draft.rules
-        )
+        new EditComponentCommand(controller.editor.componentTree(), componentId, nextConfiguration, draft.rules)
       );
       // A grid whose column count shrank takes the orphaned columns' children with it, in
       // the same undo entry — to the author that is one edit.
@@ -330,7 +383,10 @@ export function commitDraft(controller: ControllerInternals, componentId: string
     edit = commands.length === 1 && first ? first : new CompositeCommand(first?.id ?? "EDIT_COMPONENT", commands);
     // Saved with a new id, the edit is the first part of the rename's entry: one Save, one Undo.
     if (nextId === componentId) {
-      moved = treeChanged && movesData(node?.configuration, nextConfiguration) ? executeMovingData(controller, edit) : (controller.editor.execute(edit), undefined);
+      moved =
+        treeChanged && movesData(node?.configuration, nextConfiguration)
+          ? executeMovingData(controller, edit)
+          : (controller.editor.execute(edit), undefined);
     }
     controller.announceRenames(renamedTexts);
   }
@@ -372,7 +428,15 @@ export function commitDraft(controller: ControllerInternals, componentId: string
  * component's open draft too, so the draft's Save never writes back what it was opened over and
  * the canvas preview does not fall behind the tree. Whether any edit had a draft open.
  */
-export function keepDraftsInStep(controller: ControllerInternals, edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>): boolean {
+export function keepDraftsInStep(
+  controller: ControllerInternals,
+  edits: ReadonlyArray<{
+    componentId: string;
+    propertyPath: string;
+    value: unknown;
+    target?: "rules" | "children" | undefined;
+  }>
+): boolean {
   let kept = false;
   for (const edit of edits) {
     const draft = controller.drafts.get(edit.componentId);
@@ -399,7 +463,10 @@ export function keepDraftsInStep(controller: ControllerInternals, edits: Readonl
  * Each open draft's rules as `rewrite` leaves them, as one command for the step being made
  * ({@link DraftRulesCommand}); `undefined` when it leaves every draft's rules as they are.
  */
-export function draftRulesCommand(controller: ControllerInternals, rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined): DraftRulesCommand | undefined {
+export function draftRulesCommand(
+  controller: ControllerInternals,
+  rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined
+): DraftRulesCommand | undefined {
   const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
   for (const [id, draft] of controller.drafts) {
     if (!isPlainObject(draft.rules)) {
@@ -419,7 +486,12 @@ export function draftRulesCommand(controller: ControllerInternals, rewrite: (com
  * beyond it go with it (`CommandHistory.undo`), and {@link dropError} says so on the canvas.
  * Drafts of components the step took away go with them.
  */
-export function stepThroughHistory(controller: ControllerInternals, step: () => void, taken: string, beyond: string): void {
+export function stepThroughHistory(
+  controller: ControllerInternals,
+  step: () => void,
+  taken: string,
+  beyond: string
+): void {
   controller.stepping = true;
   // What each open draft's component looks like before the step (a copy: a command may edit
   // the node in place), and the tree's shape. A step that changes the component must not
@@ -455,7 +527,10 @@ export function stepThroughHistory(controller: ControllerInternals, step: () => 
       // A step that changes the tree's shape (a rename, a removal) changes another component only
       // in its rules, as it follows the id or clears the references to it: that component's
       // draft is re-set like any other step's, so the author's pending edits stay.
-      const rulesOnly = node !== undefined && was !== undefined && ownSignature(controller, node, "rules") === ownSignature(controller, was, "rules");
+      const rulesOnly =
+        node !== undefined &&
+        was !== undefined &&
+        ownSignature(controller, node, "rules") === ownSignature(controller, was, "rules");
       if (!node || !was || (structural && !rulesOnly) || !restoreIntoDraft(controller, id, draft, was, node)) {
         controller.drafts.delete(id);
         // A prompt asking about that draft would ask about nothing; it goes with it, and so
@@ -477,7 +552,11 @@ export function stepThroughHistory(controller: ControllerInternals, step: () => 
 }
 
 /** A node's own content, children (and `without`) left out: what a draft of it edits. */
-export function ownSignature(controller: ControllerInternals, node: ComponentNode, without?: keyof ComponentNode): string {
+export function ownSignature(
+  controller: ControllerInternals,
+  node: ComponentNode,
+  without?: keyof ComponentNode
+): string {
   return JSON.stringify({ ...node, children: undefined, ...(without ? { [without]: undefined } : {}) });
 }
 
@@ -488,12 +567,24 @@ export function ownSignature(controller: ControllerInternals, node: ComponentNod
  * what both the tree and the draft hold. `false` when the step changed more than that, or
  * when nothing is left pending: the caller discards the draft (and any prompt held on it) then.
  */
-export function restoreIntoDraft(controller: ControllerInternals, id: string, draft: ComponentDraft, was: ComponentNode, now: ComponentNode): boolean {
-  const rest = (node: ComponentNode): string => JSON.stringify({ ...node, configuration: undefined, rules: undefined, children: undefined });
+export function restoreIntoDraft(
+  controller: ControllerInternals,
+  id: string,
+  draft: ComponentDraft,
+  was: ComponentNode,
+  now: ComponentNode
+): boolean {
+  const rest = (node: ComponentNode): string =>
+    JSON.stringify({ ...node, configuration: undefined, rules: undefined, children: undefined });
   if (rest(was) !== rest(now)) {
     return false;
   }
-  draft.configuration = restoreTouchedPaths(isPlainObject(draft.configuration) ? draft.configuration : {}, was.configuration, now.configuration) ?? {};
+  draft.configuration =
+    restoreTouchedPaths(
+      isPlainObject(draft.configuration) ? draft.configuration : {},
+      was.configuration,
+      now.configuration
+    ) ?? {};
   // A rule the author edited in the draft keeps their text: the step's own rewrite of the
   // drafts' rules (a rename followed, a removal's references) has already been taken back or
   // made again on it, and the tree's copy of the rule would lose what they added.

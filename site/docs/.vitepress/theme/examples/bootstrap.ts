@@ -50,7 +50,13 @@ export const bootstrapExample: ExampleSpec = {
   title: "A form drawn with Bootstrap",
   options: [
     { key: "brand", label: "Add the site's own brand.css", default: true },
-    { key: "accent", label: "Brand colour", default: "purple", when: (options) => options.brand === true, choices: Object.entries(ACCENTS).map(([value, accent]) => ({ value, label: accent.name })) },
+    {
+      key: "accent",
+      label: "Brand colour",
+      default: "purple",
+      when: (options) => options.brand === true,
+      choices: Object.entries(ACCENTS).map(([value, accent]) => ({ value, label: accent.name }))
+    },
     { key: "square", label: "Square corners", default: false, when: (options) => options.brand === true }
   ],
   rewrites: {
@@ -93,6 +99,15 @@ export const bootstrapExample: ExampleSpec = {
     );
   },
   files(options) {
-    return options.brand ? [{ title: "brand.css", lang: "css", path: "/css/brand.css", code: brandSheet(String(options.accent), options.square === true) }] : [];
+    return options.brand
+      ? [
+          {
+            title: "brand.css",
+            lang: "css",
+            path: "/css/brand.css",
+            code: brandSheet(String(options.accent), options.square === true)
+          }
+        ]
+      : [];
   }
 };

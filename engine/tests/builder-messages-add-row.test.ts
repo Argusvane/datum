@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_PROPERTIES_TAG,
+  defineBuilderPanels,
+  type DatumBuilderPropertiesElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.js";
 

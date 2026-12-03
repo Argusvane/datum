@@ -64,7 +64,11 @@ export function createDatumStepsAdapter(options: DatumStepsOptions = {}): StepsA
       ?hidden=${!step.shown}
     >${heading(
       state.level + 1,
-      { id: step.headingId, className: classes("datum-form__step-heading", step.hideLabel && "datum-form__visually-hidden"), focusable: true },
+      {
+        id: step.headingId,
+        className: classes("datum-form__step-heading", step.hideLabel && "datum-form__visually-hidden"),
+        focusable: true
+      },
       html`${stepTag(state, index + 1)}<span class="datum-form__step-heading-text">${step.label}</span>`
     )}<div class="datum-form__step-body">${step.content}</div></section>`;
 
@@ -79,7 +83,10 @@ export function createDatumStepsAdapter(options: DatumStepsOptions = {}): StepsA
       if (state.flat || state.steps.length === 0) {
         return html`<div class=${rootClass} data-step-container=${state.id}>${panels}</div>`;
       }
-      const activeIndex = Math.max(0, state.steps.findIndex((step) => step.shown));
+      const activeIndex = Math.max(
+        0,
+        state.steps.findIndex((step) => step.shown)
+      );
       const textEntries = controls.stepSegments === "text";
       const entries = state.steps.map((step, index) => {
         const inner = html`<span class="datum-form__step-number" aria-hidden="true">${index + 1}</span><span class="datum-form__step-name">${step.label}</span>${step.statusText ? html`<span class="datum-form__visually-hidden"> ${step.statusText}</span>` : nothing}`;
@@ -92,7 +99,9 @@ export function createDatumStepsAdapter(options: DatumStepsOptions = {}): StepsA
       // The progress line: a polite live region so an in-page step change is heard, or, where the steps are pages, a plain caption.
       const plain = controls.stepPages === "plain";
       const progress = html`<span class="datum-form__step-counter">${activeIndex + 1}</span><span class="datum-form__step-progress-text">${state.progress}</span><span class="datum-form__step-current">${state.steps[activeIndex]?.label ?? ""}</span>`;
-      const line = plain ? html`<span class="datum-form__step-progress">${progress}</span>` : html`<p class="datum-form__step-progress" aria-live="polite">${progress}</p>`;
+      const line = plain
+        ? html`<span class="datum-form__step-progress">${progress}</span>`
+        : html`<p class="datum-form__step-progress" aria-live="polite">${progress}</p>`;
       const list = html`<ol class="datum-form__step-list">${entries}</ol>`;
       const stepBack = state.back;
       const back = stepBack

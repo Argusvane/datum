@@ -8,8 +8,16 @@ import { SubmissionModeRegistry } from "../form-engine/core/submission/submissio
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { defineDatumFormRendererElement, DATUM_FORM_RENDERER_TAG, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormRendererElement,
+  DATUM_FORM_RENDERER_TAG,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 import { extendBinding } from "../form-engine/render/live/contract.js";
 import { registerBinding } from "../form-engine/render/live/binding-registry.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
@@ -27,18 +35,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const VERSION: SubmissionVersionContext = { form: { id: "seam", version: "1.0.0" }, client: { runtimeVersion: "test", rendererVersion: "test", schemaVersion: "1.0.0" } };
+const VERSION: SubmissionVersionContext = {
+  form: { id: "seam", version: "1.0.0" },
+  client: { runtimeVersion: "test", rendererVersion: "test", schemaVersion: "1.0.0" }
+};
 
 const wait = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function definitionOf(content: ComponentNode[], configuration: Record<string, unknown> = {}): FormDefinition {
-  return { id: "seam", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration, children: { content } } } as FormDefinition;
+  return {
+    id: "seam",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration, children: { content } }
+  } as FormDefinition;
 }
 
 function runtimeFor(definition: FormDefinition): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+  return new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+  });
 }
 
 async function mount(runtime: FormRuntime, setup?: (element: DatumFormRendererElement) => void) {
@@ -51,14 +70,17 @@ async function mount(runtime: FormRuntime, setup?: (element: DatumFormRendererEl
   return { element, root: element.shadowRoot! };
 }
 
-const input = (root: ShadowRoot, componentId: string): HTMLInputElement => root.querySelector<HTMLInputElement>(`[data-component-id="${componentId}"] input`)!;
+const input = (root: ShadowRoot, componentId: string): HTMLInputElement =>
+  root.querySelector<HTMLInputElement>(`[data-component-id="${componentId}"] input`)!;
 const typeInto = (box: HTMLInputElement, value: string): void => {
   box.value = value;
   box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
 };
 /** Every heading drawn, as `h<level>:<text>`, in document order. */
 const headings = (root: ShadowRoot): string[] =>
-  Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6")).map((heading) => `${heading.localName}:${(heading.textContent ?? "").replace(/\s+/g, " ").trim()}`);
+  Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6")).map(
+    (heading) => `${heading.localName}:${(heading.textContent ?? "").replace(/\s+/g, " ").trim()}`
+  );
 
 const fields = (): ComponentNode[] => [
   { id: "age", type: "number", configuration: { label: "Age" } } as ComponentNode,
@@ -99,7 +121,12 @@ describe("headingLevel through the outline", () => {
   const form = () =>
     definitionOf(
       [
-        { id: "card", type: "panel", configuration: { label: "Details" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Your name", required: true } }] } } as ComponentNode
+        {
+          id: "card",
+          type: "panel",
+          configuration: { label: "Details" },
+          children: { content: [{ id: "name", type: "text", configuration: { label: "Your name", required: true } }] }
+        } as ComponentNode
       ],
       { title: "Grant application" }
     );
@@ -114,7 +141,10 @@ describe("headingLevel through the outline", () => {
     await element.painted();
     expect(headings(root)).toEqual(["h3:Grant application", "h4:1 error", "h4:Details"]);
     const alert = root.querySelector("[data-datum-summary] [role=alert]");
-    expect(root.getElementById(alert?.getAttribute("aria-labelledby") ?? "")?.localName ?? alert?.querySelector("h4")?.localName).toBe("h4");
+    expect(
+      root.getElementById(alert?.getAttribute("aria-labelledby") ?? "")?.localName ??
+        alert?.querySelector("h4")?.localName
+    ).toBe("h4");
 
     element.headingLevel = 1;
     await element.painted();
@@ -183,24 +213,46 @@ describe("the host toolbar and a binding registered late", () => {
   it("takes the binding's words once a binding is registered under the id it names", async () => {
     defineDatumFormHostElement();
     const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    const runtime = runtimeFor(definitionOf(fields(), { localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } }));
+    const runtime = runtimeFor(
+      definitionOf(fields(), {
+        localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
+      })
+    );
     runtime.setLocale("fr");
     host.runtime = runtime;
     host.binding = "seam-late-pack";
     document.body.append(host);
     const label = () => host.shadowRoot!.querySelector('[part="validate-label"]')!.textContent;
     expect(label()).toBe("Validate");
-    registerBinding(extendBinding(createDatumBinding(), { id: "seam-late-pack", label: "Late", texts: { fr: { validateLabel: "Valider (tard)" } } }));
+    registerBinding(
+      extendBinding(createDatumBinding(), {
+        id: "seam-late-pack",
+        label: "Late",
+        texts: { fr: { validateLabel: "Valider (tard)" } }
+      })
+    );
     await wait(0);
     expect(label()).toBe("Valider (tard)");
 
     // Off the page it hears the registry no more; back on, it does again.
     host.remove();
     await wait(0);
-    registerBinding(extendBinding(createDatumBinding(), { id: "seam-late-pack", label: "Late", texts: { fr: { validateLabel: "Valider (encore)" } } }));
+    registerBinding(
+      extendBinding(createDatumBinding(), {
+        id: "seam-late-pack",
+        label: "Late",
+        texts: { fr: { validateLabel: "Valider (encore)" } }
+      })
+    );
     expect(label()).toBe("Valider (tard)");
     document.body.append(host);
-    registerBinding(extendBinding(createDatumBinding(), { id: "seam-late-pack", label: "Late", texts: { fr: { validateLabel: "Valider (de retour)" } } }));
+    registerBinding(
+      extendBinding(createDatumBinding(), {
+        id: "seam-late-pack",
+        label: "Late",
+        texts: { fr: { validateLabel: "Valider (de retour)" } }
+      })
+    );
     await wait(0);
     expect(label()).toBe("Valider (de retour)");
   });

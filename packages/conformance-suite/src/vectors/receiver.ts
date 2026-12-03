@@ -22,7 +22,11 @@ const placeholder = { kind: "raw", route: "validate", body: "" } as const;
 
 /** The variants of a vector, from its endpoint rows (what the row sends is in the spec, which `explain` points at). */
 function variantsOf(id: string): Variant[] {
-  return (RECEIVER_ENDPOINT_SPECS[id]?.rows ?? []).map((row) => ({ id: row.id, input: placeholder, expect: row.expect }));
+  return (RECEIVER_ENDPOINT_SPECS[id]?.rows ?? []).map((row) => ({
+    id: row.id,
+    input: placeholder,
+    expect: row.expect
+  }));
 }
 
 function receiver(options: {
@@ -51,17 +55,51 @@ function receiver(options: {
 }
 
 export const RECEIVER_VECTORS: Vector[] = [
-  receiver({ id: "REC-01", title: "A body that is not a JSON object (empty, truncated, a scalar, invalid UTF-8) is refused 400 bad_document" }),
+  receiver({
+    id: "REC-01",
+    title: "A body that is not a JSON object (empty, truncated, a scalar, invalid UTF-8) is refused 400 bad_document"
+  }),
   receiver({ id: "REC-02", title: "A number JSON cannot hold (1e999) is refused 400 bad_document, never a 5xx" }),
   receiver({ id: "REC-03", title: "A body over the limit is refused 413 bad_document" }),
   receiver({ id: "REC-04", title: "Values nested past the depth limit are refused 400 bad_document, never a 5xx" }),
-  receiver({ id: "REC-05", title: "A body for another form, without values, with a bad scope or page, or a check sent as a submission is refused 400 bad_document", tests: [{ path: TESTS.hardening }] }),
-  receiver({ id: "REC-06", title: "A document for another or older form version is refused 409 (form.outdated, version_superseded)", tests: [{ path: TESTS.hardening, name: "judges only the current version" }] }),
-  receiver({ id: "REC-07", title: "A locale that is not a short language tag is refused 400 bad_document on submit and never breaks a check", tests: [{ path: TESTS.hardening, name: "holds a locale" }] }),
-  receiver({ id: "REC-08", title: "A signed wrapper holds only format, payload and signatures: a sibling member or a missing part is refused 400 bad_document", tests: [{ path: TESTS.hardening, name: "refuses unknown siblings" }] }),
-  receiver({ id: "REC-09", title: "An unknown journey is a typed rejection (journey.unknown), on a check and on a submission" }),
-  receiver({ id: "REC-10", title: "An unknown form, a GET on the check route, text/plain or no content type are refused with a 4xx, never a 5xx", severity: "S4", attacker: "network" }),
-  receiver({ id: "REC-11", title: "Hostile keys (__proto__, constructor, toString) on the wire give a verdict and echo nothing", severity: "S2" }),
+  receiver({
+    id: "REC-05",
+    title:
+      "A body for another form, without values, with a bad scope or page, or a check sent as a submission is refused 400 bad_document",
+    tests: [{ path: TESTS.hardening }]
+  }),
+  receiver({
+    id: "REC-06",
+    title: "A document for another or older form version is refused 409 (form.outdated, version_superseded)",
+    tests: [{ path: TESTS.hardening, name: "judges only the current version" }]
+  }),
+  receiver({
+    id: "REC-07",
+    title: "A locale that is not a short language tag is refused 400 bad_document on submit and never breaks a check",
+    tests: [{ path: TESTS.hardening, name: "holds a locale" }]
+  }),
+  receiver({
+    id: "REC-08",
+    title:
+      "A signed wrapper holds only format, payload and signatures: a sibling member or a missing part is refused 400 bad_document",
+    tests: [{ path: TESTS.hardening, name: "refuses unknown siblings" }]
+  }),
+  receiver({
+    id: "REC-09",
+    title: "An unknown journey is a typed rejection (journey.unknown), on a check and on a submission"
+  }),
+  receiver({
+    id: "REC-10",
+    title:
+      "An unknown form, a GET on the check route, text/plain or no content type are refused with a 4xx, never a 5xx",
+    severity: "S4",
+    attacker: "network"
+  }),
+  receiver({
+    id: "REC-11",
+    title: "Hostile keys (__proto__, constructor, toString) on the wire give a verdict and echo nothing",
+    severity: "S2"
+  }),
   receiver({
     id: "REC-12",
     title:
@@ -69,7 +107,11 @@ export const RECEIVER_VECTORS: Vector[] = [
     attacker: "network",
     tests: [{ path: TESTS.hardening, name: "replay" }]
   }),
-  receiver({ id: "REC-13", title: "A check stores nothing: the form's record count is the same after it", tests: [{ path: TESTS.http }] }),
+  receiver({
+    id: "REC-13",
+    title: "A check stores nothing: the form's record count is the same after it",
+    tests: [{ path: TESTS.http }]
+  }),
   vector({
     id: "REC-14",
     title: "A 429 carries a JSON body with the code flood (judged only when the run met one; never provoked)",
@@ -84,19 +126,39 @@ export const RECEIVER_VECTORS: Vector[] = [
   }),
   vector({
     id: "REC-16",
-    title: "A 503 carries a JSON body with a typed code (server.busy, server.unavailable, validator_unavailable, data_source.unavailable, or a failed run: wasm.execution_error, outcome_too_large, definition.tooDeep); judged only when the run met one, never provoked",
+    title:
+      "A 503 carries a JSON body with a typed code (server.busy, server.unavailable, validator_unavailable, data_source.unavailable, or a failed run: wasm.execution_error, outcome_too_large, definition.tooDeep); judged only when the run met one, never provoked",
     class: "receiver",
     severity: "S4",
     attacker: "network",
     provenance: { tests: [] },
     gate: { status: "advisory" },
     input: placeholder,
-    expect: { op: "refusal", anyOf: ["unavailable"], codes: ["server.busy", "server.unavailable", "validator_unavailable", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep"] },
-    applies: { program: false, endpoint: { note: "derived: judged over any 503 the run met (a saturated sandbox answers 503 server.busy with Retry-After; a run that failed answers 503 with its own code and no Retry-After; the suite never saturates one)" }, parity: false }
+    expect: {
+      op: "refusal",
+      anyOf: ["unavailable"],
+      codes: [
+        "server.busy",
+        "server.unavailable",
+        "validator_unavailable",
+        "data_source.unavailable",
+        "wasm.execution_error",
+        "outcome_too_large",
+        "definition.tooDeep"
+      ]
+    },
+    applies: {
+      program: false,
+      endpoint: {
+        note: "derived: judged over any 503 the run met (a saturated sandbox answers 503 server.busy with Retry-After; a run that failed answers 503 with its own code and no Retry-After; the suite never saturates one)"
+      },
+      parity: false
+    }
   }),
   vector({
     id: "SEC-05",
-    title: "Over every response: no 5xx other than a typed 503, bodies are JSON of the contract's shape, and no stack trace, host path or secret marker",
+    title:
+      "Over every response: no 5xx other than a typed 503, bodies are JSON of the contract's shape, and no stack trace, host path or secret marker",
     class: "secrecy",
     severity: "S3",
     attacker: "network",

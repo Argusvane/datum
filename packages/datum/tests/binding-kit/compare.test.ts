@@ -3,7 +3,19 @@ import { join } from "node:path";
 import { KIT, load } from "./load.js";
 
 const mod = () => load(join(KIT, "lib", "compare.mjs"));
-const box = (over: object = {}) => ({ el: "label", text: "Name", x: 0, y: 0, w: 100, h: 20, font: "19px 400 normal Arial / 25px", color: "rgb(0, 0, 0)", background: "rgba(0, 0, 0, 0)", border: "0px 0px 0px 0px none rgb(0, 0, 0)", ...over });
+const box = (over: object = {}) => ({
+  el: "label",
+  text: "Name",
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 20,
+  font: "19px 400 normal Arial / 25px",
+  color: "rgb(0, 0, 0)",
+  background: "rgba(0, 0, 0, 0)",
+  border: "0px 0px 0px 0px none rgb(0, 0, 0)",
+  ...over
+});
 
 describe("comparing drawn trees", () => {
   it("diffs lines by side", async () => {
@@ -16,7 +28,11 @@ describe("comparing drawn trees", () => {
 
   it("drops ignored lines from both sides before comparing", async () => {
     const { compareTexts } = await mod();
-    const result = compareTexts(["x", "[live] [sr] You have 3", "y"], ["x", "y"], [{ match: "^\\[live\\]", reason: "announcer" }]);
+    const result = compareTexts(
+      ["x", "[live] [sr] You have 3", "y"],
+      ["x", "y"],
+      [{ match: "^\\[live\\]", reason: "announcer" }]
+    );
     expect(result.equal).toBe(true);
     expect(compareTexts(["x"], ["y"]).equal).toBe(false);
   });
@@ -33,6 +49,8 @@ describe("comparing drawn trees", () => {
   it("leaves out elements an ignore entry matches, on both sides", async () => {
     const { compareBoxes } = await mod();
     const status = box({ text: "You have 10 characters r", w: 1, h: 1 });
-    expect(compareBoxes([box(), status], [box()], 1, [{ match: "^You have", reason: "announcer" }]).mismatches).toEqual([]);
+    expect(compareBoxes([box(), status], [box()], 1, [{ match: "^You have", reason: "announcer" }]).mismatches).toEqual(
+      []
+    );
   });
 });

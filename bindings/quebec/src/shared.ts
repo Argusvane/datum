@@ -24,21 +24,30 @@ export type { Lit };
 export const esc = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** A class list from names, skipping empty ones. */
-export const cls = (...names: ReadonlyArray<string | false | undefined>): string => names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
+export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
+  names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
 
 /** The error text a component takes: every blocking error, in the order Datum raised them, escaped. */
-export const errorText = (s: Pick<FieldState, "errors">): string | undefined => (s.errors.length > 0 ? esc(s.errors.join("; ")) : undefined);
+export const errorText = (s: Pick<FieldState, "errors">): string | undefined =>
+  s.errors.length > 0 ? esc(s.errors.join("; ")) : undefined;
 
 /** The width the author asked for with `qc-size-xs` .. `qc-size-xl` (the binding's vocabulary, `cssClasses`). */
-export const sizeOf = (s: Pick<FieldState, "classNames">): string | undefined => s.classNames.map((name) => /^qc-size-(xs|sm|md|lg|xl)$/.exec(name)?.[1]).find(Boolean);
+export const sizeOf = (s: Pick<FieldState, "classNames">): string | undefined =>
+  s.classNames.map((name) => /^qc-size-(xs|sm|md|lg|xl)$/.exec(name)?.[1]).find(Boolean);
 
 export const hasClass = (s: Pick<FieldState, "classNames">, name: string): boolean => s.classNames.includes(name);
 
 /** A heading of `level` (1 to 6), clamped. */
-export const levelOf = (level: number): number => Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
+export const levelOf = (level: number): number =>
+  Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
 
 /** A heading element at `level` with the given id and class. */
-export function headingAt(lit: Lit, level: number, props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean }, content: TemplateResult | string): TemplateResult {
+export function headingAt(
+  lit: Lit,
+  level: number,
+  props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean },
+  content: TemplateResult | string
+): TemplateResult {
   const { html, ifDefined, nothing } = lit;
   const id = ifDefined(props.id);
   const tabindex = props.focusable === true ? "-1" : nothing;
@@ -64,7 +73,11 @@ export const errorIcon = (lit: Lit): TemplateResult =>
   lit.html`<qc-icon icon="warning" color="red-regular" width="var(--error-icon-width)" height="var(--error-icon-height)" aria-hidden="true"></qc-icon>`;
 
 /** `FormError`'s markup for an error Datum draws itself (a date, a native select, a grid): the DS's own class and alert role. */
-export const formError = (lit: Lit, s: { errors: readonly string[]; errorId?: string | undefined }, extra = ""): View =>
+export const formError = (
+  lit: Lit,
+  s: { errors: readonly string[]; errorId?: string | undefined },
+  extra = ""
+): View =>
   s.errors.length === 0
     ? lit.nothing
     : lit.html`<div id=${lit.ifDefined(s.errorId)} class=${cls("qc-form-error", extra)} role="alert">${errorIcon(lit)}<span>${s.errors.join("; ")}</span></div>`;
@@ -75,7 +88,9 @@ export const labelText = (lit: Lit, text: string, required: boolean): TemplateRe
 
 /** The hint as the toolkit styles a description (`.qc-description`, restated in css.ts outside qc-textfield). */
 export const description = (lit: Lit, s: Pick<FieldState, "hint" | "hintId">, extra = ""): View =>
-  s.hint === undefined || s.hint === "" ? lit.nothing : lit.html`<div id=${lit.ifDefined(s.hintId)} class=${cls("qc-description", extra)}>${s.hint}</div>`;
+  s.hint === undefined || s.hint === ""
+    ? lit.nothing
+    : lit.html`<div id=${lit.ifDefined(s.hintId)} class=${cls("qc-description", extra)}>${s.hint}</div>`;
 
 /**
  * A field's warnings and info, drawn with the design system's notice (`qc-notice`, types
@@ -160,11 +175,16 @@ export function keepIds(control: () => Element | null | undefined): () => void {
  * component's own shadow tree, whose ids a slotted control cannot name. Removed when there is
  * nothing to say.
  */
-export function describeText(element: Element | null | undefined, s: { hint?: string | undefined; errors: readonly string[] }): void {
+export function describeText(
+  element: Element | null | undefined,
+  s: { hint?: string | undefined; errors: readonly string[] }
+): void {
   if (!element) {
     return;
   }
-  const text = [s.hint, ...s.errors].filter((part): part is string => typeof part === "string" && part !== "").join(" ");
+  const text = [s.hint, ...s.errors]
+    .filter((part): part is string => typeof part === "string" && part !== "")
+    .join(" ");
   if (text === "") {
     element.removeAttribute("aria-description");
   } else if (element.getAttribute("aria-description") !== text) {

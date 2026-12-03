@@ -13,7 +13,13 @@
  */
 import type { Journey, JourneyConfiguration } from "../../core/schema/journey.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { effectiveDefaultJourneyId, journeysOf, replaceJourney, unlistedJourneysOf, type UnlistedJourney } from "./journey-catalog.js";
+import {
+  effectiveDefaultJourneyId,
+  journeysOf,
+  replaceJourney,
+  unlistedJourneysOf,
+  type UnlistedJourney
+} from "./journey-catalog.js";
 import { renameReferencesInConfiguration } from "./journey-references.js";
 import { isRecord } from "../../core/util/values.js";
 
@@ -61,7 +67,10 @@ export function journeyHasOnePage(journey: Journey | undefined, tree?: Component
   if (page === undefined || (page.kind ?? "questions") !== "questions" || (page.routes ?? []).length > 0) {
     return false;
   }
-  return tree === undefined || !(tree.children?.[JOURNEY_PAGES_SLOT] ?? []).some((page) => (page.children?.[JOURNEY_ROUTES_SLOT] ?? []).length > 0);
+  return (
+    tree === undefined ||
+    !(tree.children?.[JOURNEY_PAGES_SLOT] ?? []).some((page) => (page.children?.[JOURNEY_ROUTES_SLOT] ?? []).length > 0)
+  );
 }
 
 /**

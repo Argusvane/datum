@@ -8,7 +8,13 @@ import type { JourneyConfiguration } from "../form-engine/core/schema/journey.js
 import type { ComponentNode, FormDefinition, LocalizationConfiguration } from "../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_JOURNEYS } from "./fixtures/agent-builder-definitions.js";
 import { documentController, documentsBuilder } from "./fixtures/agent-builder-documents-fakes.js";
-import { contactRequestController, contactRequestRoot, okOf, refusalOf, type AgentBuilder } from "./fixtures/agent-builder.js";
+import {
+  contactRequestController,
+  contactRequestRoot,
+  okOf,
+  refusalOf,
+  type AgentBuilder
+} from "./fixtures/agent-builder.js";
 
 /**
  * The `remove_part` tool's body: a
@@ -35,7 +41,10 @@ function removePart(builder: AgentBuilder, input: Record<string, unknown>): Retu
 function bilingualController(): BuilderController {
   const root: ComponentNode = contactRequestRoot();
   const content = root.children?.content ?? [];
-  const label = (index: number): { id: string; label: string } => ({ id: content[index]!.id, label: (content[index]!.configuration as { label: string }).label });
+  const label = (index: number): { id: string; label: string } => ({
+    id: content[index]!.id,
+    label: (content[index]!.configuration as { label: string }).label
+  });
   const [first, second] = [label(0), label(1)];
   const controller = contactRequestController({ root });
   controller.replaceTranslations(
@@ -53,7 +62,12 @@ function bilingualController(): BuilderController {
 }
 
 function guard(id: string): LeaveGuard {
-  return { pending: () => true, subject: () => ({ id, label: id, blocked: false }), save: () => true, discard: () => undefined };
+  return {
+    pending: () => true,
+    subject: () => ({ id, label: id, blocked: false }),
+    save: () => true,
+    discard: () => undefined
+  };
 }
 
 /** A definition whose journeys hold a name, over `controller`: the designer's block the default-language removal must rewrite. */
@@ -64,7 +78,9 @@ function withFrenchJourney(controller: BuilderController): () => FormDefinition 
     version: "1.0.0",
     schemaVersion: "1",
     root: controller.snapshot(),
-    ...(controller.localization() !== undefined ? { localization: controller.localization() as LocalizationConfiguration } : {}),
+    ...(controller.localization() !== undefined
+      ? { localization: controller.localization() as LocalizationConfiguration }
+      : {}),
     journey
   });
 }
@@ -73,7 +89,11 @@ describe("remove_part { kind: 'language' }: one history step", () => {
   it("removes the language and every translation in it, one step that history { action: 'undo' } takes back", async () => {
     const set = documentsBuilder({ controller: bilingualController() });
     const controller = set.builder.controller;
-    const before = { localization: controller.localization(), root: JSON_OF(controller.snapshot()), translations: controller.translations() };
+    const before = {
+      localization: controller.localization(),
+      root: JSON_OF(controller.snapshot()),
+      translations: controller.translations()
+    };
     const removed = okOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }));
     expect(removed).toMatchObject({
       tool: "remove_part",
@@ -102,7 +122,10 @@ describe("remove_part { kind: 'language' }: one history step", () => {
     const set = documentsBuilder();
     const removed = okOf(await removePart(set.builder, { kind: "language", id: "en" }));
     expect(removed.language).toEqual({ translationsRemoved: 0, newDefault: "fr-CA", nowSingleLanguage: true });
-    expect(set.builder.controller.localization()).toMatchObject({ defaultLocale: "fr-CA", supportedLocales: [{ code: "fr-CA" }] });
+    expect(set.builder.controller.localization()).toMatchObject({
+      defaultLocale: "fr-CA",
+      supportedLocales: [{ code: "fr-CA" }]
+    });
   });
 
   it("refuses a code the form does not declare (case included) with the codes it does", async () => {
@@ -112,7 +135,13 @@ describe("remove_part { kind: 'language' }: one history step", () => {
         code: "locale-unsupported",
         retryable: false,
         hint: "Use one of the form's language codes; languages { action: 'add' } adds one.",
-        details: { locale: code, supported: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français (Canada)" }] }
+        details: {
+          locale: code,
+          supported: [
+            { code: "en", label: "English" },
+            { code: "fr-CA", label: "Français (Canada)" }
+          ]
+        }
       });
     }
     expect(set.builder.controller.localization()?.supportedLocales).toHaveLength(2);
@@ -120,7 +149,10 @@ describe("remove_part { kind: 'language' }: one history step", () => {
 
   it("answers feature-off with the languages feature off", async () => {
     const set = documentsBuilder({ featureOn: { languages: false } });
-    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({ code: "feature-off", details: { feature: "languages" } });
+    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({
+      code: "feature-off",
+      details: { feature: "languages" }
+    });
   });
 
   it("yields to the Form panel's root draft and the Languages workspace's typed cells, raising no prompt", async () => {
@@ -128,10 +160,16 @@ describe("remove_part { kind: 'language' }: one history step", () => {
     const form = set.builder.controller;
     form.select(form.rootId());
     form.setDraftProperty(form.rootId(), "title", "Draft title");
-    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "root" } });
+    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "root" }
+    });
     form.discardDraft(form.rootId());
     form.setLeaveGuard(guard("languages-texts"));
-    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "languages-texts", cells: 3 } });
+    expect(refusalOf(await removePart(set.builder, { kind: "language", id: "fr-CA" }))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "languages-texts", cells: 3 }
+    });
     expect(form.unsavedChangesPrompt()).toBeUndefined();
     expect(form.localization()?.supportedLocales).toHaveLength(2);
   });
@@ -152,7 +190,11 @@ describe("remove_part { kind: 'language' }: one history step", () => {
     const set = documentsBuilder({ controller, host: { definition: withFrenchJourney(controller) } });
     for (const state of ["loading", "failed"] as const) {
       set.page.journeys.designer.state = state;
-      expect(refusalOf(await removePart(set.builder, { kind: "language", id: "en" }))).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "journeys", state } });
+      expect(refusalOf(await removePart(set.builder, { kind: "language", id: "en" }))).toMatchObject({
+        code: "chunk-unavailable",
+        retryable: true,
+        details: { what: "journeys", state }
+      });
     }
     expect(controller.localization()?.supportedLocales).toHaveLength(2);
     // The PDF layouts hold no block in this definition: their designer loading holds nothing back.
@@ -179,7 +221,11 @@ describe("remove_part { kind: 'language' }: one history step", () => {
 
   it("removes the default language anyway when the host turned the designer off or hides it, saying which strings were not reached", async () => {
     for (const [setUp, side, words] of [
-      [(set: ReturnType<typeof documentsBuilder>) => (set.page.journeys.designer.state = "hidden"), "journeys", "journeys"],
+      [
+        (set: ReturnType<typeof documentsBuilder>) => (set.page.journeys.designer.state = "hidden"),
+        "journeys",
+        "journeys"
+      ],
       [(set: ReturnType<typeof documentsBuilder>) => (set.page.journeys.designer.state = "off"), "journeys", "journeys"]
     ] as const) {
       const controller = contactRequestController();
@@ -187,26 +233,42 @@ describe("remove_part { kind: 'language' }: one history step", () => {
       setUp(set);
       const removed = okOf(await removePart(set.builder, { kind: "language", id: "en" }));
       expect(removed.language).toMatchObject({ notReached: [side] });
-      expect(removed.warnings).toEqual([`outside-not-swapped: the ${words} are not loaded, so their texts keep the old source wording.`]);
+      expect(removed.warnings).toEqual([
+        `outside-not-swapped: the ${words} are not loaded, so their texts keep the old source wording.`
+      ]);
       expect(controller.localization()?.supportedLocales).toHaveLength(1);
     }
     const controller = contactRequestController();
-    const off = documentsBuilder({ controller, featureOn: { journeys: false }, host: { definition: withFrenchJourney(controller) } });
-    expect(okOf(await removePart(off.builder, { kind: "language", id: "en" })).language).toMatchObject({ notReached: ["journeys"] });
+    const off = documentsBuilder({
+      controller,
+      featureOn: { journeys: false },
+      host: { definition: withFrenchJourney(controller) }
+    });
+    expect(okOf(await removePart(off.builder, { kind: "language", id: "en" })).language).toMatchObject({
+      notReached: ["journeys"]
+    });
   });
 
   it("states the removal with the controller's own language arithmetic", () => {
     expect(localizationWithout).toBe(withLanguageRemoved);
     expect(defaultAfterRemoving).toBe(defaultAfterRemoval);
     const configs: Array<LocalizationConfiguration | undefined> = [
-      { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français (Canada)" }] },
+      {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr-CA", label: "Français (Canada)" }
+        ]
+      },
       { supportedLocales: [{ code: "fr" }] },
       { defaultLocale: "es", supportedLocales: [{ code: "es" }] },
       undefined
     ];
     for (const config of configs) {
       for (const code of ["en", "fr-CA", "fr", "es", "x"]) {
-        expect(defaultAfterRemoving(config, code), `${JSON.stringify(config)} ${code}`).toEqual(defaultAfterRemoval(config, code));
+        expect(defaultAfterRemoving(config, code), `${JSON.stringify(config)} ${code}`).toEqual(
+          defaultAfterRemoval(config, code)
+        );
       }
     }
     // A form that declares languages and no default reads the first as its default: removing it promotes the next.
@@ -228,10 +290,19 @@ describe("remove_part { kind: 'journey' | 'pdf_layout' }: held until the page re
       restorable: "until-reload",
       reverse: { tool: "documents", input: { action: "restore_removed", kind: "pdf_layout", id: "summary" } },
       undo: { steps: 0, journaled: true },
-      next: ["Tell the person it is gone; documents { action: 'restore_removed' } brings it back while this page stays open."]
+      next: [
+        "Tell the person it is gone; documents { action: 'restore_removed' } brings it back while this page stays open."
+      ]
     });
     const [entry] = set.builder.catalogue.shared.memory.outside;
-    expect(entry).toMatchObject({ kind: "removed", side: "pdf", id: "summary", index: 0, defaults: { defaultLayoutId: "summary" }, tool: "remove_part" });
+    expect(entry).toMatchObject({
+      kind: "removed",
+      side: "pdf",
+      id: "summary",
+      index: 0,
+      defaults: { defaultLayoutId: "summary" },
+      tool: "remove_part"
+    });
     expect(JSON_OF((entry as { json: unknown }).json)).toEqual(before.layouts?.[0]);
     okOf(await set.builder.execute("documents", (removed.reverse as { input: Record<string, unknown> }).input));
     expect(JSON_OF(set.page.pdf.configuration)).toEqual(before);
@@ -240,7 +311,12 @@ describe("remove_part { kind: 'journey' | 'pdf_layout' }: held until the page re
   it("reports a removed journey's pages and what the form opens as", async () => {
     const set = documentsBuilder();
     const removed = okOf(await removePart(set.builder, { kind: "journey", id: "intake" }));
-    expect(removed).toMatchObject({ kind: "journey", name: "Intake", journey: { pages: 2, opensAs: "journey" }, restorable: "until-reload" });
+    expect(removed).toMatchObject({
+      kind: "journey",
+      name: "Intake",
+      journey: { pages: 2, opensAs: "journey" },
+      restorable: "until-reload"
+    });
     expect(set.page.journeys.configuration.journeys).toEqual([]);
   });
 
@@ -291,7 +367,10 @@ describe("remove_part { kind: 'journey' | 'pdf_layout' }: held until the page re
   });
 
   it("refuses tried-answers while Try it runs on the journey with the person's answers; another part is not held", async () => {
-    const set = documentsBuilder({ tryIt: { trying: true, where: { workspace: "journeys", journeyId: "intake" } }, stub: { trying: true } });
+    const set = documentsBuilder({
+      tryIt: { trying: true, where: { workspace: "journeys", journeyId: "intake" } },
+      stub: { trying: true }
+    });
     // The tried runtime holds the person's answer and the agent's own (which needs no consent).
     set.page.tryIt?.runtime.replaceValues({ full_name: "Ana", email: "ana@example.org" }, ["full_name", "email"]);
     set.builder.catalogue.shared.memory.tried.set("email", JSON.stringify("ana@example.org"));
@@ -306,11 +385,21 @@ describe("remove_part { kind: 'journey' | 'pdf_layout' }: held until the page re
 
   it("refuses an unknown id and answers the designer's state as documents does", async () => {
     const set = documentsBuilder();
-    expect(refusalOf(await removePart(set.builder, { kind: "journey", id: "nope" }))).toMatchObject({ code: "unknown-document", details: { kind: "journey", id: "nope", known: [{ id: "intake", name: "Intake" }] } });
+    expect(refusalOf(await removePart(set.builder, { kind: "journey", id: "nope" }))).toMatchObject({
+      code: "unknown-document",
+      details: { kind: "journey", id: "nope", known: [{ id: "intake", name: "Intake" }] }
+    });
     set.page.pdf.designer.state = "loading";
-    expect(refusalOf(await removePart(set.builder, { kind: "pdf_layout", id: "summary" }))).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "pdf", state: "loading" } });
+    expect(refusalOf(await removePart(set.builder, { kind: "pdf_layout", id: "summary" }))).toMatchObject({
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "pdf", state: "loading" }
+    });
     set.page.pdf.designer.state = "hidden";
-    expect(refusalOf(await removePart(set.builder, { kind: "pdf_layout", id: "summary" }))).toMatchObject({ code: "feature-off", details: { feature: "pdf", hidden: true } });
+    expect(refusalOf(await removePart(set.builder, { kind: "pdf_layout", id: "summary" }))).toMatchObject({
+      code: "feature-off",
+      details: { feature: "pdf", hidden: true }
+    });
   });
 });
 
@@ -321,7 +410,9 @@ describe("the consequential hint", () => {
     expect(tool?.annotations).toEqual({ consequentialHint: true, untrustedContentHint: true });
     const before = set.builder.host.calls.length;
     okOf(await removePart(set.builder, { kind: "pdf_layout", id: "cra-t2125" }));
-    const action = set.builder.host.calls.slice(before).find((entry) => entry.method === "emit" && entry.args[0] === "datum-agent-action")?.args[1];
+    const action = set.builder.host.calls
+      .slice(before)
+      .find((entry) => entry.method === "emit" && entry.args[0] === "datum-agent-action")?.args[1];
     expect(action).toMatchObject({ tool: "remove_part", consequential: true });
   });
 });

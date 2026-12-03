@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement, DatumPdfLayoutChangeDetail } from "../src/builder.js";
-import type { FormDefinition, PdfConfiguration, PdfGeneratedLayout, PdfRenderProvider, PdfTemplateLayout } from "@argusvane/datum-engine";
+import type {
+  FormDefinition,
+  PdfConfiguration,
+  PdfGeneratedLayout,
+  PdfRenderProvider,
+  PdfTemplateLayout
+} from "@argusvane/datum-engine";
 
 import { sampleDefinition, until, pdfAlone } from "./helpers.js";
 
@@ -27,7 +33,10 @@ beforeEach(() => {
   const range = Range.prototype as unknown as Record<string, unknown>;
   for (const name of ["getClientRects", "getBoundingClientRect"]) {
     if (typeof range[name] !== "function") {
-      range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+      range[name] =
+        name === "getClientRects"
+          ? () => []
+          : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
       restore.push(() => delete range[name]);
     }
   }
@@ -55,7 +64,11 @@ function generated(id: string, name: string, when?: string): PdfGeneratedLayout 
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: `${id}-field`, type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     },
     ...(when ? { when } : {})
   };
@@ -82,7 +95,13 @@ function provider(): PdfRenderProvider {
     id: "fake",
     abiVersion: "1.0.0",
     render: async () => ({ bytes: bytes("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" }),
-    inspect: async () => ({ pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false })
+    inspect: async () => ({
+      pageCount: 1,
+      pages: [{ index: 1, width: 612, height: 792 }],
+      fields: [],
+      hasXfa: false,
+      encrypted: false
+    })
   } as unknown as PdfRenderProvider;
 }
 
@@ -94,7 +113,10 @@ function designer(pdf: PdfConfiguration): DatumFormBuilderElement {
   return element;
 }
 
-function formBuilder(pdf: PdfConfiguration, setup?: (element: DatumFormBuilderElement) => void): DatumFormBuilderElement {
+function formBuilder(
+  pdf: PdfConfiguration,
+  setup?: (element: DatumFormBuilderElement) => void
+): DatumFormBuilderElement {
   const element = document.createElement("datum-form-builder");
   element.definition = withPdf(pdf);
   setup?.(element);
@@ -130,12 +152,16 @@ function label(element: DatumFormBuilderElement): { name: string | null; badges:
 }
 
 function menuItem(element: DatumFormBuilderElement, action: string): HTMLButtonElement {
-  return shell(element).querySelector<HTMLButtonElement>(`[data-document-menu-popover] [data-document-action="${action}"]`)!;
+  return shell(element).querySelector<HTMLButtonElement>(
+    `[data-document-menu-popover] [data-document-action="${action}"]`
+  )!;
 }
 
 function layoutChanges(element: HTMLElement): DatumPdfLayoutChangeDetail[] {
   const changes: DatumPdfLayoutChangeDetail[] = [];
-  element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+  element.addEventListener("datum-pdf-layout-change", (event) =>
+    changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+  );
   return changes;
 }
 
@@ -164,19 +190,33 @@ async function typeCondition(element: DatumFormBuilderElement, formula: string):
 describe("conditions on PDF layouts in the builder", () => {
   it("offers the Rules tab on a layout's root only, for a custom layout and a populated form alike", async () => {
     const element = designer({ layouts: [generated("letter", "Letter"), paper()], defaultLayoutId: "letter" });
-    await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+    await until(
+      () =>
+        element.pdfMode!.ready &&
+        element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+    );
 
     // The layout's root, on the Form panel: its condition, and nothing else.
     const panel = await rulesTab(element);
-    expect([...panel.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)).toEqual(["when"]);
+    expect(
+      [...panel.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)
+    ).toEqual(["when"]);
     expect(panel.querySelector("[data-rule-section] summary")!.textContent).toContain("Print this layout when");
     expect(panel.querySelector(".rules-note")!.textContent).toContain("by component id");
-    expect(panel.querySelector(".rules-note")!.textContent).toContain("It is the default: a download that names no layout prints it.");
+    expect(panel.querySelector(".rules-note")!.textContent).toContain(
+      "It is the default: a download that names no layout prints it."
+    );
     // A layout's condition is Off | Formula.
-    expect([...panel.querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-mode]')].map((pill) => pill.dataset.ruleMode)).toEqual(["off", "formula"]);
+    expect(
+      [...panel.querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-mode]')].map(
+        (pill) => pill.dataset.ruleMode
+      )
+    ).toEqual(["off", "formula"]);
     // The formula box offers the form's answers by id (the "Try one" chips over an empty box), never the layout's own nodes.
     panel.querySelector<HTMLElement>('[data-rule="when"][data-rule-mode="formula"]')!.click();
-    const tries = [...panel.querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-try]')].map((entry) => entry.dataset.ruleTry!);
+    const tries = [...panel.querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-try]')].map(
+      (entry) => entry.dataset.ruleTry!
+    );
     expect(tries.join(" ")).toContain("fullName");
     expect(tries.join(" ")).not.toContain("letter-field");
     // A mode's condition gets no Runs control: it keeps its side by design.
@@ -192,7 +232,11 @@ describe("conditions on PDF layouts in the builder", () => {
     element.pdfMode!.selectLayout("paper");
     await until(() => element.layoutId === "paper" && element.pdfMode!.ready);
     await rulesTab(element);
-    expect([...formPanel(element).querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)).toEqual(["when"]);
+    expect(
+      [...formPanel(element).querySelectorAll<HTMLElement>("[data-rule-section]")].map(
+        (section) => section.dataset.ruleSection
+      )
+    ).toEqual(["when"]);
     expect(formPanel(element).querySelector(".rules-note")!.textContent).toContain(
       "With no condition, it prints only when a host asks for it by id; when no condition holds, Letter prints."
     );
@@ -200,7 +244,11 @@ describe("conditions on PDF layouts in the builder", () => {
 
   it("saves a condition into the layout's top-level when, writes the default down, badges the layout and reports the change", async () => {
     const element = designer({ layouts: [generated("letter", "Letter"), generated("a4", "A4")] });
-    await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+    await until(
+      () =>
+        element.pdfMode!.ready &&
+        element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+    );
     const changes = layoutChanges(element);
     const controller = element.pdfMode!.controller;
 
@@ -209,7 +257,9 @@ describe("conditions on PDF layouts in the builder", () => {
     await until(() => formPanel(element).querySelector('[data-note="rules:when"]'));
     expect(formPanel(element).querySelector('[data-note="rules:when"]')!.textContent).toContain("reads host.role");
     // Named by the box, so a screen reader moving by Tab hears it with the condition.
-    const noteIds = [...formPanel(element).querySelectorAll<HTMLElement>('[data-note="rules:when"]')].map((note) => note.id);
+    const noteIds = [...formPanel(element).querySelectorAll<HTMLElement>('[data-note="rules:when"]')].map(
+      (note) => note.id
+    );
     expect(conditionBox(element).getAttribute("aria-describedby")!.split(" ")).toEqual(noteIds);
     expect(element.definition.pdf?.layouts?.[0]?.when).toBeUndefined();
     formPanel(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
@@ -222,7 +272,11 @@ describe("conditions on PDF layouts in the builder", () => {
     expect((pdf.layouts![0] as PdfGeneratedLayout).root.configuration).not.toHaveProperty("when");
     // The default layout is recorded by name, not left implicit as the first layout.
     expect(pdf.defaultLayoutId).toBe("letter");
-    expect(changes.at(-1)).toMatchObject({ reason: "edit", layout: { id: "letter" }, pdf: { defaultLayoutId: "letter" } });
+    expect(changes.at(-1)).toMatchObject({
+      reason: "edit",
+      layout: { id: "letter" },
+      pdf: { defaultLayoutId: "letter" }
+    });
     expect(changes.at(-1)!.definition.pdf?.layouts?.[0]?.when).toBeDefined();
     // The page stayed on the layout it showed.
     expect(element.layoutId).toBe("letter");
@@ -232,7 +286,9 @@ describe("conditions on PDF layouts in the builder", () => {
     await until(() => label(element).badges.includes("Conditional"));
     expect(label(element)).toEqual({ name: "Letter", badges: ["Default", "Conditional"] });
     // The Rules tab says where the layout stands now.
-    expect(formPanel(element).querySelector(".rules-note")!.textContent).toContain("Its condition is tried 1st of 1; when none holds, this layout prints anyway: it is the default.");
+    expect(formPanel(element).querySelector(".rules-note")!.textContent).toContain(
+      "Its condition is tried 1st of 1; when none holds, this layout prints anyway: it is the default."
+    );
     // The other layout, with no condition and not the default, carries no badge.
     element.pdfMode!.selectLayout("a4");
     await until(() => element.layoutId === "a4" && label(element).name === "A4");
@@ -240,8 +296,15 @@ describe("conditions on PDF layouts in the builder", () => {
   });
 
   it("moves a layout up and down from its menu, off at the ends, keeping the page, its undo history and the default", async () => {
-    const element = designer({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4"), generated("legal", "Legal")], defaultLayoutId: "a4" });
-    await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+    const element = designer({
+      layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4"), generated("legal", "Legal")],
+      defaultLayoutId: "a4"
+    });
+    await until(
+      () =>
+        element.pdfMode!.ready &&
+        element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+    );
     const changes = layoutChanges(element);
     // The page opens on the default; the layout to move is put there.
     element.pdfMode!.selectLayout("letter");
@@ -251,18 +314,17 @@ describe("conditions on PDF layouts in the builder", () => {
     controller.setProperty("letter-field", "componentId", "email");
     expect(controller.canUndo()).toBe(true);
     await rulesTab(element);
-    expect(formPanel(element).querySelector(".rules-note")!.textContent).toContain("tried 1st of 1; when none holds, A4 prints.");
+    expect(formPanel(element).querySelector(".rules-note")!.textContent).toContain(
+      "tried 1st of 1; when none holds, A4 prints."
+    );
 
     const menuButton = shell(element).querySelector<HTMLElement>("[data-document-menu]")!;
     menuButton.click();
-    expect([...shell(element).querySelectorAll<HTMLElement>("[data-document-menu-popover] [data-document-action]")].map((item) => item.dataset.documentAction)).toEqual([
-      "rename",
-      "duplicate",
-      "move-up",
-      "move-down",
-      "default",
-      "remove"
-    ]);
+    expect(
+      [...shell(element).querySelectorAll<HTMLElement>("[data-document-menu-popover] [data-document-action]")].map(
+        (item) => item.dataset.documentAction
+      )
+    ).toEqual(["rename", "duplicate", "move-up", "move-down", "default", "remove"]);
     expect(menuItem(element, "move-up").disabled).toBe(true);
     expect(menuItem(element, "move-down").disabled).toBe(false);
     menuItem(element, "move-down").click();
@@ -294,11 +356,16 @@ describe("conditions on PDF layouts in the builder", () => {
     expect(element.pdfMode!.layouts.map((layout) => layout.id)).toEqual(["letter", "a4", "legal"]);
     expect(element.layoutId).toBe("letter");
     controller.undo();
-    expect((controller.snapshot().children!.body![0]!.configuration as { componentId: string }).componentId).toBe("fullName");
+    expect((controller.snapshot().children!.body![0]!.configuration as { componentId: string }).componentId).toBe(
+      "fullName"
+    );
   });
 
   it("follows a form rename into every layout's condition, an unsaved one on the Rules tab included", async () => {
-    const element = formBuilder({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4", CANADA), generated("plain", "Plain")], defaultLayoutId: "plain" });
+    const element = formBuilder({
+      layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4", CANADA), generated("plain", "Plain")],
+      defaultLayoutId: "plain"
+    });
     await until(() => element.pdfMode !== undefined);
     const changes = layoutChanges(element);
     element.mode = "pdf";
@@ -317,8 +384,12 @@ describe("conditions on PDF layouts in the builder", () => {
     expect(layouts[0]!.when).toBe("wantsNews");
     // A condition that names something else is left as it was; so is a binding to another component.
     expect(layouts[1]!.when).toBe(CANADA);
-    expect(((layouts[0] as PdfGeneratedLayout).root.children!.body![0]!.configuration as { componentId: string }).componentId).toBe("fullName");
-    expect(changes.filter((change) => change.reason === "layouts").map((change) => change.layout.id)).toEqual(["letter"]);
+    expect(
+      ((layouts[0] as PdfGeneratedLayout).root.children!.body![0]!.configuration as { componentId: string }).componentId
+    ).toBe("fullName");
+    expect(changes.filter((change) => change.reason === "layouts").map((change) => change.layout.id)).toEqual([
+      "letter"
+    ]);
     // The open tree followed in place, and its draft was renamed rather than overwritten.
     expect((layout.snapshot().configuration as { when?: unknown }).when).toBe("wantsNews");
     expect(layout.draftProperty(layout.rootId(), "when")).toBe("not(wantsNews)");
@@ -329,19 +400,29 @@ describe("conditions on PDF layouts in the builder", () => {
     const element = formBuilder({ layouts: [generated("plain", "Plain")] });
     await until(() => element.pdfMode !== undefined);
     element.controller!.renameId("fullName", "legalName");
-    const bound = (): string => ((element.definition.pdf!.layouts![0] as PdfGeneratedLayout).root.children!.body![0]!.configuration as { componentId: string }).componentId;
+    const bound = (): string =>
+      (
+        (element.definition.pdf!.layouts![0] as PdfGeneratedLayout).root.children!.body![0]!.configuration as {
+          componentId: string;
+        }
+      ).componentId;
     await until(() => bound() === "legalName");
     expect(bound()).toBe("legalName");
   });
 
   it("says the order in words on the Form panel of the form's tab, read-only, with a way to the layouts", async () => {
-    const element = formBuilder({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "a4" });
+    const element = formBuilder({
+      layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")],
+      defaultLayoutId: "a4"
+    });
     await until(() => element.pdfMode !== undefined);
     const panel = formPanel(element);
     const section = (): HTMLElement | null => panel.querySelector<HTMLElement>('[data-mode-settings="pdf"]');
     await until(() => section());
     expect(section()!.querySelector("summary")!.textContent).toBe("PDF");
-    expect(section()!.querySelector('[data-root-setting-readonly="pdf.order"]')!.textContent).toContain("Which layout prints");
+    expect(section()!.querySelector('[data-root-setting-readonly="pdf.order"]')!.textContent).toContain(
+      "Which layout prints"
+    );
     expect(section()!.querySelector('[data-root-setting-note="pdf.order"]')!.textContent).toBe(
       "Chosen by the answers: 1. Letter, when Subscribe is checked / true. Otherwise: A4."
     );
@@ -351,9 +432,13 @@ describe("conditions on PDF layouts in the builder", () => {
 
     // A form label edited since reads as it now stands; a new default does too.
     element.controller!.setProperty("subscribe", "label", "Newsletter");
-    await until(() => section()!.querySelector('[data-root-setting-note="pdf.order"]')!.textContent!.includes("Newsletter"));
+    await until(() =>
+      section()!.querySelector('[data-root-setting-note="pdf.order"]')!.textContent!.includes("Newsletter")
+    );
     element.pdfMode!.setDefaultLayout("letter");
-    await until(() => section()!.querySelector('[data-root-setting-note="pdf.order"]')!.textContent!.endsWith("Otherwise: Letter."));
+    await until(() =>
+      section()!.querySelector('[data-root-setting-note="pdf.order"]')!.textContent!.endsWith("Otherwise: Letter.")
+    );
 
     // Its button opens the layouts.
     section()!.querySelector<HTMLElement>('[data-root-setting-open="pdf"]')!.click();
@@ -365,7 +450,15 @@ describe("conditions on PDF layouts in the builder", () => {
     await until(() => element.pdfMode!.ready);
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
     const actions = [...canvasRoot.querySelectorAll<HTMLElement>("[data-canvas-bar] button")];
-    const keys = actions.map((button) => (button.hasAttribute("data-suggest-mappings") ? "suggest" : button.hasAttribute("data-create-form-fields") ? "create" : button.hasAttribute("data-preview-pdf") ? "preview" : "other"));
+    const keys = actions.map((button) =>
+      button.hasAttribute("data-suggest-mappings")
+        ? "suggest"
+        : button.hasAttribute("data-create-form-fields")
+          ? "create"
+          : button.hasAttribute("data-preview-pdf")
+            ? "preview"
+            : "other"
+    );
     expect(keys.filter((key) => key !== "other")).toEqual(["suggest", "create", "preview"]);
     // Offered on a populated form with fields only: a custom layout leaves it hidden.
     expect(canvasRoot.querySelector<HTMLButtonElement>("[data-create-form-fields]")!.hidden).toBe(true);
@@ -374,8 +467,15 @@ describe("conditions on PDF layouts in the builder", () => {
 
   it("starts each layout's Rules tab afresh: a condition saved on one, or a box left unparsed, stays with its own layout", async () => {
     // Both roots are "document": only the controller tells the two layouts apart.
-    const element = designer({ layouts: [generated("letter", "Letter"), generated("a4", "A4")], defaultLayoutId: "letter" });
-    await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+    const element = designer({
+      layouts: [generated("letter", "Letter"), generated("a4", "A4")],
+      defaultLayoutId: "letter"
+    });
+    await until(
+      () =>
+        element.pdfMode!.ready &&
+        element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+    );
 
     // Letter: a condition typed as a formula, and saved.
     let panel = await rulesTab(element);
@@ -422,17 +522,26 @@ describe("conditions on PDF layouts in the builder", () => {
   it("opens a conditional definition that declares no default as it is: nothing written, and the Rules tab says so", async () => {
     const element = designer({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")] });
     const changes = layoutChanges(element);
-    await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+    await until(
+      () =>
+        element.pdfMode!.ready &&
+        element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+    );
     // Opening a layout is no edit: the default is written by the author's Rules save, a
     // Duplicate or a copy, never quietly by the designer coming up.
     expect(element.definition.pdf).not.toHaveProperty("defaultLayoutId");
     expect(changes).toEqual([]);
     const panel = await rulesTab(element);
-    expect([...panel.querySelectorAll('[data-note="rules:when"]')].map((note) => note.textContent).join(" ")).toContain("declares no default");
+    expect([...panel.querySelectorAll('[data-note="rules:when"]')].map((note) => note.textContent).join(" ")).toContain(
+      "declares no default"
+    );
   });
 
   it("keeps the formula box in step with a form rename followed into the layout's unsaved condition", async () => {
-    const element = formBuilder({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "letter" });
+    const element = formBuilder({
+      layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")],
+      defaultLayoutId: "letter"
+    });
     await until(() => element.pdfMode !== undefined);
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
@@ -458,17 +567,20 @@ describe("conditions on PDF layouts in the builder", () => {
       release = resolve;
     });
     let asked = 0;
-    const element = formBuilder({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "letter" }, (builder) => {
-      // The host's profile list is what the build waits on here.
-      builder.pdfTemplates = {
-        resolve: async () => new Uint8Array(),
-        listProfiles: async () => {
-          asked += 1;
-          await gate;
-          return [];
-        }
-      };
-    });
+    const element = formBuilder(
+      { layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "letter" },
+      (builder) => {
+        // The host's profile list is what the build waits on here.
+        builder.pdfTemplates = {
+          resolve: async () => new Uint8Array(),
+          listProfiles: async () => {
+            asked += 1;
+            await gate;
+            return [];
+          }
+        };
+      }
+    );
     await until(() => element.pdfMode !== undefined);
     element.mode = "pdf";
     await until(() => asked > 0);
@@ -497,15 +609,20 @@ describe("conditions on PDF layouts in the builder", () => {
         return (base.inspect as (...inner: unknown[]) => Promise<unknown>)(...args);
       }
     } as unknown as PdfRenderProvider;
-    const element = formBuilder({ layouts: [{ ...paper(), when: SUBSCRIBED }, generated("a4", "A4")], defaultLayoutId: "paper" }, (builder) => {
-      builder.pdfSupport = { provider: slow };
-    });
+    const element = formBuilder(
+      { layouts: [{ ...paper(), when: SUBSCRIBED }, generated("a4", "A4")], defaultLayoutId: "paper" },
+      (builder) => {
+        builder.pdfSupport = { provider: slow };
+      }
+    );
     await until(() => element.pdfMode !== undefined);
     element.mode = "pdf";
     await until(() => asked > 0);
     element.controller!.renameId("subscribe", "wantsNews");
     release();
-    await until(() => element.mode === "pdf" && element.pdfMode?.ready && element.pdfMode.controller.componentTypes().length > 0);
+    await until(
+      () => element.mode === "pdf" && element.pdfMode?.ready && element.pdfMode.controller.componentTypes().length > 0
+    );
     expect(element.definition.pdf!.layouts![0]!.when).toBe("wantsNews");
     const layout = element.pdfMode!.controller;
     expect((layout.snapshot().configuration as { when?: unknown }).when).toBe("wantsNews");
@@ -514,10 +631,19 @@ describe("conditions on PDF layouts in the builder", () => {
   it("Form Try it's Preview PDF picks the layout by the answers through the PDF mode", async () => {
     const calls: unknown[] = [];
     const base = provider();
-    const recording = { ...base, render: async (request: unknown) => (calls.push(request), (base.render as (r: unknown) => Promise<unknown>)(request)) } as unknown as PdfRenderProvider;
-    const element = formBuilder({ layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "a4" }, (builder) => {
-      builder.pdfSupport = { provider: recording };
-    });
+    const recording = {
+      ...base,
+      render: async (request: unknown) => (
+        calls.push(request),
+        (base.render as (r: unknown) => Promise<unknown>)(request)
+      )
+    } as unknown as PdfRenderProvider;
+    const element = formBuilder(
+      { layouts: [generated("letter", "Letter", SUBSCRIBED), generated("a4", "A4")], defaultLayoutId: "a4" },
+      (builder) => {
+        builder.pdfSupport = { provider: recording };
+      }
+    );
     await until(() => element.pdfMode !== undefined);
     const mode = element.pdfMode!;
     const spy = vi.spyOn(mode, "renderPdf");

@@ -19,14 +19,25 @@ const leaf = (type: string, capabilities = standardFieldCapabilities()): Compone
 });
 
 const DEFINITIONS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
   leaf("text"),
   leaf("number"),
   leaf("button", standardFieldCapabilities({ required: false, placeholder: false })),
   {
     type: "container",
     version: "1.0.0",
-    createDefault: () => ({ id: "container", type: "container", configuration: { label: "Group" }, children: { content: [] } }),
+    createDefault: () => ({
+      id: "container",
+      type: "container",
+      configuration: { label: "Group" },
+      children: { content: [] }
+    }),
     capabilities: [],
     children: { slots: [{ id: "content", multiple: true }] },
     propertyEditor: {
@@ -61,9 +72,14 @@ function controller(content: ComponentNode[] = [], rootConfiguration: Record<str
   });
 }
 
-const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration: { label: id, ...configuration } });
+const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
+  id,
+  type: "text",
+  configuration: { label: id, ...configuration }
+});
 
-const contentIds = (ctrl: BuilderController): string[] => (ctrl.snapshot().children?.content ?? []).map((node) => node.id);
+const contentIds = (ctrl: BuilderController): string[] =>
+  (ctrl.snapshot().children?.content ?? []).map((node) => node.id);
 
 function transfer(payload: unknown) {
   const store = new Map<string, string>([["application/x-datum-builder-drag", JSON.stringify(payload)]]);
@@ -81,7 +97,12 @@ describe("the builder and data keys", () => {
 
   it("checks a key as it is typed, refuses to save an unusable one, and moves the answer once saved", () => {
     const ctrl = controller([
-      { id: "billing_address", type: "container", configuration: { dataKey: "billing" }, children: { content: [text("billing_street")] } }
+      {
+        id: "billing_address",
+        type: "container",
+        configuration: { dataKey: "billing" },
+        children: { content: [text("billing_street")] }
+      }
     ]);
     ctrl.select("billing_street");
     ctrl.setDraftProperty("billing_street", "dataKey", "the street");
@@ -117,7 +138,11 @@ describe("the builder and data keys", () => {
   });
 
   it("refuses an id rename that would move an answer onto another's place, and allows one that moves nothing", () => {
-    const ctrl = controller([text("total_field", { dataKey: "total" }), text("amount"), text("keyed", { dataKey: "kept" })]);
+    const ctrl = controller([
+      text("total_field", { dataKey: "total" }),
+      text("amount"),
+      text("keyed", { dataKey: "kept" })
+    ]);
     ctrl.select("amount");
     ctrl.setDraftId("amount", "total");
     expect(ctrl.idError).toMatch(/total_field and amount|would store their answers in one place, total/);
@@ -142,7 +167,11 @@ describe("the builder and data keys", () => {
   });
 
   it("refuses to add or move a component onto a place another answer holds", () => {
-    const ctrl = controller([text("first", { dataKey: "text_1" }), { id: "box", type: "container", configuration: {}, children: { content: [text("inner", { dataKey: "name" })] } }, text("name")]);
+    const ctrl = controller([
+      text("first", { dataKey: "text_1" }),
+      { id: "box", type: "container", configuration: {}, children: { content: [text("inner", { dataKey: "name" })] } },
+      text("name")
+    ]);
     // The palette would number the new text text_1, which is already a place in the data.
     ctrl.add("text");
     expect(ctrl.dropError).toMatch(/one place, text_1/);
@@ -155,8 +184,19 @@ describe("the builder and data keys", () => {
 
   it("says where each component's data sits", () => {
     const ctrl = controller([
-      { id: "billing_address", type: "container", configuration: { dataKey: "billing" }, children: { content: [text("billing_street", { dataKey: "street" })] } },
-      { id: "items", type: "panel", configuration: {}, collection: { collectionPath: "order.items" }, children: { content: [text("sku")] } },
+      {
+        id: "billing_address",
+        type: "container",
+        configuration: { dataKey: "billing" },
+        children: { content: [text("billing_street", { dataKey: "street" })] }
+      },
+      {
+        id: "items",
+        type: "panel",
+        configuration: {},
+        collection: { collectionPath: "order.items" },
+        children: { content: [text("sku")] }
+      },
       { id: "send", type: "button", configuration: { label: "Send" } }
     ]);
     expect(ctrl.dataPathOf("billing_street")).toBe("billing.street");
@@ -173,7 +213,9 @@ describe("whole subtrees at once", () => {
     id: `${prefix}_address`,
     type: "container",
     configuration: { label: "Address", dataKey: key },
-    children: { content: [text(`${prefix}_street`, { dataKey: "street" }), text(`${prefix}_city`, { dataKey: "city" })] }
+    children: {
+      content: [text(`${prefix}_street`, { dataKey: "street" }), text(`${prefix}_city`, { dataKey: "city" })]
+    }
   });
 
   it("places several subtrees as one undo step, selecting the first", () => {
@@ -214,7 +256,14 @@ describe("whole subtrees at once", () => {
   it("places nothing when a child deep in a subtree is one its slot refuses", () => {
     const ctrl = controller();
     const result = ctrl.insertComponents([
-      { node: { id: "p", type: "pair", configuration: {}, children: { body: [{ id: "n", type: "number", configuration: {} }] } } }
+      {
+        node: {
+          id: "p",
+          type: "pair",
+          configuration: {},
+          children: { body: [{ id: "n", type: "number", configuration: {} }] }
+        }
+      }
     ]);
     expect(result.error).toMatch(/n cannot go in p: Child type number is not allowed in slot body/);
     expect(contentIds(ctrl)).toEqual([]);
@@ -290,7 +339,12 @@ describe("whole subtrees at once", () => {
     const ctrl = controller();
     expect(ctrl.hasComponentType("text")).toBe(true);
     expect(ctrl.hasComponentType("rating")).toBe(false);
-    expect(ctrl.componentTemplate("container")).toEqual({ id: "container", type: "container", configuration: { label: "Group" }, children: { content: [] } });
+    expect(ctrl.componentTemplate("container")).toEqual({
+      id: "container",
+      type: "container",
+      configuration: { label: "Group" },
+      children: { content: [] }
+    });
     expect(ctrl.componentTemplate("rating")).toBeUndefined();
     // Without a registry every type is the tree editor's to keep.
     expect(new BuilderController().hasComponentType("anything")).toBe(true);

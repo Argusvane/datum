@@ -25,7 +25,16 @@ const FORM: ComponentNode = {
 const INSPECTION: PdfTemplateInfo = {
   pageCount: 1,
   pages: [{ index: 1, width: 612, height: 792 }],
-  fields: [{ name: "Name", kind: "text", page: 1, rect: { x: 10, y: 600, width: 120, height: 12 }, readOnly: false, required: false }],
+  fields: [
+    {
+      name: "Name",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 600, width: 120, height: 12 },
+      readOnly: false,
+      required: false
+    }
+  ],
   hasXfa: false,
   encrypted: false
 };
@@ -41,14 +50,37 @@ const until = async (check: () => unknown): Promise<void> => {
 
 async function open() {
   const form = new BuilderController({ initialRoot: structuredClone(FORM) });
-  const layout: PdfTemplateLayout = { id: "paper", kind: "template", template: TEMPLATE, fields: [{ pdfField: "Name", source: { kind: "component", componentId: "name" } }] };
-  const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => INSPECTION, render: async () => ({}) } as unknown as PdfRenderProvider;
-  const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+  const layout: PdfTemplateLayout = {
+    id: "paper",
+    kind: "template",
+    template: TEMPLATE,
+    fields: [{ pdfField: "Name", source: { kind: "component", componentId: "name" } }]
+  };
+  const provider = {
+    id: "fake",
+    abiVersion: "1.0.0",
+    inspect: async () => INSPECTION,
+    render: async () => ({})
+  } as unknown as PdfRenderProvider;
+  const mode = createPdfBuilderMode({
+    formRoot: () => structuredClone(form.snapshot()),
+    form: () => form,
+    runtime: () => ({}) as RenderableRuntime,
+    pdf: { layouts: [layout], defaultLayoutId: "paper" },
+    support: { provider }
+  });
   const host = document.createElement("div");
   document.body.append(host);
-  const context = { host, root: host.attachShadow({ mode: "open" }), showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  const context = {
+    host,
+    root: host.attachShadow({ mode: "open" }),
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
   await mode.activate!(context);
-  await until(() => mode.templateDesigner?.inspection !== undefined && mode.controller.snapshot().children?.widgets?.length === 1);
+  await until(
+    () => mode.templateDesigner?.inspection !== undefined && mode.controller.snapshot().children?.widgets?.length === 1
+  );
   const root = mode.controller.snapshot().id;
   return { mode, root, layout: () => mode.layouts.find((entry) => entry.id === "paper") as PdfTemplateLayout };
 }
@@ -57,7 +89,9 @@ describe("a template layout's root settings", () => {
   it("holds back an attachment name with a path in it, which would make the layout unreadable", async () => {
     const { mode, root, layout } = await open();
     mode.controller.setDraftProperty(root, "conformance.attachment.name", "export/submission.json");
-    expect(mode.controller.problemsOf(root)).toEqual([{ target: "conformance.attachment.name", message: expect.stringContaining("/") }]);
+    expect(mode.controller.problemsOf(root)).toEqual([
+      { target: "conformance.attachment.name", message: expect.stringContaining("/") }
+    ]);
     expect(mode.controller.commitDraft(root)).toBe(false);
     expect(layout().conformance).toBeUndefined();
     expect(validatePdfLayout(layout())).toEqual([]);

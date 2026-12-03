@@ -103,9 +103,14 @@ describe("NoopJourneyEngine contract", () => {
   });
 
   it("opens the whole form, and still names a journey the host asked for and nobody has", () => {
-    expect(NoopJourneyEngine.selection({ journeys: [residentJourney()] }, undefined)).toEqual({ selection: { kind: "form" } });
+    expect(NoopJourneyEngine.selection({ journeys: [residentJourney()] }, undefined)).toEqual({
+      selection: { kind: "form" }
+    });
     expect(NoopJourneyEngine.selection(undefined, "form")).toEqual({ selection: { kind: "form" } });
-    expect(NoopJourneyEngine.selection(undefined, "ghost")).toEqual({ selection: { kind: "form" }, unknownJourneyId: "ghost" });
+    expect(NoopJourneyEngine.selection(undefined, "ghost")).toEqual({
+      selection: { kind: "form" },
+      unknownJourneyId: "ghost"
+    });
   });
 
   it("answers the questions a running journey would, with nothing", () => {
@@ -113,16 +118,23 @@ describe("NoopJourneyEngine contract", () => {
     expect(NoopJourneyEngine.frontier(trace, [])).toBeUndefined();
     expect(NoopJourneyEngine.reachable(trace, [], "a")).toBe(false);
     expect(NoopJourneyEngine.pageComponents({} as never, "a").size).toBe(0);
-    expect(NoopJourneyEngine.restore({ id: "apply", page: "about", completed: [] }, [], false)).toEqual({ kind: "none" });
+    expect(NoopJourneyEngine.restore({ id: "apply", page: "about", completed: [] }, [], false)).toEqual({
+      kind: "none"
+    });
     expect(NoopJourneyEngine.workedOutTargets(undefined).size).toBe(0);
     expect(NoopJourneyEngine.landing(trace, [], "a", "a")).toEqual({});
     expect(NoopJourneyEngine.describe(undefined)).toBeUndefined();
   });
 
   it("refuses, with the engine-missing message, to plan or check what it cannot", () => {
-    expect(() => NoopJourneyEngine.activate({ root: root(), journey: residentJourney(), definesKey: () => false, evaluate: () => undefined })).toThrow(
-      JOURNEY_ENGINE_MISSING
-    );
+    expect(() =>
+      NoopJourneyEngine.activate({
+        root: root(),
+        journey: residentJourney(),
+        definesKey: () => false,
+        evaluate: () => undefined
+      })
+    ).toThrow(JOURNEY_ENGINE_MISSING);
     expect(() => NoopJourneyEngine.serverCheck.key({} as never)).toThrow(JOURNEY_ENGINE_MISSING);
     expect(() => NoopJourneyEngine.renderRoot(root(), {} as never)).toThrow(JOURNEY_ENGINE_MISSING);
   });
@@ -223,14 +235,21 @@ describe("the default engine slot", () => {
 describe("EagerJourneyEngine: pure methods", () => {
   const configuration: JourneyConfiguration = { journeys: [residentJourney()] };
   const active = () =>
-    EagerJourneyEngine.activate({ root: root(), journey: residentJourney(), definesKey: () => false, evaluate: () => undefined });
+    EagerJourneyEngine.activate({
+      root: root(),
+      journey: residentJourney(),
+      definesKey: () => false,
+      evaluate: () => undefined
+    });
 
   it("reads journeys, the default and the selection ladder", () => {
     expect(EagerJourneyEngine.kind).toBe("journeys");
     expect(EagerJourneyEngine.journeys(configuration).map((journey) => journey.id)).toEqual(["apply"]);
     expect(EagerJourneyEngine.journeys(undefined)).toEqual([]);
     expect(EagerJourneyEngine.defaultJourney(configuration)?.id).toBe("apply");
-    expect(EagerJourneyEngine.selection(configuration, undefined)).toEqual({ selection: { kind: "journey", journeyId: "apply" } });
+    expect(EagerJourneyEngine.selection(configuration, undefined)).toEqual({
+      selection: { kind: "journey", journeyId: "apply" }
+    });
     expect(EagerJourneyEngine.selection(configuration, "form")).toEqual({ selection: { kind: "form" } });
     expect(EagerJourneyEngine.selection(configuration, "ghost").unknownJourneyId).toBe("ghost");
   });
@@ -276,7 +295,15 @@ describe("EagerJourneyEngine: pure methods", () => {
     expect(view?.backPageId).toBeUndefined();
     expect(view?.pageOf).toMatchObject({ name: "about", notes: "details" });
     // A page off the path has no view.
-    expect(EagerJourneyEngine.view({ journey: plan.journey, ownership: plan.ownership, pageId: "residence", completedPages: new Set(), trace })).toBeUndefined();
+    expect(
+      EagerJourneyEngine.view({
+        journey: plan.journey,
+        ownership: plan.ownership,
+        pageId: "residence",
+        completedPages: new Set(),
+        trace
+      })
+    ).toBeUndefined();
 
     expect(EagerJourneyEngine.frontier(trace, [])).toBe("about");
     expect(EagerJourneyEngine.frontier(trace, ["about"])).toBe("details");
@@ -284,7 +311,12 @@ describe("EagerJourneyEngine: pure methods", () => {
     expect(EagerJourneyEngine.reachable(trace, ["about"], "details")).toBe(true);
 
     const move = (to: string, direction: "forward" | "back" | "jump", completed: string[] = []) =>
-      EagerJourneyEngine.moveHolds({ view: { ...(view as NonNullable<typeof view>), completed }, trace, to, direction });
+      EagerJourneyEngine.moveHolds({
+        view: { ...(view as NonNullable<typeof view>), completed },
+        trace,
+        to,
+        direction
+      });
     expect(move("details", "forward")).toBe(true);
     expect(move("residence", "forward")).toBe(false);
     expect(move("details", "back")).toBe(false);
@@ -295,26 +327,43 @@ describe("EagerJourneyEngine: pure methods", () => {
   it("lists what a page holds, validation settings and the render root", () => {
     const plan = active();
     expect([...EagerJourneyEngine.pageComponents(plan.ownership, "residence")]).toEqual(["province"]);
-    expect(EagerJourneyEngine.pageValidation(plan.journey, plan.journey.pages[0])).toEqual({ continue: "defer", server: false, onUnavailable: "block" });
+    expect(EagerJourneyEngine.pageValidation(plan.journey, plan.journey.pages[0])).toEqual({
+      continue: "defer",
+      server: false,
+      onUnavailable: "block"
+    });
     expect(EagerJourneyEngine.endValidation(plan.journey)).toBe("client");
   });
 
   it("works out what a draft restores to and where it lands", () => {
     const journeys = [residentJourney()];
-    expect(EagerJourneyEngine.restore({ id: "apply", page: "details", completed: ["about"], written: { a: 1 } }, journeys, false)).toEqual({
+    expect(
+      EagerJourneyEngine.restore(
+        { id: "apply", page: "details", completed: ["about"], written: { a: 1 } },
+        journeys,
+        false
+      )
+    ).toEqual({
       kind: "restore",
       journeyId: "apply",
       pageId: "details",
       completedPages: ["about"],
       written: { a: 1 }
     });
-    expect(EagerJourneyEngine.restore({ id: "apply", page: "details", completed: [], written: [1] }, journeys, false)).toMatchObject({ written: undefined });
-    expect(EagerJourneyEngine.restore({ id: "gone", page: "x", completed: [] }, journeys, true)).toEqual({ kind: "restart" });
+    expect(
+      EagerJourneyEngine.restore({ id: "apply", page: "details", completed: [], written: [1] }, journeys, false)
+    ).toMatchObject({ written: undefined });
+    expect(EagerJourneyEngine.restore({ id: "gone", page: "x", completed: [] }, journeys, true)).toEqual({
+      kind: "restart"
+    });
     expect(EagerJourneyEngine.restore(undefined, journeys, false)).toEqual({ kind: "none" });
 
     const trace: JourneyTrace = { pages: ["about", "residence", "details"], end: "end", decisions: [] };
     // The draft's page is out of reach: the frontier; the wanted page is reachable once the draft reaches it.
-    expect(EagerJourneyEngine.landing(trace, ["about"], "details", "residence")).toEqual({ frontier: "residence", wanted: "residence" });
+    expect(EagerJourneyEngine.landing(trace, ["about"], "details", "residence")).toEqual({
+      frontier: "residence",
+      wanted: "residence"
+    });
     expect(EagerJourneyEngine.landing(trace, ["about", "residence"], "details", undefined)).toEqual({});
     expect(EagerJourneyEngine.landing(trace, [], "about", "details")).toEqual({});
   });
@@ -324,12 +373,32 @@ describe("EagerJourneyEngine: pure methods", () => {
       id: "apply",
       pages: [...residentJourney().pages, { id: "check", kind: "review", title: "Check your answers" }]
     };
-    const plan = EagerJourneyEngine.activate({ root: root(), journey, definesKey: () => false, evaluate: () => undefined });
+    const plan = EagerJourneyEngine.activate({
+      root: root(),
+      journey,
+      definesKey: () => false,
+      evaluate: () => undefined
+    });
     const trace: JourneyTrace = { pages: ["about", "residence", "details", "check"], end: "end", decisions: [] };
     const viewOf = (pageId: string, completed: string[], returnTo?: string) =>
-      EagerJourneyEngine.view({ journey, ownership: plan.ownership, pageId, completedPages: new Set(completed), trace, returnTo }) as NonNullable<ReturnType<typeof EagerJourneyEngine.view>>;
+      EagerJourneyEngine.view({
+        journey,
+        ownership: plan.ownership,
+        pageId,
+        completedPages: new Set(completed),
+        trace,
+        returnTo
+      }) as NonNullable<ReturnType<typeof EagerJourneyEngine.view>>;
     const review = viewOf("check", ["about", "residence", "details"]);
-    expect(review).toMatchObject({ kind: "review", index: 3, number: 4, total: 4, final: true, members: [], backPageId: "details" });
+    expect(review).toMatchObject({
+      kind: "review",
+      index: 3,
+      number: 4,
+      total: 4,
+      final: true,
+      members: [],
+      backPageId: "details"
+    });
     expect(review.returning).toBeUndefined();
     // Every page before it completed: Continue and Back from a changed page return to it.
     const changed = viewOf("residence", ["about", "residence", "details"], "check");
@@ -338,7 +407,10 @@ describe("EagerJourneyEngine: pure methods", () => {
     expect(changed.final).toBe(false);
     expect(changed.number).toBe(2);
     // A page the changed answers put on the path, not completed yet, comes first.
-    expect(viewOf("about", ["about", "details"], "check").returning).toEqual({ reviewPageId: "check", nextPageId: "residence" });
+    expect(viewOf("about", ["about", "details"], "check").returning).toEqual({
+      reviewPageId: "check",
+      nextPageId: "residence"
+    });
     expect(viewOf("about", ["about", "details"], "check").backPageId).toBe("residence");
     // On that page, not completed: Continue returns, Back is the ordinary Back.
     const added = viewOf("residence", ["about", "details"], "check");
@@ -347,9 +419,19 @@ describe("EagerJourneyEngine: pure methods", () => {
     // No return without a review page by that id on the path, nor on the review page itself.
     expect(viewOf("residence", ["about"], "details").returning).toBeUndefined();
     expect(viewOf("check", ["about"], "check").returning).toBeUndefined();
-    expect(EagerJourneyEngine.view({ journey, ownership: plan.ownership, pageId: "about", completedPages: new Set(), trace: { ...trace, pages: ["about", "details"] }, returnTo: "check" })?.returning).toBeUndefined();
+    expect(
+      EagerJourneyEngine.view({
+        journey,
+        ownership: plan.ownership,
+        pageId: "about",
+        completedPages: new Set(),
+        trace: { ...trace, pages: ["about", "details"] },
+        returnTo: "check"
+      })?.returning
+    ).toBeUndefined();
 
-    const holds = (view: typeof review, to: string, direction: "forward" | "back" | "jump" | "change") => EagerJourneyEngine.moveHolds({ view, trace, to, direction });
+    const holds = (view: typeof review, to: string, direction: "forward" | "back" | "jump" | "change") =>
+      EagerJourneyEngine.moveHolds({ view, trace, to, direction });
     expect(holds(review, "residence", "change")).toBe(true);
     // Only to a page completed, or the first one not yet completed.
     expect(holds(review, "check", "change")).toBe(false);
@@ -364,24 +446,61 @@ describe("EagerJourneyEngine: pure methods", () => {
     expect(holds(changed, "check", "back")).toBe(true);
     expect(holds(changed, "about", "back")).toBe(false);
 
-    expect(EagerJourneyEngine.restore({ id: "apply", page: "residence", completed: ["about"], returnTo: "check" }, [journey], false)).toMatchObject({ returnTo: "check" });
-    expect(EagerJourneyEngine.restore({ id: "apply", page: "residence", completed: ["about"], returnTo: 3 }, [journey], false)).toMatchObject({ returnTo: undefined });
+    expect(
+      EagerJourneyEngine.restore(
+        { id: "apply", page: "residence", completed: ["about"], returnTo: "check" },
+        [journey],
+        false
+      )
+    ).toMatchObject({ returnTo: "check" });
+    expect(
+      EagerJourneyEngine.restore(
+        { id: "apply", page: "residence", completed: ["about"], returnTo: 3 },
+        [journey],
+        false
+      )
+    ).toMatchObject({ returnTo: undefined });
   });
 
   it("keys a server check the same whatever order its answers were set in", () => {
-    const base = { formId: "f", formVersion: "1", journeyId: "apply", scope: "page" as const, pageId: "about", locale: "en" };
+    const base = {
+      formId: "f",
+      formVersion: "1",
+      journeyId: "apply",
+      scope: "page" as const,
+      pageId: "about",
+      locale: "en"
+    };
     const a = EagerJourneyEngine.serverCheck.key({ ...base, values: { x: 1, y: 2 } });
     const b = EagerJourneyEngine.serverCheck.key({ ...base, values: { y: 2, x: 1 } });
     const c = EagerJourneyEngine.serverCheck.key({ ...base, values: { x: 1, y: 3 } });
     expect(a).toBe(b);
     expect(a).not.toBe(c);
-    expect(EagerJourneyEngine.serverCheck.stableJson({ b: 1, a: 2 })).toBe(EagerJourneyEngine.serverCheck.stableJson({ a: 2, b: 1 }));
-    expect(EagerJourneyEngine.serverCheck.classifyFailure({ status: 404 }, false)).toEqual({ outcome: "unavailable", reason: "server-error", status: 404 });
-    expect(EagerJourneyEngine.serverCheck.classifyFailure(new Error("down"), false)).toEqual({ outcome: "unavailable", reason: "network" });
+    expect(EagerJourneyEngine.serverCheck.stableJson({ b: 1, a: 2 })).toBe(
+      EagerJourneyEngine.serverCheck.stableJson({ a: 2, b: 1 })
+    );
+    expect(EagerJourneyEngine.serverCheck.classifyFailure({ status: 404 }, false)).toEqual({
+      outcome: "unavailable",
+      reason: "server-error",
+      status: 404
+    });
+    expect(EagerJourneyEngine.serverCheck.classifyFailure(new Error("down"), false)).toEqual({
+      outcome: "unavailable",
+      reason: "network"
+    });
     expect(EagerJourneyEngine.serverCheck.outcomeOf([])).toBe("clean");
     expect(EagerJourneyEngine.serverCheck.outcomeOf([{ severity: "warning" }])).toBe("warnings");
     expect(EagerJourneyEngine.serverCheck.outcomeOf([{}])).toBe("invalid");
-    const kept = EagerJourneyEngine.serverCheck.scopeToPage([{ code: "a", componentId: "name" }, { code: "b", componentId: "other" }, { code: "c" }, { code: "d", componentId: "gone" }], new Set(["name"]), (id) => id === "name" || id === "other");
+    const kept = EagerJourneyEngine.serverCheck.scopeToPage(
+      [
+        { code: "a", componentId: "name" },
+        { code: "b", componentId: "other" },
+        { code: "c" },
+        { code: "d", componentId: "gone" }
+      ],
+      new Set(["name"]),
+      (id) => id === "name" || id === "other"
+    );
     expect(kept.map((error) => error.code)).toEqual(["a", "c", "d"]);
   });
 });
@@ -445,7 +564,9 @@ describe("the journey's moves are the engine's", () => {
     expect(runtime).not.toMatch(/journey-navigation/);
     // The runtime and its orchestrator reach no path engine module (the shared helpers only).
     expect(runtime).not.toMatch(/from\s+"[^"]*journey-path(?:\.js)?"/);
-    expect(sourceOf("../form-engine/runtime/browser/runtime-orchestrator.ts")).not.toMatch(/from\s+"[^"]*journey-path(?:\.js)?"/);
+    expect(sourceOf("../form-engine/runtime/browser/runtime-orchestrator.ts")).not.toMatch(
+      /from\s+"[^"]*journey-path(?:\.js)?"/
+    );
     expect(seam).not.toMatch(/^import\s+(?!type\b)[^;]*journey-navigation/m);
     expect(eager).toMatch(/^import \{ JourneyNavigator \} from "\.\/journey\/journey-navigation\.js";$/m);
     // Every pure answer is asked of the engine the host hands over: the path engine, the
@@ -455,8 +576,17 @@ describe("the journey's moves are the engine's", () => {
   });
 
   it("moves at once when no beforePageChange hook is set, and after the hooks otherwise", async () => {
-    const twoPages: Journey = { id: "apply", pages: [{ id: "about", components: ["name", "resident"] }, { id: "details", components: ["notes"] }] };
-    const runtime = build(journeyForm({ journeys: [twoPages] }), { journeyEngine: EagerJourneyEngine, journey: "apply" });
+    const twoPages: Journey = {
+      id: "apply",
+      pages: [
+        { id: "about", components: ["name", "resident"] },
+        { id: "details", components: ["notes"] }
+      ]
+    };
+    const runtime = build(journeyForm({ journeys: [twoPages] }), {
+      journeyEngine: EagerJourneyEngine,
+      journey: "apply"
+    });
     runtime.startJourney("apply");
     expect(runtime.journeyView()?.pageId).toBe("about");
     const error = runtime.goToPage("details", { direction: "error" });
@@ -486,10 +616,17 @@ describe("the journey's moves are the engine's", () => {
     const forward = hooked.nextPage();
     expect(hooked.journeyView()?.pageId).toBe("about");
     expect(await forward).toEqual({ ok: true, pageId: "details" });
-    expect(seen).toEqual([{ journeyId: "apply", fromPageId: "about", toPageId: "details", direction: "forward", values: { name: "Ada" } }]);
+    expect(seen).toEqual([
+      { journeyId: "apply", fromPageId: "about", toPageId: "details", direction: "forward", values: { name: "Ada" } }
+    ]);
     expect(Object.keys(seen[0] as object)).toEqual(["journeyId", "fromPageId", "toPageId", "direction", "values"]);
     expect(await hooked.previousPage()).toEqual({ ok: true, pageId: "about" });
-    expect(await hooked.goToPage("details")).toEqual({ ok: false, reason: "vetoed", pageId: "about", message: "Not now" });
+    expect(await hooked.goToPage("details")).toEqual({
+      ok: false,
+      reason: "vetoed",
+      pageId: "about",
+      message: "Not now"
+    });
     expect(hooked.journeyView()?.pageId).toBe("about");
   });
 });
@@ -526,7 +663,14 @@ describe("the journey's checks against the host's server are the engine's", () =
     expect(checker).not.toMatch(/from\s+"[^"]*\/journey\/(?:journey-path|presentation|journey-server-check)(?:\.js)?"/);
     expect(checker).not.toMatch(/from\s+"[^"]*(?:form-runtime|journey-engine-eager)/);
     // The check's own bookkeeping left the runtime with it.
-    for (const name of ["raceAbort", "SERVER_UNAVAILABLE_CODE", "PendingServerCheck", "cleanPageChecks", "warnedPageChecks", "missingValidatorReported"]) {
+    for (const name of [
+      "raceAbort",
+      "SERVER_UNAVAILABLE_CODE",
+      "PendingServerCheck",
+      "cleanPageChecks",
+      "warnedPageChecks",
+      "missingValidatorReported"
+    ]) {
       expect(runtime).not.toContain(name);
       expect(checker).toContain(name);
     }
@@ -543,9 +687,19 @@ describe("the journey's checks against the host's server are the engine's", () =
   it("a page's check asks the validator set after the build, and a journey without one counts as unavailable", async () => {
     const twoPages: Journey = {
       id: "apply",
-      pages: [{ id: "about", components: ["name", "resident"], validation: { continue: "page", server: true, onUnavailable: "block" } }, { id: "details", components: ["notes"] }]
+      pages: [
+        {
+          id: "about",
+          components: ["name", "resident"],
+          validation: { continue: "page", server: true, onUnavailable: "block" }
+        },
+        { id: "details", components: ["notes"] }
+      ]
     };
-    const runtime = build(journeyForm({ journeys: [twoPages] }), { journeyEngine: EagerJourneyEngine, journey: "apply" });
+    const runtime = build(journeyForm({ journeys: [twoPages] }), {
+      journeyEngine: EagerJourneyEngine,
+      journey: "apply"
+    });
     runtime.setValue("name", "Ada");
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(await runtime.nextPage()).toMatchObject({ ok: false, reason: "server-unavailable" });
@@ -577,13 +731,20 @@ describe("drafts, error pages and presentations are the engine's", () => {
     const journeyModule = /\/core\/journey\/|\/core\/schema\/journey\.js$|journey-engine-eager|\/journey\/journey-/;
     const runtime = valueImports(runtimeSource()).filter((entry) => journeyModule.test(entry.from));
     // The one schema reader ("has journeys" stays synchronous in the entry); the rest of the module is types.
-    expect(runtime).toEqual([{ from: "../../core/schema/journey.js", names: "{ readJourneys, type Journey, type JourneyConfiguration, type JourneyHostChoice }" }]);
+    expect(runtime).toEqual([
+      {
+        from: "../../core/schema/journey.js",
+        names: "{ readJourneys, type Journey, type JourneyConfiguration, type JourneyHostChoice }"
+      }
+    ]);
     const orchestrator = valueImports(orchestratorSource()).filter((entry) => journeyModule.test(entry.from));
     // None at all: a data grid's rows follow it through its collection path like any section's,
     // so the shared grid-path reader is not imported.
     expect(orchestrator).toEqual([]);
     for (const source of [runtimeSource(), orchestratorSource()]) {
-      expect(source).not.toMatch(/^import\s+(?!type\b)[^;]*from\s+"[^"]*\/(?:journey-path|presentation|journey-server-check|journey-engine-eager)(?:\.js)?";/m);
+      expect(source).not.toMatch(
+        /^import\s+(?!type\b)[^;]*from\s+"[^"]*\/(?:journey-path|presentation|journey-server-check|journey-engine-eager)(?:\.js)?";/m
+      );
     }
     // The orchestrator reaches the seam for the default engine only, never a module the engine loads.
     expect(valueImports(orchestratorSource()).filter((entry) => entry.from === "./journey-engine.js")).toEqual([
@@ -593,20 +754,40 @@ describe("drafts, error pages and presentations are the engine's", () => {
 
   it("the moved code left the runtime and the orchestrator, and the overlay imports no journey function", () => {
     const runtime = runtimeSource();
-    for (const name of ["restoreJourneyFromDraft", "validateOwnFields", "errorHosts", "takeOpenPage", "lastJourneyTrace", "ownStage"]) {
+    for (const name of [
+      "restoreJourneyFromDraft",
+      "validateOwnFields",
+      "errorHosts",
+      "takeOpenPage",
+      "lastJourneyTrace",
+      "ownStage"
+    ]) {
       expect(runtime).not.toContain(name);
     }
     const orchestrator = orchestratorSource();
-    for (const name of ["resolvePresentation", "runMappings", "ownAnswer", "MAPPING_ROUNDS", "OWN_HIDDEN", "lastReadable", "isEmptyValue", "journeyHoldsOwnAnswer"]) {
+    for (const name of [
+      "resolvePresentation",
+      "runMappings",
+      "ownAnswer",
+      "MAPPING_ROUNDS",
+      "OWN_HIDDEN",
+      "lastReadable",
+      "isEmptyValue",
+      "journeyHoldsOwnAnswer"
+    ]) {
       expect(orchestrator).not.toContain(name);
     }
     const overlay = sourceOf("../form-engine/runtime/browser/journey/journey-presentation-overlay.ts");
-    expect(overlay).not.toMatch(/^import\s+(?!type\b)[^;]*from\s+"[^"]*\/journey\/(?:journey-path|presentation|journey-server-check)(?:\.js)?";/m);
+    expect(overlay).not.toMatch(
+      /^import\s+(?!type\b)[^;]*from\s+"[^"]*\/journey\/(?:journey-path|presentation|journey-server-check)(?:\.js)?";/m
+    );
     expect(overlay).not.toMatch(/from\s+"[^"]*(?:form-runtime|journey-engine-eager)/);
     expect(sourceOf("../form-engine/runtime/browser/journey-engine-eager.ts")).toMatch(
       /^import \{ PresentationOverlayRunner \} from "\.\/journey\/journey-presentation-overlay\.js";$/m
     );
-    expect(sourceOf("../form-engine/runtime/browser/journey-engine.ts")).not.toMatch(/^import\s+(?!type\b)[^;]*journey-presentation-overlay/m);
+    expect(sourceOf("../form-engine/runtime/browser/journey-engine.ts")).not.toMatch(
+      /^import\s+(?!type\b)[^;]*journey-presentation-overlay/m
+    );
   });
 
   it("the orchestrator spells a presentation's key as presentation.ts does", () => {
@@ -614,11 +795,30 @@ describe("drafts, error pages and presentations are the engine's", () => {
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "@rows", type: "text", configuration: {} }, { id: "email", type: "text", configuration: {} }] }
+      children: {
+        content: [
+          { id: "@rows", type: "text", configuration: {} },
+          { id: "email", type: "text", configuration: {} }
+        ]
+      }
     });
-    const orchestrator = new RuntimeOrchestrator(tree, { eventBus: new EventBus(), formId: "f", journeyEngine: NoopJourneyEngine });
+    const orchestrator = new RuntimeOrchestrator(tree, {
+      eventBus: new EventBus(),
+      formId: "f",
+      journeyEngine: NoopJourneyEngine
+    });
     const defines = (key: string): boolean => orchestrator.definesKey(key);
-    for (const key of ["@apply.m1", "@rows", "@rows[0]", "email", "apply.@m1", "@", "", "@constructor", "@public.note"]) {
+    for (const key of [
+      "@apply.m1",
+      "@rows",
+      "@rows[0]",
+      "email",
+      "apply.@m1",
+      "@",
+      "",
+      "@constructor",
+      "@public.note"
+    ]) {
       expect(orchestrator.isPresentationKey(key)).toBe(isPresentationKey(key, defines));
     }
   });
@@ -661,7 +861,12 @@ describe("drafts, error pages and presentations are the engine's", () => {
     expect(await first.nextPage()).toEqual({ ok: true, pageId: "assist" });
     await first.saveDraft("d");
     const saved = await store.load("d");
-    expect(saved.state.journey).toEqual({ id: "apply", page: "assist", completed: ["details", "income"], written: { annual_income: 60000 } });
+    expect(saved.state.journey).toEqual({
+      id: "apply",
+      page: "assist",
+      completed: ["details", "income"],
+      written: { annual_income: 60000 }
+    });
 
     const again = build(presentationForm(), { journeyEngine: EagerJourneyEngine, draftStore: store, versionContext });
     await again.hydrateFromDraft(saved);
@@ -701,7 +906,8 @@ function describeOf(plan: ReturnType<JourneyEngine["activate"]>): { journeyId: s
 
 describe("the presentation stage id is spelt the same in the runtime and the eager engine", () => {
   it("pins the duplicated literal", () => {
-    const read = (file: string): string => readFileSync(new URL(`../form-engine/runtime/browser/${file}`, import.meta.url), "utf8");
+    const read = (file: string): string =>
+      readFileSync(new URL(`../form-engine/runtime/browser/${file}`, import.meta.url), "utf8");
     const literal = 'const PRESENTATION_STAGE_ID = "presentation-fields";';
     expect(read("form-runtime.ts")).toContain(literal);
     expect(read("journey-engine-eager.ts")).toContain(literal);
@@ -718,17 +924,42 @@ describe("the own-field stage words a pattern message from the definition's map"
   /** `apply` with a pattern on the alias `work_email`, the message the form's default-language string. */
   function patterned(): FormDefinition {
     const definition = presentationForm();
-    const alias = definition.journey!.journeys![0]!.pages[0]!.components![0] as { configuration: Record<string, unknown> };
+    const alias = definition.journey!.journeys![0]!.pages[0]!.components![0] as {
+      configuration: Record<string, unknown>;
+    };
     alias.configuration = { ...alias.configuration, pattern: "^\\S+@\\S+$", patternMessage: "Enter a work email" };
     return definition;
   }
-  const FRENCH = { fr: { components: { work_email: { patternMessage: { text: "Entrez un courriel de travail", source: sourceHash("Enter a work email") } } } } };
+  const FRENCH = {
+    fr: {
+      components: {
+        work_email: {
+          patternMessage: { text: "Entrez un courriel de travail", source: sourceHash("Enter a work email") }
+        }
+      }
+    }
+  };
 
-  async function errorsIn(locale: string, translations: typeof FRENCH | undefined, catalog?: object): Promise<string[]> {
+  async function errorsIn(
+    locale: string,
+    translations: typeof FRENCH | undefined,
+    catalog?: object
+  ): Promise<string[]> {
     const runtime = build(patterned());
     runtime.startJourney("apply");
-    const navigation = (runtime as unknown as { journeyNavigation: { ownFieldErrors(state: object): Promise<Array<{ code: string; parameters?: { message?: string } }>> } }).journeyNavigation;
-    const errors = await navigation.ownFieldErrors({ values: { email: "not an email" }, locale, ...(translations ? { translations } : {}), ...(catalog ? { catalog } : {}) });
+    const navigation = (
+      runtime as unknown as {
+        journeyNavigation: {
+          ownFieldErrors(state: object): Promise<Array<{ code: string; parameters?: { message?: string } }>>;
+        };
+      }
+    ).journeyNavigation;
+    const errors = await navigation.ownFieldErrors({
+      values: { email: "not an email" },
+      locale,
+      ...(translations ? { translations } : {}),
+      ...(catalog ? { catalog } : {})
+    });
     return errors.filter((error) => error.code === "pattern").map((error) => error.parameters?.message ?? "");
   }
 
@@ -753,7 +984,11 @@ describe("the own-field stage words a pattern message from the definition's map"
     const runtime = build(patterned(), { translationCatalog: catalog });
     runtime.startJourney("apply");
     runtime.setLocale("fr-CA");
-    const spy = vi.spyOn((runtime as unknown as { journeyNavigation: { ownFieldErrors(state: object): Promise<unknown> } }).journeyNavigation, "ownFieldErrors");
+    const spy = vi.spyOn(
+      (runtime as unknown as { journeyNavigation: { ownFieldErrors(state: object): Promise<unknown> } })
+        .journeyNavigation,
+      "ownFieldErrors"
+    );
     await runtime.validate();
     expect(spy).toHaveBeenCalled();
     expect((spy.mock.calls[0]![0] as { catalog?: unknown }).catalog).toEqual(catalog);

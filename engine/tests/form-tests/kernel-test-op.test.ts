@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { kernelRuleExpression } from "../../form-engine/core/expressions/compile.js";
 import { isEvaluableExpression } from "../../form-engine/core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../../form-engine/core/expressions/formula.js";
-import { FORMULA_FUNCTION_NAMES, formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
+import {
+  FORMULA_FUNCTION_NAMES,
+  formulaFunctionSignatures
+} from "../../form-engine/core/expressions/function-table.js";
 import { kernelStructureCheck } from "../../form-engine/core/expressions/definition-structure.js";
 import { kernelInspectSizeGate, type DefinitionInspectResponse } from "../../form-engine/core/expressions/inspect.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
@@ -26,7 +29,10 @@ import type { FormTranslations } from "../../form-engine/core/localization/trans
 import { validatePdfLayout } from "../../form-engine/core/schema/pdf-layout-read.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../../form-engine/validation/wasm/in-process-host.js";
 import {
   PORTABLE_KERNEL_FUNCTIONS,
   kernelFormTestOpCatalogs,
@@ -41,7 +47,12 @@ import {
   kernelFormTestOpMessagesEn,
   kernelFormTestOpUtf8Bytes
 } from "../../form-engine/validation/wasm/portable-kernel.js";
-import { JsonWasmAbi, WASM_ABI_VERSION, stableStringify, type WasmPlugin } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  JsonWasmAbi,
+  WASM_ABI_VERSION,
+  stableStringify,
+  type WasmPlugin
+} from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import {
   FORM_TESTS_CLOCK_FIXTURE,
   FORM_TESTS_FIXTURE,
@@ -80,12 +91,19 @@ function report(request: Record<string, unknown>, instance = bare): FormTestOpRe
 }
 
 /** What the kernel driver reaches for each block of `source`, through the runner. */
-async function driverResults(definition: FormDefinition, source: string, plugins: WasmPlugin[] = []): Promise<FormTestScenarioResult[]> {
+async function driverResults(
+  definition: FormDefinition,
+  source: string,
+  plugins: WasmPlugin[] = []
+): Promise<FormTestScenarioResult[]> {
   const functions: Record<string, (args: unknown[]) => unknown> = {};
   for (const plugin of plugins) {
     Object.assign(functions, plugin.functions ?? {});
   }
-  const signatures = [...formulaFunctionSignatures(), ...Object.keys(functions).map((name) => ({ name, min: 0, max: Number.POSITIVE_INFINITY }))];
+  const signatures = [
+    ...formulaFunctionSignatures(),
+    ...Object.keys(functions).map((name) => ({ name, min: 0, max: Number.POSITIVE_INFINITY }))
+  ];
   const parsed = kernelParseFormTests(source, signatures);
   expect(parsed.problems).toEqual([]);
   const host = createInProcessWasmValidationHost(plugins);
@@ -106,7 +124,11 @@ function asResults(found: FormTestOpReport): FormTestScenarioResult[] {
   return found.scenarios.map(({ id: _id, line: _line, ...result }) => result);
 }
 
-async function expectParity(definition: FormDefinition, source: string, plugins: WasmPlugin[] = []): Promise<FormTestOpReport> {
+async function expectParity(
+  definition: FormDefinition,
+  source: string,
+  plugins: WasmPlugin[] = []
+): Promise<FormTestOpReport> {
   const instance = plugins.length > 0 ? adapter(plugins) : bare;
   const found = report({ definition, tests: source }, instance);
   expect(found.problems).toEqual([]);
@@ -137,11 +159,22 @@ describe("the test op: the fixture corpus comes to the kernel driver's steps", (
   }
 
   it("reports every status, and the summary counts them", () => {
-    const found = report({ definition: FORM_TESTS_FIXTURE, tests: FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === "main").map((entry) => entry.source).join("\n") });
+    const found = report({
+      definition: FORM_TESTS_FIXTURE,
+      tests: FORM_TESTS_FIXTURE_SCENARIOS.filter((entry) => entry.form === "main")
+        .map((entry) => entry.source)
+        .join("\n")
+    });
     const statuses = new Set(found.scenarios.map((scenario) => scenario.status));
     expect([...statuses].sort()).toEqual(["error", "failed", "passed", "skipped"]);
     const count = (status: string) => found.scenarios.filter((scenario) => scenario.status === status).length;
-    expect(found.summary).toEqual({ total: found.scenarios.length, passed: count("passed"), failed: count("failed"), skipped: count("skipped"), error: count("error") });
+    expect(found.summary).toEqual({
+      total: found.scenarios.length,
+      passed: count("passed"),
+      failed: count("failed"),
+      skipped: count("skipped"),
+      error: count("error")
+    });
   });
 });
 
@@ -173,7 +206,14 @@ describe("the test op: probes of the kernel's reading", () => {
         '  expect message on deps[0].dep_name = "This field is required"'
       ].join("\n")
     );
-    expect(found.scenarios[0]).toMatchObject({ status: "error", steps: [{ status: "ran" }, { status: "passed" }, { status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", max: 1 } }] });
+    expect(found.scenarios[0]).toMatchObject({
+      status: "error",
+      steps: [
+        { status: "ran" },
+        { status: "passed" },
+        { status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", max: 1 } }
+      ]
+    });
     expect(found.scenarios[1]?.status).toBe("passed");
   });
 
@@ -185,7 +225,7 @@ describe("the test op: probes of the kernel's reading", () => {
         "  given journey = none",
         '  set applicant_name = "Ada"',
         "  set age = 30",
-        '  set has_pet = false',
+        "  set has_pet = false",
         '  set pet_name = "Rex"',
         "  submit",
         "  expect pet_name withheld",
@@ -194,12 +234,20 @@ describe("the test op: probes of the kernel's reading", () => {
         "  expect path ends"
       ].join("\n")
     );
-    expect(found.scenarios[0]?.steps.at(-1)).toMatchObject({ code: "expect.withheld", params: { path: "pet_name", sent: "Rex" } });
-    expect(found.scenarios[1]?.steps.at(-1)).toMatchObject({ code: "expect.pathEnd", actual: { end: "exit", last: "stop" } });
+    expect(found.scenarios[0]?.steps.at(-1)).toMatchObject({
+      code: "expect.withheld",
+      params: { path: "pet_name", sent: "Rex" }
+    });
+    expect(found.scenarios[1]?.steps.at(-1)).toMatchObject({
+      code: "expect.pathEnd",
+      actual: { end: "exit", last: "stop" }
+    });
   });
 
   it("a type the definition's `kinds` map gives a base is read as that base, by the op and by the driver alike", async () => {
-    const mapped = formOf([{ id: "born", type: "gcds-date", configuration: { label: "Born", min: "1900-01-01" } }], { kinds: { "gcds-date": "date" } });
+    const mapped = formOf([{ id: "born", type: "gcds-date", configuration: { label: "Born", min: "1900-01-01" } }], {
+      kinds: { "gcds-date": "date" }
+    });
     const found = await expectParity(
       mapped,
       ['test "mapped date"', '  set born = "1800-01-01"', "  check", "  expect error on born: date.min"].join("\n")
@@ -207,7 +255,12 @@ describe("the test op: probes of the kernel's reading", () => {
     expect(found.scenarios.map((scenario) => scenario.status)).toEqual(["passed"]);
     // Without the map the type is unknown and no date bound applies.
     const unmapped = formOf([{ id: "born", type: "gcds-date", configuration: { label: "Born", min: "1900-01-01" } }]);
-    const bare2 = report({ definition: unmapped, tests: ['test "mapped date"', '  set born = "1800-01-01"', "  check", "  expect error on born: date.min"].join("\n") });
+    const bare2 = report({
+      definition: unmapped,
+      tests: ['test "mapped date"', '  set born = "1800-01-01"', "  check", "  expect error on born: date.min"].join(
+        "\n"
+      )
+    });
     expect(bare2.scenarios.map((scenario) => scenario.status)).toEqual(["failed"]);
   });
 
@@ -218,7 +271,10 @@ describe("the test op: probes of the kernel's reading", () => {
       ...FORM_TESTS_FIXTURE,
       translations: {
         ...fixture,
-        fr: { ...fixture.fr, texts: { messages: { "option.notAllowed": { text: "Choisissez l’une des options proposées", source: "x" } } } }
+        fr: {
+          ...fixture.fr,
+          texts: { messages: { "option.notAllowed": { text: "Choisissez l’une des options proposées", source: "x" } } }
+        }
       }
     };
     await expectParity(
@@ -242,7 +298,14 @@ describe("the test op: probes of the kernel's reading", () => {
     expect(found.scenarios[0]).toMatchObject({ status: "error", reason: "scenario.formulaInvalid" });
     const givens = await expectParity(
       FORM_TESTS_FIXTURE,
-      ['test "locale"', '  given locale = "de"', "  expect applicant_name visible", 'test "options"', '  given options for age = ("1")', "  expect age visible"].join("\n")
+      [
+        'test "locale"',
+        '  given locale = "de"',
+        "  expect applicant_name visible",
+        'test "options"',
+        '  given options for age = ("1")',
+        "  expect age visible"
+      ].join("\n")
     );
     expect(givens.scenarios.map((scenario) => [scenario.reason, scenario.params])).toEqual([
       ["scenario.badGiven", { given: "locale", locale: "de" }],
@@ -261,7 +324,10 @@ describe("the test op: probes of the kernel's reading", () => {
           version: "1",
           validate: (context: { values?: Record<string, unknown> }) => ({
             valid: context.values?.name !== "Bob",
-            errors: context.values?.name === "Bob" ? [{ code: "noBob", componentId: "name", path: "name", stage: "custom", severity: "error" }] : []
+            errors:
+              context.values?.name === "Bob"
+                ? [{ code: "noBob", componentId: "name", path: "name", stage: "custom", severity: "error" }]
+                : []
           })
         }
       ]
@@ -273,7 +339,15 @@ describe("the test op: probes of the kernel's reading", () => {
     ]);
     const found = await expectParity(
       form,
-      ['test "plugin"', "  set n = 4", "  expect twice = 8", '  set name = "Bob"', "  submit", "  expect refused", "  expect error on name: noBob"].join("\n"),
+      [
+        'test "plugin"',
+        "  set n = 4",
+        "  expect twice = 8",
+        '  set name = "Bob"',
+        "  submit",
+        "  expect refused",
+        "  expect error on name: noBob"
+      ].join("\n"),
       [plugin]
     );
     expect(found.scenarios[0]?.status).toBe("passed");
@@ -292,7 +366,10 @@ describe("the test op: sources", () => {
   });
 
   it("a sidecar text replaces the definition's own and carries no ids", () => {
-    const found = report({ definition: fixtureWithTests("main"), tests: 'test "one"\n  expect applicant_name visible\n\ntest "two"\n  expect age visible' });
+    const found = report({
+      definition: fixtureWithTests("main"),
+      tests: 'test "one"\n  expect applicant_name visible\n\ntest "two"\n  expect age visible'
+    });
     expect(found.scenarios.map((scenario) => [scenario.id, scenario.name, scenario.line, scenario.status])).toEqual([
       [undefined, "one", 1, "passed"],
       [undefined, "two", 4, "passed"]
@@ -300,7 +377,10 @@ describe("the test op: sources", () => {
   });
 
   it("a sidecar parse problem runs nothing and is reported without an id", () => {
-    const found = report({ definition: FORM_TESTS_FIXTURE, tests: 'test "a"\n  expect applicant_name visible\n  frobnicate\ntest "b"\n  expect age visible' });
+    const found = report({
+      definition: FORM_TESTS_FIXTURE,
+      tests: 'test "a"\n  expect applicant_name visible\n  frobnicate\ntest "b"\n  expect age visible'
+    });
     expect(found.scenarios).toEqual([]);
     expect(found.problems).toEqual([expect.objectContaining({ code: "unknownStatement", line: 3 })]);
     expect(found.problems[0]).not.toHaveProperty("id");
@@ -356,7 +436,9 @@ describe("the test op: caps and refusals", () => {
   it("counts UTF-8 bytes, a surrogate pair as four and a lone surrogate as three", () => {
     for (const text of ["", "abc", "é", "€", "😀", "a😀b", "\ud800", "\udc00x", "Québec ’ ☃"]) {
       const lone = /[\ud800-\udfff]/.test(text.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ""));
-      expect(kernelFormTestOpUtf8Bytes(text), text).toBe(lone ? Buffer.byteLength(text.replace(/[\ud800-\udfff]/g, "�")) : Buffer.byteLength(text));
+      expect(kernelFormTestOpUtf8Bytes(text), text).toBe(
+        lone ? Buffer.byteLength(text.replace(/[\ud800-\udfff]/g, "�")) : Buffer.byteLength(text)
+      );
     }
   });
 
@@ -371,21 +453,44 @@ describe("the test op: caps and refusals", () => {
     expect(kernelFormTestOpUtf8Bytes(big)).toBeGreaterThan(kernelFormTestOpMaxBytes());
     expectRefused({ definition: FORM_TESTS_FIXTURE, tests: big }, "invalid_request", kernelFormTestOpMaxBytes());
     const half = 'test "a"\n  expect age visible\n' + padding.repeat(130);
-    const entries = { ...FORM_TESTS_FIXTURE, tests: { scenarios: [{ id: "a", source: half }, { id: "b", source: half.replace('"a"', '"b"') }] } };
+    const entries = {
+      ...FORM_TESTS_FIXTURE,
+      tests: {
+        scenarios: [
+          { id: "a", source: half },
+          { id: "b", source: half.replace('"a"', '"b"') }
+        ]
+      }
+    };
     expectRefused({ definition: entries }, "invalid_request", kernelFormTestOpMaxBytes());
     // Just under the cap runs.
-    expect(report({ definition: FORM_TESTS_FIXTURE, tests: 'test "a"\n  expect age visible\n' + padding.repeat(150) }).summary.passed).toBe(1);
+    expect(
+      report({ definition: FORM_TESTS_FIXTURE, tests: 'test "a"\n  expect age visible\n' + padding.repeat(150) })
+        .summary.passed
+    ).toBe(1);
   });
 
   it("more than 200 scenarios", () => {
-    const many = (count: number) => Array.from({ length: count }, (_, at) => `test "t${at}"\n  expect age visible`).join("\n");
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, at) => `test "t${at}"\n  expect age visible`).join("\n");
     expectRefused({ definition: FORM_TESTS_FIXTURE, tests: many(201) }, "invalid_request", 200);
-    expect(report({ definition: FORM_TESTS_CLOCK_FIXTURE, tests: many(3).replace(/age/g, "event_date").replace(/expect/g, 'given today = @"2026-01-01"\n  expect') }).summary.passed).toBe(3);
+    expect(
+      report({
+        definition: FORM_TESTS_CLOCK_FIXTURE,
+        tests: many(3)
+          .replace(/age/g, "event_date")
+          .replace(/expect/g, 'given today = @"2026-01-01"\n  expect')
+      }).summary.passed
+    ).toBe(3);
   });
 
   it("a scenario of more than the runner's statements", () => {
     const long = (count: number) => 'test "long"\n' + "  expect age visible\n".repeat(count);
-    expectRefused({ definition: FORM_TESTS_FIXTURE, tests: long(FORM_TEST_MAX_STEPS + 1) }, "invalid_request", FORM_TEST_MAX_STEPS);
+    expectRefused(
+      { definition: FORM_TESTS_FIXTURE, tests: long(FORM_TEST_MAX_STEPS + 1) },
+      "invalid_request",
+      FORM_TEST_MAX_STEPS
+    );
   });
 
   describe("a definition past a size cap (the gate check runs first)", () => {
@@ -440,8 +545,17 @@ describe("the test op: caps and refusals", () => {
       });
       expect(calls).toEqual({ validate: 0, fn: 0 });
       // The same definition under `check` is the size gate's answer, so the two ops agree on the cap.
-      const checked = JSON.parse(instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: formOf(fields([select("s", 2001)])) })) as string);
-      expect(checked).toMatchObject({ ok: true, op: "check", verdict: "fail", structure: [{ code: "option.tooMany", limit: 2000 }] });
+      const checked = JSON.parse(
+        instance.inspect!(
+          stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: formOf(fields([select("s", 2001)])) })
+        ) as string
+      );
+      expect(checked).toMatchObject({
+        ok: true,
+        op: "check",
+        verdict: "fail",
+        structure: [{ code: "option.tooMany", limit: 2000 }]
+      });
     });
 
     it("more components than the cap, the definition's own entries too: refused the same way", () => {
@@ -449,7 +563,10 @@ describe("the test op: caps and refusals", () => {
       const many = Array.from({ length: 10_001 }, (_, at) => ({ id: `f${at}`, type: "text", configuration: {} }));
       const definition = { ...formOf(fields(many)), tests: { scenarios: [{ id: "a", source: tests }] } };
       const { answer } = ask({ definition }, instance);
-      expect(answer).toMatchObject({ ok: false, error: { code: "invalid_request", where: "definition", limit: 10_000 } });
+      expect(answer).toMatchObject({
+        ok: false,
+        error: { code: "invalid_request", where: "definition", limit: 10_000 }
+      });
       expect((answer as { error: { message: string } }).error.message).toContain("definition.tooManyComponents");
       expect(calls).toEqual({ validate: 0, fn: 0 });
     });
@@ -463,17 +580,29 @@ describe("the test op: caps and refusals", () => {
 
     it("the ABI, shape and depth checks still come first", () => {
       const over = formOf(fields([select("s", 2001)]));
-      expect(ask({ definition: over, tests, abi: "0.17.0" }).answer).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
-      expect(ask({ definition: { ...over, root: "no" }, tests }).answer).toMatchObject({ ok: false, error: { code: "invalid_request", message: expect.stringContaining("root component") as unknown as string } });
+      expect(ask({ definition: over, tests, abi: "0.17.0" }).answer).toMatchObject({
+        ok: false,
+        error: { code: "abi_mismatch" }
+      });
+      expect(ask({ definition: { ...over, root: "no" }, tests }).answer).toMatchObject({
+        ok: false,
+        error: { code: "invalid_request", message: expect.stringContaining("root component") as unknown as string }
+      });
       let deep: Record<string, unknown> = select("s", 2001);
       for (let level = 0; level < 200; level += 1) {
         deep = { id: `g${level}`, type: "group", configuration: {}, children: { content: [deep] } };
       }
-      expect(ask({ definition: formOf([deep]), tests }).answer).toMatchObject({ ok: false, error: { code: "definition.tooDeep" } });
+      expect(ask({ definition: formOf([deep]), tests }).answer).toMatchObject({
+        ok: false,
+        error: { code: "definition.tooDeep" }
+      });
     });
 
     it("tests that are not text over a gated definition: the gate answers first, the text is never read", () => {
-      expect(ask({ definition: formOf(fields([select("s", 2001)])), tests: 42 }).answer).toMatchObject({ ok: false, error: { code: "invalid_request", where: "definition" } });
+      expect(ask({ definition: formOf(fields([select("s", 2001)])), tests: 42 }).answer).toMatchObject({
+        ok: false,
+        error: { code: "invalid_request", where: "definition" }
+      });
     });
 
     it("the size pass alone finds what the whole structure check finds for a gated definition, and nothing under the caps", () => {
@@ -482,7 +611,9 @@ describe("the test op: caps and refusals", () => {
         formOf(fields([select("s", 2001)])),
         formOf(fields([select("s", 2001), select("u", 2500)])),
         formOf(fields(many)),
-        formOf(fields([select("s", 2001)]), { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["name"] }] }] } })
+        formOf(fields([select("s", 2001)]), {
+          journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["name"] }] }] }
+        })
       ];
       for (const definition of gated) {
         const whole = kernelStructureCheck(definition as unknown as Record<string, unknown>, undefined);
@@ -493,16 +624,32 @@ describe("the test op: caps and refusals", () => {
       expect(kernelStructureCheck(under as unknown as Record<string, unknown>, undefined).sizeGate).toBe(false);
       // A problem of another kind (an unknown type is rule 18's, a bad id the node pass's) is not the op's to refuse.
       expect(kernelInspectSizeGate(under as unknown as Record<string, unknown>)).toBeUndefined();
-      expect(kernelInspectSizeGate({ ...under, root: { id: "", type: "form", configuration: {} } } as unknown as Record<string, unknown>)).toBeUndefined();
+      expect(
+        kernelInspectSizeGate({ ...under, root: { id: "", type: "form", configuration: {} } } as unknown as Record<
+          string,
+          unknown
+        >)
+      ).toBeUndefined();
     });
   });
 
   it("abi_mismatch for a newer minor, a definition of no shape, an op it does not know", () => {
-    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "0.17.0" }).answer).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
-    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "2.0.0" }).answer).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
-    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "1.1.0" }).answer).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
+    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "0.17.0" }).answer).toMatchObject({
+      ok: false,
+      error: { code: "abi_mismatch" }
+    });
+    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "2.0.0" }).answer).toMatchObject({
+      ok: false,
+      error: { code: "abi_mismatch" }
+    });
+    expect(ask({ definition: FORM_TESTS_FIXTURE, abi: "1.1.0" }).answer).toMatchObject({
+      ok: false,
+      error: { code: "abi_mismatch" }
+    });
     expect(ask({ definition: { root: "no" } }).answer).toMatchObject({ ok: false, error: { code: "invalid_request" } });
-    const unknown = JSON.parse(bare.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "tests", definition: FORM_TESTS_FIXTURE })) as string);
+    const unknown = JSON.parse(
+      bare.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "tests", definition: FORM_TESTS_FIXTURE })) as string
+    );
     expect(unknown).toMatchObject({ ok: false, error: { code: "invalid_request" } });
     expect(unknown.error.message).toContain('"test"');
   });
@@ -521,7 +668,8 @@ describe("the test op: determinism and the clock", () => {
   it("given today runs a clock-reading form; without it the scenario is scenario.clockUnset", () => {
     const found = report({
       definition: FORM_TESTS_CLOCK_FIXTURE,
-      tests: 'test "dated"\n  given today = @"2026-03-01"\n  set event_date = "2026-02-01"\n  check\n  expect refused\ntest "undated"\n  set event_date = "2026-02-01"\n  check\n  expect refused'
+      tests:
+        'test "dated"\n  given today = @"2026-03-01"\n  set event_date = "2026-02-01"\n  check\n  expect refused\ntest "undated"\n  set event_date = "2026-02-01"\n  check\n  expect refused'
     });
     expect(found.scenarios.map((scenario) => [scenario.name, scenario.status, scenario.reason])).toEqual([
       ["dated", "passed", undefined],
@@ -533,8 +681,12 @@ describe("the test op: determinism and the clock", () => {
     const typo = formOf([{ id: "a", type: "text", configuration: {}, rules: { visibleWhen: "nosuch(" } }]);
     (typo.root as { configuration: Record<string, unknown> }).configuration = { formulaErrors: "warn" };
     // The form's own `warn` keeps it; the host's `fail` refuses it.
-    expect(report({ definition: typo, tests: 'test "t"\n  expect a visible' }).scenarios[0]?.reason).not.toBe("scenario.formulaInvalid");
-    expect(report({ definition: typo, tests: 'test "t"\n  expect a visible', formulaErrors: "fail" }).scenarios[0]?.reason).toBe("scenario.formulaInvalid");
+    expect(report({ definition: typo, tests: 'test "t"\n  expect a visible' }).scenarios[0]?.reason).not.toBe(
+      "scenario.formulaInvalid"
+    );
+    expect(
+      report({ definition: typo, tests: 'test "t"\n  expect a visible', formulaErrors: "fail" }).scenarios[0]?.reason
+    ).toBe("scenario.formulaInvalid");
   });
 });
 
@@ -552,8 +704,12 @@ describe("the test op: the copies the kernel carries match their originals", () 
     }`) as FormTranslations;
     for (const code of [...Object.keys(DEFAULT_VALIDATION_MESSAGES), "nosuch", "constructor"]) {
       for (const locale of locales) {
-        expect(kernelFormTestOpDefaultMessage(code, locale), `${code} ${locale}`).toBe(defaultValidationMessage(code, locale));
-        expect(kernelFormTestOpDefaultMessage(code, locale, translations), `${code} ${locale} translated`).toBe(defaultValidationMessage(code, locale, { translations }));
+        expect(kernelFormTestOpDefaultMessage(code, locale), `${code} ${locale}`).toBe(
+          defaultValidationMessage(code, locale)
+        );
+        expect(kernelFormTestOpDefaultMessage(code, locale, translations), `${code} ${locale} translated`).toBe(
+          defaultValidationMessage(code, locale, { translations })
+        );
       }
     }
     expect(kernelFormTestOpDefaultMessage("required", "fr-CA", translations)).toBe("Obligatoire");
@@ -568,7 +724,13 @@ describe("the test op: the copies the kernel carries match their originals", () 
     const form = {
       id: "form",
       type: "form",
-      configuration: { messages: { required: "Form says required", custom: "Form custom", old: { default: "Old", locales: { fr: "Vieux" } } } },
+      configuration: {
+        messages: {
+          required: "Form says required",
+          custom: "Form custom",
+          old: { default: "Old", locales: { fr: "Vieux" } }
+        }
+      },
       children: {
         content: [
           {
@@ -577,8 +739,19 @@ describe("the test op: the copies the kernel carries match their originals", () 
             configuration: { messages: { minLength: "Group min {minLength}", "": "blank", bad: 3 } },
             children: {
               content: [
-                { id: "a", type: "text", configuration: { messages: { rule: "Rule A", "number.min": "At least {min}" }, patternMessage: "Pattern A" } },
-                { id: "b", type: "text", configuration: { messages: { pattern: "", rule: "Rule B", constructor: "Built" } } }
+                {
+                  id: "a",
+                  type: "text",
+                  configuration: {
+                    messages: { rule: "Rule A", "number.min": "At least {min}" },
+                    patternMessage: "Pattern A"
+                  }
+                },
+                {
+                  id: "b",
+                  type: "text",
+                  configuration: { messages: { pattern: "", rule: "Rule B", constructor: "Built" } }
+                }
               ]
             }
           }
@@ -634,7 +807,11 @@ describe("the test op: the copies the kernel carries match their originals", () 
       const catalogs = kernelFormTestOpCatalogs(form, locale, translations);
       const expected = new Map<string, ReturnType<typeof readValidationMessages>>();
       const walk = (node: ComponentNode, inherited: ReturnType<typeof readValidationMessages>) => {
-        const own = readValidationMessages(node.configuration, { ownerId: node === form ? undefined : node.id, locale, sources });
+        const own = readValidationMessages(node.configuration, {
+          ownerId: node === form ? undefined : node.id,
+          locale,
+          sources
+        });
         const layered = layerValidationMessages(own, inherited);
         expected.set(node.id, layered);
         for (const children of Object.values(node.children ?? {})) {
@@ -648,7 +825,9 @@ describe("the test op: the copies the kernel carries match their originals", () 
         expect(catalogs[id] === undefined ? undefined : { ...catalogs[id] }, `${id} ${locale}`).toEqual(catalog);
       }
       for (const error of errors) {
-        const catalog = (error.componentId !== undefined ? expected.get(error.componentId) : undefined) ?? readValidationMessages(form.configuration, { locale, sources });
+        const catalog =
+          (error.componentId !== undefined ? expected.get(error.componentId) : undefined) ??
+          readValidationMessages(form.configuration, { locale, sources });
         const owned = catalogs[error.componentId];
         expect(
           kernelFormTestOpMessage(error as never, owned !== undefined ? owned : catalogs.form, locale, translations),
@@ -659,17 +838,56 @@ describe("the test op: the copies the kernel carries match their originals", () 
     // The words the map gives, spelled out: a dotted code, a primary subtag serving a region, the
     // region's own beating it, an empty text and an unsafe code falling through to the default.
     const fr = kernelFormTestOpCatalogs(form, "fr-CA", translations);
-    expect(kernelFormTestOpMessage({ code: "number.min", componentId: "a", stage: "pipeline", parameters: { min: 18 } } as never, fr.a, "fr-CA")).toBe("Au moins 18");
-    expect(kernelFormTestOpMessage({ code: "required", componentId: "a", stage: "pipeline" } as never, fr.a, "fr-CA")).toBe("Le formulaire");
-    expect(kernelFormTestOpMessage({ code: "rule", componentId: "a", stage: "rules" } as never, fr.a, "fr-CA")).toBe("Règle CA");
-    expect(kernelFormTestOpMessage({ code: "pattern", componentId: "a", stage: "pipeline" } as never, fr.a, "fr-CA")).toBe("Motif A");
-    expect(kernelFormTestOpMessage({ code: "rule", componentId: "b", stage: "rules" } as never, fr.b, "fr-CA")).toBe("Rule B");
-    expect(kernelFormTestOpMessage({ code: "constructor", componentId: "b", stage: "custom" } as never, fr.b, "fr-CA")).toBe("Built");
-    expect(kernelFormTestOpMessage({ code: "old", componentId: "a", stage: "custom" } as never, fr.a, "fr-CA")).toBe("old");
+    expect(
+      kernelFormTestOpMessage(
+        { code: "number.min", componentId: "a", stage: "pipeline", parameters: { min: 18 } } as never,
+        fr.a,
+        "fr-CA"
+      )
+    ).toBe("Au moins 18");
+    expect(
+      kernelFormTestOpMessage({ code: "required", componentId: "a", stage: "pipeline" } as never, fr.a, "fr-CA")
+    ).toBe("Le formulaire");
+    expect(kernelFormTestOpMessage({ code: "rule", componentId: "a", stage: "rules" } as never, fr.a, "fr-CA")).toBe(
+      "Règle CA"
+    );
+    expect(
+      kernelFormTestOpMessage({ code: "pattern", componentId: "a", stage: "pipeline" } as never, fr.a, "fr-CA")
+    ).toBe("Motif A");
+    expect(kernelFormTestOpMessage({ code: "rule", componentId: "b", stage: "rules" } as never, fr.b, "fr-CA")).toBe(
+      "Rule B"
+    );
+    expect(
+      kernelFormTestOpMessage({ code: "constructor", componentId: "b", stage: "custom" } as never, fr.b, "fr-CA")
+    ).toBe("Built");
+    expect(kernelFormTestOpMessage({ code: "old", componentId: "a", stage: "custom" } as never, fr.a, "fr-CA")).toBe(
+      "old"
+    );
     // The engine's own sentence from the `texts` translations, under every authored message.
-    expect(kernelFormTestOpMessage({ code: "option.notAllowed", componentId: "a", stage: "pipeline" } as never, fr.a, "fr-CA", translations)).toBe("Choisissez une option");
-    expect(kernelFormTestOpMessage({ code: "maxLength", componentId: "x", stage: "pipeline", parameters: { maxLength: 9 } } as never, undefined, "fr-CA", translations)).toBe("Au plus 9");
-    expect(kernelFormTestOpMessage({ code: "number.min", componentId: "a", stage: "pipeline", parameters: { min: 18 } } as never, fr.a, "fr-CA", translations)).toBe("Au moins 18");
+    expect(
+      kernelFormTestOpMessage(
+        { code: "option.notAllowed", componentId: "a", stage: "pipeline" } as never,
+        fr.a,
+        "fr-CA",
+        translations
+      )
+    ).toBe("Choisissez une option");
+    expect(
+      kernelFormTestOpMessage(
+        { code: "maxLength", componentId: "x", stage: "pipeline", parameters: { maxLength: 9 } } as never,
+        undefined,
+        "fr-CA",
+        translations
+      )
+    ).toBe("Au plus 9");
+    expect(
+      kernelFormTestOpMessage(
+        { code: "number.min", componentId: "a", stage: "pipeline", parameters: { min: 18 } } as never,
+        fr.a,
+        "fr-CA",
+        translations
+      )
+    ).toBe("Au moins 18");
   });
 
   it("a layout is usable where validatePdfLayout finds nothing wrong with its kind, root, template, fields and areas", () => {
@@ -689,20 +907,87 @@ describe("the test op: the copies the kernel carries match their originals", () 
       { id: "t", kind: "template", template: { storage: "base64" }, fields: [] },
       { id: "t", kind: "template", template: { storage: "" }, fields: [] },
       { id: "t", kind: "template", template: { storage: "url" } },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [{ pdfField: "", source: { kind: "answer" } }] },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [{ pdfField: "", source: { kind: "answer" } }]
+      },
       { id: "t", kind: "template", template: { storage: "url" }, fields: [{ pdfField: "A", source: { kind: 1 } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [{ pdfField: "A", source: { kind: "answer" } }] },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [{ pdfField: "A", source: { kind: "answer" } }]
+      },
       { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: {} },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect, source: { kind: "answer" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect, source: { kind: "answer" } }, { id: "a", page: 1, rect, source: { kind: "answer" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 0, rect, source: { kind: "answer" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1.5, rect, source: { kind: "answer" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect: { ...rect, width: 0 }, source: { kind: "answer" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect: { ...rect, x: Infinity }, source: { kind: "answer" } }] },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect, source: { kind: "answer" } }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [
+          { id: "a", page: 1, rect, source: { kind: "answer" } },
+          { id: "a", page: 1, rect, source: { kind: "answer" } }
+        ]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 0, rect, source: { kind: "answer" } }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1.5, rect, source: { kind: "answer" } }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect: { ...rect, width: 0 }, source: { kind: "answer" } }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect: { ...rect, x: Infinity }, source: { kind: "answer" } }]
+      },
       { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: "x" }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: { name: "a..b" } }] },
-      { id: "t", kind: "template", template: { storage: "url" }, fields: [], areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: { name: "ok" } }] }
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: "x" }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: { name: "a..b" } }]
+      },
+      {
+        id: "t",
+        kind: "template",
+        template: { storage: "url" },
+        fields: [],
+        areas: [{ id: "a", page: 1, rect, source: { kind: "answer" }, field: { name: "ok" } }]
+      }
     ];
     for (const layout of layouts) {
       expect(kernelFormTestOpLayoutUsable(layout), JSON.stringify(layout)).toBe(validatePdfLayout(layout).length === 0);
@@ -712,20 +997,46 @@ describe("the test op: the copies the kernel carries match their originals", () 
   it("a layout condition is evaluable where isEvaluableExpression says so, a plugin's call masked", () => {
     const signatures = [...formulaFunctionSignatures(), { name: "double", min: 0, max: Number.POSITIVE_INFINITY }];
     const builtins = [...FORMULA_FUNCTION_NAMES];
-    for (const formula of ["a = 1", "not(a)", 'if a then "x" else "y"', "double(a) > 2", "double(nosuch_a) > 2", "upper(a) = \"X\"", "a + 1 > b", "a and (b or c)"]) {
+    for (const formula of [
+      "a = 1",
+      "not(a)",
+      'if a then "x" else "y"',
+      "double(a) > 2",
+      "double(nosuch_a) > 2",
+      'upper(a) = "X"',
+      "a + 1 > b",
+      "a and (b or c)"
+    ]) {
       const expression = kernelRuleExpression(formula, kernelParseFormula, signatures);
       expect(expression, formula).toBeDefined();
       expect(kernelFormTestOpEvaluable(expression, builtins, ["double"]), formula).toBe(true);
       expect(kernelFormTestOpEvaluable(expression, builtins, []), formula).toBe(isEvaluableExpression(expression));
     }
-    for (const shape of [null, { kind: "literal", value: {} }, { kind: "path", path: "" }, { kind: "unary", operator: "minus", operand: { kind: "literal", value: 1 } }, { kind: "binary", operator: "in", left: { kind: "literal", value: 1 }, right: { kind: "literal", value: 1 } }, { kind: "if", cases: [null] }, { kind: "call", name: "nosuch", args: [] }, { kind: "other" }]) {
+    for (const shape of [
+      null,
+      { kind: "literal", value: {} },
+      { kind: "path", path: "" },
+      { kind: "unary", operator: "minus", operand: { kind: "literal", value: 1 } },
+      { kind: "binary", operator: "in", left: { kind: "literal", value: 1 }, right: { kind: "literal", value: 1 } },
+      { kind: "if", cases: [null] },
+      { kind: "call", name: "nosuch", args: [] },
+      { kind: "other" }
+    ]) {
       expect(kernelFormTestOpEvaluable(shape, builtins, []), JSON.stringify(shape)).toBe(isEvaluableExpression(shape));
     }
   });
 
   it("the op's functions are spliced, each declared once", () => {
     const names = PORTABLE_KERNEL_FUNCTIONS.map((fn) => fn.name);
-    expect(names).toEqual(expect.arrayContaining(["kernelFormTestOp", "kernelFormTestOpScenario", "kernelFormTestServerIndex", "kernelParseFormTests", "kernelFormTestJudge"]));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "kernelFormTestOp",
+        "kernelFormTestOpScenario",
+        "kernelFormTestServerIndex",
+        "kernelParseFormTests",
+        "kernelFormTestJudge"
+      ])
+    );
     expect(new Set(names).size).toBe(names.length);
   });
 });

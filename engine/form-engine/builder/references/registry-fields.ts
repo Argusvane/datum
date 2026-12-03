@@ -8,7 +8,21 @@
 import type { ReferenceKindId } from "./reference-types.js";
 
 export const REFERENCE_KIND_FIELDS: Readonly<Record<ReferenceKindId, readonly string[]>> = {
-  "rule": ["ComponentNode.rules", "ComponentRules.visibleWhen", "ComponentRules.requiredWhen", "ComponentRules.enabledWhen", "ComponentRules.readonlyWhen", "ComponentRules.validWhen", "ComponentRules.value", "ComponentRules.minRows", "ComponentRules.maxRows", "ComponentRules.defaultValue", "ComponentRules.filter", "ComponentRules.navigationGating", "RuleObject.formula"],
+  rule: [
+    "ComponentNode.rules",
+    "ComponentRules.visibleWhen",
+    "ComponentRules.requiredWhen",
+    "ComponentRules.enabledWhen",
+    "ComponentRules.readonlyWhen",
+    "ComponentRules.validWhen",
+    "ComponentRules.value",
+    "ComponentRules.minRows",
+    "ComponentRules.maxRows",
+    "ComponentRules.defaultValue",
+    "ComponentRules.filter",
+    "ComponentRules.navigationGating",
+    "RuleObject.formula"
+  ],
   "row-field": ["CollectionBinding.itemFields"],
   "print-slot": ["PrintSlots.start", "PrintSlots.end"],
   "journey-question": ["JourneyPage.components", "PresentationReference.componentId"],
@@ -21,13 +35,33 @@ export const REFERENCE_KIND_FIELDS: Readonly<Record<ReferenceKindId, readonly st
   "journey-review-label": ["JourneyReviewSettings.labels"],
   "journey-default": ["JourneyConfiguration.defaultJourneyId"],
   "pdf-when": ["PdfGeneratedLayout.when", "PdfTemplateLayout.when"],
-  "pdf-binding": ["component:pdf-field.componentId", "component:pdf-repeat.collectionPath", "component:pdf-table.collectionPath"],
+  "pdf-binding": [
+    "component:pdf-field.componentId",
+    "component:pdf-repeat.collectionPath",
+    "component:pdf-table.collectionPath"
+  ],
   "pdf-text": ["component:pdf-text.text", "component:pdf-signature.label"],
   "pdf-expression": ["component:pdf-text.expression"],
-  "pdf-source-component": ["PdfFieldMappingSource.componentId", "component:pdf-widget.source.componentId", "component:pdf-area.source.componentId"],
-  "pdf-source-path": ["PdfFieldMappingSource.path", "component:pdf-widget.source.path", "component:pdf-area.source.path"],
-  "pdf-source-template": ["PdfFieldMappingSource.text", "component:pdf-widget.source.text", "component:pdf-area.source.text"],
-  "pdf-source-expression": ["PdfFieldMappingSource.expression", "component:pdf-widget.source.expression", "component:pdf-area.source.expression"],
+  "pdf-source-component": [
+    "PdfFieldMappingSource.componentId",
+    "component:pdf-widget.source.componentId",
+    "component:pdf-area.source.componentId"
+  ],
+  "pdf-source-path": [
+    "PdfFieldMappingSource.path",
+    "component:pdf-widget.source.path",
+    "component:pdf-area.source.path"
+  ],
+  "pdf-source-template": [
+    "PdfFieldMappingSource.text",
+    "component:pdf-widget.source.text",
+    "component:pdf-area.source.text"
+  ],
+  "pdf-source-expression": [
+    "PdfFieldMappingSource.expression",
+    "component:pdf-widget.source.expression",
+    "component:pdf-area.source.expression"
+  ],
   "pdf-layout-lang": ["PdfAccessibilityConfiguration.lang"],
   "translation-owner": ["LocaleTranslations.components"],
   "translation-review-label": ["LocaleTranslations.journeys"],

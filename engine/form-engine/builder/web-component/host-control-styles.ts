@@ -20,7 +20,10 @@
  * the engine's shell, the package's wrapper, and the PDF designer the wrapper is the base of.
  * `slots` narrows it to some of the bar's slots (the leading pill's, or the trailing ones).
  */
-function barControl(element: "button" | "select", slots: readonly string[] = ["toolbar-start", "toolbar", "canvas-actions", "history", "comments", "publish", "account"]): string {
+function barControl(
+  element: "button" | "select",
+  slots: readonly string[] = ["toolbar-start", "toolbar", "canvas-actions", "history", "comments", "publish", "account"]
+): string {
   return `:where(datum-builder, datum-form-builder) > ${element}:where(${slots.map((slot) => `[slot="${slot}"]`).join(", ")})`;
 }
 

@@ -40,8 +40,15 @@ async function until<T>(read: () => T | null | undefined | false, tries = 300): 
 }
 
 function fileForm(configuration: Record<string, unknown> = {}): FormDefinition {
-  const content: ComponentNode[] = [{ id: "doc", type: "file", configuration: { label: "Supporting document", ...configuration } }];
-  return { id: "files", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content } } } as FormDefinition;
+  const content: ComponentNode[] = [
+    { id: "doc", type: "file", configuration: { label: "Supporting document", ...configuration } }
+  ];
+  return {
+    id: "files",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content } }
+  } as FormDefinition;
 }
 
 function runtimeOf(form: FormDefinition, stages: ValidationStage[] = []): FormRuntime {
@@ -50,7 +57,10 @@ function runtimeOf(form: FormDefinition, stages: ValidationStage[] = []): FormRu
   return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline(stages) });
 }
 
-async function mounted(runtime: FormRuntime, setup?: (element: DatumFormRendererElement) => void): Promise<{ element: DatumFormRendererElement; root: ShadowRoot }> {
+async function mounted(
+  runtime: FormRuntime,
+  setup?: (element: DatumFormRendererElement) => void
+): Promise<{ element: DatumFormRendererElement; root: ShadowRoot }> {
   defineDatumFormRendererElement();
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
   setup?.(element);
@@ -60,7 +70,8 @@ async function mounted(runtime: FormRuntime, setup?: (element: DatumFormRenderer
   return { element, root: element.shadowRoot! };
 }
 
-const box = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-component-id="${id}"]`)!;
+const box = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`[data-component-id="${id}"]`)!;
 
 /** Picks files in the field's native input, the way a person does. */
 function pick(root: ShadowRoot, files: File[]): void {
@@ -95,7 +106,9 @@ describe("a file field through the element", () => {
     });
 
     pick(root, [new File(["a"], "a.png", { type: "image/png" })]);
-    await until(() => Array.isArray(runtime.state().values.doc) && (runtime.state().values.doc as unknown[]).length === 1);
+    await until(
+      () => Array.isArray(runtime.state().values.doc) && (runtime.state().values.doc as unknown[]).length === 1
+    );
     pick(root, [new File(["bb"], "b.png", { type: "image/png" })]);
     await until(() => (runtime.state().values.doc as unknown[] | undefined)?.length === 2);
 
@@ -128,7 +141,11 @@ describe("a file field through the element", () => {
     await until(() => {
       const control = box(root, "doc").querySelector("input");
       const described = control?.getAttribute("aria-describedby");
-      return described !== null && described !== undefined && root.getElementById(described)?.textContent === "“notes.txt” is not accepted here (.pdf).";
+      return (
+        described !== null &&
+        described !== undefined &&
+        root.getElementById(described)?.textContent === "“notes.txt” is not accepted here (.pdf)."
+      );
     });
   });
 });

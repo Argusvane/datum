@@ -5,7 +5,10 @@ import { BuilderController } from "../form-engine/builder/controller/builder-con
 import { createJourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
 import { createPdfBuilderMode } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { BuilderMode, BuilderModeContext } from "../form-engine/builder/web-component/builder-modes.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
@@ -165,7 +168,10 @@ describe("a mode switch given way to while it activates", () => {
   });
 
   it("gives way to the mode attribute set back to the mode on the page, or taken away", async () => {
-    for (const back of [(element: DatumBuilderElement) => element.setAttribute("mode", "form"), (element: DatumBuilderElement) => element.removeAttribute("mode")]) {
+    for (const back of [
+      (element: DatumBuilderElement) => element.setAttribute("mode", "form"),
+      (element: DatumBuilderElement) => element.removeAttribute("mode")
+    ]) {
       const element = mount();
       const slow = gatedMode("slow");
       element.addMode(slow.mode);
@@ -185,7 +191,12 @@ describe("a mode switch given way to while it activates", () => {
       id: "docs",
       label: "Docs",
       controller: new BuilderController({ initialRoot: formRoot() }),
-      documents: { list: () => [{ id: "a", label: "A" }], selectedId: () => "a", select: () => undefined, subscribe: () => () => undefined }
+      documents: {
+        list: () => [{ id: "a", label: "A" }],
+        selectedId: () => "a",
+        select: () => undefined,
+        subscribe: () => () => undefined
+      }
     });
     expect(element.setMode("docs")).toBe(true);
     await until(() => element.mode === "docs");
@@ -282,7 +293,9 @@ describe("a designer left while it loads", () => {
     await until(() => element.activeController === mode.controller);
     expect(element.canHistoryStep("undo")).toBe(false);
     element.undo();
-    expect((element.controller.snapshot().children?.content?.[0]?.configuration as { label?: unknown }).label).toBe("Your name");
+    expect((element.controller.snapshot().children?.content?.[0]?.configuration as { label?: unknown }).label).toBe(
+      "Your name"
+    );
   });
 });
 

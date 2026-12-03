@@ -27,7 +27,17 @@ describe("readFormTests", () => {
   it("is empty when the definition, the block or the list is missing or malformed", () => {
     expect(readFormTests(undefined)).toEqual([]);
     expect(readFormTests({})).toEqual([]);
-    for (const tests of [null, 5, "tests", [], [{ id: "a", source: "b" }], {}, { scenarios: null }, { scenarios: "x" }, { scenarios: { id: "a", source: "b" } }]) {
+    for (const tests of [
+      null,
+      5,
+      "tests",
+      [],
+      [{ id: "a", source: "b" }],
+      {},
+      { scenarios: null },
+      { scenarios: "x" },
+      { scenarios: { id: "a", source: "b" } }
+    ]) {
       expect(read(tests), JSON.stringify(tests)).toEqual([]);
     }
   });
@@ -68,8 +78,13 @@ describe("readFormTests", () => {
   });
 
   it("treats ids such as constructor and __proto__ as any other", () => {
-    const json = '{"scenarios":[{"id":"__proto__","source":"a"},{"id":"constructor","source":"b"},{"id":"toString","source":"c"},{"id":"__proto__","source":"d"}]}';
-    expect(read(JSON.parse(json)).map((e) => `${e.id}=${e.source}`)).toEqual(["__proto__=a", "constructor=b", "toString=c"]);
+    const json =
+      '{"scenarios":[{"id":"__proto__","source":"a"},{"id":"constructor","source":"b"},{"id":"toString","source":"c"},{"id":"__proto__","source":"d"}]}';
+    expect(read(JSON.parse(json)).map((e) => `${e.id}=${e.source}`)).toEqual([
+      "__proto__=a",
+      "constructor=b",
+      "toString=c"
+    ]);
   });
 
   it("returns copies, so editing the result never edits the definition", () => {

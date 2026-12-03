@@ -10,12 +10,23 @@
  * a property, not an element: `SummaryState.headingLevel` cannot be honoured, so the callout is
  * named by `aria-label` and is the alert itself.
  */
-import type { FormNoticeState, LiveBinding, PageState, SummaryEntry, SummaryState } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  FormNoticeState,
+  LiveBinding,
+  PageState,
+  SummaryEntry,
+  SummaryState
+} from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { bool, levelOf } from "./shared.js";
 
 /** A heading of `level`, clamped to what HTML has. */
-function headingAt(lit: Lit, level: number, props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean }, content: TemplateResult | string): TemplateResult {
+function headingAt(
+  lit: Lit,
+  level: number,
+  props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean },
+  content: TemplateResult | string
+): TemplateResult {
   const { html, ifDefined, nothing } = lit;
   const id = ifDefined(props.id);
   const tabindex = props.focusable === true ? "-1" : nothing;
@@ -68,9 +79,11 @@ export function createForm(lit: Lit) {
   /** The host's receipt: goa-callout by kind, the kind said once for assistive technology. The echo copy at the other end is hidden from it. */
   const notice = (state: FormNoticeState): TemplateResult => {
     const kindWord = state.kindWord !== "" ? html`<span class="datum-goa-sr-only">${state.kindWord} </span>` : nothing;
-    const body = html`${kindWord}${state.message !== undefined ? html`<p class="datum-goa-receipt__message">${state.message}</p>` : nothing}${state.details.length > 0
-      ? html`<dl class="datum-goa-receipt__details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-      : nothing}`;
+    const body = html`${kindWord}${state.message !== undefined ? html`<p class="datum-goa-receipt__message">${state.message}</p>` : nothing}${
+      state.details.length > 0
+        ? html`<dl class="datum-goa-receipt__details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+        : nothing
+    }`;
     const callout = html`<goa-callout type=${CALLOUT_TYPES[state.kind]} heading=${state.title ?? ""} arialive="off">${body}</goa-callout>`;
     return state.echo
       ? html`<div class="datum-goa-receipt" aria-hidden="true">${callout}</div>`
@@ -80,9 +93,16 @@ export function createForm(lit: Lit) {
   /** A journey page: the progress caption and heading (the page's own heading, which takes focus after a page change), then goa-buttons in a goa-button-group. */
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
-      html`${p.progress ? html`<p class="datum-goa-progress" data-journey-progress>${p.progress}</p>` : nothing}${p.title !== ""
-        ? headingAt(lit, p.headingLevel, { id: p.headingId, className: "datum-goa-page-title", focusable: true, journey: true }, p.title)
-        : nothing}${p.description ? html`<p class="datum-goa-page-description">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
+      html`${p.progress ? html`<p class="datum-goa-progress" data-journey-progress>${p.progress}</p>` : nothing}${
+        p.title !== ""
+          ? headingAt(
+              lit,
+              p.headingLevel,
+              { id: p.headingId, className: "datum-goa-page-title", focusable: true, journey: true },
+              p.title
+            )
+          : nothing
+      }${p.description ? html`<p class="datum-goa-page-description">${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // Busy is aria-disabled, never disabled: goa-button's inner button is its own, so the host carries it and the press is dropped here.
     actions: (p: PageState): TemplateResult => html`<goa-button-group alignment="start" class="datum-goa-page-actions">
         ${p.back ? html`<goa-button type="secondary" data-journey-back aria-disabled=${bool(p.busy)} @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</goa-button>` : nothing}

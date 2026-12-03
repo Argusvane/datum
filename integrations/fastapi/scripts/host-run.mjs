@@ -18,7 +18,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export function parseArgs(argv) {
-  const options = { port: 0, path: "/", anyStatus: false, deadline: 180, interval: 2, log: null, cwd: null, app: [], check: [] };
+  const options = {
+    port: 0,
+    path: "/",
+    anyStatus: false,
+    deadline: 180,
+    interval: 2,
+    log: null,
+    cwd: null,
+    app: [],
+    check: []
+  };
   let i = 0;
   const value = (name) => {
     if (i + 1 >= argv.length) throw new Error(`${name} needs a value`);
@@ -43,7 +53,8 @@ export function parseArgs(argv) {
     else if (arg === "--cwd") options.cwd = value(arg);
     else throw new Error(`unknown option ${arg}`);
   }
-  if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) throw new Error("--port must be 1-65535");
+  if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535)
+    throw new Error("--port must be 1-65535");
   if (!(options.deadline > 0) || !(options.interval > 0)) throw new Error("--deadline and --interval must be positive");
   if (options.app.length === 0) throw new Error("the app command after -- is empty");
   if (options.check.length === 0) throw new Error("the check command after --check is empty");
@@ -60,7 +71,10 @@ export function groupAlive(pid) {
 }
 
 async function stopGroup(pid) {
-  for (const [signal, waitMs] of [["SIGTERM", 5000], ["SIGKILL", 5000]]) {
+  for (const [signal, waitMs] of [
+    ["SIGTERM", 5000],
+    ["SIGKILL", 5000]
+  ]) {
     try {
       process.kill(-pid, signal);
     } catch {
@@ -74,7 +88,9 @@ async function stopGroup(pid) {
 
 async function answers(options) {
   try {
-    const response = await fetch(`http://127.0.0.1:${options.port}${options.path}`, { signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`http://127.0.0.1:${options.port}${options.path}`, {
+      signal: AbortSignal.timeout(5000)
+    });
     await response.arrayBuffer();
     return options.anyStatus || response.ok;
   } catch {
@@ -91,7 +107,7 @@ export async function run(options, { stdout = process.stdout, stderr = process.s
   const app = spawn(options.app[0], options.app.slice(1), {
     cwd: options.cwd ?? undefined,
     detached: true,
-    stdio: ["ignore", logFd, logFd],
+    stdio: ["ignore", logFd, logFd]
   });
   if (typeof logFd === "number") closeSync(logFd);
   let exited = null;
@@ -102,12 +118,16 @@ export async function run(options, { stdout = process.stdout, stderr = process.s
     let ready = false;
     while (!ready) {
       if (exited) {
-        stderr.write(`host-run: the host exited before it answered on port ${options.port} (${exited.error?.message ?? `code ${exited.code}, signal ${exited.signal}`})\n`);
+        stderr.write(
+          `host-run: the host exited before it answered on port ${options.port} (${exited.error?.message ?? `code ${exited.code}, signal ${exited.signal}`})\n`
+        );
         return 1;
       }
       if (await answers(options)) ready = true;
       else if (Date.now() >= until) {
-        stderr.write(`host-run: the host did not answer on port ${options.port}${options.path} within ${options.deadline} s\n`);
+        stderr.write(
+          `host-run: the host did not answer on port ${options.port}${options.path} within ${options.deadline} s\n`
+        );
         return 1;
       } else await sleep(options.interval * 1000);
     }

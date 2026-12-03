@@ -31,7 +31,8 @@ export interface DataModelComparison {
   counts: Record<DataModelStatus | "unsupported", number>;
 }
 
-type Family = "string" | "number" | "boolean" | "object" | "flags" | "list" | "list-of-objects" | "file" | "files" | "any";
+type Family =
+  "string" | "number" | "boolean" | "object" | "flags" | "list" | "list-of-objects" | "file" | "files" | "any";
 
 function familyOf(node: DataModelNode): Family {
   switch (node.kind) {
@@ -121,7 +122,16 @@ export function compareDataModels(
       if (!holds(child, formNode)) {
         differing.add(child.path);
         const hidden = countBelow(child);
-        entries.push({ path: child.path, status: "kind-differs", fit, incoming: child, form: formNode, parentPath, depth, ...(hidden > 0 ? { hidden } : {}) });
+        entries.push({
+          path: child.path,
+          status: "kind-differs",
+          fit,
+          incoming: child,
+          form: formNode,
+          parentPath,
+          depth,
+          ...(hidden > 0 ? { hidden } : {})
+        });
         continue;
       }
       entries.push({ path: child.path, status: "present", fit, incoming: child, form: formNode, parentPath, depth });
@@ -149,7 +159,13 @@ export function compareDataModels(
   };
   formOnly(form.root, "", 0);
 
-  const counts: Record<DataModelStatus | "unsupported", number> = { new: 0, present: 0, "kind-differs": 0, "form-only": 0, unsupported: 0 };
+  const counts: Record<DataModelStatus | "unsupported", number> = {
+    new: 0,
+    present: 0,
+    "kind-differs": 0,
+    "form-only": 0,
+    unsupported: 0
+  };
   const byPath = new Map<string, DataModelComparisonEntry>();
   for (const entry of entries) {
     counts[entry.status] += 1;

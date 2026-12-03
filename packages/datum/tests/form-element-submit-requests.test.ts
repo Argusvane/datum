@@ -12,7 +12,7 @@ afterEach(() => {
 
 const COUNTRIES = [{ value: "CA", label: "Canada" }];
 
-const within = <T,>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
+const within = <T>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
   Promise.race([promise, new Promise<"TIMEOUT">((resolve) => setTimeout(() => resolve("TIMEOUT"), ms))]);
 
 async function readyForm(): Promise<DatumFormElement> {
@@ -99,7 +99,10 @@ describe("<datum-form> a second submit while one is in flight", () => {
   // the listener chained on. Asked while datum-submit is being dispatched, it is refused instead.
   for (const [label, ask] of [
     ["a download listener waiting on submitAndDownload()", (element: DatumFormElement) => element.submitAndDownload()],
-    ["a listener waiting on a promise chained on submit()", (element: DatumFormElement) => element.submit().then((detail) => detail)]
+    [
+      "a listener waiting on a promise chained on submit()",
+      (element: DatumFormElement) => element.submit().then((detail) => detail)
+    ]
   ] as const) {
     it(`never waits on itself: ${label}`, async () => {
       const element = await readyForm();

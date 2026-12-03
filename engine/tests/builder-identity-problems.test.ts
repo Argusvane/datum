@@ -5,10 +5,26 @@ import type { ComponentDefinition } from "../form-engine/core/schema/contracts.j
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
-const root = (): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }] } });
+const root = (): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }] }
+});
 const make = (identity = { id: "form-1", version: "1.0.0", schemaVersion: "1" }) =>
   new BuilderController({ initialRoot: root(), componentDefinitions: DEFS, identity });
 
@@ -46,7 +62,9 @@ describe("identity problems lead Save to them", () => {
 describe("setIdentity applies the same limits as the draft", () => {
   it("refuses a field past the limit and keeps the committed identity", () => {
     const c = make();
-    expect(() => c.setIdentity({ id: "y".repeat(300), version: "v".repeat(100), schemaVersion: "1" })).toThrow(/128|64/);
+    expect(() => c.setIdentity({ id: "y".repeat(300), version: "v".repeat(100), schemaVersion: "1" })).toThrow(
+      /128|64/
+    );
     expect(c.identity()).toEqual({ id: "form-1", version: "1.0.0", schemaVersion: "1" });
     c.setIdentity({ id: "y".repeat(128), version: "v".repeat(64), schemaVersion: "1" });
     expect(c.identity()?.version).toHaveLength(64);

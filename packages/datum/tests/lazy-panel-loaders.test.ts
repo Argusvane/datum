@@ -20,8 +20,14 @@ vi.mock("../../../engine/form-engine/builder/web-component/builder-variables-pan
   return importOriginal();
 });
 
-import { chromePanelLoaded, loadChromePanel } from "../../../engine/form-engine/builder/web-component/chrome-panel-loader.js";
-import { loadVariablesPanel, variablesPanelLoaded } from "../../../engine/form-engine/builder/web-component/variables-panel-loader.js";
+import {
+  chromePanelLoaded,
+  loadChromePanel
+} from "../../../engine/form-engine/builder/web-component/chrome-panel-loader.js";
+import {
+  loadVariablesPanel,
+  variablesPanelLoaded
+} from "../../../engine/form-engine/builder/web-component/variables-panel-loader.js";
 
 describe("the lazy panels' loaders", () => {
   it("forgets a failed Header & footer load, so the next call imports again, then keeps the module", async () => {

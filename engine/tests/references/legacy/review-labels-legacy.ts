@@ -10,10 +10,17 @@ import type { RenamedTextId } from "../../../form-engine/builder/controller/tran
  * journeys, so the move is the same whether or not the Journeys mode is loaded. Each row moved is
  * pushed on `renamed` when the caller passes a list, for the change event.
  */
-export function moveReviewLabelTexts(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
+export function moveReviewLabelTexts(
+  map: FormTranslations,
+  from: string,
+  to: string,
+  renamed?: RenamedTextId[]
+): FormTranslations {
   const rows = new Map<string, { journeyId: string; pageId: string }>();
   for (const locale of Object.values(map)) {
-    for (const [journeyId, journey] of Object.entries(isRecord(locale) && isRecord(locale.journeys) ? locale.journeys : {})) {
+    for (const [journeyId, journey] of Object.entries(
+      isRecord(locale) && isRecord(locale.journeys) ? locale.journeys : {}
+    )) {
       for (const [pageId, page] of Object.entries(isRecord(journey) && isRecord(journey.pages) ? journey.pages : {})) {
         const labels = isRecord(page) && isRecord(page.review) ? page.review.labels : undefined;
         if (isRecord(labels) && Object.prototype.hasOwnProperty.call(labels, from)) {
@@ -25,7 +32,11 @@ export function moveReviewLabelTexts(map: FormTranslations, from: string, to: st
   let next = map;
   for (const { journeyId, pageId } of rows.values()) {
     const path = ["pages", pageId, "review", "labels"];
-    next = moveTranslations(next, { kind: "journeys", owner: journeyId, path: [...path, from] }, { kind: "journeys", owner: journeyId, path: [...path, to] });
+    next = moveTranslations(
+      next,
+      { kind: "journeys", owner: journeyId, path: [...path, from] },
+      { kind: "journeys", owner: journeyId, path: [...path, to] }
+    );
     renamed?.push({ kind: "journeys", owner: journeyId, within: "labels", path, from, to });
   }
   return next;

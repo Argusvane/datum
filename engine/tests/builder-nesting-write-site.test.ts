@@ -12,9 +12,26 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  */
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "container", version: "1.0.0", createDefault: () => ({ id: "container", type: "container", configuration: {}, children: { content: [] } }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "container",
+    version: "1.0.0",
+    createDefault: () => ({ id: "container", type: "container", configuration: {}, children: { content: [] } }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 /** A right-nested `and` chain: `levels + 1` levels of records, built without recursion. */
@@ -37,12 +54,18 @@ const root = (): ComponentNode => ({
   children: {
     content: [
       { id: "b", type: "text", configuration: {} },
-      { id: "box", type: "container", configuration: {}, children: { content: [{ id: "inner", type: "text", configuration: {} }] } }
+      {
+        id: "box",
+        type: "container",
+        configuration: {},
+        children: { content: [{ id: "inner", type: "text", configuration: {} }] }
+      }
     ]
   }
 });
 const make = () => new BuilderController({ initialRoot: root(), componentDefinitions: DEFS });
-const reopens = (c: BuilderController) => () => new BuilderController({ initialRoot: c.snapshot(), componentDefinitions: DEFS });
+const reopens = (c: BuilderController) => () =>
+  new BuilderController({ initialRoot: c.snapshot(), componentDefinitions: DEFS });
 
 describe("a configuration value is measured where it lands", () => {
   it("setProperty takes a value that just fits and refuses one level more, leaving the form as it was", () => {
@@ -68,9 +91,13 @@ describe("a configuration value is measured where it lands", () => {
   it("setPropertyUnrecorded and setProperties refuse the same", () => {
     const c = make();
     expect(() => c.setPropertyUnrecorded("b", "label", chain(FITS + 1))).toThrow(/nests more than/);
-    expect(() => c.setProperties([{ componentId: "b", propertyPath: "label", value: chain(FITS + 1) }])).toThrow(/nests more than/);
+    expect(() => c.setProperties([{ componentId: "b", propertyPath: "label", value: chain(FITS + 1) }])).toThrow(
+      /nests more than/
+    );
     // A rule key sits where a top-level setting does: rules (5), the rule (6).
-    expect(() => c.setProperties([{ componentId: "b", propertyPath: "visibleWhen", value: chain(FITS + 1), target: "rules" }])).toThrow(/nests more than/);
+    expect(() =>
+      c.setProperties([{ componentId: "b", propertyPath: "visibleWhen", value: chain(FITS + 1), target: "rules" }])
+    ).toThrow(/nests more than/);
     expect(c.canUndo()).toBe(false);
     c.setProperties([
       { componentId: "b", propertyPath: "label", value: chain(FITS) },
@@ -81,9 +108,15 @@ describe("a configuration value is measured where it lands", () => {
 
   it("refuses a children map that would put a node past the limit", () => {
     const c = make();
-    const deep = (levels: number) => ({ content: [{ id: "x", type: "text", configuration: { label: chain(levels) } }] });
+    const deep = (levels: number) => ({
+      content: [{ id: "x", type: "text", configuration: { label: chain(levels) } }]
+    });
     // children (5), list (6), x (7), configuration (8), label value from 9.
-    expect(() => c.setProperties([{ componentId: "b", propertyPath: "children", value: deep(NESTING_MAX - 8), target: "children" }])).toThrow(/nests more than/);
+    expect(() =>
+      c.setProperties([
+        { componentId: "b", propertyPath: "children", value: deep(NESTING_MAX - 8), target: "children" }
+      ])
+    ).toThrow(/nests more than/);
     expect(c.canUndo()).toBe(false);
     // One level less lands exactly on the limit and is taken.
     c.setProperties([{ componentId: "b", propertyPath: "children", value: deep(NESTING_MAX - 9), target: "children" }]);
@@ -94,8 +127,12 @@ describe("a configuration value is measured where it lands", () => {
 
   it("setProperties names an unknown id before it measures the value", () => {
     const c = make();
-    expect(() => c.setProperties([{ componentId: "nope", propertyPath: "label", value: chain(400) }])).toThrow(/Component not found: nope/);
-    expect(() => c.setProperties([{ componentId: "nope", propertyPath: "visibleWhen", value: chain(400), target: "rules" }])).toThrow(/Component not found: nope/);
+    expect(() => c.setProperties([{ componentId: "nope", propertyPath: "label", value: chain(400) }])).toThrow(
+      /Component not found: nope/
+    );
+    expect(() =>
+      c.setProperties([{ componentId: "nope", propertyPath: "visibleWhen", value: chain(400), target: "rules" }])
+    ).toThrow(/Component not found: nope/);
     expect(c.canUndo()).toBe(false);
   });
 
@@ -141,8 +178,21 @@ describe("setOptions with a tree it cannot open", () => {
       identity: { id: "old", version: "1", schemaVersion: "1" },
       localization: { supportedLocales: [{ code: "en" }] }
     });
-    const before = { identity: c.identity(), localization: c.localization(), translations: c.translations(), locale: c.currentLocale(), tree: c.snapshot() };
-    const deep: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "z", type: "text", configuration: {}, rules: { visibleWhen: chain(5000) } as never }] } };
+    const before = {
+      identity: c.identity(),
+      localization: c.localization(),
+      translations: c.translations(),
+      locale: c.currentLocale(),
+      tree: c.snapshot()
+    };
+    const deep: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [{ id: "z", type: "text", configuration: {}, rules: { visibleWhen: chain(5000) } as never }]
+      }
+    };
     expect(() =>
       c.setOptions({
         initialRoot: deep,
@@ -169,7 +219,9 @@ describe("a draft is measured again where it is saved", () => {
     c.select("box");
     expect(c.move("b", { parentId: "box", slotId: "content", index: 0 })).toBe(true);
     c.select("b");
-    expect(c.problemsOf("b")).toEqual([{ target: "rules:visibleWhen", message: expect.stringMatching(/nests more than 320 levels/) }]);
+    expect(c.problemsOf("b")).toEqual([
+      { target: "rules:visibleWhen", message: expect.stringMatching(/nests more than 320 levels/) }
+    ]);
     expect(c.commitDraft("b")).toBe(false);
     expect(nestsPast(c.snapshot())).toBe(false);
     expect(reopens(c)).not.toThrow();
@@ -194,7 +246,12 @@ describe("a draft is measured again where it is saved", () => {
 });
 
 describe("a node far deeper than hosts read is refused in words before it is copied", () => {
-  const deepNode = (id: string): ComponentNode => ({ id, type: "text", configuration: {}, rules: { visibleWhen: chain(5000) } as never });
+  const deepNode = (id: string): ComponentNode => ({
+    id,
+    type: "text",
+    configuration: {},
+    rules: { visibleWhen: chain(5000) } as never
+  });
 
   it("insertComponents", () => {
     const c = make();

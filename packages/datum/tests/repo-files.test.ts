@@ -118,11 +118,14 @@ describe("the files the repository guards read", () => {
     expect(repoFiles(inner)).toEqual(["a.ts", "nested/deep/b.ts", "trace.log"]);
   });
 
-  it.skipIf(!isGitWorkTree(REPO))("reads git's list in a work tree, and a walk of the same tree holds every tracked file", () => {
-    expect(isGitWorkTree(REPO)).toBe(true);
-    const tracked = repoFiles(REPO);
-    expect(tracked.length).toBeGreaterThan(100);
-    const walked = new Set(walkTree(REPO));
-    expect(tracked.filter((path) => !walked.has(path))).toEqual([]);
-  });
+  it.skipIf(!isGitWorkTree(REPO))(
+    "reads git's list in a work tree, and a walk of the same tree holds every tracked file",
+    () => {
+      expect(isGitWorkTree(REPO)).toBe(true);
+      const tracked = repoFiles(REPO);
+      expect(tracked.length).toBeGreaterThan(100);
+      const walked = new Set(walkTree(REPO));
+      expect(tracked.filter((path) => !walked.has(path))).toEqual([]);
+    }
+  );
 });

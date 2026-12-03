@@ -11,7 +11,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  artifactEntries, authorization, bundleProblems, deploymentStep, releaseProblems, sumsText, uploadUrl, waitForDeployment
+  artifactEntries,
+  authorization,
+  bundleProblems,
+  deploymentStep,
+  releaseProblems,
+  sumsText,
+  uploadUrl,
+  waitForDeployment
 } from "../central-publish.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "central-publish.mjs");
@@ -19,16 +26,26 @@ const script = join(dirname(fileURLToPath(import.meta.url)), "..", "central-publ
 const V = "1.2.3";
 const dir = `com/argusvane/datum-core/${V}`;
 const bundle = [
-  "com/", "com/argusvane/", `${dir}/`,
-  `${dir}/datum-core-${V}.jar`, `${dir}/datum-core-${V}.jar.md5`, `${dir}/datum-core-${V}.jar.sha1`,
-  `${dir}/datum-core-${V}.jar.sha256`, `${dir}/datum-core-${V}.jar.sha512`,
-  `${dir}/datum-core-${V}.pom`, `${dir}/datum-core-${V}.pom.sha1`,
-  `${dir}/datum-core-${V}-sources.jar`, `${dir}/datum-core-${V}-javadoc.jar`
+  "com/",
+  "com/argusvane/",
+  `${dir}/`,
+  `${dir}/datum-core-${V}.jar`,
+  `${dir}/datum-core-${V}.jar.md5`,
+  `${dir}/datum-core-${V}.jar.sha1`,
+  `${dir}/datum-core-${V}.jar.sha256`,
+  `${dir}/datum-core-${V}.jar.sha512`,
+  `${dir}/datum-core-${V}.pom`,
+  `${dir}/datum-core-${V}.pom.sha1`,
+  `${dir}/datum-core-${V}-sources.jar`,
+  `${dir}/datum-core-${V}-javadoc.jar`
 ];
 
 test("every jar and pom is signed, and no checksum file or directory", () => {
   assert.deepEqual(artifactEntries(bundle), [
-    `${dir}/datum-core-${V}.jar`, `${dir}/datum-core-${V}.pom`, `${dir}/datum-core-${V}-sources.jar`, `${dir}/datum-core-${V}-javadoc.jar`
+    `${dir}/datum-core-${V}.jar`,
+    `${dir}/datum-core-${V}.pom`,
+    `${dir}/datum-core-${V}-sources.jar`,
+    `${dir}/datum-core-${V}-javadoc.jar`
   ]);
 });
 
@@ -37,9 +54,15 @@ test("a staged bundle of the version passes", () => {
 });
 
 test("a bundle of another version, another group, or already signed is refused", () => {
-  assert.match(bundleProblems([`com/argusvane/datum-core/1.2.4/datum-core-1.2.4.jar`], V).join("\n"), /not under com\/argusvane\/<artifactId>\/1\.2\.3\//);
+  assert.match(
+    bundleProblems([`com/argusvane/datum-core/1.2.4/datum-core-1.2.4.jar`], V).join("\n"),
+    /not under com\/argusvane\/<artifactId>\/1\.2\.3\//
+  );
   assert.match(bundleProblems([`org/example/x/${V}/x-${V}.jar`], V).join("\n"), /not under/);
-  assert.match(bundleProblems([...bundle, `${dir}/datum-core-${V}.jar.asc`], V).join("\n"), /is a signature; the staged bundle must be unsigned/);
+  assert.match(
+    bundleProblems([...bundle, `${dir}/datum-core-${V}.jar.asc`], V).join("\n"),
+    /is a signature; the staged bundle must be unsigned/
+  );
   assert.match(bundleProblems([`${dir}/datum-core-${V}.jar.sha1`], V).join("\n"), /no artifact, only checksums/);
   assert.match(bundleProblems([], V).join("\n"), /empty/);
 });
@@ -51,7 +74,13 @@ test("a tests jar or a test-support artifact in the bundle is refused", () => {
 });
 
 test("release.json must be a staged run of the version whose bundle sum matches", () => {
-  const release = { version: V, tag: `v${V}`, staged: true, dryRun: false, bundle: { file: "central-bundle.zip", sha256: "ab" } };
+  const release = {
+    version: V,
+    tag: `v${V}`,
+    staged: true,
+    dryRun: false,
+    bundle: { file: "central-bundle.zip", sha256: "ab" }
+  };
   assert.deepEqual(releaseProblems(release, V, "ab"), []);
   assert.match(releaseProblems(release, V, "cd").join("\n"), /SHA-256 is cd, not the ab/);
   assert.match(releaseProblems({ ...release, version: "1.2.4" }, V, "ab").join("\n"), /version 1\.2\.4/);
@@ -66,7 +95,10 @@ test("the portal token is a bearer of base64 user:password", () => {
 });
 
 test("the upload waits in the portal unless it is automatic", () => {
-  assert.match(uploadUrl({ name: "datum-jvm-1.2.3", automatic: false }), /\/api\/v1\/publisher\/upload\?name=datum-jvm-1\.2\.3&publishingType=USER_MANAGED$/);
+  assert.match(
+    uploadUrl({ name: "datum-jvm-1.2.3", automatic: false }),
+    /\/api\/v1\/publisher\/upload\?name=datum-jvm-1\.2\.3&publishingType=USER_MANAGED$/
+  );
   assert.match(uploadUrl({ name: "datum-jvm-1.2.3", automatic: true }), /publishingType=AUTOMATIC$/);
 });
 
@@ -90,11 +122,14 @@ test("the checksum list names each file by its repository path, sorted", () => {
     writeFileSync(join(root, dir, "b.jar"), "b");
     writeFileSync(join(root, dir, "a.pom"), "a");
     const text = sumsText(root, [`${dir}/b.jar`, `${dir}/a.pom`]);
-    assert.equal(text, [
-      `ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  ${dir}/a.pom`,
-      `3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  ${dir}/b.jar`,
-      ""
-    ].join("\n"));
+    assert.equal(
+      text,
+      [
+        `ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  ${dir}/a.pom`,
+        `3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  ${dir}/b.jar`,
+        ""
+      ].join("\n")
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -108,8 +143,16 @@ const scripted = (answers) => {
   return {
     calls,
     options: {
-      deploymentId: "dep-1", auth: "Bearer x", timeoutMs: 10 * 60 * 1000, intervalMs: 60 * 1000,
-      wait: async (ms) => { clock += ms; }, now: () => clock, log: () => {}, warn: (line) => calls.push(line),
+      deploymentId: "dep-1",
+      auth: "Bearer x",
+      timeoutMs: 10 * 60 * 1000,
+      intervalMs: 60 * 1000,
+      wait: async (ms) => {
+        clock += ms;
+      },
+      now: () => clock,
+      log: () => {},
+      warn: (line) => calls.push(line),
       fetchImpl: async () => {
         const answer = answers.shift();
         if (answer instanceof Error) {
@@ -128,7 +171,9 @@ test("the wait asks again after a dropped connection, an HTTP error or an unread
   const portal = scripted([
     new TypeError("fetch failed"),
     502,
-    () => { throw new SyntaxError("Unexpected token < in JSON"); },
+    () => {
+      throw new SyntaxError("Unexpected token < in JSON");
+    },
     { unexpected: true },
     { deploymentState: "VALIDATING" },
     { deploymentState: "VALIDATED" }
@@ -144,11 +189,24 @@ test("the wait asks again after a dropped connection, an HTTP error or an unread
 });
 
 test("the wait returns FAILED with Central's answer, and times out with the last state read", async () => {
-  const failed = await waitForDeployment({ ...scripted([{ deploymentState: "FAILED", errors: { x: ["bad"] } }]).options, automatic: true });
-  assert.deepEqual(failed, { step: "failed", state: "FAILED", body: { deploymentState: "FAILED", errors: { x: ["bad"] } } });
+  const failed = await waitForDeployment({
+    ...scripted([{ deploymentState: "FAILED", errors: { x: ["bad"] } }]).options,
+    automatic: true
+  });
+  assert.deepEqual(failed, {
+    step: "failed",
+    state: "FAILED",
+    body: { deploymentState: "FAILED", errors: { x: ["bad"] } }
+  });
   const stuck = scripted([{ deploymentState: "VALIDATING" }, ...Array(20).fill(new TypeError("fetch failed"))]);
-  assert.deepEqual(await waitForDeployment({ ...stuck.options, automatic: false }), { step: "timeout", state: "VALIDATING" });
-  assert.deepEqual(await waitForDeployment({ ...scripted(Array(20).fill(503)).options, automatic: false }), { step: "timeout", state: undefined });
+  assert.deepEqual(await waitForDeployment({ ...stuck.options, automatic: false }), {
+    step: "timeout",
+    state: "VALIDATING"
+  });
+  assert.deepEqual(await waitForDeployment({ ...scripted(Array(20).fill(503)).options, automatic: false }), {
+    step: "timeout",
+    state: undefined
+  });
 });
 
 test("a refusal after the bundle is unpacked still removes the temporary directory", async () => {
@@ -168,8 +226,19 @@ test("a refusal after the bundle is unpacked still removes the temporary directo
     mkdirSync(release);
     const zipped = spawnSync("zip", ["-q", "-r", join(release, "central-bundle.zip"), "com"], { cwd: tree });
     assert.equal(zipped.status, 0, "zip is installed");
-    const bundleSha256 = createHash("sha256").update(readFileSync(join(release, "central-bundle.zip"))).digest("hex");
-    writeFileSync(join(release, "release.json"), JSON.stringify({ version: V, tag: `v${V}`, staged: true, dryRun: false, bundle: { file: "central-bundle.zip", sha256: bundleSha256 } }));
+    const bundleSha256 = createHash("sha256")
+      .update(readFileSync(join(release, "central-bundle.zip")))
+      .digest("hex");
+    writeFileSync(
+      join(release, "release.json"),
+      JSON.stringify({
+        version: V,
+        tag: `v${V}`,
+        staged: true,
+        dryRun: false,
+        bundle: { file: "central-bundle.zip", sha256: bundleSha256 }
+      })
+    );
     const temp = join(root, "tmp");
     const gnupg = join(root, "gnupg");
     mkdirSync(temp);
@@ -177,19 +246,29 @@ test("a refusal after the bundle is unpacked still removes the temporary directo
 
     const child = spawn(process.execPath, [script, "--release", release, "--version", V, "--out", join(root, "out")], {
       env: {
-        ...process.env, TMPDIR: temp, GNUPGHOME: gnupg,
+        ...process.env,
+        TMPDIR: temp,
+        GNUPGHOME: gnupg,
         CENTRAL_PORTAL_URL: `http://127.0.0.1:${server.address().port}`,
-        MAVEN_CENTRAL_USERNAME: "user", MAVEN_CENTRAL_PASSWORD: "pass", MAVEN_GPG_PASSPHRASE: ""
+        MAVEN_CENTRAL_USERNAME: "user",
+        MAVEN_CENTRAL_PASSWORD: "pass",
+        MAVEN_GPG_PASSPHRASE: ""
       }
     });
     let stderr = "";
-    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
     const code = await new Promise((resolve) => child.on("close", resolve));
 
     assert.equal(code, 1);
     assert.match(stderr, /central-publish: gpg's keyring holds no secret key/);
     assert.doesNotMatch(stderr, /\n\s+at /, "a refusal is reported without a stack");
-    assert.deepEqual(readdirSync(temp).filter((name) => name.startsWith("central-publish-")), [], "the work directory is removed");
+    assert.deepEqual(
+      readdirSync(temp).filter((name) => name.startsWith("central-publish-")),
+      [],
+      "the work directory is removed"
+    );
   } finally {
     server.close();
     rmSync(root, { recursive: true, force: true });

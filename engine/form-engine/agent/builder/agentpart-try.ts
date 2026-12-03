@@ -98,10 +98,20 @@ const NAVIGATE_BUDGET_MS = 20_000;
 /** The actions that turn Try it on first when it is off. */
 const STARTING: ReadonlySet<TryItAction> = new Set<TryItAction>(["fill", "edit_rows", "navigate", "check", "submit"]);
 /** The actions a recording or a showing holds. */
-const HELD_BY_RECORDING: ReadonlySet<TryItAction> = new Set<TryItAction>(["fill", "edit_rows", "navigate", "submit", "clear"]);
+const HELD_BY_RECORDING: ReadonlySet<TryItAction> = new Set<TryItAction>([
+  "fill",
+  "edit_rows",
+  "navigate",
+  "submit",
+  "clear"
+]);
 
 /** The folded convention's spec: what each action needs and reads. */
-const NEEDS: Record<string, readonly string[]> = { fill: ["answers"], edit_rows: ["collection", "rowAction"], navigate: ["to"] };
+const NEEDS: Record<string, readonly string[]> = {
+  fill: ["answers"],
+  edit_rows: ["collection", "rowAction"],
+  navigate: ["to"]
+};
 const READS: Record<string, readonly string[]> = {
   read: ["include", "offset", "limit"],
   edit_rows: ["index", "values", "force"],
@@ -110,17 +120,23 @@ const READS: Record<string, readonly string[]> = {
 };
 
 /** The `note` when a `fill` wrote fields of a journey page other than the one shown. */
-const OFF_PAGE_NOTE = "Some fields are on other pages; they were written in place and their page checks run when you navigate there.";
+const OFF_PAGE_NOTE =
+  "Some fields are on other pages; they were written in place and their page checks run when you navigate there.";
 
 /** The `note` when this call turned Try it on. */
-const STARTED_NOTE ="Try it is now on: the person sees the live form. open { tryIt: false } goes back to editing and clears the tried answers.";
+const STARTED_NOTE =
+  "Try it is now on: the person sees the live form. open { tryIt: false } goes back to editing and clears the tried answers.";
 
 /** `next` by outcome. */
 const NEXT = {
   read: "try_it { action: 'fill' } types answers; 'check' shows what the form would refuse.",
-  fill: ["Call try_it { action: 'check' } to see what the form would refuse.", "try_it { action: 'submit' } presses Submit against the stand-in server; nothing is sent."],
+  fill: [
+    "Call try_it { action: 'check' } to see what the form would refuse.",
+    "try_it { action: 'submit' } presses Submit against the stand-in server; nothing is sent."
+  ],
   checkClean: "try_it { action: 'submit' } shows the stand-in's answer, or write_test keeps these answers as a test.",
-  checkProblems: "Fix the answers with try_it { action: 'fill' }, or the rules with set_properties after open { tryIt: false }.",
+  checkProblems:
+    "Fix the answers with try_it { action: 'fill' }, or the rules with set_properties after open { tryIt: false }.",
   submitted: "Tell the person what the stand-in answered; write_test can keep these answers as a test.",
   navigate: "Fill this page with try_it { action: 'fill' }, then navigate to 'next'.",
   clear: "try_it { action: 'fill' } starts again from the form's defaults.",
@@ -134,11 +150,21 @@ const DESCRIBE = SENTINEL_TOOLS.describeBuilder;
 // ---- the refusals of the whole call ----------------------------------
 
 function noUi(): ToolRefusal {
-  return new ToolRefusal("no-ui", "This builder has no page to try the form on.", "This builder runs without its page; nothing can be shown.", {});
+  return new ToolRefusal(
+    "no-ui",
+    "This builder has no page to try the form on.",
+    "This builder runs without its page; nothing can be shown.",
+    {}
+  );
 }
 
 function featureOff(): ToolRefusal {
-  return new ToolRefusal("feature-off", "The try-it feature is off in this host.", "This page does not allow that; tell the person instead of retrying.", { feature: "try-it" });
+  return new ToolRefusal(
+    "feature-off",
+    "The try-it feature is off in this host.",
+    "This page does not allow that; tell the person instead of retrying.",
+    { feature: "try-it" }
+  );
 }
 
 function notTryable(ui: BuilderToolUi, message = "Try it cannot run where the person is."): ToolRefusal {
@@ -158,15 +184,25 @@ function tryItBusy(because: "recording" | "showing"): ToolRefusal {
         "The person is recording a test; your answers would be written into it. Wait until they stop, then call again.",
         { because }
       )
-    : new ToolRefusal("try-it-busy", "Try it is showing a test scenario; nothing was changed.", "Try it is showing a test scenario; ask the person to close it first.", { because });
+    : new ToolRefusal(
+        "try-it-busy",
+        "Try it is showing a test scenario; nothing was changed.",
+        "Try it is showing a test scenario; ask the person to close it first.",
+        { because }
+      );
 }
 
 function chunkUnavailable(what: "try-it" | "journey-preview", state: "loading" | "failed"): ToolRefusal {
   return state === "loading"
-    ? new ToolRefusal("chunk-unavailable", `The ${what === "try-it" ? "Try it panel" : "journey preview"} is still loading.`, "That part of the builder is still loading; call again in a moment.", {
-        what,
-        state
-      })
+    ? new ToolRefusal(
+        "chunk-unavailable",
+        `The ${what === "try-it" ? "Try it panel" : "journey preview"} is still loading.`,
+        "That part of the builder is still loading; call again in a moment.",
+        {
+          what,
+          state
+        }
+      )
     : new ToolRefusal(
         "chunk-unavailable",
         `The ${what === "try-it" ? "Try it panel" : "journey preview"} could not be loaded.`,
@@ -176,10 +212,15 @@ function chunkUnavailable(what: "try-it" | "journey-preview", state: "loading" |
 }
 
 function timedOut(afterMs: number): ToolRefusal {
-  return new ToolRefusal("timeout", `The call did not finish within ${afterMs} ms.`, `The builder is still working. Call ${DESCRIBE} to see where things stand.`, {
-    afterMs,
-    stillRunning: true
-  });
+  return new ToolRefusal(
+    "timeout",
+    `The call did not finish within ${afterMs} ms.`,
+    `The builder is still working. Call ${DESCRIBE} to see where things stand.`,
+    {
+      afterMs,
+      stillRunning: true
+    }
+  );
 }
 
 function cancelled(stillRunning: boolean): ToolRefusal {
@@ -271,7 +312,8 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
   };
 
   /** The tried runtime while Try it is on; `undefined` while the canvas edits. */
-  const triedRuntime = (adapter: TryItAdapter | undefined): TriedRuntime | undefined => (adapter?.trying() === true ? adapter.runtime() : undefined);
+  const triedRuntime = (adapter: TryItAdapter | undefined): TriedRuntime | undefined =>
+    adapter?.trying() === true ? adapter.runtime() : undefined;
 
   const typedOf = (adapter: TryItAdapter): TypedAnswers => adapter.typed();
 
@@ -290,16 +332,29 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         index: view.index,
         total: view.path.length,
         final: view.final,
-        pages: view.journey.pages.slice(0, PAGES_CAP).map((page) => ({ pageId: pageIdOf(page.id), title: pageTitle(page, locale, pageIdOf(page.id), runtime, view.journeyId), onPath: view.path.includes(page.id) }))
+        pages: view.journey.pages.slice(0, PAGES_CAP).map((page) => ({
+          pageId: pageIdOf(page.id),
+          title: pageTitle(page, locale, pageIdOf(page.id), runtime, view.journeyId),
+          onPath: view.path.includes(page.id)
+        }))
       };
     }
     return where;
   };
 
   /** The fields every result carries: `action`, `trying`, `where` while trying, `answered`. */
-  const finish = (action: TryItAction, adapter: TryItAdapter | undefined, fields: Partial<TryItResult> & { changed: boolean }, started: boolean): ToolData => {
+  const finish = (
+    action: TryItAction,
+    adapter: TryItAdapter | undefined,
+    fields: Partial<TryItResult> & { changed: boolean },
+    started: boolean
+  ): ToolData => {
     const runtime = triedRuntime(adapter);
-    const result: Record<string, unknown> = { action, changed: fields.changed || started, trying: runtime !== undefined };
+    const result: Record<string, unknown> = {
+      action,
+      changed: fields.changed || started,
+      trying: runtime !== undefined
+    };
     if (started) {
       result.started = true;
     }
@@ -386,12 +441,21 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       case "off":
         return featureOff();
       default:
-        return notTryable(ui, `Try it ended before the ${what} ran: the person went back to editing or cleared the answers.`);
+        return notTryable(
+          ui,
+          `Try it ended before the ${what} ran: the person went back to editing or cleared the answers.`
+        );
     }
   };
 
   /** The person's own Check or Submit, within its budget; a refusal of the adapter mapped. */
-  const act = async <T>(ui: BuilderToolUi, adapter: TryItAdapter, work: () => Promise<T>, budgetMs: number, what: "check" | "Submit"): Promise<T> => {
+  const act = async <T>(
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    work: () => Promise<T>,
+    budgetMs: number,
+    what: "check" | "Submit"
+  ): Promise<T> => {
     let promise: Promise<T>;
     try {
       promise = work();
@@ -482,7 +546,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     fields.recording = adapter.recording();
     fields.showing = adapter.showing();
-    fields.settings = { trySubmission: shared.host.featureOn("try-it") ? scope.controller.trySubmission() : null, sources: sourcesState(scope.controller) };
+    fields.settings = {
+      trySubmission: shared.host.featureOn("try-it") ? scope.controller.trySubmission() : null,
+      sources: sourcesState(scope.controller)
+    };
     fields.next = [NEXT.read];
     return finish("read", adapter, fields, false);
   };
@@ -501,7 +568,13 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     label: string;
   }
 
-  const fill = async (scope: BuilderCallScope, ui: BuilderToolUi, adapter: TryItAdapter, input: Input, started: boolean): Promise<ToolData> => {
+  const fill = async (
+    scope: BuilderCallScope,
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    input: Input,
+    started: boolean
+  ): Promise<ToolData> => {
     const answers = input.answers as Record<string, unknown>;
     const runtime = runtimeOf(ui, adapter);
     const index = await indexTried(runtime);
@@ -526,7 +599,14 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         continue;
       }
       if (resolved.row !== undefined && !resolved.row.exists) {
-        refuse(resolved.path, noSuchRowRefusal(resolved.row.collection, resolved.row.index, rowsOf(typed.values, resolved.row.collection).length));
+        refuse(
+          resolved.path,
+          noSuchRowRefusal(
+            resolved.row.collection,
+            resolved.row.index,
+            rowsOf(typed.values, resolved.row.collection).length
+          )
+        );
         continue;
       }
       const model = resolved.model;
@@ -566,10 +646,20 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           refuse(collection, fieldInUseRefusal(focused, label));
           continue;
         }
-        accepted.push({ path: collection, id: model.id, kind, value: rows.rows, table: { collection, rows: rows.rows, keys: columns.map((column) => column.key), have }, label });
+        accepted.push({
+          path: collection,
+          id: model.id,
+          kind,
+          value: rows.rows,
+          table: { collection, rows: rows.rows, keys: columns.map((column) => column.key), have },
+          label
+        });
         continue;
       }
-      const read = coerceAnswer(model, kind, raw, resolved.path, { locale, acceptsFreeText: acceptsFreeText(model.node) });
+      const read = coerceAnswer(model, kind, raw, resolved.path, {
+        locale,
+        acceptsFreeText: acceptsFreeText(model.node)
+      });
       if (!read.ok) {
         refuse(resolved.path, answerRefusal(read.problem));
         continue;
@@ -585,9 +675,16 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       accepted.push(item);
     }
     if (accepted.length === 0) {
-      throw new ToolRefusal("nothing-written", started ? "Every answer was refused; nothing was written (Try it is now on)." : "Every answer was refused; nothing was written.", "See each refusal's hint.", {
-        refused
-      });
+      throw new ToolRefusal(
+        "nothing-written",
+        started
+          ? "Every answer was refused; nothing was written (Try it is now on)."
+          : "Every answer was refused; nothing was written.",
+        "See each refusal's hint.",
+        {
+          refused
+        }
+      );
     }
     checkSignal(scope.ctx, started);
     // Copied now: a runtime may keep one map and fold the next recompute into it.
@@ -618,8 +715,14 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         });
         continue;
       }
-      const stored = item.table !== undefined ? rowsOf(runtime.state().values, item.table.collection) : runtime.state().values[item.path];
-      const entry: NonNullable<TryItResult["written"]>[number] = { path: item.path, value: item.table !== undefined ? stored : echoed(stored) };
+      const stored =
+        item.table !== undefined
+          ? rowsOf(runtime.state().values, item.table.collection)
+          : runtime.state().values[item.path];
+      const entry: NonNullable<TryItResult["written"]>[number] = {
+        path: item.path,
+        value: item.table !== undefined ? stored : echoed(stored)
+      };
       const model = index.modelById.get(item.id);
       const display = model !== undefined ? displayOf(model, item.kind, stored) : undefined;
       if (display !== undefined) {
@@ -632,7 +735,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       writtenIds.push(item.id);
     }
     if (written.length === 0) {
-      throw new ToolRefusal("nothing-written", "Every answer was refused; nothing was written.", "See each refusal's hint.", { refused });
+      throw new ToolRefusal(
+        "nothing-written",
+        "Every answer was refused; nothing was written.",
+        "See each refusal's hint.",
+        { refused }
+      );
     }
     // What the answers changed around them: fields shown or made required (paths, in document order).
     const statesAfter = runtime.effectiveStatesMap();
@@ -649,7 +757,13 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       // A field the answers revealed that is required now became required for the person too.
       const wasRequired = wasVisible && requiredBefore.get(model.id) === true;
-      if (isVisible && requiredAfter.get(model.id) === true && !wasRequired && nowRequired.length < LISTED_PATHS_CAP && !written.some((entry) => entry.path === path)) {
+      if (
+        isVisible &&
+        requiredAfter.get(model.id) === true &&
+        !wasRequired &&
+        nowRequired.length < LISTED_PATHS_CAP &&
+        !written.some((entry) => entry.path === path)
+      ) {
         nowRequired.push(path);
       }
     }
@@ -664,7 +778,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       if (model === undefined || item.table !== undefined || !ids.has(item.id)) {
         continue;
       }
-      if (requiredAfter.get(item.id) === true && visibleAfter(item.id, model.visible) && !nonEmpty(values[item.path]) && !problems.some((problem) => problem.componentId === item.id)) {
+      if (
+        requiredAfter.get(item.id) === true &&
+        visibleAfter(item.id, model.visible) &&
+        !nonEmpty(values[item.path]) &&
+        !problems.some((problem) => problem.componentId === item.id)
+      ) {
         problems.push(requiredProblem(model, item.path));
       }
     }
@@ -673,8 +792,18 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     // shown page is scrolled to; the page's own checks run on `navigate`, as the renderer says.
     const onPage = index.onPage;
     const shownIds = onPage === undefined ? writtenIds : writtenIds.filter((id) => onPage.has(id));
-    showTried(ui, writtenIds, scope.words.plural("agent.did.tryFill", written.length, { count: written.length }), shownIds[0]);
-    const fields: Partial<TryItResult> & { changed: boolean } = { changed: true, written, problems: problems.slice(0, 100), problemCount: problems.length };
+    showTried(
+      ui,
+      writtenIds,
+      scope.words.plural("agent.did.tryFill", written.length, { count: written.length }),
+      shownIds[0]
+    );
+    const fields: Partial<TryItResult> & { changed: boolean } = {
+      changed: true,
+      written,
+      problems: problems.slice(0, 100),
+      problemCount: problems.length
+    };
     if (shownIds.length < writtenIds.length) {
       fields.note = [OFF_PAGE_NOTE];
     }
@@ -687,7 +816,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     if (nowRequired.length > 0) {
       fields.nowRequired = nowRequired;
     }
-    const requiredNext = nowRequired.length === 1 ? `Fill ${nowRequired[0] as string} next: it became required.` : `Fill ${nowRequired.join(", ")} next: they became required.`;
+    const requiredNext =
+      nowRequired.length === 1
+        ? `Fill ${nowRequired[0] as string} next: it became required.`
+        : `Fill ${nowRequired.join(", ")} next: they became required.`;
     fields.next = nowRequired.length > 0 ? [requiredNext, NEXT.fill[0]] : [...NEXT.fill];
     return finish("fill", adapter, fields, started);
   };
@@ -722,7 +854,13 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   // ---- edit_rows ---------------------------------------------------------------------------
 
-  const editRows = async (scope: BuilderCallScope, ui: BuilderToolUi, adapter: TryItAdapter, input: Input, started: boolean): Promise<ToolData> => {
+  const editRows = async (
+    scope: BuilderCallScope,
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    input: Input,
+    started: boolean
+  ): Promise<ToolData> => {
     const runtime = runtimeOf(ui, adapter);
     const index = await indexTried(runtime);
     checkSignal(scope.ctx, started);
@@ -731,9 +869,15 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     if (resolved === undefined) {
       throw asRefusal(unknownFieldRefusal(ref, index));
     }
-    const model = resolved.row !== undefined ? (index.modelById.get(resolved.row.ownerId) ?? resolved.model) : resolved.model;
+    const model =
+      resolved.row !== undefined ? (index.modelById.get(resolved.row.ownerId) ?? resolved.model) : resolved.model;
     if (kindOfNode(model) !== "collection") {
-      throw badInput([{ key: "collection", expected: "the value path of a table (a field whose rows try_it { action: 'read' } lists)" }]);
+      throw badInput([
+        {
+          key: "collection",
+          expected: "the value path of a table (a field whose rows try_it { action: 'read' } lists)"
+        }
+      ]);
     }
     const collection = collectionOf(model);
     if (isNestedCollection(model)) {
@@ -774,7 +918,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           first[key] = raw;
           continue;
         }
-        const read = coerceAnswer(template, column.kind, raw, cellPath, { locale: index.locale, acceptsFreeText: acceptsFreeText(template.node) });
+        const read = coerceAnswer(template, column.kind, raw, cellPath, {
+          locale: index.locale,
+          acceptsFreeText: acceptsFreeText(template.node)
+        });
         if (!read.ok) {
           refused.push({ path: cellPath, ...answerRefusal(read.problem) });
           continue;
@@ -864,7 +1011,13 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   // ---- navigate ----------------------------------------------------------------------------
 
-  const navigate = async (scope: BuilderCallScope, ui: BuilderToolUi, adapter: TryItAdapter, input: Input, started: boolean): Promise<ToolData> => {
+  const navigate = async (
+    scope: BuilderCallScope,
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    input: Input,
+    started: boolean
+  ): Promise<ToolData> => {
     const runtime = runtimeOf(ui, adapter);
     const view = runtime.journeyView?.();
     const workspace = adapter.where().workspace;
@@ -876,10 +1029,21 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const to = input.to as string;
     const pageIdOf = (nodeId: string): string => adapter.pageIdOf(nodeId) ?? nodeId;
     const pagesListed = (current: JourneyView): Array<{ id: string; title: string }> =>
-      current.journey.pages.slice(0, PAGES_CAP).map((page) => ({ id: pageIdOf(page.id), title: pageTitle(page, locale, pageIdOf(page.id), runtime, current.journeyId) }));
+      current.journey.pages.slice(0, PAGES_CAP).map((page) => ({
+        id: pageIdOf(page.id),
+        title: pageTitle(page, locale, pageIdOf(page.id), runtime, current.journeyId)
+      }));
     const atEnd = (current: JourneyView): ToolRefusal =>
-      new ToolRefusal("at-end", "This is the journey's last page.", "This is the last page: call try_it { action: 'check' } and then 'submit'.", { page: pageIdOf(current.pageId) });
-    const atStart = (current: JourneyView): ToolRefusal => new ToolRefusal("at-start", "This is the journey's first page.", "There is no earlier page.", { page: pageIdOf(current.pageId) });
+      new ToolRefusal(
+        "at-end",
+        "This is the journey's last page.",
+        "This is the last page: call try_it { action: 'check' } and then 'submit'.",
+        { page: pageIdOf(current.pageId) }
+      );
+    const atStart = (current: JourneyView): ToolRefusal =>
+      new ToolRefusal("at-start", "This is the journey's first page.", "There is no earlier page.", {
+        page: pageIdOf(current.pageId)
+      });
     let move: (() => Promise<JourneyNavigationResult>) | undefined;
     if (to === "next") {
       if (view.final) {
@@ -897,7 +1061,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       const known = view.journey.pages.some((page) => page.id === to) && adapter.pageIdOf(to) === undefined;
       const node = adapter.nodeIdOf(to) ?? (known ? to : undefined);
       if (node === undefined) {
-        throw new ToolRefusal("unknown-page", `No page of the journey is named '${to}'.`, "Use 'next', 'back', or one of the listed page ids.", { to, pages: pagesListed(view) });
+        throw new ToolRefusal(
+          "unknown-page",
+          `No page of the journey is named '${to}'.`,
+          "Use 'next', 'back', or one of the listed page ids.",
+          { to, pages: pagesListed(view) }
+        );
       }
       if (node === view.pageId) {
         return finish("navigate", adapter, { changed: false, moved: false, next: [NEXT.navigate] }, started);
@@ -944,7 +1113,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           const index = await indexTried(runtime);
           const members = new Set(now.members);
           const { problems } = errorProblems(index, members);
-          const details: Record<string, unknown> = { reason: outcome.reason ?? "blocked", problems: problems.slice(0, BLOCKED_PROBLEMS_CAP) };
+          const details: Record<string, unknown> = {
+            reason: outcome.reason ?? "blocked",
+            problems: problems.slice(0, BLOCKED_PROBLEMS_CAP)
+          };
           if (outcome.message !== undefined) {
             details.message = cutString(outcome.message, 300);
           }
@@ -963,7 +1135,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   // ---- check -------------------------------------------------------------------------------
 
-  const check = async (scope: BuilderCallScope, ui: BuilderToolUi, adapter: TryItAdapter, started: boolean): Promise<ToolData> => {
+  const check = async (
+    scope: BuilderCallScope,
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    started: boolean
+  ): Promise<ToolData> => {
     checkSignal(scope.ctx, started);
     const outcome: TryCheckOutcome = await act(ui, adapter, () => adapter.check(), CHECK_BUDGET_MS, "check");
     const runtime = triedRuntime(adapter);
@@ -987,11 +1164,21 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   // ---- submit ------------------------------------------------------------------------------
 
-  const submit = async (scope: BuilderCallScope, ui: BuilderToolUi, adapter: TryItAdapter, started: boolean): Promise<ToolData> => {
+  const submit = async (
+    scope: BuilderCallScope,
+    ui: BuilderToolUi,
+    adapter: TryItAdapter,
+    started: boolean
+  ): Promise<ToolData> => {
     checkSignal(scope.ctx, started);
     const answered = await act(ui, adapter, () => adapter.submit(), SUBMIT_BUDGET_MS, "Submit");
     if ("state" in answered) {
-      throw new ToolRefusal("busy", "A Submit is already running in Try it.", `Wait a moment and call ${DESCRIBE} before retrying.`, { because: "try-submit" });
+      throw new ToolRefusal(
+        "busy",
+        "A Submit is already running in Try it.",
+        `Wait a moment and call ${DESCRIBE} before retrying.`,
+        { because: "try-submit" }
+      );
     }
     const outcome: TrySubmitOutcome = answered;
     const settings = scope.controller.trySubmission();
@@ -1000,7 +1187,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       submitted.reference = outcome.reference;
     }
     if (outcome.outcome === "refused") {
-      submitted.message = cutString(settings.refusalMessage.trim() === "" ? TRY_SUBMISSION_FAILED_MESSAGE : settings.refusalMessage, 500);
+      submitted.message = cutString(
+        settings.refusalMessage.trim() === "" ? TRY_SUBMISSION_FAILED_MESSAGE : settings.refusalMessage,
+        500
+      );
     } else if (outcome.outcome === "failed") {
       submitted.message = TRY_SUBMISSION_FAILED_MESSAGE;
     } else if (outcome.outcome === "accepted") {
@@ -1012,7 +1202,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
     }
     memory.tryLast.lastSubmit = lastSubmitOf(outcome);
-    const fields: Partial<TryItResult> & { changed: boolean } = { changed: true, submitted, serverChecks: adapter.serverChecks() };
+    const fields: Partial<TryItResult> & { changed: boolean } = {
+      changed: true,
+      submitted,
+      serverChecks: adapter.serverChecks()
+    };
     if (outcome.outcome === "invalid") {
       const runtime = triedRuntime(adapter);
       if (runtime !== undefined) {
@@ -1031,7 +1225,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   const clear = (scope: BuilderCallScope, adapter: TryItAdapter, input: Input): ToolData => {
     if (triedRuntime(adapter) === undefined) {
-      return finish("clear", adapter, { changed: false, cleared: { byPerson: 0, byAssistant: 0 }, next: [NEXT.clear] }, false);
+      return finish(
+        "clear",
+        adapter,
+        { changed: false, cleared: { byPerson: 0, byAssistant: 0 }, next: [NEXT.clear] },
+        false
+      );
     }
     const counts = typedCounts(typedOf(adapter), memory.tried);
     if (counts.byPerson > 0 && input.discardTriedAnswers !== true) {
@@ -1048,7 +1247,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     return finish(
       "clear",
       adapter,
-      { changed: counts.byPerson + counts.byAssistant > 0, cleared: { byPerson: counts.byPerson, byAssistant: counts.byAssistant }, next: [NEXT.clear] },
+      {
+        changed: counts.byPerson + counts.byAssistant > 0,
+        cleared: { byPerson: counts.byPerson, byAssistant: counts.byAssistant },
+        next: [NEXT.clear]
+      },
       false
     );
   };
@@ -1058,17 +1261,26 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
   const settings = (scope: BuilderCallScope, adapter: TryItAdapter | undefined, input: Input): ToolData => {
     const controller = scope.controller;
     const plan = planSettings(scope, input);
-    const before = JSON.parse(JSON.stringify(controller.trySubmission())) as ReturnType<typeof controller.trySubmission>;
-    const changedKeys = plan.update !== undefined ? submissionChanges(before, previewSubmission(before, plan.update)) : [];
+    const before = JSON.parse(JSON.stringify(controller.trySubmission())) as ReturnType<
+      typeof controller.trySubmission
+    >;
+    const changedKeys =
+      plan.update !== undefined ? submissionChanges(before, previewSubmission(before, plan.update)) : [];
     const simulated = controller.simulatedDataSources();
     const sources = plan.sources
       .map((source) => {
         const was = simulated.get(source.sourceId);
-        return { sourceId: source.sourceId, items: source.items, before: was === undefined ? undefined : (JSON.parse(JSON.stringify(was)) as typeof was) };
+        return {
+          sourceId: source.sourceId,
+          items: source.items,
+          before: was === undefined ? undefined : (JSON.parse(JSON.stringify(was)) as typeof was)
+        };
       })
       .filter((source) => canonicalJson(source.before ?? null) !== canonicalJson(source.items ?? null));
     checkSignal(scope.ctx, false);
-    const fields: Partial<TryItResult> & { changed: boolean } = { changed: changedKeys.length > 0 || sources.length > 0 };
+    const fields: Partial<TryItResult> & { changed: boolean } = {
+      changed: changedKeys.length > 0 || sources.length > 0
+    };
     if (fields.changed) {
       shared.write(scope, () => {
         if (changedKeys.length > 0 && plan.update !== undefined) {
@@ -1083,16 +1295,26 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       shared.journal.record(scope, {
         kind: "settings",
         ...(changedKeys.length > 0 ? { trySubmission: { before } } : {}),
-        ...(sources.length > 0 ? { sources: sources.map((source) => ({ sourceId: source.sourceId, before: source.before })) } : {})
+        ...(sources.length > 0
+          ? { sources: sources.map((source) => ({ sourceId: source.sourceId, before: source.before })) }
+          : {})
       });
       const payload = shared.payload(scope, 0);
       Object.assign(fields, payload);
       fields.undo = { ...payload.undo, journaled: true };
       fields.reverse = reverseOf(before, changedKeys, sources);
-      shared.show(scope, { ids: [], announce: scope.words.text("agent.did.trySettings"), undoSteps: 0, journaled: { call: scope.call } });
+      shared.show(scope, {
+        ids: [],
+        announce: scope.words.text("agent.did.trySettings"),
+        undoSteps: 0,
+        journaled: { call: scope.call }
+      });
     }
     fields.settingsChanged = [...changedKeys, ...sources.map((source) => `source:${source.sourceId}`)];
-    fields.settings = { trySubmission: shared.host.featureOn("try-it") ? controller.trySubmission() : null, sources: sourcesState(controller) };
+    fields.settings = {
+      trySubmission: shared.host.featureOn("try-it") ? controller.trySubmission() : null,
+      sources: sourcesState(controller)
+    };
     fields.next = [NEXT.settings];
     const result = finish("settings", adapter, fields, false);
     if (plan.warnings.length > 0) {
@@ -1118,9 +1340,16 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       for (const [path, value] of entries) {
         if (path.length > TRY_PATH_MAX) {
-          problems.push({ key: `answers.${path.slice(0, 40)}…`, expected: `a value path of at most ${TRY_PATH_MAX} characters` });
+          problems.push({
+            key: `answers.${path.slice(0, 40)}…`,
+            expected: `a value path of at most ${TRY_PATH_MAX} characters`
+          });
         } else if (!TRY_PATH_PATTERN.test(path)) {
-          problems.push({ key: `answers.${path}`, expected: "a value path: segments of letters, digits, _ and -, joined by dots, with an optional [n] row index" });
+          problems.push({
+            key: `answers.${path}`,
+            expected:
+              "a value path: segments of letters, digits, _ and -, joined by dots, with an optional [n] row index"
+          });
         } else if (Array.isArray(value) && value.length > TABLE_ROWS_CAP) {
           throw tooLarge(`answers.${path}`, TABLE_ROWS_CAP, value.length);
         }
@@ -1167,7 +1396,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       // The feature (guard 3, before the adapter): every action but read, and a settings call
       // that only sets stand-in lists (they feed the edit canvas's preview too), needs Try it. A
       // host that hands no adapter while the feature is off is answered by the feature, not `no-ui`.
-      if (!shared.host.featureOn("try-it") && action !== "read" && !(action === "settings" && input.trySubmission === undefined)) {
+      if (
+        !shared.host.featureOn("try-it") &&
+        action !== "read" &&
+        !(action === "settings" && input.trySubmission === undefined)
+      ) {
         throw featureOff();
       }
       if (adapter === undefined && action !== "settings") {
@@ -1220,4 +1453,3 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
   };
 }
-

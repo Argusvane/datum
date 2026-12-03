@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { FormPlugin } from "../form-engine/core/schema/contracts.js";
-import { PLUGIN_CONTRIBUTION_KINDS, parsePluginManifest } from "../form-engine/plugins/manifest/load-plugin-manifest.js";
+import {
+  PLUGIN_CONTRIBUTION_KINDS,
+  parsePluginManifest
+} from "../form-engine/plugins/manifest/load-plugin-manifest.js";
 
 // Every member of a plugin that is a contribution; the rest say what the plugin is and where it installs.
-type ContributionField = Exclude<keyof FormPlugin, "id" | "version" | "engineRange" | "environments" | "dependencies" | "initialize">;
+type ContributionField = Exclude<
+  keyof FormPlugin,
+  "id" | "version" | "engineRange" | "environments" | "dependencies" | "initialize"
+>;
 
 describe("parsePluginManifest", () => {
   it("parses a complete manifest from a JSON string", () => {
@@ -58,8 +64,7 @@ describe("parsePluginManifest", () => {
 
   it("accepts the PDF rendition contribution kind", () => {
     expect(
-      parsePluginManifest({ id: "pdf-extras", version: "1.0.0", contributions: ["pdfRenditions"] })
-        .contributions
+      parsePluginManifest({ id: "pdf-extras", version: "1.0.0", contributions: ["pdfRenditions"] }).contributions
     ).toEqual(["pdfRenditions"]);
   });
 

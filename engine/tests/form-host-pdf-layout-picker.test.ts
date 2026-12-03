@@ -5,7 +5,11 @@ import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/t
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 
 /**
  * `<datum-form-host>`'s PDF layout picker: shown with a provider, listing the runtime's live
@@ -18,7 +22,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ROOT: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] } } as unknown as ComponentNode;
+const ROOT: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
+} as unknown as ComponentNode;
 
 // A download that names no layout prints the first layout whose `when` holds.
 const QUEBEC = 'fullName = "QC"';
@@ -36,11 +45,23 @@ type PdfBlock = { layouts: PickerLayout[]; defaultLayoutId?: string };
 function runtimeWith(pdf: () => PdfBlock): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
-  const form = { id: "f1", version: "1", schemaVersion: "1", root: ROOT, localization: { defaultLocale: "en" } } as unknown as FormDefinition;
-  return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]), pdfConfiguration: pdf as never });
+  const form = {
+    id: "f1",
+    version: "1",
+    schemaVersion: "1",
+    root: ROOT,
+    localization: { defaultLocale: "en" }
+  } as unknown as FormDefinition;
+  return new FormRuntime(form, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([]),
+    pdfConfiguration: pdf as never
+  });
 }
 
-const FAKE_PROVIDER = { id: "fake", abiVersion: "1.0.0", render: async () => ({}) } as unknown as NonNullable<DatumFormHostElement["pdfProvider"]>;
+const FAKE_PROVIDER = { id: "fake", abiVersion: "1.0.0", render: async () => ({}) } as unknown as NonNullable<
+  DatumFormHostElement["pdfProvider"]
+>;
 
 function newHost(): DatumFormHostElement {
   defineDatumFormHostElement();
@@ -54,7 +75,9 @@ function pickerHost(pdf: () => PdfBlock) {
   const el = newHost();
   el.runtime = runtimeWith(pdf);
   el.pdfProvider = FAKE_PROVIDER;
-  const renderer = el.shadowRoot!.querySelector("datum-form-renderer") as unknown as { downloadPdf: (options: unknown) => Promise<unknown> };
+  const renderer = el.shadowRoot!.querySelector("datum-form-renderer") as unknown as {
+    downloadPdf: (options: unknown) => Promise<unknown>;
+  };
   const asked = vi.spyOn(renderer, "downloadPdf").mockResolvedValue(undefined);
   const picker = el.shadowRoot!.querySelector<HTMLSelectElement>("[data-pdf-layout]")!;
   return { el, picker, asked };
@@ -96,7 +119,10 @@ describe("the host's PDF layout picker", () => {
   });
 
   it("leads with Automatic once a layout is conditional, which names no layout so the answers choose", async () => {
-    const { el, picker, asked } = pickerHost(() => ({ layouts: [layoutOf("a"), layoutOf("b", QUEBEC)], defaultLayoutId: "a" }));
+    const { el, picker, asked } = pickerHost(() => ({
+      layouts: [layoutOf("a"), layoutOf("b", QUEBEC)],
+      defaultLayoutId: "a"
+    }));
     expect(Array.from(picker.options).map((option) => [option.value, option.textContent])).toEqual([
       ["", "Automatic (by the answers)"],
       ["a", "Layout A"],
@@ -161,15 +187,24 @@ describe("the host's PDF layout picker in the form's locale", () => {
   const bilingual = (pdf: () => PdfBlock): FormRuntime => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
-    const root = { ...ROOT, configuration: { localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } } } as unknown as ComponentNode;
+    const root = {
+      ...ROOT,
+      configuration: { localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } }
+    } as unknown as ComponentNode;
     const form = { id: "f1", version: "1", schemaVersion: "1", root } as unknown as FormDefinition;
-    return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]), pdfConfiguration: pdf as never });
+    return new FormRuntime(form, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([]),
+      pdfConfiguration: pdf as never
+    });
   };
   const automatic = (picker: HTMLSelectElement): string | null | undefined => picker.options[0]?.textContent;
 
   it("words Automatic through the form texts, and again when the locale changes, on the page or off it", () => {
     const el = newHost();
-    el.texts = { pdfLayoutAutomatic: { default: "Automatic (by the answers)", locales: { fr: "Automatique (selon les réponses)" } } };
+    el.texts = {
+      pdfLayoutAutomatic: { default: "Automatic (by the answers)", locales: { fr: "Automatique (selon les réponses)" } }
+    };
     const runtime = bilingual(() => ({ layouts: [layoutOf("a"), layoutOf("b", QUEBEC)], defaultLayoutId: "a" }));
     el.runtime = runtime;
     el.pdfProvider = FAKE_PROVIDER;

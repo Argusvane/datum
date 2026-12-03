@@ -24,7 +24,14 @@ const binding: LiveBinding = { id: "datum", label: "Datum", components: { ...dat
 const select = (extra: Record<string, unknown> = {}): ComponentNode => ({
   id: "pick",
   type: "select",
-  configuration: { label: "Contact by", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }], ...extra }
+  configuration: {
+    label: "Contact by",
+    options: [
+      { value: "email", label: "Email" },
+      { value: "phone", label: "Phone" }
+    ],
+    ...extra
+  }
 });
 
 async function drawSelect(configuration: Record<string, unknown>, value?: unknown): Promise<HTMLSelectElement> {
@@ -42,7 +49,11 @@ describe("select: the caption stands for no answer", () => {
     const control = await drawSelect({ required: true }, "fax");
     expect(control.selectedIndex).toBe(0);
     expect(control.options[0]?.value).toBe("");
-    expect(Array.from(control.options).slice(1).some((option) => option.selected)).toBe(false);
+    expect(
+      Array.from(control.options)
+        .slice(1)
+        .some((option) => option.selected)
+    ).toBe(false);
   });
 
   it("goes back to the caption when the answer changes to a value none of the options carries", async () => {
@@ -131,9 +142,17 @@ describe("language switcher: a current locale none of the options is", () => {
   it("does the same in the engine's own switcher", async () => {
     quiet();
     const definition = definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }], {
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "fr", label: "Français" }, { code: "de", label: "Deutsch" }] }
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "fr", label: "Français" },
+          { code: "de", label: "Deutsch" }
+        ]
+      }
     } as never);
-    (definition.root.configuration as Record<string, unknown>).chrome = { header: [{ id: "lang", type: "language-switcher" }] };
+    (definition.root.configuration as Record<string, unknown>).chrome = {
+      header: [{ id: "lang", type: "language-switcher" }]
+    };
     const m = await mounted(definition, { features: [chromeFeature()] });
     const control = m.root.querySelector("select[data-locale-switch]") as HTMLSelectElement | null;
     expect(control).not.toBeNull();

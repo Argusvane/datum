@@ -12,11 +12,33 @@ describe("drawing capabilities", () => {
   it("lists each capability once", () => {
     const ids = DRAWING_CAPABILITIES.map((capability) => capability.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(["notice", "pending", "characterCount", "hideLabel", "prefix", "suffix", "tooltip", "rowNumbers"]));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "notice",
+        "pending",
+        "characterCount",
+        "hideLabel",
+        "prefix",
+        "suffix",
+        "tooltip",
+        "rowNumbers"
+      ])
+    );
   });
 
   it("applies notice and pending to every field kind", () => {
-    for (const kind of ["text", "number", "date", "boolean", "choice", "multichoice", "collection", "file", "signature", "group"] as const) {
+    for (const kind of [
+      "text",
+      "number",
+      "date",
+      "boolean",
+      "choice",
+      "multichoice",
+      "collection",
+      "file",
+      "signature",
+      "group"
+    ] as const) {
       expect(appliesToKind("notice", kind)).toBe(true);
       expect(appliesToKind("pending", kind)).toBe(true);
     }

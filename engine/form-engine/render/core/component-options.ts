@@ -81,15 +81,15 @@ function walk(node: ComponentNode, out: ComponentNode[]): void {
 
 // A data source is host data: its texts are a string or a host's `LocalizedText`.
 const isText = (text: unknown): boolean =>
-  typeof text === "string" ||
-  (isRecord(text) && typeof text.default === "string");
+  typeof text === "string" || (isRecord(text) && typeof text.default === "string");
 
 const isSourceItem = (item: unknown): item is DataSourceResult["items"][number] =>
   typeof item === "object" &&
   item !== null &&
   typeof (item as { value?: unknown }).value === "string" &&
   isText((item as { label?: unknown }).label) &&
-  ((item as { description?: unknown }).description === undefined || isText((item as { description?: unknown }).description));
+  ((item as { description?: unknown }).description === undefined ||
+    isText((item as { description?: unknown }).description));
 
 /**
  * A source's items with their texts read in the filler's locale: a plain string
@@ -222,7 +222,13 @@ export async function resolveOptionStatesForTree(
     Object.prototype.hasOwnProperty.call(record, id) ? record[id] : undefined;
   const states = await Promise.all(
     nodes.map((node) =>
-      resolveComponentOptionState(resolver, node, own(queryByComponentId, node.id), own(sourcePathByComponentId, node.id), inline)
+      resolveComponentOptionState(
+        resolver,
+        node,
+        own(queryByComponentId, node.id),
+        own(sourcePathByComponentId, node.id),
+        inline
+      )
     )
   );
 

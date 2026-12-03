@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
 import { JOURNEY_PAGES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
 import { journeyTextAddress } from "../form-engine/builder/journey-designer/journey-catalog.js";
 import { ownNodeIdsOf, setJourneyDefaults } from "../form-engine/builder/journey-designer/journey-texts.js";
 import type { BuilderModeContext } from "../form-engine/builder/web-component/builder-modes.js";
-import { addressOf, readTranslation, sourceHash, type FormTranslations } from "../form-engine/core/localization/translations.js";
+import {
+  addressOf,
+  readTranslation,
+  sourceHash,
+  type FormTranslations
+} from "../form-engine/core/localization/translations.js";
 import type { Journey, JourneyConfiguration } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -44,12 +52,19 @@ function seed(): JourneyConfiguration {
           { id: "finish", components: ["consent"] }
         ]
       },
-      { id: "quick", name: "Quick", pages: [{ id: "all", title: "Everything", components: ["fullName", "notes", "consent"] }] }
+      {
+        id: "quick",
+        name: "Quick",
+        pages: [{ id: "all", title: "Everything", components: ["fullName", "notes", "consent"] }]
+      }
     ]
   } as unknown as JourneyConfiguration;
 }
 
-const entry = (text: string, source: string): { text: string; source: string } => ({ text, source: sourceHash(source) });
+const entry = (text: string, source: string): { text: string; source: string } => ({
+  text,
+  source: sourceHash(source)
+});
 
 /** French and German for the intake journey and the quick one. */
 function translations(): FormTranslations {
@@ -72,7 +87,12 @@ function translations(): FormTranslations {
 }
 
 function context(): BuilderModeContext {
-  return { host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  return {
+    host: {} as HTMLElement,
+    root: {} as ShadowRoot,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
 }
 
 async function activated(): Promise<{ form: BuilderController; mode: JourneyBuilderMode }> {
@@ -117,8 +137,12 @@ describe("a journey removed or copied", () => {
     mode.removeJourney("quick");
     expect(form.translations()?.fr?.journeys?.quick).toBeUndefined();
     mode.applyCatalogForAgent(before, "quick");
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("quick", "all", "title"))).toEqual(entry("Tout", "Everything"));
-    expect(readTranslation(form.translations(), "fr", addressOf.journey("quick", "name"))).toEqual(entry("Rapide", "Quick"));
+    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("quick", "all", "title"))).toEqual(
+      entry("Tout", "Everything")
+    );
+    expect(readTranslation(form.translations(), "fr", addressOf.journey("quick", "name"))).toEqual(
+      entry("Rapide", "Quick")
+    );
   });
 
   it("is one step of the form's history on a form without translations: removed, copied or renamed, one Undo each", async () => {
@@ -178,24 +202,39 @@ describe("a journey removed or copied", () => {
 
   it("gives a copy that takes a removed journey's id only the original's translations", async () => {
     const { form, mode } = await activated();
-    form.replaceTranslations({ ...translations(), es: { journeys: { quick: { name: entry("Rápido", "Quick") } } } }, { silent: true });
-    mode.replaceJourney("quick", { ...(mode.journeys.find((journey) => journey.id === "quick") as Journey), id: "intake-copy" });
-    expect(readTranslation(form.translations(), "es", addressOf.journey("intake-copy", "name"))).toEqual(entry("Rápido", "Quick"));
+    form.replaceTranslations(
+      { ...translations(), es: { journeys: { quick: { name: entry("Rápido", "Quick") } } } },
+      { silent: true }
+    );
+    mode.replaceJourney("quick", {
+      ...(mode.journeys.find((journey) => journey.id === "quick") as Journey),
+      id: "intake-copy"
+    });
+    expect(readTranslation(form.translations(), "es", addressOf.journey("intake-copy", "name"))).toEqual(
+      entry("Rápido", "Quick")
+    );
     mode.removeJourney("intake-copy");
     const copy = mode.duplicateJourney("intake");
     expect(copy.id).toBe("intake-copy");
     // The original has no Spanish: neither has its copy.
     expect(form.translations()?.es?.journeys?.["intake-copy"]).toBeUndefined();
-    expect(form.translations()?.fr?.journeys?.["intake-copy"]?.pages).toEqual(translations().fr?.journeys?.intake?.pages);
+    expect(form.translations()?.fr?.journeys?.["intake-copy"]?.pages).toEqual(
+      translations().fr?.journeys?.intake?.pages
+    );
   });
 
   it("moves them when a host gives the journey another id, announces the id with its kind, and one Undo moves them back", async () => {
     const { form, mode } = await activated();
     const heard: Array<{ kind: string; from: string; to: string }> = [];
     form.on("change", (event) => heard.push(...(event.renamedIds ?? [])));
-    mode.replaceJourney("quick", { ...(mode.journeys.find((journey) => journey.id === "quick") as Journey), id: "fast" });
+    mode.replaceJourney("quick", {
+      ...(mode.journeys.find((journey) => journey.id === "quick") as Journey),
+      id: "fast"
+    });
     expect(form.translations()?.fr?.journeys?.quick).toBeUndefined();
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("fast", "all", "title"))).toEqual(entry("Tout", "Everything"));
+    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("fast", "all", "title"))).toEqual(
+      entry("Tout", "Everything")
+    );
     expect(heard).toEqual([{ kind: "journeys", from: "quick", to: "fast" }]);
     form.undo();
     expect(mode.journeys.map((journey) => journey.id)).toEqual(["intake", "quick"]);
@@ -264,9 +303,15 @@ describe("a page deleted or renamed in the designer", () => {
     mode.controller.setProperty(more.id, "pageId", "details");
     expect(heard).toContainEqual({ kind: "journeys", owner: "intake", within: "pages", from: "more", to: "details" });
     expect(pageEntries(form, "fr", "intake")).toEqual(["about", "details"]);
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "details", "description"))).toEqual(entry("Autre chose", "Anything else"));
-    expect(readTranslation(form.translations(), "de", addressOf.journeyPage("intake", "details", "title"))).toEqual(entry("Mehr", "More"));
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "more", "title"))).toBeUndefined();
+    expect(
+      readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "details", "description"))
+    ).toEqual(entry("Autre chose", "Anything else"));
+    expect(readTranslation(form.translations(), "de", addressOf.journeyPage("intake", "details", "title"))).toEqual(
+      entry("Mehr", "More")
+    );
+    expect(
+      readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "more", "title"))
+    ).toBeUndefined();
   });
 
   it("leaves the map alone for an edit that touches no page id", async () => {
@@ -275,7 +320,9 @@ describe("a page deleted or renamed in the designer", () => {
     mode.controller.setProperty(about.id, "title", "About");
     expect(form.translations()).toEqual(translations());
     // The French title now answers other wording; it is the Languages workspace that says so.
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "about", "title"))?.source).toBe(sourceHash("About you"));
+    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage("intake", "about", "title"))?.source).toBe(
+      sourceHash("About you")
+    );
   });
 });
 
@@ -284,14 +331,33 @@ describe("a form component renamed", () => {
   function reviewed(): { journeys: JourneyConfiguration; translations: FormTranslations } {
     const journeys = seed();
     const intake = journeys.journeys![0]!;
-    (intake.pages as unknown[]).push({ id: "check", kind: "review", components: [], review: { labels: { fullName: "Your name" } } });
-    const label = { kind: "journeys" as const, owner: "intake", path: ["pages", "check", "review", "labels", "fullName"] };
+    (intake.pages as unknown[]).push({
+      id: "check",
+      kind: "review",
+      components: [],
+      review: { labels: { fullName: "Your name" } }
+    });
+    const label = {
+      kind: "journeys" as const,
+      owner: "intake",
+      path: ["pages", "check", "review", "labels", "fullName"]
+    };
     const map = translations();
-    map.fr!.journeys!.intake = { ...map.fr!.journeys!.intake, pages: { ...(map.fr!.journeys!.intake!.pages as object), check: { review: { labels: { fullName: entry("Votre nom", "Your name") } } } } };
+    map.fr!.journeys!.intake = {
+      ...map.fr!.journeys!.intake,
+      pages: {
+        ...(map.fr!.journeys!.intake!.pages as object),
+        check: { review: { labels: { fullName: entry("Votre nom", "Your name") } } }
+      }
+    };
     expect(readTranslation(map, "fr", label)).toEqual(entry("Votre nom", "Your name"));
     return { journeys, translations: map };
   }
-  const rowAt = (id: string) => ({ kind: "journeys" as const, owner: "intake", path: ["pages", "check", "review", "labels", id] });
+  const rowAt = (id: string) => ({
+    kind: "journeys" as const,
+    owner: "intake",
+    path: ["pages", "check", "review", "labels", id]
+  });
 
   it("moves a Check answers row's translations with the id, announces them, and one Undo moves them back", async () => {
     const { journeys, translations: map } = reviewed();
@@ -302,10 +368,19 @@ describe("a form component renamed", () => {
     const heard: unknown[] = [];
     form.on("change", (event) => heard.push(...(event.renamedIds ?? [])));
     form.renameId("fullName", "applicant");
-    expect(Object.keys(mode.journeys[0]!.pages.find((page) => page.id === "check")!.review!.labels!)).toEqual(["applicant"]);
+    expect(Object.keys(mode.journeys[0]!.pages.find((page) => page.id === "check")!.review!.labels!)).toEqual([
+      "applicant"
+    ]);
     expect(readTranslation(form.translations(), "fr", rowAt("applicant"))).toEqual(entry("Votre nom", "Your name"));
     expect(readTranslation(form.translations(), "fr", rowAt("fullName"))).toBeUndefined();
-    expect(heard).toContainEqual({ kind: "journeys", owner: "intake", within: "labels", path: ["pages", "check", "review", "labels"], from: "fullName", to: "applicant" });
+    expect(heard).toContainEqual({
+      kind: "journeys",
+      owner: "intake",
+      within: "labels",
+      path: ["pages", "check", "review", "labels"],
+      from: "fullName",
+      to: "applicant"
+    });
     form.undo();
     expect(form.translations()).toEqual(map);
   });
@@ -327,7 +402,11 @@ describe("a journey made from the form", () => {
     const { form, mode } = await activated();
     const made = await mode.newJourney({ from: "one-page", name: "Whole form" });
     expect(made.pages[0]?.title).toBe("Intake");
-    const title = readTranslation(form.translations(), "fr", addressOf.journeyPage(made.id, made.pages[0]!.id, "title"));
+    const title = readTranslation(
+      form.translations(),
+      "fr",
+      addressOf.journeyPage(made.id, made.pages[0]!.id, "title")
+    );
     expect(title).toEqual(entry("Accueil", "Intake"));
   });
 
@@ -335,7 +414,9 @@ describe("a journey made from the form", () => {
     const { form, mode } = await activated();
     form.replaceTranslations({ fr: { form: { title: entry("Accueil", "Old title") } } }, { silent: true });
     const made = await mode.newJourney({ from: "one-page", name: "Whole form" });
-    expect(readTranslation(form.translations(), "fr", addressOf.journeyPage(made.id, made.pages[0]!.id, "title"))).toBeUndefined();
+    expect(
+      readTranslation(form.translations(), "fr", addressOf.journeyPage(made.id, made.pages[0]!.id, "title"))
+    ).toBeUndefined();
   });
 });
 
@@ -349,8 +430,16 @@ describe("the journeys' default strings", () => {
         title: "Start",
         components: [
           "fullName",
-          { id: "extra", type: "select", configuration: { label: "Extra", options: [{ value: "a", label: "A" }], messages: { required: "Pick one" } } },
-          { id: "box", type: "panel", children: { content: [{ id: "inner", type: "text", configuration: { label: "Inner" } }] } },
+          {
+            id: "extra",
+            type: "select",
+            configuration: { label: "Extra", options: [{ value: "a", label: "A" }], messages: { required: "Pick one" } }
+          },
+          {
+            id: "box",
+            type: "panel",
+            children: { content: [{ id: "inner", type: "text", configuration: { label: "Inner" } }] }
+          },
           { id: "@ref", type: "journey-field", configuration: { componentId: "notes" } }
         ]
       }
@@ -371,11 +460,25 @@ describe("the journeys' default strings", () => {
       { address: addressOf.message("extra", "required"), default: "Choisir" },
       { address: addressOf.component("inner", "label"), default: "Dedans" }
     ]);
-    const written = next?.journeys?.[0] as unknown as { name: string; pages: Array<{ title: string; components: Array<{ id: string; configuration?: Record<string, unknown>; children?: Record<string, Array<{ configuration: Record<string, unknown> }>> }> }> };
+    const written = next?.journeys?.[0] as unknown as {
+      name: string;
+      pages: Array<{
+        title: string;
+        components: Array<{
+          id: string;
+          configuration?: Record<string, unknown>;
+          children?: Record<string, Array<{ configuration: Record<string, unknown> }>>;
+        }>;
+      }>;
+    };
     expect(written.name).toBe("Demander");
     expect(written.pages[0]?.title).toBe("Début");
     const extra = written.pages[0]?.components[1]?.configuration;
-    expect(extra).toMatchObject({ label: "Autre", options: [{ value: "a", label: "Un" }], messages: { required: "Choisir" } });
+    expect(extra).toMatchObject({
+      label: "Autre",
+      options: [{ value: "a", label: "Un" }],
+      messages: { required: "Choisir" }
+    });
     expect(written.pages[0]?.components[2]?.children?.content?.[0]?.configuration.label).toBe("Dedans");
     // The input is untouched.
     expect(journey.name).toBe("Apply");
@@ -386,7 +489,10 @@ describe("the journeys' default strings", () => {
       { address: journeyTextAddress("apply", "texts.back"), default: "Retour" },
       { address: journeyTextAddress("apply", "texts.continue", "start"), default: "Suivant" }
     ]);
-    const written = next?.journeys?.[0] as unknown as { texts: Record<string, string>; pages: Array<{ texts: Record<string, string> }> };
+    const written = next?.journeys?.[0] as unknown as {
+      texts: Record<string, string>;
+      pages: Array<{ texts: Record<string, string> }>;
+    };
     expect(written.texts).toEqual({ back: "Retour" });
     expect(written.pages[0]?.texts).toEqual({ continue: "Suivant" });
   });
@@ -394,9 +500,19 @@ describe("the journeys' default strings", () => {
   it("refuses an address that is not a text the designer edits, and returns the block itself when nothing lands", () => {
     const block: JourneyConfiguration = { journeys: [journey] };
     expect(setJourneyDefaults(block, [])).toBe(block);
-    expect(setJourneyDefaults(block, [{ address: { kind: "journeys", owner: "apply", path: ["id"] }, default: "x" }])).toBe(block);
-    expect(setJourneyDefaults(block, [{ address: { kind: "journeys", owner: "apply", path: ["pages", "start", "components"] }, default: "x" }])).toBe(block);
-    expect(setJourneyDefaults(block, [{ address: { kind: "journeys", owner: "ghost", path: ["name"] }, default: "x" }])).toBe(block);
-    expect(setJourneyDefaults(undefined, [{ address: addressOf.journey("apply", "name"), default: "x" }])).toBeUndefined();
+    expect(
+      setJourneyDefaults(block, [{ address: { kind: "journeys", owner: "apply", path: ["id"] }, default: "x" }])
+    ).toBe(block);
+    expect(
+      setJourneyDefaults(block, [
+        { address: { kind: "journeys", owner: "apply", path: ["pages", "start", "components"] }, default: "x" }
+      ])
+    ).toBe(block);
+    expect(
+      setJourneyDefaults(block, [{ address: { kind: "journeys", owner: "ghost", path: ["name"] }, default: "x" }])
+    ).toBe(block);
+    expect(
+      setJourneyDefaults(undefined, [{ address: addressOf.journey("apply", "name"), default: "x" }])
+    ).toBeUndefined();
   });
 });

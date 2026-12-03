@@ -38,10 +38,19 @@ function checkedJourney(overrides: Partial<Journey> = {}): Journey {
         id: "about",
         title: "About you",
         components: ["resident"],
-        routes: [{ when: eq("resident", "yes"), to: "residence" }, { when: eq("resident", "no"), to: "overseas" }, { to: "contact" }]
+        routes: [
+          { when: eq("resident", "yes"), to: "residence" },
+          { when: eq("resident", "no"), to: "overseas" },
+          { to: "contact" }
+        ]
       },
       { id: "residence", title: "Where you live", components: ["province"], routes: [{ to: "contact" }] },
-      { id: "overseas", title: "Where you live abroad", components: ["country"], validation: { continue: "page", server: true } },
+      {
+        id: "overseas",
+        title: "Where you live abroad",
+        components: ["country"],
+        validation: { continue: "page", server: true }
+      },
       { id: "contact", title: "How to reach you", components: ["email"] }
     ],
     ...overrides
@@ -136,8 +145,17 @@ describe("<datum-form> journey checks through validate-url", () => {
   it("posts the page's check as a Datum host's delivery and shows the errors the service reports, whether it names the field `field` or `componentId`", async () => {
     const fetchMock = vi
       .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
-      .mockResolvedValueOnce(reply(200, { accepted: false, errors: [{ field: "country", code: "country.unknown", message: "We do not recognise that country." }] }))
-      .mockResolvedValueOnce(reply(422, { errors: [{ componentId: "country", code: "country.closed", message: "Applications from there are closed." }] }))
+      .mockResolvedValueOnce(
+        reply(200, {
+          accepted: false,
+          errors: [{ field: "country", code: "country.unknown", message: "We do not recognise that country." }]
+        })
+      )
+      .mockResolvedValueOnce(
+        reply(422, {
+          errors: [{ componentId: "country", code: "country.closed", message: "Applications from there are closed." }]
+        })
+      )
       .mockResolvedValueOnce(reply(200, { accepted: true, errors: [] }));
     vi.stubGlobal("fetch", fetchMock);
     const element = mount((el) => {
@@ -182,7 +200,9 @@ describe("<datum-form> journey checks through validate-url", () => {
   });
 
   it("posts the journey's end check with scope journey and no page, over the envelope Submit then emits", async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => reply(200, { accepted: true, errors: [] }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      reply(200, { accepted: true, errors: [] })
+    );
     vi.stubGlobal("fetch", fetchMock);
     const element = mount((el) => {
       el.setAttribute("validate-url", "/api/submissions/validate");
@@ -198,7 +218,10 @@ describe("<datum-form> journey checks through validate-url", () => {
     const detail = await element.submit();
     expect(detail.accepted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)) as { document: CanonicalSubmission; scope: string };
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)) as {
+      document: CanonicalSubmission;
+      scope: string;
+    };
     expect(Object.keys(body).sort()).toEqual(["document", "scope"]);
     expect(body.scope).toBe("journey");
     // The check judged exactly what is delivered.
@@ -207,7 +230,13 @@ describe("<datum-form> journey checks through validate-url", () => {
 
   it("shows the warnings a host lists under notes without blocking a second Continue", async () => {
     const fetchMock = vi.fn(async () =>
-      reply(200, { accepted: true, errors: [], notes: [{ field: "country", code: "country.slow", severity: "warning", message: "Checks from there take longer." }] })
+      reply(200, {
+        accepted: true,
+        errors: [],
+        notes: [
+          { field: "country", code: "country.slow", severity: "warning", message: "Checks from there take longer." }
+        ]
+      })
     );
     vi.stubGlobal("fetch", fetchMock);
     const element = mount((el) => {
@@ -224,7 +253,10 @@ describe("<datum-form> journey checks through validate-url", () => {
   });
 
   it("tells the person the answers could not be checked when the service fails, and keeps them on the page", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => reply(500, { message: "down" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => reply(500, { message: "down" }))
+    );
     const element = mount((el) => {
       el.setAttribute("validate-url", "/api/journey-check");
       el.definition = definition();
@@ -295,9 +327,21 @@ describe("<datum-form> serverValidator", () => {
     await until(() => root.textContent?.includes("Unknown to us."));
     // The page's function keeps its request, and is handed the envelope beside it.
     expect(seen).toEqual([
-      { formId: "eligibility", formVersion: "3.0.0", journeyId: "apply", scope: "page", pageId: "overseas", values: expect.objectContaining({ country: "Atlantis" }), locale: "en" }
+      {
+        formId: "eligibility",
+        formVersion: "3.0.0",
+        journeyId: "apply",
+        scope: "page",
+        pageId: "overseas",
+        values: expect.objectContaining({ country: "Atlantis" }),
+        locale: "en"
+      }
     ]);
-    expect(documents[0]?.submission).toMatchObject({ locale: "en", journey: { id: "apply" }, values: { country: "Atlantis" } });
+    expect(documents[0]?.submission).toMatchObject({
+      locale: "en",
+      journey: { id: "apply" },
+      values: { country: "Atlantis" }
+    });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(element.runtime).toBe(runtime);
 
@@ -319,7 +363,9 @@ describe("<datum-form> serverValidator", () => {
     });
     element.serverValidator = (request) => (request.scope === "page" ? pageCheck.promise : endCheck.promise);
     const submits: DatumFormSubmitDetail[] = [];
-    element.addEventListener("datum-submit", (event) => submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
+    element.addEventListener("datum-submit", (event) =>
+      submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+    );
     const root = await atOverseas(element, "France");
 
     continueOn(root);
@@ -419,7 +465,10 @@ describe("createFetchJourneyValidator", () => {
     locale: "fr"
   };
   const document: CanonicalSubmission = {
-    versionContext: { form: { id: "eligibility", version: "3.0.0" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+    versionContext: {
+      form: { id: "eligibility", version: "3.0.0" },
+      client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+    },
     submission: { locale: "fr", values: { resident: "yes" }, journey: { id: "apply" } }
   };
   const call = { document };
@@ -436,7 +485,10 @@ describe("createFetchJourneyValidator", () => {
       })
     );
     vi.stubGlobal("fetch", fetchMock);
-    const validator = createFetchJourneyValidator("/check", { headers: { authorization: "Bearer t" }, credentials: "include" });
+    const validator = createFetchJourneyValidator("/check", {
+      headers: { authorization: "Bearer t" },
+      credentials: "include"
+    });
     expect(await validator(request, call)).toEqual({
       errors: [
         { componentId: "province", code: "province.closed", message: "Closed.", severity: "error" },
@@ -446,7 +498,11 @@ describe("createFetchJourneyValidator", () => {
     });
     const init = fetchMock.mock.calls[0]![1]!;
     expect(init.method).toBe("POST");
-    expect(init.headers).toEqual({ "content-type": "application/json", accept: "application/json", authorization: "Bearer t" });
+    expect(init.headers).toEqual({
+      "content-type": "application/json",
+      accept: "application/json",
+      authorization: "Bearer t"
+    });
     expect(init.credentials).toBe("include");
     // The locale travels in the envelope, as on Submit.
     expect(JSON.parse(String(init.body))).toEqual({ document, scope: "page", pageId: "about" });
@@ -460,15 +516,32 @@ describe("createFetchJourneyValidator", () => {
 
   it("reads a 200 accepted as a pass, a 422's errors as a verdict, and a host's notes as warnings", async () => {
     const validator = createFetchJourneyValidator("/check");
-    vi.stubGlobal("fetch", vi.fn(async () => reply(200, { accepted: true, errors: [] })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => reply(200, { accepted: true, errors: [] }))
+    );
     expect(await validator(request, call)).toEqual({ errors: [] });
-
-    vi.stubGlobal("fetch", vi.fn(async () => reply(422, { errors: [{ field: "resident", code: "resident.closed", message: "Closed." }] })));
-    expect(await validator(request, call)).toEqual({ errors: [{ componentId: "resident", code: "resident.closed", message: "Closed." }] });
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => reply(200, { accepted: true, errors: [], notes: [{ field: "resident", code: "resident.late", severity: "info" }, { code: "server.skipped", severity: "error" }] }))
+      vi.fn(async () => reply(422, { errors: [{ field: "resident", code: "resident.closed", message: "Closed." }] }))
+    );
+    expect(await validator(request, call)).toEqual({
+      errors: [{ componentId: "resident", code: "resident.closed", message: "Closed." }]
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        reply(200, {
+          accepted: true,
+          errors: [],
+          notes: [
+            { field: "resident", code: "resident.late", severity: "info" },
+            { code: "server.skipped", severity: "error" }
+          ]
+        })
+      )
     );
     expect(await validator(request, call)).toEqual({
       errors: [
@@ -481,13 +554,19 @@ describe("createFetchJourneyValidator", () => {
   it("rejects with the status for anything but 200 and 422, and rejects a reply it cannot read", async () => {
     const validator = createFetchJourneyValidator("/check");
     for (const status of [400, 401, 404, 409, 503]) {
-      vi.stubGlobal("fetch", vi.fn(async () => reply(status, { errors: [{ code: "bad_document" }] })));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => reply(status, { errors: [{ code: "bad_document" }] }))
+      );
       const failure = await validator(request, call).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(JourneyValidationHttpError);
       expect((failure as JourneyValidationHttpError).status).toBe(status);
     }
 
-    vi.stubGlobal("fetch", vi.fn(async () => reply(201, { errors: [] })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => reply(201, { errors: [] }))
+    );
     expect(((await validator(request, call).catch((error: unknown) => error)) as { status?: number }).status).toBe(201);
 
     for (const body of [
@@ -498,12 +577,18 @@ describe("createFetchJourneyValidator", () => {
       { accepted: true, errors: [{ field: "resident", code: "resident.closed" }] },
       { accepted: false, errors: [] }
     ]) {
-      vi.stubGlobal("fetch", vi.fn(async () => reply(200, body)));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => reply(200, body))
+      );
       const malformed = await validator(request, call).catch((error: unknown) => error);
       expect(malformed).toBeInstanceOf(Error);
       expect((malformed as { status?: number }).status).toBeUndefined();
     }
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>", { status: 200 }))
+    );
     await expect(validator(request, call)).rejects.toThrow(/not JSON/);
   });
 

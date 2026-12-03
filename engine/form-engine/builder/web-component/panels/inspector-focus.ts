@@ -83,11 +83,7 @@ function focusKeyFor(element: HTMLElement): string | undefined {
 }
 
 export function captureFocus(root: ShadowRoot): FocusedControl | undefined {
-  const active = root.activeElement as
-    | HTMLInputElement
-    | HTMLSelectElement
-    | HTMLTextAreaElement
-    | null;
+  const active = root.activeElement as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
   if (!active) {
     return undefined;
   }
@@ -113,7 +109,8 @@ export function focusOf(element: HTMLElement): FocusedControl | undefined {
     return undefined;
   }
   const hasSelection =
-    element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""));
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""));
   return {
     key,
     start: hasSelection ? (element as HTMLInputElement | HTMLTextAreaElement).selectionStart : null,
@@ -171,9 +168,7 @@ export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefi
     return;
   }
   let next: HTMLElement | undefined;
-  for (const candidate of root.querySelectorAll<HTMLElement>(
-    "input, select, textarea, button"
-  )) {
+  for (const candidate of root.querySelectorAll<HTMLElement>("input, select, textarea, button")) {
     if (focusKeyFor(candidate) === snapshot.key) {
       next = candidate;
       break;
@@ -183,7 +178,9 @@ export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefi
   // focus goes to the Values section's next control rather than to nothing.
   if (!next && snapshot.key.startsWith("valueMapStale=")) {
     const path = snapshot.key.slice("valueMapStale=".length);
-    const section = [...root.querySelectorAll<HTMLElement>("[data-value-map]")].find((element) => element.dataset.valueMap === path);
+    const section = [...root.querySelectorAll<HTMLElement>("[data-value-map]")].find(
+      (element) => element.dataset.valueMap === path
+    );
     next = section?.querySelector<HTMLElement>("[data-value-map-order], [data-value-map-row]") ?? undefined;
   }
   if (!next) {
@@ -193,10 +190,7 @@ export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefi
     next = keepLiveControl(snapshot.live, next);
   }
   next.focus();
-  if (
-    snapshot.start !== null &&
-    (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)
-  ) {
+  if (snapshot.start !== null && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) {
     try {
       next.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
     } catch {

@@ -17,11 +17,19 @@ function build(defaultLocale: unknown): FormRuntime {
     version: "1.0.0",
     schemaVersion: "1.0.0",
     localization: { defaultLocale },
-    root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: {} }] } }
+    root: {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "a", type: "text", configuration: {} }] }
+    }
   } as unknown as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) } as unknown as FormRuntimeDependencies);
+  return new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([])
+  } as unknown as FormRuntimeDependencies);
 }
 
 describe("the form's starting locale", () => {
@@ -30,7 +38,10 @@ describe("the form's starting locale", () => {
       const runtime = build(written);
       expect(runtime.state().locale).toBe("en");
       runtime.setValue("a", "x");
-      const result = (await runtime.submit("submit", VERSION)) as { accepted: boolean; canonicalSubmission?: { submission?: { locale?: unknown } } };
+      const result = (await runtime.submit("submit", VERSION)) as {
+        accepted: boolean;
+        canonicalSubmission?: { submission?: { locale?: unknown } };
+      };
       expect(result.accepted).toBe(true);
       expect(result.canonicalSubmission?.submission?.locale).toBe("en");
     });

@@ -12,14 +12,13 @@ import { ComponentTree } from "../../../form-engine/core/tree/component-tree.js"
 import { DATA_KEY_PROPERTY, isDataScopeContainer } from "../../../form-engine/core/tree/data-scope.js";
 import { repointLeadingIds } from "./rename-legacy.js";
 
-
-
 // --- controller-renames.ts -------------------------------------------------------------------
-
 
 /** `rules` with each rule's reads of a renamed node led by its new id ({@link repointLeadingIds}). */
 export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])
+  ) as ComponentRules;
 }
 
 /**
@@ -44,7 +43,6 @@ export function renameLayoutLanguage(block: unknown, from: string, to: string): 
 
 // --- controller-commands.ts -----------------------------------------------------------------
 
-
 /**
  * A component re-seated from `from` to `to` in place, as a command of the history: its
  * collection path follows when it was the old id ({@link followCollectionPath}), and a repeating
@@ -55,7 +53,9 @@ export function renameNodeCommand(tree: ComponentTree, from: string, to: string)
   let holders: string[] = [];
   const holdersOf = (id: string): ComponentNode[] => {
     const root = tree.find(tree.rootId());
-    return [...(root ? [root] : []), ...tree.descendantsOf(tree.rootId())].filter((node) => node.collection?.itemFields?.includes(id));
+    return [...(root ? [root] : []), ...tree.descendantsOf(tree.rootId())].filter((node) =>
+      node.collection?.itemFields?.includes(id)
+    );
   };
   return {
     id: "RENAME_NODE",
@@ -94,10 +94,16 @@ export function renameNodeCommand(tree: ComponentTree, from: string, to: string)
 
 // --- controller-inserts.ts ------------------------------------------------------------------
 
-
 /** {@link duplicate}'s copy of `original`: new ids, keys out of the original's place, rules re-pointed; with the old id → new id pairs. `undefined` when no id can be found. */
-export function copyOf(controller: ControllerInternals, original: ComponentNode): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
-  const taken = new Set([...controller.allNodeIds(), ...(controller.reservedIdsHook?.() ?? []), ...(controller.claimedIdsHook?.() ?? [])]);
+export function copyOf(
+  controller: ControllerInternals,
+  original: ComponentNode
+): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
+  const taken = new Set([
+    ...controller.allNodeIds(),
+    ...(controller.reservedIdsHook?.() ?? []),
+    ...(controller.claimedIdsHook?.() ?? [])
+  ]);
   const renames = new Map<string, string>();
   for (const node of collectNodes(original)) {
     const match = /^(.*?)_(\d+)$/.exec(node.id);
@@ -116,7 +122,9 @@ export function copyOf(controller: ControllerInternals, original: ComponentNode)
   const copy = structuredClone(original);
   const visit = (node: ComponentNode, sameScope: boolean): void => {
     node.id = renames.get(node.id) ?? node.id;
-    const configuration = isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : undefined;
+    const configuration = isPlainObject(node.configuration)
+      ? (node.configuration as Record<string, unknown>)
+      : undefined;
     if (sameScope && configuration && DATA_KEY_PROPERTY in configuration) {
       delete configuration[DATA_KEY_PROPERTY];
     }
@@ -144,7 +152,6 @@ export function copyOf(controller: ControllerInternals, original: ComponentNode)
 }
 
 // --- journey-designer.ts ----------------------------------------------------------------------
-
 
 /**
  * A copy of a designer's nodes (`BuilderController.duplicate`), its ids already new, made to

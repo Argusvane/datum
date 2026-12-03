@@ -12,11 +12,16 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const palette = (element: DatumFormBuilderElement): ShadowRoot | undefined => shell(element).querySelector("datum-builder-palette")?.shadowRoot ?? undefined;
-const dialog = (element: DatumFormBuilderElement): HTMLDialogElement | null | undefined => palette(element)?.querySelector("dialog");
-const input = (element: DatumFormBuilderElement): HTMLInputElement => palette(element)!.querySelector<HTMLInputElement>("[data-palette-input]")!;
+const palette = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
+  shell(element).querySelector("datum-builder-palette")?.shadowRoot ?? undefined;
+const dialog = (element: DatumFormBuilderElement): HTMLDialogElement | null | undefined =>
+  palette(element)?.querySelector("dialog");
+const input = (element: DatumFormBuilderElement): HTMLInputElement =>
+  palette(element)!.querySelector<HTMLInputElement>("[data-palette-input]")!;
 const labels = (element: DatumFormBuilderElement): string[] =>
-  [...palette(element)!.querySelectorAll<HTMLElement>("[data-palette-option] .palette-label")].map((label) => label.textContent!);
+  [...palette(element)!.querySelectorAll<HTMLElement>("[data-palette-option] .palette-label")].map(
+    (label) => label.textContent!
+  );
 
 async function mount(): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -27,7 +32,9 @@ async function mount(): Promise<DatumFormBuilderElement> {
 }
 
 async function open(element: DatumFormBuilderElement): Promise<void> {
-  element.builder!.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+  element.builder!.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, composed: true, cancelable: true })
+  );
   await until(() => dialog(element)?.open);
 }
 
@@ -47,7 +54,9 @@ describe("the command palette", () => {
     expect(palette(element)!.activeElement).toBe(input(element));
     expect(input(element).getAttribute("role")).toBe("combobox");
     // The highlight starts on the first command that can run ("Go to the Form workspace" cannot, from Form).
-    const active = palette(element)!.querySelector<HTMLElement>(`#${input(element).getAttribute("aria-activedescendant")}`)!;
+    const active = palette(element)!.querySelector<HTMLElement>(
+      `#${input(element).getAttribute("aria-activedescendant")}`
+    )!;
     expect(active.getAttribute("aria-disabled")).toBeNull();
     expect(active.getAttribute("aria-selected")).toBe("true");
     expect(palette(element)!.querySelector('[role="listbox"]')).not.toBeNull();
@@ -59,7 +68,9 @@ describe("the command palette", () => {
     expect(all).toContain("Go to Full name");
     expect(all).toContain("Undo");
     // Nothing to undo yet: listed, but not offered.
-    const undo = [...palette(element)!.querySelectorAll<HTMLElement>("[data-palette-option]")].find((option) => option.textContent!.includes("Undo"))!;
+    const undo = [...palette(element)!.querySelectorAll<HTMLElement>("[data-palette-option]")].find((option) =>
+      option.textContent!.includes("Undo")
+    )!;
     expect(undo.getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -101,7 +112,9 @@ describe("the command palette", () => {
   it("offers the page's own commands, and opens from the bar's button", async () => {
     const element = await mount();
     let saved = 0;
-    element.registerCommands({ commands: () => [{ id: "host:save", label: "Save the form", group: "host", run: () => void saved++ }] });
+    element.registerCommands({
+      commands: () => [{ id: "host:save", label: "Save the form", group: "host", run: () => void saved++ }]
+    });
     shell(element).querySelector<HTMLButtonElement>("[data-palette-open]")!.click();
     await until(() => dialog(element)?.open);
     type(element, "save");

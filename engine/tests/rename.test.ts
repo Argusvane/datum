@@ -31,16 +31,22 @@ describe("renameFormulaPath", () => {
 
 describe("renamePathsInFormula", () => {
   it("rewrites a bare path and keeps the author's spacing", () => {
-    expect(renamePathsInFormula("amount   >  10 and   not(empty( amount ))", "amount", "total")).toBe("total   >  10 and   not(empty( total ))");
+    expect(renamePathsInFormula("amount   >  10 and   not(empty( amount ))", "amount", "total")).toBe(
+      "total   >  10 and   not(empty( total ))"
+    );
   });
 
   it("rewrites dotted and scoped paths", () => {
-    expect(renamePathsInFormula("address.city = row.address.city", "address", "home")).toBe("home.city = row.home.city");
+    expect(renamePathsInFormula("address.city = row.address.city", "address", "home")).toBe(
+      "home.city = row.home.city"
+    );
   });
 
   it("rewrites a backticked path, dropping the backticks when the new id can go bare", () => {
     expect(renamePathsInFormula("`my field` = 1", "my field", "myField")).toBe("myField = 1");
-    expect(renamePathsInFormula("`my field` = 1 or ` my field ` = 2", "my field", "my other field")).toBe("`my other field` = 1 or `my other field` = 2");
+    expect(renamePathsInFormula("`my field` = 1 or ` my field ` = 2", "my field", "my other field")).toBe(
+      "`my other field` = 1 or `my other field` = 2"
+    );
   });
 
   it("backticks a new id the grammar cannot take bare", () => {
@@ -49,12 +55,18 @@ describe("renamePathsInFormula", () => {
   });
 
   it("rewrites inside an in list, a between and an if ladder", () => {
-    expect(renamePathsInFormula('s in ("a", s, "b") and s between 1 and 2', "s", "status")).toBe('status in ("a", status, "b") and status between 1 and 2');
-    expect(renamePathsInFormula("if s = 1 then s\nelse if t then 2 else s", "s", "status")).toBe("if status = 1 then status\nelse if t then 2 else status");
+    expect(renamePathsInFormula('s in ("a", s, "b") and s between 1 and 2', "s", "status")).toBe(
+      'status in ("a", status, "b") and status between 1 and 2'
+    );
+    expect(renamePathsInFormula("if s = 1 then s\nelse if t then 2 else s", "s", "status")).toBe(
+      "if status = 1 then status\nelse if t then 2 else status"
+    );
   });
 
   it("never touches a string that only looks like the id", () => {
-    expect(renamePathsInFormula('label = "amount" and amount > 0', "amount", "total")).toBe('label = "amount" and total > 0');
+    expect(renamePathsInFormula('label = "amount" and amount > 0', "amount", "total")).toBe(
+      'label = "amount" and total > 0'
+    );
   });
 
   it("returns a formula that does not parse as it is", () => {
@@ -63,7 +75,9 @@ describe("renamePathsInFormula", () => {
   });
 
   it("reaches a formula that calls a function it was not told about", () => {
-    expect(renamePathsInFormula("customFn(amount, 2) > other(amount)", "amount", "total")).toBe("customFn(total, 2) > other(total)");
+    expect(renamePathsInFormula("customFn(amount, 2) > other(amount)", "amount", "total")).toBe(
+      "customFn(total, 2) > other(total)"
+    );
     const signatures = [{ name: "customFn", min: 2, max: 2 }];
     expect(renamePathsInFormula("customFn(amount, 2)", "amount", "total", signatures)).toBe("customFn(total, 2)");
     // A real arity error is not an unknown function: the text stays as it is.
@@ -82,7 +96,9 @@ describe("renameInRuleSource", () => {
   });
 
   it("renames an if formula through every branch", () => {
-    expect(renameInRuleSource("if amount then row.amount else amount.sub", "amount", "total")).toBe("if total then row.total else total.sub");
+    expect(renameInRuleSource("if amount then row.amount else amount.sub", "amount", "total")).toBe(
+      "if total then row.total else total.sub"
+    );
   });
 
   it("renames the object form's formula and keeps the run scope", () => {

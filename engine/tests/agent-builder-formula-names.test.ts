@@ -25,7 +25,9 @@ function keyedRoot(): ComponentNode {
       id: "billing",
       type: "container",
       configuration: { dataKey: "billing" },
-      children: { content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }] }
+      children: {
+        content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }]
+      }
     },
     { id: "phone_number", type: "text", configuration: { label: "Phone", dataKey: "phone" } }
   );
@@ -36,7 +38,11 @@ type Lint = { code: string; message: string; suggestion?: string; formula: strin
 
 async function lintsOf(formula: string): Promise<Lint[]> {
   const builder = agentBuilder({ root: keyedRoot() });
-  const result = okOf<{ lints: Lint[] }>(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: formula }] }));
+  const result = okOf<{ lints: Lint[] }>(
+    await builder.execute("set_properties", {
+      edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: formula }]
+    })
+  );
   return result.lints;
 }
 
@@ -44,8 +50,16 @@ describe("the assistant's formula names: component ids, never data paths", () =>
   it("is what the runtime reads: a data path reads nothing, the id reads the answer", () => {
     const visible = (formula: string): boolean | undefined => {
       const root = keyedRoot();
-      (root.children?.content as ComponentNode[]).push({ id: "probe", type: "text", configuration: { label: "Probe" }, rules: { visibleWhen: formula } });
-      const runtime = new FormRuntime({ id: "f", version: "1", schemaVersion: "1", root } as never, { submissionModes: new SubmissionModeRegistry(), validationPipeline: new ValidationPipeline([]) });
+      (root.children?.content as ComponentNode[]).push({
+        id: "probe",
+        type: "text",
+        configuration: { label: "Probe" },
+        rules: { visibleWhen: formula }
+      });
+      const runtime = new FormRuntime({ id: "f", version: "1", schemaVersion: "1", root } as never, {
+        submissionModes: new SubmissionModeRegistry(),
+        validationPipeline: new ValidationPipeline([])
+      });
       // Answers are written where they are stored.
       runtime.setValue("billing.street", "Main St");
       runtime.setValue("phone", "555");
@@ -68,7 +82,12 @@ describe("the assistant's formula names: component ids, never data paths", () =>
   });
 
   it("leaves every name the runtime reads clean", async () => {
-    for (const formula of ['billing_street = "Main St"', 'phone_number = "555"', 'host.region = "ON"', 'email != null and topic = "other"']) {
+    for (const formula of [
+      'billing_street = "Main St"',
+      'phone_number = "555"',
+      'host.region = "ON"',
+      'email != null and topic = "other"'
+    ]) {
       expect(await lintsOf(formula), formula).toEqual([]);
     }
   });
@@ -83,14 +102,28 @@ describe("the assistant's formula names: component ids, never data paths", () =>
     const set = okOf<{ lints: Lint[] }>(
       await builder.execute("set_properties", {
         edits: [
-          { componentId: "email", propertyPath: "rules.visibleWhen", value: 'count(items) > 0 and sum(pluck(items, "quantity")) > 2' },
-          { componentId: "note", propertyPath: "rules.requiredWhen", value: 'row.quantity > 1 and ancestor.topic = "other"' }
+          {
+            componentId: "email",
+            propertyPath: "rules.visibleWhen",
+            value: 'count(items) > 0 and sum(pluck(items, "quantity")) > 2'
+          },
+          {
+            componentId: "note",
+            propertyPath: "rules.requiredWhen",
+            value: 'row.quantity > 1 and ancestor.topic = "other"'
+          }
         ]
       })
     );
     expect(set.lints).toEqual([]);
-    const lines = okOf<{ lints: Lint[] }>(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: "count(lines) > 0" }] }));
-    expect(lines.lints.map((lint) => [lint.formula.slice(lint.start, lint.end), lint.suggestion])).toEqual([["lines", "items"]]);
+    const lines = okOf<{ lints: Lint[] }>(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: "count(lines) > 0" }]
+      })
+    );
+    expect(lines.lints.map((lint) => [lint.formula.slice(lint.start, lint.end), lint.suggestion])).toEqual([
+      ["lines", "items"]
+    ]);
   });
 
   it("flags a data path in the components a batch adds, naming the new id", async () => {
@@ -103,15 +136,25 @@ describe("the assistant's formula names: component ids, never data paths", () =>
         ]
       })
     );
-    expect(result.lints.map((lint) => [lint.formula.slice(lint.start, lint.end), lint.suggestion])).toEqual([["city", "ship_city"]]);
+    expect(result.lints.map((lint) => [lint.formula.slice(lint.start, lint.end), lint.suggestion])).toEqual([
+      ["city", "ship_city"]
+    ]);
   });
 
   it("is a warning in check_form, with the id in its fix", async () => {
     const root = keyedRoot();
     (root.children?.content as ComponentNode[])[0]!.rules = { visibleWhen: 'billing.street = "Main St"' };
     const builder = agentBuilder({ root });
-    const result = okOf<{ findings: Array<{ area: string; code: string; severity: string; fix: string }> }>(await builder.execute("check_form", {}));
+    const result = okOf<{ findings: Array<{ area: string; code: string; severity: string; fix: string }> }>(
+      await builder.execute("check_form", {})
+    );
     const found = result.findings.filter((finding) => finding.area === "formula");
-    expect(found).toEqual([expect.objectContaining({ code: "unknownField", severity: "warning", fix: expect.stringContaining("(did you mean billing_street?)") })]);
+    expect(found).toEqual([
+      expect.objectContaining({
+        code: "unknownField",
+        severity: "warning",
+        fix: expect.stringContaining("(did you mean billing_street?)")
+      })
+    ]);
   });
 });

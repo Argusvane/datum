@@ -27,7 +27,10 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const LANGUAGES: LocalizationConfiguration = { supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }], defaultLocale: "en" };
+const LANGUAGES: LocalizationConfiguration = {
+  supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }],
+  defaultLocale: "en"
+};
 
 function formRoot(): ComponentNode {
   return {
@@ -56,9 +59,16 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-async function mount(actions?: BuilderFileActions, localization?: LocalizationConfiguration): Promise<DatumBuilderElement> {
+async function mount(
+  actions?: BuilderFileActions,
+  localization?: LocalizationConfiguration
+): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
-  element.options = { initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }], ...(localization ? { localization } : {}) };
+  element.options = {
+    initialRoot: formRoot(),
+    componentTypes: [{ type: "text", label: "Text" }],
+    ...(localization ? { localization } : {})
+  };
   if (actions) {
     element.fileActions = actions;
   }
@@ -67,7 +77,8 @@ async function mount(actions?: BuilderFileActions, localization?: LocalizationCo
   return element;
 }
 
-const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T => element.shadowRoot!.querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T =>
+  element.shadowRoot!.querySelector<T>(selector)!;
 
 /** The `builder-file-action` events heard on the document (the event bubbles and is composed). */
 function fileActionEvents(): BuilderFileActionDetail[] {
@@ -110,7 +121,13 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
  * disabled (jsdom, like a browser, ignores `click()` on a disabled button).
  */
 function pressSave(element: DatumBuilderElement): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, composed: true, cancelable: true });
+  const event = new KeyboardEvent("keydown", {
+    key: "s",
+    ctrlKey: true,
+    bubbles: true,
+    composed: true,
+    cancelable: true
+  });
   q(element, "[data-undo]").dispatchEvent(event);
   return event;
 }
@@ -118,7 +135,12 @@ function pressSave(element: DatumBuilderElement): KeyboardEvent {
 /** A designer's mode put on the page (Journeys or PDF stand-in) with its own controller and one field. */
 async function enterDesigner(element: DatumBuilderElement): Promise<BuilderController> {
   const controller = new BuilderController({
-    initialRoot: { id: "layout-root", type: "form", configuration: {}, children: { content: [{ id: "layoutField", type: "text", configuration: { label: "On the layout" } }] } }
+    initialRoot: {
+      id: "layout-root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "layoutField", type: "text", configuration: { label: "On the layout" } }] }
+    }
   });
   element.addMode({ id: "pdf", label: "PDF", controller });
   expect(element.setMode("pdf")).toBe(true);
@@ -202,7 +224,10 @@ describe("the person's File menu Save (unchanged)", () => {
 
   it("hands the next save a language renamed while a save was pending: the baseline is what the save was handed", async () => {
     const pending = deferred();
-    const save = vi.fn<(context: BuilderSaveContext) => Promise<void>>().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
+    const save = vi
+      .fn<(context: BuilderSaveContext) => Promise<void>>()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(undefined);
     const element = await mount({ save }, LANGUAGES);
     const first = element.requestSave();
     expect(save.mock.calls[0]![0].localeChanges).toEqual({ removed: [], renamed: [] });
@@ -218,7 +243,10 @@ describe("the person's File menu Save (unchanged)", () => {
 
   it("hands the next save both what a failed save was handed and what moved while it was pending", async () => {
     const pending = deferred();
-    const save = vi.fn<(context: BuilderSaveContext) => Promise<void>>().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
+    const save = vi
+      .fn<(context: BuilderSaveContext) => Promise<void>>()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(undefined);
     const element = await mount({ save }, LANGUAGES);
     expect(element.controller.renameLocale("fr", "fr-CA")).toBe(true);
     const first = element.requestSave();
@@ -239,7 +267,13 @@ describe("the person's File menu Save (unchanged)", () => {
     // The person opened the File menu; its first item, Save, has their focus, and the key comes from there.
     q(element, "[data-file-menu]").click();
     expect(element.shadowRoot!.activeElement).toBe(item);
-    const key = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, composed: true, cancelable: true });
+    const key = new KeyboardEvent("keydown", {
+      key: "s",
+      ctrlKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
     item.dispatchEvent(key);
     expect(key.defaultPrevented).toBe(true);
     expect(save).toHaveBeenCalledTimes(1);
@@ -361,7 +395,11 @@ describe("requestSave(): an assistant's Save", () => {
     await expect(element.requestSave()).resolves.toEqual({ status: "held", reason: "draft", componentId: "root" });
     // Only the guard left: it is named.
     controller.discardDraft("root");
-    await expect(element.requestSave()).resolves.toEqual({ status: "held", reason: "leave-guard", componentId: "languages-texts" });
+    await expect(element.requestSave()).resolves.toEqual({
+      status: "held",
+      reason: "leave-guard",
+      componentId: "languages-texts"
+    });
     expect(controller.unsavedChangesPrompt()).toBeUndefined();
     expect(requestLeave).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
@@ -380,14 +418,23 @@ describe("requestSave(): an assistant's Save", () => {
       discard: guardDiscard
     });
     const requestLeave = vi.spyOn(controller, "requestLeave");
-    await expect(element.requestSave()).resolves.toEqual({ status: "held", reason: "leave-guard", componentId: "languages-texts" });
+    await expect(element.requestSave()).resolves.toEqual({
+      status: "held",
+      reason: "leave-guard",
+      componentId: "languages-texts"
+    });
     expect(controller.unsavedChangesPrompt()).toBeUndefined();
     expect(requestLeave).not.toHaveBeenCalled();
     expect(guardSave).not.toHaveBeenCalled();
     expect(guardDiscard).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
     // A guard with nothing pending holds nothing back.
-    controller.setLeaveGuard({ pending: () => false, subject: () => ({ id: "languages-texts", label: "Translations", blocked: false }), save: guardSave, discard: guardDiscard });
+    controller.setLeaveGuard({
+      pending: () => false,
+      subject: () => ({ id: "languages-texts", label: "Translations", blocked: false }),
+      save: guardSave,
+      discard: guardDiscard
+    });
     await expect(element.requestSave()).resolves.toMatchObject({ status: "saved" });
   });
 
@@ -418,7 +465,11 @@ describe("requestSave(): an assistant's Save", () => {
     designer.select("layoutField");
     designer.setDraftProperty("layoutField", "label", "Renamed on the layout");
     expect(element.controller.hasPendingChanges(element.controller.rootId())).toBe(false);
-    await expect(element.requestSave()).resolves.toEqual({ status: "held", reason: "draft", componentId: "layoutField" });
+    await expect(element.requestSave()).resolves.toEqual({
+      status: "held",
+      reason: "draft",
+      componentId: "layoutField"
+    });
     designer.discardDraft("layoutField");
     designer.setLeaveGuard({
       pending: () => true,
@@ -427,7 +478,11 @@ describe("requestSave(): an assistant's Save", () => {
       discard: () => undefined
     });
     expect(element.controller.hasPendingLeaveGuard()).toBe(false);
-    await expect(element.requestSave()).resolves.toEqual({ status: "held", reason: "leave-guard", componentId: "pdf-mapping" });
+    await expect(element.requestSave()).resolves.toEqual({
+      status: "held",
+      reason: "leave-guard",
+      componentId: "pdf-mapping"
+    });
     expect(designer.unsavedChangesPrompt()).toBeUndefined();
     expect(formLeave).not.toHaveBeenCalled();
     expect(designerLeave).not.toHaveBeenCalled();
@@ -525,7 +580,10 @@ describe("requestSave(): an assistant's Save", () => {
   it("answers failed with the host's words on a rejection and on a throw, shown beside the File menu as for the person", async () => {
     const element = await mount({ save: () => Promise.reject(new Error("This form was changed elsewhere.")) });
     const heard = fileActionEvents();
-    await expect(element.requestSave()).resolves.toEqual({ status: "failed", message: "This form was changed elsewhere." });
+    await expect(element.requestSave()).resolves.toEqual({
+      status: "failed",
+      message: "This form was changed elsewhere."
+    });
     expect(q(element, "[data-file-error-message]").textContent).toContain("This form was changed elsewhere.");
     expect(q<HTMLButtonElement>(element, "[data-file-save]").disabled).toBe(false);
     element.fileActions = {

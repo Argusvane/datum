@@ -31,7 +31,16 @@ import { completeFontDescriptors, declaredPdfA, existingIntent, pdfDateToXmp } f
 import { sha256 } from "../util/sha256.js";
 import { pdfRect } from "../writer.js";
 import { drawAppearance, emptyAppearance } from "./appearance.js";
-import { COMMITMENT_TYPE_OIDS, buildSignedData, normalizeSignatureValue, parseTimestampToken, signedAttributes, timestampCovers, timestampRequest, type SignedAttributesInput } from "./cms.js";
+import {
+  COMMITMENT_TYPE_OIDS,
+  buildSignedData,
+  normalizeSignatureValue,
+  parseTimestampToken,
+  signedAttributes,
+  timestampCovers,
+  timestampRequest,
+  type SignedAttributesInput
+} from "./cms.js";
 import {
   attachSignatureValue,
   certificationPermissions,
@@ -42,7 +51,15 @@ import {
   uniqueFieldName,
   type AcquiredField
 } from "./field.js";
-import { digestOverRanges, locatePlaceholder, locateUnfilled, patchByteRange, placeholderBytes, writeContents, type ByteRange } from "./placeholder.js";
+import {
+  digestOverRanges,
+  locatePlaceholder,
+  locateUnfilled,
+  patchByteRange,
+  placeholderBytes,
+  writeContents,
+  type ByteRange
+} from "./placeholder.js";
 import { chainNamesIssuer, parseCertificate, signatureAlgorithmFor, type ParsedCertificate } from "./x509.js";
 import { loadPdfDocument } from "../util/parse-depth.js";
 
@@ -105,21 +122,38 @@ function daysBetween(from: string, to: string): number | undefined {
 }
 
 /** Certificate hygiene: warnings, never errors — the host chose the certificate. */
-function certificateWarnings(leaf: ParsedCertificate, chain: readonly ParsedCertificate[], env: PdfKernelEnv, warnings: PdfWarning[]): void {
+function certificateWarnings(
+  leaf: ParsedCertificate,
+  chain: readonly ParsedCertificate[],
+  env: PdfKernelEnv,
+  warnings: PdfWarning[]
+): void {
   const now = env.createdAt;
   if (leaf.notAfter < now) {
-    warnings.push({ code: "signature.certificateExpired", message: `The signing certificate expired on ${leaf.notAfter}.` });
+    warnings.push({
+      code: "signature.certificateExpired",
+      message: `The signing certificate expired on ${leaf.notAfter}.`
+    });
   } else {
     const left = daysBetween(now, leaf.notAfter);
     if (left !== undefined && left <= 30) {
-      warnings.push({ code: "signature.certificateExpiring", message: `The signing certificate expires on ${leaf.notAfter}, in ${left} day${left === 1 ? "" : "s"}.` });
+      warnings.push({
+        code: "signature.certificateExpiring",
+        message: `The signing certificate expires on ${leaf.notAfter}, in ${left} day${left === 1 ? "" : "s"}.`
+      });
     }
   }
   if (leaf.notBefore > now) {
-    warnings.push({ code: "signature.certificateNotYetValid", message: `The signing certificate is not valid before ${leaf.notBefore}.` });
+    warnings.push({
+      code: "signature.certificateNotYetValid",
+      message: `The signing certificate is not valid before ${leaf.notBefore}.`
+    });
   }
   if (!chainNamesIssuer(leaf, chain)) {
-    warnings.push({ code: "signature.chainIncomplete", message: `No certificate in the request names the signer's issuer (${leaf.issuer}); a verifier may not be able to build the chain.` });
+    warnings.push({
+      code: "signature.chainIncomplete",
+      message: `No certificate in the request names the signer's issuer (${leaf.issuer}); a verifier may not be able to build the chain.`
+    });
   }
 }
 
@@ -134,7 +168,10 @@ function commitmentOf(value: PdfSignatureSpec["commitment"]): Pick<SignedAttribu
   }
   const typeOid = (COMMITMENT_TYPE_OIDS as Record<string, string>)[String((value as { type?: unknown }).type)];
   if (!typeOid) {
-    throw new PdfKernelError("signature", `Unknown commitment type "${String((value as { type?: unknown }).type)}"; use ${Object.keys(COMMITMENT_TYPE_OIDS).join(", ")}`);
+    throw new PdfKernelError(
+      "signature",
+      `Unknown commitment type "${String((value as { type?: unknown }).type)}"; use ${Object.keys(COMMITMENT_TYPE_OIDS).join(", ")}`
+    );
   }
   const statement = (value as { statement?: unknown }).statement;
   if (statement !== undefined && typeof statement !== "string") {
@@ -150,12 +187,23 @@ function subFilterOf(value: unknown): PdfSignatureSubFilter {
   if (value === "adbe.pkcs7.detached") {
     return "adbe.pkcs7.detached";
   }
-  throw new PdfKernelError("signature", `Unknown subFilter "${String(value)}"; use ETSI.CAdES.detached or adbe.pkcs7.detached`);
+  throw new PdfKernelError(
+    "signature",
+    `Unknown subFilter "${String(value)}"; use ETSI.CAdES.detached or adbe.pkcs7.detached`
+  );
 }
 
 /** The lines the generic appearance shows. */
-function defaultLines(spec: PdfSignatureSpec, leaf: ParsedCertificate, env: PdfKernelEnv, certify: PdfSignatureCertify): string[] {
-  const lines = [`Digitally signed by ${spec.name ?? leaf.commonName ?? leaf.subject}`, `Date: ${displayDate(env.createdAt)}`];
+function defaultLines(
+  spec: PdfSignatureSpec,
+  leaf: ParsedCertificate,
+  env: PdfKernelEnv,
+  certify: PdfSignatureCertify
+): string[] {
+  const lines = [
+    `Digitally signed by ${spec.name ?? leaf.commonName ?? leaf.subject}`,
+    `Date: ${displayDate(env.createdAt)}`
+  ];
   if (spec.reason) {
     lines.push(`Reason: ${spec.reason}`);
   }
@@ -199,7 +247,12 @@ async function acquire(pdf: PDFDocument, spec: PdfSignatureSpec, tooltip: string
  * Adds the signature field and dictionary as an incremental update and returns the file with
  * its `/ByteRange` patched, plus what the host must sign.
  */
-export async function prepareSignature(input: Uint8Array, spec: PdfSignatureSpec, fonts: readonly PdfFontResource[], env: PdfKernelEnv): Promise<PreparedSignature> {
+export async function prepareSignature(
+  input: Uint8Array,
+  spec: PdfSignatureSpec,
+  fonts: readonly PdfFontResource[],
+  env: PdfKernelEnv
+): Promise<PreparedSignature> {
   const warnings: PdfWarning[] = [];
   const chain = parseCertificates(spec.certificates);
   const leaf = chain[0]!;
@@ -207,19 +260,32 @@ export async function prepareSignature(input: Uint8Array, spec: PdfSignatureSpec
   const subFilter = subFilterOf(spec.subFilter);
   const certify = certifyOf(spec.certify);
   if (spec.digestAlgorithm !== undefined && spec.digestAlgorithm !== "sha256") {
-    throw new PdfKernelError("signature", `Unsupported digest algorithm "${String(spec.digestAlgorithm)}"; only sha256 is offered`);
+    throw new PdfKernelError(
+      "signature",
+      `Unsupported digest algorithm "${String(spec.digestAlgorithm)}"; only sha256 is offered`
+    );
   }
   certificateWarnings(leaf, chain, env, warnings);
   if (locateUnfilled(input)) {
-    throw new PdfKernelError("signature", "The document carries a prepared signature no one completed; complete it before signing again");
+    throw new PdfKernelError(
+      "signature",
+      "The document carries a prepared signature no one completed; complete it before signing again"
+    );
   }
-  const pdf = await loadPdfDocument(input, { forIncrementalUpdate: true, updateMetadata: false, ignoreEncryption: true });
+  const pdf = await loadPdfDocument(input, {
+    forIncrementalUpdate: true,
+    updateMetadata: false,
+    ignoreEncryption: true
+  });
   if (pdf.isEncrypted) {
     throw new PdfKernelError("signature", "An encrypted document cannot be signed");
   }
   const permissions = certificationPermissions(pdf);
   if (permissions === 1) {
-    throw new PdfKernelError("signature", "The document is certified with no changes allowed; a further signature would break the certification");
+    throw new PdfKernelError(
+      "signature",
+      "The document is certified with no changes allowed; a further signature would break the certification"
+    );
   }
   const signed = findSignatureFields(pdf).some((entry) => entry.state === "signed");
   if (certify && (signed || permissions !== undefined)) {
@@ -230,7 +296,10 @@ export async function prepareSignature(input: Uint8Array, spec: PdfSignatureSpec
     spec.placeholderBytes,
     spec.timestamp === true
   );
-  const lines = spec.appearance && spec.appearance.lines && spec.appearance.lines.length > 0 ? spec.appearance.lines : defaultLines(spec, leaf, env, certify);
+  const lines =
+    spec.appearance && spec.appearance.lines && spec.appearance.lines.length > 0
+      ? spec.appearance.lines
+      : defaultLines(spec, leaf, env, certify);
   const field = await acquire(pdf, spec, lines[0]);
   const claim = declaredPdfA(pdf);
   if (spec.appearance === false || field.rect.width <= 0 || field.rect.height <= 0) {
@@ -276,7 +345,13 @@ export async function prepareSignature(input: Uint8Array, spec: PdfSignatureSpec
   const byteRange: ByteRange = [0, located.contentsStart, located.contentsEnd, bytes.length - located.contentsEnd];
   patchByteRange(bytes, located.byteRangeAt, byteRange);
   const digest = digestOverRanges(bytes, byteRange);
-  const attributes = signedAttributes({ digest, leaf, subFilter, signingTime: env.createdAt, ...commitmentOf(spec.commitment) });
+  const attributes = signedAttributes({
+    digest,
+    leaf,
+    subFilter,
+    signingTime: env.createdAt,
+    ...commitmentOf(spec.commitment)
+  });
   return {
     bytes,
     signing: {
@@ -302,14 +377,20 @@ function signingTimeOf(value: string | undefined): string {
 }
 
 /** Embeds the host's signature value — and a timestamp token, when given — into the prepared file. */
-export async function completeSignature(prepared: Uint8Array, completion: PdfSignatureCompletion): Promise<CompletedSignature> {
+export async function completeSignature(
+  prepared: Uint8Array,
+  completion: PdfSignatureCompletion
+): Promise<CompletedSignature> {
   const located = locateUnfilled(prepared);
   if (!located) {
     throw new PdfKernelError("signature", "The document carries no prepared signature to complete");
   }
   const [, , end, tail] = located.byteRange;
   if (end + tail !== prepared.length) {
-    throw new PdfKernelError("signature", "The prepared signature's byte range does not reach the end of the file; the bytes changed since sign");
+    throw new PdfKernelError(
+      "signature",
+      "The prepared signature's byte range does not reach the end of the file; the bytes changed since sign"
+    );
   }
   const pdf = await loadPdfDocument(prepared, { updateMetadata: false, ignoreEncryption: true });
   const entry = findSignatureFields(pdf).find((candidate) => candidate.state === "prepared");
@@ -317,7 +398,10 @@ export async function completeSignature(prepared: Uint8Array, completion: PdfSig
     throw new PdfKernelError("signature", "The document carries no prepared signature field");
   }
   if (completion.field !== undefined && completion.field !== "" && completion.field !== entry.name) {
-    throw new PdfKernelError("signature", `The prepared signature is in field "${entry.name}", not "${completion.field}"`);
+    throw new PdfKernelError(
+      "signature",
+      `The prepared signature is in field "${entry.name}", not "${completion.field}"`
+    );
   }
   const subFilterName = entry.value.lookup(PDFName.of("SubFilter"));
   const subFilter = subFilterOf(subFilterName instanceof PDFName ? subFilterName.decodeText() : undefined);
@@ -328,8 +412,14 @@ export async function completeSignature(prepared: Uint8Array, completion: PdfSig
   const algorithm = signatureAlgorithmFor(leaf);
   const digest = digestOverRanges(prepared, located.byteRange);
   const attributes = signedAttributes({ digest, leaf, subFilter, signingTime, ...commitmentOf(completion.commitment) });
-  if (completion.toBeSignedDigest !== undefined && completion.toBeSignedDigest !== bytesToBase64(sha256(attributes.toBeSigned))) {
-    throw new PdfKernelError("signature", "The signed attributes differ from what sign handed out: the bytes, the certificates or the commitment changed in between");
+  if (
+    completion.toBeSignedDigest !== undefined &&
+    completion.toBeSignedDigest !== bytesToBase64(sha256(attributes.toBeSigned))
+  ) {
+    throw new PdfKernelError(
+      "signature",
+      "The signed attributes differ from what sign handed out: the bytes, the certificates or the commitment changed in between"
+    );
   }
   if (typeof completion.value !== "string" || completion.value === "") {
     throw new PdfKernelError("signature", "complete needs the signature value (base64)");

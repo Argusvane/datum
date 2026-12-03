@@ -32,10 +32,17 @@ export interface ConformanceOptions {
  * its id; one kept elsewhere (`--binding .`, `--binding ../my-binding`) by its module and its
  * assets file, which the suite reads as a module path and `--assets`.
  */
-export function conformanceTarget(pkg: { isDatum: boolean; id: string; dir?: string | undefined; entry?: string | undefined; assetsFile?: string | undefined }): { binding: string; assets?: string } {
+export function conformanceTarget(pkg: {
+  isDatum: boolean;
+  id: string;
+  dir?: string | undefined;
+  entry?: string | undefined;
+  assetsFile?: string | undefined;
+}): { binding: string; assets?: string } {
   if (pkg.isDatum) return { binding: "datum" };
   if (pkg.dir === join(BINDINGS_ROOT, pkg.id)) return { binding: pkg.id };
-  if (pkg.entry === undefined) throw new Error(`${pkg.dir}: no binding module (src/index.ts, or "binding" in binding-check.json)`);
+  if (pkg.entry === undefined)
+    throw new Error(`${pkg.dir}: no binding module (src/index.ts, or "binding" in binding-check.json)`);
   return { binding: pkg.entry, ...(pkg.assetsFile ? { assets: pkg.assetsFile } : {}) };
 }
 
@@ -92,7 +99,9 @@ if (process.argv[1] !== undefined && import.meta.url === new URL(`file://${proce
   try {
     const options = parse(process.argv.slice(2));
     if (options.help || options.binding === "") {
-      console.log("conformance: runs datum-binding-check on a binding\n  node binding-kit/conformance.ts --binding <datum | id | module path> [--assets file] [--only ids] [--report dir] [--baseline report.json] [--browser b] [--port n]");
+      console.log(
+        "conformance: runs datum-binding-check on a binding\n  node binding-kit/conformance.ts --binding <datum | id | module path> [--assets file] [--only ids] [--report dir] [--baseline report.json] [--browser b] [--port n]"
+      );
       process.exitCode = options.help ? 0 : 2;
     } else {
       process.exitCode = await runConformance({ ...options, ...conformanceTargetOf(options.binding, options.assets) });

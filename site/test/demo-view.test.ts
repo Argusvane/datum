@@ -1,7 +1,17 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { examples } from "../src/demo-forms";
-import { VIEW_WORDS, applyAgentAttributes, demoBundleUrls, followSiteScheme, loadDemoBundles, viewOptions, viewPicker, type JourneyOptionLike, type ViewForm } from "../src/render-demo";
+import {
+  VIEW_WORDS,
+  applyAgentAttributes,
+  demoBundleUrls,
+  followSiteScheme,
+  loadDemoBundles,
+  viewOptions,
+  viewPicker,
+  type JourneyOptionLike,
+  type ViewForm
+} from "../src/render-demo";
 import { readJourneys } from "../../engine/form-engine/core/schema/journey";
 
 // The live demo's View picker, over stand-ins for the two elements: the site runs its tests
@@ -104,7 +114,10 @@ const ELIGIBILITY = journey("eligibility", "Check and apply");
 const QUICK = journey("quick", "Quick apply");
 
 /** A definition the builder emits, declaring these journeys (the picker reads their ids). */
-const definitionWith = (...ids: string[]): unknown => ({ id: "energy-rebate", journey: { journeys: ids.map((id) => ({ id, pages: [] })) } });
+const definitionWith = (...ids: string[]): unknown => ({
+  id: "energy-rebate",
+  journey: { journeys: ids.map((id) => ({ id, pages: [] })) }
+});
 
 function mountPicker() {
   const form = new FakeForm();
@@ -112,7 +125,8 @@ function mountPicker() {
   const picker = viewPicker(form as unknown as ViewForm, builder as unknown as HTMLElement);
   const select = picker.select as unknown as FakeSelect;
   const control = picker.control as unknown as FakeElement;
-  const entries = (): Array<[string, string | null]> => select.options.map((option) => [option.value, option.textContent]);
+  const entries = (): Array<[string, string | null]> =>
+    select.options.map((option) => [option.value, option.textContent]);
   const choose = (value: string): void => {
     select.value = value;
     select.dispatchEvent(new Event("change"));
@@ -142,11 +156,14 @@ describe("the demo's View picker", () => {
       { value: "renew", label: "Renew" }
     ]);
     // An id offered once: a second journey under it cannot be opened, and the keywords are the picker's own.
-    expect(viewOptions([ELIGIBILITY, journey("eligibility", "Again"), journey("form", "Form"), journey("journey", "Journey")]).map((entry) => entry.value)).toEqual([
-      "",
-      "form",
-      "eligibility"
-    ]);
+    expect(
+      viewOptions([
+        ELIGIBILITY,
+        journey("eligibility", "Again"),
+        journey("form", "Form"),
+        journey("journey", "Journey")
+      ]).map((entry) => entry.value)
+    ).toEqual(["", "form", "eligibility"]);
   });
 
   it("offers example 6's two journeys, as <datum-form> lists them", () => {
@@ -283,7 +300,9 @@ describe("the Try-it bar above the builder", () => {
 
   it("keeps Reset last among the controls, so Reset never takes a row of its own", () => {
     expect(source).toMatch(/const end = el\("div", "demo__bar-end"\);\s*end\.append\(reset\);/);
-    expect(source).toMatch(/topControls\.append\(example\.control, view\.control, end\);\s*topBar\.append\(topControls\);/);
+    expect(source).toMatch(
+      /topControls\.append\(example\.control, view\.control, end\);\s*topBar\.append\(topControls\);/
+    );
 
     const wide = css.slice(0, phoneAt);
     expect(rule(wide, ".demo__bar > .demo__actions")).toMatchObject({ flex: "1 1 auto" });
@@ -368,8 +387,12 @@ describe("the demo's builder follows the site's light and dark mode, one way", (
   it("never lets the builder choose the site's theme", () => {
     const source = readFileSync(new URL("../src/render-demo.ts", import.meta.url), "utf8");
     // Wired before the builder connects, and again on every change of the site's theme.
-    expect(source).toMatch(/const applyScheme = followSiteScheme\(builder, siteTheme\);[\s\S]*?builderBox\.append\(builder\);/);
-    expect(source).toMatch(/new MutationObserver\(\(\) => \{\s*applyScheme\(\);\s*applyTheme\(\);\s*\}\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \["data-theme"\] \}\);/);
+    expect(source).toMatch(
+      /const applyScheme = followSiteScheme\(builder, siteTheme\);[\s\S]*?builderBox\.append\(builder\);/
+    );
+    expect(source).toMatch(
+      /new MutationObserver\(\(\) => \{\s*applyScheme\(\);\s*applyTheme\(\);\s*\}\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \["data-theme"\] \}\);/
+    );
     // The builder's scheme event is not listened for, and the demo imports no way to set the site's theme.
     expect(source).not.toMatch(/addEventListener\("datum-builder-scheme-change"/);
     expect(source).not.toMatch(/chooseSiteTheme|applySiteTheme|localStorage/);

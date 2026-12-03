@@ -9,7 +9,9 @@ const signatures = formulaFunctionSignatures();
 const guarded = kernelRiskGuardParser(kernelParseFormula, "refuse");
 const risky = (text: string, riskyPatterns?: "refuse" | "allow") => {
   const parsed = kernelParseFormula(text, signatures);
-  return lintFormula(text, scanFormula(text), parsed, {}, undefined, riskyPatterns).filter((problem) => problem.message.includes("(a+)+$"));
+  return lintFormula(text, scanFormula(text), parsed, {}, undefined, riskyPatterns).filter((problem) =>
+    problem.message.includes("(a+)+$")
+  );
 };
 
 describe("the editor flags what the compile refuses as a risky pattern", () => {
@@ -44,12 +46,17 @@ describe("the editor flags what the compile refuses as a risky pattern", () => {
   it("flags every risky pattern of a formula, once each", () => {
     const flagged = (text: string) => {
       const parsed = kernelParseFormula(text, signatures);
-      return lintFormula(text, scanFormula(text), parsed, {}, undefined, "refuse").filter((problem) => /\([ab]\+\)\+\$/.test(problem.message));
+      return lintFormula(text, scanFormula(text), parsed, {}, undefined, "refuse").filter((problem) =>
+        /\([ab]\+\)\+\$/.test(problem.message)
+      );
     };
     const both = 'matches(a, "(a+)+$") and matches(b, ("(b+)+$"))';
     expect(flagged(both).map((problem) => both.slice(problem.start, problem.end))).toEqual(['"(a+)+$"', '"(b+)+$"']);
     const parenthesised = 'matches(a, ("(a+)+$")) or matches(b, ("(b+)+$"))';
-    expect(flagged(parenthesised).map((problem) => parenthesised.slice(problem.start, problem.end))).toEqual(['"(a+)+$"', '"(b+)+$"']);
+    expect(flagged(parenthesised).map((problem) => parenthesised.slice(problem.start, problem.end))).toEqual([
+      '"(a+)+$"',
+      '"(b+)+$"'
+    ]);
     const twice = 'matches(a, "(a+)+$") or matches(b, "(a+)+$")';
     expect(flagged(twice)).toHaveLength(2);
     const mixed = 'matches(a, "ok") and matches(b, ("(b+)+$"))';

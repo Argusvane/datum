@@ -5,9 +5,20 @@ import { normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { EagerJourneyRenderKit } from "../form-engine/render/core/journey-render-kit-eager.js";
-import type { BindingErrorDetail, FieldAdapter, LiveBinding, TextFieldState } from "../form-engine/render/live/contract.js";
+import type {
+  BindingErrorDetail,
+  FieldAdapter,
+  LiveBinding,
+  TextFieldState
+} from "../form-engine/render/live/contract.js";
 import { lit, type Lit } from "../form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature, type LiveForm, type LiveMountOptions } from "../form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions
+} from "../form-engine/render/live/mount.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
@@ -23,7 +34,13 @@ export function textAdapter({ html, nothing, live, ifDefined }: Lit): FieldAdapt
   return {
     kind: "field",
     name: "ds-text",
-    capabilities: { notice: "drawn", pending: "drawn", tooltip: "degraded", hideLabel: "drawn", characterCount: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "drawn",
+      tooltip: "degraded",
+      hideLabel: "drawn",
+      characterCount: "drawn"
+    },
     template: (s, on) =>
       html`<label id=${s.labelId} for=${s.id} data-hidden=${ifDefined(s.hideLabel ? "true" : undefined)}>${s.label}</label>
         <input
@@ -45,7 +62,8 @@ export function buttonAdapter({ html }: Lit): FieldAdapter {
   return {
     kind: "field",
     name: "ds-button",
-    template: (s) => html`<button type="button" id=${s.id} @click=${() => presses.push(s.componentId)}>${s.label}</button>`
+    template: (s) =>
+      html`<button type="button" id=${s.id} @click=${() => presses.push(s.componentId)}>${s.label}</button>`
   };
 }
 
@@ -54,7 +72,13 @@ export function createBinding(l: Lit, extra: Partial<LiveBinding> = {}): LiveBin
 }
 
 export function definitionOf(children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: children } }, ...extra };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } },
+    ...extra
+  };
 }
 
 export function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]): FormRuntime {
@@ -62,7 +86,9 @@ export function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(normalizeDataGrids(definition.root))])
+    validationPipeline: new ValidationPipeline(
+      stages ?? [createFieldConstraintsStage(normalizeDataGrids(definition.root))]
+    )
   });
 }
 
@@ -99,14 +125,19 @@ function probe(): { feature: LiveFeature; context: () => LiveContext } {
   };
 }
 
-export function mountOf(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Mounted {
+export function mountOf(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Mounted {
   const runtime = options.runtime ?? runtimeOf(definition);
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   const errors: BindingErrorDetail[] = [];
   const heard = new Map<string, CustomEvent[]>();
-  host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+  host.addEventListener("datum-binding-error", (event) =>
+    errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+  );
   for (const type of ["datum-form-action"]) {
     host.addEventListener(type, (event) => heard.set(type, [...(heard.get(type) ?? []), event as CustomEvent]));
   }
@@ -122,7 +153,10 @@ export function mountOf(definition: FormDefinition, options: Partial<LiveMountOp
   return { runtime, host, root, form, errors, live: held.context, events: (type) => heard.get(type) ?? [] };
 }
 
-export async function mounted(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Promise<Mounted> {
+export async function mounted(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Promise<Mounted> {
   const m = mountOf(definition, options);
   await m.form.ready;
   return m;
@@ -151,8 +185,10 @@ export const quiet = (): void => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 };
 
-export const wrapper = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
-export const inputOf = (root: ShadowRoot, id: string): HTMLInputElement => wrapper(root, id).querySelector("input") as HTMLInputElement;
+export const wrapper = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
+export const inputOf = (root: ShadowRoot, id: string): HTMLInputElement =>
+  wrapper(root, id).querySelector("input") as HTMLInputElement;
 
 export function type(element: HTMLInputElement, value: string): void {
   element.value = value;

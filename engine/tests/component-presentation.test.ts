@@ -29,7 +29,8 @@ async function bodyFor(
   translations?: FormTranslations,
   values: Record<string, unknown> = {}
 ): Promise<string> {
-  return (await markupOf(children, { locale, binding: options, values, ...(translations ? { translations } : {}) })).html;
+  return (await markupOf(children, { locale, binding: options, values, ...(translations ? { translations } : {}) }))
+    .html;
 }
 
 /** The `<input>` or `<textarea>` tag rendered for `id`, attributes and all. */
@@ -46,18 +47,14 @@ describe("button emphasis and size", () => {
     const html = await bodyFor([
       { id: "go", type: "button", configuration: { label: "Go", variant: "danger", size: "lg" } }
     ]);
-    expect(html).toContain(
-      'class="datum-form__button datum-form__button--danger datum-form__button--lg"'
-    );
+    expect(html).toContain('class="datum-form__button datum-form__button--danger datum-form__button--lg"');
   });
 
   it("leaves a plain button exactly as it was", async () => {
     const html = await bodyFor([{ id: "go", type: "button", configuration: { label: "Go" } }]);
     expect(html).toContain('class="datum-form__button"');
     // Medium is the default look, so it earns no class of its own.
-    const medium = await bodyFor([
-      { id: "go", type: "button", configuration: { label: "Go", size: "md" } }
-    ]);
+    const medium = await bodyFor([{ id: "go", type: "button", configuration: { label: "Go", size: "md" } }]);
     expect(medium).toContain('class="datum-form__button"');
   });
 
@@ -65,9 +62,7 @@ describe("button emphasis and size", () => {
     // An unknown class name would be a button no stylesheet defines — an invisible failure.
     expect(readButtonVariant({ variant: "chartreuse" })).toBeUndefined();
     expect(readButtonSize({ size: "enormous" })).toBeUndefined();
-    const html = await bodyFor([
-      { id: "go", type: "button", configuration: { label: "Go", variant: "chartreuse" } }
-    ]);
+    const html = await bodyFor([{ id: "go", type: "button", configuration: { label: "Go", variant: "chartreuse" } }]);
     expect(html).toContain('class="datum-form__button"');
   });
 
@@ -172,31 +167,31 @@ describe("the html component", () => {
 
 describe("constraint attributes on the control", () => {
   it("hints a pattern to the browser when it compiles", async () => {
-    const html = await bodyFor([
-      { id: "code", type: "text", configuration: { label: "Code", pattern: "[A-Z]{3}" } }
-    ]);
+    const html = await bodyFor([{ id: "code", type: "text", configuration: { label: "Code", pattern: "[A-Z]{3}" } }]);
     expect(html).toContain('pattern="[A-Z]{3}"');
   });
 
   it("omits a pattern the browser could not use", async () => {
     // An uncompilable expression makes a browser treat the field as never valid, so the hint
     // is dropped; the validation stage skips it for the same reason.
-    const html = await bodyFor([
-      { id: "code", type: "text", configuration: { label: "Code", pattern: "[unclosed" } }
-    ]);
+    const html = await bodyFor([{ id: "code", type: "text", configuration: { label: "Code", pattern: "[unclosed" } }]);
     expect(html).not.toContain("pattern=");
 
     // And it is only offered where the browser honours it: a date box constrains its own
     // shape, and a stray pattern attribute there would do nothing.
-    const date = await bodyFor([
-      { id: "when", type: "date", configuration: { label: "When", pattern: "[A-Z]{3}" } }
-    ]);
+    const date = await bodyFor([{ id: "when", type: "date", configuration: { label: "When", pattern: "[A-Z]{3}" } }]);
     expect(date).not.toContain("pattern=");
   });
 
   it("shows a read-only textarea in full rather than behind a scrollbar", async () => {
     const value = "line one\nline two\nline three\nline four\nline five\nline six";
-    const html = await bodyFor([{ id: "notes", type: "textarea", configuration: { label: "Notes", rows: 2, readOnly: true } }], "en", {}, undefined, { notes: value });
+    const html = await bodyFor(
+      [{ id: "notes", type: "textarea", configuration: { label: "Notes", rows: 2, readOnly: true } }],
+      "en",
+      {},
+      undefined,
+      { notes: value }
+    );
 
     // The authored rows are a starting height for *entering* an answer. Displaying one, the
     // box is sized to the value instead — six lines, not the two it would be edited in.
@@ -240,7 +235,11 @@ describe("browser hints on the control", () => {
       { id: "ref", type: "text", configuration: { label: "Reference", inputmode: "numeric", spellcheck: "false" } },
       // Nowhere to type: no keyboard to choose, nothing to fill in.
       { id: "agree", type: "checkbox", configuration: { label: "Agree", autocomplete: "off", inputmode: "text" } },
-      { id: "pick", type: "select", configuration: { label: "Pick", autocomplete: "off", options: [{ value: "a", label: "A" }] } }
+      {
+        id: "pick",
+        type: "select",
+        configuration: { label: "Pick", autocomplete: "off", options: [{ value: "a", label: "A" }] }
+      }
     ]);
     expect(controlTag(html, "email")).toContain(' autocomplete="email" inputmode="email" spellcheck="false"');
     expect(controlTag(html, "notes")).toContain(' spellcheck="true"');
@@ -254,7 +253,9 @@ describe("browser hints on the control", () => {
       autocomplete: "section-blue shipping postal-code"
     });
     // Not an attribute value: a quote, a keyword the spec does not have, a stray type.
-    expect(readControlHints({ autocomplete: 'x" onfocus="alert(1)', inputmode: "keypad", spellcheck: "maybe" })).toEqual({});
+    expect(
+      readControlHints({ autocomplete: 'x" onfocus="alert(1)', inputmode: "keypad", spellcheck: "maybe" })
+    ).toEqual({});
     expect(readControlHints({ autocomplete: 42, inputmode: 7, spellcheck: 1 })).toEqual({});
     expect(readControlHints({ inputmode: " Decimal " })).toEqual({ inputMode: "decimal" });
     expect(readControlHints(undefined)).toEqual({});

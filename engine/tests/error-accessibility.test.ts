@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildErrorAnnouncement, resolveFirstErrorFocusTarget } from "../form-engine/render/core/error-accessibility.js";
+import {
+  buildErrorAnnouncement,
+  resolveFirstErrorFocusTarget
+} from "../form-engine/render/core/error-accessibility.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import { parseComponentPath } from "../form-engine/core/tree/component-path.js";
 

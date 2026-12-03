@@ -2,11 +2,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormState } from "../../core/state/form-state.js";
 import type { DataSourceResolver } from "../core/component-options.js";
 import { resolveOptionStatesForTree } from "../core/component-options.js";
-import {
-  buildComponentModels,
-  type RenderComponentModel,
-  type RenderModelContext
-} from "../core/component-model.js";
+import { buildComponentModels, type RenderComponentModel, type RenderModelContext } from "../core/component-model.js";
 
 export interface InteractiveRenderModel {
   mode: "interactive";
@@ -21,13 +17,11 @@ export async function buildInteractiveRenderModel(
   sourcePathByComponentId: Record<string, string> = {},
   modelContext: Omit<RenderModelContext, "readOnlyByMode"> = {}
 ): Promise<InteractiveRenderModel> {
-  const optionStates = await resolveOptionStatesForTree(
-    resolver,
-    root,
-    queryByComponentId,
-    sourcePathByComponentId,
-    { locale: modelContext.locale ?? state.locale, translations: modelContext.translations, translationCatalog: modelContext.translationCatalog }
-  );
+  const optionStates = await resolveOptionStatesForTree(resolver, root, queryByComponentId, sourcePathByComponentId, {
+    locale: modelContext.locale ?? state.locale,
+    translations: modelContext.translations,
+    translationCatalog: modelContext.translationCatalog
+  });
 
   return {
     mode: "interactive",

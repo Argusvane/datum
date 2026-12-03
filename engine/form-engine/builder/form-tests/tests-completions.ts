@@ -54,7 +54,11 @@ function nameOf(node: ComponentNode, locale: string): string {
     for (const key of ["label", "title"]) {
       const raw = node.configuration[key];
       const text =
-        typeof raw === "string" ? raw : isRecord(raw) ? resolveLocalizedText(raw as Parameters<typeof resolveLocalizedText>[0], locale) : undefined;
+        typeof raw === "string"
+          ? raw
+          : isRecord(raw)
+            ? resolveLocalizedText(raw as Parameters<typeof resolveLocalizedText>[0], locale)
+            : undefined;
       if (text !== undefined && text.trim() !== "") {
         return text;
       }
@@ -89,9 +93,20 @@ function fieldEntries(root: ComponentNode, locale: string): FieldEntry[] {
             entries.push({ path: own, label: nameOf(child, locale), type: child.type, node: child });
           } else if (within !== undefined) {
             const key = rowKeys.get(child.id) ?? child.id;
-            entries.push({ path: `${within}[0].${key}`, label: nameOf(child, locale), type: child.type, collection: within, node: child });
+            entries.push({
+              path: `${within}[0].${key}`,
+              label: nameOf(child, locale),
+              type: child.type,
+              collection: within,
+              node: child
+            });
           } else {
-            entries.push({ path: valuePaths.get(child.id) ?? child.id, label: nameOf(child, locale), type: child.type, node: child });
+            entries.push({
+              path: valuePaths.get(child.id) ?? child.id,
+              label: nameOf(child, locale),
+              type: child.type,
+              node: child
+            });
           }
         }
         if (own !== undefined) {
@@ -123,7 +138,8 @@ export function createTestsCompletions(
   const entriesOf = (): FieldEntry[] => fieldEntries(root(), localeOf());
   const entryOf = (path: string): FieldEntry | undefined => entriesOf().find((entry) => entry.path === path);
 
-  const journeys = (): NonNullable<NonNullable<FormDefinition["journey"]>["journeys"]> => definition()?.journey?.journeys ?? [];
+  const journeys = (): NonNullable<NonNullable<FormDefinition["journey"]>["journeys"]> =>
+    definition()?.journey?.journeys ?? [];
 
   return {
     fields() {
@@ -148,7 +164,9 @@ export function createTestsCompletions(
           }
           let label = resolveLocalizedText(page.title, locale);
           if (label === undefined || label.trim() === "") {
-            const first = (page.components ?? []).find((component): component is string => typeof component === "string");
+            const first = (page.components ?? []).find(
+              (component): component is string => typeof component === "string"
+            );
             label = first !== undefined ? (names.get(first) ?? page.id) : page.id;
           }
           out.push({ id: page.id, label, journey: journey.id });
@@ -158,14 +176,23 @@ export function createTestsCompletions(
     },
     journeys() {
       const locale = localeOf();
-      return journeys().map((journey) => ({ id: journey.id, label: resolveLocalizedText(journey.name, locale) ?? journey.id }));
+      return journeys().map((journey) => ({
+        id: journey.id,
+        label: resolveLocalizedText(journey.name, locale) ?? journey.id
+      }));
     },
     layouts() {
       const locale = localeOf();
-      return (definition()?.pdf?.layouts ?? []).map((layout) => ({ id: layout.id, label: resolveLocalizedText(layout.name, locale) ?? layout.id }));
+      return (definition()?.pdf?.layouts ?? []).map((layout) => ({
+        id: layout.id,
+        label: resolveLocalizedText(layout.name, locale) ?? layout.id
+      }));
     },
     codes() {
-      const out: Array<{ code: string; label?: string }> = ENGINE_VALIDATION_CODES.map((entry) => ({ code: entry.code, label: entry.label }));
+      const out: Array<{ code: string; label?: string }> = ENGINE_VALIDATION_CODES.map((entry) => ({
+        code: entry.code,
+        label: entry.label
+      }));
       const known = new Set(out.map((entry) => entry.code));
       for (const code of [...EXTRA_CODES, ...hostCodes()]) {
         if (typeof code === "string" && code !== "" && !known.has(code)) {
@@ -211,10 +238,15 @@ export function createTestsCompletions(
  */
 export function liftCompletions(completions: TestsCompletions | TestsCompletionLists): TestsCompletionLists {
   const lifted = completions as Partial<TestsCompletionLists> & TestsCompletions;
-  if (typeof lifted.optionsOf === "function" && typeof lifted.kindOf === "function" && typeof lifted.isCollection === "function") {
+  if (
+    typeof lifted.optionsOf === "function" &&
+    typeof lifted.kindOf === "function" &&
+    typeof lifted.isCollection === "function"
+  ) {
     return completions as TestsCompletionLists;
   }
-  const byPath = (path: string): ReturnType<TestsCompletions["fields"]>[number] | undefined => completions.fields().find((field) => field.path === path);
+  const byPath = (path: string): ReturnType<TestsCompletions["fields"]>[number] | undefined =>
+    completions.fields().find((field) => field.path === path);
   return {
     fields: () => completions.fields(),
     pages: () => completions.pages(),
@@ -222,14 +254,23 @@ export function liftCompletions(completions: TestsCompletions | TestsCompletionL
     layouts: () => completions.layouts(),
     codes: () => completions.codes(),
     optionsOf: lifted.optionsOf ?? (() => []),
-    kindOf: lifted.kindOf ?? ((path) => {
-      const field = byPath(path);
-      return field === undefined ? undefined : formulaFieldKind(field.type);
-    }),
-    isCollection: lifted.isCollection ?? ((path) => {
-      const field = byPath(path);
-      return field !== undefined && (field.type === DATA_GRID_COMPONENT_TYPE || field.type === "repeatingSection" || completions.fields().some((other) => other.collection === path));
-    })
+    kindOf:
+      lifted.kindOf ??
+      ((path) => {
+        const field = byPath(path);
+        return field === undefined ? undefined : formulaFieldKind(field.type);
+      }),
+    isCollection:
+      lifted.isCollection ??
+      ((path) => {
+        const field = byPath(path);
+        return (
+          field !== undefined &&
+          (field.type === DATA_GRID_COMPONENT_TYPE ||
+            field.type === "repeatingSection" ||
+            completions.fields().some((other) => other.collection === path))
+        );
+      })
   };
 }
 
@@ -452,7 +493,12 @@ function statementSlot(tokens: readonly Tok[], none: TestsSlot): TestsSlot {
   }
   const w = tokens.map(norm);
   const at = (index: number): string => w[index] ?? "";
-  const ask = (wants: TestsSlotWants[], words: TestsSlotWord[] = [], extra: Partial<TestsSlot> = {}): TestsSlot => ({ ...none, wants, words, ...extra });
+  const ask = (wants: TestsSlotWants[], words: TestsSlotWord[] = [], extra: Partial<TestsSlot> = {}): TestsSlot => ({
+    ...none,
+    wants,
+    words,
+    ...extra
+  });
   switch (at(0)) {
     case "set": {
       if (n === 1) {
@@ -576,7 +622,9 @@ function givenSlot(tokens: readonly Tok[], none: TestsSlot): TestsSlot {
     if (n === 2) {
       return { ...none, words: [EQUALS] };
     }
-    return n === 3 && at(2) === "=" ? { ...none, wants: ["journey"], words: [word("none", "given.none", { final: true })] } : none;
+    return n === 3 && at(2) === "="
+      ? { ...none, wants: ["journey"], words: [word("none", "given.none", { final: true })] }
+      : none;
   }
   if (kind.startsWith("host.")) {
     if (n === 2) {
@@ -597,7 +645,9 @@ function givenSlot(tokens: readonly Tok[], none: TestsSlot): TestsSlot {
     if (n === 4) {
       return { ...none, words: [EQUALS] };
     }
-    return at(4) === "=" ? valueSlot(tokens.slice(5), { ...none }, { field: tokens[3]?.text, given: "options", list: false }) : none;
+    return at(4) === "="
+      ? valueSlot(tokens.slice(5), { ...none }, { field: tokens[3]?.text, given: "options", list: false })
+      : none;
   }
   return none;
 }
@@ -607,7 +657,12 @@ function expectSlot(e: readonly Tok[], none: TestsSlot): TestsSlot {
   const m = e.length;
   const w = e.map(norm);
   const at = (index: number): string => w[index] ?? "";
-  const ask = (wants: TestsSlotWants[], words: TestsSlotWord[] = [], extra: Partial<TestsSlot> = {}): TestsSlot => ({ ...none, wants, words, ...extra });
+  const ask = (wants: TestsSlotWants[], words: TestsSlotWord[] = [], extra: Partial<TestsSlot> = {}): TestsSlot => ({
+    ...none,
+    wants,
+    words,
+    ...extra
+  });
   if (m === 0) {
     return ask(["field", "page"], EXPECT_LEADS.slice(), { subject: "" });
   }
@@ -724,9 +779,19 @@ function expectSlot(e: readonly Tok[], none: TestsSlot): TestsSlot {
     return none;
   }
   if (m === 1) {
-    return ask(["state"], [EQUALS, word("!=", "expect.differs"), word("withheld", "expect.withheld", { final: true, after: "field" }), word("on path", "expect.onPath", { final: true, after: "page" }), word("off path", "expect.offPath", { final: true, after: "page" })], {
-      subject: subject.text
-    });
+    return ask(
+      ["state"],
+      [
+        EQUALS,
+        word("!=", "expect.differs"),
+        word("withheld", "expect.withheld", { final: true, after: "field" }),
+        word("on path", "expect.onPath", { final: true, after: "page" }),
+        word("off path", "expect.offPath", { final: true, after: "page" })
+      ],
+      {
+        subject: subject.text
+      }
+    );
   }
   if (at(1) === "=" || at(1) === "!=") {
     return valueSlot(e.slice(2), none, { field: subject.text });
@@ -741,4 +806,15 @@ function expectSlot(e: readonly Tok[], none: TestsSlot): TestsSlot {
 }
 
 /** The state words an `expect <path>` takes (`not empty` is two words, typed as one phrase). */
-export const TESTS_STATE_WORDS: readonly string[] = ["visible", "hidden", "required", "optional", "enabled", "disabled", "readonly", "editable", "empty", "not empty"];
+export const TESTS_STATE_WORDS: readonly string[] = [
+  "visible",
+  "hidden",
+  "required",
+  "optional",
+  "enabled",
+  "disabled",
+  "readonly",
+  "editable",
+  "empty",
+  "not empty"
+];

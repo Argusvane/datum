@@ -12,36 +12,45 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  * it back, but it is no answer of this form and is not in the submission Try it shows and sends.
  */
 
-const form = (emailId: string): ComponentNode => ({
-  id: "root",
-  type: "form",
-  configuration: {},
-  children: {
-    content: [
-      { id: "full_name", type: "text", configuration: { label: "Full name" } },
-      { id: emailId, type: "text", configuration: { label: "Email" } },
-      {
-        id: "lines",
-        type: "dataGrid",
-        configuration: { label: "Lines", initialRows: 0 },
-        collection: { collectionPath: "lines" },
-        children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] }
-      }
-    ]
-  }
-}) as ComponentNode;
+const form = (emailId: string): ComponentNode =>
+  ({
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        { id: "full_name", type: "text", configuration: { label: "Full name" } },
+        { id: emailId, type: "text", configuration: { label: "Email" } },
+        {
+          id: "lines",
+          type: "dataGrid",
+          configuration: { label: "Lines", initialRows: 0 },
+          collection: { collectionPath: "lines" },
+          children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] }
+        }
+      ]
+    }
+  }) as ComponentNode;
 
 async function submitted(preview: BuilderPreviewRuntime, root: ComponentNode): Promise<Record<string, unknown>> {
   const controller = new BuilderController({ initialRoot: root });
   const canvas = new EventTarget() as unknown as HTMLElement;
   const seen: BuilderTrySubmitDetail[] = [];
-  canvas.addEventListener("builder-try-submit", (event) => seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+  canvas.addEventListener("builder-try-submit", (event) =>
+    seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+  );
   const tryIt = createTryIt({
     canvas,
     root: () => ({ querySelector: () => null }) as unknown as ShadowRoot,
     controller: () => controller,
     preview: () => preview,
-    renderer: () => ({ notice: undefined, focusFirstError: () => undefined, focusNotice: () => undefined, revealComponent: () => undefined }) as never,
+    renderer: () =>
+      ({
+        notice: undefined,
+        focusFirstError: () => undefined,
+        focusNotice: () => undefined,
+        revealComponent: () => undefined
+      }) as never,
     trySettings: () => controller,
     serverChecks: () => undefined,
     pdf: () => undefined,

@@ -68,14 +68,19 @@ function localNames(code: string): Set<string> {
 function kernelNamesRead(source: string): string[] {
   const code = withoutComments(source).replace(/\b__vite_ssr_import_\d+__\./g, "");
   const local = localNames(code);
-  const names = code.match(/(?<![\w$.])(?:kernel[A-Z]\w*|journey[A-Z]\w*|runKernel|computeEffectiveNodeState)\b/g) ?? [];
+  const names =
+    code.match(/(?<![\w$.])(?:kernel[A-Z]\w*|journey[A-Z]\w*|runKernel|computeEffectiveNodeState)\b/g) ?? [];
   return [...new Set(names)].filter((name) => !local.has(name));
 }
 
 /** The top-level declarations of a module's source, by kind (the sources are formatted: a top-level statement starts its line). */
 function topLevel(source: string): { functions: string[]; values: string[] } {
-  const functions = [...source.matchAll(/^(?:export\s+)?(?:async\s+)?function\*?\s+(\w+)/gm)].map((match) => match[1] as string);
-  const values = [...source.matchAll(/^(?:export\s+)?(?:const|let|var|class|enum)\s+(\w+)/gm)].map((match) => match[1] as string);
+  const functions = [...source.matchAll(/^(?:export\s+)?(?:async\s+)?function\*?\s+(\w+)/gm)].map(
+    (match) => match[1] as string
+  );
+  const values = [...source.matchAll(/^(?:export\s+)?(?:const|let|var|class|enum)\s+(\w+)/gm)].map(
+    (match) => match[1] as string
+  );
   return { functions, values };
 }
 
@@ -135,7 +140,9 @@ describe("portable kernel modules: the kernel's own modules", () => {
     const { values } = topLevel(sourceOf(url));
     for (const value of values) {
       // The lists themselves, and the kernel's alias of its inspect entry, are read by the hosts: no function reads them.
-      expect(/^[A-Z][A-Z0-9_]*_FUNCTIONS$/.test(value) || value === "runInspect", `${value} is a module constant`).toBe(true);
+      expect(/^[A-Z][A-Z0-9_]*_FUNCTIONS$/.test(value) || value === "runInspect", `${value} is a module constant`).toBe(
+        true
+      );
     }
   });
 
@@ -155,7 +162,9 @@ describe("portable kernel modules: the kernel's own modules", () => {
   });
 
   it("splices portable-options.ts's list whole", () => {
-    expect(topLevel(sourceOf(new URL("portable-options.ts", wasmDir))).functions.sort()).toEqual(PORTABLE_OPTIONS_FUNCTIONS.map((fn) => fn.name).sort());
+    expect(topLevel(sourceOf(new URL("portable-options.ts", wasmDir))).functions.sort()).toEqual(
+      PORTABLE_OPTIONS_FUNCTIONS.map((fn) => fn.name).sort()
+    );
     for (const fn of PORTABLE_OPTIONS_FUNCTIONS) {
       expect(spliced.has(fn), fn.name).toBe(true);
     }
@@ -165,20 +174,27 @@ describe("portable kernel modules: the kernel's own modules", () => {
     // A module reading a value of portable-kernel.ts closes an import cycle, safe only while
     // portable-kernel.ts is always loaded first: its list then reads the module's list after the
     // module has run. So such a module reads only runKernel, and no file but portable-kernel.ts imports it.
-    const readers = kernelModules.filter((name) => valueImportsFrom(sourceOf(new URL(name, kernelDir)), "/portable-kernel.js").length > 0);
+    const readers = kernelModules.filter(
+      (name) => valueImportsFrom(sourceOf(new URL(name, kernelDir)), "/portable-kernel.js").length > 0
+    );
     const engineDir = new URL("../form-engine/", import.meta.url);
     const engineFiles = (readdirSync(fileURLToPath(engineDir), { recursive: true }) as string[])
       .filter((name) => name.endsWith(".ts"))
       .map((name) => new URL(name, engineDir));
     for (const reader of readers) {
       const readerUrl = new URL(reader, kernelDir).href;
-      expect(valueImportsFrom(sourceOf(new URL(reader, kernelDir)), "/portable-kernel.js"), reader).toEqual(["runKernel"]);
+      expect(valueImportsFrom(sourceOf(new URL(reader, kernelDir)), "/portable-kernel.js"), reader).toEqual([
+        "runKernel"
+      ]);
       const importers = engineFiles.filter((file) =>
         [...sourceOf(file).matchAll(/\bfrom\s+"(\.[^"]+)"|\bimport\(\s*"(\.[^"]+)"/g)].some(
           (match) => new URL((match[1] ?? match[2] ?? "").replace(/\.js$/, ".ts"), file).href === readerUrl
         )
       );
-      expect(importers.map((file) => file.href.slice(engineDir.href.length)), reader).toEqual(["validation/wasm/portable-kernel.ts"]);
+      expect(
+        importers.map((file) => file.href.slice(engineDir.href.length)),
+        reader
+      ).toEqual(["validation/wasm/portable-kernel.ts"]);
     }
   });
 });

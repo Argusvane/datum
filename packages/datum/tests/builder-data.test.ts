@@ -20,16 +20,23 @@ const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!
 const surface = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
   shell(element).querySelector("datum-builder-data")?.shadowRoot ?? undefined;
 const data = (element: DatumFormBuilderElement): ShadowRoot => surface(element)!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 const fire = (target: Element, type: "input" | "change"): void => {
   target.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
 };
-const node = (element: DatumFormBuilderElement, id: string) => element.builder!.controller.snapshot().children!.content!.find((entry) => entry.id === id)!;
-const contentIds = (element: DatumFormBuilderElement): string[] => (element.builder!.controller.snapshot().children?.content ?? []).map((entry) => entry.id);
-const importDialog = (element: DatumFormBuilderElement): HTMLDialogElement => data(element).querySelector<HTMLDialogElement>("dialog[data-import-dialog]")!;
-const importButton = (element: DatumFormBuilderElement): HTMLButtonElement => data(element).querySelector<HTMLButtonElement>(".data-tools [data-data-import]")!;
+const node = (element: DatumFormBuilderElement, id: string) =>
+  element.builder!.controller.snapshot().children!.content!.find((entry) => entry.id === id)!;
+const contentIds = (element: DatumFormBuilderElement): string[] =>
+  (element.builder!.controller.snapshot().children?.content ?? []).map((entry) => entry.id);
+const importDialog = (element: DatumFormBuilderElement): HTMLDialogElement =>
+  data(element).querySelector<HTMLDialogElement>("dialog[data-import-dialog]")!;
+const importButton = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  data(element).querySelector<HTMLButtonElement>(".data-tools [data-data-import]")!;
 const escape = (target: Element): void => {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })
+  );
 };
 
 /** Opens Import from the heading's button. */
@@ -77,7 +84,9 @@ describe("the Data workspace", () => {
       ["Subscribe", "subscribe", "Yes or no", "No"],
       ["Email", "email", "Text", "No"]
     ]);
-    expect(data(element).querySelector('[data-data-row="email"]')!.parentElement!.querySelector(".badge")!.textContent).toBe("Shown by a rule");
+    expect(
+      data(element).querySelector('[data-data-row="email"]')!.parentElement!.querySelector(".badge")!.textContent
+    ).toBe("Shown by a rule");
     expect(data(element).querySelector(".data-title p")!.textContent).toContain("4 fields");
   });
 
@@ -129,7 +138,10 @@ describe("the Data workspace", () => {
     pdf.checked = false;
     fire(pdf, "change");
     data(element).querySelector<HTMLButtonElement>("[data-data-apply]")!.click();
-    expect(node(element, "email").configuration).toMatchObject({ hiddenValueBehavior: "clear", pdf: { exclude: true } });
+    expect(node(element, "email").configuration).toMatchObject({
+      hiddenValueBehavior: "clear",
+      pdf: { exclude: true }
+    });
   });
 
   it("asks before a workspace switch walks past a draft, in Data's own prompt, never the hidden inspector's", async () => {
@@ -151,16 +163,22 @@ describe("the Data workspace", () => {
   it("shows the schema as JSON Schema and an example", async () => {
     const element = await mountInData();
     data(element).querySelector<HTMLButtonElement>('[data-data-view="schema"]')!.click();
-    const schema = JSON.parse(data(element).querySelector("[data-json-view]")!.textContent!) as { $schema: string; properties: Record<string, unknown> };
+    const schema = JSON.parse(data(element).querySelector("[data-json-view]")!.textContent!) as {
+      $schema: string;
+      properties: Record<string, unknown>;
+    };
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(Object.keys(schema.properties)).toEqual(["fullName", "country", "subscribe", "email"]);
     data(element).querySelector<HTMLButtonElement>('[data-data-view="example"]')!.click();
-    expect(Object.keys(JSON.parse(data(element).querySelector("[data-json-view]")!.textContent!) as object)).toContain("fullName");
+    expect(Object.keys(JSON.parse(data(element).querySelector("[data-json-view]")!.textContent!) as object)).toContain(
+      "fullName"
+    );
   });
 
   it("keeps the heading's buttons the same in every view: Copy sits over the JSON, not among them", async () => {
     const element = await mountInData();
-    const tools = (): string[] => [...data(element).querySelectorAll(".data-tools button")].map((button) => button.textContent!);
+    const tools = (): string[] =>
+      [...data(element).querySelectorAll(".data-tools button")].map((button) => button.textContent!);
     const expected = ["Table", "JSON Schema", "Example", "Import…"];
     expect(tools()).toEqual(expected);
     expect(data(element).querySelector("[data-data-copy]")).toBeNull();
@@ -213,8 +231,12 @@ describe("Import in the Data workspace", () => {
     expect(dialog.hasAttribute("open")).toBe(false);
     expect(data(element).activeElement).toBe(importButton(element));
     expect(rowCells(element).map((cells) => cells[1])).toContain("phone");
-    expect(data(element).querySelector("[data-data-notice]")!.textContent).toBe("Added 1 component. Undo takes it all back in one step.");
-    expect(data(element).querySelector("[data-data-live]")!.textContent).toBe("Added 1 component. Undo takes it all back in one step.");
+    expect(data(element).querySelector("[data-data-notice]")!.textContent).toBe(
+      "Added 1 component. Undo takes it all back in one step."
+    );
+    expect(data(element).querySelector("[data-data-live]")!.textContent).toBe(
+      "Added 1 component. Undo takes it all back in one step."
+    );
 
     element.builder!.controller.undo();
     expect(contentIds(element)).not.toContain("phone");
@@ -245,7 +267,9 @@ describe("Import in the Data workspace", () => {
     expect(contentIds(element)).toEqual(before);
 
     dialog = openImport(element);
-    expect(dialog.querySelector<HTMLTextAreaElement>("[data-model-input]")!.value).toBe(JSON.stringify({ title: "Dr", guests: 2 }));
+    expect(dialog.querySelector<HTMLTextAreaElement>("[data-model-input]")!.value).toBe(
+      JSON.stringify({ title: "Dr", guests: 2 })
+    );
     await until(() => dialog.querySelector("[data-model-replace]"));
     dialog.querySelector<HTMLButtonElement>("[data-model-replace]")!.click();
     await until(() => dialog.querySelector("[data-model-replace-confirm]"));
@@ -279,7 +303,8 @@ describe("the checks on the server", () => {
     expect(checks).toMatch(/^Required/);
     expect(checks).not.toContain("The server runs the same checks");
 
-    const toggle = (): HTMLButtonElement => data(element).querySelector<HTMLButtonElement>('[data-data-help="checks"]')!;
+    const toggle = (): HTMLButtonElement =>
+      data(element).querySelector<HTMLButtonElement>('[data-data-help="checks"]')!;
     const note = (): HTMLElement => data(element).getElementById("data-checks-help")!;
     expect(toggle().textContent).toBe("?");
     expect(toggle().getAttribute("aria-label")).toBe("Help: Checks on the server");
@@ -315,7 +340,9 @@ describe("the Data row drawer at the narrow tiers", () => {
     const css = [...data(element).querySelectorAll("style")].map((style) => style.textContent).join("\n");
     expect(css).toMatch(/@container \(max-width: 899px\) \{ \.sheet-close-btn \{ display: inline-flex; \} \}/);
     // The base rule that hides it comes before the container rule that shows it.
-    expect(css.indexOf(".sheet-close-btn { display: none; }")).toBeLessThan(css.indexOf("@container (max-width: 899px) { .sheet-close-btn"));
+    expect(css.indexOf(".sheet-close-btn { display: none; }")).toBeLessThan(
+      css.indexOf("@container (max-width: 899px) { .sheet-close-btn")
+    );
     data(element).querySelector<HTMLButtonElement>("[data-data-close]")!.click();
     await until(() => !data(element).querySelector("[data-data-editor]"));
   });

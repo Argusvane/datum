@@ -49,7 +49,13 @@ function face(element: DatumBuilderElement): HTMLElement {
 }
 
 /** The label, as read: its name, its kind, its badges, whether it is busy, and whether it opens the document's menu. */
-function label(element: DatumBuilderElement): { name: string; kind: string | undefined; badges: string[]; busy: string | null; menu: boolean } {
+function label(element: DatumBuilderElement): {
+  name: string;
+  kind: string | undefined;
+  badges: string[];
+  busy: string | null;
+  menu: boolean;
+} {
   const el = face(element);
   return {
     name: el.querySelector("[data-document-picker-name]")!.textContent!,
@@ -65,7 +71,8 @@ function documents(element: DatumBuilderElement): HTMLElement {
 }
 
 function panelController(element: DatumBuilderElement, tag: string): BuilderController | undefined {
-  return (shadow(element).querySelector(tag) as (HTMLElement & { controller: BuilderController | undefined }) | null)?.controller;
+  return (shadow(element).querySelector(tag) as (HTMLElement & { controller: BuilderController | undefined }) | null)
+    ?.controller;
 }
 
 interface TestMode extends BuilderMode {
@@ -76,7 +83,10 @@ interface TestMode extends BuilderMode {
 
 /** A second mode: another tree under another controller, with a bar action, an overlay and a stylesheet. */
 function notesMode(
-  options: { activate?: (context: BuilderModeContext) => void | Promise<void>; inspector?: BuilderMode["inspector"] } = {}
+  options: {
+    activate?: (context: BuilderModeContext) => void | Promise<void>;
+    inspector?: BuilderMode["inspector"];
+  } = {}
 ): TestMode {
   const controller = new BuilderController();
   controller.setOptions({ initialRoot: notesRoot(), componentTypes: [{ type: "text", label: "Note" }] });
@@ -137,7 +147,10 @@ function documentsMode(
     let controller = controllers.get(id);
     if (!controller) {
       controller = new BuilderController();
-      controller.setOptions({ initialRoot: notesRoot(`${id}-root`), componentTypes: [{ type: "text", label: "Note" }] });
+      controller.setOptions({
+        initialRoot: notesRoot(`${id}-root`),
+        componentTypes: [{ type: "text", label: "Note" }]
+      });
       controllers.set(id, controller);
     }
     return controller;
@@ -178,7 +191,10 @@ function documentsMode(
         mode.kinds.push(kind);
         mode.added += 1;
         const id = `${options.noun ?? "layout"}-${mode.added}`;
-        mode.list = [...mode.list, { id, label: `${options.noun === undefined ? "Layout" : options.noun} ${mode.added}` }];
+        mode.list = [
+          ...mode.list,
+          { id, label: `${options.noun === undefined ? "Layout" : options.noun} ${mode.added}` }
+        ];
         mode.selected = id;
         mode.notify();
       },
@@ -233,7 +249,9 @@ describe("<datum-builder> modes", () => {
     expect(documents(element).hidden).toBe(false);
     expect(label(element).name).toBe("Sample");
     expect(() => element.addMode(notesMode())).toThrow(/already exists/);
-    expect(() => element.addMode({ id: "form", label: "Form", controller: new BuilderController() })).toThrow(/builder's own mode/);
+    expect(() => element.addMode({ id: "form", label: "Form", controller: new BuilderController() })).toThrow(
+      /builder's own mode/
+    );
     expect(() => element.setMode("nope")).toThrow(/No builder mode/);
     expect(() => element.removeMode("form")).toThrow(/builder's own mode/);
 
@@ -299,7 +317,9 @@ describe("<datum-builder> modes", () => {
     const notes = notesMode();
     element.addMode(notes);
     const changes: BuilderModeChangeDetail[] = [];
-    document.addEventListener("builder-mode-change", (event) => changes.push((event as CustomEvent<BuilderModeChangeDetail>).detail));
+    document.addEventListener("builder-mode-change", (event) =>
+      changes.push((event as CustomEvent<BuilderModeChangeDetail>).detail)
+    );
 
     expect(element.setMode("notes")).toBe(true);
     await until(() => element.mode === "notes");
@@ -318,7 +338,11 @@ describe("<datum-builder> modes", () => {
     expect(element.value.id).toBe("root");
     expect(shadow(element).querySelector<HTMLElement>(".wrap")!.dataset.mode).toBe("notes");
     // The mode's chrome lives in the shell's shadow: its worded action in the canvas's toolbar, the overlay and style at the root.
-    expect(shadow(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-canvas-bar] [data-canvas-actions] [data-notes-action]")).toBeTruthy();
+    expect(
+      shadow(element)
+        .querySelector("datum-builder-canvas")!
+        .shadowRoot!.querySelector("[data-canvas-bar] [data-canvas-actions] [data-notes-action]")
+    ).toBeTruthy();
     expect(shadow(element).querySelector("[data-notes-dialog]")).toBeTruthy();
     expect(rootCss(shadow(element))).toContain("notes-only");
     expect(element.querySelector("[data-notes-action]")).toBeNull();
@@ -350,7 +374,13 @@ describe("<datum-builder> modes", () => {
   });
 
   it("keeps the form-level language switcher to the form, even when another mode declares the form's locales", async () => {
-    const localization = { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français (Canada)" }] };
+    const localization = {
+      defaultLocale: "en",
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr-CA", label: "Français (Canada)" }
+      ]
+    };
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }], localization };
     document.body.append(element);
@@ -358,14 +388,15 @@ describe("<datum-builder> modes", () => {
     // Form-level editing is the strip's Form panel, not the inspector's empty state.
     const formPanelRoot = (): ShadowRoot => {
       const panel = shadow(element).querySelector("datum-builder-form-panel") as HTMLElement;
-  // A panel behind its strip item is not on screen and does not paint, so it is opened the
-  // way an author opens it. Harmless when it is already open.
+      // A panel behind its strip item is not on screen and does not paint, so it is opened the
+      // way an author opens it. Harmless when it is already open.
       if (panel.hidden) {
         shadow(element).querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
       }
       return panel.shadowRoot!;
     };
-    const switcher = (): { locales: unknown[] } => shadow(element).querySelector("[data-locale-select]") as unknown as { locales: unknown[] };
+    const switcher = (): { locales: unknown[] } =>
+      shadow(element).querySelector("[data-locale-select]") as unknown as { locales: unknown[] };
 
     // The form root: the switcher over the form's locales. The Form panel has no Localization
     // section any more: the languages are the Languages workspace's.
@@ -393,8 +424,12 @@ describe("<datum-builder> modes", () => {
     const element = mount();
     await until(() => documents(element));
     const propertiesRoot = (): ShadowRoot => shadow(element).querySelector("datum-builder-properties")!.shadowRoot!;
-    const tabIds = (): string[] => [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab!);
-    const activeTab = (): string | undefined => propertiesRoot().querySelector<HTMLElement>(".inspector-tab.active")?.dataset.inspectorTab;
+    const tabIds = (): string[] =>
+      [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map(
+        (tab) => tab.dataset.inspectorTab!
+      );
+    const activeTab = (): string | undefined =>
+      propertiesRoot().querySelector<HTMLElement>(".inspector-tab.active")?.dataset.inspectorTab;
 
     element.controller.select("fullName");
     propertiesRoot().querySelector<HTMLElement>('[data-inspector-tab="rules"]')!.click();
@@ -538,7 +573,11 @@ describe("<datum-builder> modes", () => {
     // Set through the property, it is the same switch: held the same way.
     element.activeController.add("text", "notes-root", "content");
     element.activeController.select(element.activeController.snapshot().children!.content![0]!.id);
-    element.activeController.setDraftProperty(element.activeController.snapshot().children!.content![0]!.id, "label", "Edited");
+    element.activeController.setDraftProperty(
+      element.activeController.snapshot().children!.content![0]!.id,
+      "label",
+      "Edited"
+    );
     element.mode = "form";
     expect(element.mode).toBe("notes");
     expect(label(element).name).toBe("Notes");
@@ -572,7 +611,11 @@ describe("<datum-builder> modes", () => {
     expect(rootCss(canvas)).toContain(".notes-only");
     // The panels beside the canvas and the mode's action in the canvas's toolbar are where they were.
     expect(shadow(element).querySelector("datum-builder-toolbar")).toBeTruthy();
-    expect(shadow(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-canvas-actions] [data-notes-action]")).toBeTruthy();
+    expect(
+      shadow(element)
+        .querySelector("datum-builder-canvas")!
+        .shadowRoot!.querySelector("[data-canvas-actions] [data-notes-action]")
+    ).toBeTruthy();
 
     // The sheet again.
     notes.context!.showCanvasSurface(undefined);
@@ -605,7 +648,9 @@ describe("<datum-builder> modes", () => {
     expect(label(element)).toMatchObject({ name: "Notes", busy: null });
 
     const errors: Array<{ mode: string; error: unknown }> = [];
-    document.addEventListener("builder-mode-error", (event) => errors.push((event as CustomEvent<{ mode: string; error: unknown }>).detail));
+    document.addEventListener("builder-mode-error", (event) =>
+      errors.push((event as CustomEvent<{ mode: string; error: unknown }>).detail)
+    );
     const failing: BuilderMode = {
       id: "broken",
       label: "Broken",
@@ -650,7 +695,9 @@ describe("<datum-builder> modes", () => {
     // The form's label carries the form's own title, not the word "Form".
     expect(label(element).name).toBe("Sample");
     const documentChanges: BuilderDocumentChangeDetail[] = [];
-    document.addEventListener("builder-document-change", (event) => documentChanges.push((event as CustomEvent<BuilderDocumentChangeDetail>).detail));
+    document.addEventListener("builder-document-change", (event) =>
+      documentChanges.push((event as CustomEvent<BuilderDocumentChangeDetail>).detail)
+    );
 
     // Selecting another mode's document activates the mode on that document.
     expect(element.selectDocument("pdf", "a4")).toBe(true);
@@ -714,15 +761,13 @@ describe("<datum-builder> modes", () => {
     expect(menuButton()).toBeTruthy();
 
     const menu = shadow(element).querySelector<HTMLElement>("[data-document-menu-popover]")!;
-    const item = (action: string): HTMLButtonElement => menu.querySelector<HTMLButtonElement>(`[data-document-action="${action}"]`)!;
+    const item = (action: string): HTMLButtonElement =>
+      menu.querySelector<HTMLButtonElement>(`[data-document-action="${action}"]`)!;
     menuButton()!.click();
     expect(menu.hidden).toBe(false);
-    expect([...menu.querySelectorAll<HTMLElement>("[data-document-action]")].map((button) => button.dataset.documentAction)).toEqual([
-      "rename",
-      "duplicate",
-      "default",
-      "remove"
-    ]);
+    expect(
+      [...menu.querySelectorAll<HTMLElement>("[data-document-action]")].map((button) => button.dataset.documentAction)
+    ).toEqual(["rename", "duplicate", "default", "remove"]);
 
     // Rename in place: the label gives way to a box; Enter commits, Escape keeps the name.
     item("rename").click();
@@ -778,7 +823,8 @@ describe("<datum-builder> modes", () => {
   it("puts the canvas controls and the show-hidden switch on a View panel, and takes a host's own item on the strip", async () => {
     const element = mount();
     await until(() => documents(element));
-    const strip = (panel: string): HTMLElement => shadow(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${panel}"]`)!;
+    const strip = (panel: string): HTMLElement =>
+      shadow(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${panel}"]`)!;
     const view = shadow(element).querySelector<HTMLElement>("[data-view-panel]")!;
     expect(view.hidden).toBe(true);
 
@@ -812,14 +858,19 @@ describe("<datum-builder> modes", () => {
     sources.slot = "strip";
     sources.textContent = "Data sources";
     element.append(sources);
-    await until(() => shadow(element).querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]')!.assignedElements().length === 1);
+    await until(
+      () =>
+        shadow(element).querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]')!.assignedElements().length ===
+        1
+    );
     expect(shadow(element).querySelector<HTMLSlotElement>('slot[name="strip"]')!.assignedElements()[0]).toBe(sources);
   });
 
   it("opens one panel at a time from the activity strip: the palette, the outline, or neither", async () => {
     const element = mount();
     await until(() => documents(element));
-    const strip = (panel: string): HTMLElement => shadow(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${panel}"]`)!;
+    const strip = (panel: string): HTMLElement =>
+      shadow(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${panel}"]`)!;
     const toolbar = shadow(element).querySelector<HTMLElement>("datum-builder-toolbar")!;
     const outline = shadow(element).querySelector<HTMLElement>("datum-builder-outline")!;
     const wrap = shadow(element).querySelector<HTMLElement>(".wrap")!;
@@ -838,7 +889,8 @@ describe("<datum-builder> modes", () => {
     expect(toolbar.hidden).toBe(true);
     expect(outline.hidden).toBe(false);
     // The outline is the form's index: every component, the selection marked, a click selecting.
-    const rows = () => [...outline.shadowRoot!.querySelectorAll<HTMLElement>("[data-tree-select]")].map((row) => row.dataset.treeSelect);
+    const rows = () =>
+      [...outline.shadowRoot!.querySelectorAll<HTMLElement>("[data-tree-select]")].map((row) => row.dataset.treeSelect);
     expect(rows()).toEqual(["root", "fullName"]);
     outline.shadowRoot!.querySelector<HTMLElement>('[data-tree-select="fullName"]')!.click();
     expect(element.controller.selectedComponentId()).toBe("fullName");
@@ -859,8 +911,10 @@ describe("<datum-builder> modes", () => {
 });
 
 describe("<datum-builder> mode seams", () => {
-  const menuPopover = (element: DatumBuilderElement): HTMLElement => shadow(element).querySelector<HTMLElement>("[data-document-menu-popover]")!;
-  const menuButton = (element: DatumBuilderElement): HTMLButtonElement => shadow(element).querySelector<HTMLButtonElement>("[data-document-menu]")!;
+  const menuPopover = (element: DatumBuilderElement): HTMLElement =>
+    shadow(element).querySelector<HTMLElement>("[data-document-menu-popover]")!;
+  const menuButton = (element: DatumBuilderElement): HTMLButtonElement =>
+    shadow(element).querySelector<HTMLButtonElement>("[data-document-menu]")!;
 
   it("words the label for the document on the page in its mode's noun, or its own, and keeps the PDF's words", async () => {
     const element = mount();
@@ -1010,12 +1064,19 @@ describe("<datum-builder> mode seams", () => {
   it("puts the form back when the mode on the page loses its last document, and names a mode with none on the label", async () => {
     const element = mount();
     await until(() => documents(element));
-    const journeys = documentsMode(["short"], { id: "journeys", label: "Journeys", noun: "journey", removeToZero: true });
+    const journeys = documentsMode(["short"], {
+      id: "journeys",
+      label: "Journeys",
+      noun: "journey",
+      removeToZero: true
+    });
     element.addMode(journeys);
     element.selectDocument("journeys", "short");
     await until(() => element.mode === "journeys");
     const modeChanges: BuilderModeChangeDetail[] = [];
-    element.addEventListener("builder-mode-change", (event) => modeChanges.push((event as CustomEvent<BuilderModeChangeDetail>).detail));
+    element.addEventListener("builder-mode-change", (event) =>
+      modeChanges.push((event as CustomEvent<BuilderModeChangeDetail>).detail)
+    );
     menuButton(element).click();
     menuPopover(element).querySelector<HTMLElement>('[data-document-action="remove"]')!.click();
     menuPopover(element).querySelector<HTMLElement>('[data-document-action="remove"][data-confirm]')!.click();
@@ -1062,20 +1123,32 @@ describe("<datum-builder> mode seams", () => {
     element.setMode("notes");
     await until(() => element.mode === "notes");
     const propertiesRoot = (): ShadowRoot => shadow(element).querySelector("datum-builder-properties")!.shadowRoot!;
-    const tabIds = (): string[] => [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab!);
-    const activeTab = (): string | undefined => propertiesRoot().querySelector<HTMLElement>(".inspector-tab.active")?.dataset.inspectorTab;
+    const tabIds = (): string[] =>
+      [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map(
+        (tab) => tab.dataset.inspectorTab!
+      );
+    const activeTab = (): string | undefined =>
+      propertiesRoot().querySelector<HTMLElement>(".inspector-tab.active")?.dataset.inspectorTab;
 
     const controller = element.activeController;
     controller.add("text", "notes-root", "content");
     const noteId = controller.selectedComponentId()!;
     expect(tabIds()).toEqual(["properties", "rules", "json"]);
     propertiesRoot().querySelector<HTMLElement>('[data-inspector-tab="rules"]')!.click();
-    expect(propertiesRoot().querySelector(".rules-note")!.textContent).toBe("Conditions read the form's answers by id.");
-    expect([...propertiesRoot().querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)).toEqual(["when"]);
+    expect(propertiesRoot().querySelector(".rules-note")!.textContent).toBe(
+      "Conditions read the form's answers by id."
+    );
+    expect(
+      [...propertiesRoot().querySelectorAll<HTMLElement>("[data-rule-section]")].map(
+        (section) => section.dataset.ruleSection
+      )
+    ).toEqual(["when"]);
     expect(propertiesRoot().querySelector(".rule-desc")!.textContent).toBe("Reads the form's answers.");
     propertiesRoot().querySelector<HTMLElement>('[data-rule="when"][data-rule-mode="formula"]')!.click();
     // The box offers what the mode says (the "Try one" chips), not the tree's own components.
-    const tries = [...propertiesRoot().querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-try]')].map((entry) => entry.dataset.ruleTry!);
+    const tries = [...propertiesRoot().querySelectorAll<HTMLElement>('[data-rule="when"][data-rule-try]')].map(
+      (entry) => entry.dataset.ruleTry!
+    );
     expect(tries.join(" ")).toContain("fullName");
     expect(tries.join(" ")).not.toContain(noteId);
     const box = propertiesRoot().querySelector<HTMLTextAreaElement>('[data-rule="when"][data-rule-formula]')!;
@@ -1089,10 +1162,14 @@ describe("<datum-builder> mode seams", () => {
     expect((saved.configuration as { when?: unknown }).when).toBe("fullName");
     expect(saved.rules).toBeUndefined();
     // Configuration, not rules: the canvas hides nothing for it.
-    const canvas = shadow(element).querySelector("datum-builder-canvas") as HTMLElement & { hiddenComponentIds(): ReadonlySet<string> };
+    const canvas = shadow(element).querySelector("datum-builder-canvas") as HTMLElement & {
+      hiddenComponentIds(): ReadonlySet<string>;
+    };
     expect(canvas.hiddenComponentIds().size).toBe(0);
     // It reads back from the configuration, as written.
-    expect(propertiesRoot().querySelector<HTMLTextAreaElement>('[data-rule="when"][data-rule-formula]')!.value).toBe("fullName");
+    expect(propertiesRoot().querySelector<HTMLTextAreaElement>('[data-rule="when"][data-rule-formula]')!.value).toBe(
+      "fullName"
+    );
 
     // A node type offered no rules has no Rules tab; a panel sitting on Rules moves to Properties.
     controller.add("number", "notes-root", "content");
@@ -1101,7 +1178,9 @@ describe("<datum-builder> mode seams", () => {
     // The mode's root (type "form" here) is offered none either: the Form panel has no Rules tab.
     shadow(element).querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
     const formPanel = shadow(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
-    expect([...formPanel.querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab)).toEqual(["properties", "json"]);
+    expect(
+      [...formPanel.querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab)
+    ).toEqual(["properties", "json"]);
 
     // Back on the form, the engine's own rules again.
     element.mode = "form";
@@ -1116,7 +1195,9 @@ describe("<datum-builder> mode seams", () => {
   it("lists the Variables panel in the syntax the mode on the page asks for", async () => {
     const element = mount();
     await until(() => documents(element));
-    const variables = shadow(element).querySelector("datum-builder-variables-panel") as HTMLElement & { syntax: string };
+    const variables = shadow(element).querySelector("datum-builder-variables-panel") as HTMLElement & {
+      syntax: string;
+    };
     // The Variables panel is a lazy chunk: it has a syntax once it is first opened.
     element.panel = "variables";
     await until(() => (variables as { syntax?: string }).syntax !== undefined);
@@ -1173,9 +1254,12 @@ describe("<datum-builder> mode seams", () => {
     const formPanel = (): ShadowRoot => shadow(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     const section = (): HTMLElement | null => formPanel().querySelector<HTMLElement>('[data-mode-settings="notes"]');
     expect(section()!.querySelector("summary")!.textContent).toBe("Notes");
-    const select = (): HTMLSelectElement => formPanel().querySelector<HTMLSelectElement>('[data-root-setting="notes.opensAs"]')!;
+    const select = (): HTMLSelectElement =>
+      formPanel().querySelector<HTMLSelectElement>('[data-root-setting="notes.opensAs"]')!;
     expect(select().value).toBe("form");
-    expect(formPanel().querySelector('[data-root-setting-note="notes.opensAs"]')!.textContent).toBe("Default notes: Notes");
+    expect(formPanel().querySelector('[data-root-setting-note="notes.opensAs"]')!.textContent).toBe(
+      "Default notes: Notes"
+    );
 
     // A choice is a draft on the form root: Unsaved, nothing written until Save.
     select().value = "notes";
@@ -1236,12 +1320,15 @@ describe("<datum-builder> mode seams", () => {
     await until(() => pdf.selected === "letter");
     expect(label(element)).toMatchObject({ name: "LETTER", badges: ["Default"] });
     // Beside the Default pill, the pill first.
-    pdf.list = pdf.list.map((document) => (document.id === "letter" ? { ...document, badge: "Conditional" } : document));
+    pdf.list = pdf.list.map((document) =>
+      document.id === "letter" ? { ...document, badge: "Conditional" } : document
+    );
     pdf.notify();
     expect(label(element)).toMatchObject({ name: "LETTER", badges: ["Default", "Conditional"] });
 
     const menu = shadow(element).querySelector<HTMLElement>("[data-document-menu-popover]")!;
-    const item = (action: string): HTMLButtonElement => menu.querySelector<HTMLButtonElement>(`[data-document-action="${action}"]`)!;
+    const item = (action: string): HTMLButtonElement =>
+      menu.querySelector<HTMLButtonElement>(`[data-document-action="${action}"]`)!;
     shadow(element).querySelector<HTMLElement>("[data-document-menu]")!.click();
     expect(item("move-up").textContent).toBe("Move up");
     expect(item("move-up").disabled).toBe(true);
@@ -1298,7 +1385,9 @@ describe("<datum-builder> mode seams", () => {
     const formPanel = (): ShadowRoot => shadow(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     const section = (): HTMLElement | null => formPanel().querySelector<HTMLElement>('[data-mode-settings="notes"]');
     expect(section()!.querySelector("summary")!.textContent).toBe("Notes");
-    expect(section()!.querySelector('[data-root-setting-readonly="notes.order"]')!.textContent).toBe("Which note prints");
+    expect(section()!.querySelector('[data-root-setting-readonly="notes.order"]')!.textContent).toBe(
+      "Which note prints"
+    );
     expect(section()!.querySelector('[data-root-setting-note="notes.order"]')!.textContent).toBe(words);
     // No control, so nothing to draft: the form's Save and "Unsaved" never count it.
     expect(section()!.querySelector("select, input")).toBeNull();
@@ -1317,4 +1406,3 @@ describe("<datum-builder> mode seams", () => {
     expect(listeners.size).toBe(0);
   });
 });
-

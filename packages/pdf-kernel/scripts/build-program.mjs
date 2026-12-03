@@ -35,7 +35,8 @@ writeFileSync(
 // the program (the standard-fonts package decodes its encodings at load). The three decoders get
 // room for the overrun and trim it off; the build fails should a library upgrade move them.
 // Since @cantoo/pdf-lib 2.11 the standard-fonts package ships inside pdf-lib (es/packages/standard-fonts).
-const DECODER_FILES = /[\\/](?:@cantoo[\\/]pdf-lib[\\/]es[\\/]utils[\\/]base64\.js|@cantoo[\\/]pdf-lib[\\/]es[\\/]packages[\\/]standard-fonts[\\/]utils\.js|fontkit[\\/]dist[\\/]browser[\\/]chunks[\\/][^\\/]+\.js)$/;
+const DECODER_FILES =
+  /[\\/](?:@cantoo[\\/]pdf-lib[\\/]es[\\/]utils[\\/]base64\.js|@cantoo[\\/]pdf-lib[\\/]es[\\/]packages[\\/]standard-fonts[\\/]utils\.js|fontkit[\\/]dist[\\/]browser[\\/]chunks[\\/][^\\/]+\.js)$/;
 const EXPECTED_DECODERS = 3;
 let guardedDecoders = 0;
 
@@ -62,18 +63,31 @@ function guardBase64Decoders(source) {
 /** The named exports of a module as inert stand-ins: constants become their name, functions and classes no-ops. */
 function stubExports(source) {
   const names = new Set();
-  for (const match of source.matchAll(/^export\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm)) {
+  for (const match of source.matchAll(
+    /^export\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm
+  )) {
     names.add(match[1]);
   }
   for (const match of source.matchAll(/^export\s*\{([^}]*)\}/gm)) {
     for (const entry of match[1].split(",")) {
-      const name = entry.split(/\s+as\s+/).pop()?.trim();
+      const name = entry
+        .split(/\s+as\s+/)
+        .pop()
+        ?.trim();
       if (name && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) {
         names.add(name);
       }
     }
   }
-  return [...names].map((name) => (/^[A-Z][A-Z0-9_]*$/.test(name) ? `export const ${name} = ${JSON.stringify(name)};` : `export function ${name}() {}`)).join("\n") + "\n";
+  return (
+    [...names]
+      .map((name) =>
+        /^[A-Z][A-Z0-9_]*$/.test(name)
+          ? `export const ${name} = ${JSON.stringify(name)};`
+          : `export function ${name}() {}`
+      )
+      .join("\n") + "\n"
+  );
 }
 
 const result = await build({
@@ -99,7 +113,9 @@ const result = await build({
       name: "datum-pdf-program-resolves",
       setup(pluginBuild) {
         pluginBuild.onResolve({ filter: /^brotli(\/.*)?$/ }, () => ({ path: stubPath }));
-        pluginBuild.onResolve({ filter: /^pako$/ }, () => ({ path: join(root, "node_modules", "pako", "dist", "pako.esm.mjs") }));
+        pluginBuild.onResolve({ filter: /^pako$/ }, () => ({
+          path: join(root, "node_modules", "pako", "dist", "pako.esm.mjs")
+        }));
         // The program is a browser-shaped bundle: Node's own modules never enter it.
         pluginBuild.onResolve({ filter: /^node:/ }, (args) => ({ path: args.path, external: true }));
         // The engine's custom elements never run in the program (a kernel has no DOM), and they
@@ -108,10 +124,13 @@ const result = await build({
         // initializer — then, with the element's own code tree-shaken away, it emits no eager
         // initialization for them at all, and the program answers no ABI. Their re-exports
         // (`export *` in the render barrel) resolve to empty modules here.
-        pluginBuild.onResolve({ filter: /[\/]web-component[\/](?:form-renderer-element|form-host-element|locale-select-element)\.js$/ }, (args) => ({
-          path: join(args.resolveDir, args.path.replace(/\.js$/, ".ts")),
-          namespace: "datum-program-stub"
-        }));
+        pluginBuild.onResolve(
+          { filter: /[\/]web-component[\/](?:form-renderer-element|form-host-element|locale-select-element)\.js$/ },
+          (args) => ({
+            path: join(args.resolveDir, args.path.replace(/\.js$/, ".ts")),
+            namespace: "datum-program-stub"
+          })
+        );
         // The same trap from any other lazily loaded engine module: the program has no loader,
         // so a chunk an `import()` names never loads in it anyway. A builder mode that loads its
         // designer on demand (the journey designer, reached through the engine's root barrel)
@@ -126,7 +145,10 @@ const result = await build({
         );
         // The stub keeps the module's exported names (the builder imports a few by name), each an
         // inert value, so the graph links and nothing of the element remains.
-        pluginBuild.onLoad({ filter: /.*/, namespace: "datum-program-stub" }, (args) => ({ contents: stubExports(readFileSync(args.path, "utf8")), loader: "js" }));
+        pluginBuild.onLoad({ filter: /.*/, namespace: "datum-program-stub" }, (args) => ({
+          contents: stubExports(readFileSync(args.path, "utf8")),
+          loader: "js"
+        }));
         pluginBuild.onLoad({ filter: DECODER_FILES }, (args) => ({
           contents: guardBase64Decoders(readFileSync(args.path, "utf8")),
           loader: "js"
@@ -164,7 +186,12 @@ const packages = collectPackages(carried);
 const licenceProblems = packageProblems(packages);
 writeFileSync(
   join(dist, "datum-pdf.program.LICENSE.txt"),
-  renderLicenceFile({ bundle: "datum-pdf-program", covers: "It covers datum-pdf-program.js, the PDF program a server evaluates in a QuickJS of its own.", packages, legalComments })
+  renderLicenceFile({
+    bundle: "datum-pdf-program",
+    covers: "It covers datum-pdf-program.js, the PDF program a server evaluates in a QuickJS of its own.",
+    packages,
+    legalComments
+  })
 );
 
 const inputs = Object.entries(result.metafile.inputs)
@@ -185,7 +212,9 @@ if (report.bytes > SIZE_BUDGET_BYTES) {
   problems.push(`program is ${report.bytes} bytes, over the ${SIZE_BUDGET_BYTES} budget`);
 }
 if (guardedDecoders !== EXPECTED_DECODERS) {
-  problems.push(`guarded ${guardedDecoders} base64 decoder(s), expected ${EXPECTED_DECODERS} (pdf-lib, standard-fonts, fontkit); a library moved its decoder`);
+  problems.push(
+    `guarded ${guardedDecoders} base64 decoder(s), expected ${EXPECTED_DECODERS} (pdf-lib, standard-fonts, fontkit); a library moved its decoder`
+  );
 }
 if (!output.includes("__datum_pdf")) {
   problems.push("program does not define __datum_pdf");
@@ -207,11 +236,20 @@ try {
   } else {
     // A module left uninitialized can sit under code the globals never touch, and fail only
     // the first request that reaches it: build one small form's document to find out here.
-    const form = { id: "f", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: {} }] } };
+    const form = {
+      id: "f",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: {} }] }
+    };
     const call = runInContext("globalThis.__datum_pdf", context);
-    const reply = JSON.parse(await call(JSON.stringify({ abi, op: "build", form, values: { name: "Ada" }, locale: "en" })));
+    const reply = JSON.parse(
+      await call(JSON.stringify({ abi, op: "build", form, values: { name: "Ada" }, locale: "en" }))
+    );
     if (reply.ok !== true) {
-      problems.push(`program cannot build a document (a module was not initialized?): ${reply.error?.message ?? "no reply"}`);
+      problems.push(
+        `program cannot build a document (a module was not initialized?): ${reply.error?.message ?? "no reply"}`
+      );
     }
   }
 } catch (error) {

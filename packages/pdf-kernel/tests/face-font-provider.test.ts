@@ -52,7 +52,16 @@ const faces = [
 
 function need(overrides: Partial<PdfFontNeed> = {}): { need: PdfFontNeed; warnings: PdfWarning[] } {
   const warnings: PdfWarning[] = [];
-  return { need: { families: ["Lato", "Missing Sans"], scripts: ["Latn"], faces, warn: (warning) => warnings.push(warning), ...overrides }, warnings };
+  return {
+    need: {
+      families: ["Lato", "Missing Sans"],
+      scripts: ["Latn"],
+      faces,
+      warn: (warning) => warnings.push(warning),
+      ...overrides
+    },
+    warnings
+  };
 }
 
 describe("createFaceFontProvider", () => {
@@ -76,7 +85,12 @@ describe("createFaceFontProvider", () => {
     ]);
     expect(Buffer.from(base64ToBytes(resources[0]!.data)).equals(Buffer.from(ttf))).toBe(true);
     // One face that failed is one warning, not a failed document; the others still load.
-    expect(first.warnings).toEqual([{ code: "font.faceFailed", message: expect.stringContaining('"missing.woff" for "Missing Sans" could not be loaded (404)') }]);
+    expect(first.warnings).toEqual([
+      {
+        code: "font.faceFailed",
+        message: expect.stringContaining('"missing.woff" for "Missing Sans" could not be loaded (404)')
+      }
+    ]);
 
     await provider.resolve(need({ themeId: "gcds" }).need);
     expect(reads.filter((location) => location.includes("lato-400"))).toHaveLength(1);
@@ -103,7 +117,12 @@ describe("createFaceFontProvider", () => {
 
     const none = need({ themeId: "datum-pdf", faces: lato, families: ["Lato"] });
     expect(await provider.resolve(none.need)).toEqual([]);
-    expect(none.warnings).toEqual([{ code: "font.faceFailed", message: expect.stringContaining('No font folder is configured for the PDF theme "datum-pdf"') }]);
+    expect(none.warnings).toEqual([
+      {
+        code: "font.faceFailed",
+        message: expect.stringContaining('No font folder is configured for the PDF theme "datum-pdf"')
+      }
+    ]);
   });
 
   it("reports a file that is not a font as a warning too, and loads nothing for families the document does not name", async () => {
@@ -128,7 +147,9 @@ describe("createFaceFontProvider", () => {
     });
     const ttc = need({ families: ["Lato"], faces: [{ family: "Lato", file: "lato.ttc" }] });
     expect(await collection.resolve(ttc.need)).toEqual([]);
-    expect(ttc.warnings).toEqual([{ code: "font.faceFailed", message: expect.stringContaining("TrueType collection") }]);
+    expect(ttc.warnings).toEqual([
+      { code: "font.faceFailed", message: expect.stringContaining("TrueType collection") }
+    ]);
 
     const other = need({ families: ["Something Else"] });
     expect(await provider.resolve(other.need)).toEqual([]);

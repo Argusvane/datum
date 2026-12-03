@@ -18,7 +18,11 @@ afterEach(() => {
 
 function definition(options: Array<{ value: string; label: string }>): FormDefinition {
   const base = sampleDefinition();
-  base.root.children!.content!.splice(1, 0, { id: "contact", type: "select", configuration: { label: "Contact", options } });
+  base.root.children!.content!.splice(1, 0, {
+    id: "contact",
+    type: "select",
+    configuration: { label: "Contact", options }
+  });
   return base;
 }
 
@@ -29,10 +33,15 @@ const A = [
 const B = [{ value: "post", label: "Post" }];
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const optionsDialog = (element: DatumFormBuilderElement): HTMLDialogElement | null => inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const optionsDialog = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
+  inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
 const optionsOf = (element: DatumFormBuilderElement): unknown =>
-  (element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === "contact")!.configuration as Record<string, unknown>).options;
+  (
+    element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === "contact")!
+      .configuration as Record<string, unknown>
+  ).options;
 
 async function select(element: DatumFormBuilderElement, id: string): Promise<void> {
   element.builder!.controller.select(id);

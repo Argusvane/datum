@@ -57,7 +57,9 @@ export function sampleDefinition(): FormDefinition {
       ]
     },
     // The French wording of the one translated text, in the form's own map.
-    translations: { "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } } },
+    translations: {
+      "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } }
+    },
     root: {
       id: "root",
       type: "form",
@@ -108,9 +110,13 @@ export function withEngineWords(
   locale: string,
   words: { texts?: Record<string, string>; messages?: Record<string, string> }
 ): FormDefinition {
-  const entries = (table: Record<string, string> | undefined) => Object.fromEntries(Object.entries(table ?? {}).map(([key, text]) => [key, { text, source: "x" }]));
+  const entries = (table: Record<string, string> | undefined) =>
+    Object.fromEntries(Object.entries(table ?? {}).map(([key, text]) => [key, { text, source: "x" }]));
   const translations = { ...(definition.translations ?? {}) } as Record<string, Record<string, unknown>>;
-  translations[locale] = { ...(translations[locale] ?? {}), texts: { form: entries(words.texts), messages: entries(words.messages) } };
+  translations[locale] = {
+    ...(translations[locale] ?? {}),
+    texts: { form: entries(words.texts), messages: entries(words.messages) }
+  };
   return { ...definition, translations: translations as NonNullable<FormDefinition["translations"]> };
 }
 
@@ -130,33 +136,52 @@ export async function modesReady(element: ModesHost, timeoutMs = 4000): Promise<
   await until(
     () =>
       (!element.featureEnabled("pdf") || element.hiddenWorkspaces.includes("pdf") || element.pdfMode !== undefined) &&
-      (!element.featureEnabled("journeys") || element.hiddenWorkspaces.includes("journeys") || element.journeyMode !== undefined),
+      (!element.featureEnabled("journeys") ||
+        element.hiddenWorkspaces.includes("journeys") ||
+        element.journeyMode !== undefined),
     timeoutMs
   );
 }
 
 // Journey fixtures shared by the journey tests.
-const YES_NO = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+const YES_NO = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" }
+];
 
 /** A four-page journey: about, residence (resident yes) or overseas (otherwise), contact. */
 export function branchingJourneyForm(): FormDefinition {
   const journey: Journey = {
     id: "apply",
     pages: [
-      { id: "about", title: "About you", components: ["resident"], routes: [{ when: 'resident != "yes"', to: "overseas" }] },
+      {
+        id: "about",
+        title: "About you",
+        components: ["resident"],
+        routes: [{ when: 'resident != "yes"', to: "overseas" }]
+      },
       { id: "residence", title: "Where you live", components: ["province"], routes: [{ to: "contact" }] },
       { id: "overseas", title: "Where you live abroad", components: ["country"] },
       { id: "contact", title: "How to reach you", components: ["email"], routes: [{ to: "$end" }] }
     ]
   };
   return {
-    id: "gj3", version: "1.0.0", schemaVersion: "1",
-    root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [
-      { id: "resident", type: "radio", configuration: { label: "Resident?", required: true, options: YES_NO } },
-      { id: "province", type: "text", configuration: { label: "Province", required: true } },
-      { id: "country", type: "text", configuration: { label: "Country", required: true } },
-      { id: "email", type: "text", configuration: { label: "Email", required: true } }
-    ] } },
+    id: "gj3",
+    version: "1.0.0",
+    schemaVersion: "1",
+    root: {
+      id: "root",
+      type: "form",
+      configuration: { title: "T" },
+      children: {
+        content: [
+          { id: "resident", type: "radio", configuration: { label: "Resident?", required: true, options: YES_NO } },
+          { id: "province", type: "text", configuration: { label: "Province", required: true } },
+          { id: "country", type: "text", configuration: { label: "Country", required: true } },
+          { id: "email", type: "text", configuration: { label: "Email", required: true } }
+        ]
+      }
+    },
     journey: { journeys: [journey] }
   } as unknown as FormDefinition;
 }
@@ -178,7 +203,8 @@ export function journeyTitleOf(heading: Element | null | undefined): string | un
   const text = heading.textContent ?? "";
   return (text.startsWith(count) ? text.slice(count.length) : text).trim();
 }
-export const journeyHeading = (el: DatumFormElement) => journeyTitleOf(el.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
+export const journeyHeading = (el: DatumFormElement) =>
+  journeyTitleOf(el.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
 export async function onJourneyPage(el: DatumFormElement, title: string): Promise<ShadowRoot> {
   await until(() => journeyHeading(el) === title);
   return el.renderer!.shadowRoot!;

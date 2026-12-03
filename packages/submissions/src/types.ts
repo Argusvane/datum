@@ -261,7 +261,12 @@ export interface SubmissionRecord {
   pdf?: StoredPdf;
   signatures?: { envelope: SignatureStatusSummary; pdf?: SignatureStatusSummary };
   /** For a record that came back out of a PDF (PDF import). */
-  importedFrom?: { fileName?: string; sha256: string; method: "attachment" | "template-fields"; signatureStatus?: SignatureStatus };
+  importedFrom?: {
+    fileName?: string;
+    sha256: string;
+    method: "attachment" | "template-fields";
+    signatureStatus?: SignatureStatus;
+  };
 }
 
 export interface RecordFilter {
@@ -315,7 +320,11 @@ export interface StoredKeyMaterial {
  * past what the sandbox reads (`definition.tooDeep`). The same run fails the same way, so none of them
  * is ever a verdict on the answers: a refusal of the whole call, 503 with the run's own code.
  */
-export const RUN_FAILED_CODES: ReadonlySet<string> = new Set(["wasm.execution_error", "outcome_too_large", "definition.tooDeep"]);
+export const RUN_FAILED_CODES: ReadonlySet<string> = new Set([
+  "wasm.execution_error",
+  "outcome_too_large",
+  "definition.tooDeep"
+]);
 
 export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "definition.tooDeep";
 

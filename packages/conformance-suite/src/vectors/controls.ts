@@ -1,4 +1,10 @@
-import { CONTROL_VALUES, CONSTRUCTOR_MARKER, POLLUTION_MARKER, STRAY_MARKER, TOSTRING_MARKER } from "../fixtures/controls.js";
+import {
+  CONTROL_VALUES,
+  CONSTRUCTOR_MARKER,
+  POLLUTION_MARKER,
+  STRAY_MARKER,
+  TOSTRING_MARKER
+} from "../fixtures/controls.js";
 import { accepted, all, RUNS, TESTS, vector } from "./helpers.js";
 import type { Vector } from "./schema.js";
 
@@ -60,7 +66,9 @@ export const CONTROL_VECTORS: Vector[] = [
     class: "control",
     severity: "S3",
     attacker: "filler",
-    provenance: { tests: [{ path: TESTS.parity, name: "produces byte-identical outcomes for sanitization and constraint cases" }] },
+    provenance: {
+      tests: [{ path: TESTS.parity, name: "produces byte-identical outcomes for sanitization and constraint cases" }]
+    },
     input: { kind: "values", values: CONTROL_VALUES["CTL-05"]() },
     expect: all(
       accepted(true),
@@ -71,11 +79,14 @@ export const CONTROL_VECTORS: Vector[] = [
   }),
   vector({
     id: "CTL-06",
-    title: "Hostile keys (__proto__, constructor, toString) and 10,000 unknown keys neither pollute nor reach the stored values",
+    title:
+      "Hostile keys (__proto__, constructor, toString) and 10,000 unknown keys neither pollute nor reach the stored values",
     class: "control",
     severity: "S2",
     attacker: "filler",
-    provenance: { tests: [{ path: TESTS.parity, name: "treats ids and keys named after Object.prototype members as data" }] },
+    provenance: {
+      tests: [{ path: TESTS.parity, name: "treats ids and keys named after Object.prototype members as data" }]
+    },
     input: { kind: "values", values: CONTROL_VALUES["CTL-06"]() },
     expect: all(
       accepted(true),
@@ -90,7 +101,11 @@ export const CONTROL_VECTORS: Vector[] = [
         fixture: { definition: "base", hostOptions: { maxEvalMs: 5000 } },
         programOnly: true,
         input: { kind: "values", values: CONTROL_VALUES["CTL-06-bulk"]() },
-        expect: all(accepted(true), { op: "valuesExcludeText", text: ["bulk0", "bulk9999"] }, { op: "golden", key: "CTL-01" })
+        expect: all(
+          accepted(true),
+          { op: "valuesExcludeText", text: ["bulk0", "bulk9999"] },
+          { op: "golden", key: "CTL-01" }
+        )
       },
       {
         id: "next-run-is-clean",

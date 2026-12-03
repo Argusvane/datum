@@ -9,7 +9,8 @@ const define = (name, make) => {
   if (!customElements.get(name)) customElements.define(name, make());
 };
 
-const CHOICE_CSS = ":host{display:inline-flex;align-items:center;gap:.5em;min-height:1.5em;cursor:pointer}:host([disabled]){cursor:default;opacity:.6}[part=box]{display:inline-block;width:1em;height:1em;border:1px solid currentColor}:host([data-checked]) [part=box]{background:currentColor}";
+const CHOICE_CSS =
+  ":host{display:inline-flex;align-items:center;gap:.5em;min-height:1.5em;cursor:pointer}:host([disabled]){cursor:default;opacity:.6}[part=box]{display:inline-block;width:1em;height:1em;border:1px solid currentColor}:host([data-checked]) [part=box]{background:currentColor}";
 
 /** A form-associated choice: its role is in ElementInternals only; click and Space toggle it unless `disabled` or `readonly`. */
 const choice = (role) => () =>
@@ -21,7 +22,8 @@ const choice = (role) => () =>
       super();
       this.#internals.role = role;
       this.#internals.ariaChecked = "false";
-      this.attachShadow({ mode: "open" }).innerHTML = `<style>${CHOICE_CSS}</style><span part="box" aria-hidden="true"></span><slot></slot>`;
+      this.attachShadow({ mode: "open" }).innerHTML =
+        `<style>${CHOICE_CSS}</style><span part="box" aria-hidden="true"></span><slot></slot>`;
       this.addEventListener("click", () => this.#toggle());
       this.addEventListener("keydown", (event) => {
         if (event.key === " ") {
@@ -56,64 +58,74 @@ define("bc-fixture-radio", choice("radio"));
 define("bc-fixture-checkbox", choice("checkbox"));
 
 /** A select drawn as a combobox in the host's shadow root; it shows the chosen option's label (the suite never operates it: VAL-05 skips). */
-define("bc-fixture-select", () =>
-  class extends HTMLElement {
-    static formAssociated = true;
-    #value = "";
-    #choices = [];
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML = `<div role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" style="display:inline-block;min-width:10em;padding:.25em;border:1px solid currentColor"></div>`;
+define(
+  "bc-fixture-select",
+  () =>
+    class extends HTMLElement {
+      static formAssociated = true;
+      #value = "";
+      #choices = [];
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML =
+          `<div role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" style="display:inline-block;min-width:10em;padding:.25em;border:1px solid currentColor"></div>`;
+      }
+      get value() {
+        return this.#value;
+      }
+      set value(next) {
+        this.#value = String(next ?? "");
+        this.#caption();
+      }
+      set choices(next) {
+        this.#choices = next;
+        this.#caption();
+      }
+      #caption() {
+        const box = this.shadowRoot.querySelector("[role=combobox]");
+        box.textContent =
+          this.#choices.find((option) => option.value === this.#value)?.label ?? this.getAttribute("placeholder") ?? "";
+      }
     }
-    get value() {
-      return this.#value;
-    }
-    set value(next) {
-      this.#value = String(next ?? "");
-      this.#caption();
-    }
-    set choices(next) {
-      this.#choices = next;
-      this.#caption();
-    }
-    #caption() {
-      const box = this.shadowRoot.querySelector("[role=combobox]");
-      box.textContent = this.#choices.find((option) => option.value === this.#value)?.label ?? this.getAttribute("placeholder") ?? "";
-    }
-  }
 );
 
 /** A button whose `role="button"` element is inside its shadow root; the host has no role. */
-define("bc-fixture-action", () =>
-  class extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open" }).innerHTML = `<span role="button" tabindex="0" style="display:inline-block;padding:.4em 1em;border:1px solid currentColor;cursor:pointer"><slot></slot></span>`;
+define(
+  "bc-fixture-action",
+  () =>
+    class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML =
+          `<span role="button" tabindex="0" style="display:inline-block;padding:.4em 1em;border:1px solid currentColor;cursor:pointer"><slot></slot></span>`;
+      }
     }
-  }
 );
 
 /**
  * A link the way a FAST anchor draws it: the host carries the words (its text) and the role (ElementInternals),
  * and appends an empty, inert proxy `a[href]` over itself to its light DOM; the host's shadow root only slots.
  */
-define("bc-fixture-link", () =>
-  class extends HTMLElement {
-    constructor() {
-      super();
-      this.attachShadow({ mode: "open" }).innerHTML = `<style>:host{position:relative;display:inline-block}</style><slot></slot>`;
-      this.attachInternals().role = "link";
+define(
+  "bc-fixture-link",
+  () =>
+    class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML =
+          `<style>:host{position:relative;display:inline-block}</style><slot></slot>`;
+        this.attachInternals().role = "link";
+      }
+      connectedCallback() {
+        if (this.querySelector("a")) return;
+        const proxy = document.createElement("a");
+        proxy.setAttribute("href", this.getAttribute("href") ?? "");
+        proxy.tabIndex = -1;
+        proxy.setAttribute("aria-hidden", "true");
+        proxy.style.cssText = "position:absolute;inset:0";
+        this.append(proxy);
+      }
     }
-    connectedCallback() {
-      if (this.querySelector("a")) return;
-      const proxy = document.createElement("a");
-      proxy.setAttribute("href", this.getAttribute("href") ?? "");
-      proxy.tabIndex = -1;
-      proxy.setAttribute("aria-hidden", "true");
-      proxy.style.cssText = "position:absolute;inset:0";
-      this.append(proxy);
-    }
-  }
 );
 
 export const createBinding = (lit, datum) => {
@@ -123,9 +135,12 @@ export const createBinding = (lit, datum) => {
   const invalid = (s) => (s.invalid ? "true" : undefined);
   const label = (s) => html`<span class="bc-fixture-label" id=${s.labelId}>${s.label}</span>`;
   /** The hint, the errors and the notices, each with the id Datum describes the control by. */
-  const messages = (s) => html`${s.hint ? html`<div id=${ifDefined(s.hintId)}>${s.hint}</div>` : nothing}${s.errors.length ? html`<div id=${ifDefined(s.errorId)}>${s.errors.join("; ")}</div>` : nothing}${s.notices.length
-    ? html`<div id=${ifDefined(s.noticeId)}>${s.notices.map((notice) => html`<div>${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")} ${notice.message}</div>`)}</div>`
-    : nothing}`;
+  const messages = (s) =>
+    html`${s.hint ? html`<div id=${ifDefined(s.hintId)}>${s.hint}</div>` : nothing}${s.errors.length ? html`<div id=${ifDefined(s.errorId)}>${s.errors.join("; ")}</div>` : nothing}${
+      s.notices.length
+        ? html`<div id=${ifDefined(s.noticeId)}>${s.notices.map((notice) => html`<div>${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")} ${notice.message}</div>`)}</div>`
+        : nothing
+    }`;
   const choiceOf = (tag, s, option) =>
     tag === "radio"
       ? html`<bc-fixture-radio id=${option.id} value=${option.value} .checked=${live(option.checked)} ?readonly=${s.readOnly} ?disabled=${s.disabled}>${option.label}</bc-fixture-radio>`
@@ -166,7 +181,11 @@ export const createBinding = (lit, datum) => {
         aria-labelledby=${s.labelId}
         aria-describedby=${ifDefined(describedBy(s))}
         @change=${(event) => {
-          on.input(Array.from(event.currentTarget.querySelectorAll("bc-fixture-checkbox")).filter((box) => box.checked).map((box) => box.value));
+          on.input(
+            Array.from(event.currentTarget.querySelectorAll("bc-fixture-checkbox"))
+              .filter((box) => box.checked)
+              .map((box) => box.value)
+          );
           on.commit();
         }}
       >
@@ -238,10 +257,21 @@ export const createBinding = (lit, datum) => {
       <h2 id=${state.headingId}>${state.heading}</h2>
       <ul>
         ${state.formEntries.map((entry) => html`<li>${entry.text}</li>`)}${entries.map(
-          (entry) => html`<li><bc-fixture-link href=${entry.href} @click=${(event) => { event.preventDefault(); entry.focus(); }}>${entry.text}</bc-fixture-link></li>`
+          (entry) =>
+            html`<li><bc-fixture-link href=${entry.href} @click=${(event) => {
+              event.preventDefault();
+              entry.focus();
+            }}>${entry.text}</bc-fixture-link></li>`
         )}
       </ul>
     </div>`;
 
-  return { ...datum, id: "custom-controls", designSystem: { name: "custom-controls fixture" }, components: { ...datum.components, radio, checkboxes, checkbox, select }, page, summary };
+  return {
+    ...datum,
+    id: "custom-controls",
+    designSystem: { name: "custom-controls fixture" },
+    components: { ...datum.components, radio, checkboxes, checkbox, select },
+    page,
+    summary
+  };
 };

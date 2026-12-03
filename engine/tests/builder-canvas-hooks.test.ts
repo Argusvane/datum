@@ -3,9 +3,18 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { BUILDER_DRAG_MIME_TYPE } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { buildCanvasHooks } from "../form-engine/builder/web-component/canvas-hooks.js";
-import { dropZoneOnPath, markDropZones, zoneInsertion, zoneItems } from "../form-engine/builder/web-component/builder-shared.js";
+import {
+  dropZoneOnPath,
+  markDropZones,
+  zoneInsertion,
+  zoneItems
+} from "../form-engine/builder/web-component/builder-shared.js";
 import { buildNestedTreeView } from "../form-engine/builder/tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { html, render } from "../form-engine/render/live/lit.js";
@@ -34,16 +43,49 @@ const tree = (): ComponentNode =>
     children: {
       content: [
         { id: "name", type: "text", configuration: { label: "Full name" } },
-        { id: "addr", type: "grid", configuration: { columns: 2 }, children: { column_1: [{ id: "city", type: "text", configuration: { label: "City" } }] } },
-        { id: "flow", type: "panel", configuration: {}, children: { content: [{ id: "zip", type: "text", configuration: { label: "Zip" } }, { id: "zip2", type: "text", configuration: { label: "Zip 2" } }] } },
+        {
+          id: "addr",
+          type: "grid",
+          configuration: { columns: 2 },
+          children: { column_1: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+        },
+        {
+          id: "flow",
+          type: "panel",
+          configuration: {},
+          children: {
+            content: [
+              { id: "zip", type: "text", configuration: { label: "Zip" } },
+              { id: "zip2", type: "text", configuration: { label: "Zip 2" } }
+            ]
+          }
+        },
         { id: "group", type: "fieldset", configuration: { label: "Newsletter" }, children: { content: [] } },
-        { id: "tabs", type: "tabs", configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }, children: { a: [{ id: "ta", type: "text", configuration: { label: "In A" } }], b: [] } },
+        {
+          id: "tabs",
+          type: "tabs",
+          configuration: {
+            tabs: [
+              { id: "a", label: "A" },
+              { id: "b", label: "B" }
+            ]
+          },
+          children: { a: [{ id: "ta", type: "text", configuration: { label: "In A" } }], b: [] }
+        },
         { id: "pick", type: "select", configuration: { label: "Pick" } }
       ]
     }
   }) as ComponentNode;
 
-async function mount(root: ComponentNode = tree(), selected?: string): Promise<{ canvas: DatumBuilderCanvasElement; controller: BuilderController; renderer: DatumFormRendererElement; form: ShadowRoot }> {
+async function mount(
+  root: ComponentNode = tree(),
+  selected?: string
+): Promise<{
+  canvas: DatumBuilderCanvasElement;
+  controller: BuilderController;
+  renderer: DatumFormRendererElement;
+  form: ShadowRoot;
+}> {
   const controller = new BuilderController({ initialRoot: root });
   if (selected !== undefined) {
     controller.select(selected);
@@ -63,10 +105,13 @@ async function settled(renderer: DatumFormRendererElement): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-const node = (form: ShadowRoot, id: string): HTMLElement => form.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
+const node = (form: ShadowRoot, id: string): HTMLElement =>
+  form.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
 /** A child of `element` matching `selector` (jsdom reads nothing under `:scope` in a shadow tree). */
-const child = (element: Element, selector: string): HTMLElement | undefined => [...element.children].find((el) => el.matches(selector)) as HTMLElement | undefined;
-const zone = (form: ShadowRoot, parentId: string, slotId: string): HTMLElement | null => form.querySelector<HTMLElement>(`[data-dropzone][data-parent-id="${parentId}"][data-slot-id="${slotId}"]`);
+const child = (element: Element, selector: string): HTMLElement | undefined =>
+  [...element.children].find((el) => el.matches(selector)) as HTMLElement | undefined;
+const zone = (form: ShadowRoot, parentId: string, slotId: string): HTMLElement | null =>
+  form.querySelector<HTMLElement>(`[data-dropzone][data-parent-id="${parentId}"][data-slot-id="${slotId}"]`);
 
 describe("a field on the canvas", () => {
   it("is a node inside the renderer's wrapper, its grip beside the binding's leaf, which is inert", async () => {
@@ -89,9 +134,23 @@ describe("a field on the canvas", () => {
   // buttons; under `inert` a real browser never delivers their click. jsdom ignores `inert`, so
   // the attribute is what is checked; the Tab order still leaves them out.
   it("leaves a designer's own type live (no inert), its buttons out of the Tab order", async () => {
-    const face = { kind: "field" as const, template: () => html`<p>Question</p><button type="button" data-journey-fix="ask-differently">Ask differently here</button>` };
+    const face = {
+      kind: "field" as const,
+      template: () =>
+        html`<p>Question</p><button type="button" data-journey-fix="ask-differently">Ask differently here</button>`
+    };
     const controller = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "q", type: "own-face", configuration: {} }, { id: "name", type: "text", configuration: { label: "Name" } }] } } as ComponentNode,
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            { id: "q", type: "own-face", configuration: {} },
+            { id: "name", type: "text", configuration: { label: "Name" } }
+          ]
+        }
+      } as ComponentNode,
       canvasComponents: { "own-face": face }
     });
     const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
@@ -110,10 +169,14 @@ describe("a field on the canvas", () => {
   });
 
   it("builds an inert leaf unless the type is a live one", () => {
-    const model = (type: string) => ({ id: "x", type, visible: true, node: { id: "x", type, configuration: {} } }) as never;
+    const model = (type: string) =>
+      ({ id: "x", type, visible: true, node: { id: "x", type, configuration: {} } }) as never;
     const hooks = buildCanvasHooks({ selectedId: undefined, declaredSlots: new Map(), liveTypes: new Set(["own"]) });
     const host = document.createElement("div");
-    render(html`${hooks.decorateField!(model("own"), html`<b></b>`)}${hooks.decorateField!(model("text"), html`<i></i>`)}`, host);
+    render(
+      html`${hooks.decorateField!(model("own"), html`<b></b>`)}${hooks.decorateField!(model("text"), html`<i></i>`)}`,
+      host
+    );
     const leaves = [...host.querySelectorAll(".db-leaf")];
     expect(leaves.map((leaf) => leaf.hasAttribute("inert"))).toEqual([false, true]);
   });
@@ -128,7 +191,9 @@ describe("a field on the canvas", () => {
 
   it("is the selected one alone", async () => {
     const { form, renderer } = await mount(tree(), "name");
-    expect([...form.querySelectorAll<HTMLElement>(".db-selected")].map((el) => el.dataset.componentId)).toEqual(["name"]);
+    expect([...form.querySelectorAll<HTMLElement>(".db-selected")].map((el) => el.dataset.componentId)).toEqual([
+      "name"
+    ]);
     expect(renderer.hasAttribute("data-db-root-selected")).toBe(false);
   });
 });
@@ -136,7 +201,12 @@ describe("a field on the canvas", () => {
 describe("a container on the canvas", () => {
   it("is a node with its grip and its type chip, around the binding's drawing, never inert", async () => {
     const { form } = await mount();
-    for (const [id, type] of [["addr", "grid"], ["flow", "panel"], ["group", "fieldset"], ["tabs", "tabs"]] as const) {
+    for (const [id, type] of [
+      ["addr", "grid"],
+      ["flow", "panel"],
+      ["group", "fieldset"],
+      ["tabs", "tabs"]
+    ] as const) {
       const box = node(form, id);
       expect(box.classList.contains("db-node--container")).toBe(true);
       expect(box.parentElement!.matches(`.datum-live-container[data-container-id="${id}"]`)).toBe(true);
@@ -161,7 +231,11 @@ describe("a container on the canvas", () => {
   it("hangs a nested container's chip at its end corner, clear of the parent's legend", async () => {
     const root = tree();
     const group = root.children!["content"]!.find((entry) => entry.id === "group")!;
-    group.children = { content: [{ id: "inner", type: "fieldset", configuration: { label: "Inner" }, children: { content: [] } } as ComponentNode] };
+    group.children = {
+      content: [
+        { id: "inner", type: "fieldset", configuration: { label: "Inner" }, children: { content: [] } } as ComponentNode
+      ]
+    };
     const { form } = await mount(root);
     const inner = getComputedStyle(child(node(form, "inner"), ".db-tag")!);
     expect(inner.insetInlineEnd).toBe("0px");
@@ -175,7 +249,12 @@ describe("a container on the canvas", () => {
     const root = tree();
     root.children!["content"]!.push(
       { id: "gone", type: "text", configuration: { label: "Gone", hidden: true } } as ComponentNode,
-      { id: "gonebox", type: "fieldset", configuration: { label: "Gone box", hidden: true }, children: { content: [] } } as ComponentNode
+      {
+        id: "gonebox",
+        type: "fieldset",
+        configuration: { label: "Gone box", hidden: true },
+        children: { content: [] }
+      } as ComponentNode
     );
     const { form } = await mount(root);
     for (const id of ["gone", "gonebox"]) {
@@ -191,7 +270,12 @@ describe("a container on the canvas", () => {
   });
 
   it("draws a layout grid with no children key as its configured columns, each a drop zone", async () => {
-    const { form } = await mount({ id: "root", type: "form", configuration: {}, children: { content: [{ id: "g", type: "grid", configuration: { columns: 2 } }] } } as ComponentNode);
+    const { form } = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "g", type: "grid", configuration: { columns: 2 } }] }
+    } as ComponentNode);
     expect(zone(form, "g", "column_1")!.textContent).toBe("Drop components here.");
     expect(zone(form, "g", "column_2")!.textContent).toBe("Drop components here.");
   });
@@ -228,7 +312,8 @@ describe("a container on the canvas", () => {
   // The tab list's roving tabindex is written again on each switch; the canvas stays one Tab stop.
   it("keeps every tab out of the Tab order after a tab switch and a selection", async () => {
     const { form, renderer, controller } = await mount();
-    const stops = (): string[] => [...form.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => tab.getAttribute("tabindex") ?? "");
+    const stops = (): string[] =>
+      [...form.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => tab.getAttribute("tabindex") ?? "");
     expect(stops()).toEqual(["-1", "-1"]);
     [...form.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent!.trim() === "B")!.click();
     await settled(renderer);
@@ -237,7 +322,9 @@ describe("a container on the canvas", () => {
     await settled(renderer);
     expect(stops()).toEqual(["-1", "-1"]);
     // What the binding wrote last is what preview gives back.
-    const selectedTab = [...form.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.getAttribute("aria-selected") === "true")!;
+    const selectedTab = [...form.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (tab) => tab.getAttribute("aria-selected") === "true"
+    )!;
     expect(selectedTab.getAttribute("data-db-inert")).toBe("0");
   });
 });
@@ -256,7 +343,12 @@ describe("steps on the canvas", () => {
             configuration: {},
             children: {
               content: [
-                { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] } },
+                {
+                  id: "about",
+                  type: "step",
+                  configuration: { label: "About you" },
+                  children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] }
+                },
                 { id: "contact", type: "step", configuration: { label: "Contact" }, children: { content: [] } }
               ]
             }
@@ -286,14 +378,26 @@ describe("the form root on the canvas", () => {
     expect(root.getAttribute("data-parent-id")).toBe("root");
     expect(root.getAttribute("data-slot-id")).toBe("content");
     expect(form.querySelector('[data-db-handle="root"]')).toBeNull();
-    expect(zoneItems(root).map((item) => item.dataset.componentId ?? item.dataset.containerId)).toEqual(["name", "addr", "flow", "group", "tabs", "pick"]);
+    expect(zoneItems(root).map((item) => item.dataset.componentId ?? item.dataset.containerId)).toEqual([
+      "name",
+      "addr",
+      "flow",
+      "group",
+      "tabs",
+      "pick"
+    ]);
     controller.select("root");
     await settled(renderer);
     expect(renderer.hasAttribute("data-db-root-selected")).toBe(true);
   });
 
   it("says where the first component goes in a wholly empty form, and takes a drop there", async () => {
-    const { canvas, form } = await mount({ id: "root", type: "form", configuration: {}, children: { content: [] } } as ComponentNode);
+    const { canvas, form } = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [] }
+    } as ComponentNode);
     const prompt = canvas.shadowRoot!.querySelector<HTMLElement>("[data-canvas-empty-root]")!;
     expect(prompt.hidden).toBe(false);
     expect(prompt.textContent).toBe("Drop components here to build the form.");
@@ -302,15 +406,30 @@ describe("the form root on the canvas", () => {
 
   it("keeps that invitation while the form holds only the Submit button a new form starts with, and not once anything else is placed", async () => {
     const submit = { id: "submit", type: "button", configuration: { label: "Submit", action: "submit" } };
-    const starting = await mount({ id: "root", type: "form", configuration: {}, children: { content: [submit] } } as ComponentNode);
+    const starting = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [submit] }
+    } as ComponentNode);
     const prompt = starting.canvas.shadowRoot!.querySelector<HTMLElement>("[data-canvas-empty-root]")!;
     expect(prompt.hidden).toBe(false);
     expect(prompt.textContent).toBe("Drop components here to build the form.");
 
     // A button the author changed is a component of theirs, and so is a second one.
-    const renamed = await mount({ id: "root", type: "form", configuration: {}, children: { content: [{ ...submit, configuration: { label: "Send", action: "submit" } }] } } as ComponentNode);
+    const renamed = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ ...submit, configuration: { label: "Send", action: "submit" } }] }
+    } as ComponentNode);
     expect(renamed.canvas.shadowRoot!.querySelector<HTMLElement>("[data-canvas-empty-root]")!.hidden).toBe(true);
-    const two = await mount({ id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }, submit] } } as ComponentNode);
+    const two = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }, submit] }
+    } as ComponentNode);
     expect(two.canvas.shadowRoot!.querySelector<HTMLElement>("[data-canvas-empty-root]")!.hidden).toBe(true);
   });
 });
@@ -323,10 +442,21 @@ describe("a drop on the canvas", () => {
       types: [BUILDER_DRAG_MIME_TYPE],
       effectAllowed: "copy",
       dropEffect: "none",
-      getData: (type: string) => (type === BUILDER_DRAG_MIME_TYPE ? JSON.stringify({ kind: "template-component", component: { id: "added", type: "text", configuration: { label: "Added" } } }) : ""),
+      getData: (type: string) =>
+        type === BUILDER_DRAG_MIME_TYPE
+          ? JSON.stringify({
+              kind: "template-component",
+              component: { id: "added", type: "text", configuration: { label: "Added" } }
+            })
+          : "",
       setData: () => undefined
     };
-    const event = (type: string): Event => Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), { dataTransfer: transfer, clientX: 0, clientY: 0 });
+    const event = (type: string): Event =>
+      Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+        dataTransfer: transfer,
+        clientX: 0,
+        clientY: 0
+      });
     target.dispatchEvent(event("dragover"));
     const marker = form.querySelector<HTMLElement>(".db-marker")!;
     // jsdom lays nothing out: the pointer is past every component, so the marker follows the last.
@@ -348,7 +478,11 @@ describe("the canvas and the live form", () => {
     document.body.append(live);
     await settled(live);
     // The canvas takes the leaf's controls out of the Tab order; what the binding drew is otherwise the same.
-    const clean = (markup: string): string => markup.replace(/ data-db-inert="[^"]*"/g, "").replace(/ tabindex="-1"/g, "").replace(/<!--[^>]*-->/g, "");
+    const clean = (markup: string): string =>
+      markup
+        .replace(/ data-db-inert="[^"]*"/g, "")
+        .replace(/ tabindex="-1"/g, "")
+        .replace(/<!--[^>]*-->/g, "");
     for (const id of ["name", "city", "pick", "ta"]) {
       const leaf = child(node(form, id), ".db-leaf")!;
       const wrapper = live.shadowRoot!.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`)!;
@@ -363,7 +497,10 @@ describe("the canvas's bar across a commit", () => {
   it("keeps the text it already shows, and still follows a new name", async () => {
     const { canvas, controller, renderer } = await mount(tree(), "name");
     const shell = canvas.shadowRoot!;
-    const texts = (): (Node | null)[] => ["[data-canvas-zoom-level]", "[data-selection-name]", "[data-try-it]"].map((selector) => shell.querySelector(selector)!.firstChild);
+    const texts = (): (Node | null)[] =>
+      ["[data-canvas-zoom-level]", "[data-selection-name]", "[data-try-it]"].map(
+        (selector) => shell.querySelector(selector)!.firstChild
+      );
     const before = texts();
     expect(before.every((text) => text?.nodeType === Node.TEXT_NODE)).toBe(true);
     controller.setDraftProperty("name", "hint", "As on your passport");
@@ -394,15 +531,41 @@ describe("previewing", () => {
 
 describe("the hooks and the zone helpers on their own", () => {
   it("escape an empty slot's own hint", () => {
-    const hooks = buildCanvasHooks({ selectedId: undefined, rootId: "root", declaredSlots: new Map([["group", ["content", "extra"]]]), emptyHints: new Map([["group", new Map([["extra", "Only <notes> go here."]])]]) });
+    const hooks = buildCanvasHooks({
+      selectedId: undefined,
+      rootId: "root",
+      declaredSlots: new Map([["group", ["content", "extra"]]]),
+      emptyHints: new Map([["group", new Map([["extra", "Only <notes> go here."]])]])
+    });
     const host = document.createElement("div");
-    render(html`${hooks.emptySlot!({ containerId: "group", slotId: "extra" })}${hooks.emptySlot!({ containerId: "group", slotId: "content" })}${hooks.emptySlot!({ containerId: "root", slotId: "content" })}`, host);
-    expect([...host.querySelectorAll(".db-empty")].map((p) => p.textContent)).toEqual(["Only <notes> go here.", "Drop components here.", "Drop components here to build the form."]);
+    render(
+      html`${hooks.emptySlot!({ containerId: "group", slotId: "extra" })}${hooks.emptySlot!({ containerId: "group", slotId: "content" })}${hooks.emptySlot!({ containerId: "root", slotId: "content" })}`,
+      host
+    );
+    expect([...host.querySelectorAll(".db-empty")].map((p) => p.textContent)).toEqual([
+      "Only <notes> go here.",
+      "Drop components here.",
+      "Drop components here to build the form."
+    ]);
     expect(host.querySelector('[data-parent-id="group"][data-slot-id="extra"]')).not.toBeNull();
   });
 
   it("leave a slot whose components share their element with another slot's unmarked", () => {
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "g", type: "fieldset", configuration: {}, children: { one: [{ id: "a", type: "text" }], two: [{ id: "b", type: "text" }] } }] } } as unknown as ComponentNode;
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          {
+            id: "g",
+            type: "fieldset",
+            configuration: {},
+            children: { one: [{ id: "a", type: "text" }], two: [{ id: "b", type: "text" }] }
+          }
+        ]
+      }
+    } as unknown as ComponentNode;
     const host = document.createElement("div");
     host.innerHTML = `<form><div class="datum-live-container" data-container-id="g"><div class="db-node"><div class="shared"><div class="datum-live-field" data-component-id="a"></div><div class="datum-live-field" data-component-id="b"></div></div></div></div></form>`;
     markDropZones(host, buildNestedTreeView(root));
@@ -420,7 +583,11 @@ describe("the hooks and the zone helpers on their own", () => {
   it("write nothing when marked again with nothing moved, and still move a mark that did", async () => {
     const { form } = await mount();
     const marked = (): string[] =>
-      [...form.querySelectorAll<HTMLElement>("[data-db-zone]")].map((el) => ["data-dropzone", "data-parent-id", "data-slot-id", "data-axis", "data-db-root"].map((name) => `${name}=${el.getAttribute(name)}`).join(" "));
+      [...form.querySelectorAll<HTMLElement>("[data-db-zone]")].map((el) =>
+        ["data-dropzone", "data-parent-id", "data-slot-id", "data-axis", "data-db-root"]
+          .map((name) => `${name}=${el.getAttribute(name)}`)
+          .join(" ")
+      );
     const before = marked();
     expect(before.length).toBeGreaterThan(0);
     const writes = new MutationObserver(() => undefined);
@@ -445,7 +612,12 @@ describe("the hooks and the zone helpers on their own", () => {
     const zoneEl = document.createElement("div");
     zoneEl.innerHTML = `<ul><li><div class="datum-live-field" data-component-id="b"></div></li><li><div class="datum-live-container" data-container-id="d"></div></li></ul>`;
     // `a` and `c` are not drawn (a rule hides them): `b` is second in the slot, `d` fourth.
-    const places = new Map([["a", 0], ["b", 1], ["c", 2], ["d", 3]]);
+    const places = new Map([
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+      ["d", 3]
+    ]);
     const after = zoneInsertion(zoneEl, { x: 0, y: 0 }, (id) => places.get(id));
     expect(after.index).toBe(4);
     expect(after.after?.dataset.containerId).toBe("d");
@@ -454,9 +626,14 @@ describe("the hooks and the zone helpers on their own", () => {
   // The journeys Step view: tags, the region owner and parts of another's box. Absent, the
   // hooks are what every canvas but the step's draws with, part for part.
   it("draw no step decoration unless asked: no region hook, and a box's markup the same, lit parts and all, whatever tags others carry", () => {
-    const model = (id: string, visible = true) => ({ id, type: "text", visible, node: { id, type: "text", configuration: {} } }) as never;
+    const model = (id: string, visible = true) =>
+      ({ id, type: "text", visible, node: { id, type: "text", configuration: {} } }) as never;
     const plain = buildCanvasHooks({ selectedId: undefined, declaredSlots: new Map() });
-    const tagged = buildCanvasHooks({ selectedId: undefined, declaredSlots: new Map(), tags: new Map([["other", "Not sent"]]) });
+    const tagged = buildCanvasHooks({
+      selectedId: undefined,
+      declaredSlots: new Map(),
+      tags: new Map([["other", "Not sent"]])
+    });
     expect(plain.decorateRegion).toBeUndefined();
     expect(tagged.decorateRegion).toBeUndefined();
     for (const visible of [true, false]) {
@@ -469,24 +646,45 @@ describe("the hooks and the zone helpers on their own", () => {
   });
 
   it("put a box's tag beside its hidden tag, in the caller's words", () => {
-    const model = (id: string, visible: boolean) => ({ id, type: "text", visible, node: { id, type: "text", configuration: {} } }) as never;
-    const hooks = buildCanvasHooks({ selectedId: undefined, declaredSlots: new Map(), tags: new Map([["own", "Not sent"], ["gone", "Not sent"]]) });
+    const model = (id: string, visible: boolean) =>
+      ({ id, type: "text", visible, node: { id, type: "text", configuration: {} } }) as never;
+    const hooks = buildCanvasHooks({
+      selectedId: undefined,
+      declaredSlots: new Map(),
+      tags: new Map([
+        ["own", "Not sent"],
+        ["gone", "Not sent"]
+      ])
+    });
     const host = document.createElement("div");
-    render(html`${hooks.decorateField!(model("own", true), html`<b></b>`)}${hooks.decorateField!(model("gone", false), html`<b></b>`)}`, host);
+    render(
+      html`${hooks.decorateField!(model("own", true), html`<b></b>`)}${hooks.decorateField!(model("gone", false), html`<b></b>`)}`,
+      host
+    );
     const own = host.querySelector<HTMLElement>('.db-node[data-component-id="own"]')!;
     expect(own.querySelector(":scope > .db-tag--note[data-db-tag]")!.textContent).toBe("Not sent");
     expect(own.querySelector(".db-leaf .db-tag--note")).toBeNull();
     const gone = host.querySelector<HTMLElement>('.db-node[data-component-id="gone"]')!;
-    expect([...gone.querySelectorAll(":scope > .db-tag")].map((tag) => tag.className)).toEqual(["db-tag db-tag--hidden", "db-tag db-tag--note"]);
+    expect([...gone.querySelectorAll(":scope > .db-tag")].map((tag) => tag.className)).toEqual([
+      "db-tag db-tag--hidden",
+      "db-tag db-tag--note"
+    ]);
   });
 
   it("draw a part of another's box with no node, grip or tag, inert; an empty slot the view does not list draws no zone", () => {
-    const model = (id: string, parentId?: string) => ({ id, type: "fieldset", visible: true, parentId, node: { id, type: "fieldset", configuration: {} } }) as never;
+    const model = (id: string, parentId?: string) =>
+      ({ id, type: "fieldset", visible: true, parentId, node: { id, type: "fieldset", configuration: {} } }) as never;
     const hooks = buildCanvasHooks({
       selectedId: undefined,
       rootId: "root",
-      declaredSlots: new Map([["root", ["content"]], ["own", ["content"]]]),
-      partOf: new Map([["street", "placed"], ["inner", "placed"]]),
+      declaredSlots: new Map([
+        ["root", ["content"]],
+        ["own", ["content"]]
+      ]),
+      partOf: new Map([
+        ["street", "placed"],
+        ["inner", "placed"]
+      ]),
       tags: new Map([["street", "Not sent"]])
     });
     const host = document.createElement("div");
@@ -507,22 +705,40 @@ describe("the hooks and the zone helpers on their own", () => {
       html`${hooks.emptySlot!({ containerId: "placed", slotId: "content" })}${hooks.emptySlot!({ containerId: "inner", slotId: "content" })}${hooks.emptySlot!({ containerId: "own", slotId: "content" })}${hooks.emptySlot!({ containerId: "root", slotId: "content" })}`,
       zones
     );
-    expect([...zones.querySelectorAll<HTMLElement>("[data-dropzone]")].map((zone) => zone.dataset.parentId)).toEqual(["own", "root"]);
+    expect([...zones.querySelectorAll<HTMLElement>("[data-dropzone]")].map((zone) => zone.dataset.parentId)).toEqual([
+      "own",
+      "root"
+    ]);
   });
 
   it("wrap a page's own regions, whatever drew them, in one box each for their owner: named, inert, selected with it; other regions as they are", () => {
     const owner = { id: "page_1", label: "Step 2 · How to reach you" };
     const draw = (selectedId: string | undefined): HTMLElement => {
-      const hooks = buildCanvasHooks({ selectedId, declaredSlots: new Map(), regionOwner: { id: owner.id, label: () => owner.label } });
+      const hooks = buildCanvasHooks({
+        selectedId,
+        declaredSlots: new Map(),
+        regionOwner: { id: owner.id, label: () => owner.label }
+      });
       const host = document.createElement("div");
       expect(hooks.decorateRegion!("summary-top", html`<p>top</p>`)).toBeUndefined();
       expect(hooks.decorateRegion!("footer", html`<p>footer</p>`)).toBeUndefined();
-      render(html`${hooks.decorateRegion!("page-header", html`<header class="acme"><h2>How to reach you</h2></header>`)}${hooks.decorateRegion!("page-actions", html`<div class="acme-row"><button type="button">Next</button></div>`)}`, host);
+      render(
+        html`${hooks.decorateRegion!("page-header", html`<header class="acme"><h2>How to reach you</h2></header>`)}${hooks.decorateRegion!("page-actions", html`<div class="acme-row"><button type="button">Next</button></div>`)}`,
+        host
+      );
       return host;
     };
     const host = draw(undefined);
     const boxes = [...host.querySelectorAll<HTMLElement>("[data-db-region-owner]")];
-    expect(boxes.map((box) => [box.dataset.dbRegion, box.dataset.dbRegionOwner, box.getAttribute("role"), box.getAttribute("aria-label"), box.className])).toEqual([
+    expect(
+      boxes.map((box) => [
+        box.dataset.dbRegion,
+        box.dataset.dbRegionOwner,
+        box.getAttribute("role"),
+        box.getAttribute("aria-label"),
+        box.className
+      ])
+    ).toEqual([
       ["page-header", "page_1", "group", owner.label, "db-region"],
       ["page-actions", "page_1", "group", owner.label, "db-region"]
     ]);
@@ -531,7 +747,9 @@ describe("the hooks and the zone helpers on their own", () => {
       expect(box.hasAttribute("data-component-id")).toBe(false);
     }
     expect(host.querySelector("button")!.closest("[inert]")).not.toBeNull();
-    expect([...draw("page_1").querySelectorAll(".db-region")].every((box) => box.classList.contains("db-selected"))).toBe(true);
+    expect(
+      [...draw("page_1").querySelectorAll(".db-region")].every((box) => box.classList.contains("db-selected"))
+    ).toBe(true);
   });
 
   it("find no zone through a container's own grip: the thing dragged is not where it goes", () => {

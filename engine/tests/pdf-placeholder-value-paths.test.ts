@@ -37,7 +37,11 @@ const root: ComponentNode = {
         children: {
           content: [
             { id: "applicant_doc", type: "file", configuration: { label: "Doc", dataKey: "doc" } },
-            { id: "applicant_kind", type: "radio", configuration: { label: "Kind", dataKey: "kind", options: [{ value: "p", label: "Passport" }] } }
+            {
+              id: "applicant_kind",
+              type: "radio",
+              configuration: { label: "Kind", dataKey: "kind", options: [{ value: "p", label: "Passport" }] }
+            }
           ]
         }
       },
@@ -59,7 +63,13 @@ const root: ComponentNode = {
 };
 
 const long = "x".repeat(500);
-const values = { "applicant.doc": file, "applicant.kind": "p", "items[0].pick": "a", "items[0].att": [file], "items[0].note": long };
+const values = {
+  "applicant.doc": file,
+  "applicant.kind": "p",
+  "items[0].pick": "a",
+  "items[0].att": [file],
+  "items[0].note": long
+};
 
 function texts(blocks: readonly PdfBlock[]): string[] {
   const out: string[] = [];
@@ -104,7 +114,10 @@ describe("a placeholder that names a value path", () => {
       kind: "template",
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" },
       fields: [
-        { pdfField: "Text", source: { kind: "template", text: "{{applicant.doc}} | {{applicant.kind}} | {{items[0].pick}}" } },
+        {
+          pdfField: "Text",
+          source: { kind: "template", text: "{{applicant.doc}} | {{applicant.kind}} | {{items[0].pick}}" }
+        },
         { pdfField: "Doc", source: { kind: "path", path: "applicant.doc" } },
         { pdfField: "Att", source: { kind: "path", path: "items[0].att" } }
       ]

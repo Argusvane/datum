@@ -65,7 +65,13 @@ describe("field capabilities", () => {
     expect(paths.indexOf("pattern")).toBeLessThan(paths.indexOf("messages"));
     const model = buildInspectorModel(text, standardFieldCapabilities({ length: true }));
     const validation = model.sections.find((section) => section.id === "validation");
-    expect(validation?.fields.map((f) => f.propertyPath)).toEqual(["required", "minLength", "maxLength", "characterCount", "messages"]);
+    expect(validation?.fields.map((f) => f.propertyPath)).toEqual([
+      "required",
+      "minLength",
+      "maxLength",
+      "characterCount",
+      "messages"
+    ]);
     expect(validation?.fields.find((f) => f.propertyPath === "messages")?.control).toBe("messages");
     // A type with no value to check opts out.
     expect(fieldPaths(text, standardFieldCapabilities({ messages: false }))).not.toContain("messages");
@@ -82,10 +88,20 @@ describe("field capabilities", () => {
     expect(choicesFor({ id: "c", type: "checkbox", configuration: {} })).toEqual(["", "checkmark", "field", "text"]);
     // A type the engine does not know: a leaf prints like text, a container like a group.
     expect(choicesFor({ id: "r", type: "rating", configuration: {} })).toEqual(["", "text", "field", "ruled"]);
-    expect(choicesFor({ id: "p", type: "custom-panel", configuration: {}, children: { content: [] } })).toEqual(["", "group", "section"]);
+    expect(choicesFor({ id: "p", type: "custom-panel", configuration: {}, children: { content: [] } })).toEqual([
+      "",
+      "group",
+      "section"
+    ]);
     // A collection prints as rows, whatever its type says.
     expect(
-      choicesFor({ id: "items", type: "panel", configuration: {}, collection: { collectionPath: "items", itemFields: [] }, children: { content: [] } })
+      choicesFor({
+        id: "items",
+        type: "panel",
+        configuration: {},
+        collection: { collectionPath: "items", itemFields: [] },
+        children: { content: [] }
+      })
     ).toEqual(["", "table", "sections"]);
     const model = buildInspectorModel(text, [pdfOptionsCapability]);
     expect(model.sections.map((section) => section.title)).toEqual(["PDF"]);
@@ -131,10 +147,17 @@ describe("field capabilities", () => {
     expect(limited.indexOf("required")).toBeLessThan(limited.indexOf("minLength"));
     expect(limited.indexOf("maxLength")).toBeLessThan(limited.indexOf("pattern"));
     const model = buildInspectorModel(text, standardFieldCapabilities({ length: true, messages: false }));
+    expect(model.sections.find((section) => section.id === "validation")?.fields.map((f) => f.propertyPath)).toEqual([
+      "required",
+      "minLength",
+      "maxLength",
+      "characterCount"
+    ]);
     expect(
-      model.sections.find((section) => section.id === "validation")?.fields.map((f) => f.propertyPath)
-    ).toEqual(["required", "minLength", "maxLength", "characterCount"]);
-    expect(model.sections.find((section) => section.id === "validation")?.fields.find((f) => f.propertyPath === "characterCount")?.control).toBe("checkbox");
+      model.sections
+        .find((section) => section.id === "validation")
+        ?.fields.find((f) => f.propertyPath === "characterCount")?.control
+    ).toBe("checkbox");
   });
 
   it("offers the prefix and suffix only where a type asks, under Content beside the placeholder", () => {
@@ -191,12 +214,8 @@ describe("field capabilities", () => {
 
   it("leaves out what a type has no room for", () => {
     // A checkbox has nowhere to put ghost text; a button holds no value to require.
-    expect(fieldPaths(text, standardFieldCapabilities({ placeholder: false }))).not.toContain(
-      "placeholder"
-    );
-    expect(fieldPaths(text, standardFieldCapabilities({ required: false }))).not.toContain(
-      "required"
-    );
+    expect(fieldPaths(text, standardFieldCapabilities({ placeholder: false }))).not.toContain("placeholder");
+    expect(fieldPaths(text, standardFieldCapabilities({ required: false }))).not.toContain("required");
     // Nor a place in the data to name — unless the type says it has one.
     expect(fieldPaths(text, standardFieldCapabilities({ required: false }))).not.toContain("dataKey");
     expect(fieldPaths(text, standardFieldCapabilities({ required: false, dataKey: true }))).toContain("dataKey");
@@ -212,14 +231,12 @@ describe("field capabilities", () => {
       mode: "extend",
       fields: [{ id: "max", type: "number", propertyPath: "max", label: "Stars" }]
     });
-    const paths = model.sections.flatMap((section) =>
-      section.fields.map((field) => field.propertyPath)
-    );
+    const paths = model.sections.flatMap((section) => section.fields.map((field) => field.propertyPath));
     expect(paths).toContain("tooltip");
     // The component's own field lands in its Settings section, not lost among the defaults.
-    expect(
-      model.sections.find((section) => section.id === "settings")?.fields.map((f) => f.propertyPath)
-    ).toEqual(["max"]);
+    expect(model.sections.find((section) => section.id === "settings")?.fields.map((f) => f.propertyPath)).toEqual([
+      "max"
+    ]);
   });
 
   it("writes its configuration onto a component without disturbing the rest", () => {
@@ -242,7 +259,9 @@ describe("field capabilities", () => {
 
 describe("field capabilities in the rendered markup", () => {
   async function html(configuration: Record<string, unknown>, type = "text", value?: unknown): Promise<string> {
-    const drawn = await markupOf([{ id: "name", type, configuration }], { ...(value !== undefined ? { values: { name: value } } : {}) });
+    const drawn = await markupOf([{ id: "name", type, configuration }], {
+      ...(value !== undefined ? { values: { name: value } } : {})
+    });
     return drawn.html;
   }
 
@@ -257,9 +276,7 @@ describe("field capabilities in the rendered markup", () => {
   });
 
   it("gives a checkbox no placeholder attribute, having nowhere to put it", async () => {
-    expect(await html({ label: "Agree", placeholder: "ignored" }, "checkbox")).not.toContain(
-      "placeholder="
-    );
+    expect(await html({ label: "Agree", placeholder: "ignored" }, "checkbox")).not.toContain("placeholder=");
   });
 
   it("puts a tooltip on the control and marks it beside the label", async () => {
@@ -294,14 +311,23 @@ describe("field capabilities in the rendered markup", () => {
 
   it("counts an answer's characters in code points, as the check does, with no maxlength to cut it at code units", async () => {
     // Three emoji are six UTF-16 code units: within a limit of 4 for the check and the count.
-    const counted = await html({ label: "Mood", maxLength: 4, characterCount: true }, "text", "\u{1F600}\u{1F600}\u{1F600}");
+    const counted = await html(
+      { label: "Mood", maxLength: 4, characterCount: true },
+      "text",
+      "\u{1F600}\u{1F600}\u{1F600}"
+    );
     expect(counted).toContain('<span class="datum-form__count-status" aria-hidden="true">1 character left</span>');
     expect(counted).not.toContain("maxlength=");
-    expect(await html({ label: "Mood", maxLength: 4 }, "text", "\u{1F600}\u{1F600}\u{1F600}")).not.toContain("maxlength=");
+    expect(await html({ label: "Mood", maxLength: 4 }, "text", "\u{1F600}\u{1F600}\u{1F600}")).not.toContain(
+      "maxlength="
+    );
   });
 
   it("counts the characters under a counted control, describing the limit to it, and leaves maxlength off", async () => {
-    const markup = await html({ label: "Bio", description: "Briefly.", maxLength: 20, characterCount: true }, "textarea");
+    const markup = await html(
+      { label: "Bio", description: "Briefly.", maxLength: 20, characterCount: true },
+      "textarea"
+    );
     expect(markup).not.toContain("maxlength=");
     expect(markup).toContain('aria-describedby="name__description name__count"');
     // Empty: the limit sentence hidden for the description, the whole limit left as the count.
@@ -313,14 +339,20 @@ describe("field capabilities in the rendered markup", () => {
     // No count without the flag, and none without a maximum; never on a number.
     expect(await html({ label: "Bio", maxLength: 20 }, "textarea")).not.toContain("datum-form__count");
     expect(await html({ label: "Bio", characterCount: true }, "textarea")).not.toContain("datum-form__count");
-    expect(await html({ label: "Age", maxLength: 3, characterCount: true }, "number")).not.toContain("datum-form__count");
+    expect(await html({ label: "Age", maxLength: 3, characterCount: true }, "number")).not.toContain(
+      "datum-form__count"
+    );
     expect(await html({ label: "Age", maxLength: 3, characterCount: true }, "number")).not.toContain("maxlength=");
   });
 
   it("flanks a single-line box with its prefix and suffix, decorative, and leaves every other control alone", async () => {
     const both = await html({ label: "Price", prefix: "£", suffix: "per item" });
-    expect(both).toContain('<span class="datum-form__control-group"><span aria-hidden="true" class="datum-form__affix datum-form__affix--prefix">£</span><input type="text" id="name"');
-    expect(both).toContain('><span aria-hidden="true" class="datum-form__affix datum-form__affix--suffix">per item</span></span>');
+    expect(both).toContain(
+      '<span class="datum-form__control-group"><span aria-hidden="true" class="datum-form__affix datum-form__affix--prefix">£</span><input type="text" id="name"'
+    );
+    expect(both).toContain(
+      '><span aria-hidden="true" class="datum-form__affix datum-form__affix--suffix">per item</span></span>'
+    );
     const suffixOnly = await html({ label: "Weight", suffix: "kg" }, "number");
     expect(suffixOnly).not.toContain("datum-form__affix--prefix");
     expect(suffixOnly).toContain('inputmode="decimal"');

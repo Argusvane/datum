@@ -53,16 +53,22 @@ async function onStep(definition: FormDefinition = withJourneys()): Promise<Datu
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const stripItem = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>('[data-strip] [data-panel="fields"]')!;
-const panel = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>("datum-builder-form-fields")!;
+const stripItem = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector<HTMLElement>('[data-strip] [data-panel="fields"]')!;
+const panel = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector<HTMLElement>("datum-builder-form-fields")!;
 const body = (element: DatumFormBuilderElement): ShadowRoot => panel(element).shadowRoot!;
 
 function viewButton(element: DatumFormBuilderElement, view: "map" | "step"): HTMLElement {
-  return shell(element).querySelector<HTMLElement>(`[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`)!;
+  return shell(element).querySelector<HTMLElement>(
+    `[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`
+  )!;
 }
 
 /** The rows by group: label (marker and tag stripped) and the tag's words. */
-function groups(element: DatumFormBuilderElement): Record<string, Array<{ id: string; label: string; tag: string; disabled: boolean }>> {
+function groups(
+  element: DatumFormBuilderElement
+): Record<string, Array<{ id: string; label: string; tag: string; disabled: boolean }>> {
   const out: Record<string, Array<{ id: string; label: string; tag: string; disabled: boolean }>> = {};
   for (const group of body(element).querySelectorAll<HTMLElement>("[data-fields-group]")) {
     out[group.dataset.fieldsGroup!] = [...group.querySelectorAll<HTMLElement>("[data-field-add]")].map((row) => ({
@@ -109,7 +115,9 @@ describe("the Form fields strip panel", () => {
     ]);
     // The field marked Required carries its marker; a heading says what the group is, with its count.
     expect(body(element).querySelector('[data-field-add="fullName"] .field-label')!.textContent).toContain("*");
-    const headings = [...body(element).querySelectorAll(".fields-group")].map((heading) => [...heading.querySelectorAll("span")].map((part) => part.textContent));
+    const headings = [...body(element).querySelectorAll(".fields-group")].map((heading) =>
+      [...heading.querySelectorAll("span")].map((part) => part.textContent)
+    );
     expect(headings).toEqual([
       ["Not on a step", "2"],
       ["On a step", "2"]
@@ -162,9 +170,14 @@ describe("the Form fields strip panel", () => {
     await openPanel(element);
     const data = new Map<string, string>();
     const event = new Event("dragstart", { bubbles: true, composed: true }) as DragEvent;
-    Object.defineProperty(event, "dataTransfer", { value: { setData: (type: string, value: string) => data.set(type, value), setDragImage: () => undefined } });
+    Object.defineProperty(event, "dataTransfer", {
+      value: { setData: (type: string, value: string) => data.set(type, value), setDragImage: () => undefined }
+    });
     body(element).querySelector('[data-field-add="email"]')!.dispatchEvent(event);
-    const payload = JSON.parse([...data.values()][0]!) as { kind: string; component: { type: string; configuration: { componentId: string } } };
+    const payload = JSON.parse([...data.values()][0]!) as {
+      kind: string;
+      component: { type: string; configuration: { componentId: string } };
+    };
     expect(payload.kind).toBe("template-component");
     expect(payload.component.type).toBe("journey-field");
     expect(payload.component.configuration).toEqual({ componentId: "email" });
@@ -176,9 +189,15 @@ describe("the Form fields strip panel", () => {
   it("follows the step shown: moving to the next step marks that step's own fields as on this step", async () => {
     const element = await onStep();
     await openPanel(element);
-    shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLElement>('[data-stepper-go="1"]')!.click();
+    shell(element)
+      .querySelector("datum-builder-canvas")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-stepper-go="1"]')!
+      .click();
     await until(() => groups(element).on?.find((row) => row.id === "subscribe")?.tag === "On this step");
-    expect(groups(element).on!.find((row) => row.id === "fullName")).toMatchObject({ tag: "About you", disabled: false });
+    expect(groups(element).on!.find((row) => row.id === "fullName")).toMatchObject({
+      tag: "About you",
+      disabled: false
+    });
   }, 30_000);
 
   it("does not repaint for a draft typed elsewhere: a keystroke in the step's inspector changes nothing the panel draws", async () => {
@@ -221,15 +240,24 @@ describe("the Form fields strip panel", () => {
 
   it("offers no field on a Check answers step and on an ending, and says why", async () => {
     const block = journeyBlock();
-    block.journeys![0]!.pages.push({ id: "check", kind: "review", title: "Check your answers", components: [] } as never, { id: "bye", kind: "exit", title: "Goodbye", components: [] } as never);
+    block.journeys![0]!.pages.push(
+      { id: "check", kind: "review", title: "Check your answers", components: [] } as never,
+      { id: "bye", kind: "exit", title: "Goodbye", components: [] } as never
+    );
     const element = await onStep({ ...sampleDefinition(), journey: block });
     await openPanel(element);
     const mode = element.journeyMode!;
-    const go = (): void => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLElement>('[data-stepper-go="1"]')!.click();
+    const go = (): void =>
+      shell(element)
+        .querySelector("datum-builder-canvas")!
+        .shadowRoot!.querySelector<HTMLElement>('[data-stepper-go="1"]')!
+        .click();
     go();
     go();
     await until(() => body(element).querySelector("[data-fields-refused]"));
-    expect(body(element).querySelector("[data-fields-refused]")!.textContent).toBe("A Check answers step lists the answers. It asks no form field.");
+    expect(body(element).querySelector("[data-fields-refused]")!.textContent).toBe(
+      "A Check answers step lists the answers. It asks no form field."
+    );
     const country = body(element).querySelector<HTMLElement>('[data-field-add="country"]')!;
     expect(country.getAttribute("aria-disabled")).toBe("true");
     expect(country.getAttribute("draggable")).toBeNull();
@@ -237,7 +265,11 @@ describe("the Form fields strip panel", () => {
     expect(mode.journey!.pages.map((page) => page.components ?? [])).toEqual([["fullName"], ["subscribe"], [], []]);
     go();
     // An ending: its words say ending, not exit.
-    await until(() => body(element).querySelector("[data-fields-refused]")?.textContent === "An ending sends nothing, so a form field on it would never be checked.");
+    await until(
+      () =>
+        body(element).querySelector("[data-fields-refused]")?.textContent ===
+        "An ending sends nothing, so a form field on it would never be checked."
+    );
     body(element).querySelector<HTMLElement>('[data-field-add="country"]')!.click();
     expect(mode.journey!.pages.map((page) => page.components ?? [])).toEqual([["fullName"], ["subscribe"], [], []]);
   }, 30_000);
@@ -248,7 +280,9 @@ describe("the Form fields strip panel", () => {
     const mode = element.journeyMode!;
     const data = new Map<string, string>();
     const start = new Event("dragstart", { bubbles: true, composed: true }) as DragEvent;
-    Object.defineProperty(start, "dataTransfer", { value: { setData: (type: string, value: string) => data.set(type, value), setDragImage: () => undefined } });
+    Object.defineProperty(start, "dataTransfer", {
+      value: { setData: (type: string, value: string) => data.set(type, value), setDragImage: () => undefined }
+    });
     body(element).querySelector('[data-field-add="email"]')!.dispatchEvent(start);
     const payload = data.get(BUILDER_DRAG_MIME_TYPE)!;
     expect(payload).toBeDefined();
@@ -261,7 +295,13 @@ describe("the Form fields strip panel", () => {
     const drop = (type: string): Event => {
       const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
       Object.defineProperty(event, "dataTransfer", {
-        value: { types: [BUILDER_DRAG_MIME_TYPE], effectAllowed: "copy", dropEffect: "none", getData: (mime: string) => (mime === BUILDER_DRAG_MIME_TYPE ? payload : ""), setData: () => undefined }
+        value: {
+          types: [BUILDER_DRAG_MIME_TYPE],
+          effectAllowed: "copy",
+          dropEffect: "none",
+          getData: (mime: string) => (mime === BUILDER_DRAG_MIME_TYPE ? payload : ""),
+          setData: () => undefined
+        }
       });
       return event;
     };

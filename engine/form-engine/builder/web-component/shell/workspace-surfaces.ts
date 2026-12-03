@@ -40,13 +40,25 @@ export function loadingCard(shell: ShellInternals, key: BuilderTextKey): string 
  * surface's place, and the host told as `datum-error` {message, cause} (absent-code
  * resilience), so a deleted or blocked chunk is neither a blank area nor silent.
  */
-export function surfaceFailed(shell: ShellInternals, host: HTMLElement, key: BuilderTextKey, retryAttribute: string, cause: unknown): void {
+export function surfaceFailed(
+  shell: ShellInternals,
+  host: HTMLElement,
+  key: BuilderTextKey,
+  retryAttribute: string,
+  cause: unknown
+): void {
   host.innerHTML = failedCard(shell, key, retryAttribute);
   reportFailure(shell, shell.words.text(key), cause);
 }
 
 export function reportFailure(shell: ShellInternals, message: string, cause: unknown): void {
-  shell.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message, cause } }));
+  shell.dispatchEvent(
+    new CustomEvent("datum-error", {
+      bubbles: true,
+      composed: true,
+      detail: { code: "file.unavailable", message, cause }
+    })
+  );
 }
 
 export function failedCard(shell: ShellInternals, key: BuilderTextKey, retryAttribute: string): string {
@@ -90,7 +102,10 @@ export function syncLogic(shell: ShellInternals): void {
         shell.paintThemeVars(element);
         element.definition = () => shell.logicDefinitionSource?.();
         element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-        element.openableDocuments = { pdf: featureOn(shell.featuresValue, "pdf"), journeys: featureOn(shell.featuresValue, "journeys") };
+        element.openableDocuments = {
+          pdf: featureOn(shell.featuresValue, "pdf"),
+          journeys: featureOn(shell.featuresValue, "journeys")
+        };
         host.replaceChildren(element);
         shell.logicEl = element;
         applyFormulaFunctions(shell);
@@ -144,7 +159,9 @@ export function syncOverviewBack(shell: ShellInternals): void {
   const workspace = shell.workspaceValue;
   const shown = isDesignerWorkspace(workspace) && !onOverview(shell);
   button.hidden = !shown;
-  shell.rootNode.querySelector<HTMLElement>("[data-overview-back-sep]")?.toggleAttribute("hidden", !shown || !shell.showModeSwitchValue);
+  shell.rootNode
+    .querySelector<HTMLElement>("[data-overview-back-sep]")
+    ?.toggleAttribute("hidden", !shown || !shell.showModeSwitchValue);
   if (shown) {
     const pdf = workspace === "pdf";
     button.textContent = shell.words.text(pdf ? "canvas.backPdfText" : "canvas.backJourneysText");
@@ -161,7 +178,9 @@ export function backToOverview(shell: ShellInternals): void {
   if (shell.activeMode.id === PRIMARY_BUILDER_MODE) {
     return;
   }
-  shell.activeController.requestLeave(whileHeld(hold(holds(() => shell.activeMode.id !== PRIMARY_BUILDER_MODE)), () => bringFormBack(shell, true)));
+  shell.activeController.requestLeave(
+    whileHeld(hold(holds(() => shell.activeMode.id !== PRIMARY_BUILDER_MODE)), () => bringFormBack(shell, true))
+  );
 }
 
 /** Whether `element` is drawn as far as the markup says: connected, with no `hidden` on it or above it, through shadow roots. */
@@ -197,7 +216,10 @@ export function shownFocus(shell: ShellInternals): HTMLElement | undefined {
  * Delete) lands somewhere drawn: the overview's card for the document just left, else its New;
  * a designer's canvas; otherwise the workspace's own control. Focus elsewhere is left alone.
  */
-export function rescueFocus(shell: ShellInternals, left: { modeId: string; documentId: string | undefined } | undefined): void {
+export function rescueFocus(
+  shell: ShellInternals,
+  left: { modeId: string; documentId: string | undefined } | undefined
+): void {
   if (!shell.wrapEl || shownFocus(shell)) {
     return;
   }
@@ -484,9 +506,11 @@ export function feedPrint(shell: ShellInternals, element: DatumBuilderPrintEleme
   element.historyStep = shell.surfaceHistoryStep;
   element.sources = shell.printSourcesValue ??= {
     tryAnswers: () => shell.canvasEl?.previewRuntime()?.state().values,
-    hasJourney: () => Array.isArray(journeysBlock(shell)?.journeys) && (journeysBlock(shell)!.journeys as unknown[]).length > 0,
+    hasJourney: () =>
+      Array.isArray(journeysBlock(shell)?.journeys) && (journeysBlock(shell)!.journeys as unknown[]).length > 0,
     // A print's own session, never Try it's: the journey Try it runs in Journeys is left as it is.
-    journeySession: (answers) => (opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined),
+    journeySession: (answers) =>
+      opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined,
     configureRenderer: (renderer) => shell.canvasEl?.configurePrintRenderer(renderer)
   };
   element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
@@ -567,7 +591,9 @@ export function feedLanguages(shell: ShellInternals, element: DatumBuilderLangua
 
 /** The other modes' texts Languages lists under Journeys (`BuilderMode.translatableTexts`). */
 export function languagesExtraTexts(shell: ShellInternals, words: BuilderTextOptions): TranslatableText[] {
-  return [...shell.modeMap.values()].flatMap((mode) => (mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts ? mode.translatableTexts?.(words) ?? [] : []));
+  return [...shell.modeMap.values()].flatMap((mode) =>
+    mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts ? (mode.translatableTexts?.(words) ?? []) : []
+  );
 }
 
 /** The modes' texts Languages lists under PDF (`BuilderMode.languageTexts`). */

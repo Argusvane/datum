@@ -125,7 +125,8 @@ function soleZoneWithin(element: Element): HTMLElement | undefined {
  * wrapper (`data-component-id`) or a container's (`data-container-id`). Whatever a binding draws
  * inside, these are the boxes the canvas places, counts and drops between.
  */
-export const DRAWN_COMPONENT_SELECTOR = ".datum-live-field[data-component-id], .datum-live-container[data-container-id]";
+export const DRAWN_COMPONENT_SELECTOR =
+  ".datum-live-field[data-component-id], .datum-live-container[data-container-id]";
 
 /** The component a drawn wrapper is: a container's id, else a field's. */
 export function drawnComponentId(element: HTMLElement): string | undefined {
@@ -162,7 +163,14 @@ export function zoneAxis(zone: HTMLElement, items: readonly HTMLElement[]): Inse
 }
 
 /** The attributes a marked zone carries; `data-db-zone` says the canvas marked it, so it is unmarked before the next marking. */
-const ZONE_MARKS = ["data-dropzone", "data-parent-id", "data-slot-id", "data-axis", "data-db-zone", "data-db-root"] as const;
+const ZONE_MARKS = [
+  "data-dropzone",
+  "data-parent-id",
+  "data-slot-id",
+  "data-axis",
+  "data-db-zone",
+  "data-db-root"
+] as const;
 
 /** The smallest element holding every one of `items`. */
 function commonAncestor(items: readonly HTMLElement[]): HTMLElement | undefined {
@@ -211,7 +219,8 @@ export function markDropZones(root: ParentNode, view: NestedTreeNodeView): void 
   for (const element of root.querySelectorAll<HTMLElement>("[data-db-zone]")) {
     marksOf(element);
   }
-  const hasMark = (element: HTMLElement, name: string): boolean => (marks.has(element) ? marks.get(element)!.has(name) : element.hasAttribute(name));
+  const hasMark = (element: HTMLElement, name: string): boolean =>
+    marks.has(element) ? marks.get(element)!.has(name) : element.hasAttribute(name);
   const drawn = new Map<string, HTMLElement>();
   for (const element of root.querySelectorAll<HTMLElement>(DRAWN_COMPONENT_SELECTOR)) {
     const id = drawnComponentId(element);
@@ -240,9 +249,15 @@ export function markDropZones(root: ParentNode, view: NestedTreeNodeView): void 
   const visit = (node: NestedTreeNodeView, isRoot: boolean): void => {
     const wrapper = drawn.get(node.id);
     // The container's node (its canvas hook's wrapper) is a child of the renderer's wrapper.
-    const box = isRoot ? (form ?? undefined) : ((wrapper ? ([...wrapper.children].find((el) => el.classList.contains("db-node")) as HTMLElement | undefined) : undefined) ?? wrapper);
+    const box = isRoot
+      ? (form ?? undefined)
+      : ((wrapper
+          ? ([...wrapper.children].find((el) => el.classList.contains("db-node")) as HTMLElement | undefined)
+          : undefined) ?? wrapper);
     if (box) {
-      const slotItems = node.slots.map((slot) => slot.children.map((child) => drawn.get(child.id)).filter((item): item is HTMLElement => item !== undefined));
+      const slotItems = node.slots.map((slot) =>
+        slot.children.map((child) => drawn.get(child.id)).filter((item): item is HTMLElement => item !== undefined)
+      );
       node.slots.forEach((slot, index) => {
         if (zoned.has(`${node.id}\u0000${slot.slotId}`)) {
           return;
@@ -251,7 +266,11 @@ export function markDropZones(root: ParentNode, view: NestedTreeNodeView): void 
         let zone: HTMLElement | undefined;
         if (items.length > 0) {
           zone = commonAncestor(items);
-          if (zone && (!box.contains(zone) || slotItems.some((other, at) => at !== index && other.some((item) => zone!.contains(item))))) {
+          if (
+            zone &&
+            (!box.contains(zone) ||
+              slotItems.some((other, at) => at !== index && other.some((item) => zone!.contains(item))))
+          ) {
             zone = undefined;
           }
         } else if (node.slots.length === 1 || (isRoot && index === 0)) {
@@ -259,7 +278,13 @@ export function markDropZones(root: ParentNode, view: NestedTreeNodeView): void 
         }
         if (zone && !hasMark(zone, "data-dropzone")) {
           // A data grid's template row lays its columns side by side; every other zone reads its axis off the layout.
-          mark(zone, node.id, slot.slotId, node.type === DATA_GRID_COMPONENT_TYPE ? "horizontal" : "vertical", isRoot && index === 0);
+          mark(
+            zone,
+            node.id,
+            slot.slotId,
+            node.type === DATA_GRID_COMPONENT_TYPE ? "horizontal" : "vertical",
+            isRoot && index === 0
+          );
         }
       });
     }
@@ -271,7 +296,9 @@ export function markDropZones(root: ParentNode, view: NestedTreeNodeView): void 
   };
   visit(view, true);
   // The root's selection outline hangs on its zone, wherever its components put it.
-  const rooted = [...marks.values()].some((held) => held.has("data-db-root")) || [...root.querySelectorAll<HTMLElement>("[data-db-root]")].some((element) => !marks.has(element));
+  const rooted =
+    [...marks.values()].some((held) => held.has("data-db-root")) ||
+    [...root.querySelectorAll<HTMLElement>("[data-db-root]")].some((element) => !marks.has(element));
   if (form && !rooted) {
     const held = marksOf(form);
     held.set("data-db-root", "");
@@ -318,7 +345,13 @@ export function zoneInsertion(
 }
 
 /** Puts the insertion marker in `zone`, before `before`, after `after`, or at its end. */
-export function placeMarker(marker: HTMLElement, zone: HTMLElement, before: Element | undefined, after: Element | undefined, axis: InsertionAxis): void {
+export function placeMarker(
+  marker: HTMLElement,
+  zone: HTMLElement,
+  before: Element | undefined,
+  after: Element | undefined,
+  axis: InsertionAxis
+): void {
   marker.dataset.axis = axis;
   if (before?.parentNode) {
     before.parentNode.insertBefore(marker, before);

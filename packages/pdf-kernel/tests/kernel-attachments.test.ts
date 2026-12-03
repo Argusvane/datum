@@ -4,7 +4,14 @@ import { bytesToBase64, type PdfDocumentAttachment } from "@argusvane/datum-engi
 import { renderDocument } from "../src/kernel/render.js";
 import { fillTemplate } from "../src/kernel/template.js";
 import { ENV, RED_PNG_BASE64, fonts, reload } from "./helpers.js";
-import { FILL_OPTIONS, SUBMISSION, archivalDocument, pdfLibTemplate, plainTemplate, withoutClaim } from "./pdfa-fixtures.js";
+import {
+  FILL_OPTIONS,
+  SUBMISSION,
+  archivalDocument,
+  pdfLibTemplate,
+  plainTemplate,
+  withoutClaim
+} from "./pdfa-fixtures.js";
 
 function latin1(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("latin1");
@@ -45,7 +52,11 @@ function embeddedStream(spec: PDFDict): PDFStream {
 
 describe("uploaded files as attachments", () => {
   it("embeds uploaded files in an ordinary PDF, raw for binary types and flate for text, and echoes their names", async () => {
-    const rendered = await renderDocument(withoutClaim(archivalDocument({ attachments: [PHOTO, NOTES] })), await fonts(), ENV);
+    const rendered = await renderDocument(
+      withoutClaim(archivalDocument({ attachments: [PHOTO, NOTES] })),
+      await fonts(),
+      ENV
+    );
     expect(rendered.pdfa).toBeUndefined();
     expect(rendered.attachments).toEqual(["photo.png", "notes.txt"]);
     expect(rendered.warnings).toEqual([]);
@@ -60,20 +71,30 @@ describe("uploaded files as attachments", () => {
     expect(photoStream.dict.lookup(PDFName.of("Subtype"))).toBe(PDFName.of("image/png"));
     expect(photoStream.dict.has(PDFName.of("Filter"))).toBe(false);
     expect(bytesToBase64((photoStream as PDFRawStream).contents)).toBe(RED_PNG_BASE64);
-    expect(photoStream.dict.lookup(PDFName.of("Params"), PDFDict).lookup(PDFName.of("ModDate"))?.toString()).toBe("(D:20260905101112Z)");
+    expect(photoStream.dict.lookup(PDFName.of("Params"), PDFDict).lookup(PDFName.of("ModDate"))?.toString()).toBe(
+      "(D:20260905101112Z)"
+    );
 
     const notesStream = embeddedStream(specs.get("notes.txt")!);
     expect(notesStream.dict.lookup(PDFName.of("Filter"))).toBe(PDFName.of("FlateDecode"));
-    expect(Buffer.from(decodePDFRawStream(notesStream as PDFRawStream).decode()).toString("utf8")).toBe("hello ".repeat(200));
+    expect(Buffer.from(decodePDFRawStream(notesStream as PDFRawStream).decode()).toString("utf8")).toBe(
+      "hello ".repeat(200)
+    );
 
-    const names = (await reload(rendered.bytes)).catalog.lookup(PDFName.of("Names"), PDFDict).lookup(PDFName.of("EmbeddedFiles"), PDFDict).lookup(PDFName.of("Names"), PDFArray);
+    const names = (await reload(rendered.bytes)).catalog
+      .lookup(PDFName.of("Names"), PDFDict)
+      .lookup(PDFName.of("EmbeddedFiles"), PDFDict)
+      .lookup(PDFName.of("Names"), PDFArray);
     expect(names.size()).toBe(4);
     expect(latin1(rendered.bytes)).not.toContain("pdfaid:part");
   });
 
   it("sits beside the submission under PDF/A-3, a clash earning the upload a -2 suffix", async () => {
     const rendered = await renderDocument(
-      archivalDocument({ conformance: { pdfa: "3b", attachments: [SUBMISSION] }, attachments: [PHOTO, { ...PHOTO, name: "submission.json", data: bytesToBase64(new TextEncoder().encode("{}")) }] }),
+      archivalDocument({
+        conformance: { pdfa: "3b", attachments: [SUBMISSION] },
+        attachments: [PHOTO, { ...PHOTO, name: "submission.json", data: bytesToBase64(new TextEncoder().encode("{}")) }]
+      }),
       await fonts(),
       ENV
     );
@@ -86,7 +107,11 @@ describe("uploaded files as attachments", () => {
   });
 
   it("refuses uploads under PDF/A-2 with one warning naming them, and echoes an empty list", async () => {
-    const rendered = await renderDocument(archivalDocument({ conformance: { pdfa: "2b" }, attachments: [PHOTO, NOTES] }), await fonts(), ENV);
+    const rendered = await renderDocument(
+      archivalDocument({ conformance: { pdfa: "2b" }, attachments: [PHOTO, NOTES] }),
+      await fonts(),
+      ENV
+    );
     expect(rendered.pdfa).toBe("2b");
     expect(rendered.attachments).toEqual([]);
     expect(rendered.warnings.map((warning) => warning.code)).toEqual(["pdfa.attachments"]);
@@ -95,19 +120,38 @@ describe("uploaded files as attachments", () => {
   });
 
   it("keeps the uploads and drops the submission when the render says no PDF/A", async () => {
-    const rendered = await renderDocument(archivalDocument({ conformance: { pdfa: "3b", attachments: [SUBMISSION] }, attachments: [PHOTO] }), await fonts(), ENV, { pdfa: false });
+    const rendered = await renderDocument(
+      archivalDocument({ conformance: { pdfa: "3b", attachments: [SUBMISSION] }, attachments: [PHOTO] }),
+      await fonts(),
+      ENV,
+      { pdfa: false }
+    );
     expect(rendered.pdfa).toBeUndefined();
     expect(rendered.attachments).toEqual(["photo.png"]);
   });
 
   it("leaves out a file the host did not resolve, with the component named, and falls back to octet-stream for a type that is none", async () => {
-    const pending: PdfDocumentAttachment = { name: "scan.pdf", mimeType: "application/pdf", relationship: "Supplement", source: { storage: "s3", name: "scan.pdf", type: "application/pdf", size: 3 }, componentId: "scan" };
+    const pending: PdfDocumentAttachment = {
+      name: "scan.pdf",
+      mimeType: "application/pdf",
+      relationship: "Supplement",
+      source: { storage: "s3", name: "scan.pdf", type: "application/pdf", size: 3 },
+      componentId: "scan"
+    };
     const untyped: PdfDocumentAttachment = { ...NOTES, name: "mystery", mimeType: "" };
-    const rendered = await renderDocument(withoutClaim(archivalDocument({ attachments: [pending, untyped] })), await fonts(), ENV);
+    const rendered = await renderDocument(
+      withoutClaim(archivalDocument({ attachments: [pending, untyped] })),
+      await fonts(),
+      ENV
+    );
     expect(rendered.attachments).toEqual(["mystery"]);
-    expect(rendered.warnings).toEqual([{ code: "attachment.unresolved", message: expect.stringContaining('storage "s3"'), componentId: "scan" }]);
+    expect(rendered.warnings).toEqual([
+      { code: "attachment.unresolved", message: expect.stringContaining('storage "s3"'), componentId: "scan" }
+    ]);
     const specs = await specsOf(rendered.bytes);
-    expect(embeddedStream(specs.get("mystery")!).dict.lookup(PDFName.of("Subtype"))).toBe(PDFName.of("application/octet-stream"));
+    expect(embeddedStream(specs.get("mystery")!).dict.lookup(PDFName.of("Subtype"))).toBe(
+      PDFName.of("application/octet-stream")
+    );
   });
 
   it("echoes nothing when nothing was asked for", async () => {
@@ -118,19 +162,48 @@ describe("uploaded files as attachments", () => {
 
   describe("templates", () => {
     it("embeds uploads into a plain template as any PDF, and into a part-2 template raised to 3", async () => {
-      const plain = await fillTemplate(await plainTemplate(), { Name: "Ada" }, FILL_OPTIONS, await fonts(), ENV, [], undefined, [PHOTO]);
+      const plain = await fillTemplate(
+        await plainTemplate(),
+        { Name: "Ada" },
+        FILL_OPTIONS,
+        await fonts(),
+        ENV,
+        [],
+        undefined,
+        [PHOTO]
+      );
       expect(plain.pdfa).toBeUndefined();
       expect(plain.attachments).toEqual(["photo.png"]);
-      expect((await specsOf(plain.bytes)).get("photo.png")!.lookup(PDFName.of("AFRelationship"))).toBe(PDFName.of("Supplement"));
+      expect((await specsOf(plain.bytes)).get("photo.png")!.lookup(PDFName.of("AFRelationship"))).toBe(
+        PDFName.of("Supplement")
+      );
 
-      const raised = await fillTemplate(await pdfLibTemplate("2B"), { Name: "Ada" }, FILL_OPTIONS, await fonts(), ENV, [], { pdfa: "3b" }, [PHOTO]);
+      const raised = await fillTemplate(
+        await pdfLibTemplate("2B"),
+        { Name: "Ada" },
+        FILL_OPTIONS,
+        await fonts(),
+        ENV,
+        [],
+        { pdfa: "3b" },
+        [PHOTO]
+      );
       expect(raised.pdfa).toBe("3b");
       expect(raised.attachments).toEqual(["photo.png"]);
       expect(raised.warnings.map((warning) => warning.code)).not.toContain("pdfa.attachments");
     });
 
     it("refuses uploads for a template kept at part 2", async () => {
-      const kept = await fillTemplate(await pdfLibTemplate("2B"), { Name: "Ada" }, FILL_OPTIONS, await fonts(), ENV, [], { pdfa: "2b" }, [PHOTO]);
+      const kept = await fillTemplate(
+        await pdfLibTemplate("2B"),
+        { Name: "Ada" },
+        FILL_OPTIONS,
+        await fonts(),
+        ENV,
+        [],
+        { pdfa: "2b" },
+        [PHOTO]
+      );
       expect(kept.pdfa).toBe("2b");
       expect(kept.attachments).toEqual([]);
       expect(kept.warnings.map((warning) => warning.code)).toContain("pdfa.attachments");

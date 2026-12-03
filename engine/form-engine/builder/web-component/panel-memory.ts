@@ -35,7 +35,17 @@ export const PANEL_MEMORY_PREFIX = "datum-builder:panels:";
  * The shell's panels a record can name, in the strip's order. The one list: the type and the
  * check on what is read both come from it, so a panel added here is remembered and read back.
  */
-export const REMEMBERED_PANEL_IDS = ["form", "chrome", "components", "fields", "outline", "variables", "tests", "view", "settings"] as const;
+export const REMEMBERED_PANEL_IDS = [
+  "form",
+  "chrome",
+  "components",
+  "fields",
+  "outline",
+  "variables",
+  "tests",
+  "view",
+  "settings"
+] as const;
 
 export type RememberedPanel = (typeof REMEMBERED_PANEL_IDS)[number];
 
@@ -159,7 +169,13 @@ export function readPanelMemory(key: string, store: PanelMemoryStore = panelMemo
     memory.propsWidth = propsWidth;
   }
   const workspace = record.workspace;
-  if (workspace === "form" || workspace === "logic" || workspace === "data" || workspace === "languages" || workspace === "print") {
+  if (
+    workspace === "form" ||
+    workspace === "logic" ||
+    workspace === "data" ||
+    workspace === "languages" ||
+    workspace === "print"
+  ) {
     memory.workspace = workspace;
   }
   return memory;
@@ -216,7 +232,10 @@ export function readSchemeMemory(store: PanelMemoryStore = panelMemoryStore()): 
   }
 }
 
-export function writeSchemeMemory(scheme: BuilderScheme | undefined, store: PanelMemoryStore = panelMemoryStore()): void {
+export function writeSchemeMemory(
+  scheme: BuilderScheme | undefined,
+  store: PanelMemoryStore = panelMemoryStore()
+): void {
   try {
     if (scheme === undefined) {
       store.removeItem(SCHEME_MEMORY_KEY);

@@ -84,9 +84,7 @@ function kernelDateFormat(year: number, month: number, day: number): string | un
   if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
     return undefined;
   }
-  return (
-    ("0000" + year).slice(-4) + "-" + ("00" + month).slice(-2) + "-" + ("00" + day).slice(-2)
-  );
+  return ("0000" + year).slice(-4) + "-" + ("00" + month).slice(-2) + "-" + ("00" + day).slice(-2);
 }
 
 /** The last day of a month, from the day counts of its neighbours. */

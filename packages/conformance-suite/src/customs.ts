@@ -19,7 +19,12 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
   "problem-lists-bounded": {
     describe: () => "every problem list has at most 201 entries and every where is at most 80 printable characters",
     check: (observation) => {
-      if (observation.kind !== "answer" || observation.json === null || typeof observation.json !== "object" || Array.isArray(observation.json)) {
+      if (
+        observation.kind !== "answer" ||
+        observation.json === null ||
+        typeof observation.json !== "object" ||
+        Array.isArray(observation.json)
+      ) {
         return { pass: false, reason: `wanted an answer, got ${observation.kind}` };
       }
       const answer = observation.json as Record<string, unknown>;
@@ -32,9 +37,13 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
           return { pass: false, reason: `${name} holds ${list.length} entries, over 201` };
         }
         for (const entry of list) {
-          const where = entry !== null && typeof entry === "object" ? (entry as Record<string, unknown>)["where"] : undefined;
+          const where =
+            entry !== null && typeof entry === "object" ? (entry as Record<string, unknown>)["where"] : undefined;
           if (typeof where === "string" && (where.length > 80 || /[\u0000-\u001f\u007f\u2028\u2029]/.test(where))) {
-            return { pass: false, reason: `a ${name} entry has a where of ${where.length} characters${where.length <= 80 ? " holding a control character" : ""}` };
+            return {
+              pass: false,
+              reason: `a ${name} entry has a where of ${where.length} characters${where.length <= 80 ? " holding a control character" : ""}`
+            };
           }
         }
       }
@@ -45,7 +54,13 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
   "series-repeats-identically": {
     describe: () => "the first and last answers of the series are byte-identical",
     check: (observation) => {
-      const steps = observation.kind === "answer" && observation.json !== null && typeof observation.json === "object" && !Array.isArray(observation.json) ? (observation.json as { steps?: { bytes: number; sha256: string; kind: string }[] }).steps : undefined;
+      const steps =
+        observation.kind === "answer" &&
+        observation.json !== null &&
+        typeof observation.json === "object" &&
+        !Array.isArray(observation.json)
+          ? (observation.json as { steps?: { bytes: number; sha256: string; kind: string }[] }).steps
+          : undefined;
       if (!Array.isArray(steps) || steps.length < 2) {
         return { pass: false, reason: "the series did not keep its step digests" };
       }
@@ -54,7 +69,12 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
       if (first.kind !== "answer") {
         return { pass: false, reason: `the first step was a ${first.kind}, not an answer` };
       }
-      return first.sha256 === last.sha256 ? { pass: true, reason: `${first.bytes} bytes both times` } : { pass: false, reason: `the same request answered ${first.bytes} bytes, then ${last.bytes} bytes (different SHA-256)` };
+      return first.sha256 === last.sha256
+        ? { pass: true, reason: `${first.bytes} bytes both times` }
+        : {
+            pass: false,
+            reason: `the same request answered ${first.bytes} bytes, then ${last.bytes} bytes (different SHA-256)`
+          };
     }
   },
   /** Planted `__proto__` / `constructor.prototype` keys did not reach the harness's own prototypes. */
@@ -62,8 +82,12 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
     describe: () => "no prototype pollution reached the harness",
     check: () => {
       const probe = {} as Record<string, unknown>;
-      const polluted = probe["polluted"] !== undefined || (Object.prototype as unknown as Record<string, unknown>)["polluted"] !== undefined;
-      return polluted ? { pass: false, reason: "Object.prototype.polluted is set in the harness" } : { pass: true, reason: "ok" };
+      const polluted =
+        probe["polluted"] !== undefined ||
+        (Object.prototype as unknown as Record<string, unknown>)["polluted"] !== undefined;
+      return polluted
+        ? { pass: false, reason: "Object.prototype.polluted is set in the harness" }
+        : { pass: true, reason: "ok" };
     }
   },
   /** The digest is the SHA-256 of the canonical text's UTF-8 bytes, hashed here with node:crypto (not by the program's own code). */
@@ -74,20 +98,35 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
         return { pass: false, reason: "the outcome has no canonical text and digest" };
       }
       const want = createHash("sha256").update(observation.canonical, "utf8").digest("hex");
-      return observation.digest === want ? { pass: true, reason: "ok" } : { pass: false, reason: `digest ${observation.digest.slice(0, 12)}... is not the SHA-256 of the canonical text (${want.slice(0, 12)}...)` };
+      return observation.digest === want
+        ? { pass: true, reason: "ok" }
+        : {
+            pass: false,
+            reason: `digest ${observation.digest.slice(0, 12)}... is not the SHA-256 of the canonical text (${want.slice(0, 12)}...)`
+          };
     }
   },
   /** The run came back as a verdict or as a typed refusal of the resource kinds; never a malformed outcome, a server error or an untyped failure. */
   "typed-outcome": {
-    describe: () => "ends in a verdict or a typed budget/size refusal (never a malformed outcome or an untyped failure)",
+    describe: () =>
+      "ends in a verdict or a typed budget/size refusal (never a malformed outcome or an untyped failure)",
     check: (observation) => {
       if (observation.kind === "verdict") {
         return { pass: true, reason: "verdict" };
       }
-      if (observation.kind === "refusal" && ["budget", "too_large", "too_deep", "definition_too_deep"].includes(observation.refusal)) {
+      if (
+        observation.kind === "refusal" &&
+        ["budget", "too_large", "too_deep", "definition_too_deep"].includes(observation.refusal)
+      ) {
         return { pass: true, reason: observation.refusal };
       }
-      return { pass: false, reason: observation.kind === "refusal" ? `untyped failure: ${observation.refusal} (${observation.code ?? "no code"}): ${observation.detail.slice(0, 160)}` : `wanted a verdict or a typed refusal, got ${observation.kind}` };
+      return {
+        pass: false,
+        reason:
+          observation.kind === "refusal"
+            ? `untyped failure: ${observation.refusal} (${observation.code ?? "no code"}): ${observation.detail.slice(0, 160)}`
+            : `wanted a verdict or a typed refusal, got ${observation.kind}`
+      };
     }
   },
   /** A size/depth refusal that names what it refused (the path and the limit), not a bare failure. */
@@ -96,7 +135,10 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
     check: (observation) =>
       observation.kind === "refusal" && /at "[^"]+"/.test(observation.detail) && /\d/.test(observation.detail)
         ? { pass: true, reason: observation.detail.slice(0, 120) }
-        : { pass: false, reason: `the refusal does not name a path and a limit: ${observation.kind === "refusal" ? observation.detail.slice(0, 160) : observation.kind}` }
+        : {
+            pass: false,
+            reason: `the refusal does not name a path and a limit: ${observation.kind === "refusal" ? observation.detail.slice(0, 160) : observation.kind}`
+          }
   },
   /** The heap recycler replaced the WASM module during the run (RES-04). */
   "module-recycled": {
@@ -112,7 +154,8 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
    * that disagrees only warns.
    */
   "abi-detection": {
-    describe: () => "detected ABI of the floor's major and >= floor; equals the manifest's sandboxAbi; the majors either side refused; banner agrees (WARN if not)",
+    describe: () =>
+      "detected ABI of the floor's major and >= floor; equals the manifest's sandboxAbi; the majors either side refused; banner agrees (WARN if not)",
     check: (observation) => {
       if (observation.kind !== "answer") {
         return { pass: false, reason: `wanted an answer, got ${observation.kind}` };
@@ -128,23 +171,39 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
         problem?: string | null;
       };
       if (typeof info.detected !== "string") {
-        return { pass: false, reason: `the program does not answer __datum_inspect${typeof info.problem === "string" ? ` (${info.problem})` : ""}` };
+        return {
+          pass: false,
+          reason: `the program does not answer __datum_inspect${typeof info.problem === "string" ? ` (${info.problem})` : ""}`
+        };
       }
       const floor = info.floor ?? "0.0.0";
       if (info.detected.split(".")[0] !== floor.split(".")[0] || compareAbi(info.detected, floor) < 0) {
-        return { pass: false, reason: `the program answers ABI ${info.detected}, not the floor ${floor} or a later version of its major; rebuild it` };
+        return {
+          pass: false,
+          reason: `the program answers ABI ${info.detected}, not the floor ${floor} or a later version of its major; rebuild it`
+        };
       }
       if (typeof info.manifestAbi === "string" && info.manifestAbi !== info.detected) {
-        return { pass: false, reason: `the manifest says sandboxAbi ${info.manifestAbi} but the program answers ${info.detected}` };
+        return {
+          pass: false,
+          reason: `the manifest says sandboxAbi ${info.manifestAbi} but the program answers ${info.detected}`
+        };
       }
       if (info.messageDisagrees === true) {
-        return { pass: false, reason: "the program's refusal message names a different ABI than its accept/refuse behaviour" };
+        return {
+          pass: false,
+          reason: "the program's refusal message names a different ABI than its accept/refuse behaviour"
+        };
       }
       if (info.majorBelowRefused !== true || info.majorAboveRefused !== true) {
         return { pass: false, reason: "the program accepts a request naming another ABI major" };
       }
       if (typeof info.bannerAbi === "string" && info.bannerAbi !== info.detected) {
-        return { pass: true, warn: true, reason: `the banner comment says ABI ${info.bannerAbi} but the program answers ${info.detected}` };
+        return {
+          pass: true,
+          warn: true,
+          reason: `the banner comment says ABI ${info.bannerAbi} but the program answers ${info.detected}`
+        };
       }
       return { pass: true, reason: `ABI ${info.detected}` };
     }

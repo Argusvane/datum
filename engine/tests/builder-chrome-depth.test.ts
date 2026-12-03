@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chromePartIds, chromeTextRows, repeatedChromeIds } from "../form-engine/builder/controller/translation-rules.js";
+import {
+  chromePartIds,
+  chromeTextRows,
+  repeatedChromeIds
+} from "../form-engine/builder/controller/translation-rules.js";
 import { kernelMaxComponentDepth } from "../form-engine/core/expressions/compile.js";
 
 /** A header of groups inside groups `levels` deep, each holding one text part with an id of its own. */

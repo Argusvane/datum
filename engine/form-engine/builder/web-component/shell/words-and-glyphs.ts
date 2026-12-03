@@ -117,7 +117,20 @@ export function syncControllerWords(shell: ShellInternals): void {
 export function applyPanelTexts(shell: ShellInternals): void {
   const locale = shell.textLocaleValue;
   const catalog = shell.textCatalogValue;
-  for (const element of [shell.outlineEl, shell.fieldsEl, shell.toolbarEl, shell.variablesPanelEl, shell.testsPanelEl, shell.chromePanelEl, shell.dataEl, shell.languagesEl, shell.printEl, shell.overviewEl, shell.paletteEl, shell.canvasEl]) {
+  for (const element of [
+    shell.outlineEl,
+    shell.fieldsEl,
+    shell.toolbarEl,
+    shell.variablesPanelEl,
+    shell.testsPanelEl,
+    shell.chromePanelEl,
+    shell.dataEl,
+    shell.languagesEl,
+    shell.printEl,
+    shell.overviewEl,
+    shell.paletteEl,
+    shell.canvasEl
+  ]) {
     if (element) {
       element.textLocale = locale;
       element.textCatalog = catalog;

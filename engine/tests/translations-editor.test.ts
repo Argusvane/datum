@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { buildInspectorModel } from "../form-engine/builder/property-editor/inspector-model.js";
-import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_PROPERTIES_TAG,
+  defineBuilderPanels,
+  type DatumBuilderPropertiesElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { propertiesPanelHtml, translationPointerHtml } from "../form-engine/builder/web-component/builder-shared.js";
 import { buildNestedTreeView } from "../form-engine/builder/tree-editor/nested-tree-view.js";
 import { addressOf, writeTranslation, type FormTranslations } from "../form-engine/core/localization/translations.js";
@@ -31,8 +35,10 @@ describe("the pointer line's markup", () => {
       { code: "es", label: "Español", missing: 1 }
     ]);
     expect(html).toContain("data-translation-pointer");
-    expect(html).toContain('<span class="translation-pointer-text" data-translation-coverage>Translated in Français · Español 1 missing</span>');
-    expect(html).toContain('data-open-in-languages>Open in Languages</button>');
+    expect(html).toContain(
+      '<span class="translation-pointer-text" data-translation-coverage>Translated in Français · Español 1 missing</span>'
+    );
+    expect(html).toContain("data-open-in-languages>Open in Languages</button>");
   });
 
   it("says only what is missing when no language is complete, and only what is done when none lacks", () => {
@@ -73,12 +79,18 @@ describe("the pointer line's markup", () => {
 
   it("draws nothing for a component with no coverage to speak of, and escapes a language's name", () => {
     expect(translationPointerHtml([])).toBe("");
-    expect(translationPointerHtml([{ code: "x", label: "<b>X</b>", missing: 1 }])).toContain("&lt;b&gt;X&lt;/b&gt; 1 missing");
+    expect(translationPointerHtml([{ code: "x", label: "<b>X</b>", missing: 1 }])).toContain(
+      "&lt;b&gt;X&lt;/b&gt; 1 missing"
+    );
   });
 });
 
 describe("the pointer line in the properties markup", () => {
-  const node: ComponentNode = { id: "name", type: "text", configuration: { label: "Full name", description: "As on your ID" } };
+  const node: ComponentNode = {
+    id: "name",
+    type: "text",
+    configuration: { label: "Full name", description: "As on your ID" }
+  };
   const options = (extra: object = {}) => ({
     tab: "properties" as const,
     treeView: buildNestedTreeView(node),
@@ -91,10 +103,14 @@ describe("the pointer line in the properties markup", () => {
 
   it("sits at the end of the section holding the texts, after the boxes, not in the ID card", () => {
     const model = buildInspectorModel(node);
-    const html = propertiesPanelHtml(model, node, options({ translationCoverage: [{ code: "fr", label: "Français", missing: 1 }] }));
+    const html = propertiesPanelHtml(
+      model,
+      node,
+      options({ translationCoverage: [{ code: "fr", label: "Français", missing: 1 }] })
+    );
     const content = html.slice(html.indexOf('data-inspector-section="content"'));
     expect(content.indexOf("data-translation-pointer")).toBeGreaterThan(content.indexOf('data-prop="description"'));
-    expect(html.indexOf("data-translation-pointer")).toBeGreaterThan(html.indexOf('data-inspector-about'));
+    expect(html.indexOf("data-translation-pointer")).toBeGreaterThan(html.indexOf("data-inspector-about"));
     const about = html.slice(html.indexOf("data-inspector-about"), html.indexOf('data-inspector-section="content"'));
     expect(about).not.toContain("data-translation-pointer");
     // The old Translations row and its grid are gone with their protocol.
@@ -104,14 +120,19 @@ describe("the pointer line in the properties markup", () => {
 
   it("draws a localized-text field as one plain box for the default-language text", () => {
     const html = propertiesPanelHtml(buildInspectorModel(node), node, options());
-    expect(html).toMatch(/<input data-prop="label" data-control="localized-text"[^>]* type="text" value="Full name" \/>/);
+    expect(html).toMatch(
+      /<input data-prop="label" data-control="localized-text"[^>]* type="text" value="Full name" \/>/
+    );
     expect(html).not.toContain("data-localized-part");
     expect(html).not.toContain("data-translation-pointer");
   });
 });
 
 describe("the pointer line on the inspector panel", () => {
-  const three: LocalizationConfiguration = { supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "es", label: "Español" }], defaultLocale: "en" };
+  const three: LocalizationConfiguration = {
+    supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "es", label: "Español" }],
+    defaultLocale: "en"
+  };
 
   /** The fixture form in `localization`, carrying `map` as its translations. */
   function formWith(localization: LocalizationConfiguration, map: FormTranslations): BuilderController {
@@ -141,7 +162,13 @@ describe("the pointer line on the inspector panel", () => {
     let map: FormTranslations = {};
     for (const locale of ["fr", "es"]) {
       map = writeTranslation(map, locale, addressOf.component("name", "label"), "Nom", "Full name");
-      map = writeTranslation(map, locale, addressOf.component("name", "description"), "Comme sur votre pièce", "As on your ID");
+      map = writeTranslation(
+        map,
+        locale,
+        addressOf.component("name", "description"),
+        "Comme sur votre pièce",
+        "As on your ID"
+      );
       map = writeTranslation(map, locale, addressOf.message("name", "required"), "Entrez votre nom", "Enter your name");
     }
     // Spanish answers an older wording of the label: its source no longer matches the default.
@@ -153,7 +180,13 @@ describe("the pointer line on the inspector panel", () => {
   it("counts a text the page's catalog words as translated, as the Languages grid does", () => {
     const controller = formWith(LANGUAGES, languagesTranslations());
     // `name` lacks a French description and `required` message in the map; the page words both.
-    controller.setTranslationCatalog({ fr: { components: { name: { description: "Comme sur la pièce (page)", messages: { required: "Entrez votre nom (page)" } } } } });
+    controller.setTranslationCatalog({
+      fr: {
+        components: {
+          name: { description: "Comme sur la pièce (page)", messages: { required: "Entrez votre nom (page)" } }
+        }
+      }
+    });
     const panel = mount(controller, "name");
     expect(coverageOf(panel)).toBe("Translated in Français");
     // A catalog that words only one of them leaves the other counted as missing.
@@ -183,7 +216,9 @@ describe("the pointer line on the inspector panel", () => {
     const controller = languagesController();
     const panel = mount(controller, "kind");
     const heard: Array<{ componentId: string }> = [];
-    document.body.addEventListener("builder-languages-goto", (event) => heard.push((event as CustomEvent<{ componentId: string }>).detail));
+    document.body.addEventListener("builder-languages-goto", (event) =>
+      heard.push((event as CustomEvent<{ componentId: string }>).detail)
+    );
     panel.shadowRoot!.querySelector<HTMLButtonElement>("[data-open-in-languages]")!.click();
     expect(heard).toEqual([{ componentId: "kind" }]);
   });
@@ -198,7 +233,9 @@ describe("the pointer line on the inspector panel", () => {
     const controller = languagesController();
     const panel = mount(controller, "name");
     expect(coverageOf(panel)).toBe("Français 2 missing");
-    controller.setTranslations([{ locale: "fr", address: addressOf.component("name", "description"), text: "Comme sur votre pièce" }]);
+    controller.setTranslations([
+      { locale: "fr", address: addressOf.component("name", "description"), text: "Comme sur votre pièce" }
+    ]);
     expect(coverageOf(panel)).toBe("Français 1 missing");
   });
 });

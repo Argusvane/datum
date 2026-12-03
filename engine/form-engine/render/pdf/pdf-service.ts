@@ -6,12 +6,34 @@
  */
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
-import { MAX_PDF_TEMPLATE_BYTES, PDF_BUILTIN_ASSET_STORAGE, type PdfAttachmentPolicy, type PdfAttachmentPolicyOptions, type PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
+import {
+  MAX_PDF_TEMPLATE_BYTES,
+  PDF_BUILTIN_ASSET_STORAGE,
+  type PdfAttachmentPolicy,
+  type PdfAttachmentPolicyOptions,
+  type PdfLayoutDocument
+} from "../../core/schema/pdf-layout.js";
 import { buildRuntimeRenderOutput, type RenderableRuntime } from "../core/runtime-render-bridge.js";
 import { localCalendarDate } from "../../runtime/browser/form-runtime.js";
 import { FormEventType } from "../../core/events/event-types.js";
-import { PDF_ABI_VERSION, pdfAbiCompatible, PdfKernelError, type PdfAreaReport, type PdfFillReport, type PdfRenderOptions, type PdfSignatureAlgorithm, type PdfSignatureCommitment, type PdfUnknownComponentPolicy } from "./pdf-abi.js";
-import { isResolvedPdfAttachment, type PdfDocument, type PdfDocumentAttachment, type PdfDocumentConformance, type PdfWarning } from "./pdf-document.js";
+import {
+  PDF_ABI_VERSION,
+  pdfAbiCompatible,
+  PdfKernelError,
+  type PdfAreaReport,
+  type PdfFillReport,
+  type PdfRenderOptions,
+  type PdfSignatureAlgorithm,
+  type PdfSignatureCommitment,
+  type PdfUnknownComponentPolicy
+} from "./pdf-abi.js";
+import {
+  isResolvedPdfAttachment,
+  type PdfDocument,
+  type PdfDocumentAttachment,
+  type PdfDocumentConformance,
+  type PdfWarning
+} from "./pdf-document.js";
 import { enforceAttachmentBudget } from "./pdf-attachments.js";
 import {
   BASE64_TEMPLATE_RESOLVER,
@@ -38,7 +60,12 @@ import {
 } from "./pdf-provider.js";
 import type { PdfSignatureRequestSettings } from "./pdf-signer.js";
 import { registerPdfRenderMode } from "./pdf-render-mode.js";
-import { pdfThemeLookup, type PdfBindingSuggestion, type PdfThemeDefinition, type PdfThemeSource } from "./pdf-theme.js";
+import {
+  pdfThemeLookup,
+  type PdfBindingSuggestion,
+  type PdfThemeDefinition,
+  type PdfThemeSource
+} from "./pdf-theme.js";
 import type { PdfRenderModel } from "./pdf-render-model.js";
 import { createPdfRenditionResolver, type PdfRenditionResolver } from "./pdf-renditions.js";
 
@@ -127,7 +154,13 @@ export interface RenderFormPdfOptions {
    * never silently unsigned: a provider without `complete`, or one that prepares no
    * signature, throws `PdfKernelError` with code `signature`.
    */
-  signature?: { signer: PdfSigner; settings?: PdfSignatureRequestSettings | undefined; timestamper?: PdfTimestamper | undefined } | undefined;
+  signature?:
+    | {
+        signer: PdfSigner;
+        settings?: PdfSignatureRequestSettings | undefined;
+        timestamper?: PdfTimestamper | undefined;
+      }
+    | undefined;
 }
 
 /** What was signed, for the caller and the `PDF_SIGNED` event. */
@@ -174,7 +207,10 @@ function pdfToday(runtime: RenderableRuntime, options: RenderFormPdfOptions): st
  * renderings of one submission in two languages are told apart by name.
  */
 export function pdfFileName(formId: string, layoutId: string, createdAt: string, locale?: string): string {
-  const stamp = createdAt.replace(/[-:]/g, "").replace(/(\.\d+)?Z?$/, "").replace("T", "-");
+  const stamp = createdAt
+    .replace(/[-:]/g, "")
+    .replace(/(\.\d+)?Z?$/, "")
+    .replace("T", "-");
   const safe = (value: string): string => value.replace(/[^A-Za-z0-9._-]+/g, "_");
   const tag = locale !== undefined && locale !== "" ? `-${safe(locale)}` : "";
   return `${safe(formId)}-${safe(layoutId)}${tag}-${stamp}.pdf`;
@@ -185,14 +221,20 @@ export function pdfFileName(formId: string, layoutId: string, createdAt: string,
  * image the resolver cannot supply stays a URL, which the kernel skips with a warning; the
  * document is never lost to a missing logo.
  */
-export async function resolvePdfImages(document: PdfDocument, images: PdfImageResolver | undefined): Promise<PdfWarning[]> {
+export async function resolvePdfImages(
+  document: PdfDocument,
+  images: PdfImageResolver | undefined
+): Promise<PdfWarning[]> {
   const warnings: PdfWarning[] = [];
   for (const [id, resource] of Object.entries(document.resources.images)) {
     if (!("url" in resource)) {
       continue;
     }
     if (!images) {
-      warnings.push({ code: "image.unresolved", message: `Image "${resource.url}" was not resolved: no image resolver.` });
+      warnings.push({
+        code: "image.unresolved",
+        message: `Image "${resource.url}" was not resolved: no image resolver.`
+      });
       continue;
     }
     try {
@@ -217,7 +259,10 @@ export async function resolvePdfImages(document: PdfDocument, images: PdfImageRe
  * resolver. A profile the resolver cannot supply is dropped with a warning: the kernel then
  * declares its sRGB default, a conformant file under a different condition, never a false claim.
  */
-export async function resolvePdfOutputIntent(conformance: PdfDocumentConformance | undefined, templates: PdfTemplateResolver | undefined): Promise<PdfWarning[]> {
+export async function resolvePdfOutputIntent(
+  conformance: PdfDocumentConformance | undefined,
+  templates: PdfTemplateResolver | undefined
+): Promise<PdfWarning[]> {
   const intent = conformance?.outputIntent;
   if (!intent || !("source" in intent.profile)) {
     return [];
@@ -270,7 +315,11 @@ export async function resolvePdfAttachments(
       const bytes = await (templates ?? BASE64_TEMPLATE_RESOLVER).resolve(attachment.source);
       const { source, ...rest } = attachment;
       const declared = (source as { size?: unknown }).size;
-      attachments[index] = { ...rest, data: bytesToBase64(bytes), declaredSize: typeof declared === "number" && Number.isFinite(declared) && declared >= 0 ? declared : 0 };
+      attachments[index] = {
+        ...rest,
+        data: bytesToBase64(bytes),
+        declaredSize: typeof declared === "number" && Number.isFinite(declared) && declared >= 0 ? declared : 0
+      };
     } catch (error) {
       attachments.splice(index, 1);
       warnings.push({
@@ -286,7 +335,10 @@ export async function resolvePdfAttachments(
 }
 
 /** The archival profile a fill request carries once the per-render override is applied (the kernel reads `options.pdfa` only on render). */
-function fillConformance(conformance: PdfDocumentConformance | undefined, render: PdfRenderOptions | undefined): PdfDocumentConformance | undefined {
+function fillConformance(
+  conformance: PdfDocumentConformance | undefined,
+  render: PdfRenderOptions | undefined
+): PdfDocumentConformance | undefined {
   if (render?.pdfa === false) {
     return undefined;
   }
@@ -341,7 +393,10 @@ async function finishSignature<T extends PdfRenderResult>(
   if (!deps.provider.complete) {
     throw new PdfKernelError("signature", `PDF provider "${deps.provider.id}" cannot complete signatures`);
   }
-  const value = await signature.signer.sign(base64ToBytes(result.signing.toBeSigned), result.signing.signatureAlgorithm);
+  const value = await signature.signer.sign(
+    base64ToBytes(result.signing.toBeSigned),
+    result.signing.signatureAlgorithm
+  );
   let timestamp: { token: string } | undefined;
   if (signature.timestamper) {
     if (!deps.provider.timestampRequest) {
@@ -432,7 +487,9 @@ export async function renderFormPdf(
       layoutId: options.layoutId,
       layout: options.layout,
       pdf: runtime.pdfConfiguration?.(),
-      renditions: deps.renditions ?? (runtime.pdfRenditionSources ? createPdfRenditionResolver(runtime.pdfRenditionSources()) : undefined),
+      renditions:
+        deps.renditions ??
+        (runtime.pdfRenditionSources ? createPdfRenditionResolver(runtime.pdfRenditionSources()) : undefined),
       hostContext: options.hostContext,
       theme: deps.theme,
       binding: deps.binding,
@@ -464,23 +521,32 @@ export async function renderFormPdf(
     const templates = deps.templates ?? BASE64_TEMPLATE_RESOLVER;
     const templateBytes = await templates.resolve(output.fill.template);
     if (templateBytes.length > MAX_PDF_TEMPLATE_BYTES) {
-      throw new PdfKernelError("template", `The template is ${templateBytes.length} bytes, over the ${MAX_PDF_TEMPLATE_BYTES} byte (25 MiB) cap a layout fills.`);
+      throw new PdfKernelError(
+        "template",
+        `The template is ${templateBytes.length} bytes, over the ${MAX_PDF_TEMPLATE_BYTES} byte (25 MiB) cap a layout fills.`
+      );
     }
-    const attachmentWarnings = await resolvePdfAttachments(output.fill.attachments, templates, output.fill.attachmentPolicy);
+    const attachmentWarnings = await resolvePdfAttachments(
+      output.fill.attachments,
+      templates,
+      output.fill.attachmentPolicy
+    );
     const fontWarnings: PdfWarning[] = [];
-    const fontResources = await fonts.resolve({ ...pdfFillFontNeed(output.fill), faces: output.fontFaces, themeId: output.themeId, warn: (warning) => fontWarnings.push(warning) });
+    const fontResources = await fonts.resolve({
+      ...pdfFillFontNeed(output.fill),
+      faces: output.fontFaces,
+      themeId: output.themeId,
+      warn: (warning) => fontWarnings.push(warning)
+    });
     const conformance = fillConformance(output.fill.conformance, options.render);
     const { conformance: _declared, ...fillWithoutClaim } = output.fill;
     const plan = conformance ? { ...fillWithoutClaim, conformance } : fillWithoutClaim;
     const spec = pdfSignatureSpec(output.fill.signature, options.signature?.signer, options.signature?.settings);
     const filled = await deps.provider.fill(buildPdfFillRequest(plan, templateBytes, fontResources, env, spec));
-    const result = options.signature ? await finishSignature(filled, deps, options.signature, spec, output.layoutId, runtime, formId) : filled;
-    const warnings = [
-      ...output.warnings,
-      ...fontWarnings,
-      ...attachmentWarnings,
-      ...result.warnings
-    ];
+    const result = options.signature
+      ? await finishSignature(filled, deps, options.signature, spec, output.layoutId, runtime, formId)
+      : filled;
+    const warnings = [...output.warnings, ...fontWarnings, ...attachmentWarnings, ...result.warnings];
     return {
       ...result,
       layoutId: output.layoutId,
@@ -497,12 +563,25 @@ export async function renderFormPdf(
   const document = output.document!;
   const imageWarnings = await resolvePdfImages(document, deps.images);
   const intentWarnings = await resolvePdfOutputIntent(document.conformance, deps.templates);
-  const attachmentWarnings = await resolvePdfAttachments(document.attachments, deps.templates, document.attachmentPolicy);
+  const attachmentWarnings = await resolvePdfAttachments(
+    document.attachments,
+    deps.templates,
+    document.attachmentPolicy
+  );
   const fontWarnings: PdfWarning[] = [];
-  const fontResources = await fonts.resolve({ ...pdfFontNeed(document), faces: output.fontFaces, themeId: output.themeId, warn: (warning) => fontWarnings.push(warning) });
+  const fontResources = await fonts.resolve({
+    ...pdfFontNeed(document),
+    faces: output.fontFaces,
+    themeId: output.themeId,
+    warn: (warning) => fontWarnings.push(warning)
+  });
   const spec = pdfSignatureSpec(document.signature, options.signature?.signer, options.signature?.settings);
-  const rendered = await deps.provider.render(buildPdfRenderRequest(document, fontResources, env, options.render, spec));
-  const result = options.signature ? await finishSignature(rendered, deps, options.signature, spec, output.layoutId, runtime, formId) : rendered;
+  const rendered = await deps.provider.render(
+    buildPdfRenderRequest(document, fontResources, env, options.render, spec)
+  );
+  const result = options.signature
+    ? await finishSignature(rendered, deps, options.signature, spec, output.layoutId, runtime, formId)
+    : rendered;
   return {
     ...result,
     layoutId: output.layoutId,

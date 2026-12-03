@@ -16,31 +16,48 @@ import { headingElement } from "../heading.js";
 /** Datum's heading block and buttons, for a binding that has none. */
 /** The page's heading element at its level (`PageState.headingLevel`, the form's own), focusable by script. */
 function pageHeading(p: PageState, content: TemplateResult): TemplateResult {
-  return headingElement(p.headingLevel, { className: "datum-form__journey-heading", id: p.headingId, focusable: true, journey: true }, content, 1);
+  return headingElement(
+    p.headingLevel,
+    { className: "datum-form__journey-heading", id: p.headingId, focusable: true, journey: true },
+    content,
+    1
+  );
 }
 
 export const datumPage: NonNullable<LiveBinding["page"]> = {
   heading: (p: PageState): TemplateResult =>
-    html`${p.title !== ""
-      ? pageHeading(
-          p,
-          html`${p.progress
-            ? html`<span class="datum-form__journey-progress">${p.progress}<span class="datum-form__visually-hidden">: </span></span>`
-            : nothing}${p.title}`
-        )
-      : nothing}${p.description ? html`<p class="datum-form__journey-description">${p.description}</p>` : nothing}${p.redirected
-      ? html`<p role="status" class="datum-form__journey-redirect">${p.words("pageRedirected")}</p>`
-      : nothing}`,
+    html`${
+      p.title !== ""
+        ? pageHeading(
+            p,
+            html`${
+              p.progress
+                ? html`<span class="datum-form__journey-progress">${p.progress}<span class="datum-form__visually-hidden">: </span></span>`
+                : nothing
+            }${p.title}`
+          )
+        : nothing
+    }${p.description ? html`<p class="datum-form__journey-description">${p.description}</p>` : nothing}${
+      p.redirected
+        ? html`<p role="status" class="datum-form__journey-redirect">${p.words("pageRedirected")}</p>`
+        : nothing
+    }`,
   actions: (p: PageState): TemplateResult =>
     html`<div class="datum-form__journey-actions">
-      ${p.next
-        ? html`<button type="button" class=${p.final ? "datum-form__button datum-form__journey-submit" : "datum-form__button datum-form__journey-continue"} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
-        : nothing}
-      ${p.back
-        ? html`<button type="button" class="datum-form__journey-back" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
-        : nothing}
+      ${
+        p.next
+          ? html`<button type="button" class=${p.final ? "datum-form__button datum-form__journey-submit" : "datum-form__button datum-form__journey-continue"} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
+          : nothing
+      }
+      ${
+        p.back
+          ? html`<button type="button" class="datum-form__journey-back" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
+          : nothing
+      }
     </div>
-    ${p.checking
-      ? html`<div role="status" aria-live="polite" class="datum-form__status datum-form__journey-checking"><span class="datum-form__status-text">${p.checking}</span></div>`
-      : nothing}`
+    ${
+      p.checking
+        ? html`<div role="status" aria-live="polite" class="datum-form__status datum-form__journey-checking"><span class="datum-form__status-text">${p.checking}</span></div>`
+        : nothing
+    }`
 };

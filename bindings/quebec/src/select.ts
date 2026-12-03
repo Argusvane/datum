@@ -18,9 +18,28 @@
  * property through `live()`.
  */
 import type { FieldAdapter, SelectFieldState } from "../../../engine/form-engine/render/live/contract.js";
-import { cls, describeText, description, errorText, esc, formError, labelText, notices, readOnlyGuard, readyWhen, type Lit } from "./shared.js";
+import {
+  cls,
+  describeText,
+  description,
+  errorText,
+  esc,
+  formError,
+  labelText,
+  notices,
+  readOnlyGuard,
+  readyWhen,
+  type Lit
+} from "./shared.js";
 
-const CAPABILITIES = { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn", placeholder: "drawn" } as const;
+const CAPABILITIES = {
+  notice: "drawn",
+  pending: "degraded",
+  tooltip: "degraded",
+  workedOut: "degraded",
+  hideLabel: "drawn",
+  placeholder: "drawn"
+} as const;
 
 export function createSelects(lit: Lit) {
   const { html, live, ifDefined, nothing } = lit;
@@ -63,8 +82,10 @@ export function createSelects(lit: Lit) {
 
   // ── The official component, the package type `qc-select` ──────────────────────────────────
 
-  const nativeOf = (field: HTMLElement): HTMLSelectElement | null => field.querySelector<HTMLSelectElement>("qc-select > select");
-  const buttonOf = (field: HTMLElement): HTMLElement | null => field.querySelector("qc-select")?.shadowRoot?.querySelector<HTMLElement>("button[role=combobox], button") ?? null;
+  const nativeOf = (field: HTMLElement): HTMLSelectElement | null =>
+    field.querySelector<HTMLSelectElement>("qc-select > select");
+  const buttonOf = (field: HTMLElement): HTMLElement | null =>
+    field.querySelector("qc-select")?.shadowRoot?.querySelector<HTMLElement>("button[role=combobox], button") ?? null;
 
   const listbox: FieldAdapter<SelectFieldState> = {
     kind: "field",

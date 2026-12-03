@@ -8,7 +8,10 @@ import {
   type WasmAbi,
   type WasmValidatorInstance
 } from "../form-engine/validation/wasm/wasm-validation-host.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../form-engine/validation/wasm/in-process-host.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 
 const root: ComponentNode = {
@@ -98,19 +101,24 @@ describe("wasm validation host", () => {
     expect(seen).toEqual(['{"a":1,"b":2}']);
 
     const abi = new JsonWasmAbi();
-    expect(abi.serializeOutcome({ errors: [], values: { a: 1, B: 2 } })).toBe(
-      '{"errors":[],"values":{"B":2,"a":1}}'
-    );
+    expect(abi.serializeOutcome({ errors: [], values: { a: 1, B: 2 } })).toBe('{"errors":[],"values":{"B":2,"a":1}}');
   });
 
   it("drops the browser's requiredComponents from the serialized context: it is not part of the ABI", () => {
     const abi = new JsonWasmAbi();
     // A caller that spreads a `ValidationContext` into the sandbox context still carries the
     // map — TypeScript checks no excess property on a spread — so the serializer takes it out.
-    const carried = { formId: "f1", values: { a: "" }, form: root, requiredComponents: { a: true } } as unknown as Parameters<JsonWasmAbi["serializeContext"]>[0];
+    const carried = {
+      formId: "f1",
+      values: { a: "" },
+      form: root,
+      requiredComponents: { a: true }
+    } as unknown as Parameters<JsonWasmAbi["serializeContext"]>[0];
     const payload = abi.serializeContext(carried, WasmValidationHost.STRICT_POLICY);
     expect(payload).not.toContain("requiredComponents");
-    expect(payload).toBe(abi.serializeContext({ formId: "f1", values: { a: "" }, form: root }, WasmValidationHost.STRICT_POLICY));
+    expect(payload).toBe(
+      abi.serializeContext({ formId: "f1", values: { a: "" }, form: root }, WasmValidationHost.STRICT_POLICY)
+    );
     expect(abi.deserializeContext(payload)).not.toHaveProperty("requiredComponents");
   });
 
@@ -127,16 +135,24 @@ describe("wasm validation host", () => {
     const payload = abi.serializeContext(carried, WasmValidationHost.STRICT_POLICY);
     expect(payload).not.toContain("dataGridRowBounds");
     expect(payload).not.toContain("items_grid");
-    expect(payload).toBe(abi.serializeContext({ formId: "f1", values: { a: "" }, form: root }, WasmValidationHost.STRICT_POLICY));
+    expect(payload).toBe(
+      abi.serializeContext({ formId: "f1", values: { a: "" }, form: root }, WasmValidationHost.STRICT_POLICY)
+    );
     expect(abi.deserializeContext(payload)).not.toHaveProperty("dataGridRowBounds");
   });
 
   it("carries the host's translation catalog in the serialized context when set, and omits it when absent", () => {
     const abi = new JsonWasmAbi();
     const catalog = { "fr-CA": { components: { a: { patternMessage: "Catalogue" } } } };
-    const withCatalog = abi.serializeContext({ formId: "f1", values: { a: "" }, form: root, catalog }, WasmValidationHost.STRICT_POLICY);
+    const withCatalog = abi.serializeContext(
+      { formId: "f1", values: { a: "" }, form: root, catalog },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(abi.deserializeContext(withCatalog).catalog).toEqual(catalog);
-    const without = abi.serializeContext({ formId: "f1", values: { a: "" }, form: root }, WasmValidationHost.STRICT_POLICY);
+    const without = abi.serializeContext(
+      { formId: "f1", values: { a: "" }, form: root },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(without).not.toContain("catalog");
     expect(abi.deserializeContext(without)).not.toHaveProperty("catalog");
   });
@@ -236,7 +252,10 @@ describe("wasm validation host", () => {
 
     const host = createInProcessWasmValidationHost(validator);
     // `a` is a text field, so its answer is a string (a number there is refused, `text`).
-    const outcome = await host.run({ context: { formId: "f1", values: { a: "1" }, form: root }, policy: WasmValidationHost.STRICT_POLICY });
+    const outcome = await host.run({
+      context: { formId: "f1", values: { a: "1" }, form: root },
+      policy: WasmValidationHost.STRICT_POLICY
+    });
     expect(outcome.values).toEqual({ a: "1" });
   });
 
@@ -250,14 +269,30 @@ describe("wasm validation host", () => {
         throw new Error("the instance was given");
       }
     };
-    const instance: WasmValidatorInstance = { abiVersion: WASM_ABI_VERSION, run: () => '{"errors":[],"values":{"from":"instance"}}' };
+    const instance: WasmValidatorInstance = {
+      abiVersion: WASM_ABI_VERSION,
+      run: () => '{"errors":[],"values":{"from":"instance"}}'
+    };
 
     const bare = new WasmValidationHost([], { instance });
-    expect((await bare.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY })).values).toEqual({ from: "instance" });
+    expect(
+      (await bare.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY }))
+        .values
+    ).toEqual({ from: "instance" });
     const both = new WasmValidationHost([], { adapter, instance });
-    expect((await both.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY })).values).toEqual({ from: "instance" });
+    expect(
+      (await both.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY }))
+        .values
+    ).toEqual({ from: "instance" });
     const created = await WasmValidationHost.create([], { adapter, instance });
-    expect((await created.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY })).values).toEqual({ from: "instance" });
+    expect(
+      (
+        await created.run({
+          context: { formId: "f1", values: {}, form: root },
+          policy: WasmValidationHost.STRICT_POLICY
+        })
+      ).values
+    ).toEqual({ from: "instance" });
     expect(instantiated).toEqual([]);
   });
 
@@ -272,9 +307,7 @@ describe("wasm validation host", () => {
     };
     const validator = { id: "v", version: "1.0.0", validate: () => ({ errors: [] }) };
 
-    expect(() => new WasmValidationHost(validator, { adapter: asyncAdapter })).toThrow(
-      /WasmValidationHost\.create/
-    );
+    expect(() => new WasmValidationHost(validator, { adapter: asyncAdapter })).toThrow(/WasmValidationHost\.create/);
 
     const host = await WasmValidationHost.create(validator, { adapter: asyncAdapter });
     // `a` is a text field, so its answer is a string.
@@ -332,7 +365,10 @@ describe("wasm validation host: formulas, the day and the run scopes cross the A
     expect(abi.serializeOutcome(again)).toBe(abi.serializeOutcome(outcome));
 
     // Neither key for a form without such rules.
-    const plain = await host.run({ context: { formId: "f1", values: {}, form: root }, policy: WasmValidationHost.STRICT_POLICY });
+    const plain = await host.run({
+      context: { formId: "f1", values: {}, form: root },
+      policy: WasmValidationHost.STRICT_POLICY
+    });
     expect(plain).not.toHaveProperty("clockDependent");
     expect(plain).not.toHaveProperty("serverRules");
   });
@@ -350,7 +386,15 @@ describe("wasm validation host: inspect, the introspection entry point", () => {
       children: {
         content: [
           { id: "employed", type: "checkbox", configuration: {} },
-          { id: "reason", type: "text", configuration: {}, rules: { requiredWhen: { formula: "employed = true", run: "server-secret" }, visibleWhen: "regionOk(employed)" } },
+          {
+            id: "reason",
+            type: "text",
+            configuration: {},
+            rules: {
+              requiredWhen: { formula: "employed = true", run: "server-secret" },
+              visibleWhen: "regionOk(employed)"
+            }
+          },
           { id: "bad", type: "text", configuration: {}, rules: { value: "len(employed" } }
         ]
       }
@@ -374,15 +418,34 @@ describe("wasm validation host: inspect, the introspection entry point", () => {
     if (!checked.ok || checked.op !== "check") {
       throw new Error("not a check answer");
     }
-    expect(checked.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual(["rules:reason:visibleWhen:unknownFunction", "rules:bad:value:unclosedParen"]);
+    expect(checked.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual([
+      "rules:reason:visibleWhen:unknownFunction",
+      "rules:bad:value:unclosedParen"
+    ]);
 
     const inventory = await host.inspect({ op: "inspect", definition: secret });
     expect(inventory).toEqual({
       ok: true,
       op: "inspect",
       rules: [
-        { componentId: "reason", key: "requiredWhen", run: "server-secret", reads: ["employed"], readsHost: false, readsClock: false, functions: [] },
-        { componentId: "reason", key: "visibleWhen", run: "both", reads: ["employed"], readsHost: false, readsClock: false, functions: ["regionOk"] }
+        {
+          componentId: "reason",
+          key: "requiredWhen",
+          run: "server-secret",
+          reads: ["employed"],
+          readsHost: false,
+          readsClock: false,
+          functions: []
+        },
+        {
+          componentId: "reason",
+          key: "visibleWhen",
+          run: "both",
+          reads: ["employed"],
+          readsHost: false,
+          readsClock: false,
+          functions: ["regionOk"]
+        }
       ],
       functionsUsed: ["regionOk"],
       pluginsNeeded: ["regionOk"],
@@ -396,7 +459,9 @@ describe("wasm validation host: inspect, the introspection entry point", () => {
     expect(JSON.stringify(secret)).toBe(before);
 
     // A wired plugin function parses in `check`, and is still no built-in in `inspect`.
-    const wired = createInProcessWasmValidationHost([{ id: "p", version: "1.0.0", validators: [], functions: { regionOk: () => true } }]);
+    const wired = createInProcessWasmValidationHost([
+      { id: "p", version: "1.0.0", validators: [], functions: { regionOk: () => true } }
+    ]);
     const wiredCheck = await wired.inspect({ op: "check", definition: secret });
     if (!wiredCheck.ok || wiredCheck.op !== "check") {
       throw new Error("not a check answer");
@@ -407,8 +472,14 @@ describe("wasm validation host: inspect, the introspection entry point", () => {
 
   it("returns the sandbox's refusals rather than throwing: a caller's wrong ABI, an op of no shape", async () => {
     const host = createInProcessWasmValidationHost([]);
-    expect(await host.inspect({ op: "public", definition: secret, abi: "2.0.0" })).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
-    expect(await host.inspect({ op: "nope" as "public", definition: secret })).toMatchObject({ ok: false, error: { code: "invalid_request" } });
+    expect(await host.inspect({ op: "public", definition: secret, abi: "2.0.0" })).toMatchObject({
+      ok: false,
+      error: { code: "abi_mismatch" }
+    });
+    expect(await host.inspect({ op: "nope" as "public", definition: secret })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
   });
 
   it("rejects when the instance has no inspect entry point", async () => {
@@ -430,10 +501,15 @@ describe("wasm validation host: the instance's ABI and nested external data", ()
         return '{"errors":[],"values":{}}';
       }
     };
-    expect(() => new WasmValidationHost([], { instance: stale })).toThrow(/ABI version mismatch: instance 0\.3\.0 != abi/);
+    expect(() => new WasmValidationHost([], { instance: stale })).toThrow(
+      /ABI version mismatch: instance 0\.3\.0 != abi/
+    );
     await expect(WasmValidationHost.create([], { instance: stale })).rejects.toThrow(/ABI version mismatch/);
     for (const version of ["2.0.0", "1.1.0", "", "1.0", "1.0.0 "]) {
-      expect(() => new WasmValidationHost([], { instance: { ...stale, abiVersion: version } }), JSON.stringify(version)).toThrow(/ABI version mismatch/);
+      expect(
+        () => new WasmValidationHost([], { instance: { ...stale, abiVersion: version } }),
+        JSON.stringify(version)
+      ).toThrow(/ABI version mismatch/);
     }
     expect(ran).toBe(false);
 
@@ -446,12 +522,19 @@ describe("wasm validation host: the instance's ABI and nested external data", ()
       serializeOutcome: (outcome) => json.serializeOutcome(outcome),
       deserializeOutcome: (payload) => json.deserializeOutcome(payload)
     };
-    expect(() => new WasmValidationHost([], { abi: other, instance: { abiVersion: WASM_ABI_VERSION, run: () => "{}" } })).toThrow(/ABI version mismatch/);
-    expect(new WasmValidationHost([], { abi: other, instance: { abiVersion: "0.3.0", run: () => "{}" } })).toBeInstanceOf(WasmValidationHost);
+    expect(
+      () => new WasmValidationHost([], { abi: other, instance: { abiVersion: WASM_ABI_VERSION, run: () => "{}" } })
+    ).toThrow(/ABI version mismatch/);
+    expect(
+      new WasmValidationHost([], { abi: other, instance: { abiVersion: "0.3.0", run: () => "{}" } })
+    ).toBeInstanceOf(WasmValidationHost);
   });
 
   const ranWith = (externalData: Record<string, unknown>) =>
-    createInProcessWasmValidationHost([]).run({ context: { formId: "f", values: { a: "x" }, form: root, externalData }, policy: WasmValidationHost.STRICT_POLICY });
+    createInProcessWasmValidationHost([]).run({
+      context: { formId: "f", values: { a: "x" }, form: root, externalData },
+      policy: WasmValidationHost.STRICT_POLICY
+    });
 
   it("refuses external data that JSON would reshape, at any depth, naming the path to it", async () => {
     const cyclic: Record<string, unknown> = {};
@@ -490,7 +573,9 @@ describe("wasm validation host: the instance's ABI and nested external data", ()
       return value;
     };
     await expect(ranWith({ k: nest(60) })).resolves.toBeDefined();
-    await expect(ranWith({ k: nest(70) })).rejects.toThrow(/"k(\[0\])+" is not serializable: nested deeper than 64 levels/);
+    await expect(ranWith({ k: nest(70) })).rejects.toThrow(
+      /"k(\[0\])+" is not serializable: nested deeper than 64 levels/
+    );
     await expect(ranWith({ big: new Array(1_000_001).fill(0) })).rejects.toThrow(/more than 1000000 values/);
   });
 
@@ -512,7 +597,16 @@ describe("wasm validation host: the instance's ABI and nested external data", ()
       bare,
       skipped: undefined
     };
-    await expect(host.run({ context: { formId: "f", values: {}, form: root, externalData: data }, policy: WasmValidationHost.STRICT_POLICY })).resolves.toBeDefined();
-    expect(seen[0]).toEqual({ rows: [{ value: "a", label: "A", flag: true, n: 1.5, nothing: null }], nested: { deep: [[["ok"]]] }, bare: { rate: 2 } });
+    await expect(
+      host.run({
+        context: { formId: "f", values: {}, form: root, externalData: data },
+        policy: WasmValidationHost.STRICT_POLICY
+      })
+    ).resolves.toBeDefined();
+    expect(seen[0]).toEqual({
+      rows: [{ value: "a", label: "A", flag: true, n: 1.5, nothing: null }],
+      nested: { deep: [[["ok"]]] },
+      bare: { rate: 2 }
+    });
   });
 });

@@ -62,7 +62,9 @@ export function stripUnlessKept(dist, label = "strip-source-maps", env = process
     return;
   }
   const { maps, scripts } = stripSourceMaps(dist);
-  console.log(`${label}: ${maps} source maps and ${scripts} mapping comments removed from ${dist} (${SOURCE_MAPS_SWITCH}=1 keeps them)`);
+  console.log(
+    `${label}: ${maps} source maps and ${scripts} mapping comments removed from ${dist} (${SOURCE_MAPS_SWITCH}=1 keeps them)`
+  );
 }
 
 function main() {
@@ -74,6 +76,10 @@ function main() {
   stripUnlessKept(dist);
 }
 
-if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   main();
 }

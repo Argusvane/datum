@@ -16,7 +16,15 @@ import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import type { FieldKind } from "../../registry/kinds.js";
-import { isNestedCollection, kindOf, unfillableStaticKind, writabilityOfState, type UnfillableKind, type WhyNotWritable, type WritabilityPlace } from "../answers/index.js";
+import {
+  isNestedCollection,
+  kindOf,
+  unfillableStaticKind,
+  writabilityOfState,
+  type UnfillableKind,
+  type WhyNotWritable,
+  type WritabilityPlace
+} from "../answers/index.js";
 import type { Refusal } from "./coerce.js";
 import type { RenderMemo } from "./describe.js";
 
@@ -82,11 +90,17 @@ export interface ResolvedRef {
 
 /** The collection-bound container whose entries live at `collection`. */
 export function collectionModel(memo: RenderMemo, collection: string): RenderComponentModel | undefined {
-  return memo.models.find((model) => model.rows !== undefined && (collectionPathOf(model.node) ?? model.valuePath) === collection);
+  return memo.models.find(
+    (model) => model.rows !== undefined && (collectionPathOf(model.node) ?? model.valuePath) === collection
+  );
 }
 
 /** The row template field keyed `key` inside `owner`. */
-export function templateField(memo: RenderMemo, owner: RenderComponentModel, key: string): RenderComponentModel | undefined {
+export function templateField(
+  memo: RenderMemo,
+  owner: RenderComponentModel,
+  key: string
+): RenderComponentModel | undefined {
   for (const node of memo.tree.descendantsOf(owner.id)) {
     if (memo.rowKeys.get(node.id) === key) {
       return memo.modelById.get(node.id);
@@ -110,10 +124,21 @@ export function ownerOfTemplate(memo: RenderMemo, model: RenderComponentModel): 
   return undefined;
 }
 
-function rowRef(memo: RenderMemo, runtime: FormRuntime, model: RenderComponentModel, row: RowPath, ownerId: string): ResolvedRef {
+function rowRef(
+  memo: RenderMemo,
+  runtime: FormRuntime,
+  model: RenderComponentModel,
+  row: RowPath,
+  ownerId: string
+): ResolvedRef {
   const exists = row.index < runtime.rows(row.collection).length;
   const cell = memo.modelByPath.get(`${row.collection}[${row.index}].${row.key}`);
-  return { model: cell ?? model, path: `${row.collection}[${row.index}].${row.key}`, id: model.id, row: { ...row, ownerId, exists } };
+  return {
+    model: cell ?? model,
+    path: `${row.collection}[${row.index}].${row.key}`,
+    id: model.id,
+    row: { ...row, ownerId, exists }
+  };
 }
 
 /** Resolves a field reference in its documented order; `undefined` when nothing matches. */
@@ -130,7 +155,13 @@ export function resolveRef(ref: string, memo: RenderMemo, runtime: FormRuntime):
     if (owner !== undefined && !isNestedCollection(byPath)) {
       // A row template field named by its bare path: the first row's cell.
       const key = memo.rowKeys.get(byPath.id) as string;
-      return rowRef(memo, runtime, byPath, { collection: collectionPathOf(owner.node) ?? owner.valuePath, index: 0, key }, owner.id);
+      return rowRef(
+        memo,
+        runtime,
+        byPath,
+        { collection: collectionPathOf(owner.node) ?? owner.valuePath, index: 0, key },
+        owner.id
+      );
     }
     return { model: byPath, path: byPath.valuePath, id: byPath.id };
   }
@@ -139,7 +170,13 @@ export function resolveRef(ref: string, memo: RenderMemo, runtime: FormRuntime):
     const owner = ownerOfTemplate(memo, byId);
     if (owner !== undefined && !isNestedCollection(byId)) {
       const key = memo.rowKeys.get(byId.id) as string;
-      return rowRef(memo, runtime, byId, { collection: collectionPathOf(owner.node) ?? owner.valuePath, index: 0, key }, owner.id);
+      return rowRef(
+        memo,
+        runtime,
+        byId,
+        { collection: collectionPathOf(owner.node) ?? owner.valuePath, index: 0, key },
+        owner.id
+      );
     }
     return { model: byId, path: byId.valuePath, id: byId.id };
   }
@@ -166,7 +203,11 @@ export function levenshtein(a: string, b: string): number {
     const current = [i];
     for (let j = 1; j < cols; j += 1) {
       const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      current[j] = Math.min((previous[j] as number) + 1, (current[j - 1] as number) + 1, (previous[j - 1] as number) + cost);
+      current[j] = Math.min(
+        (previous[j] as number) + 1,
+        (current[j - 1] as number) + 1,
+        (previous[j - 1] as number) + cost
+      );
     }
     previous = current;
   }
@@ -203,7 +244,8 @@ export function unknownField(ref: string, memo: RenderMemo): Refusal {
 }
 
 const NOT_WRITABLE_HINTS: Readonly<Record<WhyNotWritable, string>> = {
-  hidden: "The form hides this field right now; another answer may reveal it (describe_form scope 'all' shows the hidden ones).",
+  hidden:
+    "The form hides this field right now; another answer may reveal it (describe_form scope 'all' shows the hidden ones).",
   disabled: "The form does not allow changing this field; tell the person.",
   readonly: "The form does not allow changing this field; tell the person.",
   calculated: "The form works this value out itself; write the fields it depends on.",
@@ -297,7 +339,12 @@ export function fillableKind(kind: FieldKind): boolean {
  * readonly, the person's caret, a row past the end, a source-backed field with data sources
  * left out. `undefined` when the write may go on to coercion.
  */
-export function writeGuard(resolved: ResolvedRef, memo: RenderMemo, runtime: FormRuntime, context: WriteGuardContext): Refusal | undefined {
+export function writeGuard(
+  resolved: ResolvedRef,
+  memo: RenderMemo,
+  runtime: FormRuntime,
+  context: WriteGuardContext
+): Refusal | undefined {
   const { model, path } = resolved;
   const kind = kindOf(model, memo.kinds);
   // The effective state, read fresh (the memo's `visible` is the same reading at its revision);
@@ -318,7 +365,11 @@ export function writeGuard(resolved: ResolvedRef, memo: RenderMemo, runtime: For
   }
   // A whole-table write replaces the row the person is typing in ("or such a control in a
   // row of that table"), so the caret inside any of its rows refuses the table's path.
-  if (context.focused !== undefined && kind === "collection" && context.focused.startsWith(`${collectionPathOf(model.node) ?? model.valuePath}[`)) {
+  if (
+    context.focused !== undefined &&
+    kind === "collection" &&
+    context.focused.startsWith(`${collectionPathOf(model.node) ?? model.valuePath}[`)
+  ) {
     return fieldInUse(context.focused);
   }
   if (resolved.row !== undefined && !resolved.row.exists) {

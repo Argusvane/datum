@@ -4,7 +4,11 @@
  * tab bundles: this one reaches `node:worker_threads`.
  */
 import { createQuickJsFreshSandboxHost, type QuickJsFreshSandboxHost } from "@argusvane/datum-quickjs-wasm-host";
-import { createQuickJsWorkerHost, type QuickJsWorkerHost, type QuickJsWorkerHostOptions } from "@argusvane/datum-quickjs-wasm-host/worker";
+import {
+  createQuickJsWorkerHost,
+  type QuickJsWorkerHost,
+  type QuickJsWorkerHostOptions
+} from "@argusvane/datum-quickjs-wasm-host/worker";
 
 import { createProgramHostValidator, type SubmissionValidator } from "./validation/validator.js";
 
@@ -39,19 +43,27 @@ export interface QuickJsSubmissionValidator extends SubmissionValidator {
  * sandbox per validation, on a worker thread unless `worker: false`. The same program, kernel and
  * bytes as every other host.
  */
-export async function createQuickJsValidator(options: QuickJsValidatorOptions = {}): Promise<QuickJsSubmissionValidator> {
+export async function createQuickJsValidator(
+  options: QuickJsValidatorOptions = {}
+): Promise<QuickJsSubmissionValidator> {
   const { worker = true, ...hostOptions } = options;
   if (!worker) {
     for (const name of WORKER_ONLY_OPTIONS) {
       if (hostOptions[name] !== undefined) {
-        throw new Error(`createQuickJsValidator: the option "${name}" exists only on the worker; it cannot be used with worker: false`);
+        throw new Error(
+          `createQuickJsValidator: the option "${name}" exists only on the worker; it cannot be used with worker: false`
+        );
       }
     }
   }
   if (worker) {
     const host = await createQuickJsWorkerHost(hostOptions);
     // The worker host proves a program handed to it as it starts (unless the caller turned that off).
-    return { ...createProgramHostValidator(host, "quickjs-worker", { checkProgramAbi: false }), worker: host, dispose: () => host.dispose() };
+    return {
+      ...createProgramHostValidator(host, "quickjs-worker", { checkProgramAbi: false }),
+      worker: host,
+      dispose: () => host.dispose()
+    };
   }
   const host: QuickJsFreshSandboxHost = await createQuickJsFreshSandboxHost(hostOptions);
   // As the worker host, the fresh-sandbox host proves a program handed to it as it starts.

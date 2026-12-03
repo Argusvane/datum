@@ -48,7 +48,11 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
       // What this binding relies on GC Design System to draw: a box with the id it gave, one radio per option, the summary's links property.
       selfCheck(root) {
         const problems: string[] = [];
-        for (const [tag, attribute, inner] of [["gcds-input", "input-id", "input"], ["gcds-textarea", "textarea-id", "textarea"], ["gcds-select", "select-id", "select"]] as const) {
+        for (const [tag, attribute, inner] of [
+          ["gcds-input", "input-id", "input"],
+          ["gcds-textarea", "textarea-id", "textarea"],
+          ["gcds-select", "select-id", "select"]
+        ] as const) {
           for (const element of root.querySelectorAll(tag)) {
             const id = element.getAttribute(attribute) ?? "";
             if (id === "") {
@@ -107,7 +111,9 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
     // GC Design System loads each component's code the first time it is used. Every one of its elements says when it has
     // drawn itself (`componentOnReady`). Every field adapter has a `ready` of its own: this stands in for one without.
     ready: async (root) => {
-      const elements = Array.from(root.querySelectorAll<Hydrating>("*")).filter((element) => element.localName.startsWith("gcds-"));
+      const elements = Array.from(root.querySelectorAll<Hydrating>("*")).filter((element) =>
+        element.localName.startsWith("gcds-")
+      );
       await Promise.all(elements.map((element) => element.componentOnReady?.()));
     }
   };

@@ -18,7 +18,19 @@ import {
 import { DEFAULT_PDF_AREA_DRAW, MAX_PDF_TEMPLATE_BYTES } from "@argusvane/datum-engine/core";
 import { createInProcessPdfProvider } from "../src/in-process-provider.js";
 import { PDF_PROGRAM_VERSION, handlePdfRequest, handlePdfRequestJson } from "../src/program/entry.js";
-import { detachedTemplateBytes, document, ENV, extractText, fonts, head, paragraph, PDF_MAGIC, PLAN_THEME, reload, widgetsShown } from "./helpers.js";
+import {
+  detachedTemplateBytes,
+  document,
+  ENV,
+  extractText,
+  fonts,
+  head,
+  paragraph,
+  PDF_MAGIC,
+  PLAN_THEME,
+  reload,
+  widgetsShown
+} from "./helpers.js";
 
 function form(): ComponentNode {
   return {
@@ -41,7 +53,10 @@ function form(): ComponentNode {
   };
 }
 
-function documentRequest(values: Record<string, unknown>, fontsList: Awaited<ReturnType<typeof fonts>>): PdfDocumentRequest {
+function documentRequest(
+  values: Record<string, unknown>,
+  fontsList: Awaited<ReturnType<typeof fonts>>
+): PdfDocumentRequest {
   return {
     abi: PDF_ABI_VERSION,
     op: "document",
@@ -82,8 +97,13 @@ async function xfaTemplateBytes(): Promise<Uint8Array> {
   const pdf = await PDFDocument.create({ updateMetadata: false });
   const page = pdf.addPage([400, 400]);
   const formApi = pdf.getForm();
-  formApi.createTextField("Name").addToPage(page, { x: 20, y: 340, width: 200, height: 20, font: await pdf.embedFont(StandardFonts.Helvetica) });
-  formApi.acroForm.dict.set(PDFName.of("XFA"), pdf.context.obj([PDFString.of("template"), pdf.context.register(pdf.context.stream("<xdp/>"))]));
+  formApi
+    .createTextField("Name")
+    .addToPage(page, { x: 20, y: 340, width: 200, height: 20, font: await pdf.embedFont(StandardFonts.Helvetica) });
+  formApi.acroForm.dict.set(
+    PDFName.of("XFA"),
+    pdf.context.obj([PDFString.of("template"), pdf.context.register(pdf.context.stream("<xdp/>"))])
+  );
   return pdf.save({ useObjectStreams: false, objectsPerTick: Infinity, updateFieldAppearances: false });
 }
 
@@ -106,8 +126,12 @@ describe("in-process provider", () => {
 
   it("renders a form from its tree and values in one `document` call, evaluating the rules inside", async () => {
     const list = await fonts();
-    const hidden = await provider.document!(documentRequest({ name: "Ada", vip: false, vipCode: "SECRET", country: "CA" }, list));
-    const shown = await provider.document!(documentRequest({ name: "Ada", vip: true, vipCode: "SECRET", country: "CA" }, list));
+    const hidden = await provider.document!(
+      documentRequest({ name: "Ada", vip: false, vipCode: "SECRET", country: "CA" }, list)
+    );
+    const shown = await provider.document!(
+      documentRequest({ name: "Ada", vip: true, vipCode: "SECRET", country: "CA" }, list)
+    );
     expect(head(hidden.bytes)).toBe(PDF_MAGIC);
     const hiddenText = (await extractText(hidden.bytes))[0]!;
     const shownText = (await extractText(shown.bytes))[0]!;
@@ -128,7 +152,9 @@ describe("in-process provider", () => {
             id: "member",
             type: "container",
             configuration: { label: "Membership", dataKey: "membership" },
-            children: { content: [{ id: "vip_flag", type: "checkbox", configuration: { label: "VIP", dataKey: "vip" } }] }
+            children: {
+              content: [{ id: "vip_flag", type: "checkbox", configuration: { label: "VIP", dataKey: "vip" } }]
+            }
           },
           { id: "vipCode", type: "text", configuration: { label: "VIP code" }, rules: { visibleWhen: "vip_flag" } },
           {
@@ -142,7 +168,9 @@ describe("in-process provider", () => {
                   type: "panel",
                   configuration: { label: "Items" },
                   collection: { collectionPath: "order.items" },
-                  children: { content: [{ id: "item_name", type: "text", configuration: { label: "Item", dataKey: "name" } }] }
+                  children: {
+                    content: [{ id: "item_name", type: "text", configuration: { label: "Item", dataKey: "name" } }]
+                  }
                 }
               ]
             }
@@ -155,7 +183,12 @@ describe("in-process provider", () => {
       abi: PDF_ABI_VERSION,
       op: "document",
       form: keyed,
-      values: { "membership.vip": vip, vipCode: "SECRET", "order.items[0].name": "Widget", "order.items[1].name": "Gadget" },
+      values: {
+        "membership.vip": vip,
+        vipCode: "SECRET",
+        "order.items[0].name": "Widget",
+        "order.items[1].name": "Gadget"
+      },
       locale: "en",
       fonts: list,
       env: ENV
@@ -210,7 +243,15 @@ describe("in-process provider", () => {
 
   it("honours effective states the host sends instead of evaluating rules", async () => {
     const request = documentRequest({ name: "Ada", vip: true, vipCode: "SECRET" }, await fonts());
-    const state = { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false };
+    const state = {
+      visible: false,
+      disabled: false,
+      readonly: false,
+      runValidation: false,
+      requiredApplies: false,
+      submitValue: false,
+      clearValue: false
+    };
     const rendered = await provider.document!({ ...request, effectiveStates: { vipCode: state } });
     expect((await extractText(rendered.bytes))[0]).not.toContain("SECRET");
   });
@@ -235,7 +276,8 @@ describe("in-process provider", () => {
     expect(warned.warnings).toContainEqual({
       code: "component.unknown",
       componentId: "stars",
-      message: 'Component "stars" has type "rating", which offers no PDF rendition here; the generic "text" rendition was used.'
+      message:
+        'Component "stars" has type "rating", which offers no PDF rendition here; the generic "text" rendition was used.'
     });
     const quiet = await provider.document!({ ...request, unknownComponents: "ignore" });
     expect(quiet.warnings.some((warning) => warning.code === "component.unknown")).toBe(false);
@@ -246,11 +288,18 @@ describe("in-process provider", () => {
       ok: false,
       error: {
         code: "unknown_component",
-        message: 'Component "stars" has type "rating", which offers no PDF rendition here; register one for the type or set unknownComponents to "warn" or "ignore".'
+        message:
+          'Component "stars" has type "rating", which offers no PDF rendition here; register one for the type or set unknownComponents to "warn" or "ignore".'
       }
     });
-    expect(await handlePdfRequest({ ...request, op: "build", unknownComponents: "fail" })).toMatchObject({ ok: false, error: { code: "unknown_component" } });
-    await expect(provider.document!({ ...request, unknownComponents: "fail" })).rejects.toMatchObject({ name: "PdfKernelError", code: "unknown_component" });
+    expect(await handlePdfRequest({ ...request, op: "build", unknownComponents: "fail" })).toMatchObject({
+      ok: false,
+      error: { code: "unknown_component" }
+    });
+    await expect(provider.document!({ ...request, unknownComponents: "fail" })).rejects.toMatchObject({
+      name: "PdfKernelError",
+      code: "unknown_component"
+    });
 
     // A plugin module makes the type known — and its rendition the type's default.
     const registered = createInProcessPdfProvider({
@@ -262,7 +311,13 @@ describe("in-process provider", () => {
               id: "stars",
               render: (_node: unknown, context: unknown) => {
                 const ctx = context as { nextId(): string; value: { text: string } };
-                return [{ id: ctx.nextId(), kind: "paragraph", runs: [{ text: `${"*".repeat(Number(ctx.value.text))} (${ctx.value.text})` }] }];
+                return [
+                  {
+                    id: ctx.nextId(),
+                    kind: "paragraph",
+                    runs: [{ text: `${"*".repeat(Number(ctx.value.text))} (${ctx.value.text})` }]
+                  }
+                ];
               }
             }
           ]
@@ -284,21 +339,51 @@ describe("in-process provider", () => {
   });
 
   it("refuses another ABI major and a malformed request as typed failures", async () => {
-    await expect(provider.render({ abi: "2.0.0", op: "render", document: document([]), fonts: [], env: ENV })).rejects.toThrow(PdfKernelError);
+    await expect(
+      provider.render({ abi: "2.0.0", op: "render", document: document([]), fonts: [], env: ENV })
+    ).rejects.toThrow(PdfKernelError);
     const bad = await handlePdfRequest({ abi: PDF_ABI_VERSION, op: "render", fonts: [], env: ENV });
     expect(bad).toEqual({ ok: false, error: { code: "invalid_request", message: "The request carries no document" } });
     // A document without the theme's geometry is not filled in: it is refused, for render and layout alike.
     const { controls: _controls, spacing: _spacing, ...partial } = document([paragraph("p", "Hello")]);
     for (const op of ["render", "layout"] as const) {
-      const refused = await handlePdfRequest({ abi: PDF_ABI_VERSION, op, document: partial as never, fonts: [], env: ENV });
-      expect(refused, op).toEqual({ ok: false, error: { code: "invalid_request", message: "The document carries no controls, spacing: send the document as the engine builds it, with the theme's geometry" } });
+      const refused = await handlePdfRequest({
+        abi: PDF_ABI_VERSION,
+        op,
+        document: partial as never,
+        fonts: [],
+        env: ENV
+      });
+      expect(refused, op).toEqual({
+        ok: false,
+        error: {
+          code: "invalid_request",
+          message:
+            "The document carries no controls, spacing: send the document as the engine builds it, with the theme's geometry"
+        }
+      });
     }
     // A fill with areas needs the type and colours its plan was built under.
-    const area = { id: "a1", page: 1, rect: { x: 10, y: 10, width: 100, height: 14 }, value: "drawn", draw: DEFAULT_PDF_AREA_DRAW };
+    const area = {
+      id: "a1",
+      page: 1,
+      rect: { x: 10, y: 10, width: 100, height: 14 },
+      value: "drawn",
+      draw: DEFAULT_PDF_AREA_DRAW
+    };
     const blank = await PDFDocument.create();
     blank.addPage();
     const template = bytesToBase64(await blank.save());
-    const unthemed = await handlePdfRequest({ abi: PDF_ABI_VERSION, op: "fill", template: { data: template }, values: {}, areas: [area], fonts: [], env: ENV, options: DEFAULT_TEMPLATE_FILL_OPTIONS });
+    const unthemed = await handlePdfRequest({
+      abi: PDF_ABI_VERSION,
+      op: "fill",
+      template: { data: template },
+      values: {},
+      areas: [area],
+      fonts: [],
+      env: ENV,
+      options: DEFAULT_TEMPLATE_FILL_OPTIONS
+    });
     expect(unthemed).toMatchObject({ ok: false, error: { code: "invalid_request" } });
     const json = await handlePdfRequestJson("not json");
     expect(JSON.parse(json)).toMatchObject({ ok: false, error: { code: "invalid_request" } });
@@ -329,8 +414,22 @@ describe("in-process provider", () => {
     const plan = {
       layoutId: "gov",
       ...PLAN_THEME,
-      template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
-      values: { Name: "Ada Lovelace", Agree: true, Colour: "Green", Country: "Canada", Toppings: ["Olives", "Onions"], Missing: "x", Nobody: null },
+      template: {
+        storage: "base64",
+        name: "gov.pdf",
+        type: "application/pdf",
+        size: template.length,
+        data: bytesToBase64(template)
+      },
+      values: {
+        Name: "Ada Lovelace",
+        Agree: true,
+        Colour: "Green",
+        Country: "Canada",
+        Toppings: ["Olives", "Onions"],
+        Missing: "x",
+        Nobody: null
+      },
       areas: [],
       options: { flatten: false, readOnly: false, appearances: "regenerate" as const }
     };
@@ -354,16 +453,22 @@ describe("in-process provider", () => {
     expect(formApi.getDropdown("Country").getSelected()).toEqual(["Canada"]);
     expect(formApi.getOptionList("Toppings").getSelected()).toEqual(["Olives", "Onions"]);
 
-    const flattened = await provider.fill!(buildPdfFillRequest({ ...plan, options: { ...plan.options, flatten: true } }, template, [], ENV));
+    const flattened = await provider.fill!(
+      buildPdfFillRequest({ ...plan, options: { ...plan.options, flatten: true } }, template, [], ENV)
+    );
     const flat = await reload(flattened.bytes);
     expect(flat.getForm().getFields()).toHaveLength(0);
     expect((await extractText(flattened.bytes))[0]).toContain("Ada Lovelace");
 
-    const viewer = await provider.fill!(buildPdfFillRequest({ ...plan, options: { ...plan.options, appearances: "viewer" } }, template, [], ENV));
+    const viewer = await provider.fill!(
+      buildPdfFillRequest({ ...plan, options: { ...plan.options, appearances: "viewer" } }, template, [], ENV)
+    );
     expect(Buffer.from(viewer.bytes).toString("latin1")).toContain("/NeedAppearances true");
 
     // A checked value that matched selects the option of that name; one that did not (`false`) clears the group.
-    const off = await provider.fill!(buildPdfFillRequest({ ...plan, values: { Colour: false, Agree: "Yes" } }, template, [], ENV));
+    const off = await provider.fill!(
+      buildPdfFillRequest({ ...plan, values: { Colour: false, Agree: "Yes" } }, template, [], ENV)
+    );
     expect(off.fields).toEqual([
       { pdfField: "Agree", status: "filled", kind: "checkbox" },
       { pdfField: "Colour", status: "cleared", kind: "radio" }
@@ -423,7 +528,13 @@ describe("in-process provider", () => {
     const plan = {
       layoutId: "paper",
       ...PLAN_THEME,
-      template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
+      template: {
+        storage: "base64",
+        name: "paper.pdf",
+        type: "application/pdf",
+        size: template.length,
+        data: bytesToBase64(template)
+      },
       values: { Name: "Ada Lovelace", Colour: "Green", Other: "Elsewhere", Agree: true, Lost: "Nowhere" },
       areas: [],
       options: { flatten: false, readOnly: false, appearances: "regenerate" as const }
@@ -454,7 +565,9 @@ describe("in-process provider", () => {
     expect(again.fields.map((field) => field.page)).toEqual([1, 1, 2, 2, undefined]);
 
     // Flattening burns the reattached answers into the pages.
-    const flattened = await provider.fill!(buildPdfFillRequest({ ...plan, options: { ...plan.options, flatten: true } }, template, [], ENV));
+    const flattened = await provider.fill!(
+      buildPdfFillRequest({ ...plan, options: { ...plan.options, flatten: true } }, template, [], ENV)
+    );
     expect(flattened.warnings.map((warning) => warning.code)).toEqual(["template.widgets_relinked"]);
     const text = await extractText(flattened.bytes);
     expect(text[0]).toContain("Ada Lovelace");
@@ -470,14 +583,24 @@ describe("in-process provider", () => {
       if (scripts) {
         const js = (source: string) => pdf.context.obj({ S: "JavaScript", JS: PDFString.of(source) });
         pdf.catalog.set(PDFName.of("OpenAction"), js("app.alert(1)"));
-        pdf.catalog.set(PDFName.of("Names"), pdf.context.obj({ JavaScript: { Names: [PDFString.of("a"), js("1"), PDFString.of("b"), js("2")] } }));
+        pdf.catalog.set(
+          PDFName.of("Names"),
+          pdf.context.obj({ JavaScript: { Names: [PDFString.of("a"), js("1"), PDFString.of("b"), js("2")] } })
+        );
         page.node.set(PDFName.of("AA"), pdf.context.obj({ O: js("3") }));
-        pdf.getForm().getTextField("Name").acroField.dict.set(PDFName.of("AA"), pdf.context.obj({ K: js("4"), F: js("5") }));
+        pdf
+          .getForm()
+          .getTextField("Name")
+          .acroField.dict.set(PDFName.of("AA"), pdf.context.obj({ K: js("4"), F: js("5") }));
       }
       return pdf.save({ useObjectStreams: false, objectsPerTick: Infinity });
     };
     const template = await build(true);
-    const expected = ["template.javascript_open_action", "template.javascript_additional_actions", "template.javascript_names"];
+    const expected = [
+      "template.javascript_open_action",
+      "template.javascript_additional_actions",
+      "template.javascript_names"
+    ];
     const info = await provider.inspect!(buildPdfInspectRequest(template));
     expect(info.warnings?.map((warning) => warning.code)).toEqual(expected);
     expect(info.warnings?.[1]?.message).toContain("(3)");
@@ -485,7 +608,13 @@ describe("in-process provider", () => {
     const plan = {
       layoutId: "js",
       ...PLAN_THEME,
-      template: { storage: "base64" as const, name: "js.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
+      template: {
+        storage: "base64" as const,
+        name: "js.pdf",
+        type: "application/pdf",
+        size: template.length,
+        data: bytesToBase64(template)
+      },
       values: { Name: "Ada" },
       areas: [],
       options: { flatten: false, readOnly: false, appearances: "regenerate" as const }
@@ -509,7 +638,13 @@ describe("in-process provider", () => {
         {
           layoutId: "xfa",
           ...PLAN_THEME,
-          template: { storage: "base64", name: "xfa.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
+          template: {
+            storage: "base64",
+            name: "xfa.pdf",
+            type: "application/pdf",
+            size: template.length,
+            data: bytesToBase64(template)
+          },
           values: { Name: "Ada" },
           areas: [],
           options: { flatten: false, readOnly: false, appearances: "regenerate" }
@@ -530,7 +665,13 @@ describe("in-process provider", () => {
       layout: {
         id: "gov",
         kind: "template",
-        template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
+        template: {
+          storage: "base64",
+          name: "gov.pdf",
+          type: "application/pdf",
+          size: template.length,
+          data: bytesToBase64(template)
+        },
         fields: [
           { pdfField: "Name", source: { kind: "component", componentId: "name" } },
           { pdfField: "Agree", source: { kind: "component", componentId: "vip" } }
@@ -562,13 +703,27 @@ describe("in-process provider", () => {
       return pdf.save({ useObjectStreams: false, objectsPerTick: Infinity });
     }
 
-    const draw = { kind: "text" as const, fontSize: 10, align: "start" as const, valign: "top" as const, padding: 2, wrap: true, bold: false };
+    const draw = {
+      kind: "text" as const,
+      fontSize: 10,
+      align: "start" as const,
+      valign: "top" as const,
+      padding: 2,
+      wrap: true,
+      bold: false
+    };
 
     function plan(paper: Uint8Array, areas: PdfFillArea[]): PdfFillPlan {
       return {
         layoutId: "paper",
         ...PLAN_THEME,
-        template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: paper.length, data: bytesToBase64(paper) },
+        template: {
+          storage: "base64",
+          name: "paper.pdf",
+          type: "application/pdf",
+          size: paper.length,
+          data: bytesToBase64(paper)
+        },
         values: {},
         areas,
         options: { flatten: false, readOnly: false, appearances: "regenerate" }
@@ -579,16 +734,67 @@ describe("in-process provider", () => {
       const paper = await paperBytes();
       expect((await provider.inspect!(buildPdfInspectRequest(paper))).fields).toEqual([]);
       const areas: PdfFillArea[] = [
-        { id: "name", label: "Name", page: 1, rect: { x: 62, y: 28, width: 316, height: 14 }, value: "Ada Lovelace", draw },
-        { id: "centred", page: 1, rect: { x: 20, y: 60, width: 360, height: 14 }, value: "Centred", draw: { ...draw, align: "center" } },
-        { id: "right", page: 1, rect: { x: 20, y: 80, width: 360, height: 14 }, value: "Right", draw: { ...draw, align: "end", bold: true } },
-        { id: "middle", page: 1, rect: { x: 20, y: 100, width: 360, height: 40 }, value: "Middle", draw: { ...draw, valign: "middle" } },
-        { id: "oneLine", page: 1, rect: { x: 20, y: 150, width: 360, height: 14 }, value: "One line only", draw: { ...draw, wrap: false } },
-        { id: "news", label: "Newsletter", page: 1, rect: { x: 90, y: 72, width: 12, height: 12 }, value: true, draw: { ...draw, kind: "check" } },
-        { id: "unticked", page: 1, rect: { x: 110, y: 72, width: 12, height: 12 }, value: false, draw: { ...draw, kind: "check" } },
+        {
+          id: "name",
+          label: "Name",
+          page: 1,
+          rect: { x: 62, y: 28, width: 316, height: 14 },
+          value: "Ada Lovelace",
+          draw
+        },
+        {
+          id: "centred",
+          page: 1,
+          rect: { x: 20, y: 60, width: 360, height: 14 },
+          value: "Centred",
+          draw: { ...draw, align: "center" }
+        },
+        {
+          id: "right",
+          page: 1,
+          rect: { x: 20, y: 80, width: 360, height: 14 },
+          value: "Right",
+          draw: { ...draw, align: "end", bold: true }
+        },
+        {
+          id: "middle",
+          page: 1,
+          rect: { x: 20, y: 100, width: 360, height: 40 },
+          value: "Middle",
+          draw: { ...draw, valign: "middle" }
+        },
+        {
+          id: "oneLine",
+          page: 1,
+          rect: { x: 20, y: 150, width: 360, height: 14 },
+          value: "One line only",
+          draw: { ...draw, wrap: false }
+        },
+        {
+          id: "news",
+          label: "Newsletter",
+          page: 1,
+          rect: { x: 90, y: 72, width: 12, height: 12 },
+          value: true,
+          draw: { ...draw, kind: "check" }
+        },
+        {
+          id: "unticked",
+          page: 1,
+          rect: { x: 110, y: 72, width: 12, height: 12 },
+          value: false,
+          draw: { ...draw, kind: "check" }
+        },
         { id: "blank", page: 1, rect: { x: 20, y: 200, width: 100, height: 14 }, value: null, draw },
         { id: "second", page: 2, rect: { x: 20, y: 20, width: 100, height: 14 }, value: "Page two", draw },
-        { id: "tooLong", label: "Notes", page: 1, rect: { x: 20, y: 220, width: 60, height: 12 }, value: "This sentence is far longer than the little box it was given.", draw },
+        {
+          id: "tooLong",
+          label: "Notes",
+          page: 1,
+          rect: { x: 20, y: 220, width: 60, height: 12 },
+          value: "This sentence is far longer than the little box it was given.",
+          draw
+        },
         { id: "nowhere", page: 3, rect: { x: 0, y: 0, width: 10, height: 10 }, value: "Lost", draw }
       ];
       const filled = await provider.fill!(buildPdfFillRequest(plan(paper, areas), paper, await fonts(), ENV));
@@ -604,7 +810,12 @@ describe("in-process provider", () => {
         { id: "unticked", page: 1, status: "empty" },
         { id: "blank", page: 1, status: "empty" },
         { id: "second", page: 2, status: "filled" },
-        { id: "tooLong", page: 1, status: "overflow", message: "The value did not fit; it was clipped at the box's edge." },
+        {
+          id: "tooLong",
+          page: 1,
+          status: "overflow",
+          message: "The value did not fit; it was clipped at the box's edge."
+        },
         { id: "nowhere", page: 3, status: "missing", message: "The template has 2 pages." }
       ]);
       expect(filled.warnings.map((warning) => warning.code)).toEqual(["area.overflow", "area.page"]);
@@ -626,7 +837,9 @@ describe("in-process provider", () => {
     it("leaves a fields-only fill byte-identical whether `areas` is empty or absent", async () => {
       const template = await templateBytes();
       const list = await fonts();
-      const withKey = await provider.fill!(buildPdfFillRequest({ ...plan(template, []), values: { Name: "Ada" } }, template, list, ENV));
+      const withKey = await provider.fill!(
+        buildPdfFillRequest({ ...plan(template, []), values: { Name: "Ada" } }, template, list, ENV)
+      );
       const request = buildPdfFillRequest({ ...plan(template, []), values: { Name: "Ada" } }, template, list, ENV);
       expect("areas" in request).toBe(false);
       const explicit = await provider.fill!({ ...request, areas: [] });
@@ -641,11 +854,28 @@ describe("in-process provider", () => {
         layout: {
           id: "gov",
           kind: "template",
-          template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: template.length, data: bytesToBase64(template) },
+          template: {
+            storage: "base64",
+            name: "gov.pdf",
+            type: "application/pdf",
+            size: template.length,
+            data: bytesToBase64(template)
+          },
           fields: [{ pdfField: "Name", source: { kind: "component", componentId: "name" } }],
           areas: [
-            { id: "stamp", page: 1, rect: { x: 250, y: 20, width: 130, height: 14 }, source: { kind: "literal", value: "RECEIVED" } },
-            { id: "vipTick", page: 1, rect: { x: 250, y: 40, width: 12, height: 12 }, source: { kind: "component", componentId: "vip" }, draw: { kind: "check" } }
+            {
+              id: "stamp",
+              page: 1,
+              rect: { x: 250, y: 20, width: 130, height: 14 },
+              source: { kind: "literal", value: "RECEIVED" }
+            },
+            {
+              id: "vipTick",
+              page: 1,
+              rect: { x: 250, y: 40, width: 12, height: 12 },
+              source: { kind: "component", componentId: "vip" },
+              draw: { kind: "check" }
+            }
           ]
         }
       };
@@ -660,23 +890,92 @@ describe("in-process provider", () => {
     });
 
     describe("fillable areas", () => {
-      const field = (name: string, extra: Partial<NonNullable<PdfFillArea["field"]>> = {}) => ({ name, required: false, readOnly: false, ...extra });
+      const field = (name: string, extra: Partial<NonNullable<PdfFillArea["field"]>> = {}) => ({
+        name,
+        required: false,
+        readOnly: false,
+        ...extra
+      });
 
       it("creates transparent widgets on a PDF that has no form, filled or left blank", async () => {
         const paper = await paperBytes();
         const areas: PdfFillArea[] = [
-          { id: "name", label: "Full name", page: 1, rect: { x: 62, y: 28, width: 316, height: 14 }, value: "Ada Lovelace", draw, field: field("applicant_name", { tooltip: "Your full name", required: true }) },
-          { id: "blank", page: 1, rect: { x: 62, y: 60, width: 200, height: 14 }, value: null, draw, field: field("file_number") },
-          { id: "notes", page: 1, rect: { x: 62, y: 100, width: 300, height: 60 }, value: "Line one\nLine two", draw: { ...draw, fontSize: 9, align: "center", color: "#1a4480" }, field: field("notes") },
-          { id: "oneLine", page: 1, rect: { x: 62, y: 170, width: 300, height: 14 }, value: "Right", draw: { ...draw, wrap: false, align: "end", bold: true }, field: field("one_line") },
-          { id: "news", page: 1, rect: { x: 90, y: 72, width: 12, height: 12 }, value: true, draw: { ...draw, kind: "check" }, field: field("newsletter", { tooltip: "Newsletter" }) },
-          { id: "unticked", page: 1, rect: { x: 110, y: 72, width: 12, height: 12 }, value: false, draw: { ...draw, kind: "check" }, field: field("phone") },
+          {
+            id: "name",
+            label: "Full name",
+            page: 1,
+            rect: { x: 62, y: 28, width: 316, height: 14 },
+            value: "Ada Lovelace",
+            draw,
+            field: field("applicant_name", { tooltip: "Your full name", required: true })
+          },
+          {
+            id: "blank",
+            page: 1,
+            rect: { x: 62, y: 60, width: 200, height: 14 },
+            value: null,
+            draw,
+            field: field("file_number")
+          },
+          {
+            id: "notes",
+            page: 1,
+            rect: { x: 62, y: 100, width: 300, height: 60 },
+            value: "Line one\nLine two",
+            draw: { ...draw, fontSize: 9, align: "center", color: "#1a4480" },
+            field: field("notes")
+          },
+          {
+            id: "oneLine",
+            page: 1,
+            rect: { x: 62, y: 170, width: 300, height: 14 },
+            value: "Right",
+            draw: { ...draw, wrap: false, align: "end", bold: true },
+            field: field("one_line")
+          },
+          {
+            id: "news",
+            page: 1,
+            rect: { x: 90, y: 72, width: 12, height: 12 },
+            value: true,
+            draw: { ...draw, kind: "check" },
+            field: field("newsletter", { tooltip: "Newsletter" })
+          },
+          {
+            id: "unticked",
+            page: 1,
+            rect: { x: 110, y: 72, width: 12, height: 12 },
+            value: false,
+            draw: { ...draw, kind: "check" },
+            field: field("phone")
+          },
           // The same name twice: one field, two widgets.
-          { id: "nameAgain", page: 2, rect: { x: 20, y: 20, width: 200, height: 14 }, value: "Ada Lovelace", draw, field: field("applicant_name") },
+          {
+            id: "nameAgain",
+            page: 2,
+            rect: { x: 20, y: 20, width: 200, height: 14 },
+            value: "Ada Lovelace",
+            draw,
+            field: field("applicant_name")
+          },
           // A page the paper does not have.
-          { id: "nowhere", page: 3, rect: { x: 0, y: 0, width: 10, height: 10 }, value: "Lost", draw, field: field("lost") },
+          {
+            id: "nowhere",
+            page: 3,
+            rect: { x: 0, y: 0, width: 10, height: 10 },
+            value: "Lost",
+            draw,
+            field: field("lost")
+          },
           // Mixed kinds on one name are refused.
-          { id: "clash", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: true, draw: { ...draw, kind: "check" }, field: field("applicant_name") }
+          {
+            id: "clash",
+            page: 1,
+            rect: { x: 0, y: 0, width: 10, height: 10 },
+            value: true,
+            draw: { ...draw, kind: "check" },
+            field: field("applicant_name")
+          }
         ];
         const filled = await provider.fill!(buildPdfFillRequest(plan(paper, areas), paper, await fonts(), ENV));
         expect(filled.areas).toEqual([
@@ -688,12 +987,23 @@ describe("in-process provider", () => {
           { id: "unticked", page: 1, status: "empty", field: "phone" },
           { id: "nameAgain", page: 2, status: "filled", field: "applicant_name" },
           { id: "nowhere", page: 3, status: "missing", message: "The template has 2 pages." },
-          { id: "clash", page: 1, status: "unsupported", field: "applicant_name", message: '"applicant_name" is a text field made by another area; a check box cannot share it.' }
+          {
+            id: "clash",
+            page: 1,
+            status: "unsupported",
+            field: "applicant_name",
+            message: '"applicant_name" is a text field made by another area; a check box cannot share it.'
+          }
         ]);
         expect(filled.warnings.map((warning) => warning.code)).toEqual(["area.page", "area.field"]);
 
         const form = (await reload(filled.bytes)).getForm();
-        expect(form.getFields().map((entry) => entry.getName()).sort()).toEqual(["applicant_name", "file_number", "newsletter", "notes", "one_line", "phone"]);
+        expect(
+          form
+            .getFields()
+            .map((entry) => entry.getName())
+            .sort()
+        ).toEqual(["applicant_name", "file_number", "newsletter", "notes", "one_line", "phone"]);
         const name = form.getTextField("applicant_name");
         expect(name.getText()).toBe("Ada Lovelace");
         expect(name.isRequired()).toBe(true);
@@ -735,14 +1045,43 @@ describe("in-process provider", () => {
         const template = await templateBytes();
         const list = await fonts();
         const areas: PdfFillArea[] = [
-          { id: "taken", page: 1, rect: { x: 250, y: 20, width: 130, height: 14 }, value: "x", draw, field: field("Name") },
-          { id: "extra", page: 1, rect: { x: 250, y: 40, width: 130, height: 14 }, value: "Extra", draw, field: field("Extra") },
-          { id: "blank", page: 1, rect: { x: 250, y: 60, width: 130, height: 14 }, value: null, draw, field: field("Blank") }
+          {
+            id: "taken",
+            page: 1,
+            rect: { x: 250, y: 20, width: 130, height: 14 },
+            value: "x",
+            draw,
+            field: field("Name")
+          },
+          {
+            id: "extra",
+            page: 1,
+            rect: { x: 250, y: 40, width: 130, height: 14 },
+            value: "Extra",
+            draw,
+            field: field("Extra")
+          },
+          {
+            id: "blank",
+            page: 1,
+            rect: { x: 250, y: 60, width: 130, height: 14 },
+            value: null,
+            draw,
+            field: field("Blank")
+          }
         ];
         const base = { ...plan(template, areas), values: { Name: "Ada" } };
-        const locked = await provider.fill!(buildPdfFillRequest({ ...base, options: { ...base.options, readOnly: true } }, template, list, ENV));
+        const locked = await provider.fill!(
+          buildPdfFillRequest({ ...base, options: { ...base.options, readOnly: true } }, template, list, ENV)
+        );
         expect(locked.areas).toEqual([
-          { id: "taken", page: 1, status: "unsupported", field: "Name", message: 'the template already has a field named "Name"; the area was not made a field.' },
+          {
+            id: "taken",
+            page: 1,
+            status: "unsupported",
+            field: "Name",
+            message: 'the template already has a field named "Name"; the area was not made a field.'
+          },
           { id: "extra", page: 1, status: "filled", field: "Extra" },
           { id: "blank", page: 1, status: "empty", field: "Blank" }
         ]);
@@ -751,7 +1090,9 @@ describe("in-process provider", () => {
         expect(form.getTextField("Extra").isReadOnly()).toBe(true);
         expect(form.getTextField("Blank").isReadOnly()).toBe(false);
 
-        const flat = await provider.fill!(buildPdfFillRequest({ ...base, options: { ...base.options, flatten: true } }, template, list, ENV));
+        const flat = await provider.fill!(
+          buildPdfFillRequest({ ...base, options: { ...base.options, flatten: true } }, template, list, ENV)
+        );
         expect((await reload(flat.bytes)).getForm().getFields()).toHaveLength(0);
         const text = (await extractText(flat.bytes))[0]!;
         expect(text).toContain("Ada");
@@ -760,7 +1101,9 @@ describe("in-process provider", () => {
 
       it("keeps a content-only fill unchanged and reports fillable areas through `document`", async () => {
         const paper = await paperBytes();
-        const contentOnly = plan(paper, [{ id: "a", page: 1, rect: { x: 62, y: 28, width: 316, height: 14 }, value: "Ada", draw }]);
+        const contentOnly = plan(paper, [
+          { id: "a", page: 1, rect: { x: 62, y: 28, width: 316, height: 14 }, value: "Ada", draw }
+        ]);
         const before = await provider.fill!(buildPdfFillRequest(contentOnly, paper, [], ENV));
         expect(Buffer.from(before.bytes).toString("latin1")).not.toContain("/AcroForm");
         const request: PdfDocumentRequest = {
@@ -768,11 +1111,31 @@ describe("in-process provider", () => {
           layout: {
             id: "paper",
             kind: "template",
-            template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: paper.length, data: bytesToBase64(paper) },
+            template: {
+              storage: "base64",
+              name: "paper.pdf",
+              type: "application/pdf",
+              size: paper.length,
+              data: bytesToBase64(paper)
+            },
             fields: [],
             areas: [
-              { id: "who", label: "Applicant", page: 1, rect: { x: 62, y: 28, width: 316, height: 14 }, source: { kind: "component", componentId: "name" }, field: {} },
-              { id: "vip", page: 1, rect: { x: 90, y: 72, width: 12, height: 12 }, source: { kind: "component", componentId: "vip" }, draw: { kind: "check" }, field: { name: "vip_member" } }
+              {
+                id: "who",
+                label: "Applicant",
+                page: 1,
+                rect: { x: 62, y: 28, width: 316, height: 14 },
+                source: { kind: "component", componentId: "name" },
+                field: {}
+              },
+              {
+                id: "vip",
+                page: 1,
+                rect: { x: 90, y: 72, width: 12, height: 12 },
+                source: { kind: "component", componentId: "vip" },
+                draw: { kind: "check" },
+                field: { name: "vip_member" }
+              }
             ]
           }
         };
@@ -792,25 +1155,36 @@ describe("in-process provider", () => {
 
 describe("template limits and reports", () => {
   const provider = createInProcessPdfProvider();
-  const planFor = (bytes: Uint8Array, values: PdfFillPlan["values"]): PdfFillPlan => ({
-    layoutId: "t",
-    ...PLAN_THEME,
-    template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: bytes.length, data: bytesToBase64(bytes) },
-    values,
-    areas: [],
-    options: { flatten: false, readOnly: false, appearances: "regenerate" }
-  } as PdfFillPlan);
+  const planFor = (bytes: Uint8Array, values: PdfFillPlan["values"]): PdfFillPlan =>
+    ({
+      layoutId: "t",
+      ...PLAN_THEME,
+      template: {
+        storage: "base64",
+        name: "t.pdf",
+        type: "application/pdf",
+        size: bytes.length,
+        data: bytesToBase64(bytes)
+      },
+      values,
+      areas: [],
+      options: { flatten: false, readOnly: false, appearances: "regenerate" }
+    }) as PdfFillPlan;
 
   it("refuses a template over the cap, and bytes that are no PDF, as the template error on fill and inspect", async () => {
     const big = new Uint8Array(MAX_PDF_TEMPLATE_BYTES + 1);
     const garbage = new TextEncoder().encode("not a pdf at all");
     for (const bytes of [big, garbage]) {
-      const fill = await provider.fill!(buildPdfFillRequest(planFor(bytes, { A: "x" }), bytes, await fonts(), ENV)).catch((error: unknown) => error);
+      const fill = await provider.fill!(
+        buildPdfFillRequest(planFor(bytes, { A: "x" }), bytes, await fonts(), ENV)
+      ).catch((error: unknown) => error);
       expect(fill).toMatchObject({ code: "template" });
       const inspect = await provider.inspect!(buildPdfInspectRequest(bytes)).catch((error: unknown) => error);
       expect(inspect).toMatchObject({ code: "template" });
     }
-    const message = String(((await provider.inspect!(buildPdfInspectRequest(big)).catch((error: unknown) => error)) as Error).message);
+    const message = String(
+      ((await provider.inspect!(buildPdfInspectRequest(big)).catch((error: unknown) => error)) as Error).message
+    );
     expect(message).toContain(String(big.length));
     expect(message).toContain("25 MiB");
   }, 60000);
@@ -823,7 +1197,9 @@ describe("template limits and reports", () => {
     pdf.getForm().createTextField("Roomy").addToPage(page, { x: 20, y: 300, width: 250, height: 16, font: helvetica });
     const bytes = await pdf.save({ useObjectStreams: false, objectsPerTick: Infinity });
     const long = "Supercalifragilistic expialidocious name that is far too long";
-    const out = await provider.fill!(buildPdfFillRequest(planFor(bytes, { Small: long, Roomy: "short" }), bytes, await fonts(), ENV));
+    const out = await provider.fill!(
+      buildPdfFillRequest(planFor(bytes, { Small: long, Roomy: "short" }), bytes, await fonts(), ENV)
+    );
     const overflow = out.warnings.filter((warning) => warning.code === "field.overflow");
     expect(overflow).toHaveLength(1);
     expect(overflow[0]!.message).toContain('Field "Small"');

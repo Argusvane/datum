@@ -23,5 +23,10 @@ export function compareBytes(left: string, right: string): ByteComparison {
     at += 1;
   }
   const window = (text: string): string => text.slice(Math.max(0, at - 30), at + 50);
-  return { equal: false, lengths: [left.length, right.length], firstDifference: at, excerpts: [window(left), window(right)] };
+  return {
+    equal: false,
+    lengths: [left.length, right.length],
+    firstDifference: at,
+    excerpts: [window(left), window(right)]
+  };
 }

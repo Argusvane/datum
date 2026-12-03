@@ -18,7 +18,13 @@ import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { resolveThroughDataSourceSet } from "../../render/core/host-data-sources.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
-import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
+import {
+  DATA_GRID_ROWS_CAP,
+  dataGridSettingsOf,
+  isDataGrid,
+  normalizeDataGrids,
+  rowOperationsOf
+} from "../../core/schema/data-grid.js";
 import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
 import { kernelOwn } from "../../core/state/submittable-fold.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
@@ -204,9 +210,14 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     const walk = (node: ComponentNode): void => {
       const collectionPath = collectionPathOf(node);
       if (collectionPath !== undefined && node.collection) {
-        const listed = Array.isArray(node.collection.itemFields) && node.collection.itemFields.length > 0 ? node.collection.itemFields : undefined;
+        const listed =
+          Array.isArray(node.collection.itemFields) && node.collection.itemFields.length > 0
+            ? node.collection.itemFields
+            : undefined;
         const settings = isDataGrid(node) ? dataGridSettingsOf(node) : undefined;
-        const members = Object.keys(rowFields).filter((id) => (rowFields[id] as { collection: string }).collection === collectionPath);
+        const members = Object.keys(rowFields).filter(
+          (id) => (rowFields[id] as { collection: string }).collection === collectionPath
+        );
         collections.set(collectionPath, {
           componentId: node.id,
           itemFields: listed ?? members.map((id) => (rowFields[id] as { suffix: string }).suffix.slice(1)),
@@ -287,7 +298,9 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    */
   private writeRows(collectionPath: string, collection: PreviewCollection, rows: Record<string, unknown>[]): void {
     this.store.replaceCollectionValues(collectionPath, rows);
-    const kept = this.errorList.filter((error) => error.componentId === undefined || !collection.componentIds.has(error.componentId));
+    const kept = this.errorList.filter(
+      (error) => error.componentId === undefined || !collection.componentIds.has(error.componentId)
+    );
     const dropped = kept.length !== this.errorList.length;
     this.errorList = kept;
     this.recompute();
@@ -755,7 +768,9 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     this.recompute();
     // The field's errors were about the old value: they go with it, the form's own stay.
     const leaf = path.segments[path.segments.length - 1]?.key;
-    const kept = this.errorList.filter((error) => error.componentId === undefined || (error.componentId !== componentId && error.componentId !== leaf));
+    const kept = this.errorList.filter(
+      (error) => error.componentId === undefined || (error.componentId !== componentId && error.componentId !== leaf)
+    );
     const dropped = kept.length !== this.errorList.length;
     this.errorList = kept;
     this.publish(FormEventType.COMPONENT_CHANGED, componentId);

@@ -35,7 +35,9 @@ const cases = {
   "input-hint-required": {
     source: `${PKG}: ${TEXT}, "Exemples 1" (attributes description and required)`,
     note: "a required text box with a description",
-    components: [{ id: "field1", type: "text", configuration: { label: "City", required: true, description: "Where you live" } }],
+    components: [
+      { id: "field1", type: "text", configuration: { label: "City", required: true, description: "Where you live" } }
+    ],
     markup: `<qc-textfield label="City" description="Where you live" required><input id="field1" name="field1" type="text"></qc-textfield>`
   },
   "input-disabled": {
@@ -47,7 +49,13 @@ const cases = {
   "input-error": {
     source: `${PKG}: ${TEXT} ("Exemples 1", attribute invalid-text) under the error notice of ${NOTICE} ("Exemple d'avis d'erreur")`,
     note: "a required field left empty and validated: the error notice with its link, and the field's own error",
-    components: [{ id: "field1", type: "text", configuration: { label: "City", required: true, messages: { required: "Enter your city." } } }],
+    components: [
+      {
+        id: "field1",
+        type: "text",
+        configuration: { label: "City", required: true, messages: { required: "Enter your city." } }
+      }
+    ],
     steps: [{ op: "validate" }],
     markup: `${summary([["field1", "City: Enter your city."]])}<qc-textfield label="City" required invalid invalid-text="Enter your city."><input id="field1" name="field1" type="text"></qc-textfield>`
   },
@@ -55,20 +63,43 @@ const cases = {
     source: `${PKG}: ${TEXT} (attribute max-length; the toolkit words the count in the page's language, French here)`,
     note: "a counted text box with an answer, in a French form on a French page: the count words are the toolkit's own",
     locale: "fr-CA",
-    components: [{ id: "field1", type: "text", configuration: { label: "Ville", characterCount: true, maxLength: 20 } }],
+    components: [
+      { id: "field1", type: "text", configuration: { label: "Ville", characterCount: true, maxLength: 20 } }
+    ],
     preset: { field1: "Québec" },
     ignoreText: [
-      { match: "^\\[live\\] \\d+ caract", reason: "the toolkit's count is a polite live region that speaks on every keystroke; Datum's is hidden from assistive technology and announced once by the renderer after typing pauses (the same words are drawn)" },
-      { match: "^\\[visual\\] \\d+ caract", reason: "the same count, seen by everyone and heard through the renderer's announcer (see the [live] line)" },
-      { match: "^\\[sr\\] Vous pouvez saisir", reason: "the limit sentence Datum reads as the field's description; the toolkit has none" }
+      {
+        match: "^\\[live\\] \\d+ caract",
+        reason:
+          "the toolkit's count is a polite live region that speaks on every keystroke; Datum's is hidden from assistive technology and announced once by the renderer after typing pauses (the same words are drawn)"
+      },
+      {
+        match: "^\\[visual\\] \\d+ caract",
+        reason: "the same count, seen by everyone and heard through the renderer's announcer (see the [live] line)"
+      },
+      {
+        match: "^\\[sr\\] Vous pouvez saisir",
+        reason: "the limit sentence Datum reads as the field's description; the toolkit has none"
+      }
     ],
-    ignoreBoxes: [{ match: "^Vous pouvez saisir", reason: "the limit sentence Datum reads as the field's description (visually hidden); the toolkit has none" }],
+    ignoreBoxes: [
+      {
+        match: "^Vous pouvez saisir",
+        reason: "the limit sentence Datum reads as the field's description (visually hidden); the toolkit has none"
+      }
+    ],
     markup: `<qc-textfield label="Ville" max-length="20"><input id="field1" name="field1" type="text" value="Québec"></qc-textfield>`
   },
   "textarea-hint": {
     source: `${PKG}: ${TEXT}, "Exemples 1" (a multiline field: a textarea in qc-textfield, size lg by default)`,
     note: "a textarea with a description",
-    components: [{ id: "field1", type: "textarea", configuration: { label: "Comments", description: "Anything else we should know" } }],
+    components: [
+      {
+        id: "field1",
+        type: "textarea",
+        configuration: { label: "Comments", description: "Anything else we should know" }
+      }
+    ],
     markup: `<qc-textfield label="Comments" description="Anything else we should know"><textarea id="field1" name="field1" rows="4"></textarea></qc-textfield>`
   },
   "number-default": {
@@ -80,20 +111,58 @@ const cases = {
   "radios-default": {
     source: `${PKG}: ${CHOICE}, "Exemple de groupes de boutons radio"`,
     note: "radios in a qc-choice-group",
-    components: [{ id: "field1", type: "radio", configuration: { label: "Contact method", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] } }],
+    components: [
+      {
+        id: "field1",
+        type: "radio",
+        configuration: {
+          label: "Contact method",
+          options: [
+            { value: "email", label: "Email" },
+            { value: "phone", label: "Phone" }
+          ]
+        }
+      }
+    ],
     markup: `<qc-choice-group legend="Contact method" name="field1"><label><input id="field1-email" type="radio" name="field1" value="email"><span>Email</span></label><label><input id="field1-phone" type="radio" name="field1" value="phone"><span>Phone</span></label></qc-choice-group>`
   },
   "radios-error": {
     source: `${PKG}: ${CHOICE}, "Exemple de validation de formulaire avec des groupes de choix" (required, invalid-text) under the error notice of ${NOTICE}`,
     note: "required radios left empty and validated",
-    components: [{ id: "field1", type: "radio", configuration: { label: "Contact method", required: true, messages: { required: "Choose a contact method." }, options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] } }],
+    components: [
+      {
+        id: "field1",
+        type: "radio",
+        configuration: {
+          label: "Contact method",
+          required: true,
+          messages: { required: "Choose a contact method." },
+          options: [
+            { value: "email", label: "Email" },
+            { value: "phone", label: "Phone" }
+          ]
+        }
+      }
+    ],
     steps: [{ op: "validate" }],
     markup: `${summary([["field1-email", "Contact method: Choose a contact method."]])}<qc-choice-group legend="Contact method" name="field1" required invalid invalid-text="Choose a contact method."><label><input id="field1-email" type="radio" name="field1" value="email"><span>Email</span></label><label><input id="field1-phone" type="radio" name="field1" value="phone"><span>Phone</span></label></qc-choice-group>`
   },
   "checkboxes-default": {
     source: `${PKG}: ${CHOICE}, "Exemple de groupes de boutons radio et de cases à cocher"`,
     note: "checkboxes in a qc-choice-group, one chosen",
-    components: [{ id: "field1", type: "checkboxes", configuration: { label: "Channels", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] } }],
+    components: [
+      {
+        id: "field1",
+        type: "checkboxes",
+        configuration: {
+          label: "Channels",
+          options: [
+            { value: "email", label: "Email" },
+            { value: "phone", label: "Phone" }
+          ]
+        }
+      }
+    ],
     preset: { field1: { email: true } },
     markup: `<qc-choice-group legend="Channels" name="field1"><label><input id="field1-email" type="checkbox" name="field1" value="email" checked><span>Email</span></label><label><input id="field1-phone" type="checkbox" name="field1" value="phone"><span>Phone</span></label></qc-choice-group>`
   },
@@ -114,7 +183,14 @@ const cases = {
 for (const [name, c] of Object.entries(cases)) {
   const { markup, ...rest } = c;
   const meta = form(rest.components, Object.fromEntries(Object.entries(rest).filter(([k]) => k !== "components")));
-  const ordered = { source: meta.source, note: meta.note, ...Object.fromEntries(Object.entries(meta).filter(([k]) => !["source", "note"].includes(k))) };
-  writeFileSync(join(here, `${name}.html`), `<!-- datum-reference\n${JSON.stringify(ordered, null, 2)}\n-->\n<form novalidate${rest.locale ? ` lang="${rest.locale.slice(0, 2)}"` : ""}>\n${markup}\n</form>\n`);
+  const ordered = {
+    source: meta.source,
+    note: meta.note,
+    ...Object.fromEntries(Object.entries(meta).filter(([k]) => !["source", "note"].includes(k)))
+  };
+  writeFileSync(
+    join(here, `${name}.html`),
+    `<!-- datum-reference\n${JSON.stringify(ordered, null, 2)}\n-->\n<form novalidate${rest.locale ? ` lang="${rest.locale.slice(0, 2)}"` : ""}>\n${markup}\n</form>\n`
+  );
 }
 console.log(`wrote ${Object.keys(cases).length} references`);

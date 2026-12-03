@@ -105,11 +105,20 @@ describe("<datum-form> definitions that repeat an id or loop", () => {
   it("says so, as a notice and a datum-error, when two components share an id", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const definition = {
-      id: "dup", version: "1", schemaVersion: "1",
-      root: { id: "root", type: "form", configuration: {}, children: { content: [
-        { id: "x", type: "text", configuration: { label: "first" } },
-        { id: "x", type: "text", configuration: { label: "second" } }
-      ] } }
+      id: "dup",
+      version: "1",
+      schemaVersion: "1",
+      root: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            { id: "x", type: "text", configuration: { label: "first" } },
+            { id: "x", type: "text", configuration: { label: "second" } }
+          ]
+        }
+      }
     };
     const element = document.createElement("datum-form");
     const errors: string[] = [];

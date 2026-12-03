@@ -18,15 +18,34 @@
  * unregister stops it, and the call answers `partial: true` with the rest pending.
  */
 import { kernelFormTestMessage, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
-import type { FormTestConfiguration, FormTestProblem, FormTestScenario, FormTestScenarioEntry, FormTestStepResult } from "../../core/form-tests/form-test-types.js";
-import type { TestsEntryModel, TestsRunOutcome, TestsRunner, TestsWords } from "../../builder/form-tests/tests-model.js";
+import type {
+  FormTestConfiguration,
+  FormTestProblem,
+  FormTestScenario,
+  FormTestScenarioEntry,
+  FormTestStepResult
+} from "../../core/form-tests/form-test-types.js";
+import type {
+  TestsEntryModel,
+  TestsRunOutcome,
+  TestsRunner,
+  TestsWords
+} from "../../builder/form-tests/tests-model.js";
 import { pageOf } from "../result-caps.js";
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { STATE_KEYS, type BuilderCallScope, type BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost, TestsChunk } from "./host.js";
 import { dataPathsOf } from "./outline.js";
 import { builderHandleProperty } from "./reads.js";
-import type { ListTestsResult, RemoveTestResult, RunTestsResult, TestFailure, ToolFields, WordedTestProblem, WriteTestResult } from "./types.js";
+import type {
+  ListTestsResult,
+  RemoveTestResult,
+  RunTestsResult,
+  TestFailure,
+  ToolFields,
+  WordedTestProblem,
+  WriteTestResult
+} from "./types.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -83,29 +102,53 @@ type Halt = "budget" | "abort" | "reset";
 type Wake = Exclude<Halt, "reset">;
 
 function chunkUnavailable(): ToolRefusal {
-  return new ToolRefusal("chunk-unavailable", "The tests runner could not be loaded.", "Try once more; if it fails again the host removed that file: tell the person.", { what: "tests" });
+  return new ToolRefusal(
+    "chunk-unavailable",
+    "The tests runner could not be loaded.",
+    "Try once more; if it fails again the host removed that file: tell the person.",
+    { what: "tests" }
+  );
 }
 
 function featureOff(): ToolRefusal {
-  return new ToolRefusal("feature-off", "The tests feature is off in this host.", "This page does not allow that; tell the person instead of retrying.", { feature: "tests" });
+  return new ToolRefusal(
+    "feature-off",
+    "The tests feature is off in this host.",
+    "This page does not allow that; tell the person instead of retrying.",
+    { feature: "tests" }
+  );
 }
 
 function unknownTest(id: string, known: readonly string[]): ToolRefusal {
-  return new ToolRefusal("unknown-test", `No test has the id ${quoted(id)}.`, "Call list_tests.", { id, known: known.slice(0, IDS_CAP) });
+  return new ToolRefusal("unknown-test", `No test has the id ${quoted(id)}.`, "Call list_tests.", {
+    id,
+    known: known.slice(0, IDS_CAP)
+  });
 }
 
 function tooManyIds(got: number): ToolRefusal {
-  return new ToolRefusal("too-large", `ids carries ${got} entries, over the ${IDS_CAP} entry limit.`, `Send fewer items per call (at most ${IDS_CAP} for ids) and call again for the rest.`, {
-    what: "input",
-    limit: IDS_CAP,
-    got,
-    key: "ids"
-  });
+  return new ToolRefusal(
+    "too-large",
+    `ids carries ${got} entries, over the ${IDS_CAP} entry limit.`,
+    `Send fewer items per call (at most ${IDS_CAP} for ids) and call again for the rest.`,
+    {
+      what: "input",
+      limit: IDS_CAP,
+      got,
+      key: "ids"
+    }
+  );
 }
 
 /** A parse problem as the tools report it, worded by the kernel's own table. */
 function worded(problem: FormTestProblem): WordedTestProblem {
-  return { code: problem.code, line: problem.line, start: problem.start, end: problem.end, message: kernelFormTestMessage(problem.code, problem.params) };
+  return {
+    code: problem.code,
+    line: problem.line,
+    start: problem.start,
+    end: problem.end,
+    message: kernelFormTestMessage(problem.code, problem.params)
+  };
 }
 
 /** One entry parsed alone, as the runner parses it: exactly one block, or the problems that say why not. */
@@ -180,7 +223,10 @@ function unknownRefsOf(scope: BuilderCallScope, shared: BuilderToolsShared, refs
  * person's edit in the Tests panel, or an Undo all change the source without passing through
  * here, and the old block's result must never read as the new one's.
  */
-type LastRuns = Map<string, { status: "passed" | "failed" | "skipped" | "error" | "invalid"; at: number; source: string }>;
+type LastRuns = Map<
+  string,
+  { status: "passed" | "failed" | "skipped" | "error" | "invalid"; at: number; source: string }
+>;
 
 function lastRunsOf(ctx: Ctx): LastRuns {
   let runs = ctx.state.get(STATE_KEYS.lastRun) as LastRuns | undefined;
@@ -200,9 +246,12 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
   const host = shared.host;
 
   /** list_tests' rows for the current revision, parsed once. */
-  const listed = (scope: BuilderCallScope): Array<{ id: string; source: string; parsed: ParsedEntry; problems: WordedTestProblem[] }> => {
+  const listed = (
+    scope: BuilderCallScope
+  ): Array<{ id: string; source: string; parsed: ParsedEntry; problems: WordedTestProblem[] }> => {
     const revision = scope.ctx.revision();
-    const cached = scope.ctx.state.get(LIST_CACHE_KEY) as { revision: number; controller: unknown; rows: ReturnType<typeof listed> } | undefined;
+    const cached = scope.ctx.state.get(LIST_CACHE_KEY) as
+      { revision: number; controller: unknown; rows: ReturnType<typeof listed> } | undefined;
     if (cached !== undefined && cached.revision === revision && cached.controller === scope.controller) {
       return cached.rows;
     }
@@ -215,7 +264,15 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         // Each source parses alone, so a name two entries share is found here: the later one is
         // reported, as the runner reports it (it still runs).
         if (names.has(scenario.name)) {
-          problems.push(worded({ code: "duplicateName", line: scenario.nameSpan.line, start: scenario.nameSpan.start, end: scenario.nameSpan.end, params: { name: scenario.name } }));
+          problems.push(
+            worded({
+              code: "duplicateName",
+              line: scenario.nameSpan.line,
+              start: scenario.nameSpan.start,
+              end: scenario.nameSpan.end,
+              params: { name: scenario.name }
+            })
+          );
         }
         names.add(scenario.name);
       }
@@ -237,7 +294,12 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         ids: { type: "array", items: { type: "string" }, description: "Only these tests (at most 200)." },
         includeSource: { type: "boolean", description: "Include each test's source text (default true)." },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many tests (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging: at most this many tests (default 100)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging: at most this many tests (default 100)."
+        }
       }
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -308,10 +370,14 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         expectedRevision: {
           type: "integer",
           minimum: 1,
-          description: "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
+          description:
+            "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
         },
         source: { type: "string", maxLength: 65536, description: 'Exactly one block starting with test "name".' },
-        id: { type: "string", description: "An existing test id to replace (from list_tests). Leave it out to add a new one." },
+        id: {
+          type: "string",
+          description: "An existing test id to replace (from list_tests). Leave it out to add a new one."
+        },
         dryRun: { type: "boolean", description: "Parse only; save nothing." }
       }
     },
@@ -331,7 +397,10 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       const entries = controller.tests()?.scenarios ?? [];
       const given = typeof input.id === "string" ? input.id : undefined;
       if (given !== undefined && !entries.some((entry) => entry.id === given)) {
-        throw unknownTest(given, entries.map((entry) => entry.id));
+        throw unknownTest(
+          given,
+          entries.map((entry) => entry.id)
+        );
       }
       const warnings: string[] = [];
       for (const entry of entries) {
@@ -342,12 +411,19 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
           continue;
         }
         if (given === undefined) {
-          throw new ToolRefusal("duplicate-test-name", `The test ${entry.id} is already named ${quoted(scenario.name)}.`, `Pass id: "${entry.id}" to replace that test, or change the name.`, {
-            name: scenario.name,
-            id: entry.id
-          });
+          throw new ToolRefusal(
+            "duplicate-test-name",
+            `The test ${entry.id} is already named ${quoted(scenario.name)}.`,
+            `Pass id: "${entry.id}" to replace that test, or change the name.`,
+            {
+              name: scenario.name,
+              id: entry.id
+            }
+          );
         }
-        warnings.push(`duplicate-name: the test ${entry.id} is also named ${quoted(scenario.name)}; results are told apart by name, so change one.`);
+        warnings.push(
+          `duplicate-name: the test ${entry.id} is also named ${quoted(scenario.name)}; results are told apart by name, so change one.`
+        );
       }
       const id = given ?? nextIdOf(entries.map((entry) => entry.id));
       const refs = shared.refs.scenarioRefs(scenario);
@@ -375,9 +451,14 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       const { steps } = shared.write(scope, () => controller.setTests({ scenarios }));
       // The stored shape is the controller's (it normalises the block): read back what it kept.
       if (!(controller.tests()?.scenarios ?? []).some((entry) => entry.id === id)) {
-        throw new ToolRefusal("refused", `The builder did not keep the test ${id}.`, "Read message; it names the component and the reason. Call get_form if unsure.", {
-          message: "The tests block did not take the entry."
-        });
+        throw new ToolRefusal(
+          "refused",
+          `The builder did not keep the test ${id}.`,
+          "Read message; it names the component and the reason. Call get_form if unsure.",
+          {
+            message: "The tests block did not take the entry."
+          }
+        );
       }
       // The last run described the source this write replaced: it goes, as remove_test drops it.
       // list_tests also checks the source itself (a run in flight can still record the old
@@ -386,7 +467,13 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         lastRunsOf(ctx).delete(id);
       }
       const shown =
-        steps > 0 ? shared.show(scope, { ids: [], announce: scope.words.text("agent.did.test.write", { name: scenario.name }), undoSteps: steps }) : undefined;
+        steps > 0
+          ? shared.show(scope, {
+              ids: [],
+              announce: scope.words.text("agent.did.test.write", { name: scenario.name }),
+              undoSteps: steps
+            })
+          : undefined;
       const result: ToolFields<WriteTestResult> & { next: string[]; warnings?: string[] } = {
         ...base,
         ...shared.payload(scope, steps, shown),
@@ -411,7 +498,8 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         expectedRevision: {
           type: "integer",
           minimum: 1,
-          description: "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
+          description:
+            "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
         },
         id: { type: "string", description: "A test id from list_tests." }
       }
@@ -427,14 +515,26 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       const entries = controller.tests()?.scenarios ?? [];
       const entry = entries.find((one) => one.id === id);
       if (entry === undefined) {
-        throw unknownTest(id, entries.map((one) => one.id));
+        throw unknownTest(
+          id,
+          entries.map((one) => one.id)
+        );
       }
       shared.yieldToPerson(scope, "tests");
       const name = parseEntry(entry.source, shared).scenario?.name;
       const rest = entries.filter((one) => one.id !== id).map((one) => ({ id: one.id, source: one.source }));
-      const { steps } = shared.write(scope, () => controller.setTests(rest.length > 0 ? { scenarios: rest } : undefined));
+      const { steps } = shared.write(scope, () =>
+        controller.setTests(rest.length > 0 ? { scenarios: rest } : undefined)
+      );
       lastRunsOf(ctx).delete(id);
-      const shown = steps > 0 ? shared.show(scope, { ids: [], announce: scope.words.text("agent.did.test.remove", { name: name ?? id }), undoSteps: steps }) : undefined;
+      const shown =
+        steps > 0
+          ? shared.show(scope, {
+              ids: [],
+              announce: scope.words.text("agent.did.test.remove", { name: name ?? id }),
+              undoSteps: steps
+            })
+          : undefined;
       const result: ToolFields<RemoveTestResult> = {
         id,
         ...(name !== undefined ? { name } : {}),
@@ -454,9 +554,22 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       type: "object",
       properties: {
         builder: builderHandleProperty(),
-        ids: { type: "array", items: { type: "string" }, description: "Scenario ids to run (at most 200); leave it out for all." },
-        source: { type: "string", maxLength: 65536, description: "Run this one unsaved test block instead of saved tests (try before write_test)." },
-        timeBudgetMs: { type: "integer", minimum: 1000, maximum: 60000, description: "Stop after this long and report the rest as pending (default 20000)." }
+        ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Scenario ids to run (at most 200); leave it out for all."
+        },
+        source: {
+          type: "string",
+          maxLength: 65536,
+          description: "Run this one unsaved test block instead of saved tests (try before write_test)."
+        },
+        timeBudgetMs: {
+          type: "integer",
+          minimum: 1000,
+          maximum: 60000,
+          description: "Stop after this long and report the rest as pending (default 20000)."
+        }
       }
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -468,18 +581,28 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       const controller = scope.controller;
       const source = typeof input.source === "string" ? input.source : undefined;
       if (source !== undefined && input.ids !== undefined) {
-        throw new ToolRefusal("bad-input", "ids and source cannot be given together.", "Pass ids to run saved tests, or source to try one unsaved block, not both.", {
-          problems: [{ key: "source", problem: "given with ids" }]
-        });
+        throw new ToolRefusal(
+          "bad-input",
+          "ids and source cannot be given together.",
+          "Pass ids to run saved tests, or source to try one unsaved block, not both.",
+          {
+            problems: [{ key: "source", problem: "given with ids" }]
+          }
+        );
       }
       // One run at a time per builder, answered at once: a read never waits in the write queue.
       // The flag is the run's own token: a reseed or an unregister empties ctx.state mid-run, and
       // the run that started before must neither clear a newer run's flag nor write its results
       // into the memory of a form it did not run on.
       if (ctx.state.has(STATE_KEYS.runInFlight)) {
-        throw new ToolRefusal("busy", "A test run is already in progress on this builder.", "Wait for that run to finish, then call run_tests again; describe_builder always runs.", {
-          because: "run-tests"
-        });
+        throw new ToolRefusal(
+          "busy",
+          "A test run is already in progress on this builder.",
+          "Wait for that run to finish, then call run_tests again; describe_builder always runs.",
+          {
+            because: "run-tests"
+          }
+        );
       }
       const entries = controller.tests()?.scenarios ?? [];
       const ids = checkedIds(input, entries);
@@ -491,7 +614,11 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         }
         block = { scenarios: [{ id: UNSAVED_ID, source }] };
       } else {
-        block = { scenarios: entries.filter((entry) => ids === undefined || ids.includes(entry.id)).map((entry) => ({ id: entry.id, source: entry.source })) };
+        block = {
+          scenarios: entries
+            .filter((entry) => ids === undefined || ids.includes(entry.id))
+            .map((entry) => ({ id: entry.id, source: entry.source }))
+        };
       }
       const budget = typeof input.timeBudgetMs === "number" ? Math.floor(input.timeBudgetMs) : DEFAULT_BUDGET_MS;
       // What the run reads is fixed now, before the first await: the committed tree as it is at
@@ -544,7 +671,11 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         }
         if (loaded === "abort" || ctx.signal.aborted) {
           // The core cancelled hint, word for word as the registrar's own.
-          throw new ToolRefusal("cancelled", "The call to run_tests was cancelled.", "The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying.");
+          throw new ToolRefusal(
+            "cancelled",
+            "The call to run_tests was cancelled.",
+            "The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying."
+          );
         }
         if (loaded === "budget") {
           // The chunk did not arrive within the whole budget: retryable, as a load that failed.
@@ -561,18 +692,40 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         });
         runner = made;
         const models = made.parse(block);
-        const words = chunk.createTestsWords({ naming: chunk.createTestsNaming(root, definition), text: scope.words.options() });
+        const words = chunk.createTestsWords({
+          naming: chunk.createTestsNaming(root, definition),
+          text: scope.words.options()
+        });
         const startedAt = Date.now();
         let outcome: TestsRunOutcome;
         if (halted === undefined && models.some((model) => model.scenario !== undefined)) {
           outcome = await made.run(models);
         } else {
           // Nothing to run, or the budget ran out as the chunk arrived: every valid entry pending.
-          outcome = { cancelled: halted !== undefined, results: new Map(), summary: { total: models.length, passed: 0, failed: 0, skipped: 0, error: 0, invalid: models.filter((model) => model.scenario === undefined).length } };
+          outcome = {
+            cancelled: halted !== undefined,
+            results: new Map(),
+            summary: {
+              total: models.length,
+              passed: 0,
+              failed: 0,
+              skipped: 0,
+              error: 0,
+              invalid: models.filter((model) => model.scenario === undefined).length
+            }
+          };
         }
         const durationMs = Date.now() - startedAt;
         // A run stopped by a reset answers its caller but remembers nothing: its form is gone.
-        return reportRun(ctx, { models, outcome, words, source, durationMs, draftsExcluded, remember: current() && halted !== "reset" });
+        return reportRun(ctx, {
+          models,
+          outcome,
+          words,
+          source,
+          durationMs,
+          draftsExcluded,
+          remember: current() && halted !== "reset"
+        });
       } finally {
         clearTimeout(timer);
         ctx.signal.removeEventListener("abort", onAbort);
@@ -607,7 +760,16 @@ function reportRun(
   const unsaved = source !== undefined;
   const results: RunTestsResult["results"] = [];
   const pending: string[] = [];
-  const summary: RunTestsResult["summary"] = { total: models.length, passed: 0, failed: 0, skipped: 0, error: 0, invalid: 0, notRun: 0, durationMs: run.durationMs };
+  const summary: RunTestsResult["summary"] = {
+    total: models.length,
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    error: 0,
+    invalid: 0,
+    notRun: 0,
+    durationMs: run.durationMs
+  };
   // A run that outlived its form (the state was emptied under it) answers its caller but leaves
   // no lastRun behind: those rows would describe tests of the form that was replaced.
   const lastRuns: LastRuns = run.remember ? lastRunsOf(ctx) : new Map();
@@ -625,7 +787,13 @@ function reportRun(
     };
     if (scenario === undefined) {
       row.status = "invalid";
-      row.problems = model.problems.map((problem) => ({ code: problem.code, line: problem.line, start: problem.start, end: problem.end, message: words.problem(problem) }));
+      row.problems = model.problems.map((problem) => ({
+        code: problem.code,
+        line: problem.line,
+        start: problem.start,
+        end: problem.end,
+        message: words.problem(problem)
+      }));
       const first = row.problems[0];
       if (first !== undefined) {
         row.reason = first.message;
@@ -688,7 +856,9 @@ function reportRun(
   };
   const next: string[] = [];
   if (anyFailed) {
-    next.push("Read the failing component's rules with get_component, then fix the form with set_properties or the test with write_test.");
+    next.push(
+      "Read the failing component's rules with get_component, then fix the form with set_properties or the test with write_test."
+    );
   }
   if (pending.length > 0) {
     next.push("Call run_tests again with the pending ids.");
@@ -697,13 +867,20 @@ function reportRun(
     out.next = next;
   }
   if (run.draftsExcluded.length > 0) {
-    out.warnings = [`drafts-excluded: the person's unsaved edits on ${run.draftsExcluded.join(", ")} were not part of this run.`];
+    out.warnings = [
+      `drafts-excluded: the person's unsaved edits on ${run.draftsExcluded.join(", ")} were not part of this run.`
+    ];
   }
   return out as unknown as Record<string, unknown>;
 }
 
 /** One failing step: its line's text, the code, the panel's own sentence and the two sides. */
-function failureOf(step: FormTestStepResult, scenario: FormTestScenario, lines: readonly string[], words: TestsWords): TestFailure {
+function failureOf(
+  step: FormTestStepResult,
+  scenario: FormTestScenario,
+  lines: readonly string[],
+  words: TestsWords
+): TestFailure {
   const failure: TestFailure = {
     line: step.line,
     text: (lines[step.line - 1] ?? "").trim(),

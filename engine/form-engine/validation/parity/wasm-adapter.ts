@@ -9,10 +9,7 @@ import type { DeterministicRuntimeAdapter } from "./runtime-adapter.js";
  * The ABI context carries the schema, so the adapter needs the form root the vectors were
  * written against; the outcome's error contract is what parity compares.
  */
-export function createWasmAdapter(
-  host: WasmValidationHost,
-  root: ComponentNode
-): DeterministicRuntimeAdapter {
+export function createWasmAdapter(host: WasmValidationHost, root: ComponentNode): DeterministicRuntimeAdapter {
   return {
     id: "wasm",
     run: async (context: ValidationContext) => {

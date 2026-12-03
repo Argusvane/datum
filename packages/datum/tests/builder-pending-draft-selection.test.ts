@@ -28,14 +28,19 @@ async function mount(): Promise<DatumFormBuilderElement> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
 /** The previewed form inside the canvas, where the components and their grips are drawn. */
-const sheet = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector("datum-form-renderer")!.shadowRoot!;
-const handle = (element: DatumFormBuilderElement, id: string): HTMLElement => sheet(element).querySelector<HTMLElement>(`[data-db-handle="${id}"]`)!;
+const sheet = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector("datum-form-renderer")!.shadowRoot!;
+const handle = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+  sheet(element).querySelector<HTMLElement>(`[data-db-handle="${id}"]`)!;
 const labelBox = (element: DatumFormBuilderElement): HTMLInputElement =>
   inspector(element).querySelector<HTMLInputElement>('[data-prop="label"]')!;
-const prompt = (element: DatumFormBuilderElement): HTMLDialogElement | null => inspector(element).querySelector<HTMLDialogElement>("dialog[data-unsaved-prompt]");
+const prompt = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
+  inspector(element).querySelector<HTMLDialogElement>("dialog[data-unsaved-prompt]");
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 40));
 
 function pointer(target: HTMLElement, type: string): void {
@@ -104,7 +109,9 @@ describe("selecting another component with unapplied edits", () => {
     await until(() => controller.selectedComponentId() === "subscribe");
     expect(controller.getProperty("fullName", "label")).toBe("Changed name");
     expect(controller.hasPendingChanges("fullName")).toBe(false);
-    await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "subscribe");
+    await until(
+      () => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "subscribe"
+    );
     expect(prompt(element)).toBeNull();
   });
 
@@ -158,7 +165,9 @@ describe("selecting another component with unapplied edits", () => {
     const outline = (): ShadowRoot => shell(element).querySelector("datum-builder-outline")!.shadowRoot!;
     await until(() => outline().querySelector('[data-tree-select="subscribe"]'));
     const box = await typeLabel(element, "fullName", "Changed name");
-    expect(await browserClick(() => outline().querySelector<HTMLElement>('[data-tree-select="subscribe"]')!, box)).toBe(true);
+    expect(await browserClick(() => outline().querySelector<HTMLElement>('[data-tree-select="subscribe"]')!, box)).toBe(
+      true
+    );
     await until(() => prompt(element));
     expect(element.builder!.controller.unsavedChangesPrompt()).toEqual({ componentId: "fullName", action: "select" });
   });
@@ -168,7 +177,9 @@ describe("selecting another component with unapplied edits", () => {
     await typeLabel(element, "fullName", "Changed name");
     const page = canvas(element).querySelector<HTMLElement>(".canvas-page")!;
     page.focus();
-    page.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, composed: true, cancelable: true }));
+    page.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, composed: true, cancelable: true })
+    );
     await until(() => prompt(element));
     expect(element.builder!.controller.unsavedChangesPrompt()).toEqual({ componentId: "fullName", action: "select" });
     expect(element.builder!.controller.selectedComponentId()).toBe("fullName");
@@ -200,7 +211,9 @@ describe("selecting another component with unapplied edits", () => {
   it("without a draft, selects at once and paints no more than a selection made directly", async () => {
     const element = await mount();
     const controller = element.builder!.controller;
-    const panels = [...shell(element).querySelectorAll("*")].filter((node) => node.tagName.toLowerCase().startsWith("datum-builder-"));
+    const panels = [...shell(element).querySelectorAll("*")].filter((node) =>
+      node.tagName.toLowerCase().startsWith("datum-builder-")
+    );
     const protos = [...new Set(panels.map((panel) => Object.getPrototypeOf(panel) as { render?: () => void }))];
     let paints = 0;
     const restore = protos.map((proto) => {
@@ -217,7 +230,9 @@ describe("selecting another component with unapplied edits", () => {
     /** From fullName, with its Label box focused and untouched, to subscribe; the paints it took. */
     const measure = async (selectSubscribe: () => Promise<void>): Promise<number> => {
       controller.select("fullName");
-      await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "fullName");
+      await until(
+        () => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "fullName"
+      );
       await settle();
       labelBox(element).focus();
       paints = 0;
@@ -252,7 +267,9 @@ describe("selecting another component with unapplied edits", () => {
     await typeLabel(element, "fullName", "Changed name");
     const page = canvas(element).querySelector<HTMLElement>(".canvas-page")!;
     page.focus();
-    page.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, composed: true, cancelable: true }));
+    page.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", bubbles: true, composed: true, cancelable: true })
+    );
     await until(() => canvas(element).querySelector("[data-confirm-delete]"));
     canvas(element).querySelector<HTMLButtonElement>("[data-confirm-delete]")!.click();
     const controller = element.builder!.controller;

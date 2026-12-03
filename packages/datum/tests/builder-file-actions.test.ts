@@ -21,14 +21,17 @@ import { hideConstructedSheets } from "./setup/constructed-sheets.js";
  * which the next test's shadow covers again.
  */
 const hadOwnCreateObjectURL = Object.prototype.hasOwnProperty.call(URL, "createObjectURL");
-const ownCreateObjectURL = hadOwnCreateObjectURL ? (URL as unknown as Record<string, unknown>).createObjectURL : undefined;
+const ownCreateObjectURL = hadOwnCreateObjectURL
+  ? (URL as unknown as Record<string, unknown>).createObjectURL
+  : undefined;
 
 beforeEach(() => {
   Object.defineProperty(URL, "createObjectURL", { value: undefined, configurable: true, writable: true });
 });
 
 afterAll(() => {
-  if (hadOwnCreateObjectURL) Object.defineProperty(URL, "createObjectURL", { value: ownCreateObjectURL, configurable: true, writable: true });
+  if (hadOwnCreateObjectURL)
+    Object.defineProperty(URL, "createObjectURL", { value: ownCreateObjectURL, configurable: true, writable: true });
   else delete (URL as unknown as Record<string, unknown>).createObjectURL;
 });
 
@@ -71,9 +74,11 @@ function q<T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, se
 /** The file menu's items on show, by their text (which names them), in the order the menu draws them. */
 function shownFileItems(element: DatumBuilderElement): string[] {
   // The file items alone: Dark mode shares the menu but is the shell's own.
-  return [...q(element, "[data-file-menu-list]").querySelectorAll<HTMLButtonElement>("[role=menuitem]:not([hidden]):not([data-file-scheme])")].map(
-    (item) => item.querySelector(".file-item-label")?.textContent ?? ""
-  );
+  return [
+    ...q(element, "[data-file-menu-list]").querySelectorAll<HTMLButtonElement>(
+      "[role=menuitem]:not([hidden]):not([data-file-scheme])"
+    )
+  ].map((item) => item.querySelector(".file-item-label")?.textContent ?? "");
 }
 
 function confirmDialog(element: DatumBuilderElement): HTMLDialogElement {
@@ -87,7 +92,9 @@ function fileError(element: DatumBuilderElement): HTMLElement {
 /** Records the `builder-file-action` events heard on the document (the event bubbles and is composed). */
 function fileActionEvents(): BuilderFileActionDetail[] {
   const heard: BuilderFileActionDetail[] = [];
-  document.addEventListener("builder-file-action", (event) => heard.push((event as CustomEvent<BuilderFileActionDetail>).detail));
+  document.addEventListener("builder-file-action", (event) =>
+    heard.push((event as CustomEvent<BuilderFileActionDetail>).detail)
+  );
   return heard;
 }
 
@@ -144,7 +151,11 @@ describe("<datum-builder> file actions on the bar", () => {
     // The file menu brings no divider at the bar's start: that is the host's leading slot's alone.
     expect(sep.hidden).toBe(true);
 
-    element.fileActions = { new: () => undefined, open: () => () => undefined, download: () => ({ name: "form.json", text: "{}" }) };
+    element.fileActions = {
+      new: () => undefined,
+      open: () => () => undefined,
+      download: () => ({ name: "form.json", text: "{}" })
+    };
     expect(shownFileItems(element)).toEqual(["New form", "Open form file…", "Download form"]);
     // No Save unless the host gives one, and no rule under it then.
     expect(q(element, "[data-file-save]").hidden).toBe(true);
@@ -265,7 +276,13 @@ describe("<datum-builder> file actions on the bar", () => {
     const withLocales = document.createElement("datum-builder") as DatumBuilderElement;
     withLocales.options = {
       initialRoot: emptyRoot(),
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] }
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr", label: "Français" }
+        ]
+      }
     };
     withLocales.fileActions = { new: bilingual };
     document.body.append(withLocales);
@@ -311,7 +328,11 @@ describe("<datum-builder> file actions on the bar", () => {
 
     // Download: held too, and carried on once the draft is dealt with.
     const created2 = vi.fn();
-    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:held"), configurable: true, writable: true });
+    Object.defineProperty(URL, "createObjectURL", {
+      value: vi.fn(() => "blob:held"),
+      configurable: true,
+      writable: true
+    });
     Object.defineProperty(URL, "revokeObjectURL", { value: () => undefined, configurable: true, writable: true });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     try {
@@ -360,7 +381,9 @@ describe("<datum-builder> file actions on the bar", () => {
     expect(seen).toEqual([{ name: "picked.json", text: '{"id":"picked"}' }]);
     // Cleared, so the same file can be chosen again.
     expect(q<HTMLInputElement>(element, "[data-file-input]").value).toBe("");
-    expect(q(element, "[data-file-confirm-message]").textContent).toBe('Replace this form with "picked.json"? This can\'t be undone.');
+    expect(q(element, "[data-file-confirm-message]").textContent).toBe(
+      'Replace this form with "picked.json"? This can\'t be undone.'
+    );
     expect(q(element, "[data-file-confirm-ok]").textContent).toBe("Replace");
     expect(applied).not.toHaveBeenCalled();
 
@@ -391,12 +414,16 @@ describe("<datum-builder> file actions on the bar", () => {
 
     chooseFile(element, new File(["not json"], "bad.json"));
     await until(() => !alert.hidden);
-    expect(q(element, "[data-file-error-message]").textContent).toBe('Could not open "bad.json": it is not JSON: Unexpected token o.');
+    expect(q(element, "[data-file-error-message]").textContent).toBe(
+      'Could not open "bad.json": it is not JSON: Unexpected token o.'
+    );
     expect(confirmDialog(element).hasAttribute("open")).toBe(false);
 
     chooseFile(element, new File(["{}"], "worse.json"));
     await until(() => q(element, "[data-file-error-message]").textContent?.includes("worse.json"));
-    expect(q(element, "[data-file-error-message]").textContent).toBe('Could not open "worse.json": the root must be a form.');
+    expect(q(element, "[data-file-error-message]").textContent).toBe(
+      'Could not open "worse.json": the root must be a form.'
+    );
 
     // Cut short on the bar, whole in its title.
     expect(q(element, "[data-file-error-message]").title).toBe('Could not open "worse.json": the root must be a form.');
@@ -606,7 +633,9 @@ describe("the builder's look for host controls", () => {
     expect(css).toContain("outline: 2px solid var(--db-focus); outline-offset: 2px;");
     expect(css).toContain(":where([hidden])");
     // The host's primary action, marked data-builder-primary, is the accent pill.
-    expect(css).toMatch(/:where\(\[data-builder-primary\]\) \{\s*background: var\(--db-accent\); border-color: var\(--db-accent\); color: var\(--db-accent-ink\);/);
+    expect(css).toMatch(
+      /:where\(\[data-builder-primary\]\) \{\s*background: var\(--db-accent\); border-color: var\(--db-accent\); color: var\(--db-accent-ink\);/
+    );
     // No literal colour: every one is a token the slotted control inherits.
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgba?\(/);
   });

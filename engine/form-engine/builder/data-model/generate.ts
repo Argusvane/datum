@@ -1,13 +1,7 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP } from "../../core/schema/data-grid.js";
 import type { InsertComponentEntry } from "../controller/builder-controller.js";
-import {
-  humanizeKey,
-  indexDataModel,
-  type DataModel,
-  type DataModelNode,
-  type DataModelNote
-} from "./data-model.js";
+import { humanizeKey, indexDataModel, type DataModel, type DataModelNode, type DataModelNote } from "./data-model.js";
 import type { DataModelComparison } from "./compare.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "../data/data-texts-en.js";
@@ -118,7 +112,10 @@ class Generator {
   private readonly radioMax: number;
   public readonly skipped: SkippedPlace[] = [];
 
-  constructor(private readonly options: GenerateOptions, taken: Iterable<string>) {
+  constructor(
+    private readonly options: GenerateOptions,
+    taken: Iterable<string>
+  ) {
     this.taken = new Set(taken);
     this.radioMax = options.radioMax ?? RADIO_MAX_OPTIONS;
   }
@@ -148,7 +145,10 @@ class Generator {
   public build(node: DataModelNode, parentKeys: readonly string[], inEntry: boolean): GeneratedComponent | undefined {
     const mapping = mappingFor(node, this.options.hasType, inEntry, this.radioMax, this.options.text);
     if (mapping.fit === "unsupported" || mapping.type === undefined) {
-      this.skipped.push({ path: node.path, reason: mapping.notes[0]?.message ?? builderText("dataModel.gen.nothingBuilt", undefined, this.options.text) });
+      this.skipped.push({
+        path: node.path,
+        reason: mapping.notes[0]?.message ?? builderText("dataModel.gen.nothingBuilt", undefined, this.options.text)
+      });
       return undefined;
     }
     const type = mapping.type;
@@ -224,7 +224,10 @@ class Generator {
         ...(option.description ? { description: option.description } : {})
       }));
     } else if (node.format === "flags" && type === "checkboxes") {
-      configuration.options = (node.children ?? []).map((child) => ({ value: child.key, label: optionLabel(child.key, child.label) }));
+      configuration.options = (node.children ?? []).map((child) => ({
+        value: child.key,
+        label: optionLabel(child.key, child.label)
+      }));
     }
     if (!inEntry && isScalar(node.default) && node.kind !== "array" && node.kind !== "object") {
       out.rules = { defaultValue: printFormula({ kind: "literal", value: node.default }) };
@@ -251,12 +254,18 @@ class Generator {
     return { node: out, path: node.path, notes };
   }
 
-  private note(code: string, key: "dataModel.map.rowsDisagree" | "dataModel.map.rowsCapped", params: Record<string, number>): DataModelNote {
+  private note(
+    code: string,
+    key: "dataModel.map.rowsDisagree" | "dataModel.map.rowsCapped",
+    params: Record<string, number>
+  ): DataModelNote {
     return { code, level: "warning", message: builderText(key, params, this.options.text) };
   }
 
   public children(nodes: readonly DataModelNode[], parentKeys: readonly string[], inEntry: boolean): ComponentNode[] {
-    return nodes.map((node) => this.build(node, parentKeys, inEntry)?.node).filter((node): node is ComponentNode => node !== undefined);
+    return nodes
+      .map((node) => this.build(node, parentKeys, inEntry)?.node)
+      .filter((node): node is ComponentNode => node !== undefined);
   }
 }
 
@@ -324,7 +333,12 @@ export interface RootInsertTarget {
 export function rootInsertTarget(formRoot: ComponentNode): RootInsertTarget {
   const content = formRoot.children?.content ?? [];
   const steps = content.find((node) => node.type === "steps");
-  const lastStep = steps?.children ? Object.values(steps.children).flat().filter((node) => node.type === "step").pop() : undefined;
+  const lastStep = steps?.children
+    ? Object.values(steps.children)
+        .flat()
+        .filter((node) => node.type === "step")
+        .pop()
+    : undefined;
   return lastStep
     ? { parentId: lastStep.id, slotId: firstSlotOf(lastStep) }
     : { parentId: formRoot.id, slotId: "content", index: content.length - trailingButtonIds(content).length };
@@ -382,14 +396,22 @@ export function planAddMissing(
       }
     }
     if (!target) {
-      plan.skipped.push({ path: entry.path, reason: reason ?? builderText("dataModel.gen.nowhere", undefined, options.text) });
+      plan.skipped.push({
+        path: entry.path,
+        reason: reason ?? builderText("dataModel.gen.nowhere", undefined, options.text)
+      });
       continue;
     }
     const built = generator.build(entry.incoming, keysOf(parentPath), parentPath.includes("[]"));
     if (!built) {
       continue;
     }
-    plan.entries.push({ node: built.node, parentId: target.parentId, slotId: target.slotId, ...(target.index !== undefined ? { index: target.index } : {}) });
+    plan.entries.push({
+      node: built.node,
+      parentId: target.parentId,
+      slotId: target.slotId,
+      ...(target.index !== undefined ? { index: target.index } : {})
+    });
     plan.added.push({ path: built.path, componentId: built.node.id, notes: built.notes });
     if (target.index !== undefined && rootIndex !== undefined) {
       rootIndex += 1;
@@ -404,7 +426,11 @@ export function planAddMissing(
  * incoming model, in its order. The root's own settings and its closing buttons stay; every
  * other id is free again, so the rebuilt form may reuse the ids it replaces.
  */
-export function planReplace(formRoot: ComponentNode, incoming: DataModel, options: GenerateOptions): DataModelReplacement {
+export function planReplace(
+  formRoot: ComponentNode,
+  incoming: DataModel,
+  options: GenerateOptions
+): DataModelReplacement {
   const content = formRoot.children?.content ?? [];
   const keep = trailingButtonIds(content);
   const taken = new Set<string>(options.takenIds ?? []);

@@ -55,7 +55,11 @@ function contentIds(controller: BuilderController): string[] {
 }
 
 /** The Data workspace's import driven as its buttons drive it, over a controller of its own. */
-function importerRun(target: BuilderController, value: unknown, action: "add" | "replace"): { entries?: readonly InsertComponentEntry[]; nodes?: readonly ComponentNode[] } {
+function importerRun(
+  target: BuilderController,
+  value: unknown,
+  action: "add" | "replace"
+): { entries?: readonly InsertComponentEntry[]; nodes?: readonly ComponentNode[] } {
   const captured: { entries?: readonly InsertComponentEntry[]; nodes?: readonly ComponentNode[] } = {};
   const insert = target.requestInsertComponents.bind(target);
   target.requestInsertComponents = (entries, options) =>
@@ -99,7 +103,9 @@ describe("fromData: the input", () => {
     const second = okOf(await asText.execute("add_components", { fromData: JSON.stringify(SAMPLE) }));
     // `address` is a place no component of this fixture's palette can hold (it has no container type): skipped, with the planner's reason.
     expect(first.ids).toEqual(["phone", "visits", "subscribed", "items", "tags"]);
-    expect((first.dataModel as { skipped: Array<{ path: string }> }).skipped.map((row) => row.path)).toContain("address");
+    expect((first.dataModel as { skipped: Array<{ path: string }> }).skipped.map((row) => row.path)).toContain(
+      "address"
+    );
     expect(second.ids).toEqual(first.ids);
     expect(asText.controller.snapshot()).toEqual(asObject.controller.snapshot());
     expect(first.dataModel).toMatchObject({ readAs: "sample", detected: "sample", alreadyInForm: 1 });
@@ -126,7 +132,10 @@ describe("fromData: the input", () => {
     for (const name of ["add_components", "replace_form"]) {
       for (const input of [{}, { components: [{ type: "text", label: "A" }], fromData: { a: 1 } }]) {
         const refused = refusalOf(await builder.execute(name, input));
-        expect(refused, name).toMatchObject({ code: "bad-input", details: { problems: [{ key: "components", expected: "components or fromData, not both and not neither" }] } });
+        expect(refused, name).toMatchObject({
+          code: "bad-input",
+          details: { problems: [{ key: "components", expected: "components or fromData, not both and not neither" }] }
+        });
       }
     }
     expect(builder.controller.snapshot()).toEqual(before);
@@ -134,13 +143,17 @@ describe("fromData: the input", () => {
 
   it("reads `readAs` over the detection, both ways", async () => {
     const builder = agentBuilder();
-    const asSchema = okOf(await builder.execute("add_components", { fromData: SCHEMA, readAs: "schema", dryRun: true }));
+    const asSchema = okOf(
+      await builder.execute("add_components", { fromData: SCHEMA, readAs: "schema", dryRun: true })
+    );
     expect(asSchema.dataModel).toMatchObject({ readAs: "schema", detected: "schema" });
     // Auto detection takes this for a schema; readAs "sample" reads its keys as answers instead.
     const looksLikeSchema = { type: "object", properties: { guests: { type: "integer" } } };
     const auto = okOf(await builder.execute("add_components", { fromData: looksLikeSchema, dryRun: true }));
     expect(auto.dataModel).toMatchObject({ readAs: "schema", detected: "schema" });
-    const forced = okOf(await builder.execute("add_components", { fromData: looksLikeSchema, readAs: "sample", dryRun: true }));
+    const forced = okOf(
+      await builder.execute("add_components", { fromData: looksLikeSchema, readAs: "sample", dryRun: true })
+    );
     expect(forced.dataModel).toMatchObject({ readAs: "sample", detected: "schema" });
     expect(forced.ids).toEqual(["type"]);
     // And the other way: the reader is told to read a schema whatever the detection says.
@@ -157,7 +170,9 @@ describe("fromData: the input", () => {
     const builder = agentBuilder();
     const bad = refusalOf(await builder.execute("add_components", { fromData: '{\n  "a": 1,\n  "b": \n}' }));
     expect(bad).toMatchObject({ code: "data-unreadable", retryable: false, details: { line: 4, column: 1 } });
-    expect(bad.hint).toBe("Send a JSON object (a sample of the answers) or a JSON Schema whose top level is an object; fix the JSON at the line and column given.");
+    expect(bad.hint).toBe(
+      "Send a JSON object (a sample of the answers) or a JSON Schema whose top level is an object; fix the JSON at the line and column given."
+    );
     expect(typeof (bad.details as { error: string }).error).toBe("string");
     const empty = refusalOf(await builder.execute("replace_form", { fromData: "   " }));
     expect(empty).toMatchObject({ code: "data-unreadable", details: { empty: true } });
@@ -179,7 +194,11 @@ describe("add_components { fromData }", () => {
 
   it("reports the read: places, what it added with fit, what the form already holds, kinds that differ and what it skipped", async () => {
     const builder = agentBuilder();
-    const result = okOf(await builder.execute("add_components", { fromData: { full_name: "Ana", email: "a@b.c", topic: { x: 1 }, visits: 3 } }));
+    const result = okOf(
+      await builder.execute("add_components", {
+        fromData: { full_name: "Ana", email: "a@b.c", topic: { x: 1 }, visits: 3 }
+      })
+    );
     expect(result.ids).toEqual(["visits"]);
     expect(result.dataModel).toEqual({
       readAs: "sample",
@@ -191,7 +210,10 @@ describe("add_components { fromData }", () => {
       skipped: [],
       notes: []
     });
-    expect(result.next).toEqual(["Review the generated labels, required flags and options with get_form, then adjust with set_properties.", "Run check_form before you say the form is done."]);
+    expect(result.next).toEqual([
+      "Review the generated labels, required flags and options with get_form, then adjust with set_properties.",
+      "Run check_form before you say the form is done."
+    ]);
     expect(find(builder.controller.snapshot(), "visits")?.type).toBe("number");
   });
 
@@ -199,7 +221,12 @@ describe("add_components { fromData }", () => {
     const builder = agentBuilder();
     const revision = builder.registration.revision();
     const result = okOf(await builder.execute("add_components", { fromData: { full_name: "Ana", email: "a@b.c" } }));
-    expect(result).toMatchObject({ changed: false, ids: [], undo: { steps: 0 }, note: ["The form already has a field for every place in the data; nothing was added."] });
+    expect(result).toMatchObject({
+      changed: false,
+      ids: [],
+      undo: { steps: 0 },
+      note: ["The form already has a field for every place in the data; nothing was added."]
+    });
     expect(builder.registration.revision()).toBe(revision);
     expect(contentIds(builder.controller)).toEqual(["full_name", "email", "topic", "details", "submit"]);
   });
@@ -214,7 +241,9 @@ describe("add_components { fromData }", () => {
     expect(builder.controller.snapshot()).toEqual(before);
     expect(builder.registration.revision()).toBe(revision);
     expect(dry).toMatchObject({ dryRun: true, changed: false, undo: { steps: 0 } });
-    expect((dry.dataModel as { added: Array<{ componentId: string }> }).added.map((row) => row.componentId)).toEqual(dry.ids);
+    expect((dry.dataModel as { added: Array<{ componentId: string }> }).added.map((row) => row.componentId)).toEqual(
+      dry.ids
+    );
     const real = okOf(await builder.execute("add_components", { fromData: SAMPLE }));
     expect(real.ids).toEqual(dry.ids);
     expect((real.dataModel as { added: unknown }).added).toEqual((dry.dataModel as { added: unknown }).added);
@@ -266,8 +295,13 @@ describe("replace_form { fromData }", () => {
       expect(result.kept).toEqual(["submit"]);
       expect(contentIds(tool.controller).at(-1)).toBe("submit");
       expect(result.removedCount).toBeGreaterThan(0);
-      expect(result.testsAffected).toEqual([{ id: "test-1", name: "Other topic needs a message", refs: expect.any(Array) }]);
-      expect(result.next).toEqual(["Review the generated labels, required flags and options with get_form, then adjust with set_properties.", "Run check_form before you say the form is done."]);
+      expect(result.testsAffected).toEqual([
+        { id: "test-1", name: "Other topic needs a message", refs: expect.any(Array) }
+      ]);
+      expect(result.next).toEqual([
+        "Review the generated labels, required flags and options with get_form, then adjust with set_properties.",
+        "Run check_form before you say the form is done."
+      ]);
     }
   });
 
@@ -298,31 +332,62 @@ describe("replace_form { fromData }", () => {
     const builder = agentBuilder();
     const unknown = okOf(await builder.execute("replace_form", { fromData: { a: 1 }, keep: ["ghost"] }));
     expect(unknown.kept).toEqual(["submit"]);
-    expect(unknown.warnings).toEqual(["ignored-keep: keep is not read with fromData; the form's closing buttons stay."]);
-    const many = okOf(await builder.execute("replace_form", { fromData: { b: 1 }, keep: Array.from({ length: 101 }, (_, index) => `k${index}`), dryRun: true }));
+    expect(unknown.warnings).toEqual([
+      "ignored-keep: keep is not read with fromData; the form's closing buttons stay."
+    ]);
+    const many = okOf(
+      await builder.execute("replace_form", {
+        fromData: { b: 1 },
+        keep: Array.from({ length: 101 }, (_, index) => `k${index}`),
+        dryRun: true
+      })
+    );
     expect(many.warnings).toEqual(["ignored-keep: keep is not read with fromData; the form's closing buttons stay."]);
     // Without fromData the same lists are still refused.
-    expect(refusalOf(await builder.execute("replace_form", { components: [{ type: "text", label: "A" }], keep: ["ghost"] })).code).toBe("unknown-component");
-    expect(refusalOf(await builder.execute("replace_form", { components: [{ type: "text", label: "A" }], keep: Array.from({ length: 101 }, (_, index) => `k${index}`) })).code).toBe("too-large");
+    expect(
+      refusalOf(await builder.execute("replace_form", { components: [{ type: "text", label: "A" }], keep: ["ghost"] }))
+        .code
+    ).toBe("unknown-component");
+    expect(
+      refusalOf(
+        await builder.execute("replace_form", {
+          components: [{ type: "text", label: "A" }],
+          keep: Array.from({ length: 101 }, (_, index) => `k${index}`)
+        })
+      ).code
+    ).toBe("too-large");
   });
 
   it("leaves the form as it is when the data describes no place a field can hold", async () => {
     const builder = agentBuilder();
     const before = builder.controller.snapshot();
     const result = okOf(await builder.execute("replace_form", { fromData: {} }));
-    expect(result).toMatchObject({ changed: false, ids: [], removedCount: 0, undo: { steps: 0 }, note: ["The data describes no place a field can hold; the form was left as it is."] });
+    expect(result).toMatchObject({
+      changed: false,
+      ids: [],
+      removedCount: 0,
+      undo: { steps: 0 },
+      note: ["The data describes no place a field can hold; the form was left as it is."]
+    });
     expect(builder.controller.snapshot()).toEqual(before);
   });
 });
 
 describe("what fromData drops and caps", () => {
-  const RISKY = { type: "object", properties: { id: { type: "string", pattern: "^(a+)+$" }, code: { type: "string", pattern: "^[A-Z]{3}$" } } };
+  const RISKY = {
+    type: "object",
+    properties: { id: { type: "string", pattern: "^(a+)+$" }, code: { type: "string", pattern: "^[A-Z]{3}$" } }
+  };
 
   it("drops a risky generated pattern with a warning and a note, and keeps a safe one", async () => {
     const builder = agentBuilder();
-    const dry = okOf(await builder.execute("replace_form", { fromData: JSON.stringify(RISKY), readAs: "schema", dryRun: true }));
+    const dry = okOf(
+      await builder.execute("replace_form", { fromData: JSON.stringify(RISKY), readAs: "schema", dryRun: true })
+    );
     expect(dry.warnings).toEqual(["pattern dropped on id: the risky-pattern check refuses it"]);
-    expect((dry.dataModel as { notes: string[] }).notes).toEqual(["pattern dropped on id: the risky-pattern check refuses it"]);
+    expect((dry.dataModel as { notes: string[] }).notes).toEqual([
+      "pattern dropped on id: the risky-pattern check refuses it"
+    ]);
     const real = okOf(await builder.execute("replace_form", { fromData: JSON.stringify(RISKY), readAs: "schema" }));
     expect(real.warnings).toEqual(["pattern dropped on id: the risky-pattern check refuses it"]);
     const snapshot = builder.controller.snapshot();
@@ -342,7 +407,15 @@ describe("what fromData drops and caps", () => {
 
   it("reports an approximate fit with its notes, and the model's own notes", async () => {
     const builder = agentBuilder();
-    const dry = okOf(await builder.execute("add_components", { fromData: { type: "object", properties: { guests: { type: "integer" }, when: { type: "string", format: "date-time" } } }, dryRun: true }));
+    const dry = okOf(
+      await builder.execute("add_components", {
+        fromData: {
+          type: "object",
+          properties: { guests: { type: "integer" }, when: { type: "string", format: "date-time" } }
+        },
+        dryRun: true
+      })
+    );
     const rows = (dry.dataModel as { added: Array<{ path: string; fit: string; notes?: string[] }> }).added;
     expect(rows.map((row) => row.fit)).toContain("approximate");
     for (const row of rows.filter((candidate) => candidate.fit === "approximate")) {
@@ -352,7 +425,10 @@ describe("what fromData drops and caps", () => {
     // A keyword the planner does not read, and a pattern the form cannot use, are the model's notes.
     const noted = okOf(
       await builder.execute("add_components", {
-        fromData: { type: "object", properties: { name: { type: "string", not: { const: "x" } }, code: { type: "string", pattern: "(" } } },
+        fromData: {
+          type: "object",
+          properties: { name: { type: "string", not: { const: "x" } }, code: { type: "string", pattern: "(" } }
+        },
         dryRun: true
       })
     );
@@ -363,7 +439,12 @@ describe("what fromData drops and caps", () => {
     const builder = agentBuilder();
     const before = builder.controller.snapshot();
     const options = Array.from({ length: 2001 }, (_, index) => `v${index}`);
-    const refused = refusalOf(await builder.execute("add_components", { fromData: { type: "object", properties: { pick: { type: "string", enum: options } } }, readAs: "schema" }));
+    const refused = refusalOf(
+      await builder.execute("add_components", {
+        fromData: { type: "object", properties: { pick: { type: "string", enum: options } } },
+        readAs: "schema"
+      })
+    );
     expect(refused.code).toBe("structure-limit");
     expect(builder.controller.snapshot()).toEqual(before);
   });
@@ -384,7 +465,9 @@ describe("what fromData drops and caps", () => {
   it("cuts the added list at 200 places and says so in the notes", async () => {
     const builder = agentBuilder();
     const sample = Object.fromEntries(Array.from({ length: 250 }, (_, index) => [`k${index}`, "x"]));
-    const result = okOf<{ dataModel: { added: unknown[]; notes: string[] } }>(await builder.execute("add_components", { fromData: sample, dryRun: true }));
+    const result = okOf<{ dataModel: { added: unknown[]; notes: string[] } }>(
+      await builder.execute("add_components", { fromData: sample, dryRun: true })
+    );
     expect(result.dataModel.added).toHaveLength(200);
     expect(result.dataModel.notes.at(-1)).toBe("added lists the first 200 of 250 places");
   });
@@ -394,9 +477,17 @@ describe("what fromData drops and caps", () => {
     const before = builder.controller.snapshot();
     const wide = Object.fromEntries(Array.from({ length: 501 }, (_, index) => [`k${index}`, "x"]));
     const tooMany = refusalOf(await builder.execute("add_components", { fromData: wide }));
-    expect(tooMany).toMatchObject({ code: "too-large", details: { what: "input", limit: 500, got: 501, key: "fromData" } });
+    expect(tooMany).toMatchObject({
+      code: "too-large",
+      details: { what: "input", limit: 500, got: 501, key: "fromData" }
+    });
     const options = Array.from({ length: 2001 }, (_, index) => `v${index}`);
-    const deep = refusalOf(await builder.execute("replace_form", { fromData: { type: "object", properties: { pick: { type: "string", enum: options } } }, readAs: "schema" }));
+    const deep = refusalOf(
+      await builder.execute("replace_form", {
+        fromData: { type: "object", properties: { pick: { type: "string", enum: options } } },
+        readAs: "schema"
+      })
+    );
     expect(deep.code).toBe("structure-limit");
     expect(builder.controller.snapshot()).toEqual(before);
   });
@@ -423,7 +514,11 @@ describe("fromData and the page", () => {
 
     const failing = agentBuilder({ host: { loadDataModelKit: () => Promise.reject(new Error("offline")) } });
     const refused = refusalOf(await failing.execute("add_components", { fromData: { phone: "1" } }));
-    expect(refused).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "data-model", state: "failed" } });
+    expect(refused).toMatchObject({
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "data-model", state: "failed" }
+    });
   });
 });
 
@@ -433,7 +528,8 @@ describe("the author's switch and fromData", () => {
       const root = structuredClone(contactRequestController().snapshot());
       root.configuration = { ...(root.configuration as Record<string, unknown>), agentTools: "off" };
       const builder = agentBuilder({ root });
-      const switchOf = (): string => JSON.stringify((builder.controller.snapshot().configuration as Record<string, unknown>).agentTools);
+      const switchOf = (): string =>
+        JSON.stringify((builder.controller.snapshot().configuration as Record<string, unknown>).agentTools);
       expect(switchOf()).toBe('"off"');
       okOf(await builder.execute("add_components", { fromData: value }));
       expect(switchOf()).toBe('"off"');

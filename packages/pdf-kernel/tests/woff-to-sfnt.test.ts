@@ -79,7 +79,9 @@ describe("woffToSfnt", () => {
   });
 
   it("refuses bytes that are no font at all through toSfnt (an HTML error page, an empty body)", async () => {
-    await expect(toSfnt(new TextEncoder().encode("<!doctype html><title>404</title>"))).rejects.toThrow(/Not a font file/);
+    await expect(toSfnt(new TextEncoder().encode("<!doctype html><title>404</title>"))).rejects.toThrow(
+      /Not a font file/
+    );
     await expect(toSfnt(new Uint8Array(0))).rejects.toThrow(/Not a font file/);
   });
 

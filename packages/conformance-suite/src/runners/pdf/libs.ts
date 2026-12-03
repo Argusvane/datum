@@ -14,7 +14,9 @@ import { bytesToBase64, type PdfFontResource } from "@argusvane/datum-engine/ren
  */
 export class MissingLibrary extends Error {
   constructor(readonly library: string) {
-    super(`${library} was not found (install it next to the suite, or run from a checkout where packages/pdf-kernel has it)`);
+    super(
+      `${library} was not found (install it next to the suite, or run from a checkout where packages/pdf-kernel has it)`
+    );
     this.name = "MissingLibrary";
   }
 }
@@ -66,7 +68,9 @@ function resolveFrom(specifier: string): string | undefined {
     return undefined;
   }
   try {
-    return createRequire(join(dir, "package.json")).resolve(rest.length > 0 || !scopeOrName!.startsWith("@") ? `${name}${specifier.slice(name.length)}` : name);
+    return createRequire(join(dir, "package.json")).resolve(
+      rest.length > 0 || !scopeOrName!.startsWith("@") ? `${name}${specifier.slice(name.length)}` : name
+    );
   } catch {
     return undefined;
   }
@@ -108,7 +112,13 @@ export async function openPdfjs(bytes: Uint8Array): Promise<{ doc: any; done: ()
   const pdfjs = await loadPdfjs();
   const dir = packageDir("pdfjs-dist");
   const standardFontDataUrl = dir !== undefined ? `${join(dir, "standard_fonts")}/` : undefined;
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: false, disableFontFace: true, ...(standardFontDataUrl !== undefined ? { standardFontDataUrl } : {}) });
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    verbosity: 0,
+    useSystemFonts: false,
+    disableFontFace: true,
+    ...(standardFontDataUrl !== undefined ? { standardFontDataUrl } : {})
+  });
   const doc = await task.promise;
   return { doc, done: async () => void (await task.destroy()) };
 }
@@ -125,8 +135,22 @@ export function loadFonts(): Promise<PdfFontResource[]> {
     const read = (file: string): string => bytesToBase64(new Uint8Array(readFileSync(join(dir, "ttf", file))));
     try {
       return [
-        { id: "dejavu-sans", family: "sans-serif", weight: 400, style: "normal", data: read("DejaVuSans.ttf"), coverage },
-        { id: "dejavu-sans-bold", family: "sans-serif", weight: 700, style: "normal", data: read("DejaVuSans-Bold.ttf"), coverage }
+        {
+          id: "dejavu-sans",
+          family: "sans-serif",
+          weight: 400,
+          style: "normal",
+          data: read("DejaVuSans.ttf"),
+          coverage
+        },
+        {
+          id: "dejavu-sans-bold",
+          family: "sans-serif",
+          weight: 700,
+          style: "normal",
+          data: read("DejaVuSans-Bold.ttf"),
+          coverage
+        }
       ];
     } catch {
       return [];

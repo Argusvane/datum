@@ -1,6 +1,22 @@
 // A frozen copy of the code the reference index replaced, kept as the differential tests' oracle.
-import { renameAnswerPath, renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "./rename-legacy.js";
-import { PDF_FIELD_COMPONENT_TYPE, PDF_REPEAT_COMPONENT_TYPE, PDF_SIGNATURE_COMPONENT_TYPE, PDF_TEXT_COMPONENT_TYPE, type PdfConfiguration, type PdfLayoutDocument, type PdfMappingBinding, type PdfTemplateLayout } from "../../../form-engine/core/schema/pdf-layout.js";
+import {
+  renameAnswerPath,
+  renameFormulaPath,
+  renameInRuleSource,
+  renamePlaceholderPaths,
+  unparsedFormulaNaming,
+  type ValuePathMoves
+} from "./rename-legacy.js";
+import {
+  PDF_FIELD_COMPONENT_TYPE,
+  PDF_REPEAT_COMPONENT_TYPE,
+  PDF_SIGNATURE_COMPONENT_TYPE,
+  PDF_TEXT_COMPONENT_TYPE,
+  type PdfConfiguration,
+  type PdfLayoutDocument,
+  type PdfMappingBinding,
+  type PdfTemplateLayout
+} from "../../../form-engine/core/schema/pdf-layout.js";
 import { PDF_TABLE_COMPONENT_TYPE } from "../../../form-engine/core/schema/pdf-layout-table.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { isRecord } from "../../../form-engine/core/util/values.js";
@@ -46,8 +62,15 @@ export function renamePdfLayoutConditions(
       }
     }
     if (layout.kind === "template") {
-      const fields = renameExpressionSources(layout.fields, from, to, dataPath, (index, text) => unparsed.push({ layoutId: layout.id, where: `fields[${index}]`, formula: text }));
-      const areas = layout.areas === undefined ? undefined : renameExpressionSources(layout.areas, from, to, dataPath, (index, text) => unparsed.push({ layoutId: layout.id, where: `areas[${index}]`, formula: text }));
+      const fields = renameExpressionSources(layout.fields, from, to, dataPath, (index, text) =>
+        unparsed.push({ layoutId: layout.id, where: `fields[${index}]`, formula: text })
+      );
+      const areas =
+        layout.areas === undefined
+          ? undefined
+          : renameExpressionSources(layout.areas, from, to, dataPath, (index, text) =>
+              unparsed.push({ layoutId: layout.id, where: `areas[${index}]`, formula: text })
+            );
       if (fields !== layout.fields || (areas !== undefined && areas !== layout.areas)) {
         next = { ...(next as PdfTemplateLayout), fields, ...(areas === undefined ? {} : { areas }) };
       }
@@ -57,7 +80,9 @@ export function renamePdfLayoutConditions(
     }
     return next;
   });
-  return renamed.length === 0 ? { configuration, renamed, unparsed } : { configuration: { ...configuration, layouts }, renamed, unparsed };
+  return renamed.length === 0
+    ? { configuration, renamed, unparsed }
+    : { configuration: { ...configuration, layouts }, renamed, unparsed };
 }
 
 /** The configuration key a generated layout's node binds to the form by, per node type. */
@@ -132,7 +157,9 @@ function renamePlaceholdersIn(value: unknown, from: string, to: string, dataPath
  * leading name. A component id is no path, so the data's move never applies to it.
  */
 function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string): string {
-  return key === "componentId" || key === "source.componentId" ? renameFormulaPath(value, from, to) : renameAnswerPath(value, from, to, dataPath);
+  return key === "componentId" || key === "source.componentId"
+    ? renameFormulaPath(value, from, to)
+    : renameAnswerPath(value, from, to, dataPath);
 }
 
 /**
@@ -179,7 +206,9 @@ function renameBindingsInTree(root: ComponentNode, from: string, to: string, dat
     }
     children = changed ? next : children;
   }
-  return changed ? { ...root, configuration: configuration as ComponentNode["configuration"], ...(children ? { children } : {}) } : root;
+  return changed
+    ? { ...root, configuration: configuration as ComponentNode["configuration"], ...(children ? { children } : {}) }
+    : root;
 }
 
 /** A formula in a layout the parser rejects while it spells the old id, left as written by {@link renamePdfLayoutConditions}. */
@@ -195,7 +224,13 @@ export interface PdfRenameUnparsed {
  * or `path` source by its id or its data's move, and the placeholders of a `template` fill as
  * value paths; the same array when none changes.
  */
-function renameExpressionSources<T extends PdfMappingBinding>(bindings: T[], from: string, to: string, dataPath: ValuePathMoves | undefined, report: (index: number, text: string) => void): T[] {
+function renameExpressionSources<T extends PdfMappingBinding>(
+  bindings: T[],
+  from: string,
+  to: string,
+  dataPath: ValuePathMoves | undefined,
+  report: (index: number, text: string) => void
+): T[] {
   let changed = false;
   const next = bindings.map((binding, index) => {
     const source = binding.source;
@@ -211,7 +246,12 @@ function renameExpressionSources<T extends PdfMappingBinding>(bindings: T[], fro
       changed = true;
       return { ...binding, source: { ...source, componentId: to } };
     }
-    if (isRecord(source) && source.kind === "path" && typeof source.path === "string" && renameAnswerPath(source.path, from, to, dataPath) !== source.path) {
+    if (
+      isRecord(source) &&
+      source.kind === "path" &&
+      typeof source.path === "string" &&
+      renameAnswerPath(source.path, from, to, dataPath) !== source.path
+    ) {
       changed = true;
       return { ...binding, source: { ...source, path: renameAnswerPath(source.path, from, to, dataPath) } };
     }

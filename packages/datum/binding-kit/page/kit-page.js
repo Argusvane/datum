@@ -131,7 +131,11 @@ function texts(start = rootEl) {
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const out = cs.position === "absolute" || cs.position === "fixed";
-    return (out && ((r.width <= 1 && r.height <= 1) || r.right < -100 || r.bottom < -100)) || cs.clipPath === "inset(50%)" || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip);
+    return (
+      (out && ((r.width <= 1 && r.height <= 1) || r.right < -100 || r.bottom < -100)) ||
+      cs.clipPath === "inset(50%)" ||
+      /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip)
+    );
   };
   const push = (text, f) => {
     const t = text.replace(/\s+/g, " ").trim();
@@ -148,7 +152,12 @@ function texts(start = rootEl) {
     const el = node;
     const tag = el.localName;
     if (tag === "style" || tag === "script" || tag === "template") return;
-    if (tag !== "slot" && getComputedStyle(el).display !== "contents" && !el.checkVisibility({ visibilityProperty: true })) return;
+    if (
+      tag !== "slot" &&
+      getComputedStyle(el).display !== "contents" &&
+      !el.checkVisibility({ visibilityProperty: true })
+    )
+      return;
     const g = {
       sr: f.sr || visuallyHidden(el),
       ah: f.ah || el.getAttribute("aria-hidden") === "true",
@@ -193,10 +202,26 @@ function structure(start = rootEl) {
   const out = [];
   for (const el of flatElements(start)) {
     const roleAttr = el.getAttribute("role");
-    const interesting = roleAttr || /^(input|select|textarea|button|fieldset|legend|label|a|form|ul|ol|h[1-6]|table)$/.test(el.localName) || el.hasAttribute("aria-label") || el.hasAttribute("aria-live");
+    const interesting =
+      roleAttr ||
+      /^(input|select|textarea|button|fieldset|legend|label|a|form|ul|ol|h[1-6]|table)$/.test(el.localName) ||
+      el.hasAttribute("aria-label") ||
+      el.hasAttribute("aria-live");
     if (!interesting) continue;
     const entry = { el: el.localName + (el.localName === "input" ? `[${el.type}]` : ""), role: roleAttr ?? undefined };
-    for (const name of ["aria-invalid", "aria-required", "aria-readonly", "aria-disabled", "aria-live", "aria-current", "aria-hidden", "disabled", "readonly", "required", "checked"]) {
+    for (const name of [
+      "aria-invalid",
+      "aria-required",
+      "aria-readonly",
+      "aria-disabled",
+      "aria-live",
+      "aria-current",
+      "aria-hidden",
+      "disabled",
+      "readonly",
+      "required",
+      "checked"
+    ]) {
       if (el.hasAttribute(name)) entry[name] = el.getAttribute(name);
     }
     out.push(entry);
@@ -245,13 +270,26 @@ async function diffPng(a, b, threshold = 8) {
     const x = px % width;
     const y = Math.floor(px / width);
     const outside = x >= ia.width || y >= ia.height || x >= ib.width || y >= ib.height;
-    if (outside || Math.abs(da[i] - db[i]) > threshold || Math.abs(da[i + 1] - db[i + 1]) > threshold || Math.abs(da[i + 2] - db[i + 2]) > threshold || Math.abs(da[i + 3] - db[i + 3]) > threshold) {
+    if (
+      outside ||
+      Math.abs(da[i] - db[i]) > threshold ||
+      Math.abs(da[i + 1] - db[i + 1]) > threshold ||
+      Math.abs(da[i + 2] - db[i + 2]) > threshold ||
+      Math.abs(da[i + 3] - db[i + 3]) > threshold
+    ) {
       differing += 1;
       octx.fillRect(x, y, 1, 1);
     }
   }
   const total = width * height;
-  return { width, height, total, differing, fraction: total === 0 ? 0 : differing / total, diff: out.toDataURL("image/png").split(",")[1] };
+  return {
+    width,
+    height,
+    total,
+    differing,
+    fraction: total === 0 ? 0 : differing / total,
+    diff: out.toDataURL("image/png").split(",")[1]
+  };
 }
 
 // ── The kit ───────────────────────────────────────────────────────────────────────────────
@@ -271,17 +309,27 @@ function lintBinding(binding) {
   if (binding.css !== undefined && typeof binding.css !== "string") problems.push("css must be a string");
   const known = new Set(K.FORM_TOKENS.map((token) => token.name));
   for (const [name, value] of Object.entries(binding.fallbackTokens ?? {})) {
-    if (!/^--[A-Za-z0-9_-]+$/.test(name)) problems.push(`fallbackTokens "${name}": a token name starts with two dashes ("--color-text"); the renderer drops this one`);
-    else if (!known.has(name.slice(2))) problems.push(`fallbackTokens "${name}": not a Datum token (the list is FORM_TOKENS in render/live/datum/tokens.ts); nothing reads it`);
-    if (typeof value !== "string" || /[;{}]/.test(value)) problems.push(`fallbackTokens "${name}": the value must be one CSS value with no ; { }; the renderer drops it`);
+    if (!/^--[A-Za-z0-9_-]+$/.test(name))
+      problems.push(
+        `fallbackTokens "${name}": a token name starts with two dashes ("--color-text"); the renderer drops this one`
+      );
+    else if (!known.has(name.slice(2)))
+      problems.push(
+        `fallbackTokens "${name}": not a Datum token (the list is FORM_TOKENS in render/live/datum/tokens.ts); nothing reads it`
+      );
+    if (typeof value !== "string" || /[;{}]/.test(value))
+      problems.push(`fallbackTokens "${name}": the value must be one CSS value with no ; { }; the renderer drops it`);
   }
   for (const [type, entry] of Object.entries(binding.components ?? {})) {
     for (const adapter of Array.isArray(entry) ? entry : [entry]) {
-      if (adapter === null || typeof adapter !== "object" || !ADAPTER_KINDS.has(adapter.kind)) problems.push(`components "${type}": an adapter needs a kind of field, group, tabs, grid or steps`);
-      else if (typeof adapter.template !== "function") problems.push(`components "${type}": the ${adapter.kind} adapter has no template function`);
+      if (adapter === null || typeof adapter !== "object" || !ADAPTER_KINDS.has(adapter.kind))
+        problems.push(`components "${type}": an adapter needs a kind of field, group, tabs, grid or steps`);
+      else if (typeof adapter.template !== "function")
+        problems.push(`components "${type}": the ${adapter.kind} adapter has no template function`);
     }
   }
-  if (binding.errorFocus !== undefined && binding.errorFocus !== "summary" && binding.errorFocus !== "field") problems.push(`errorFocus must be "summary" or "field"`);
+  if (binding.errorFocus !== undefined && binding.errorFocus !== "summary" && binding.errorFocus !== "field")
+    problems.push(`errorFocus must be "summary" or "field"`);
   return problems;
 }
 
@@ -311,14 +359,28 @@ const kit = {
   },
 
   /** The same markup in a shadow root, the files adopted by the renderer's adoptInto (rem rewritten where the binding declares an expectation). */
-  async shadow({ html, assets = {}, bodyClass, lang, width = 560, root, init, focus, bindingId = "kit-reference", rootFontSize }) {
+  async shadow({
+    html,
+    assets = {},
+    bodyClass,
+    lang,
+    width = 560,
+    root,
+    init,
+    focus,
+    bindingId = "kit-reference",
+    rootFontSize
+  }) {
     if (lang) document.documentElement.lang = lang;
     document.body.className = bodyClass ?? "";
     const pane = newPane(width);
     const host = document.createElement("div");
     pane.append(host);
     const shadowRoot = host.attachShadow({ mode: "open" });
-    await K.adoptInto(shadowRoot, assets, { bindingId, ...(rootFontSize ? { expectedRootFontSize: rootFontSize } : {}) });
+    await K.adoptInto(shadowRoot, assets, {
+      bindingId,
+      ...(rootFontSize ? { expectedRootFontSize: rootFontSize } : {})
+    });
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
     shadowRoot.append(wrap);
@@ -346,7 +408,12 @@ const kit = {
   /** The page rectangle (with scroll) of the thing under measurement, for a clipped screenshot. */
   clip() {
     const box = rootEl.getBoundingClientRect();
-    return { x: box.x + scrollX, y: box.y + scrollY, width: Math.max(1, Math.ceil(box.width)), height: Math.max(1, Math.ceil(box.height)) };
+    return {
+      x: box.x + scrollX,
+      y: box.y + scrollY,
+      width: Math.max(1, Math.ceil(box.width)),
+      height: Math.max(1, Math.ceil(box.height))
+    };
   },
 
   blur: blurDeep,
@@ -364,10 +431,18 @@ const kit = {
     const el = wrapper ? deepControls(wrapper)[0] : undefined;
     if (!el) return null;
     // A design system's colour transition (a focus ring fading) is not a look: read the settled one.
-    await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.all(
+      el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))
+    );
     const cs = getComputedStyle(el);
     const box = el.getBoundingClientRect();
-    return { font: `${cs.fontSize} ${cs.fontFamily.split(",")[0]}`, color: cs.color, background: cs.backgroundColor, border: `${cs.borderTopWidth} ${cs.borderTopColor}`, height: Math.round(box.height) };
+    return {
+      font: `${cs.fontSize} ${cs.fontFamily.split(",")[0]}`,
+      color: cs.color,
+      background: cs.backgroundColor,
+      border: `${cs.borderTopWidth} ${cs.borderTopColor}`,
+      height: Math.round(box.height)
+    };
   },
 
   // ── The real element, for the behaviour cases ──
@@ -383,21 +458,33 @@ const kit = {
     if (locale) runtime.setLocale(locale);
     let kept = {};
     if (persistKey) {
-      try { kept = JSON.parse(sessionStorage.getItem(persistKey) ?? "{}"); } catch { kept = {}; }
+      try {
+        kept = JSON.parse(sessionStorage.getItem(persistKey) ?? "{}");
+      } catch {
+        kept = {};
+      }
     }
     for (const [path, value] of Object.entries({ ...preset, ...kept })) runtime.setValue(path, value);
     const el = document.createElement(K.DATUM_FORM_RENDERER_TAG);
     el.setAttribute("data-kit-element", "");
     for (const type of ["datum-binding-error", "datum-error", "datum-form-action"]) {
-      el.addEventListener(type, (event) => events.push({ type, detail: JSON.parse(JSON.stringify(event.detail ?? null)) }));
+      el.addEventListener(type, (event) =>
+        events.push({ type, detail: JSON.parse(JSON.stringify(event.detail ?? null)) })
+      );
     }
     if (persistKey) {
       // A page that keeps a form across a reload keeps the settled answers: the runtime says when one is final.
       const keep = () => {
-        try { sessionStorage.setItem(persistKey, JSON.stringify(runtime.state().values)); } catch { /* storage refused */ }
+        try {
+          sessionStorage.setItem(persistKey, JSON.stringify(runtime.state().values));
+        } catch {
+          /* storage refused */
+        }
       };
       for (const type of ["COMPONENT_COMMITTED", "COMPONENT_CHANGED"]) {
-        runtime.events().subscribe(type, (event) => { if (!event?.data?.interim) keep(); });
+        runtime.events().subscribe(type, (event) => {
+          if (!event?.data?.interim) keep();
+        });
       }
     }
     el.runtime = runtime;
@@ -414,7 +501,13 @@ const kit = {
   /** Whether the element is drawn: a form in its shadow root, not the loading line or an alert. */
   elementState() {
     const root = kit.element?.shadowRoot;
-    return { connected: !!kit.element?.isConnected, forms: root?.querySelectorAll("form.datum-live").length ?? 0, alert: root?.querySelector(".datum-live-alert")?.textContent ?? null, loading: !!root?.querySelector("[data-datum-loading]"), values: kit.runtime ? JSON.parse(JSON.stringify(kit.runtime.state().values)) : null };
+    return {
+      connected: !!kit.element?.isConnected,
+      forms: root?.querySelectorAll("form.datum-live").length ?? 0,
+      alert: root?.querySelector(".datum-live-alert")?.textContent ?? null,
+      loading: !!root?.querySelector("[data-datum-loading]"),
+      values: kit.runtime ? JSON.parse(JSON.stringify(kit.runtime.state().values)) : null
+    };
   },
 
   /** Takes the element out of the DOM and puts it back, `delay` ms apart (0: in the same task). */
@@ -451,7 +544,9 @@ const kit = {
     if (!el) return false;
     if (el.localName === "select") el.value = value;
     else Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: value }));
+    el.dispatchEvent(
+      new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: value })
+    );
     el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     return true;
   },
@@ -473,7 +568,14 @@ const kit = {
     const host = document.querySelector("[data-kit-element],[data-bc-host]");
     const wrapper = host?.shadowRoot?.querySelector(`[data-component-id="${id}"]`);
     const el = wrapper ? deepControls(wrapper)[0] : undefined;
-    return el ? { tag: el.localName, autocomplete: el.getAttribute("autocomplete"), name: el.getAttribute("name"), type: el.getAttribute("type") } : null;
+    return el
+      ? {
+          tag: el.localName,
+          autocomplete: el.getAttribute("autocomplete"),
+          name: el.getAttribute("name"),
+          type: el.getAttribute("type")
+        }
+      : null;
   },
 
   /** The value a field's first control shows, and what the runtime holds for it. */

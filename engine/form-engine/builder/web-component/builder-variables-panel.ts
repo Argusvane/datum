@@ -35,9 +35,19 @@ import { IMAGE_COMPONENT_TYPE } from "../../core/schema/image.js";
 import { FORMULA_FUNCTION_TABLE, type FormulaFunctionRow } from "../../core/expressions/function-table.js";
 import { FORMULA_FUNCTION_DOCS } from "../../core/expressions/function-docs.js";
 import { feelName } from "../formula/feel-functions.js";
-import { buildDataPaths, buildValuePaths, collectionPathOf as sectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
+import {
+  buildDataPaths,
+  buildValuePaths,
+  collectionPathOf as sectionPathOf,
+  dataKeyOf
+} from "../../core/tree/data-scope.js";
 import { JOURNEY_END, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
-import { builderText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import {
+  builderText,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { BuilderPanelElement } from "./builder-panels.js";
@@ -99,19 +109,39 @@ export interface BuilderVariablePickDetail {
 }
 
 /** Types that carry no answer, so no reference reaches anything. */
-const VALUELESS_TYPES: ReadonlySet<string> = new Set([BUTTON_COMPONENT_TYPE, HTML_COMPONENT_TYPE, IMAGE_COMPONENT_TYPE]);
+const VALUELESS_TYPES: ReadonlySet<string> = new Set([
+  BUTTON_COMPONENT_TYPE,
+  HTML_COMPONENT_TYPE,
+  IMAGE_COMPONENT_TYPE
+]);
 
 /** The row aliases a PDF repeat supplies (`render/pdf/template-text.ts`, `ROW_ALIASES`). */
 const rowAliases = (text: BuilderTextOptions | undefined): VariableEntry[] => [
-  { reference: "{{rowNumber}}", label: builderText("variables.alias.rowNumber", undefined, text), note: builderText("variables.alias.rowNumber.note", undefined, text) },
-  { reference: "{{rowIndex}}", label: builderText("variables.alias.rowIndex", undefined, text), note: builderText("variables.alias.rowIndex.note", undefined, text) },
+  {
+    reference: "{{rowNumber}}",
+    label: builderText("variables.alias.rowNumber", undefined, text),
+    note: builderText("variables.alias.rowNumber.note", undefined, text)
+  },
+  {
+    reference: "{{rowIndex}}",
+    label: builderText("variables.alias.rowIndex", undefined, text),
+    note: builderText("variables.alias.rowIndex.note", undefined, text)
+  },
   { reference: "{{rowCount}}", label: builderText("variables.alias.rowCount", undefined, text) }
 ];
 
 const ruleScopes = (text: BuilderTextOptions | undefined): VariableEntry[] => [
   { reference: "component", label: builderText("variables.scope.component", undefined, text) },
-  { reference: "component.part", label: builderText("variables.scope.part", undefined, text), note: builderText("variables.scope.part.note", undefined, text) },
-  { reference: "row.key", label: builderText("variables.scope.row", undefined, text), note: builderText("variables.scope.row.note", undefined, text) },
+  {
+    reference: "component.part",
+    label: builderText("variables.scope.part", undefined, text),
+    note: builderText("variables.scope.part.note", undefined, text)
+  },
+  {
+    reference: "row.key",
+    label: builderText("variables.scope.row", undefined, text),
+    note: builderText("variables.scope.row.note", undefined, text)
+  },
   { reference: "ancestor.containerId", label: builderText("variables.scope.ancestor", undefined, text) },
   { reference: "host.key", label: builderText("variables.scope.host", undefined, text), note: "hostContext" }
 ];
@@ -156,7 +186,9 @@ const PLUGIN_FUNCTION_GROUP = { id: "plugins", title: "variables.group.plugins" 
 
 /** A call as it reads: `roundTo(number, scale)`, an optional parameter marked `?`, a repeating one `…`. */
 export function functionSignature(row: VariablesFunction): string {
-  const params = row.params.map((param, index) => (row.variadic && index === row.params.length - 1 ? `${param}, …` : param));
+  const params = row.params.map((param, index) =>
+    row.variadic && index === row.params.length - 1 ? `${param}, …` : param
+  );
   return `${row.name}(${params.join(", ")})`;
 }
 
@@ -169,7 +201,11 @@ export function functionCall(row: VariablesFunction): string {
 export const feelPath = feelName;
 
 /** The function groups, as variable groups, in the table's order. */
-function functionGroups(functions: readonly VariablesFunction[], syntax: VariablesSyntax, text?: BuilderTextOptions): VariableGroup[] {
+function functionGroups(
+  functions: readonly VariablesFunction[],
+  syntax: VariablesSyntax,
+  text?: BuilderTextOptions
+): VariableGroup[] {
   const known = new Set(FUNCTION_GROUPS.map((group) => group.id));
   const out: VariableGroup[] = [];
   for (const group of [...FUNCTION_GROUPS, PLUGIN_FUNCTION_GROUP]) {
@@ -177,7 +213,9 @@ function functionGroups(functions: readonly VariablesFunction[], syntax: Variabl
     if (syntax === "conditions" && group.id === "scope") {
       continue;
     }
-    const rows = functions.filter((row) => (group.id === PLUGIN_FUNCTION_GROUP.id ? !known.has(row.group) : row.group === group.id));
+    const rows = functions.filter((row) =>
+      group.id === PLUGIN_FUNCTION_GROUP.id ? !known.has(row.group) : row.group === group.id
+    );
     if (rows.length === 0) {
       continue;
     }
@@ -204,7 +242,11 @@ const pageTokens = (text: BuilderTextOptions | undefined): VariableEntry[] => [
 const printTokens = (text: BuilderTextOptions | undefined): VariableEntry[] => [
   { reference: "{{title}}", label: builderText("variables.print.title", undefined, text) },
   { reference: "{{date}}", label: builderText("variables.print.date", undefined, text) },
-  { reference: "{{receipt.reference}}", label: builderText("variables.print.receipt", undefined, text), note: "receipt.path" }
+  {
+    reference: "{{receipt.reference}}",
+    label: builderText("variables.print.receipt", undefined, text),
+    note: "receipt.path"
+  }
 ];
 
 const INTRO_KEYS: Record<VariablesSyntax, BuilderTextKey> = {
@@ -228,7 +270,12 @@ export interface VariablesModelOptions {
 }
 
 /** The designer-frame node types of a journey tree: not answers a condition can read. */
-const JOURNEY_FRAME_TYPES: ReadonlySet<string> = new Set(["journey", "journey-page", "journey-route", PRESENTATION_REFERENCE_TYPE]);
+const JOURNEY_FRAME_TYPES: ReadonlySet<string> = new Set([
+  "journey",
+  "journey-page",
+  "journey-route",
+  PRESENTATION_REFERENCE_TYPE
+]);
 
 function configurationOf(view: NestedTreeNodeView): Record<string, unknown> {
   const configuration = view.node.configuration as unknown;
@@ -275,7 +322,11 @@ function dataModel(view: NestedTreeNodeView, options: VariablesModelOptions): Va
           : builderText("variables.data.note.key", { type: node.type, id: node.id, key }, text)
     });
   }
-  return { syntax: "rules", intro: builderText("variables.data.intro", undefined, text), groups: [{ id: "values", title: builderText("variables.data.group", undefined, text), entries }] };
+  return {
+    syntax: "rules",
+    intro: builderText("variables.data.intro", undefined, text),
+    groups: [{ id: "values", title: builderText("variables.data.group", undefined, text), entries }]
+  };
 }
 
 /** The groups a journey's conditions add in the Journeys workspace: pages and routes, then the journey's own nodes. */
@@ -285,26 +336,49 @@ function journeyGroups(view: NestedTreeNodeView | undefined, text: BuilderTextOp
   for (const node of view ? viewsOf(view) : []) {
     const configuration = configurationOf(node);
     if (node.type === "journey-page") {
-      const id = typeof configuration.pageId === "string" && configuration.pageId !== "" ? configuration.pageId : node.id;
+      const id =
+        typeof configuration.pageId === "string" && configuration.pageId !== "" ? configuration.pageId : node.id;
       pages.push({ reference: id, label: node.label, note: builderText("variables.journey.page", undefined, text) });
     } else if (node.type === PRESENTATION_VALUE_TYPE) {
       const target = typeof configuration.to === "string" ? configuration.to : "";
       if (target !== "") {
-        own.push({ reference: feelName(target), label: node.label, note: builderText("variables.journey.own.worked", undefined, text) });
+        own.push({
+          reference: feelName(target),
+          label: node.label,
+          note: builderText("variables.journey.own.worked", undefined, text)
+        });
       }
     } else if (!JOURNEY_FRAME_TYPES.has(node.type) && !VALUELESS_TYPES.has(node.type) && !isContainer(node)) {
-      const fills = typeof configuration.fills === "string" && configuration.fills !== "" ? configuration.fills : undefined;
+      const fills =
+        typeof configuration.fills === "string" && configuration.fills !== "" ? configuration.fills : undefined;
       own.push({
         reference: feelName(node.id),
         label: node.label,
-        note: fills !== undefined ? builderText("variables.journey.own.alias", { target: fills }, text) : builderText("variables.journey.own.field", { type: node.type }, text)
+        note:
+          fills !== undefined
+            ? builderText("variables.journey.own.alias", { target: fills }, text)
+            : builderText("variables.journey.own.field", { type: node.type }, text)
       });
     }
   }
   pages.push({ reference: JOURNEY_END, label: builderText("variables.journey.end", undefined, text) });
   return [
-    { id: "journey:pages", title: builderText("variables.journey.pages", undefined, text), note: builderText("variables.journey.pages.note", undefined, text), entries: pages },
-    ...(own.length > 0 ? [{ id: "journey:own", title: builderText("variables.journey.own", undefined, text), note: builderText("variables.journey.own.note", undefined, text), entries: own }] : [])
+    {
+      id: "journey:pages",
+      title: builderText("variables.journey.pages", undefined, text),
+      note: builderText("variables.journey.pages.note", undefined, text),
+      entries: pages
+    },
+    ...(own.length > 0
+      ? [
+          {
+            id: "journey:own",
+            title: builderText("variables.journey.own", undefined, text),
+            note: builderText("variables.journey.own.note", undefined, text),
+            entries: own
+          }
+        ]
+      : [])
   ];
 }
 
@@ -346,7 +420,11 @@ function rowFields(collection: NestedTreeNodeView): Array<{ path: string; view: 
  * The references the form offers, in the syntax asked for. Pure, so a host can draw its own
  * list from it and a test can read it without a DOM.
  */
-export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesSyntax, options: VariablesModelOptions = {}): VariablesModel {
+export function buildVariablesModel(
+  view: NestedTreeNodeView,
+  syntax: VariablesSyntax,
+  options: VariablesModelOptions = {}
+): VariablesModel {
   if (options.workspace === "data") {
     return dataModel(view, options);
   }
@@ -366,7 +444,11 @@ export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesS
             collections.push(collectionGroup(child, enclosing));
           }
           if (syntax !== "placeholders" && enclosing === undefined) {
-            fields.push({ reference: idRef(child.id), label: child.label, note: builderText("variables.field.section", undefined, options.text) });
+            fields.push({
+              reference: idRef(child.id),
+              label: child.label,
+              note: builderText("variables.field.section", undefined, options.text)
+            });
           }
           visit(child, child);
           continue;
@@ -380,13 +462,20 @@ export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesS
         }
         // A field inside a repeating section is reached through its entry, listed with the section.
         if (enclosing === undefined) {
-          fields.push({ reference: wrap(syntax === "placeholders" ? (paths.get(child.id) ?? child.id) : idRef(child.id)), label: child.label, note: child.type });
+          fields.push({
+            reference: wrap(syntax === "placeholders" ? (paths.get(child.id) ?? child.id) : idRef(child.id)),
+            label: child.label,
+            note: child.type
+          });
         }
       }
     }
   };
 
-  const collectionGroup = (collection: NestedTreeNodeView, enclosing: NestedTreeNodeView | undefined): VariableGroup => {
+  const collectionGroup = (
+    collection: NestedTreeNodeView,
+    enclosing: NestedTreeNodeView | undefined
+  ): VariableGroup => {
     const entries: VariableEntry[] = rowFields(collection).map(({ path, view: field }) => ({
       reference: wrap(syntax === "placeholders" ? `row.${path}` : feelName(`row.${path}`)),
       label: field.label,
@@ -397,14 +486,22 @@ export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesS
       if (enclosing) {
         const outerPath = collectionPathOf(enclosing.node);
         for (const { path, view: field } of rowFields(enclosing)) {
-          entries.push({ reference: `{{ancestor.${outerPath}.${path}}}`, label: field.label, note: builderText("variables.ancestor.note", { label: enclosing.label }, options.text) });
+          entries.push({
+            reference: `{{ancestor.${outerPath}.${path}}}`,
+            label: field.label,
+            note: builderText("variables.ancestor.note", { label: enclosing.label }, options.text)
+          });
         }
       }
     }
     return {
       id: `collection:${collectionPathOf(collection.node)}`,
       title: builderText("variables.collection.title", { label: collection.label }, options.text),
-      note: builderText(syntax === "placeholders" ? "variables.collection.note.placeholders" : "variables.collection.note.entry", undefined, options.text),
+      note: builderText(
+        syntax === "placeholders" ? "variables.collection.note.placeholders" : "variables.collection.note.entry",
+        undefined,
+        options.text
+      ),
       entries
     };
   };
@@ -413,10 +510,20 @@ export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesS
 
   // A print slot reads the form's value paths, not a repeat's rows: no collection groups there.
   const printing = syntax === "placeholders" && options.workspace === "print";
-  const groups: VariableGroup[] = [{ id: "fields", title: builderText("variables.group.fields", undefined, options.text), entries: fields }, ...(printing ? [] : collections)];
+  const groups: VariableGroup[] = [
+    { id: "fields", title: builderText("variables.group.fields", undefined, options.text), entries: fields },
+    ...(printing ? [] : collections)
+  ];
   const functions = options.functions ?? builtInFunctionRows();
   if (syntax === "rules") {
-    groups.push({ id: "scopes", title: builderText("variables.group.scopes", undefined, options.text), entries: ruleScopes(options.text) }, ...functionGroups(functions, syntax, options.text));
+    groups.push(
+      {
+        id: "scopes",
+        title: builderText("variables.group.scopes", undefined, options.text),
+        entries: ruleScopes(options.text)
+      },
+      ...functionGroups(functions, syntax, options.text)
+    );
   } else if (syntax === "conditions") {
     if (options.workspace === "journeys") {
       groups.push(...journeyGroups(options.journeyView, options.text));
@@ -424,14 +531,46 @@ export function buildVariablesModel(view: NestedTreeNodeView, syntax: VariablesS
     groups.push(...functionGroups(functions, syntax, options.text));
   } else {
     groups.push(
-      { id: "page", title: builderText("variables.group.page", undefined, options.text), note: builderText("variables.group.page.note", undefined, options.text), entries: pageTokens(options.text) },
-      ...(printing ? [{ id: "print", title: builderText("variables.group.print", undefined, options.text), note: builderText("variables.group.print.note", undefined, options.text), entries: printTokens(options.text) }] : []),
-      { id: "host", title: builderText("variables.group.host", undefined, options.text), entries: [{ reference: "{{host.key}}", label: builderText("variables.host.value", undefined, options.text), note: "hostContext" }] }
+      {
+        id: "page",
+        title: builderText("variables.group.page", undefined, options.text),
+        note: builderText("variables.group.page.note", undefined, options.text),
+        entries: pageTokens(options.text)
+      },
+      ...(printing
+        ? [
+            {
+              id: "print",
+              title: builderText("variables.group.print", undefined, options.text),
+              note: builderText("variables.group.print.note", undefined, options.text),
+              entries: printTokens(options.text)
+            }
+          ]
+        : []),
+      {
+        id: "host",
+        title: builderText("variables.group.host", undefined, options.text),
+        entries: [
+          {
+            reference: "{{host.key}}",
+            label: builderText("variables.host.value", undefined, options.text),
+            note: "hostContext"
+          }
+        ]
+      }
     );
   }
   // A link only where the host names a page: a default address would be dead in an embedding application.
-  const link = syntax === "placeholders" || options.referenceHref === undefined ? undefined : { label: builderText("variables.link.reference", undefined, options.text), href: options.referenceHref };
-  return { syntax, intro: builderText(printing ? "variables.intro.print" : INTRO_KEYS[syntax], undefined, options.text), ...(link ? { introLink: link } : {}), groups };
+  const link =
+    syntax === "placeholders" || options.referenceHref === undefined
+      ? undefined
+      : { label: builderText("variables.link.reference", undefined, options.text), href: options.referenceHref };
+  return {
+    syntax,
+    intro: builderText(printing ? "variables.intro.print" : INTRO_KEYS[syntax], undefined, options.text),
+    ...(link ? { introLink: link } : {}),
+    groups
+  };
 }
 
 const VARIABLES_STYLES = `
@@ -465,12 +604,19 @@ const VARIABLES_STYLES = `
 function treeSignature(view: NestedTreeNodeView): string {
   const parts: string[] = [];
   const walk = (node: NestedTreeNodeView, depth: number): void => {
-    const scope = node.node.collection !== undefined ? `@${collectionPathOf(node.node)}` : node.type === "container" ? `#${String((node.node.configuration as { scopeData?: unknown } | undefined)?.scopeData)}` : "";
+    const scope =
+      node.node.collection !== undefined
+        ? `@${collectionPathOf(node.node)}`
+        : node.type === "container"
+          ? `#${String((node.node.configuration as { scopeData?: unknown } | undefined)?.scopeData)}`
+          : "";
     // A data key moves a field's value path, which the placeholders list.
     const key = dataKeyOf(node.node);
     const own = configurationOf(node);
     const extra = [own.pageId, own.to, own.fills].filter((value) => typeof value === "string").join("|");
-    parts.push(`${depth}:${node.id}:${node.type}:${node.label}${scope}${key === node.id ? "" : `~${key}`}${extra === "" ? "" : `^${extra}`}`);
+    parts.push(
+      `${depth}:${node.id}:${node.type}:${node.label}${scope}${key === node.id ? "" : `~${key}`}${extra === "" ? "" : `^${extra}`}`
+    );
     for (const slot of node.slots) {
       for (const child of slot.children) {
         walk(child, depth + 1);
@@ -666,14 +812,18 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
     // The filter box keeps focus and its caret across the repaint an edit elsewhere causes.
     const focused = this.root.activeElement as HTMLInputElement | null;
     const filterFocused = focused?.hasAttribute("data-variables-filter") === true;
-    const caret: [number | null, number | null] | undefined = filterFocused ? [focused!.selectionStart, focused!.selectionEnd] : undefined;
+    const caret: [number | null, number | null] | undefined = filterFocused
+      ? [focused!.selectionStart, focused!.selectionEnd]
+      : undefined;
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${VARIABLES_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack" data-variables-syntax="${syntax}">
         <div class="card is-pinned">
         <h2 class="card-title variables-head">${esc(builderText("variables.title", undefined, this.textOptions()))}</h2>
         <p class="card-lead variables-intro">${esc(model.intro)}${
-          model.introLink ? ` <a class="link-btn variables-reference" data-variables-reference href="${esc(model.introLink.href)}" target="_blank" rel="noopener">${esc(model.introLink.label)}</a>` : ""
+          model.introLink
+            ? ` <a class="link-btn variables-reference" data-variables-reference href="${esc(model.introLink.href)}" target="_blank" rel="noopener">${esc(model.introLink.label)}</a>`
+            : ""
         }</p>
         <input class="variables-filter" type="search" data-variables-filter placeholder="${esc(builderText("variables.filter.placeholder", undefined, this.textOptions()))}" aria-label="${esc(builderText("variables.filter.label", undefined, this.textOptions()))}" value="${esc(this.filter)}" />
         </div>

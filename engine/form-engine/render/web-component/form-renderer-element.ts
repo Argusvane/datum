@@ -30,7 +30,15 @@ import type { RenderFormPdfOptions, RenderFormPdfResult } from "../pdf/pdf-servi
 import type { PdfBindingSuggestion, PdfThemeDefinition, PdfThemeSource } from "../pdf/pdf-theme.js";
 import { downloadPdf, type DownloadPdfOptions, type DownloadPdfResult } from "./pdf-download.js";
 // The live renderer: the draw loop, the Datum binding and the renderer's modules.
-import { BINDING_ERROR_EVENT, fieldCapabilitiesOf, type BindingErrorDetail, type BindingFactory, type LiveAssets, type LiveBinding, type LiveMode } from "../live/contract.js";
+import {
+  BINDING_ERROR_EVENT,
+  fieldCapabilitiesOf,
+  type BindingErrorDetail,
+  type BindingFactory,
+  type LiveAssets,
+  type LiveBinding,
+  type LiveMode
+} from "../live/contract.js";
 import { bindingAssetsById, bindingById, onBindingsChanged } from "../live/binding-registry.js";
 import { componentDrawingOf, withComponentDrawing, type ComponentDrawing } from "../../plugins/component-adapters.js";
 import { lit } from "../live/lit.js";
@@ -49,7 +57,16 @@ import {
 import { hold, holds, newest, type Ticket } from "../../core/util/held.js";
 import { lazyChunk, type ChunkSlot } from "../core/lazy-chunk.js";
 import { printRenditionsOf } from "../../core/schema/print.js";
-import type { DatumPrintDetail, FormRendererBinding, FormRendererMode, PdfLayoutOption, PdfSignatureOptions, PrintCallOptions, PrintRenditionsOffered, RenderHostRuntime } from "./form-renderer-types.js";
+import type {
+  DatumPrintDetail,
+  FormRendererBinding,
+  FormRendererMode,
+  PdfLayoutOption,
+  PdfSignatureOptions,
+  PrintCallOptions,
+  PrintRenditionsOffered,
+  RenderHostRuntime
+} from "./form-renderer-types.js";
 
 // The element's options, event details and the runtime it draws are types of their own module.
 export type {
@@ -96,7 +113,12 @@ const PRINT_SLOT = "print";
  * without them as one that runs no journey (the builder's preview), draws the whole form as the
  * one page it is. Every other member is the runtime's own, bound to it.
  */
-const JOURNEY_READINGS: ReadonlySet<PropertyKey> = new Set(["journeyView", "journeyRenderRoot", "presentationIndex", "presentationValuePathOf"]);
+const JOURNEY_READINGS: ReadonlySet<PropertyKey> = new Set([
+  "journeyView",
+  "journeyRenderRoot",
+  "presentationIndex",
+  "presentationValuePathOf"
+]);
 
 function withoutJourneyReadings<R extends object>(runtime: R): R {
   return new Proxy(runtime, {
@@ -124,7 +146,11 @@ function loadPdfPipeline(): Promise<typeof import("../pdf/pdf-service.js")> {
 const printPipeline: ChunkSlot<typeof import("./print-pipeline.js")> = {};
 
 function loadPrintPipeline(): Promise<typeof import("./print-pipeline.js")> {
-  return lazyChunk(printPipeline, "The print pipeline (datum-form-print-pipeline-*.js)", () => import("./print-pipeline.js"));
+  return lazyChunk(
+    printPipeline,
+    "The print pipeline (datum-form-print-pipeline-*.js)",
+    () => import("./print-pipeline.js")
+  );
 }
 
 /** The Datum binding every element draws with when it names no other, and the fallback behind every other: one per page. */
@@ -172,8 +198,7 @@ const CARET_INPUT_TYPES = new Set(["text", "", "search", "email", "tel", "url", 
  */
 export function isCaretControl(target: HTMLElement): boolean {
   return (
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLInputElement && CARET_INPUT_TYPES.has(target.type))
+    target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && CARET_INPUT_TYPES.has(target.type))
   );
 }
 
@@ -233,7 +258,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * the shadow root, so this one asks for the element's scope as it stands at each copy.
    */
   private readonly creationScopeProxy = {
-    importNode: (node: Node, deep?: boolean): Node => (this.creationScopeValue ?? this.ownerDocument).importNode(node, deep)
+    importNode: (node: Node, deep?: boolean): Node =>
+      (this.creationScopeValue ?? this.ownerDocument).importNode(node, deep)
   };
   private colorSchemeValue: "light" | "dark" | undefined;
   private messagesValue: ValidationMessageCatalog | undefined;
@@ -316,7 +342,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
     adoptPreUpgradeProperties(this);
     // A binding registered (or replaced) under the id this element names is drawn with at once.
     this.stopBindings ??= onBindingsChanged(() => {
-      if (typeof this.bindingValue === "string" && this.liveForm !== undefined && (this.drawingBinding() !== this.mountedBinding || this.drawnAssets() !== this.mountedAssets)) {
+      if (
+        typeof this.bindingValue === "string" &&
+        this.liveForm !== undefined &&
+        (this.drawingBinding() !== this.mountedBinding || this.drawnAssets() !== this.mountedAssets)
+      ) {
         this.reportedBindingId = undefined;
         this.scheduleMount();
       }
@@ -338,7 +368,10 @@ export class DatumFormRendererElement extends HTMLElementBase {
   private showLoading(): void {
     const runtime = this.runtimeRef;
     const binding = this.drawingBinding();
-    const pack = binding.texts !== undefined || binding.messages !== undefined ? { texts: binding.texts, messages: binding.messages } : undefined;
+    const pack =
+      binding.texts !== undefined || binding.messages !== undefined
+        ? { texts: binding.texts, messages: binding.messages }
+        : undefined;
     const words = createFormTextResolver(runtime?.state().locale ?? "en", this.textsValue, undefined, {
       translations: runtime?.translations?.(),
       catalog: runtime?.translationCatalog?.(),
@@ -446,7 +479,10 @@ export class DatumFormRendererElement extends HTMLElementBase {
       files: { storage: () => this.fileStorageValue },
       summary: { placement: () => this.errorSummaryPlacementValue, headingLevel: () => this.headingLevelValue ?? 1 }
     });
-    this.notices = features.find((feature): feature is FormNoticesFeature => feature.id === "form-notices" && typeof (feature as Partial<FormNoticesFeature>).focusNotice === "function");
+    this.notices = features.find(
+      (feature): feature is FormNoticesFeature =>
+        feature.id === "form-notices" && typeof (feature as Partial<FormNoticesFeature>).focusNotice === "function"
+    );
     this.journeyPage = journeyPage;
     const element = this;
     const options: LiveMountOptions = {
@@ -456,7 +492,12 @@ export class DatumFormRendererElement extends HTMLElementBase {
       ...(drawnAssets ? { assets: drawnAssets } : {}),
       mode: liveModeOf(this.modeValue),
       // The quiet module first: it may keep the summary from taking focus (see quietNextPageFocus).
-      features: [this.quietFeature(), ...features, ...(journeyPage ? [journeyPage] : []), this.hostFeature(journeyPage)],
+      features: [
+        this.quietFeature(),
+        ...features,
+        ...(journeyPage ? [journeyPage] : []),
+        this.hostFeature(journeyPage)
+      ],
       host: this,
       journeyKit: kit,
       ...(this.creationScopeValue !== undefined ? { creationScope: this.creationScopeProxy } : {}),
@@ -569,7 +610,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
     console.error("[datum-form-renderer] The form could not be drawn", error);
     this.dispatchEvent(
       new CustomEvent("datum-error", {
-        detail: { code: "render.failed", message: error instanceof Error ? error.message : String(error), cause: error },
+        detail: {
+          code: "render.failed",
+          message: error instanceof Error ? error.message : String(error),
+          cause: error
+        },
         bubbles: true,
         composed: true
       })
@@ -656,13 +701,23 @@ export class DatumFormRendererElement extends HTMLElementBase {
       if (parsed.unknown.length > 0) {
         const message = `features names no such feature or preset: ${parsed.unknown.map((word) => `"${word}"`).join(", ")}`;
         console.error(`[${DATUM_FORM_RENDERER_TAG}] ${message}`);
-        this.dispatchEvent(new CustomEvent("datum-error", { detail: { code: "features.unknown", message }, bubbles: true, composed: true }));
+        this.dispatchEvent(
+          new CustomEvent("datum-error", {
+            detail: { code: "features.unknown", message },
+            bubbles: true,
+            composed: true
+          })
+        );
       }
     }
     // The same list again (a host writes the attribute on every set of its own) changes nothing:
     // no mount, so the answer being typed and the person's focus stay.
     const previous = this.featuresValue;
-    if (previous === undefined ? next === undefined : next !== undefined && next.size === previous.size && [...next].every((feature) => previous.has(feature))) {
+    if (
+      previous === undefined
+        ? next === undefined
+        : next !== undefined && next.size === previous.size && [...next].every((feature) => previous.has(feature))
+    ) {
       return;
     }
     this.featuresValue = next;
@@ -690,7 +745,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
 
   /** The error a method of a left-out feature fails with. */
   private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(`${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`);
+    return new Error(
+      `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`
+    );
   }
 
   /**
@@ -712,7 +769,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
     if (!this.allows("data-sources") && this.dataSourcesValue !== undefined) {
       this.ignoreLeftOut("data-sources", "the dataSources setting");
     }
-    if (!this.allows("translations") && this.chromeValue !== undefined && JSON.stringify(this.chromeValue).includes(`"${LANGUAGE_SWITCHER_PART_TYPE}"`)) {
+    if (
+      !this.allows("translations") &&
+      this.chromeValue !== undefined &&
+      JSON.stringify(this.chromeValue).includes(`"${LANGUAGE_SWITCHER_PART_TYPE}"`)
+    ) {
       this.ignoreLeftOut("translations", "the language switcher in chrome");
     }
     if (!this.allows("journeys") && this.runtimeRef?.journeyView?.() !== undefined) {
@@ -851,7 +912,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
     }
     if (report && this.reportedBindingId !== value) {
       this.reportedBindingId = value;
-      const detail: BindingErrorDetail = { hook: "binding", id: value, message: `no binding is registered under "${value}"; the form is drawn by Datum's binding` };
+      const detail: BindingErrorDetail = {
+        hook: "binding",
+        id: value,
+        message: `no binding is registered under "${value}"; the form is drawn by Datum's binding`
+      };
       console.error(`[${DATUM_FORM_RENDERER_TAG}] ${detail.message}`);
       this.dispatchEvent(new CustomEvent(BINDING_ERROR_EVENT, { detail, bubbles: true, composed: true }));
     }
@@ -887,7 +952,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
     }
     const value = this.bindingValue;
     const id = typeof value === "string" ? value : value?.id;
-    return id === undefined || (typeof value === "object" && bindingById(id) !== value) ? undefined : bindingAssetsById(id);
+    return id === undefined || (typeof value === "object" && bindingById(id) !== value)
+      ? undefined
+      : bindingAssetsById(id);
   }
 
   /**
@@ -1239,7 +1306,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * same limit through `FormRuntime`'s `dataSourceTimeoutMs`.
    */
   public set dataSourceTimeout(value: number | undefined) {
-    const next = typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
+    const next =
+      typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
     if (next === this.dataSourceTimeoutValue) {
       return;
     }
@@ -1426,7 +1494,10 @@ export class DatumFormRendererElement extends HTMLElementBase {
     return readPdfConfiguration(definition).map((layout) => ({
       id: layout.id,
       // A layout's name is a string in the form's default language, translated at `pdf › <layout id> › name`.
-      label: typeof layout.name === "string" ? resolveText(layout.name, addressOf.pdf(layout.id, ["name"]), locale, sources) : layout.id,
+      label:
+        typeof layout.name === "string"
+          ? resolveText(layout.name, addressOf.pdf(layout.id, ["name"]), locale, sources)
+          : layout.id,
       kind: layout.kind,
       isDefault: layout.id === defaultId,
       conditional: readPdfLayoutCondition(layout) !== undefined
@@ -1673,7 +1744,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
       return;
     }
     if (prepared.fellBack) {
-      console.warn(`[${DATUM_FORM_RENDERER_TAG}] the print theme cannot print as it should (${prepared.fellBack.join("; ")}); printed with the basic print theme instead.`);
+      console.warn(
+        `[${DATUM_FORM_RENDERER_TAG}] the print theme cannot print as it should (${prepared.fellBack.join("; ")}); printed with the basic print theme instead.`
+      );
     }
     await this.presentPrint(prepared, ticket, options.prepare);
   }
@@ -1699,7 +1772,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * still wants it (a newer `print()` supersedes an older one); `undefined` when it does not, or
    * when the element's runtime changed meanwhile. Touches nothing of the live form.
    */
-  private async buildPrintDocument(runtime: RenderHostRuntime, options: PrintCallOptions, current: Ticket): Promise<PreparedPrint | undefined> {
+  private async buildPrintDocument(
+    runtime: RenderHostRuntime,
+    options: PrintCallOptions,
+    current: Ticket
+  ): Promise<PreparedPrint | undefined> {
     // The caller's ticket, and the runtime the build reads, which a host may replace meanwhile.
     const ticket = hold(holds(current), () => this.runtimeRef);
     const { readPrintSource, preparePrint, basicPrintTheme } = await loadPrintPipeline();
@@ -1707,7 +1784,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
       return undefined;
     }
     const binding = this.drawingBinding();
-    const locale = typeof options.locale === "string" && options.locale.trim() !== "" ? options.locale.trim() : undefined;
+    const locale =
+      typeof options.locale === "string" && options.locale.trim() !== "" ? options.locale.trim() : undefined;
     const source = await readPrintSource(this.drawnRuntime(runtime), {
       rendition: options.rendition,
       // A read-only or disabled form prints what it shows.
@@ -1731,7 +1809,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
   }
 
   /** Presents a prepared print through the print frame, after the cancelable `datum-print`: the half of {@link print} a preview never runs. */
-  private async presentPrint(prepared: PreparedPrint, ticket: Ticket, prepare: PrintDocumentPrepare | undefined): Promise<void> {
+  private async presentPrint(
+    prepared: PreparedPrint,
+    ticket: Ticket,
+    prepare: PrintDocumentPrepare | undefined
+  ): Promise<void> {
     const { presentPrintDocument } = await loadPrintPipeline();
     if (!ticket()) {
       return;

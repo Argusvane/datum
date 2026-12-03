@@ -6,7 +6,12 @@
  * builder's own `--db-*` tokens so a builder theme restyles them.
  */
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
-import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import {
+  BuilderWords,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
 import { areaWords, builderText } from "./pdf-texts-en.js";
 import { bytesToBase64 } from "../../core/schema/file-upload.js";
 import { MAX_PDF_TEMPLATE_BYTES } from "../../core/schema/pdf-layout.js";
@@ -85,7 +90,11 @@ export interface PreviewDialog {
 }
 
 /** The layout line of the side column: the open layout, or what the answers chose and why. */
-export function layoutLine(result: Pick<RenderFormPdfResult, "layoutChoice">, info: PreviewInfo, text?: BuilderTextOptions): string {
+export function layoutLine(
+  result: Pick<RenderFormPdfResult, "layoutChoice">,
+  info: PreviewInfo,
+  text?: BuilderTextOptions
+): string {
   const words = builderWords(text?.locale, text?.catalog);
   const name = info.layoutName ?? "";
   // A form with no layout prints the one derived from it, whoever chose.
@@ -122,9 +131,14 @@ function statusWord(status: string, words: BuilderWords): string {
 }
 
 /** What filled each of a populated form's fields and areas, as the preview lists it. */
-export function fillReportHtml(fields: readonly PdfFillReport[] | undefined, areas: readonly PdfAreaReport[] | undefined, text?: BuilderTextOptions): string {
+export function fillReportHtml(
+  fields: readonly PdfFillReport[] | undefined,
+  areas: readonly PdfAreaReport[] | undefined,
+  text?: BuilderTextOptions
+): string {
   const words = builderWords(text?.locale, text?.catalog);
-  const message = (entry: { message?: string | undefined }): string => (entry.message ? words.html("pdf.report.message", { message: esc(entry.message) }) : "");
+  const message = (entry: { message?: string | undefined }): string =>
+    entry.message ? words.html("pdf.report.message", { message: esc(entry.message) }) : "";
   const rows = [
     ...(fields ?? []).map(
       (entry) =>
@@ -240,17 +254,29 @@ export function createPreviewDialog(dialog: HTMLDialogElement, hooks: PreviewDia
   const show = (result: RenderFormPdfResult, info: PreviewInfo = {}): void => {
     release();
     const w = words();
-    url = typeof URL.createObjectURL === "function" ? URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: "application/pdf" })) : "";
+    url =
+      typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: "application/pdf" }))
+        : "";
     const answers = info.answers ?? 0;
     const pages = w.plural("pdf.pages.count", result.pageCount);
     const filled = answers > 0 ? w.plural("pdf.preview.filled", answers) : w.text("pdf.preview.noAnswers");
     const subtitle = [info.paper, pages, filled].filter((part) => part).join(" · ");
-    const title = result.layoutChoice === "derived" || !info.layoutName ? w.text("pdf.preview.title") : w.text("pdf.preview.titleOf", { layout: info.layoutName });
+    const title =
+      result.layoutChoice === "derived" || !info.layoutName
+        ? w.text("pdf.preview.title")
+        : w.text("pdf.preview.titleOf", { layout: info.layoutName });
     const actions = `<a class="btn primary" href="${esc(url)}" download="${esc(result.fileName)}" data-action="download">${esc(w.text("pdf.preview.download"))}</a><button type="button" class="btn" data-action="open-tab">${esc(w.text("pdf.preview.openTab"))}</button>`;
-    const pageButtons = Array.from({ length: result.pageCount }, (_, index) => `<button type="button" class="btn small" data-preview-page="${index + 1}">${esc(w.text("pdf.page.number", { page: index + 1 }))}</button>`).join("");
+    const pageButtons = Array.from(
+      { length: result.pageCount },
+      (_, index) =>
+        `<button type="button" class="btn small" data-preview-page="${index + 1}">${esc(w.text("pdf.page.number", { page: index + 1 }))}</button>`
+    ).join("");
     const report = result.layoutKind === "template" ? fillReportHtml(result.fields, result.areas, w.options()) : "";
     const warnings =
-      result.warnings.length > 0 ? `<ul class="dpd-warnings">${result.warnings.map((warning) => `<li>${esc(`${warning.code}: ${warning.message}`)}</li>`).join("")}</ul>` : "";
+      result.warnings.length > 0
+        ? `<ul class="dpd-warnings">${result.warnings.map((warning) => `<li>${esc(`${warning.code}: ${warning.message}`)}</li>`).join("")}</ul>`
+        : "";
     dialog.innerHTML = `${head(title, subtitle, actions)}
       <div class="dpd-preview-body">
         <iframe class="dpd-preview-frame" title="${esc(w.text("pdf.preview.label"))}" src="${esc(url)}"></iframe>
@@ -334,7 +360,9 @@ export function layoutNameForFile(fileName: string, text?: BuilderTextOptions): 
     .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
     .replace(/[_\-\s]+/g, " ")
     .trim();
-  return stem === "" ? builderText("pdf.newName.paper", undefined, text) : stem.charAt(0).toLocaleUpperCase() + stem.slice(1);
+  return stem === ""
+    ? builderText("pdf.newName.paper", undefined, text)
+    : stem.charAt(0).toLocaleUpperCase() + stem.slice(1);
 }
 
 export { MAX_PDF_TEMPLATE_BYTES };
@@ -343,7 +371,13 @@ export { MAX_PDF_TEMPLATE_BYTES };
 function hasPdfHeader(bytes: Uint8Array): boolean {
   const head = bytes.subarray(0, 1024);
   for (let at = 0; at + 5 <= head.length; at += 1) {
-    if (head[at] === 0x25 && head[at + 1] === 0x50 && head[at + 2] === 0x44 && head[at + 3] === 0x46 && head[at + 4] === 0x2d) {
+    if (
+      head[at] === 0x25 &&
+      head[at + 1] === 0x50 &&
+      head[at + 2] === 0x44 &&
+      head[at + 3] === 0x46 &&
+      head[at + 4] === 0x2d
+    ) {
       return true;
     }
   }
@@ -393,7 +427,10 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
         <h3>${esc(w.text("pdf.add.populate"))}</h3>
         <button type="button" class="menu-item" data-add-upload>${esc(w.text("pdf.add.load"))}</button>
         ${templateOptions
-          .map((option) => `<button type="button" class="menu-item" data-add-host="${esc(option.id)}">${esc(optionLabel(option, locale))}</button>`)
+          .map(
+            (option) =>
+              `<button type="button" class="menu-item" data-add-host="${esc(option.id)}">${esc(optionLabel(option, locale))}</button>`
+          )
           .join("")}
         <input type="file" accept="application/pdf,.pdf" data-add-file hidden>
         ${canPopulate ? "" : `<p class="note">${esc(w.text("pdf.add.noExecutor"))}</p>`}
@@ -454,7 +491,10 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
         if (isOpen() && !pending) {
           // The redraw replaces the buttons: focus goes back to the one it was on, else the first.
           const root = host.getRootNode() as Document | ShadowRoot;
-          const focused = root.activeElement instanceof HTMLElement && host.contains(root.activeElement) ? root.activeElement : undefined;
+          const focused =
+            root.activeElement instanceof HTMLElement && host.contains(root.activeElement)
+              ? root.activeElement
+              : undefined;
           const key = focused ? [...host.querySelectorAll("button")].indexOf(focused as HTMLButtonElement) : -1;
           render();
           if (focused) {
@@ -496,7 +536,10 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
     const custom = target?.closest<HTMLElement>("[data-add-custom]")?.dataset.addCustom;
     if (custom === "form" || custom === "blank" || custom === "copy") {
       // Named before it is made: the box offers the layout's usual name.
-      const suggestion = custom === "copy" ? context.copyName?.() ?? words().text("pdf.newName.custom") : words().text(custom === "blank" ? "pdf.newName.blank" : "pdf.newName.custom");
+      const suggestion =
+        custom === "copy"
+          ? (context.copyName?.() ?? words().text("pdf.newName.custom"))
+          : words().text(custom === "blank" ? "pdf.newName.blank" : "pdf.newName.custom");
       askName(suggestion, (name) => context.onCustom(custom, name));
       return;
     }
@@ -531,7 +574,10 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
           return;
         }
         if (file.size > MAX_PDF_TEMPLATE_BYTES) {
-          error = words().text("pdf.add.error.large", { name: file.name, megabytes: Math.floor(MAX_PDF_TEMPLATE_BYTES / (1024 * 1024)) });
+          error = words().text("pdf.add.error.large", {
+            name: file.name,
+            megabytes: Math.floor(MAX_PDF_TEMPLATE_BYTES / (1024 * 1024))
+          });
           render();
           return;
         }
@@ -544,7 +590,13 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
           render();
           return;
         }
-        const source: PdfTemplateSource = { storage: "base64", name: file.name, type: file.type || "application/pdf", size: file.size, data: bytesToBase64(bytes) };
+        const source: PdfTemplateSource = {
+          storage: "base64",
+          name: file.name,
+          type: file.type || "application/pdf",
+          size: file.size,
+          data: bytesToBase64(bytes)
+        };
         // Said before the layout is named, and nothing is changed: the form would save and never open again.
         const heavy = context.templateProblem?.(source);
         if (heavy !== undefined) {
@@ -558,7 +610,10 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
         if (!ticket()) {
           return;
         }
-        error = words().text("pdf.add.error.read", { name: file.name, message: failure instanceof Error ? failure.message : String(failure) });
+        error = words().text("pdf.add.error.read", {
+          name: file.name,
+          message: failure instanceof Error ? failure.message : String(failure)
+        });
         render();
       }
     })();

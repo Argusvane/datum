@@ -89,7 +89,8 @@ function isDisabled(element: HTMLElement): boolean {
 function widthOf(column: PresentationGrid["columns"][number]): string | undefined {
   const configuration = column.model.node.configuration;
   const width = isRecord(configuration) ? configuration["width"] : undefined;
-  const text = typeof width === "string" ? width.trim() : typeof width === "number" && Number.isFinite(width) ? `${width}px` : "";
+  const text =
+    typeof width === "string" ? width.trim() : typeof width === "number" && Number.isFinite(width) ? `${width}px` : "";
   // Only a length or a fraction: the hint ends up in a style attribute.
   return /^\d+(\.\d+)?(px|em|rem|%|ch|fr|vw)$/.test(text) ? text : undefined;
 }
@@ -145,7 +146,12 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
     ...(errorId !== undefined ? { errorId } : {})
   });
   const empty = html``;
-  const unfilled: GridRow[] = node.rows.map((row) => ({ index: row.index, key: row.key, label: row.label, cells: row.cells.map((cell) => ({ columnId: cell.columnId, content: empty })) }));
+  const unfilled: GridRow[] = node.rows.map((row) => ({
+    index: row.index,
+    key: row.key,
+    label: row.label,
+    cells: row.cells.map((cell) => ({ columnId: cell.columnId, content: empty }))
+  }));
   const resolved = live.resolve<GridAdapter>("grid", node.type, node.base, stateOf(wanted, unfilled));
   const layout = gridLayoutFor(resolved?.adapter ?? defaultGridAdapter, wanted);
 
@@ -166,36 +172,57 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
   memory.tableCells.set(node.id, hidden);
 
   /** A button press: remembered for the draw that shows what it left; a refusal is reported. */
-  const press = (pending: PendingFocus, run: () => void): (() => void) => () => {
-    if (!live.mounted() || !interactive || node.locked) {
-      return;
-    }
-    const active = live.root.activeElement;
-    memory.pending = { ...pending, ...(pending.keepButton && active instanceof HTMLElement ? { restore: active } : {}) };
-    try {
-      run();
-    } catch (thrown) {
-      memory.pending = undefined;
-      live.error({ hook: "grid", id: node.id, message: messageOf(thrown) });
-    }
-  };
+  const press =
+    (pending: PendingFocus, run: () => void): (() => void) =>
+    () => {
+      if (!live.mounted() || !interactive || node.locked) {
+        return;
+      }
+      const active = live.root.activeElement;
+      memory.pending = {
+        ...pending,
+        ...(pending.keepButton && active instanceof HTMLElement ? { restore: active } : {})
+      };
+      try {
+        run();
+      } catch (thrown) {
+        memory.pending = undefined;
+        live.error({ hook: "grid", id: node.id, message: messageOf(thrown) });
+      }
+    };
 
   const rows: GridRow[] = node.rows.map((row: PresentationGridRow) => {
     const out: GridRow = {
       index: row.index,
       key: row.key,
       label: row.label,
-      cells: row.cells.map((cell) => ({ columnId: cell.columnId, content: draw.nodes(cell.children), ...(cell.children.some((child) => child.kind !== "field") ? { group: true } : {}) }))
+      cells: row.cells.map((cell) => ({
+        columnId: cell.columnId,
+        content: draw.nodes(cell.children),
+        ...(cell.children.some((child) => child.kind !== "field") ? { group: true } : {})
+      }))
     };
     if (interactive && runtime.removeRow && row.canRemove) {
       // After the last row the previous one; the Add button when none is left.
-      out.remove = press({ gridId: node.id, rows: count - 1, target: count === 1 ? "add" : Math.min(row.index, count - 2), keepButton: false }, () => runtime.removeRow?.(path, row.index));
+      out.remove = press(
+        {
+          gridId: node.id,
+          rows: count - 1,
+          target: count === 1 ? "add" : Math.min(row.index, count - 2),
+          keepButton: false
+        },
+        () => runtime.removeRow?.(path, row.index)
+      );
     }
     if (interactive && runtime.reorderRow && row.canMoveUp) {
-      out.moveUp = press({ gridId: node.id, rows: count, target: row.index - 1, keepButton: true }, () => runtime.reorderRow?.(path, row.index, row.index - 1));
+      out.moveUp = press({ gridId: node.id, rows: count, target: row.index - 1, keepButton: true }, () =>
+        runtime.reorderRow?.(path, row.index, row.index - 1)
+      );
     }
     if (interactive && runtime.reorderRow && row.canMoveDown) {
-      out.moveDown = press({ gridId: node.id, rows: count, target: row.index + 1, keepButton: true }, () => runtime.reorderRow?.(path, row.index, row.index + 1));
+      out.moveDown = press({ gridId: node.id, rows: count, target: row.index + 1, keepButton: true }, () =>
+        runtime.reorderRow?.(path, row.index, row.index + 1)
+      );
     }
     return out;
   });
@@ -209,11 +236,20 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
     });
   }
 
-  const { from, inner } = drawContainer(live, node, resolved, defaultGridAdapter, state, "collection", () => html`${rows.map((row) => row.cells.map((cell) => cell.content))}`, {
-    kind: "grid",
-    label: node.legend,
-    slots: () => new Map()
-  });
+  const { from, inner } = drawContainer(
+    live,
+    node,
+    resolved,
+    defaultGridAdapter,
+    state,
+    "collection",
+    () => html`${rows.map((row) => row.cells.map((cell) => cell.content))}`,
+    {
+      kind: "grid",
+      label: node.legend,
+      slots: () => new Map()
+    }
+  );
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, node.base, inner, undefined, from !== "binding" && from !== "binding-base");
 }
@@ -232,7 +268,12 @@ function applyFocus(live: LiveContext, pending: PendingFocus): void {
   }
   if (pending.target !== "add") {
     const target = pending.target;
-    const field = live.fields().find((candidate: DrawnField) => candidate.state.row?.ownerId === pending.gridId && candidate.state.row.index === target);
+    const field = live
+      .fields()
+      .find(
+        (candidate: DrawnField) =>
+          candidate.state.row?.ownerId === pending.gridId && candidate.state.row.index === target
+      );
     if (field !== undefined && live.focusField(field.key)) {
       return;
     }
@@ -271,7 +312,9 @@ export function createDataGridFeature(): LiveFeature {
       if (owner === undefined || state.hideLabel) {
         return undefined;
       }
-      return memoryOf(draw.live).tableCells.get(owner)?.has(state.key) === true ? { ...state, hideLabel: true } : undefined;
+      return memoryOf(draw.live).tableCells.get(owner)?.has(state.key) === true
+        ? { ...state, hideLabel: true }
+        : undefined;
     },
     afterDraw(_report, live) {
       const memory = memoryOf(live);

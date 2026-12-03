@@ -1,6 +1,12 @@
 import type { JourneyReviewKit } from "./journey-review-kit.js";
 import { journeyReviewComponentIds } from "./journey-review.js";
-import { focusReviewOwner, focusReviewReturn, reviewSummaryTarget, reviewView, stopReview } from "../live/journey-review.js";
+import {
+  focusReviewOwner,
+  focusReviewReturn,
+  reviewSummaryTarget,
+  reviewView,
+  stopReview
+} from "../live/journey-review.js";
 
 /**
  * The real Check answers kit: the only module that value-imports the list's model

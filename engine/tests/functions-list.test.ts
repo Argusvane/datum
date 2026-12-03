@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FORMULA_FUNCTION_TABLE } from "../form-engine/core/expressions/function-table.js";
-import { kernelListCall, kernelListHandles, kernelMaxFormulaListItems } from "../form-engine/rules/evaluator/functions-list.js";
+import {
+  kernelListCall,
+  kernelListHandles,
+  kernelMaxFormulaListItems
+} from "../form-engine/rules/evaluator/functions-list.js";
 
 const rows: Array<[string, unknown[], unknown]> = [
   ["first", [[3, 4]], 3],
@@ -8,7 +12,11 @@ const rows: Array<[string, unknown[], unknown]> = [
   ["last", [[3, 4]], 4],
   ["last", [[]], undefined],
   ["distinct", [[1, 2, 1, "1", 2]], [1, 2, "1"]],
-  ["distinct", [[Number.NaN, Number.NaN, 0, -0, "a", "a", null, null, undefined, undefined]], [Number.NaN, 0, "a", null, undefined]],
+  [
+    "distinct",
+    [[Number.NaN, Number.NaN, 0, -0, "a", "a", null, null, undefined, undefined]],
+    [Number.NaN, 0, "a", null, undefined]
+  ],
   ["sort", [[10, 9, 1]], [1, 9, 10]],
   ["sort", [["b", "B", "a"]], ["B", "a", "b"]],
   ["sort", [[10, "9", 1]], undefined],

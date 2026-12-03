@@ -89,7 +89,16 @@ describe("date functions", () => {
   });
 
   it("a diff undoes an add at month ends, in both directions", () => {
-    const starts = ["2024-01-31", "2024-02-29", "2023-01-31", "2024-03-31", "2024-05-31", "2000-02-29", "2024-12-31", "2026-10-07"];
+    const starts = [
+      "2024-01-31",
+      "2024-02-29",
+      "2023-01-31",
+      "2024-03-31",
+      "2024-05-31",
+      "2000-02-29",
+      "2024-12-31",
+      "2026-10-07"
+    ];
     for (const start of starts) {
       for (const unit of ["months", "years"]) {
         for (let n = -30; n <= 30; n += 1) {
@@ -106,9 +115,9 @@ describe("date functions", () => {
   });
 
   it("handles every date-group name in the table except the contextual ones", () => {
-    const names = FORMULA_FUNCTION_TABLE.filter((row) => row.group === "date" && !["today", "age"].includes(row.name)).map(
-      (row) => row.name
-    );
+    const names = FORMULA_FUNCTION_TABLE.filter(
+      (row) => row.group === "date" && !["today", "age"].includes(row.name)
+    ).map((row) => row.name);
     for (const name of names) {
       expect(kernelDateHandles(name), name).toBe(true);
     }

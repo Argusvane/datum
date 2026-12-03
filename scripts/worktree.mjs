@@ -23,7 +23,19 @@
 // and the run fails if any `@argusvane/*` link, or any other link into a checkout, still resolves
 // outside the worktree.
 import { execFileSync, spawnSync } from "node:child_process";
-import { constants, cpSync, existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,7 +47,10 @@ const CACHE = /^\.(?:cache|vite|vite-temp|vitest|vitest-cache)$/;
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 /** The main worktree of the repository `cwd` belongs to: the first entry `git worktree list` prints. */
-const mainWorktree = (cwd) => git(cwd, ["worktree", "list", "--porcelain"]).split("\n")[0].replace(/^worktree /, "");
+const mainWorktree = (cwd) =>
+  git(cwd, ["worktree", "list", "--porcelain"])
+    .split("\n")[0]
+    .replace(/^worktree /, "");
 
 const inside = (path, folder) => path === folder || path.startsWith(folder + sep);
 
@@ -90,7 +105,8 @@ export function relink(modules, source, worktree) {
       if (scoped[0] === "@argusvane") problems.push(`${link} is a broken link (${written})`);
       continue;
     }
-    if (!inside(real, worktree) && (scoped[0] === "@argusvane" || inside(real, source))) problems.push(`${link} resolves to ${real}, outside the worktree`);
+    if (!inside(real, worktree) && (scoped[0] === "@argusvane" || inside(real, source)))
+      problems.push(`${link} resolves to ${real}, outside the worktree`);
   }
   return problems;
 }
@@ -98,13 +114,18 @@ export function relink(modules, source, worktree) {
 /** The worktree at `path`, created with `git worktree add` first when it does not exist. */
 function ensureWorktree(path, branch, base) {
   if (existsSync(path)) {
-    if (branch) console.log(`worktree: ${path} exists; preparing it as it is (on ${git(path, ["rev-parse", "--abbrev-ref", "HEAD"])}).`);
+    if (branch)
+      console.log(
+        `worktree: ${path} exists; preparing it as it is (on ${git(path, ["rev-parse", "--abbrev-ref", "HEAD"])}).`
+      );
     return;
   }
-  const exists = branch && spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repo }).status === 0;
+  const exists =
+    branch &&
+    spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repo }).status === 0;
   const args = ["worktree", "add", path];
   if (branch && exists) args.push(branch);
-  else if (branch) args.splice(2, 0, "-b", branch), args.push(base ?? "HEAD");
+  else if (branch) (args.splice(2, 0, "-b", branch), args.push(base ?? "HEAD"));
   else if (base) args.push(base);
   console.log(`worktree: git ${args.join(" ")}`);
   execFileSync("git", args, { cwd: repo, stdio: "inherit" });
@@ -138,7 +159,10 @@ export function main(argv) {
   for (const unit of units(worktree)) {
     const target = join(worktree, unit, "node_modules");
     const installed = join(source, unit, "node_modules");
-    const lock = (root) => (existsSync(join(root, unit, "package-lock.json")) ? readFileSync(join(root, unit, "package-lock.json")) : undefined);
+    const lock = (root) =>
+      existsSync(join(root, unit, "package-lock.json"))
+        ? readFileSync(join(root, unit, "package-lock.json"))
+        : undefined;
     const linked = existsSync(target) && lstatSync(target).isSymbolicLink();
     if (existsSync(target) && !linked && !flags.has("--force")) {
       console.log(`worktree: ${unit} keeps its node_modules (--force replaces it).`);
@@ -146,7 +170,9 @@ export function main(argv) {
       continue;
     } else if (!existsSync(installed)) {
       if (linked) rmSync(target);
-      console.log(`worktree: ${unit} is not installed in ${source}; \`node scripts/setup.mjs ${unit}\` in the worktree installs it.`);
+      console.log(
+        `worktree: ${unit} is not installed in ${source}; \`node scripts/setup.mjs ${unit}\` in the worktree installs it.`
+      );
     } else {
       rmSync(target, { recursive: true, force: true });
       if (lock(source)?.equals(lock(worktree))) {
@@ -161,7 +187,9 @@ export function main(argv) {
     if (existsSync(target)) problems.push(...relink(target, source, worktree));
   }
   if (problems.length > 0) {
-    console.error(`worktree: ${problems.length} link(s) resolve outside ${worktree} (--force replaces a kept node_modules):\n  ${problems.join("\n  ")}`);
+    console.error(
+      `worktree: ${problems.length} link(s) resolve outside ${worktree} (--force replaces a kept node_modules):\n  ${problems.join("\n  ")}`
+    );
     return 1;
   }
   console.log(`worktree: ${worktree} is ready; every @argusvane/* link resolves inside it.`);

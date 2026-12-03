@@ -30,7 +30,10 @@ function definition(): FormDefinition {
   return base;
 }
 
-async function mount(form: FormDefinition = definition(), setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
+async function mount(
+  form: FormDefinition = definition(),
+  setup?: (element: DatumFormBuilderElement) => void
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = form;
   setup?.(element);
@@ -46,10 +49,13 @@ type PropertiesPanel = HTMLElement & {
   textLocale: string | undefined;
   textCatalog: Record<string, Record<string, string>> | undefined;
 };
-const properties = (element: DatumFormBuilderElement): PropertiesPanel => shell(element).querySelector("datum-builder-properties") as PropertiesPanel;
+const properties = (element: DatumFormBuilderElement): PropertiesPanel =>
+  shell(element).querySelector("datum-builder-properties") as PropertiesPanel;
 const inspector = (element: DatumFormBuilderElement): ShadowRoot => properties(element).shadowRoot!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
-const sheet = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector("datum-form-renderer")!.shadowRoot!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const sheet = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector("datum-form-renderer")!.shadowRoot!;
 
 async function select(element: DatumFormBuilderElement, id: string): Promise<void> {
   element.builder!.controller.select(id);
@@ -87,14 +93,21 @@ describe("the panels' words come from the core table", () => {
 });
 
 describe("inspector parts follow the builder's features", () => {
-  async function formPanel(element: DatumFormBuilderElement): Promise<PropertiesPanel & { controller: BuilderController }> {
-    const panel = document.createElement("datum-builder-form-panel") as PropertiesPanel & { controller: BuilderController };
+  async function formPanel(
+    element: DatumFormBuilderElement
+  ): Promise<PropertiesPanel & { controller: BuilderController }> {
+    const panel = document.createElement("datum-builder-form-panel") as PropertiesPanel & {
+      controller: BuilderController;
+    };
     document.body.append(panel);
     panel.controller = element.builder!.controller;
     await until(() => panel.shadowRoot?.querySelector('[data-inspector-section="formulas"]'));
     return panel;
   }
-  const sections = (root: ShadowRoot): string[] => [...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map((section) => section.dataset.inspectorSection!);
+  const sections = (root: ShadowRoot): string[] =>
+    [...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map(
+      (section) => section.dataset.inspectorSection!
+    );
 
   it("leaves the Form panel's markup as it was with every feature on, and drops Formulas with logic (the form's print settings are the Print workspace's)", async () => {
     const element = await mount();
@@ -107,7 +120,14 @@ describe("inspector parts follow the builder's features", () => {
     expect(all).not.toContain("localization");
     const before = root.innerHTML;
     // Every feature named on is what no features at all draws: not a byte moves.
-    panel.inspectorFeatures = { json: true, translations: true, advancedFields: true, headerFooter: true, pdf: true, logic: true };
+    panel.inspectorFeatures = {
+      json: true,
+      translations: true,
+      advancedFields: true,
+      headerFooter: true,
+      pdf: true,
+      logic: true
+    };
     expect(root.innerHTML).toBe(before);
 
     panel.inspectorFeatures = { pdf: false };
@@ -122,9 +142,13 @@ describe("inspector parts follow the builder's features", () => {
     const element = await mount();
     await select(element, "go");
     const actions = (): string[] =>
-      [...inspector(element).querySelectorAll<HTMLOptionElement>('select[data-prop="action"] option')].map((option) => option.value);
+      [...inspector(element).querySelectorAll<HTMLOptionElement>('select[data-prop="action"] option')].map(
+        (option) => option.value
+      );
     const signatures = (): string[] =>
-      [...inspector(element).querySelectorAll<HTMLOptionElement>('select[data-prop="signature"] option')].map((option) => option.value);
+      [...inspector(element).querySelectorAll<HTMLOptionElement>('select[data-prop="signature"] option')].map(
+        (option) => option.value
+      );
     expect(actions()).toContain("pdf");
     const passkey = signatures().includes("webauthn");
     properties(element).inspectorFeatures = { pdf: false };
@@ -140,12 +164,15 @@ describe("the Languages workspace marks a translation whose source changed", () 
   /** The Languages surface's shadow root, once the workspace is open and drawn. */
   async function languages(element: DatumFormBuilderElement): Promise<ShadowRoot> {
     element.builder!.setWorkspace("languages");
-    const surface = (): ShadowRoot | null => shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
+    const surface = (): ShadowRoot | null =>
+      shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
     await until(() => surface()?.querySelector('[data-languages-row="components/fullName/label"]'));
     return surface()!;
   }
   const cell = (root: ShadowRoot): HTMLInputElement =>
-    root.querySelector<HTMLInputElement>('input[data-languages-cell="components/fullName/label"][data-languages-locale="fr-CA"]')!;
+    root.querySelector<HTMLInputElement>(
+      'input[data-languages-cell="components/fullName/label"][data-languages-locale="fr-CA"]'
+    )!;
 
   it("flags the language translated before the source changed, clears it on Confirm, and has no flag for a definition put in place", async () => {
     const element = await mount();
@@ -157,9 +184,15 @@ describe("the Languages workspace marks a translation whose source changed", () 
 
     // The source changes after fr-CA was translated: the card counts it and the cell offers Confirm.
     controller.setProperty("fullName", "label", "Your full name");
-    await until(() => shell(element).querySelector("datum-builder-languages")?.shadowRoot?.querySelector('[data-languages-lang="fr-CA"] [data-languages-stale-count]'));
+    await until(() =>
+      shell(element)
+        .querySelector("datum-builder-languages")
+        ?.shadowRoot?.querySelector('[data-languages-lang="fr-CA"] [data-languages-stale-count]')
+    );
     root = shell(element).querySelector("datum-builder-languages")!.shadowRoot!;
-    expect(root.querySelector('[data-languages-lang="fr-CA"] [data-languages-stale-count]')!.textContent).toBe("1 source changed");
+    expect(root.querySelector('[data-languages-lang="fr-CA"] [data-languages-stale-count]')!.textContent).toBe(
+      "1 source changed"
+    );
     expect(cell(root).value).toBe("Nom complet");
 
     // Confirming says the translation still reads right: the flag goes, the text stays, one undo step.
@@ -201,13 +234,21 @@ describe("a choice field with no options says so on the canvas", () => {
     hint(element, "empty")!.click();
     const controller = element.builder!.controller;
     expect(controller.selectedComponentId()).toBe("empty");
-    const dialog = (): HTMLDialogElement | null => inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
+    const dialog = (): HTMLDialogElement | null =>
+      inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
     await until(() => dialog());
     type(dialog()!.querySelector<HTMLInputElement>("[data-options-new='value']")!, "a");
     type(dialog()!.querySelector<HTMLInputElement>("[data-options-new='label']")!, "A");
     dialog()!.querySelector<HTMLButtonElement>("[data-options-apply]")!.click();
     await until(() => !hint(element, "empty"));
-    expect((controller.snapshot().children!.content!.find((node) => node.id === "empty")!.configuration as Record<string, unknown>).options).toEqual([{ value: "a", label: "A" }]);
+    expect(
+      (
+        controller.snapshot().children!.content!.find((node) => node.id === "empty")!.configuration as Record<
+          string,
+          unknown
+        >
+      ).options
+    ).toEqual([{ value: "a", label: "A" }]);
   });
 
   it("asks about unapplied edits before it moves the selection, and opens nothing while that is asked", async () => {
@@ -232,7 +273,8 @@ describe("the hint clicked under the unsaved prompt", () => {
     const box = inspector(element).querySelector<HTMLInputElement>('[data-prop="label"]')!;
     type(box, "Changed");
     box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    const hint = (): HTMLButtonElement | null => sheet(element).querySelector<HTMLButtonElement>('[data-component-id="empty"] [data-no-options]');
+    const hint = (): HTMLButtonElement | null =>
+      sheet(element).querySelector<HTMLButtonElement>('[data-component-id="empty"] [data-no-options]');
     await until(() => hint());
     hint()!.click();
     await until(() => inspector(element).querySelector("dialog[data-unsaved-prompt]"));
@@ -247,7 +289,8 @@ describe("the hint clicked under the unsaved prompt", () => {
     const box = inspector(element).querySelector<HTMLInputElement>('[data-prop="label"]')!;
     type(box, "Changed");
     box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    const hint = (): HTMLButtonElement | null => sheet(element).querySelector<HTMLButtonElement>('[data-component-id="empty"] [data-no-options]');
+    const hint = (): HTMLButtonElement | null =>
+      sheet(element).querySelector<HTMLButtonElement>('[data-component-id="empty"] [data-no-options]');
     await until(() => hint());
     hint()!.click();
     await until(() => inspector(element).querySelector("dialog[data-unsaved-prompt]"));

@@ -42,10 +42,17 @@ export interface HostCheckReport {
 }
 
 export function buildReport(target: HostTarget, outcome: RunOutcome, argv: readonly string[]): HostCheckReport {
-  const count = (status: CaseResult["status"]): number => outcome.results.filter((result) => result.status === status).length;
+  const count = (status: CaseResult["status"]): number =>
+    outcome.results.filter((result) => result.status === status).length;
   return {
     schemaVersion: 1,
-    suite: { name: "@argusvane/datum-conformance-suite", version: KIT_VERSION, command: KIT_NAME, caseSet: CASE_SET_ID, caseCount: CASES.length },
+    suite: {
+      name: "@argusvane/datum-conformance-suite",
+      version: KIT_VERSION,
+      command: KIT_NAME,
+      caseSet: CASE_SET_ID,
+      caseCount: CASES.length
+    },
     run: {
       id: randomUUID(),
       startedAt: outcome.startedAt.toISOString(),
@@ -54,7 +61,12 @@ export function buildReport(target: HostTarget, outcome: RunOutcome, argv: reado
       modes: ["host"],
       argv: redactArgv(argv)
     },
-    environment: { node: process.version, platform: process.platform, arch: process.arch, ci: Boolean(process.env["CI"]) },
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      ci: Boolean(process.env["CI"])
+    },
     host: {
       baseUrl: target.baseUrl,
       capabilities: [...target.capabilities],
@@ -64,7 +76,11 @@ export function buildReport(target: HostTarget, outcome: RunOutcome, argv: reado
       pdfBindings: target.pdfBindings,
       signingForm: target.signingForm ?? null,
       buildForm: target.buildForm ?? null,
-      headerNames: { all: Object.keys(target.headers), person: Object.keys(target.personHeaders), otherPerson: Object.keys(target.otherPersonHeaders) },
+      headerNames: {
+        all: Object.keys(target.headers),
+        person: Object.keys(target.personHeaders),
+        otherPerson: Object.keys(target.otherPersonHeaders)
+      },
       csrf: target.csrf ?? null,
       timeoutMs: target.timeoutMs,
       requestsSent: outcome.requestsSent,
@@ -75,7 +91,11 @@ export function buildReport(target: HostTarget, outcome: RunOutcome, argv: reado
     verdict: outcome.verdict,
     exitCode: outcome.exitCode,
     reasons: outcome.reasons,
-    results: outcome.results.map((result) => ({ ...result, durationMs: Math.round(result.durationMs), runner: "host" as const }))
+    results: outcome.results.map((result) => ({
+      ...result,
+      durationMs: Math.round(result.durationMs),
+      runner: "host" as const
+    }))
   };
 }
 
@@ -139,7 +159,9 @@ function row(result: HostCheckReport["results"][number]): string {
 export function renderReportMarkdown(report: HostCheckReport): string {
   const lines: string[] = [];
   lines.push(`# Datum host check: ${report.verdict}`);
-  lines.push(`Kit ${report.suite.version} (case set ${report.suite.caseSet}) | ${report.run.startedAt} | ${duration(report.run.durationMs)} | exit ${report.exitCode}`);
+  lines.push(
+    `Kit ${report.suite.version} (case set ${report.suite.caseSet}) | ${report.run.startedAt} | ${duration(report.run.durationMs)} | exit ${report.exitCode}`
+  );
   const host = report.host;
   lines.push(
     `Host: ${host.baseUrl} | capabilities ${host.capabilities.join(", ")} | api ${host.paths.api}, assets ${host.paths.assets} | builder ${host.builderEnabled ? "on" : "off"} | pdf signing ${host.pdfSigning ? "yes" : "no"} | csrf ${host.csrf !== null ? `${host.csrf.cookie} -> ${host.csrf.header}` : "none"} | requests ${host.requestsSent}`
@@ -151,7 +173,8 @@ export function renderReportMarkdown(report: HostCheckReport): string {
   }
   lines.push("## Preflight");
   if (host.preflight.probes.length === 0) lines.push("No probe ran.");
-  for (const probe of host.preflight.probes) lines.push(`- ${probe.id}: ${probe.status.toUpperCase()} ${probe.message}`);
+  for (const probe of host.preflight.probes)
+    lines.push(`- ${probe.id}: ${probe.status.toUpperCase()} ${probe.message}`);
   lines.push("");
   lines.push("| Status | Count |");
   lines.push("|---|---|");
@@ -163,7 +186,9 @@ export function renderReportMarkdown(report: HostCheckReport): string {
   lines.push("| Capability | Pass | Fail | Skip | Exercised |");
   lines.push("|---|---|---|---|---|");
   for (const summary of report.capabilities) {
-    lines.push(`| ${summary.capability} | ${summary.pass} | ${summary.fail} | ${summary.skip} | ${summary.exercised ? "yes" : "NO"} |`);
+    lines.push(
+      `| ${summary.capability} | ${summary.pass} | ${summary.fail} | ${summary.skip} | ${summary.exercised ? "yes" : "NO"} |`
+    );
   }
   lines.push("");
   const failures = report.results.filter((result) => result.status === "FAIL");
@@ -179,7 +204,9 @@ export function renderReportMarkdown(report: HostCheckReport): string {
       lines.push("```");
       lines.push(failure.observed);
       for (const exchange of failure.exchanges) {
-        lines.push(`${exchange.method} ${exchange.path} (${exchange.who}) -> ${exchange.status} ${exchange.contentType} ${Math.round(exchange.elapsedMs)} ms${exchange.problems.length > 0 ? ` [${exchange.problems.join("; ")}]` : ""}`);
+        lines.push(
+          `${exchange.method} ${exchange.path} (${exchange.who}) -> ${exchange.status} ${exchange.contentType} ${Math.round(exchange.elapsedMs)} ms${exchange.problems.length > 0 ? ` [${exchange.problems.join("; ")}]` : ""}`
+        );
         if (exchange.excerpt !== "") lines.push(`  ${exchange.excerpt}`);
       }
       lines.push("```");
@@ -188,14 +215,22 @@ export function renderReportMarkdown(report: HostCheckReport): string {
   lines.push("");
   const skipped = report.results.filter((result) => result.status === "SKIP");
   lines.push("## Skipped (assumptions)");
-  lines.push(skipped.length === 0 ? "None." : skipped.map((result) => `- ${result.id} ${result.title}: ${result.observed}`).join("\n"));
+  lines.push(
+    skipped.length === 0
+      ? "None."
+      : skipped.map((result) => `- ${result.id} ${result.title}: ${result.observed}`).join("\n")
+  );
   lines.push("");
   lines.push("## All results by capability");
   for (const summary of report.capabilities) {
     const members = report.results.filter((result) => result.capability === summary.capability);
     lines.push(`### ${summary.capability} (${members.length})`);
     if (members.length === 0) {
-      lines.push(host.preflight.ok ? "No case ran (the kit has no case for it yet, or the filters left none)." : "Not run: the preflight stopped the run.");
+      lines.push(
+        host.preflight.ok
+          ? "No case ran (the kit has no case for it yet, or the filters left none)."
+          : "Not run: the preflight stopped the run."
+      );
     } else {
       lines.push(...HEADER, ...members.map(row));
     }
@@ -203,7 +238,9 @@ export function renderReportMarkdown(report: HostCheckReport): string {
   }
   lines.push("## Environment");
   lines.push("```");
-  lines.push(`node ${report.environment.node} on ${report.environment.platform}/${report.environment.arch}${report.environment.ci ? " (CI)" : ""}`);
+  lines.push(
+    `node ${report.environment.node} on ${report.environment.platform}/${report.environment.arch}${report.environment.ci ? " (CI)" : ""}`
+  );
   lines.push(`argv ${report.run.argv.join(" ")}`);
   lines.push("```");
   lines.push("");

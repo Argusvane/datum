@@ -1,5 +1,11 @@
 import { DEFAULT_PDF_PAGE_SETUP } from "@argusvane/datum-engine/core";
-import { PDF_KERNEL_FALLBACKS, PLAIN_PDF_THEME, resolvePdfTheme, type PdfBlock, type PdfDocument } from "@argusvane/datum-engine/render";
+import {
+  PDF_KERNEL_FALLBACKS,
+  PLAIN_PDF_THEME,
+  resolvePdfTheme,
+  type PdfBlock,
+  type PdfDocument
+} from "@argusvane/datum-engine/render";
 
 /** A model-level document (blocks the kernel draws as given, under the plain theme's geometry), for checks that bypass the form builder. */
 export function document(blocks: PdfBlock[]): PdfDocument {

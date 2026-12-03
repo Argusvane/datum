@@ -26,7 +26,8 @@ async function mount(): Promise<DatumFormBuilderElement> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const surface = (element: DatumFormBuilderElement): ShadowRoot | null => shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
+const surface = (element: DatumFormBuilderElement): ShadowRoot | null =>
+  shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
 
 /** The inspector's pointer button for the selected component, once drawn. */
 async function pointer(element: DatumFormBuilderElement, componentId: string): Promise<HTMLButtonElement> {
@@ -36,7 +37,8 @@ async function pointer(element: DatumFormBuilderElement, componentId: string): P
   return props()!.querySelector<HTMLButtonElement>("[data-open-in-languages]")!;
 }
 
-const rowKeys = (root: ParentNode): string[] => [...root.querySelectorAll("[data-languages-row]")].map((row) => row.getAttribute("data-languages-row")!);
+const rowKeys = (root: ParentNode): string[] =>
+  [...root.querySelectorAll("[data-languages-row]")].map((row) => row.getAttribute("data-languages-row")!);
 
 function expectFilteredTo(root: ShadowRoot, prefix: string): void {
   const keys = rowKeys(root);
@@ -44,7 +46,9 @@ function expectFilteredTo(root: ShadowRoot, prefix: string): void {
   expect(keys.every((key) => key.startsWith(prefix))).toBe(true);
   expect(root.querySelector<HTMLSelectElement>("[data-languages-status]")!.value).toBe("all");
   expect(root.querySelector<HTMLInputElement>("[data-languages-search]")!.value).toBe("");
-  expect(root.querySelector('[data-languages-group][aria-pressed="true"]')?.getAttribute("data-languages-group")).toBe("all");
+  expect(root.querySelector('[data-languages-group][aria-pressed="true"]')?.getAttribute("data-languages-group")).toBe(
+    "all"
+  );
 }
 
 describe("Open in Languages from the inspector", () => {
@@ -99,13 +103,19 @@ describe("Open in Languages from the Header & footer panel", () => {
     const definition = sampleDefinition();
     definition.root.configuration = {
       ...(definition.root.configuration as Record<string, unknown>),
-      chrome: { header: [{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome" }] }
+      chrome: {
+        header: [
+          { id: "title", type: "form-title" },
+          { id: "welcome", type: "text", text: "Welcome" }
+        ]
+      }
     };
     element.definition = definition;
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     shell(element).querySelector<HTMLButtonElement>('[data-strip] [data-panel="chrome"]')!.click();
-    const panel = (): ShadowRoot | null => shell(element).querySelector("datum-builder-chrome-panel")?.shadowRoot ?? null;
+    const panel = (): ShadowRoot | null =>
+      shell(element).querySelector("datum-builder-chrome-panel")?.shadowRoot ?? null;
     await until(() => panel()?.querySelector('[data-chrome-part-id="welcome"] [data-open-in-languages]'));
     // The form-title part has no text of its own: it draws no line.
     expect(panel()!.querySelector('[data-chrome-part-id="title"] [data-translation-pointer]')).toBeNull();

@@ -66,7 +66,10 @@ describe("grid column cap", () => {
     expect(html).toContain("late");
     expect(html.length).toBeLessThan(200_000);
 
-    const folded = foldGridChildrenIntoColumns(root.children?.content?.[0]?.children, gridColumnSlotIds({ columns: 300_000 }));
+    const folded = foldGridChildrenIntoColumns(
+      root.children?.content?.[0]?.children,
+      gridColumnSlotIds({ columns: 300_000 })
+    );
     expect(folded?.column_12?.map((node) => node.id)).toEqual(["late"]);
     expect(Object.keys(folded ?? {})).toHaveLength(12);
   });

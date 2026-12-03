@@ -8,7 +8,13 @@
  * default's.
  */
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
-import { isStale, sourceHash, writeTranslation, writeTranslationEntry, type FormTranslations } from "../../core/localization/translations.js";
+import {
+  isStale,
+  sourceHash,
+  writeTranslation,
+  writeTranslationEntry,
+  type FormTranslations
+} from "../../core/localization/translations.js";
 import { isRecord } from "../../core/util/values.js";
 import { collectPdfReferences } from "./collect-pdf.js";
 import { collectTranslationTextReferences } from "./collect-translation-texts.js";
@@ -20,8 +26,16 @@ function pdfTextDefaults(pdf: PdfConfiguration | undefined): Map<string, unknown
   for (const reference of collectPdfReferences(pdf)) {
     const { layout, binding } = reference.site;
     if (reference.kind === "pdf-text" && reference.target.type === "template" && layout?.kind === "generated") {
-      out.set(JSON.stringify([layout.id, "nodes", reference.site.nodeId, reference.site.property]), reference.target.text);
-    } else if (reference.kind === "pdf-source-template" && reference.target.type === "template" && binding !== undefined && layout !== undefined) {
+      out.set(
+        JSON.stringify([layout.id, "nodes", reference.site.nodeId, reference.site.property]),
+        reference.target.text
+      );
+    } else if (
+      reference.kind === "pdf-source-template" &&
+      reference.target.type === "template" &&
+      binding !== undefined &&
+      layout !== undefined
+    ) {
       const declared = (layouts[layout.index] as Record<string, unknown>)[binding.list] as unknown[];
       const entry = declared[binding.index] as Record<string, unknown>;
       const key = binding.list === "fields" ? entry.pdfField : entry.id;
@@ -39,7 +53,11 @@ function pdfTextDefaults(pdf: PdfConfiguration | undefined): Map<string, unknown
  * blank goes, and one as fresh as a plain default was stays fresh. The same map when none
  * changes.
  */
-export function rewritePdfTextTranslations(map: FormTranslations | undefined, pdf: PdfConfiguration | undefined, rewrite: (text: string) => string): FormTranslations | undefined {
+export function rewritePdfTextTranslations(
+  map: FormTranslations | undefined,
+  pdf: PdfConfiguration | undefined,
+  rewrite: (text: string) => string
+): FormTranslations | undefined {
   const references = collectTranslationTextReferences(map, pdf);
   if (references.length === 0) {
     return map;
@@ -64,7 +82,10 @@ export function rewritePdfTextTranslations(map: FormTranslations | undefined, pd
     const before = defaults.get(JSON.stringify([layoutId, list, key, property]));
     const stored = sourceOf(next, reference.site.path);
     const fresh = typeof before === "string" && stored !== undefined && !isStale({ text, source: stored }, before);
-    next = writeTranslationEntry(next, locale!, address, { text: worded, source: fresh ? sourceHash(rewrite(before as string)) : (stored ?? "") });
+    next = writeTranslationEntry(next, locale!, address, {
+      text: worded,
+      source: fresh ? sourceHash(rewrite(before as string)) : (stored ?? "")
+    });
   }
   return next;
 }

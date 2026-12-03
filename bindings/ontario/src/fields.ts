@@ -20,9 +20,34 @@
  * are degraded (the component words its own hint, so the renderer folds them into it); prefix, suffix,
  * placeholder and hideLabel are none.
  */
-import { tooltipIdOf, type CheckboxesFieldState, type FieldAdapter, type FieldEvents, type FieldState, type NumberFieldState, type RadioFieldState, type SelectFieldState, type TextFieldState, type TextareaFieldState } from "../../../engine/form-engine/render/live/contract.js";
+import {
+  tooltipIdOf,
+  type CheckboxesFieldState,
+  type FieldAdapter,
+  type FieldEvents,
+  type FieldState,
+  type NumberFieldState,
+  type RadioFieldState,
+  type SelectFieldState,
+  type TextFieldState,
+  type TextareaFieldState
+} from "../../../engine/form-engine/render/live/contract.js";
 import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
-import { applyModes, boxesIn, captionOf, countOf, describedHint, hintJson, keepDescription, languageOf, messageOf, noticesOf, readyOf, reflectDescription, type Lit } from "./shared.js";
+import {
+  applyModes,
+  boxesIn,
+  captionOf,
+  countOf,
+  describedHint,
+  hintJson,
+  keepDescription,
+  languageOf,
+  messageOf,
+  noticesOf,
+  readyOf,
+  reflectDescription,
+  type Lit
+} from "./shared.js";
 
 const TEXT_CAPABILITIES = {
   notice: "drawn",
@@ -43,11 +68,14 @@ const tooltipOf = (s: FieldState): string | undefined => {
 /** `hint-expander` as the JSON string Ontario parses: the help word opens it, the tooltip is its content. */
 const expanderOf = (s: FieldState): string | undefined => {
   const tooltip = tooltipOf(s);
-  return tooltip === undefined ? undefined : JSON.stringify({ hint: s.words("tooltipHelp"), content: tooltip, hintContentType: "string" });
+  return tooltip === undefined
+    ? undefined
+    : JSON.stringify({ hint: s.words("tooltipHelp"), content: tooltip, hintContentType: "string" });
 };
 
 /** The fieldset inside a group component (radios, checkboxes), where its description lives. */
-const groupBox = (field: HTMLElement, tag: string): HTMLElement | null => field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
+const groupBox = (field: HTMLElement, tag: string): HTMLElement | null =>
+  field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
 
 export function createFields(lit: Lit): {
   text: FieldAdapter<TextFieldState>;
@@ -66,10 +94,13 @@ export function createFields(lit: Lit): {
    */
   const tooltipCopy = (s: FieldState) => {
     const tooltip = tooltipOf(s);
-    return tooltip === undefined ? nothing : html`<span hidden id=${tooltipIdOf(s.id)} data-describes data-tooltip-copy>${tooltip}</span>`;
+    return tooltip === undefined
+      ? nothing
+      : html`<span hidden id=${tooltipIdOf(s.id)} data-describes data-tooltip-copy>${tooltip}</span>`;
   };
 
-  const valueOf = (event: Event): string => String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
+  const valueOf = (event: Event): string =>
+    String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
 
   /** Attributes Ontario has no prop for, set on the box inside after every draw. */
   const boxAttributes = (field: HTMLElement, tag: string, s: Partial<TextFieldState>): void => {
@@ -77,7 +108,8 @@ export function createFields(lit: Lit): {
       if (box instanceof HTMLSelectElement) {
         continue;
       }
-      const set = (name: string, value: string | undefined): void => (value === undefined ? box.removeAttribute(name) : box.setAttribute(name, value));
+      const set = (name: string, value: string | undefined): void =>
+        value === undefined ? box.removeAttribute(name) : box.setAttribute(name, value);
       set("spellcheck", s.spellcheck === undefined ? undefined : String(s.spellcheck));
       set("inputmode", s.inputMode);
       set("autocomplete", s.autocomplete);
@@ -150,7 +182,8 @@ export function createFields(lit: Lit): {
 
   // ── Number: a text box with a numeric keyboard (ontario-input has no type="number") ─────
   /** What the box reports: what reads as a number as one, an emptied box as "", else the text as typed (validation says what is wrong). */
-  const reported = (typed: string, locale: string): number | string => (typed.trim() === "" ? "" : (readTypedNumber(typed.trim(), locale) ?? typed));
+  const reported = (typed: string, locale: string): number | string =>
+    typed.trim() === "" ? "" : (readTypedNumber(typed.trim(), locale) ?? typed);
   /** The box's text already stands for the stored number ("0002", "1,000"): left as typed, so the caret keeps its place. */
   const standsFor = (typed: string, stored: string, locale: string): boolean => {
     if (typed.trim() === "" || stored === "") {
@@ -220,7 +253,8 @@ export function createFields(lit: Lit): {
       applyModes(field, "ontario-dropdown-list", s);
       describe(field, "ontario-dropdown-list", () => boxesIn(field, "ontario-dropdown-list")[0]).after();
     },
-    connect: (field) => describe(field, "ontario-dropdown-list", () => boxesIn(field, "ontario-dropdown-list")[0]).connect(),
+    connect: (field) =>
+      describe(field, "ontario-dropdown-list", () => boxesIn(field, "ontario-dropdown-list")[0]).connect(),
     ready: readyOf("ontario-dropdown-list"),
     focusTarget: (field) => boxesIn(field, "ontario-dropdown-list")[0]
   };
@@ -258,7 +292,12 @@ export function createFields(lit: Lit): {
       applyModes(field, "ontario-radio-buttons", s);
       reflectDescription(field, field.querySelector("ontario-radio-buttons"), groupBox(field, "ontario-radio-buttons"));
     },
-    connect: (field) => keepDescription(field, () => field.querySelector("ontario-radio-buttons"), () => groupBox(field, "ontario-radio-buttons")),
+    connect: (field) =>
+      keepDescription(
+        field,
+        () => field.querySelector("ontario-radio-buttons"),
+        () => groupBox(field, "ontario-radio-buttons")
+      ),
     ready: readyOf("ontario-radio-buttons"),
     // A radio, never the group's fieldset: the checked one, else the first.
     focusTarget(field) {
@@ -291,7 +330,12 @@ export function createFields(lit: Lit): {
       applyModes(field, "ontario-checkboxes", s);
       reflectDescription(field, field.querySelector("ontario-checkboxes"), groupBox(field, "ontario-checkboxes"));
     },
-    connect: (field) => keepDescription(field, () => field.querySelector("ontario-checkboxes"), () => groupBox(field, "ontario-checkboxes")),
+    connect: (field) =>
+      keepDescription(
+        field,
+        () => field.querySelector("ontario-checkboxes"),
+        () => groupBox(field, "ontario-checkboxes")
+      ),
     ready: readyOf("ontario-checkboxes"),
     focusTarget(field) {
       const boxes = boxesIn(field, "ontario-checkboxes") as HTMLInputElement[];

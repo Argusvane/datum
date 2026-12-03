@@ -64,7 +64,8 @@ export interface ValidationMessageEntry {
  * form that authors nothing shows, so the messages editor can show it as the fallback and
  * offer it as a starting point.
  */
-export type HostValidationCode = string | { code: string; label?: string | undefined; message?: LocalizedText | undefined };
+export type HostValidationCode =
+  string | { code: string; label?: string | undefined; message?: LocalizedText | undefined };
 
 export interface InspectorChoice {
   value: string;
@@ -224,7 +225,9 @@ export interface BuilderDrawingSource {
   /** Which adapter drew the component with this id, once the canvas has drawn it. */
   adapterOf(componentId: string): InspectorDrawnBy | undefined;
   /** What the surface answers for a type's drawing capabilities (`LiveForm.capabilitiesOf`); `undefined` for a type nothing draws. */
-  capabilitiesOf(type: string): { readonly answers: Readonly<Partial<Record<DrawingCapabilityId, DrawingSupport>>> } | undefined;
+  capabilitiesOf(
+    type: string
+  ): { readonly answers: Readonly<Partial<Record<DrawingCapabilityId, DrawingSupport>>> } | undefined;
   /** The name the form is drawn under: the binding's label. */
   bindingLabel(): string;
 }
@@ -302,7 +305,10 @@ function readConfigValue(node: ComponentNode, path: string): unknown {
 function suggestedValidationCodes(
   node: ComponentNode,
   hostCodes: readonly HostValidationCode[]
-): Pick<NonNullable<InspectorField["messagesEditor"]>, "scope" | "usedCodes" | "engineCodes" | "hostCodes" | "defaults"> {
+): Pick<
+  NonNullable<InspectorField["messagesEditor"]>,
+  "scope" | "usedCodes" | "engineCodes" | "hostCodes" | "defaults"
+> {
   const used = new Set(validationCodesRaisedBy(node));
   const usedCodes = ENGINE_VALIDATION_CODES.filter((entry) => used.has(entry.code));
   const engineCodes = ENGINE_VALIDATION_CODES.filter((entry) => !used.has(entry.code));
@@ -378,7 +384,10 @@ function toInspectorField(
   // panel says what the form will do rather than showing a blank that means the same thing.
   // What a hidden answer does is read off the component itself: one that asks to be required or
   // validated while hidden keeps and sends it (`defaultHiddenValueBehaviorFor`).
-  const fallback = field.propertyPath === HIDDEN_VALUE_FIELD.propertyPath ? defaultHiddenValueBehaviorFor(node.configuration) : field.defaultValue;
+  const fallback =
+    field.propertyPath === HIDDEN_VALUE_FIELD.propertyPath
+      ? defaultHiddenValueBehaviorFor(node.configuration)
+      : field.defaultValue;
   const rawValue = stored === undefined ? fallback : stored;
   // A `localized-text` field is a translatable string: a plain box for the default
   // language, nothing more. Its translations are the Languages workspace's.
@@ -413,7 +422,8 @@ function toInspectorField(
       choices = supplied.map((choice) => ({ ...choice }));
     }
   }
-  const suggestions = field.type === "path" ? (fieldChoices?.(field) ?? []).map((choice) => ({ ...choice })) : undefined;
+  const suggestions =
+    field.type === "path" ? (fieldChoices?.(field) ?? []).map((choice) => ({ ...choice })) : undefined;
   const optionsEditor =
     control === "options"
       ? {
@@ -436,7 +446,10 @@ function toInspectorField(
             label: resolveLocalizedText(row.label, locale) ?? row.value,
             target: storedValueMapEntry(rawValue, row.value)
           })),
-          targets: field.valueMap.targets.map((choice) => ({ value: choice.value, label: resolveLocalizedText(choice.label, locale) ?? choice.value })),
+          targets: field.valueMap.targets.map((choice) => ({
+            value: choice.value,
+            label: resolveLocalizedText(choice.label, locale) ?? choice.value
+          })),
           byOrder: { ...field.valueMap.byOrder },
           sameLabel: resolveLocalizedText(field.valueMap.sameLabel, locale) ?? "",
           byOrderLabel: resolveLocalizedText(field.valueMap.byOrderLabel, locale) ?? "",
@@ -528,7 +541,9 @@ function storedValueMapEntry(stored: unknown, key: string): string {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
     return "";
   }
-  const entry = Object.prototype.hasOwnProperty.call(stored, key) ? (stored as Record<string, unknown>)[key] : undefined;
+  const entry = Object.prototype.hasOwnProperty.call(stored, key)
+    ? (stored as Record<string, unknown>)[key]
+    : undefined;
   return typeof entry === "string" ? entry : "";
 }
 
@@ -577,7 +592,8 @@ const FORM_ROOT_FIELDS: PropertyEditorField[] = [
     type: "chrome-editor",
     propertyPath: "chrome.header",
     label: "Header",
-    description: "What the form shows above its fields: a logo, its title, instructions, where the language switcher goes."
+    description:
+      "What the form shows above its fields: a logo, its title, instructions, where the language switcher goes."
   },
   {
     id: "chrome.footer",
@@ -1000,7 +1016,9 @@ export function inspectorHints(node: ComponentNode, words?: BuilderTextOptions):
   const calculation = (node.rules as Record<string, unknown> | undefined)?.value;
   const text = ruleText(calculation);
   const calculated = text === undefined ? calculation !== null && typeof calculation === "object" : text.trim() !== "";
-  const hints: InspectorNotice[] = calculated ? [{ fieldId: "value", message: builderText("inspector.hint.calculated", undefined, words) }] : [];
+  const hints: InspectorNotice[] = calculated
+    ? [{ fieldId: "value", message: builderText("inspector.hint.calculated", undefined, words) }]
+    : [];
   const suggested = suggestedPatternPreset(node);
   if (suggested) {
     hints.push({ fieldId: PATTERN_PRESET_PATH, message: builderText(suggested.suggestKey, undefined, words) });
@@ -1072,7 +1090,9 @@ export function suggestedPatternPreset(node: ComponentNode): PatternPreset | und
   if (node.type !== "text" || storedPattern(node) !== "") {
     return undefined;
   }
-  return readControlHints(configurationOf(node)).inputMode === "email" ? PATTERN_PRESETS.find((preset) => preset.id === "email") : undefined;
+  return readControlHints(configurationOf(node)).inputMode === "email"
+    ? PATTERN_PRESETS.find((preset) => preset.id === "email")
+    : undefined;
 }
 
 /** The property writes that choosing `choice` in the Format box asks for, in the order they are made; none for "custom" or an unknown value. */
@@ -1091,7 +1111,9 @@ export function patternPresetWrites(node: ComponentNode, choice: string): Array<
     return [];
   }
   // Any text: the pattern goes, and the message with it only while it is a preset's own wording.
-  const own = PATTERN_PRESETS.some((entry) => JSON.stringify(entry.message) === JSON.stringify(configuration.patternMessage));
+  const own = PATTERN_PRESETS.some(
+    (entry) => JSON.stringify(entry.message) === JSON.stringify(configuration.patternMessage)
+  );
   return [{ path: "pattern", value: undefined }, ...(own ? [{ path: "patternMessage", value: undefined }] : [])];
 }
 
@@ -1107,7 +1129,9 @@ export function patternPresetField(node: ComponentNode, words?: BuilderTextOptio
     choices: [
       { value: "", label: builderText("inspector.preset.none", undefined, words) },
       ...PATTERN_PRESETS.map((preset) => ({ value: preset.id, label: builderText(preset.labelKey, undefined, words) })),
-      ...(value === PATTERN_PRESET_CUSTOM ? [{ value: PATTERN_PRESET_CUSTOM, label: builderText("inspector.preset.custom", undefined, words) }] : [])
+      ...(value === PATTERN_PRESET_CUSTOM
+        ? [{ value: PATTERN_PRESET_CUSTOM, label: builderText("inspector.preset.custom", undefined, words) }]
+        : [])
     ]
   };
 }
@@ -1116,12 +1140,18 @@ export function patternPresetField(node: ComponentNode, words?: BuilderTextOptio
 function withPatternPresetField(sections: InspectorSection[], field: InspectorField): InspectorSection[] {
   return sections.map((section) => {
     const at = section.fields.findIndex((entry) => entry.propertyPath === "pattern");
-    return at < 0 ? section : { ...section, fields: [...section.fields.slice(0, at), field, ...section.fields.slice(at)] };
+    return at < 0
+      ? section
+      : { ...section, fields: [...section.fields.slice(0, at), field, ...section.fields.slice(at)] };
   });
 }
 
 /** `model` with its Format box (when it has one) drawn afresh in `words`: the builder's language reaches it though the model was built without. */
-export function rewordPatternPreset(model: InspectorModel, node: ComponentNode, words?: BuilderTextOptions): InspectorModel {
+export function rewordPatternPreset(
+  model: InspectorModel,
+  node: ComponentNode,
+  words?: BuilderTextOptions
+): InspectorModel {
   const fresh = patternPresetField(node, words);
   return {
     ...model,
@@ -1155,49 +1185,66 @@ export function buildInspectorModel(
   const fields =
     node.type === "number" &&
     composed.sections.length === 0 &&
-    !declaredFields.some((field) => field.propertyPath === NUMBER_MIN_FIELD.propertyPath || field.propertyPath === NUMBER_MAX_FIELD.propertyPath)
+    !declaredFields.some(
+      (field) =>
+        field.propertyPath === NUMBER_MIN_FIELD.propertyPath || field.propertyPath === NUMBER_MAX_FIELD.propertyPath
+    )
       ? insertAfterRequired(declaredFields, [NUMBER_MIN_FIELD, NUMBER_MAX_FIELD])
       : declaredFields;
   const fieldById = new Map(fields.map((field) => [field.id, field]));
 
   let sections: InspectorSection[];
   if (composed.sections.length > 0) {
-    sections = composed.sections.map((section) => ({
-      id: section.id,
-      title: resolveLocalizedText(section.title, locale),
-      fields: section.fieldIds
-        .map((id) => fieldById.get(id))
-        .filter((field): field is PropertyEditorField => field !== undefined && fieldShown(node, field))
-        .map((field) => toInspectorField(node, field, locale, dataSourceIds, validationCodes, frameChoices, options.fieldChoices, options.placeholder))
-    }))
-    // A section that opts in (`hideWhenEmpty`) is not drawn as an empty heading when
-    // every field it lists is absent for this node. No other section changes.
-    .filter((section, index) => section.fields.length > 0 || composed.sections[index]!.hideWhenEmpty !== true);
+    sections = composed.sections
+      .map((section) => ({
+        id: section.id,
+        title: resolveLocalizedText(section.title, locale),
+        fields: section.fieldIds
+          .map((id) => fieldById.get(id))
+          .filter((field): field is PropertyEditorField => field !== undefined && fieldShown(node, field))
+          .map((field) =>
+            toInspectorField(
+              node,
+              field,
+              locale,
+              dataSourceIds,
+              validationCodes,
+              frameChoices,
+              options.fieldChoices,
+              options.placeholder
+            )
+          )
+      }))
+      // A section that opts in (`hideWhenEmpty`) is not drawn as an empty heading when
+      // every field it lists is absent for this node. No other section changes.
+      .filter((section, index) => section.fields.length > 0 || composed.sections[index]!.hideWhenEmpty !== true);
   } else {
     // No declared sections: gather the flat field list into the natural groups, keeping
     // authored order within each, and leaving out a field whose `visibleWhen` does not hold.
     // Groups nothing landed in are not rendered at all.
-    const grouped = new Map<string, PropertyEditorField[]>(
-      GROUPED_SECTIONS.map((section) => [section.id, []])
-    );
+    const grouped = new Map<string, PropertyEditorField[]>(GROUPED_SECTIONS.map((section) => [section.id, []]));
     for (const field of fields) {
       if (fieldShown(node, field)) {
         grouped.get(naturalSectionFor(field, node.type))?.push(field);
       }
     }
-    sections = GROUPED_SECTIONS.filter((section) => (grouped.get(section.id) ?? []).length > 0).map(
-      (section) => ({
-        id: section.id,
-        // The root's text properties are form-wide settings, and the panel says so.
-        title:
-          section.id === "content" && node.type === FORM_ROOT_COMPONENT_TYPE
-            ? "Form settings"
-            : section.title,
-        fields: (grouped.get(section.id) ?? []).map((field) =>
-          toInspectorField(node, field, locale, dataSourceIds, validationCodes, frameChoices, options.fieldChoices, options.placeholder)
+    sections = GROUPED_SECTIONS.filter((section) => (grouped.get(section.id) ?? []).length > 0).map((section) => ({
+      id: section.id,
+      // The root's text properties are form-wide settings, and the panel says so.
+      title: section.id === "content" && node.type === FORM_ROOT_COMPONENT_TYPE ? "Form settings" : section.title,
+      fields: (grouped.get(section.id) ?? []).map((field) =>
+        toInspectorField(
+          node,
+          field,
+          locale,
+          dataSourceIds,
+          validationCodes,
+          frameChoices,
+          options.fieldChoices,
+          options.placeholder
         )
-      })
-    );
+      )
+    }));
   }
 
   // A component with a Pattern box offers the Format presets before it, unless an editor
@@ -1225,12 +1272,17 @@ export function buildInspectorModel(
   const optionsRowFollowsSource = fields.some((field) => field.type === "options-editor");
   // The Email keyboard decides whether the Email preset is suggested, so choosing a keyboard
   // paints the panel too, where a Pattern box and a Keyboard box sit together.
-  const suggestsPreset = fields.some((field) => field.propertyPath === "pattern") && fields.some((field) => field.propertyPath === "inputmode");
+  const suggestsPreset =
+    fields.some((field) => field.propertyPath === "pattern") &&
+    fields.some((field) => field.propertyPath === "inputmode");
   const shapeDependsOn = [
     ...new Set([
       ...fields.flatMap((field) => {
         const when = field.visibleWhen;
-        const path = when && typeof when === "object" && !Array.isArray(when) ? (when as { propertyPath?: unknown }).propertyPath : undefined;
+        const path =
+          when && typeof when === "object" && !Array.isArray(when)
+            ? (when as { propertyPath?: unknown }).propertyPath
+            : undefined;
         const own = optionsRowFollowsSource && field.type === "data-source-selector" ? [field.propertyPath] : [];
         return typeof path === "string" ? [path, ...own] : own;
       }),
@@ -1247,7 +1299,9 @@ export function buildInspectorModel(
     ...(shapeDependsOn.length > 0 ? { shapeDependsOn } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
     ...(hints.length > 0 ? { hints } : {}),
-    ...(drawing !== undefined && (drawing.hidden.length > 0 || drawing.kept.length > 0 || drawing.degraded.length > 0) ? { drawing } : {})
+    ...(drawing !== undefined && (drawing.hidden.length > 0 || drawing.kept.length > 0 || drawing.degraded.length > 0)
+      ? { drawing }
+      : {})
   };
 }
 
@@ -1259,8 +1313,15 @@ export function buildInspectorModel(
  * it would not, the choice is drawn disabled and the Shown box's description says why, so an
  * author is not offered a setting the form would ignore.
  */
-function shapePrintFields(sections: InspectorSection[], node: ComponentNode, options: InspectorModelOptions): InspectorSection[] {
-  if (node.type === FORM_ROOT_COMPONENT_TYPE || !sections.some((section) => section.fields.some((field) => field.propertyPath.startsWith("print.")))) {
+function shapePrintFields(
+  sections: InspectorSection[],
+  node: ComponentNode,
+  options: InspectorModelOptions
+): InspectorSection[] {
+  if (
+    node.type === FORM_ROOT_COMPONENT_TYPE ||
+    !sections.some((section) => section.fields.some((field) => field.propertyPath.startsWith("print.")))
+  ) {
     return sections;
   }
   const container = keepTogetherApplies(node, options.kinds);
@@ -1273,8 +1334,15 @@ function shapePrintFields(sections: InspectorSection[], node: ComponentNode, opt
         field.propertyPath === "print.on" && !paperOnly
           ? {
               ...field,
-              description: [field.description, builderText("inspector.print.paperOnlyBlocked", undefined, options.words)].filter(Boolean).join(" "),
-              choices: field.choices.map((choice) => (choice.value === "paper" ? { ...choice, disabled: true } : choice))
+              description: [
+                field.description,
+                builderText("inspector.print.paperOnlyBlocked", undefined, options.words)
+              ]
+                .filter(Boolean)
+                .join(" "),
+              choices: field.choices.map((choice) =>
+                choice.value === "paper" ? { ...choice, disabled: true } : choice
+              )
             }
           : field
       )

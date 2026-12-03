@@ -20,8 +20,18 @@ interface Pair {
 
 const TEXT = 4.5;
 const BOUNDARY = 3;
-const text = (id: string, foreground: string, background: string): Pair => ({ id, foreground, background, floor: TEXT });
-const boundary = (id: string, foreground: string, background: string): Pair => ({ id, foreground, background, floor: BOUNDARY });
+const text = (id: string, foreground: string, background: string): Pair => ({
+  id,
+  foreground,
+  background,
+  floor: TEXT
+});
+const boundary = (id: string, foreground: string, background: string): Pair => ({
+  id,
+  foreground,
+  background,
+  floor: BOUNDARY
+});
 
 const PAIRS: readonly Pair[] = [
   text("text-on-surface", "color-text", "color-surface"),
@@ -89,7 +99,13 @@ function channels(value: string): [number, number, number, number] | undefined {
     return undefined;
   }
   const digits = hex[1] as string;
-  const full = digits.length <= 4 ? digits.split("").map((d) => d + d).join("") : digits;
+  const full =
+    digits.length <= 4
+      ? digits
+          .split("")
+          .map((d) => d + d)
+          .join("")
+      : digits;
   if (full.length !== 6 && full.length !== 8) {
     return undefined;
   }
@@ -98,13 +114,21 @@ function channels(value: string): [number, number, number, number] | undefined {
 }
 
 /** A token as opaque channels: a translucent or transparent colour sits on `ground` (the page, white). */
-function colour(tokens: Readonly<Record<string, string>>, name: string, ground: [number, number, number]): [number, number, number] | undefined {
+function colour(
+  tokens: Readonly<Record<string, string>>,
+  name: string,
+  ground: [number, number, number]
+): [number, number, number] | undefined {
   const parsed = channels(literal(tokens, name) ?? "");
   if (!parsed) {
     return undefined;
   }
   const [r, g, b, a] = parsed;
-  return [Math.round(r * a + ground[0] * (1 - a)), Math.round(g * a + ground[1] * (1 - a)), Math.round(b * a + ground[2] * (1 - a))];
+  return [
+    Math.round(r * a + ground[0] * (1 - a)),
+    Math.round(g * a + ground[1] * (1 - a)),
+    Math.round(b * a + ground[2] * (1 - a))
+  ];
 }
 
 function luminance([r, g, b]: [number, number, number]): number {

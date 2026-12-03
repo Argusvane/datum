@@ -54,9 +54,7 @@ export interface SemanticsInput {
   options?: AccessibilityOptions;
 }
 
-export function buildAccessibilitySemantics(
-  input: SemanticsInput
-): AccessibilitySemantics {
+export function buildAccessibilitySemantics(input: SemanticsInput): AccessibilitySemantics {
   const instanceSuffix = input.path ? `-${stringifyComponentPath(input.path).replace(/[^a-zA-Z0-9_-]/g, "_")}` : "";
   const fieldId = `${input.componentId}${instanceSuffix}`;
   const labelId = `${fieldId}__label`;

@@ -8,8 +8,20 @@ import type { FormNotice } from "../../core/submission/form-notice.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { rowHeadingOf } from "../core/error-wording.js";
 import { baseTypeOf } from "../../registry/kinds.js";
-import { foldPresentation, type PresentationField, type PresentationGrid, type PresentationNode } from "../core/presentation-tree.js";
-import { holdsPrintAnswer, keepTogetherApplies, livePrintPlan, readComponentPrintNote, readComponentPrintSettings, readComponentPrintShow } from "../core/print-options.js";
+import {
+  foldPresentation,
+  type PresentationField,
+  type PresentationGrid,
+  type PresentationNode
+} from "../core/presentation-tree.js";
+import {
+  holdsPrintAnswer,
+  keepTogetherApplies,
+  livePrintPlan,
+  readComponentPrintNote,
+  readComponentPrintSettings,
+  readComponentPrintShow
+} from "../core/print-options.js";
 import { panelLookOf } from "../live/look-classes.js";
 import { trustedPrintHtml } from "./safe-html.js";
 import { fieldOf, signGapOf, type FieldContext } from "./field-answer.js";
@@ -119,7 +131,9 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
   /** Whether `model` holds an answer; a container (a fieldset, whose own value is nothing) when a field inside it does. */
   const answered = (model: RenderComponentModel): boolean => {
     const inside = (node: ComponentNode): boolean =>
-      Object.values(node.children ?? {}).some((list) => list.some((child) => holdsPrintAnswer(models.get(child.id)?.value) || inside(child)));
+      Object.values(node.children ?? {}).some((list) =>
+        list.some((child) => holdsPrintAnswer(models.get(child.id)?.value) || inside(child))
+      );
     return holdsPrintAnswer(model.value) || inside(model.node);
   };
   /** Whether a folded node holds an answer: its own value, or one of the nodes folded inside it. */
@@ -142,7 +156,11 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
   };
 
   /** `visible`: the component shows, and nothing around it is printed hidden. */
-  const decide = (model: RenderComponentModel | undefined, visible: boolean, isAnswered: (model: RenderComponentModel) => boolean = answered): PrintDecision => {
+  const decide = (
+    model: RenderComponentModel | undefined,
+    visible: boolean,
+    isAnswered: (model: RenderComponentModel) => boolean = answered
+  ): PrintDecision => {
     if (!model) {
       return visible ? { prints: true, hidden: false } : { prints: false };
     }
@@ -161,7 +179,12 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
     }
     if (decision === "keep") {
       return plan.hasNote(model.id)
-        ? { prints: true, hidden: true, note: readComponentPrintNote(model.id, model.node.configuration, locale, source.sources) ?? text("printOnlyIf") }
+        ? {
+            prints: true,
+            hidden: true,
+            note:
+              readComponentPrintNote(model.id, model.node.configuration, locale, source.sources) ?? text("printOnlyIf")
+          }
         : { prints: true, hidden: true };
     }
     // Hidden and following the screen: printed only as the way to an `always` component inside it.
@@ -175,7 +198,10 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
   const breaksOf = (model: RenderComponentModel | undefined): { breakBefore?: true; keepTogether?: true } => {
     const settings = readComponentPrintSettings(model?.node.configuration);
     const keep = settings.keepTogether && keepTogetherApplies(model?.node, source.kinds);
-    return { ...(settings.breakBefore ? { breakBefore: true as const } : {}), ...(keep ? { keepTogether: true as const } : {}) };
+    return {
+      ...(settings.breakBefore ? { breakBefore: true as const } : {}),
+      ...(keep ? { keepTogether: true as const } : {})
+    };
   };
   /** `nodes` with the first one starting a new sheet when `breakBefore` asks: a component drawn as a run of nodes breaks before the run. */
   const breakFirst = (nodes: PrintNode[], breakBefore: true | undefined): PrintNode[] => {
@@ -218,11 +244,15 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
     // A column is answered when any row answers it: the column's own model is the template, which holds no value.
     const columnAnswered = (column: PresentationGrid["columns"][number]) => (): boolean =>
       node.rows.some((row) => row.cells.some((cell) => cell.columnId === column.id && cell.children.some(holdsAnswer)));
-    const columns = node.columns.filter((column) => decide(column.model, column.model.visible && !decision.hidden, columnAnswered(column)).prints);
+    const columns = node.columns.filter(
+      (column) => decide(column.model, column.model.visible && !decision.hidden, columnAnswered(column)).prints
+    );
     if (columns.length === 0) {
       return [];
     }
-    const leafColumns = columns.every((column) => column.model.node.children === undefined && column.model.rows === undefined);
+    const leafColumns = columns.every(
+      (column) => column.model.node.children === undefined && column.model.rows === undefined
+    );
     const cellsOf = (row: PresentationGrid["rows"][number]): Array<PrintField | undefined> =>
       columns.map((column) => {
         const drawn = row.cells.find((cell) => cell.columnId === column.id)?.children[0];
@@ -265,7 +295,9 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
         // Answers and filled alike: the rows the person gave, no padding rows.
         rows = node.rows.map((row) => ({
           label: row.label,
-          cells: cellsOf(row).map((cell, index) => cell ?? emptyCell(columns[index] as PresentationGrid["columns"][number]))
+          cells: cellsOf(row).map(
+            (cell, index) => cell ?? emptyCell(columns[index] as PresentationGrid["columns"][number])
+          )
         }));
       }
       return [
@@ -284,21 +316,53 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
     // A repeating section whose rows hold groups: each row a group of its own, headed by its name.
     // No rows given: the heading and the words a table without rows draws (a grid of no rows).
     if (!blank && node.rows.length === 0) {
-      return [{ kind: "grid", id: node.id, ...header, level: node.level, columns: columns.map((column) => ({ id: column.id, label: column.label, required: column.required })), showRowNumbers: node.showRowNumbers, rows: [], ...breaks }];
+      return [
+        {
+          kind: "grid",
+          id: node.id,
+          ...header,
+          level: node.level,
+          columns: columns.map((column) => ({ id: column.id, label: column.label, required: column.required })),
+          showRowNumbers: node.showRowNumbers,
+          rows: [],
+          ...breaks
+        }
+      ];
     }
     const rowGroup = (row: PresentationGrid["rows"][number], index: number, label: string): PrintNode[] => {
       const children = row.cells.flatMap((cell) => cell.children.flatMap((child) => convert(child, decision.hidden)));
-      return children.length > 0 ? [hoistBreak<PrintGroup>({ kind: "group", id: `${node.id}#${index}`, legend: label, level: node.level + 1, children })] : [];
+      return children.length > 0
+        ? [
+            hoistBreak<PrintGroup>({
+              kind: "group",
+              id: `${node.id}#${index}`,
+              legend: label,
+              level: node.level + 1,
+              children
+            })
+          ]
+        : [];
     };
     let rowGroups: PrintNode[];
     const template = node.rows[0];
     if (blank && template) {
       // Room to write, as many rows as a table's blank form gives: each row the template's groups, empty.
-      rowGroups = Array.from({ length: blankRows() }, (_, index) => rowGroup(template, index, rowHeadingOf(node.model.node, index + 1, locale, source.sources, text))).flat();
+      rowGroups = Array.from({ length: blankRows() }, (_, index) =>
+        rowGroup(template, index, rowHeadingOf(node.model.node, index + 1, locale, source.sources, text))
+      ).flat();
     } else {
       rowGroups = node.rows.flatMap((row) => rowGroup(row, row.index, row.label));
     }
-    return [hoistBreak<PrintGroup>({ kind: "group", id: node.id, ...header, level: node.level, ...breaks, children: rowGroups })];
+    return [
+      hoistBreak<PrintGroup>({
+        kind: "group",
+        id: node.id,
+        ...header,
+        level: node.level,
+        ...breaks,
+        children: rowGroups
+      })
+    ];
   };
 
   /** `hiddenAbove`: a container around the node prints hidden, so the node is read as hidden. */
@@ -308,7 +372,17 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
       const hidden = hiddenAbove || offPath.has(node.id);
       const children = node.children.flatMap((child) => convert(child, hidden));
       return children.length > 0
-        ? [hoistBreak<PrintSection>({ kind: "section", id: `page:${node.id}`, title: node.title, ...(node.description !== undefined ? { description: node.description } : {}), from: "page", level: 1, children })]
+        ? [
+            hoistBreak<PrintSection>({
+              kind: "section",
+              id: `page:${node.id}`,
+              title: node.title,
+              ...(node.description !== undefined ? { description: node.description } : {}),
+              from: "page",
+              level: 1,
+              children
+            })
+          ]
         : [];
     }
     const decision = decide(node.model, node.visible && !hiddenAbove);
@@ -326,7 +400,18 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
         return breakFirst(
           node.tabs.flatMap((tab) => {
             const children = tab.children.flatMap(within);
-            return children.length > 0 ? [hoistBreak<PrintSection>({ kind: "section", id: `${node.id}:${tab.slotId}`, title: tab.label, from: "tab", level: node.level, children })] : [];
+            return children.length > 0
+              ? [
+                  hoistBreak<PrintSection>({
+                    kind: "section",
+                    id: `${node.id}:${tab.slotId}`,
+                    title: tab.label,
+                    from: "tab",
+                    level: node.level,
+                    children
+                  })
+                ]
+              : [];
           }),
           breaksOf(node.model).breakBefore
         );
@@ -338,7 +423,20 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
             return [];
           }
           const children = step.children.flatMap((child) => convert(child, stepDecision.hidden));
-          return children.length > 0 ? [hoistBreak<PrintSection>({ kind: "section", id: step.id, title: step.label, from: "step", container: node.id, level: node.level, ...breaksOf(step.model), children })] : [];
+          return children.length > 0
+            ? [
+                hoistBreak<PrintSection>({
+                  kind: "section",
+                  id: step.id,
+                  title: step.label,
+                  from: "step",
+                  container: node.id,
+                  level: node.level,
+                  ...breaksOf(step.model),
+                  children
+                })
+              ]
+            : [];
         });
         return breakFirst([...steps, ...node.others.flatMap(within)], breaksOf(node.model).breakBefore);
       }
@@ -357,7 +455,9 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
             first.note = decision.note;
           }
           const breaks = breaksOf(node.model);
-          return breaks.keepTogether ? [{ kind: "run", id: node.id, ...breaks, keepTogether: true, children }] : breakFirst(children, breaks.breakBefore);
+          return breaks.keepTogether
+            ? [{ kind: "run", id: node.id, ...breaks, keepTogether: true, children }]
+            : breakFirst(children, breaks.breakBefore);
         }
         const look = node.base === "panel" ? panelLookOf(node.model.node.configuration) : undefined;
         return [
@@ -380,16 +480,22 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
   const nodes = tree.nodes.flatMap((node) => convert(node));
   if (source.page.journeyPageBreaks) {
     // Each journey page after the first starts a new sheet.
-    nodes.filter((node): node is PrintSection => node.kind === "section" && node.from === "page").forEach((section, index) => {
-      if (index > 0) {
-        section.breakBefore = true;
-      }
-    });
+    nodes
+      .filter((node): node is PrintSection => node.kind === "section" && node.from === "page")
+      .forEach((section, index) => {
+        if (index > 0) {
+          section.breakBefore = true;
+        }
+      });
   }
   // Nothing printed comes before the form's first node but the title, the receipt and headings:
   // a break there would leave the first sheet holding those alone. The node that leads the form,
   // and the first node inside it at every depth, never starts a new sheet.
-  for (let lead: PrintNode | undefined = nodes[0]; lead !== undefined; lead = "children" in lead ? lead.children[0] : undefined) {
+  for (
+    let lead: PrintNode | undefined = nodes[0];
+    lead !== undefined;
+    lead = "children" in lead ? lead.children[0] : undefined
+  ) {
     delete lead.breakBefore;
   }
 
@@ -446,7 +552,14 @@ function noticeOf(notice: FormNotice | undefined, locale: string, text: FormText
   if (title === undefined && message === undefined && details.length === 0) {
     return undefined;
   }
-  const kindKey = kind === "success" ? "noticeSuccess" : kind === "info" ? "noticeInfo" : kind === "warning" ? "noticeWarning" : "noticeError";
+  const kindKey =
+    kind === "success"
+      ? "noticeSuccess"
+      : kind === "info"
+        ? "noticeInfo"
+        : kind === "warning"
+          ? "noticeWarning"
+          : "noticeError";
   return {
     kind,
     kindWord: text(kindKey),
@@ -457,6 +570,9 @@ function noticeOf(notice: FormNotice | undefined, locale: string, text: FormText
 }
 
 /** The print model for a runtime as it stands. */
-export async function buildPrintModel(runtime: PrintableRuntime, options: PrintSourceOptions & { bindingTexts?: FormTextCatalog | undefined } = {}): Promise<PrintModel> {
+export async function buildPrintModel(
+  runtime: PrintableRuntime,
+  options: PrintSourceOptions & { bindingTexts?: FormTextCatalog | undefined } = {}
+): Promise<PrintModel> {
   return printModelOf(await readPrintSource(runtime, options), options.bindingTexts);
 }

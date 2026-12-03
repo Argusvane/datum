@@ -29,7 +29,12 @@ import { tabLabelAddress } from "./translation-rules.js";
  * `body`, `header`, `footer`) takes it in the body, and a PDF template (whose first slot
  * holds the PDF's own fields and takes nothing else) takes an area in its `areas` slot.
  */
-export function addTarget(controller: ControllerInternals, parentId: string | undefined, slotId: string | undefined, type?: string): { parentId: string; slotId: string } {
+export function addTarget(
+  controller: ControllerInternals,
+  parentId: string | undefined,
+  slotId: string | undefined,
+  type?: string
+): { parentId: string; slotId: string } {
   const parent = parentId ?? controller.editor.componentTree().rootId();
   if (slotId !== undefined) {
     return { parentId: parent, slotId };
@@ -40,13 +45,17 @@ export function addTarget(controller: ControllerInternals, parentId: string | un
   if (slots.includes("content") || slots.length === 0) {
     target = { parentId: parent, slotId: "content" };
   } else {
-    const declared = node ? controller.resolver?.(node.type)?.children?.slots ?? [] : [];
+    const declared = node ? (controller.resolver?.(node.type)?.children?.slots ?? []) : [];
     const accepting =
       type === undefined
         ? undefined
         : slots.find((id) => {
             const definition = declared.find((slot) => slot.id === id);
-            return !definition?.allowedTypes || definition.allowedTypes.length === 0 || definition.allowedTypes.includes(type);
+            return (
+              !definition?.allowedTypes ||
+              definition.allowedTypes.length === 0 ||
+              definition.allowedTypes.includes(type)
+            );
           });
     target = { parentId: parent, slotId: accepting ?? slots[0]! };
   }
@@ -66,7 +75,8 @@ export function addTarget(controller: ControllerInternals, parentId: string | un
     return { parentId: parent, slotId: own };
   }
   if (parentId === undefined) {
-    const around = acceptingAncestor(controller, type) ?? acceptingCanvasRoot(controller, type) ?? lastAccepting(controller, type);
+    const around =
+      acceptingAncestor(controller, type) ?? acceptingCanvasRoot(controller, type) ?? lastAccepting(controller, type);
     if (around) {
       return around;
     }
@@ -85,7 +95,11 @@ export function slotTakes(controller: ControllerInternals, node: ComponentNode, 
 }
 
 /** The first slot `node` declares for `type` by name, else the first it declares open to any type. */
-export function acceptingSlotOf(controller: ControllerInternals, node: ComponentNode, type: string): string | undefined {
+export function acceptingSlotOf(
+  controller: ControllerInternals,
+  node: ComponentNode,
+  type: string
+): string | undefined {
   const declared = controller.resolver?.(node.type)?.children?.slots ?? [];
   return (
     declared.find((slot) => slot.allowedTypes?.includes(type))?.id ??
@@ -97,7 +111,10 @@ export function acceptingSlotOf(controller: ControllerInternals, node: Component
  * The node the canvas draws as its root (a journey's step in the Step view, {@link BuilderControllerOptions.canvasView}),
  * when it declares a slot taking `type`: what a palette click with nothing selected adds to, rather than the last place in the tree.
  */
-export function acceptingCanvasRoot(controller: ControllerInternals, type: string): { parentId: string; slotId: string } | undefined {
+export function acceptingCanvasRoot(
+  controller: ControllerInternals,
+  type: string
+): { parentId: string; slotId: string } | undefined {
   if (!controller.canvasViewHook) {
     return undefined;
   }
@@ -107,7 +124,10 @@ export function acceptingCanvasRoot(controller: ControllerInternals, type: strin
 }
 
 /** The selection, or the nearest node above it, that declares a slot taking `type`. */
-export function acceptingAncestor(controller: ControllerInternals, type: string): { parentId: string; slotId: string } | undefined {
+export function acceptingAncestor(
+  controller: ControllerInternals,
+  type: string
+): { parentId: string; slotId: string } | undefined {
   const tree = controller.editor.componentTree();
   let id = controller.selectedId;
   while (id !== undefined) {
@@ -125,7 +145,10 @@ export function acceptingAncestor(controller: ControllerInternals, type: string)
 }
 
 /** The last node in document order that declares a slot taking `type`. */
-export function lastAccepting(controller: ControllerInternals, type: string): { parentId: string; slotId: string } | undefined {
+export function lastAccepting(
+  controller: ControllerInternals,
+  type: string
+): { parentId: string; slotId: string } | undefined {
   let found: { parentId: string; slotId: string } | undefined;
   const visit = (node: ComponentNode): void => {
     const slotId = acceptingSlotOf(controller, node, type);
@@ -169,8 +192,19 @@ export function subtreeSlotProblem(controller: ControllerInternals, node: Compon
 }
 
 /** Why a fixed component may not move to `target`, in the move-legality rules' words. */
-export function fixedMoveReason(controller: ControllerInternals, componentId: string, target: { parentId: string; slotId: string }): string | undefined {
-  return moveRefusal(controller.editor.snapshot(), componentId, target.parentId, target.slotId, controller.resolver, controller.isFixedComponent)?.reason;
+export function fixedMoveReason(
+  controller: ControllerInternals,
+  componentId: string,
+  target: { parentId: string; slotId: string }
+): string | undefined {
+  return moveRefusal(
+    controller.editor.snapshot(),
+    componentId,
+    target.parentId,
+    target.slotId,
+    controller.resolver,
+    controller.isFixedComponent
+  )?.reason;
 }
 
 export function isFixedType(controller: ControllerInternals, type: string): boolean {
@@ -188,24 +222,43 @@ export function isFixedType(controller: ControllerInternals, type: string): bool
  * Why taking `componentId` out of its slot would leave the slot with fewer children than its
  * `min` keeps, when `alreadyLeaving` of the slot's others go with it; `undefined` when it may go.
  */
-export function slotMinReason(controller: ControllerInternals, componentId: string, alreadyLeaving = 0): string | undefined {
+export function slotMinReason(
+  controller: ControllerInternals,
+  componentId: string,
+  alreadyLeaving = 0
+): string | undefined {
   const place = controller.parentOf(componentId);
   const parent = place ? controller.editor.componentTree().find(place.parentId) : undefined;
   if (!place || !parent) {
     return undefined;
   }
-  const leaving = canLeaveSlot(parent, place.slotId, controller.slotChildCount(place.parentId, place.slotId) - alreadyLeaving, controller.resolver);
+  const leaving = canLeaveSlot(
+    parent,
+    place.slotId,
+    controller.slotChildCount(place.parentId, place.slotId) - alreadyLeaving,
+    controller.resolver
+  );
   return leaving.ok ? undefined : leaving.reason;
 }
 
 /** {@link moveTargets}, only the slots of `parentId` when it is given: what one move asks about its own target. */
-export function moveTargetsIn(controller: ControllerInternals, componentId: string, parentId?: string): BuilderMoveTarget[] {
+export function moveTargetsIn(
+  controller: ControllerInternals,
+  componentId: string,
+  parentId?: string
+): BuilderMoveTarget[] {
   const root = controller.editor.snapshot();
   const place = controller.parentOf(componentId);
   if (!place || controller.isFixedNode(componentId)) {
     return [];
   }
-  const view = buildNestedTreeView(root, controller.resolver, controller.locale, controller.nodeLabeler, controller.labelSources());
+  const view = buildNestedTreeView(
+    root,
+    controller.resolver,
+    controller.locale,
+    controller.nodeLabeler,
+    controller.labelSources()
+  );
   const allowed = moveAllowance(controller, root, componentId);
   const targets: BuilderMoveTarget[] = [];
   const visit = (container: NestedTreeNodeView): void => {
@@ -213,20 +266,37 @@ export function moveTargetsIn(controller: ControllerInternals, componentId: stri
       // Nothing inside the moving component is a place for it.
       return;
     }
-    const open = parentId === undefined || container.id === parentId ? container.slots.filter((slot) => allowed(container.id, slot.slotId)) : [];
+    const open =
+      parentId === undefined || container.id === parentId
+        ? container.slots.filter((slot) => allowed(container.id, slot.slotId))
+        : [];
     const tabs = container.type === TABS_COMPONENT_TYPE ? readTabDescriptors(container.node) : [];
     for (const slot of open) {
       const own = place.parentId === container.id && place.slotId === slot.slotId;
       const tab = tabs.find((entry) => entry.id === slot.slotId)?.label;
-      const pageId = isPlainObject(container.node.configuration) ? (container.node.configuration as { pageId?: unknown }).pageId : undefined;
+      const pageId = isPlainObject(container.node.configuration)
+        ? (container.node.configuration as { pageId?: unknown }).pageId
+        : undefined;
       targets.push({
         parentId: container.id,
         slotId: slot.slotId,
         ...(typeof pageId === "string" && pageId.trim() !== "" ? { pageId } : {}),
         label: container.label,
-        ...(open.length > 1 ? { slotLabel: (typeof tab === "string" && tab !== "" ? resolveText(tab, tabLabelAddress(container.id, slot.slotId), controller.locale, { translations: controller.translationsValue, catalog: controller.translationCatalog() }) : "") || slot.slotId } : {}),
+        ...(open.length > 1
+          ? {
+              slotLabel:
+                (typeof tab === "string" && tab !== ""
+                  ? resolveText(tab, tabLabelAddress(container.id, slot.slotId), controller.locale, {
+                      translations: controller.translationsValue,
+                      catalog: controller.translationCatalog()
+                    })
+                  : "") || slot.slotId
+            }
+          : {}),
         depth: container.depth,
-        siblings: slot.children.filter((child) => child.id !== componentId).map((child) => ({ id: child.id, label: child.label })),
+        siblings: slot.children
+          .filter((child) => child.id !== componentId)
+          .map((child) => ({ id: child.id, label: child.label })),
         ...(own ? { current: place.index } : {})
       });
     }
@@ -247,7 +317,11 @@ export function moveTargetsIn(controller: ControllerInternals, componentId: stri
  * the parent's own depth changes, once per depth: plainly within both limits where the form
  * and the component fit there, else tried on a copy.
  */
-export function moveAllowance(controller: ControllerInternals, root: ComponentNode, componentId: string): (parentId: string, slotId: string) => boolean {
+export function moveAllowance(
+  controller: ControllerInternals,
+  root: ComponentNode,
+  componentId: string
+): (parentId: string, slotId: string) => boolean {
   const own = controller.parentOf(componentId);
   const data = dataMoveCheck(root, componentId);
   const levels = componentLevels(root);
@@ -274,7 +348,12 @@ export function moveAllowance(controller: ControllerInternals, root: ComponentNo
     if (deep === undefined) {
       // Under a parent at `level` the component's records start 3 * level + 1 levels down
       // (each component's sits under its parent's `children` and the slot's list).
-      if (fits && moving !== undefined && level + height <= kernelMaxComponentDepth() && !nestsPast(moving, NESTING_MAX - 3 * level)) {
+      if (
+        fits &&
+        moving !== undefined &&
+        level + height <= kernelMaxComponentDepth() &&
+        !nestsPast(moving, NESTING_MAX - 3 * level)
+      ) {
         deep = false;
       } else {
         const after = scratchAfter(controller, root, move);
@@ -293,9 +372,17 @@ export function moveAllowance(controller: ControllerInternals, root: ComponentNo
  * every slot of it is empty. The tree's root is never named, nor a container the component
  * moved within. The caller warns; nothing is refused for it.
  */
-export function moveToResult(controller: ControllerInternals, componentId: string, container: string, index: number, slotId?: string): BuilderMoveToResult {
+export function moveToResult(
+  controller: ControllerInternals,
+  componentId: string,
+  container: string,
+  index: number,
+  slotId?: string
+): BuilderMoveToResult {
   const parentId = moveContainerId(controller, container);
-  const targets = moveTargetsIn(controller, componentId, parentId).filter((target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId));
+  const targets = moveTargetsIn(controller, componentId, parentId).filter(
+    (target) => target.parentId === parentId && (slotId === undefined || target.slotId === slotId)
+  );
   const target = targets[0];
   if (!target || !Number.isInteger(index) || index < 0 || index > target.siblings.length || target.current === index) {
     return { moved: false, leftEmpty: [] };
@@ -307,11 +394,14 @@ export function moveToResult(controller: ControllerInternals, componentId: strin
     return { moved: false, leftEmpty: [] };
   }
   const tree = controller.editor.componentTree();
-  const source = from && from.parentId !== tree.rootId() && from.parentId !== target.parentId ? tree.find(from.parentId) : undefined;
+  const source =
+    from && from.parentId !== tree.rootId() && from.parentId !== target.parentId ? tree.find(from.parentId) : undefined;
   if (!source) {
     return { moved: true, leftEmpty: [] };
   }
-  const pageId = isPlainObject(source.configuration) ? (source.configuration as { pageId?: unknown }).pageId : undefined;
+  const pageId = isPlainObject(source.configuration)
+    ? (source.configuration as { pageId?: unknown }).pageId
+    : undefined;
   const isPage = typeof pageId === "string" && pageId.trim() !== "";
   const emptied = isPage
     ? (source.children?.[from!.slotId]?.length ?? 0) === 0
@@ -335,7 +425,11 @@ export function moveContainerId(controller: ControllerInternals, container: stri
  * Whether `target` — a gap among the slot's children as they stand — is where the component
  * already is: the gap before it or the one after it.
  */
-export function isOwnPlace(controller: ControllerInternals, componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
+export function isOwnPlace(
+  controller: ControllerInternals,
+  componentId: string,
+  target: { parentId: string; slotId: string; index: number }
+): boolean {
   const location = controller.editor.componentTree().locate(componentId);
   return (
     location?.parentId === target.parentId &&
@@ -350,7 +444,11 @@ export function isOwnPlace(controller: ControllerInternals, componentId: string,
  * the component out first and places it among what is left. Within its own slot, a gap past
  * it is therefore one less.
  */
-export function moveIndexAfterRemoval(controller: ControllerInternals, componentId: string, target: { parentId: string; slotId: string; index: number }): number {
+export function moveIndexAfterRemoval(
+  controller: ControllerInternals,
+  componentId: string,
+  target: { parentId: string; slotId: string; index: number }
+): number {
   const location = controller.editor.componentTree().locate(componentId);
   const sameSlot = location?.parentId === target.parentId && location.slotId === target.slotId;
   return sameSlot && location?.index !== undefined && target.index > location.index ? target.index - 1 : target.index;

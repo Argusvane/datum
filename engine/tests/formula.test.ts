@@ -33,11 +33,19 @@ function failure(text: string) {
 
 const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
 const path = (name: string): Expression => ({ kind: "path", path: name });
-const bin = (operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", left: Expression, right: Expression): Expression => ({ kind: "binary", operator, left, right });
+const bin = (
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte",
+  left: Expression,
+  right: Expression
+): Expression => ({ kind: "binary", operator, left, right });
 const and = (left: Expression, right: Expression): Expression => ({ kind: "logical", operator: "and", left, right });
 const or = (left: Expression, right: Expression): Expression => ({ kind: "logical", operator: "or", left, right });
 const not = (operand: Expression): Expression => ({ kind: "unary", operator: "not", operand });
-const arith = (operator: "add" | "subtract" | "multiply" | "divide", left: Expression, right: Expression): Expression => ({ kind: "arithmetic", operator, left, right });
+const arith = (
+  operator: "add" | "subtract" | "multiply" | "divide",
+  left: Expression,
+  right: Expression
+): Expression => ({ kind: "arithmetic", operator, left, right });
 const call = (name: ExpressionFunctionName, ...args: Expression[]): Expression => ({ kind: "call", name, args });
 const ifNode = (cases: Array<{ when: Expression; then: Expression }>, otherwise?: Expression): Expression =>
   otherwise === undefined ? { kind: "if", cases } : { kind: "if", cases, else: otherwise };
@@ -139,7 +147,9 @@ describe("kernelParseFormula: precedence", () => {
 
   it("comparison is tighter than and, arithmetic tighter than comparison", () => {
     expect(tree("a = b and c")).toStrictEqual(and(bin("eq", path("a"), path("b")), path("c")));
-    expect(tree("a = b + c * d")).toStrictEqual(bin("eq", path("a"), arith("add", path("b"), arith("multiply", path("c"), path("d")))));
+    expect(tree("a = b + c * d")).toStrictEqual(
+      bin("eq", path("a"), arith("add", path("b"), arith("multiply", path("c"), path("d"))))
+    );
     expect(tree("a == b")).toStrictEqual(bin("eq", path("a"), path("b")));
     expect(tree("a != b")).toStrictEqual(bin("neq", path("a"), path("b")));
     expect(tree("a <= b")).toStrictEqual(bin("lte", path("a"), path("b")));
@@ -164,11 +174,15 @@ describe("kernelParseFormula: precedence", () => {
     expect(tree("not(a = b and c)")).toStrictEqual(not(and(bin("eq", path("a"), path("b")), path("c"))));
     expect(tree("not(a) = b")).toStrictEqual(bin("eq", not(path("a")), path("b")));
     expect(tree("not not a")).toStrictEqual(not(not(path("a"))));
-    expect(tree("not x between 1 and 2")).toStrictEqual(not(and(bin("gte", path("x"), lit(1)), bin("lte", path("x"), lit(2)))));
+    expect(tree("not x between 1 and 2")).toStrictEqual(
+      not(and(bin("gte", path("x"), lit(1)), bin("lte", path("x"), lit(2))))
+    );
   });
 
   it("if is the loosest construct and still a value", () => {
-    expect(tree("1 + if a then 2 else 3")).toStrictEqual(arith("add", lit(1), ifNode([{ when: path("a"), then: lit(2) }], lit(3))));
+    expect(tree("1 + if a then 2 else 3")).toStrictEqual(
+      arith("add", lit(1), ifNode([{ when: path("a"), then: lit(2) }], lit(3)))
+    );
   });
 });
 
@@ -182,13 +196,25 @@ describe("kernelParseFormula: between, in and intervals", () => {
   });
 
   it("between binds its bounds at additive level", () => {
-    expect(tree("x between a + 1 and b * 2 and y")).toStrictEqual(and(and(bin("gte", path("x"), arith("add", path("a"), lit(1))), bin("lte", path("x"), arith("multiply", path("b"), lit(2)))), path("y")));
+    expect(tree("x between a + 1 and b * 2 and y")).toStrictEqual(
+      and(
+        and(
+          bin("gte", path("x"), arith("add", path("a"), lit(1))),
+          bin("lte", path("x"), arith("multiply", path("b"), lit(2)))
+        ),
+        path("y")
+      )
+    );
   });
 
   it("in (list) folds eq over or from the left", () => {
-    expect(tree('x in ("a", "b", "c")')).toStrictEqual(or(or(bin("eq", path("x"), lit("a")), bin("eq", path("x"), lit("b"))), bin("eq", path("x"), lit("c"))));
+    expect(tree('x in ("a", "b", "c")')).toStrictEqual(
+      or(or(bin("eq", path("x"), lit("a")), bin("eq", path("x"), lit("b"))), bin("eq", path("x"), lit("c")))
+    );
     expect(tree("x in (1)")).toStrictEqual(bin("eq", path("x"), lit(1)));
-    expect(tree("x in (a or b, 2)")).toStrictEqual(or(bin("eq", path("x"), or(path("a"), path("b"))), bin("eq", path("x"), lit(2))));
+    expect(tree("x in (a or b, 2)")).toStrictEqual(
+      or(bin("eq", path("x"), or(path("a"), path("b"))), bin("eq", path("x"), lit(2)))
+    );
   });
 
   it("the four interval forms", () => {
@@ -201,7 +227,12 @@ describe("kernelParseFormula: between, in and intervals", () => {
   });
 
   it("a date interval", () => {
-    expect(tree('d in [@"2026-01-01"..@"2026-12-31"]')).toStrictEqual(and(bin("gte", path("d"), call("date", lit("2026-01-01"))), bin("lte", path("d"), call("date", lit("2026-12-31")))));
+    expect(tree('d in [@"2026-01-01"..@"2026-12-31"]')).toStrictEqual(
+      and(
+        bin("gte", path("d"), call("date", lit("2026-01-01"))),
+        bin("lte", path("d"), call("date", lit("2026-12-31")))
+      )
+    );
   });
 });
 
@@ -221,7 +252,13 @@ describe("kernelParseFormula: if chains", () => {
 
   it("omits the else key when no else is written", () => {
     const result = tree("if a then 1 else if b then 2");
-    expect(result).toStrictEqual({ kind: "if", cases: [{ when: path("a"), then: lit(1) }, { when: path("b"), then: lit(2) }] });
+    expect(result).toStrictEqual({
+      kind: "if",
+      cases: [
+        { when: path("a"), then: lit(1) },
+        { when: path("b"), then: lit(2) }
+      ]
+    });
     expect("else" in result).toBe(false);
   });
 
@@ -231,8 +268,15 @@ describe("kernelParseFormula: if chains", () => {
       cases: [{ when: path("a"), then: { kind: "if", cases: [{ when: path("b"), then: lit(1) }], else: lit(2) } }],
       else: lit(3)
     });
-    expect(tree("if a then b else c or d")).toStrictEqual({ kind: "if", cases: [{ when: path("a"), then: path("b") }], else: or(path("c"), path("d")) });
-    expect(tree("if a = 1 and b then c + 1")).toStrictEqual({ kind: "if", cases: [{ when: and(bin("eq", path("a"), lit(1)), path("b")), then: arith("add", path("c"), lit(1)) }] });
+    expect(tree("if a then b else c or d")).toStrictEqual({
+      kind: "if",
+      cases: [{ when: path("a"), then: path("b") }],
+      else: or(path("c"), path("d"))
+    });
+    expect(tree("if a = 1 and b then c + 1")).toStrictEqual({
+      kind: "if",
+      cases: [{ when: and(bin("eq", path("a"), lit(1)), path("b")), then: arith("add", path("c"), lit(1)) }]
+    });
   });
 });
 
@@ -248,7 +292,10 @@ describe("kernelParseFormula: functions and arity", () => {
     expect(SIGNATURES.length).toBeGreaterThan(0);
     for (const signature of SIGNATURES) {
       const { name, min, max } = signature;
-      const args = (count: number) => Array.from({ length: count }, (_, index) => (index === 2 && (name === "dateAdd" || name === "dateDiff") ? '"days"' : `"v${index}"`)).join(", ");
+      const args = (count: number) =>
+        Array.from({ length: count }, (_, index) =>
+          index === 2 && (name === "dateAdd" || name === "dateDiff") ? '"days"' : `"v${index}"`
+        ).join(", ");
       const ok = parse(`${name}(${args(min)})`);
       expect(ok.ok, `${name} with ${min} arguments`).toBe(true);
       if (ok.ok) {
@@ -317,9 +364,15 @@ describe("kernelParseFormula: functions and arity", () => {
   });
 
   it("call arguments are whole expressions", () => {
-    expect(tree("len(if a then b else c)")).toStrictEqual(call("len", ifNode([{ when: path("a"), then: path("b") }], path("c"))));
-    expect(tree('empty(a) or contains(b, "x")')).toStrictEqual(or(call("empty", path("a")), call("contains", path("b"), lit("x"))));
-    expect(tree("sum(a, b * 2, -c)")).toStrictEqual(call("sum", path("a"), arith("multiply", path("b"), lit(2)), arith("subtract", lit(0), path("c"))));
+    expect(tree("len(if a then b else c)")).toStrictEqual(
+      call("len", ifNode([{ when: path("a"), then: path("b") }], path("c")))
+    );
+    expect(tree('empty(a) or contains(b, "x")')).toStrictEqual(
+      or(call("empty", path("a")), call("contains", path("b"), lit("x")))
+    );
+    expect(tree("sum(a, b * 2, -c)")).toStrictEqual(
+      call("sum", path("a"), arith("multiply", path("b"), lit(2)), arith("subtract", lit(0), path("c")))
+    );
   });
 
   it("not() wants exactly one argument", () => {
@@ -412,15 +465,112 @@ describe("kernelParseFormula: errors with spans", () => {
 
 describe("kernelParseFormula: the lowered forms as JSON", () => {
   const cases: Array<[string, unknown]> = [
-    ["x between 1 and 5", { kind: "logical", operator: "and", left: { kind: "binary", operator: "gte", left: { kind: "path", path: "x" }, right: { kind: "literal", value: 1 } }, right: { kind: "binary", operator: "lte", left: { kind: "path", path: "x" }, right: { kind: "literal", value: 5 } } }],
-    ['x in ("a", "b", "c")', { kind: "logical", operator: "or", left: { kind: "logical", operator: "or", left: { kind: "binary", operator: "eq", left: { kind: "path", path: "x" }, right: { kind: "literal", value: "a" } }, right: { kind: "binary", operator: "eq", left: { kind: "path", path: "x" }, right: { kind: "literal", value: "b" } } }, right: { kind: "binary", operator: "eq", left: { kind: "path", path: "x" }, right: { kind: "literal", value: "c" } } }],
-    ['x in ("a")', { kind: "binary", operator: "eq", left: { kind: "path", path: "x" }, right: { kind: "literal", value: "a" } }],
-    ["x in [1..5)", { kind: "logical", operator: "and", left: { kind: "binary", operator: "gte", left: { kind: "path", path: "x" }, right: { kind: "literal", value: 1 } }, right: { kind: "binary", operator: "lt", left: { kind: "path", path: "x" }, right: { kind: "literal", value: 5 } } }],
+    [
+      "x between 1 and 5",
+      {
+        kind: "logical",
+        operator: "and",
+        left: {
+          kind: "binary",
+          operator: "gte",
+          left: { kind: "path", path: "x" },
+          right: { kind: "literal", value: 1 }
+        },
+        right: {
+          kind: "binary",
+          operator: "lte",
+          left: { kind: "path", path: "x" },
+          right: { kind: "literal", value: 5 }
+        }
+      }
+    ],
+    [
+      'x in ("a", "b", "c")',
+      {
+        kind: "logical",
+        operator: "or",
+        left: {
+          kind: "logical",
+          operator: "or",
+          left: {
+            kind: "binary",
+            operator: "eq",
+            left: { kind: "path", path: "x" },
+            right: { kind: "literal", value: "a" }
+          },
+          right: {
+            kind: "binary",
+            operator: "eq",
+            left: { kind: "path", path: "x" },
+            right: { kind: "literal", value: "b" }
+          }
+        },
+        right: {
+          kind: "binary",
+          operator: "eq",
+          left: { kind: "path", path: "x" },
+          right: { kind: "literal", value: "c" }
+        }
+      }
+    ],
+    [
+      'x in ("a")',
+      { kind: "binary", operator: "eq", left: { kind: "path", path: "x" }, right: { kind: "literal", value: "a" } }
+    ],
+    [
+      "x in [1..5)",
+      {
+        kind: "logical",
+        operator: "and",
+        left: {
+          kind: "binary",
+          operator: "gte",
+          left: { kind: "path", path: "x" },
+          right: { kind: "literal", value: 1 }
+        },
+        right: {
+          kind: "binary",
+          operator: "lt",
+          left: { kind: "path", path: "x" },
+          right: { kind: "literal", value: 5 }
+        }
+      }
+    ],
     ["-5", { kind: "literal", value: -5 }],
-    ["-x", { kind: "arithmetic", operator: "subtract", left: { kind: "literal", value: 0 }, right: { kind: "path", path: "x" } }],
+    [
+      "-x",
+      {
+        kind: "arithmetic",
+        operator: "subtract",
+        left: { kind: "literal", value: 0 },
+        right: { kind: "path", path: "x" }
+      }
+    ],
     ['@"2026-01-01"', { kind: "call", name: "date", args: [{ kind: "literal", value: "2026-01-01" }] }],
-    ["not a = b", { kind: "unary", operator: "not", operand: { kind: "binary", operator: "eq", left: { kind: "path", path: "a" }, right: { kind: "path", path: "b" } } }],
-    ["if a then 1 else if b then 2 else 3", { kind: "if", cases: [{ when: { kind: "path", path: "a" }, then: { kind: "literal", value: 1 } }, { when: { kind: "path", path: "b" }, then: { kind: "literal", value: 2 } }], else: { kind: "literal", value: 3 } }]
+    [
+      "not a = b",
+      {
+        kind: "unary",
+        operator: "not",
+        operand: {
+          kind: "binary",
+          operator: "eq",
+          left: { kind: "path", path: "a" },
+          right: { kind: "path", path: "b" }
+        }
+      }
+    ],
+    [
+      "if a then 1 else if b then 2 else 3",
+      {
+        kind: "if",
+        cases: [
+          { when: { kind: "path", path: "a" }, then: { kind: "literal", value: 1 } },
+          { when: { kind: "path", path: "b" }, then: { kind: "literal", value: 2 } }
+        ],
+        else: { kind: "literal", value: 3 }
+      }
+    ]
   ];
 
   it.each(cases)("%s", (text, expected) => {
@@ -453,10 +603,64 @@ describe("kernelParseFormula: module shape", () => {
 
 describe("kernelParseFormula: fuzz", () => {
   const ALPHABET = [
-    "a", "first-name", "`odd name`", "row.x", "host.r", "component", "1", "2.5", ".5", "1e3", '"s"', "'t'", '"un', "'esc\\'",
-    '@"2026-01-01"', "@", "true", "false", "null", "if", "then", "else", "and", "or", "not", "between", "in",
-    "=", "==", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "(", ")", "[", "]", ",", "..", "`", "``", "#", "“", "é",
-    "len", "sum", "empty", "date", "today", "nope", "len(", "sum(a,", ")"
+    "a",
+    "first-name",
+    "`odd name`",
+    "row.x",
+    "host.r",
+    "component",
+    "1",
+    "2.5",
+    ".5",
+    "1e3",
+    '"s"',
+    "'t'",
+    '"un',
+    "'esc\\'",
+    '@"2026-01-01"',
+    "@",
+    "true",
+    "false",
+    "null",
+    "if",
+    "then",
+    "else",
+    "and",
+    "or",
+    "not",
+    "between",
+    "in",
+    "=",
+    "==",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "(",
+    ")",
+    "[",
+    "]",
+    ",",
+    "..",
+    "`",
+    "``",
+    "#",
+    "“",
+    "é",
+    "len",
+    "sum",
+    "empty",
+    "date",
+    "today",
+    "nope",
+    "len(",
+    "sum(a,",
+    ")"
   ];
   const VALID = [
     "a + b * c",
@@ -565,15 +769,27 @@ describe("kernelParseFormula: nesting depth", () => {
 
   it("counts calls, not(), if, in lists, intervals, unary minus and prefix not as levels", () => {
     expect(parse("len(".repeat(MAX) + "a" + ")".repeat(MAX)).ok).toBe(true);
-    expect(failure("len(".repeat(MAX + 1) + "a" + ")".repeat(MAX + 1))).toMatchObject({ code: "tooDeep", params: { token: "len" } });
+    expect(failure("len(".repeat(MAX + 1) + "a" + ")".repeat(MAX + 1))).toMatchObject({
+      code: "tooDeep",
+      params: { token: "len" }
+    });
     expect(parse("not(".repeat(MAX) + "a" + ")".repeat(MAX)).ok).toBe(true);
-    expect(failure("not(".repeat(MAX + 1) + "a" + ")".repeat(MAX + 1))).toMatchObject({ code: "tooDeep", params: { token: "not" } });
+    expect(failure("not(".repeat(MAX + 1) + "a" + ")".repeat(MAX + 1))).toMatchObject({
+      code: "tooDeep",
+      params: { token: "not" }
+    });
     expect(parse("if a then ".repeat(MAX) + "b").ok).toBe(true);
     expect(failure("if a then ".repeat(MAX + 1) + "b")).toMatchObject({ code: "tooDeep", params: { token: "if" } });
     expect(parse("x in (".repeat(MAX) + "1" + ")".repeat(MAX)).ok).toBe(true);
-    expect(failure("x in (".repeat(MAX + 1) + "1" + ")".repeat(MAX + 1))).toMatchObject({ code: "tooDeep", params: { token: "(" } });
+    expect(failure("x in (".repeat(MAX + 1) + "1" + ")".repeat(MAX + 1))).toMatchObject({
+      code: "tooDeep",
+      params: { token: "(" }
+    });
     expect(parse("x in [".repeat(MAX) + "1" + "..2]".repeat(MAX)).ok).toBe(true);
-    expect(failure("x in [".repeat(MAX + 1) + "1" + "..2]".repeat(MAX + 1))).toMatchObject({ code: "tooDeep", params: { token: "[" } });
+    expect(failure("x in [".repeat(MAX + 1) + "1" + "..2]".repeat(MAX + 1))).toMatchObject({
+      code: "tooDeep",
+      params: { token: "[" }
+    });
     expect(parse("-".repeat(MAX) + "a").ok).toBe(true);
     expect(failure("-".repeat(MAX + 1) + "a")).toMatchObject({ code: "tooDeep", params: { token: "-" } });
     expect(parse("not ".repeat(MAX) + "a").ok).toBe(true);
@@ -587,7 +803,8 @@ describe("kernelParseFormula: nesting depth", () => {
     expect(parse(calls).ok).toBe(true);
     const ifs = Array.from({ length: 300 }, () => "(if a then 1 else 2)").join(" + ");
     expect(parse(ifs).ok).toBe(true);
-    const mixed = "(".repeat(MAX - 1) + "a" + ")".repeat(MAX - 1) + " + " + "(".repeat(MAX - 1) + "b" + ")".repeat(MAX - 1);
+    const mixed =
+      "(".repeat(MAX - 1) + "a" + ")".repeat(MAX - 1) + " + " + "(".repeat(MAX - 1) + "b" + ")".repeat(MAX - 1);
     expect(parse(mixed).ok).toBe(true);
   });
 

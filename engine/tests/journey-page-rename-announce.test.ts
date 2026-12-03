@@ -53,7 +53,12 @@ function seed(): JourneyConfiguration {
 }
 
 function context(): BuilderModeContext {
-  return { host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  return {
+    host: {} as HTMLElement,
+    root: {} as ShadowRoot,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
 }
 
 async function activated(): Promise<{ mode: JourneyBuilderMode; changes: JourneyBuilderModeChangeDetail[] }> {
@@ -68,7 +73,8 @@ function pages(controller: BuilderController): ComponentNode[] {
   return controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
 }
 
-const renames = (changes: JourneyBuilderModeChangeDetail[]): unknown[] => changes.filter((change) => change.reason === "page-rename").map((change) => change.renamed);
+const renames = (changes: JourneyBuilderModeChangeDetail[]): unknown[] =>
+  changes.filter((change) => change.reason === "page-rename").map((change) => change.renamed);
 
 describe("the Journeys mode announces a page's new id", () => {
   it("after a page id saved: the edit, then page-rename with the journey and both ids", async () => {
@@ -76,7 +82,10 @@ describe("the Journeys mode announces a page's new id", () => {
     const more = pages(mode.controller)[1]!;
     mode.controller.setProperty(more.id, "pageId", "details");
     expect(changes.map((change) => change.reason)).toEqual(["edit", "page-rename"]);
-    expect(changes[1]).toMatchObject({ reason: "page-rename", renamed: { journeyId: "intake", from: "more", to: "details" } });
+    expect(changes[1]).toMatchObject({
+      reason: "page-rename",
+      renamed: { journeyId: "intake", from: "more", to: "details" }
+    });
     // The detail carries the journey as written, like the edit's.
     expect(changes[1]!.journey?.pages.map((page) => page.id)).toEqual(["about", "details", "finish"]);
     expect(changes[1]!.configuration).toEqual(changes[0]!.configuration);
@@ -174,7 +183,12 @@ async function activatedInTree(): Promise<{ mode: JourneyBuilderMode; events: Re
   root.addEventListener("builder-journey-rename", (event) => events.push((event as CustomEvent<RenameEvent>).detail));
   outer.addEventListener("builder-journey-rename", (event) => bubbled.push(event));
   const mode = createJourneyBuilderMode({ form, journey: seed(), onChange: () => undefined });
-  await mode.activate?.({ host: root, root: root as unknown as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+  await mode.activate?.({
+    host: root,
+    root: root as unknown as ShadowRoot,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  });
   return { mode, events, outer: bubbled };
 }
 
@@ -211,11 +225,21 @@ describe("the Journeys mode tells the shell itself about a rename", () => {
     mode.replaceJourney("intake", { ...mode.journey!, id: "intake_v2" });
     mode.replaceJourney("intake_v2", { ...mode.journey!, id: "intake_v3" });
     expect(events).toEqual([]);
-    await mode.activate?.({ host: root, root: root as unknown as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate?.({
+      host: root,
+      root: root as unknown as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     expect(events).toEqual([{ kind: "journey", journeyId: "intake_v3", from: "intake", to: "intake_v3" }]);
     // Told once: a second activation has nothing waiting.
     mode.deactivate?.();
-    await mode.activate?.({ host: root, root: root as unknown as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate?.({
+      host: root,
+      root: root as unknown as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     expect(events).toHaveLength(1);
   });
 
@@ -227,7 +251,12 @@ describe("the Journeys mode tells the shell itself about a rename", () => {
     const mode = createJourneyBuilderMode({ form, journey: seed(), onChange: () => undefined });
     mode.replaceJourney("intake", { ...mode.journey!, id: "intake_v2" });
     mode.replaceJourney("intake_v2", { ...mode.journey!, id: "intake" });
-    await mode.activate?.({ host: root, root: root as unknown as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate?.({
+      host: root,
+      root: root as unknown as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     expect(events).toEqual([]);
   });
 

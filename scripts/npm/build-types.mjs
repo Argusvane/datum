@@ -173,7 +173,10 @@ export function rewriteSpecifiers(text, file, table) {
         missing.add(`${specifier} -> ${target}`);
         continue;
       }
-      let path = relative(dirname(file), target).split(sep).join("/").replace(/\.d\.ts$/, ".js");
+      let path = relative(dirname(file), target)
+        .split(sep)
+        .join("/")
+        .replace(/\.d\.ts$/, ".js");
       if (!path.startsWith(".")) {
         path = `./${path}`;
       }
@@ -210,17 +213,27 @@ function main() {
   // Every private package's sources, where tsc looks them up: they are then source files of this
   // program, so their declarations are emitted beside the package's own (under the repository's layout).
   const paths = Object.fromEntries([...table].map(([specifier, file]) => [specifier, [file]]));
-  writeFileSync(config, `${JSON.stringify({ extends: "./tsconfig.build.json", compilerOptions: { rootDir: repo, outDir: "dist/types", paths } }, null, 2)}\n`);
+  writeFileSync(
+    config,
+    `${JSON.stringify({ extends: "./tsconfig.build.json", compilerOptions: { rootDir: repo, outDir: "dist/types", paths } }, null, 2)}\n`
+  );
   rmSync(out, { recursive: true, force: true });
   try {
-    execFileSync(process.execPath, [join(folder, "node_modules", "typescript", "bin", "tsc"), "-p", config], { cwd: folder, stdio: "inherit" });
+    execFileSync(process.execPath, [join(folder, "node_modules", "typescript", "bin", "tsc"), "-p", config], {
+      cwd: folder,
+      stdio: "inherit"
+    });
   } finally {
     rmSync(config, { force: true });
   }
 
   // The declaration file emitted for each private specifier: the source's place under the repository, in dist/types.
-  const emitted = new Map([...table].map(([specifier, file]) => [specifier, join(out, relative(repo, file)).replace(/\.ts$/, ".d.ts")]));
-  const declared = new Set(["dependencies", "peerDependencies", "optionalDependencies"].flatMap((key) => Object.keys(manifest[key] ?? {})));
+  const emitted = new Map(
+    [...table].map(([specifier, file]) => [specifier, join(out, relative(repo, file)).replace(/\.ts$/, ".d.ts")])
+  );
+  const declared = new Set(
+    ["dependencies", "peerDependencies", "optionalDependencies"].flatMap((key) => Object.keys(manifest[key] ?? {}))
+  );
   const problems = [];
   const undeclared = new Map();
   let files = 0;
@@ -245,7 +258,9 @@ function main() {
     files += 1;
   }
   for (const [name, where] of undeclared) {
-    problems.push(`${where} imports "${name}", which ${manifest.name} neither depends on nor lists as a peer (add it to peerDependencies, optional, if only types read it)`);
+    problems.push(
+      `${where} imports "${name}", which ${manifest.name} neither depends on nor lists as a peer (add it to peerDependencies, optional, if only types read it)`
+    );
   }
   if (problems.length > 0) {
     console.error(`${LABEL}: ${manifest.name}:\n  ${problems.join("\n  ")}`);

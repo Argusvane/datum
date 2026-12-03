@@ -58,7 +58,14 @@ import type { FormulaFunctionSignature } from "../../core/expressions/formula-ty
 import { kernelFormTestIsId } from "../../core/form-tests/form-test-parse.js";
 import { readFormTests } from "../../core/form-tests/form-test-read.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
-import { moveValuePath, pluckCallEdit, rowKeyMoveOf, type PluckCall, type PluckKeyMove, type ValuePathMove } from "../formula/rename.js";
+import {
+  moveValuePath,
+  pluckCallEdit,
+  rowKeyMoveOf,
+  type PluckCall,
+  type PluckKeyMove,
+  type ValuePathMove
+} from "../formula/rename.js";
 import { collectTestReferences } from "../references/collect-tests.js";
 import type { Reference } from "../references/reference-types.js";
 import { testsFormulaName, testsValuePathIsWord } from "./tests-names.js";
@@ -116,7 +123,12 @@ export type TestsRenameKind = "path" | "page" | "journey";
  * check), so a path that becomes one gains them and one that stops being one drops them; the
  * span covers the backticks the path already has.
  */
-function valueCheckPathEdit(source: string, start: number, end: number, next: string): { start: number; end: number; text: string } {
+function valueCheckPathEdit(
+  source: string,
+  start: number,
+  end: number,
+  next: string
+): { start: number; end: number; text: string } {
   const ticked = source.charAt(start - 1) === "`" && source.charAt(end) === "`";
   return {
     start: ticked ? start - 1 : start,
@@ -193,7 +205,10 @@ function applied(source: string, edits: ReadonlyMap<number, Edit>): string | und
 }
 
 /** The references of `tests` by the scenario entry they are in. */
-function referencesByEntry(tests: FormTestConfiguration, signatures: readonly FormulaFunctionSignature[]): Map<number, Reference[]> {
+function referencesByEntry(
+  tests: FormTestConfiguration,
+  signatures: readonly FormulaFunctionSignature[]
+): Map<number, Reference[]> {
   const out = new Map<number, Reference[]>();
   for (const reference of collectTestReferences(tests, signatures)) {
     const index = reference.site.scenario!.index;
@@ -203,7 +218,14 @@ function referencesByEntry(tests: FormTestConfiguration, signatures: readonly Fo
 }
 
 /** One source with the old id renamed, or `undefined` when it does not parse or names nothing to change. */
-function renameInSource(source: string, references: readonly Reference[], from: string, to: string, kind: TestsRenameKind, options: TestsRenameOptions): string | undefined {
+function renameInSource(
+  source: string,
+  references: readonly Reference[],
+  from: string,
+  to: string,
+  kind: TestsRenameKind,
+  options: TestsRenameOptions
+): string | undefined {
   const edits = new Map<number, Edit>();
   for (const reference of references) {
     // The source's own slice, not the parser's text: it is what the span covers.
@@ -215,12 +237,19 @@ function renameInSource(source: string, references: readonly Reference[], from: 
         // A formula reads the component by its whole id, whatever value path it stores at.
         next = current === from ? formulaReadText(source, start, end, to) : undefined;
       } else if (reference.kind === "test-pluck") {
-        const edit = options.pluckKeys === undefined ? undefined : pluckCallEdit(pluckCallOf(source, reference), options.pluckKeys);
+        const edit =
+          options.pluckKeys === undefined
+            ? undefined
+            : pluckCallEdit(pluckCallOf(source, reference), options.pluckKeys);
         if (edit !== undefined) {
           edits.set(edit.start, edit);
         }
         continue;
-      } else if (reference.kind !== "test-path" && reference.kind !== "test-collection" && reference.kind !== "test-row-key") {
+      } else if (
+        reference.kind !== "test-path" &&
+        reference.kind !== "test-collection" &&
+        reference.kind !== "test-row-key"
+      ) {
         continue;
       } else if (options.formulaReadsOnly === true) {
         continue;
@@ -233,7 +262,12 @@ function renameInSource(source: string, references: readonly Reference[], from: 
     } else {
       // Whole-token match: these ids carry no segments. A new id the language could not read
       // back as one token would break the source, so such a rename leaves the tests alone.
-      if (reference.kind !== `test-${kind}` || (kind === "page" && !runsJourney(reference, options)) || current !== from || !kernelFormTestIsId(to)) {
+      if (
+        reference.kind !== `test-${kind}` ||
+        (kind === "page" && !runsJourney(reference, options)) ||
+        current !== from ||
+        !kernelFormTestIsId(to)
+      ) {
         continue;
       }
       next = to;
@@ -314,7 +348,12 @@ export function moveValuePathsInTests(
 }
 
 /** One source with `moves` followed, or `undefined` when it does not parse or reads none of them. */
-function moveInSource(source: string, references: readonly Reference[], moves: readonly ValuePathMove[], pluckKeys: readonly PluckKeyMove[]): string | undefined {
+function moveInSource(
+  source: string,
+  references: readonly Reference[],
+  moves: readonly ValuePathMove[],
+  pluckKeys: readonly PluckKeyMove[]
+): string | undefined {
   const keyMoves = moves.map(rowKeyMoveOf).filter((move): move is NonNullable<typeof move> => move !== undefined);
   const edits = new Map<number, Edit>();
   for (const reference of references) {
@@ -346,7 +385,10 @@ function moveInSource(source: string, references: readonly Reference[], moves: r
         continue;
     }
     if (next !== current) {
-      const edit = reference.kind === "test-path" && reference.site.statement === "expectValue" ? valueCheckPathEdit(source, start, end, next) : { start, end, text: next };
+      const edit =
+        reference.kind === "test-path" && reference.site.statement === "expectValue"
+          ? valueCheckPathEdit(source, start, end, next)
+          : { start, end, text: next };
       edits.set(edit.start, edit);
     }
   }
@@ -354,7 +396,11 @@ function moveInSource(source: string, references: readonly Reference[], moves: r
 }
 
 /** The `given locale` statements of `tests` that name `code`, by the scenario entry they are in. */
-function localeGivens(tests: FormTestConfiguration, code: string, signatures: readonly FormulaFunctionSignature[]): Map<number, Array<{ start: number; end: number }>> {
+function localeGivens(
+  tests: FormTestConfiguration,
+  code: string,
+  signatures: readonly FormulaFunctionSignature[]
+): Map<number, Array<{ start: number; end: number }>> {
   const out = new Map<number, Array<{ start: number; end: number }>>();
   for (const reference of collectTestReferences(tests, signatures)) {
     if (reference.kind === "test-locale" && reference.target.type === "locale" && reference.target.code === code) {
@@ -404,7 +450,11 @@ export function renameLocaleInTests(
  * How many scenarios set the language `code` with `given locale`: what a removal of that
  * language would leave unable to start, for the question that asks before it goes.
  */
-export function testsNamingLocale(tests: FormTestConfiguration | undefined, code: string, signatures: readonly FormulaFunctionSignature[] = []): number {
+export function testsNamingLocale(
+  tests: FormTestConfiguration | undefined,
+  code: string,
+  signatures: readonly FormulaFunctionSignature[] = []
+): number {
   if (tests === undefined || code === "") {
     return 0;
   }

@@ -8,7 +8,8 @@
 import { areaText } from "../logic/builder-texts.js";
 
 export const JOURNEY_PREVIEW_EN = {
-  "journey.preview.note.server": "No step checks with the server in Try it: the server knows the saved journey, not this one.",
+  "journey.preview.note.server":
+    "No step checks with the server in Try it: the server knows the saved journey, not this one.",
   "journey.preview.note.engine": "Host validators are off: only the form's own constraints are checked.",
   "journey.preview.submit": "The journey would submit here.",
   "journey.preview.link": "Links do not open in Try it.",
@@ -16,7 +17,8 @@ export const JOURNEY_PREVIEW_EN = {
   "journey.preview.cannotRun": "This journey cannot run as it stands.",
   "journey.preview.noPages": "This journey has no steps yet.",
   "journey.preview.noPageApplies": "No step of this journey applies to the answers so far.",
-  "journey.preview.problem.cannotRun": "This journey cannot run as it stands ({problem}); Try it runs the last version that could.",
+  "journey.preview.problem.cannotRun":
+    "This journey cannot run as it stands ({problem}); Try it runs the last version that could.",
   "journey.preview.problem.couldNotStart": "The journey could not start: {problem}",
   "journey.preview.path.gone": "a step no longer in the journey",
   "journey.preview.path.exit": "an exit step",
@@ -35,4 +37,5 @@ export const JOURNEY_PREVIEW_EN = {
   "journey.preview.theForm": "The form"
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(JOURNEY_PREVIEW_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(JOURNEY_PREVIEW_EN);

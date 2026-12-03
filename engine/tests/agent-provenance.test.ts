@@ -4,7 +4,15 @@ import type { AgentProvenance, BeforeSubmitHookContext } from "../form-engine/co
 import type { FormDraft } from "../form-engine/persistence/core/draft-store.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { InMemoryDraftStore } from "../form-engine/persistence/local-storage/in-memory-draft-store.js";
-import { AGENT_SINGLE_FORM, AGENT_VERSION_CONTEXT, TRAVEL_CLAIM_FORM, agentRuntime, agentSetup, bigForm, personTypes } from "./fixtures/agent-form.js";
+import {
+  AGENT_SINGLE_FORM,
+  AGENT_VERSION_CONTEXT,
+  TRAVEL_CLAIM_FORM,
+  agentRuntime,
+  agentSetup,
+  bigForm,
+  personTypes
+} from "./fixtures/agent-form.js";
 
 /**
  * The renderer catalogue's provenance account: its
@@ -16,7 +24,10 @@ import { AGENT_SINGLE_FORM, AGENT_VERSION_CONTEXT, TRAVEL_CLAIM_FORM, agentRunti
 
 type Row = Record<string, unknown>;
 
-const VERSION = { form: { id: "travel-claim", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } };
+const VERSION = {
+  form: { id: "travel-claim", version: "1.0.0" },
+  client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+};
 const FILLED = { traveller: "Ana Lopez", amount: 120 };
 
 /** Every object key anywhere in a value, JSON text included. */
@@ -48,12 +59,23 @@ function keysDeep(value: unknown, into: Set<string> = new Set()): Set<string> {
 /** The single form with `other` dropped from the submission while hidden (the hidden-value policy the submittable filter follows). */
 function withExcludedOther(): FormDefinition {
   const content = (AGENT_SINGLE_FORM.root.children as { content: ComponentNode[] }).content.map((node) =>
-    node.id === "other" ? { ...node, configuration: { ...(node.configuration as Record<string, unknown>), hiddenValueBehavior: "exclude-from-submission" } } : node
+    node.id === "other"
+      ? {
+          ...node,
+          configuration: {
+            ...(node.configuration as Record<string, unknown>),
+            hiddenValueBehavior: "exclude-from-submission"
+          }
+        }
+      : node
   );
   return { ...AGENT_SINGLE_FORM, root: { ...AGENT_SINGLE_FORM.root, children: { content } } };
 }
 
-function hookRecorder(): { seen: Array<BeforeSubmitHookContext["agent"]>; hooks: { beforeSubmit: Array<(context: BeforeSubmitHookContext) => void> } } {
+function hookRecorder(): {
+  seen: Array<BeforeSubmitHookContext["agent"]>;
+  hooks: { beforeSubmit: Array<(context: BeforeSubmitHookContext) => void> };
+} {
   const seen: Array<BeforeSubmitHookContext["agent"]> = [];
   return {
     seen,
@@ -109,7 +131,10 @@ describe("involved is sticky", () => {
       id: "claim-ana",
       formId: "travel-claim",
       formVersion: AGENT_VERSION_CONTEXT.formVersion,
-      runtime: { schemaVersion: AGENT_VERSION_CONTEXT.schemaVersion, rendererVersion: AGENT_VERSION_CONTEXT.rendererVersion },
+      runtime: {
+        schemaVersion: AGENT_VERSION_CONTEXT.schemaVersion,
+        rendererVersion: AGENT_VERSION_CONTEXT.rendererVersion
+      },
       locale: "en",
       values: { traveller: "Bea" },
       state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
@@ -131,8 +156,12 @@ describe("involved is sticky", () => {
 describe("paths are the agent's last writes among the submitted values", () => {
   it("lists agent-marked submitted keys, cells as paths, tables by collection, sorted; a hidden field is refused by the write guard, so never marked", async () => {
     const setup = agentSetup(TRAVEL_CLAIM_FORM);
-    const result = await setup.ok("set_answers", { answers: { traveller: "Ana", amount: 12, items: [{ sku: "taxi", cost: 30 }], case_ref: "C-1" } });
-    expect((result.refused as Row[]).map((entry) => [entry.path, (entry.details as Row).reason])).toEqual([["case_ref", "hidden"]]);
+    const result = await setup.ok("set_answers", {
+      answers: { traveller: "Ana", amount: 12, items: [{ sku: "taxi", cost: 30 }], case_ref: "C-1" }
+    });
+    expect((result.refused as Row[]).map((entry) => [entry.path, (entry.details as Row).reason])).toEqual([
+      ["case_ref", "hidden"]
+    ]);
     const account = setup.registration.provenance("agent") as AgentProvenance;
     expect(account.paths).toEqual(["amount", "items[0].cost", "items[0].sku", "traveller"]);
     expect(account.tables).toEqual(["items"]);
@@ -180,7 +209,10 @@ describe("paths are the agent's last writes among the submitted values", () => {
     expect(setup.runtime.formValues().traveller).toBe("Ana");
     expect(setup.registration.provenance("page")?.paths).toEqual([]);
     const answers = await setup.ok("get_answers");
-    expect((answers.answers as Row[]).find((answer) => answer.path === "traveller")).toMatchObject({ value: "Ana", lastWriter: "other" });
+    expect((answers.answers as Row[]).find((answer) => answer.path === "traveller")).toMatchObject({
+      value: "Ana",
+      lastWriter: "other"
+    });
   });
 
   it("more than 2 000 agent paths are cut at 2 000 and marked truncated", async () => {
@@ -222,14 +254,25 @@ describe("the sessions: who started it, and the sessions seen", () => {
     const setup = agentSetup(TRAVEL_CLAIM_FORM);
     await setup.ok("begin_session", { purpose: "Filling the claim" });
     await setup.ok("begin_session", { purpose: "Still filling the claim" });
-    expect(setup.registration.provenance("page")).toMatchObject({ sessions: 1, sessionOpen: true, submittedBy: "page" });
+    expect(setup.registration.provenance("page")).toMatchObject({
+      sessions: 1,
+      sessionOpen: true,
+      submittedBy: "page"
+    });
     await setup.ok("set_answers", { answers: FILLED });
     await setup.ok("end_session", { summary: "Filled the claim" });
     const submit = vi.spyOn(setup.runtime, "submit");
     await setup.ok("submit");
     const options = submit.mock.calls[0]?.[2] as { agent: AgentProvenance };
     expect(Object.keys(options)).toEqual(["agent"]);
-    expect(options.agent).toMatchObject({ submittedBy: "agent", involved: true, sessions: 1, sessionOpen: false, complete: true, paths: ["amount", "traveller"] });
+    expect(options.agent).toMatchObject({
+      submittedBy: "agent",
+      involved: true,
+      sessions: 1,
+      sessionOpen: false,
+      complete: true,
+      paths: ["amount", "traveller"]
+    });
   });
 });
 

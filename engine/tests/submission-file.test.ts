@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { serializeCanonicalSubmission } from "../form-engine/core/submission/canonical-submission.js";
-import {
-  serializeSubmissionFile,
-  submissionFileName
-} from "../form-engine/core/submission/submission-file.js";
+import { serializeSubmissionFile, submissionFileName } from "../form-engine/core/submission/submission-file.js";
 
 const submission = {
   versionContext: {
@@ -27,7 +24,12 @@ describe("submission file", () => {
     expect(text).toContain('\n  "submission": {\n    "locale": "en",');
     // Deterministic: object keys sorted at every level, so two saves of the same answers match.
     expect(Object.keys((JSON.parse(text) as typeof submission).submission.values)).toEqual(["a", "nested", "z"]);
-    expect(text).toBe(serializeSubmissionFile({ ...submission, submission: { ...submission.submission, values: { a: "first", z: "last", nested: { a: 1, b: 2 } } } }));
+    expect(text).toBe(
+      serializeSubmissionFile({
+        ...submission,
+        submission: { ...submission.submission, values: { a: "first", z: "last", nested: { a: 1, b: 2 } } }
+      })
+    );
   });
 
   it("names the file after the form and the local time it was saved", () => {
@@ -37,7 +39,10 @@ describe("submission file", () => {
 
   it("falls back to a generic name when the form id has no file-safe characters", () => {
     const at = new Date(2026, 0, 1, 0, 0, 0);
-    const unnamed = { ...submission, versionContext: { ...submission.versionContext, form: { id: "///", version: "1" } } };
+    const unnamed = {
+      ...submission,
+      versionContext: { ...submission.versionContext, form: { id: "///", version: "1" } }
+    };
     expect(submissionFileName(unnamed, at)).toBe("form-submission-20260101-000000.json");
   });
 

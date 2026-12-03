@@ -149,7 +149,12 @@ function fullDefinition(): FormDefinition {
         id: "letter",
         kind: "generated",
         name: "Letter",
-        root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: { body: [], header: [], footer: [] }
+        }
       }
     ],
     defaultLayout: "letter"
@@ -160,7 +165,10 @@ function fullDefinition(): FormDefinition {
   return definition;
 }
 
-async function mount(attributes: Record<string, string> = {}, definition: FormDefinition = fullDefinition()): Promise<DatumFormBuilderElement> {
+async function mount(
+  attributes: Record<string, string> = {},
+  definition: FormDefinition = fullDefinition()
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   for (const [name, value] of Object.entries(attributes)) {
@@ -179,11 +187,28 @@ async function sidesSettled(element: DatumFormBuilderElement, pdf: boolean, jour
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 40));
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 const stripIds = (element: DatumFormBuilderElement): string[] =>
-  [...shell(element).querySelectorAll<HTMLElement>("[data-strip] [data-panel]")].filter((item) => !item.hidden).map((item) => item.dataset.panel!);
+  [...shell(element).querySelectorAll<HTMLElement>("[data-strip] [data-panel]")]
+    .filter((item) => !item.hidden)
+    .map((item) => item.dataset.panel!);
 const canvas = (element: DatumFormBuilderElement): HTMLElement & { previewing: boolean } =>
   shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean };
-const inspectorRoot = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const nothingAsked = { print: 0, pdf: 0, journeys: 0, chrome: 0, variables: 0, logic: 0, data: 0, languages: 0, overview: 0, palette: 0, json: 0, tryIt: 0, diagnostics: 0 };
+const inspectorRoot = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const nothingAsked = {
+  print: 0,
+  pdf: 0,
+  journeys: 0,
+  chrome: 0,
+  variables: 0,
+  logic: 0,
+  data: 0,
+  languages: 0,
+  overview: 0,
+  palette: 0,
+  json: 0,
+  tryIt: 0,
+  diagnostics: 0
+};
 
 /** Selects a component and waits for the inspector to draw it. */
 async function inspect(element: DatumFormBuilderElement, id = "fullName"): Promise<ShadowRoot> {
@@ -201,7 +226,16 @@ describe("without a features list the builder is today's, byte for byte", () => 
     expect(element.builder!.getAttribute("features")).toBeNull();
     expect(element.builder!.availableWorkspaces()).toEqual(ALL_WORKSPACES);
     // The strip's items, in order; Translations waits for a source.
-    expect(stripIds(element)).toEqual(["form", "chrome", "components", "outline", "variables", "tests", "view", "settings"]);
+    expect(stripIds(element)).toEqual([
+      "form",
+      "chrome",
+      "components",
+      "outline",
+      "variables",
+      "tests",
+      "view",
+      "settings"
+    ]);
     expect(element.modes.map((mode) => mode.id)).toEqual(["form", "pdf", "journeys"]);
     expect(shell(element).querySelector<HTMLElement>("[data-palette-open]")!.hidden).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-settings-submit]")!.hidden).toBe(false);
@@ -214,7 +248,23 @@ describe("without a features list the builder is today's, byte for byte", () => 
     expect(root.querySelector("[data-inspector-more]")).toBeTruthy();
     expect(root.querySelector('[data-inspector-tab="rules"]')).toBeTruthy();
     expect(root.querySelector('[data-prop="dataKey"]')).toBeTruthy();
-    for (const feature of ["logic", "data", "languages", "translations", "journeys", "pdf", "print", "variables", "header-footer", "data-model", "palette", "try-it", "json", "binding-picker", "advanced-fields"] as const) {
+    for (const feature of [
+      "logic",
+      "data",
+      "languages",
+      "translations",
+      "journeys",
+      "pdf",
+      "print",
+      "variables",
+      "header-footer",
+      "data-model",
+      "palette",
+      "try-it",
+      "json",
+      "binding-picker",
+      "advanced-fields"
+    ] as const) {
       expect(element.featureEnabled(feature), feature).toBe(true);
     }
     expect(warn).not.toHaveBeenCalled();
@@ -242,12 +292,15 @@ describe("the counters below count real requests", () => {
       element.setWorkspace(workspace);
       await until(() => element.builder!.workspace === workspace);
     }
-    await until(() => asked.logic > 0 && asked.data > 0 && asked.languages > 0 && asked.print > 0 && asked.overview > 0);
+    await until(
+      () => asked.logic > 0 && asked.data > 0 && asked.languages > 0 && asked.print > 0 && asked.overview > 0
+    );
     element.setWorkspace("form");
     await element.openPalette();
     expect(asked.palette).toBeGreaterThan(0);
     await inspect(element);
-    (shell(element).querySelector("datum-builder-properties") as unknown as { inspectorTab: string }).inspectorTab = "json";
+    (shell(element).querySelector("datum-builder-properties") as unknown as { inspectorTab: string }).inspectorTab =
+      "json";
     await until(() => asked.json > 0);
     canvas(element).previewing = true;
     await until(() => asked.tryIt > 0);
@@ -258,7 +311,7 @@ describe("the counters below count real requests", () => {
   });
 });
 
-describe("features=\"minimal\": the form alone", () => {
+describe('features="minimal": the form alone', () => {
   it("builds no workspace but the form, no designer mode, no strip item beyond the basic ones", async () => {
     const definition = fullDefinition();
     const element = await mount({ features: "minimal" }, definition);
@@ -305,11 +358,19 @@ describe("features=\"minimal\": the form alone", () => {
     }
     // The palette: a no-op that resolves with nothing, the key left to the page.
     await expect(element.openPalette()).resolves.toBeUndefined();
-    const keyDown = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true, composed: true });
+    const keyDown = new KeyboardEvent("keydown", {
+      key: "k",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true
+    });
     builder.dispatchEvent(keyDown);
     expect(keyDown.defaultPrevented).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-palette-open]")!.hidden).toBe(true);
-    const off = element.registerCommands({ commands: () => [{ id: "host:save", label: "Save", group: "host", run: () => undefined }] });
+    const off = element.registerCommands({
+      commands: () => [{ id: "host:save", label: "Save", group: "host", run: () => undefined }]
+    });
     await element.openPalette();
     off();
     // Edit / Preview is the canvas's own and stays; Try it, the panel beside the live form (and its chunk), is the feature.
@@ -340,7 +401,9 @@ describe("features=\"minimal\": the form alone", () => {
     // The rest of the inspector is there.
     expect(root.querySelector('[data-prop="label"]')).toBeTruthy();
     // The selection bar has no Add logic.
-    expect(canvas(element).shadowRoot!.querySelector<HTMLElement>('[data-selection-action="logic"]')!.hidden).toBe(true);
+    expect(canvas(element).shadowRoot!.querySelector<HTMLElement>('[data-selection-action="logic"]')!.hidden).toBe(
+      true
+    );
     expect(asked.json).toBe(0);
   });
 
@@ -427,7 +490,9 @@ describe("a list names what exists", () => {
     element.setWorkspace("form");
     const root = await inspect(element);
     expect(root.querySelector('[data-inspector-tab="rules"]')).toBeTruthy();
-    expect(canvas(element).shadowRoot!.querySelector<HTMLElement>('[data-selection-action="logic"]')!.hidden).toBe(false);
+    expect(canvas(element).shadowRoot!.querySelector<HTMLElement>('[data-selection-action="logic"]')!.hidden).toBe(
+      false
+    );
   });
 
   it("registers a designer mode only for its token, and fetches only that one", async () => {
@@ -461,7 +526,9 @@ describe("a list names what exists", () => {
     expect(stripIds(element)).toEqual(["form", "chrome", "components", "outline", "variables", "view", "settings"]);
     expect(asked.chrome + asked.variables).toBe(0);
     element.builder!.panel = "chrome";
-    await until(() => shell(element).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head"));
+    await until(() =>
+      shell(element).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head")
+    );
     expect(asked.chrome).toBe(1);
     expect(asked.variables).toBe(0);
   });
@@ -514,7 +581,9 @@ describe("a list names what exists", () => {
   it("leaves the Header & footer panel's JSON menu to the json token, by the panel's own property", async () => {
     const without = await mount({ features: "header-footer" });
     without.builder!.panel = "chrome";
-    await until(() => shell(without).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head"));
+    await until(() =>
+      shell(without).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head")
+    );
     const bare = shell(without).querySelector("datum-builder-chrome-panel") as HTMLElement & { jsonEnabled: boolean };
     expect(bare.jsonEnabled).toBe(false);
     expect(bare.shadowRoot!.querySelector("[data-chrome-more]")).toBeNull();
@@ -525,7 +594,9 @@ describe("a list names what exists", () => {
     onPage.chrome = false;
     const withJson = await mount({ features: "header-footer json" });
     withJson.builder!.panel = "chrome";
-    await until(() => shell(withJson).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head"));
+    await until(() =>
+      shell(withJson).querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector(".chrome-head")
+    );
     const panel = shell(withJson).querySelector("datum-builder-chrome-panel") as HTMLElement & { jsonEnabled: boolean };
     expect(panel.jsonEnabled).toBe(true);
     expect(panel.shadowRoot!.querySelector("[data-chrome-more]")).toBeTruthy();
@@ -536,8 +607,13 @@ describe("a list names what exists", () => {
       document.body.innerHTML = "";
       const element = await mount({ features });
       element.setWorkspace("data");
-      await until(() => shell(element).querySelector("datum-builder-data")?.shadowRoot?.querySelector("[data-data-main] .data-head"));
-      const surface = shell(element).querySelector("datum-builder-data") as HTMLElement & { importEnabled: boolean; jsonEnabled: boolean };
+      await until(() =>
+        shell(element).querySelector("datum-builder-data")?.shadowRoot?.querySelector("[data-data-main] .data-head")
+      );
+      const surface = shell(element).querySelector("datum-builder-data") as HTMLElement & {
+        importEnabled: boolean;
+        jsonEnabled: boolean;
+      };
       expect(surface.shadowRoot!.querySelector("style[data-features]")).toBeNull();
       return surface;
     };
@@ -559,7 +635,8 @@ describe("a list names what exists", () => {
   }, 40000);
 
   it("draws no Edit header/footer buttons without header-footer", async () => {
-    const formPanel = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
+    const formPanel = (element: DatumFormBuilderElement): ShadowRoot =>
+      shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     const open = async (features: string): Promise<ShadowRoot> => {
       document.body.innerHTML = "";
       const element = await mount({ features });
@@ -574,13 +651,16 @@ describe("a list names what exists", () => {
   });
 
   it("draws the Form panel's Formulas section only with logic; Print and Localization are no sections any more (the Print workspace)", async () => {
-    const formPanel = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
+    const formPanel = (element: DatumFormBuilderElement): ShadowRoot =>
+      shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     const sectionsOf = async (features: string | undefined): Promise<string[]> => {
       document.body.innerHTML = "";
       const element = await mount(features === undefined ? {} : { features });
       element.builder!.panel = "form";
       await until(() => formPanel(element).querySelector(".panel"));
-      return ["print", "formulas", "localization"].filter((id) => formPanel(element).querySelector(`[data-inspector-section="${id}"]`));
+      return ["print", "formulas", "localization"].filter((id) =>
+        formPanel(element).querySelector(`[data-inspector-section="${id}"]`)
+      );
     };
     expect(await sectionsOf(undefined)).toEqual(["formulas"]);
     expect(await sectionsOf("minimal")).toEqual([]);
@@ -600,15 +680,22 @@ describe("a list names what exists", () => {
       const element = await mount({ features }, definition);
       await sidesSettled(element, features.includes("pdf"), features.includes("journeys"));
       element.setWorkspace("logic");
-      await until(() => shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]"));
+      await until(() =>
+        shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]")
+      );
       const root = shell(element).querySelector("datum-builder-logic")!.shadowRoot!;
       // A journey's rule is editable here once the Journeys mode has its designer in: it is listed read-only until then.
       if (features.includes("journeys")) {
-        await until(() => root.querySelector('[data-logic-rule^="journeys:"]') && !root.querySelector('[data-logic-rule^="journeys:"].rule--readonly'));
+        await until(
+          () =>
+            root.querySelector('[data-logic-rule^="journeys:"]') &&
+            !root.querySelector('[data-logic-rule^="journeys:"].rule--readonly')
+        );
       }
       return root;
     };
-    const docs = (root: ShadowRoot): string[] => [...root.querySelectorAll<HTMLElement>("[data-logic-open-doc]")].map((button) => button.dataset.logicOpenDoc!);
+    const docs = (root: ShadowRoot): string[] =>
+      [...root.querySelectorAll<HTMLElement>("[data-logic-open-doc]")].map((button) => button.dataset.logicOpenDoc!);
     expect(docs(await logicRoot("logic"))).toEqual([]);
     expect(docs(await logicRoot("logic pdf"))).toEqual(["pdf"]);
     // A journey's Go to rule is edited in Logic itself, so it has no button to the designer where the Journeys side is on.
@@ -627,20 +714,27 @@ describe("the list is the master: the other attributes only restrict", () => {
     expect(element.pdfMode).toBeUndefined();
     expect(asked.pdf).toBe(0);
     expect(element.builder!.availableWorkspaces()).not.toContain("pdf");
-    const messages = warn.mock.calls.map((call: readonly unknown[]) => String(call[0])).filter((text: string) => text.includes("pdf attribute ignored: not in features"));
+    const messages = warn.mock.calls
+      .map((call: readonly unknown[]) => String(call[0]))
+      .filter((text: string) => text.includes("pdf attribute ignored: not in features"));
     expect(messages).toHaveLength(1);
     // Asked again by a reconnect: still one.
     element.remove();
     document.body.append(element);
     await settle();
-    expect(warn.mock.calls.map((call: readonly unknown[]) => String(call[0])).filter((text: string) => text.includes("pdf attribute ignored"))).toHaveLength(1);
+    expect(
+      warn.mock.calls
+        .map((call: readonly unknown[]) => String(call[0]))
+        .filter((text: string) => text.includes("pdf attribute ignored"))
+    ).toHaveLength(1);
   });
 
   it("refuses a pdf attribute on another origin once, before the list is asked, and loads nothing", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const element = await mount({ features: "logic", pdf: "https://example.test/pdf.js" });
     await settle();
-    const refusals = () => error.mock.calls.map((call) => String(call[0])).filter((text) => text.includes("pdf attribute was not used"));
+    const refusals = () =>
+      error.mock.calls.map((call) => String(call[0])).filter((text) => text.includes("pdf attribute was not used"));
     expect(refusals()).toHaveLength(1);
     expect(asked.pdf).toBe(0);
     element.remove();
@@ -649,7 +743,11 @@ describe("the list is the master: the other attributes only restrict", () => {
     expect(refusals()).toHaveLength(1);
     expect(element.pdfMode).toBeUndefined();
     // Refused, the attribute is absent: there is nothing for the list to ignore.
-    expect(warn.mock.calls.map((call: readonly unknown[]) => String(call[0])).filter((text: string) => text.includes("pdf attribute ignored"))).toHaveLength(0);
+    expect(
+      warn.mock.calls
+        .map((call: readonly unknown[]) => String(call[0]))
+        .filter((text: string) => text.includes("pdf attribute ignored"))
+    ).toHaveLength(0);
   });
 
   it("lets hidden-workspaces take a listed side away, and fetches nothing for it", async () => {
@@ -689,7 +787,11 @@ describe("the list is the master: the other attributes only restrict", () => {
     const element = await mount({ features: "logic", workspace: "pdf" });
     expect(element.workspace).toBe("form");
     expect(element.builder!.workspace).toBe("form");
-    expect(warn.mock.calls.map((call: readonly unknown[]) => String(call[0])).filter((text: string) => text.includes("not in features"))).toHaveLength(1);
+    expect(
+      warn.mock.calls
+        .map((call: readonly unknown[]) => String(call[0]))
+        .filter((text: string) => text.includes("not in features"))
+    ).toHaveLength(1);
     document.body.innerHTML = "";
     // A listed workspace asked for first is honoured.
     const listed = await mount({ features: "logic", workspace: "logic" });
@@ -792,7 +894,9 @@ describe("the features property", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const element = document.createElement("datum-form-builder");
     const heard: string[] = [];
-    element.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     element.definition = fullDefinition();
     element.setAttribute("features", "journeys, agnet");
     document.body.append(element);
@@ -814,7 +918,9 @@ describe("the features property", () => {
     element.features = "logic wrong";
     element.features = "wrong data";
     await settle();
-    const unknown = warn.mock.calls.map((call: readonly unknown[]) => String(call[0])).filter((text: string) => text.includes('unknown feature "wrong"'));
+    const unknown = warn.mock.calls
+      .map((call: readonly unknown[]) => String(call[0]))
+      .filter((text: string) => text.includes('unknown feature "wrong"'));
     expect(unknown).toHaveLength(1);
     expect(element.features).toBe("data");
   });
@@ -879,7 +985,7 @@ describe("the features property", () => {
   });
 });
 
-describe("the PDF layouts alone (workspaces=\"pdf\") with a list", () => {
+describe('the PDF layouts alone (workspaces="pdf") with a list', () => {
   it("is the PDF side alone under a features list that names pdf, and fetches no journeys", async () => {
     const designer = pdfAlone();
     designer.setAttribute("features", "minimal pdf");

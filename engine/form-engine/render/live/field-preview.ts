@@ -28,7 +28,17 @@ import { workedOutNoteId } from "../core/component-model.js";
 import type { PresentationField } from "../core/presentation-tree.js";
 import { scalarText } from "../core/scalar-text.js";
 import { componentTextOf } from "./component-text.js";
-import { capabilityOf, resolveAdapter, type Adapter, type FieldAdapter, type FieldEvents, type FieldState, type FormDrawState, type LiveBinding, type Words } from "./contract.js";
+import {
+  capabilityOf,
+  resolveAdapter,
+  type Adapter,
+  type FieldAdapter,
+  type FieldEvents,
+  type FieldState,
+  type FormDrawState,
+  type LiveBinding,
+  type Words
+} from "./contract.js";
 import { createDatumBinding, createDatumFeatures } from "./datum/options.js";
 import { html, render, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveFeature } from "./mount.js";
@@ -79,13 +89,20 @@ const NO_EVENTS: FieldEvents = Object.freeze({
 function baseState(node: PresentationField, words: Words, locale: string, dir: "ltr" | "rtl"): FieldState {
   const model = node.model;
   const a11y = model.accessibility;
-  const notices = (model.notices ?? []).map((notice) => ({ code: notice.code, severity: notice.severity, message: notice.message }));
-  const description = typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
+  const notices = (model.notices ?? []).map((notice) => ({
+    code: notice.code,
+    severity: notice.severity,
+    message: notice.message
+  }));
+  const description =
+    typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
   const hintId = description !== undefined ? (a11y.descriptionId ?? `${a11y.fieldId}__description`) : undefined;
   const workedOutText = model.workedOut === true ? words("workedOut") : "";
   const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
   // No error is shown on a preview, so no error id is named.
-  const describedBy = a11y.ariaDescribedBy.filter((id) => id !== a11y.errorId && (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined));
+  const describedBy = a11y.ariaDescribedBy.filter(
+    (id) => id !== a11y.errorId && (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
+  );
   if (hintId !== undefined && !describedBy.includes(hintId)) {
     describedBy.unshift(hintId);
   }
@@ -120,7 +137,8 @@ function baseState(node: PresentationField, words: Words, locale: string, dir: "
     describedBy,
     pending: false,
     busy: undefined,
-    overLimit: model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
+    overLimit:
+      model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
     locale,
     dir,
     classNames: model.classNames,
@@ -137,14 +155,20 @@ function baseState(node: PresentationField, words: Words, locale: string, dir: "
  * lookup chain, a hook run guarded), and nothing a mounted form keeps (typed parts, memory, the
  * fields drawn, reports).
  */
-function drawOfOne(binding: LiveBinding, datum: LiveBinding, form: FormDrawState, kinds: Readonly<Record<string, string>> | undefined): DrawContext {
+function drawOfOne(
+  binding: LiveBinding,
+  datum: LiveBinding,
+  form: FormDrawState,
+  kinds: Readonly<Record<string, string>> | undefined
+): DrawContext {
   const live = {
     binding,
     datum,
     mode: "readonly" as const,
     mounted: () => false,
     typedParts: () => undefined,
-    resolve: <A extends Adapter>(kind: A["kind"], type: string, base: string, state?: unknown) => resolveAdapter<A>(binding, datum, kind, type, base, state),
+    resolve: <A extends Adapter>(kind: A["kind"], type: string, base: string, state?: unknown) =>
+      resolveAdapter<A>(binding, datum, kind, type, base, state),
     call: <T>(_hook: string, _id: string | undefined, run: () => T): T | undefined => {
       try {
         return run();
@@ -174,12 +198,24 @@ function plainPreview(state: FieldState): TemplateResult {
  * and the words in the form's locale; the node adds the type the adapter is looked up under (its
  * `base` when the definition's `kinds` map reads it as an engine type) and the row it sits in.
  */
-export function renderFieldPreview(node: PresentationField, locale: string, options: FieldPreviewOptions = {}): HTMLElement {
+export function renderFieldPreview(
+  node: PresentationField,
+  locale: string,
+  options: FieldPreviewOptions = {}
+): HTMLElement {
   const datum = datumBinding();
   const binding = options.binding ?? datum;
   const words = options.words ?? createFormTextResolver(locale);
   const dir = options.dir ?? "ltr";
-  const form: FormDrawState = { mode: "readonly", locale, dir, busy: undefined, colorScheme: "light", printing: false, words };
+  const form: FormDrawState = {
+    mode: "readonly",
+    locale,
+    dir,
+    busy: undefined,
+    colorScheme: "light",
+    printing: false,
+    words
+  };
   const draw = drawOfOne(binding, datum, form, options.kinds);
   let state = baseState(node, words, locale, dir);
   for (const feature of stateFeatures()) {
@@ -189,8 +225,18 @@ export function renderFieldPreview(node: PresentationField, locale: string, opti
       // A builder that needs a mounted form adds nothing to a picture.
     }
   }
-  const resolved = resolveAdapter<FieldAdapter>(binding, binding === datum ? undefined : datum, "field", node.type, node.base, state);
-  if (state.workedOut !== undefined && (resolved === undefined || capabilityOf(resolved.adapter, "workedOut") !== "drawn")) {
+  const resolved = resolveAdapter<FieldAdapter>(
+    binding,
+    binding === datum ? undefined : datum,
+    "field",
+    node.type,
+    node.base,
+    state
+  );
+  if (
+    state.workedOut !== undefined &&
+    (resolved === undefined || capabilityOf(resolved.adapter, "workedOut") !== "drawn")
+  ) {
     // A picture has no wrapper line of its own: an adapter that does not draw the worked-out line has it in the hint.
     const { workedOut, workedOutId, ...rest } = state;
     const hintId = state.hintId ?? `${state.id}__description`;

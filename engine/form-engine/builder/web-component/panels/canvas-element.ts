@@ -6,12 +6,27 @@
  * (canvas-drop.ts), the selection's actions (canvas-selection.ts) and the bar's mode actions and
  * stepper (canvas-bar.ts).
  */
-import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason, type CanvasRegionOwner } from "../../controller/builder-controller.js";
+import {
+  BuilderController,
+  type BuilderChangeEvent,
+  type BuilderChangeReason,
+  type CanvasRegionOwner
+} from "../../controller/builder-controller.js";
 import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
-import { SEAMLESS_FRAME_ID, readFormChromeConfiguration, resolveFrame, type FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
+import {
+  BuilderWords,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../../logic/builder-texts.js";
+import {
+  SEAMLESS_FRAME_ID,
+  readFormChromeConfiguration,
+  resolveFrame,
+  type FormChromeConfiguration
+} from "../../../core/schema/form-chrome.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import {
   DATUM_FORM_RENDERER_TAG,
@@ -30,7 +45,12 @@ import { createDatumBinding } from "../../../render/live/datum/options.js";
 import { buildCanvasHooks, CANVAS_HOOK_STYLES } from "../canvas-hooks.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
-import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsCanvasRecording, TestsRecordListener } from "../../form-tests/tests-model.js";
+import type {
+  CanvasScenarioShowing,
+  TestsAssertSnapshot,
+  TestsCanvasRecording,
+  TestsRecordListener
+} from "../../form-tests/tests-model.js";
 import type { BuilderDrawingSource } from "../../property-editor/inspector-model.js";
 import { formulaSignatures } from "../../formula/feel-functions.js";
 import { FormEventType } from "../../../core/events/event-types.js";
@@ -52,7 +72,12 @@ import {
 } from "../builder-shared.js";
 import { rovingToolbar } from "../toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
-import { guardRemoteImages, isRemoteContentConfirmed, newRemoteLoadToken, remoteImageCreationScope } from "../remote-images.js";
+import {
+  guardRemoteImages,
+  isRemoteContentConfirmed,
+  newRemoteLoadToken,
+  remoteImageCreationScope
+} from "../remote-images.js";
 import { removesReferences, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
 import {
@@ -120,7 +145,8 @@ import { goStep, placeModeActions, setModeActions, syncStepper, toggleCanvasMore
  * click's target, the smallest row whose box holds the point. `undefined` for a press elsewhere.
  */
 function pressedReviewRow(region: HTMLElement, path: readonly HTMLElement[], event: MouseEvent): string | undefined {
-  const isRow = (id: unknown): id is string => typeof id === "string" && id.includes("__review-") && !id.endsWith("__error");
+  const isRow = (id: unknown): id is string =>
+    typeof id === "string" && id.includes("__review-") && !id.endsWith("__error");
   const inPath = path.find((el) => isRow(el?.id));
   if (inPath) {
     return inPath.id;
@@ -131,7 +157,13 @@ function pressedReviewRow(region: HTMLElement, path: readonly HTMLElement[], eve
       continue;
     }
     const box = el.getBoundingClientRect();
-    if (event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom && box.width * box.height > 0) {
+    if (
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom &&
+      box.width * box.height > 0
+    ) {
       const area = box.width * box.height;
       if (best === undefined || area < best.area) {
         best = { id: el.id, area };
@@ -210,7 +242,12 @@ const FIELD_FOCUSABLES = "input, select, textarea, button, a[href], summary, [ta
 const REGION_BOX = ".db-region";
 
 /** The device widths the canvas bar offers: desktop, tablet, phone. */
-const DEVICE_WIDTHS: ReadonlyArray<{ id: "desktop" | "tablet" | "phone"; label: BuilderTextKey; width: number; glyph: string }> = [
+const DEVICE_WIDTHS: ReadonlyArray<{
+  id: "desktop" | "tablet" | "phone";
+  label: BuilderTextKey;
+  width: number;
+  glyph: string;
+}> = [
   { id: "desktop", label: "canvas.device.desktop", width: 1280, glyph: "M3 5h18v11H3zM8 20h8M12 16v4" },
   { id: "tablet", label: "canvas.device.tablet", width: 768, glyph: "M6 3h12v18H6zM11 18h2" },
   { id: "phone", label: "canvas.device.phone", width: 390, glyph: "M8 3h8v18H8zM11 18h2" }
@@ -276,7 +313,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * What the surface on the canvas says about the canvas's own tools: whether the
    * bar's zoom tools drive it (and how) and whether Try it applies. Unset while the sheet shows.
    */
-  private surfaceShown: { zoom?: ((to: number | "fit") => void) | undefined; zoomable: boolean; tryable: boolean; selectionBar: boolean } | undefined;
+  private surfaceShown:
+    | { zoom?: ((to: number | "fit") => void) | undefined; zoomable: boolean; tryable: boolean; selectionBar: boolean }
+    | undefined;
   /** Puts the selection bar's and the canvas bar's one Tab stop right at once (see {@link rovingToolbar}). */
   private syncSelectionTools: (() => void) | undefined;
   private syncCanvasTools: (() => void) | undefined;
@@ -288,7 +327,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * Measures the sheet and the room it has: the sheet at its own size, the page's content box.
    * A seam: jsdom has no layout, so a test replaces it with fixed numbers.
    */
-  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () => measureLayout(this.internals);
+  public measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } = () =>
+    measureLayout(this.internals);
   // Drag and drop over the sheet: its zones, the marker, the drop (canvas-drop.ts).
   /** Reused insertion marker; positioned imperatively during a drag (no innerHTML churn). */
   private marker: HTMLElement | undefined;
@@ -365,7 +405,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * The givens of the showing on the canvas, as applied: what put them there is undone in
    * reverse when the showing goes, and what the canvas has no seam for is named in the bar.
    */
-  private showingGivens: { key: string; unapplied: TryShowingGiven[]; locale?: string | undefined; hostContext?: Record<string, unknown> | undefined; restores: Array<() => void> } | undefined;
+  private showingGivens:
+    | {
+        key: string;
+        unapplied: TryShowingGiven[];
+        locale?: string | undefined;
+        hostContext?: Record<string, unknown> | undefined;
+        restores: Array<() => void>;
+      }
+    | undefined;
   /** The Tests panel's listener while the canvas records what is done in Try it. */
   private recordingListener: TestsRecordListener | undefined;
   /** Puts back the preview's day after Try it lent it one; see {@link syncTryDay}. */
@@ -381,7 +429,17 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private fitObserver: ResizeObserver | undefined;
   private fitObserved: Element | undefined;
   private sheetDrag: { edge: "left" | "right"; startX: number; startW: number; lastW?: number } | undefined;
-  private panDrag: { pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean; range: PanRange | undefined } | undefined;
+  private panDrag:
+    | {
+        pointerId: number;
+        startX: number;
+        startY: number;
+        originX: number;
+        originY: number;
+        moved: boolean;
+        range: PanRange | undefined;
+      }
+    | undefined;
   private readonly onPanMove = (event: PointerEvent): void => onPanMove(this.internals, event);
   private readonly onPanEnd = (event: PointerEvent): void => onPanEnd(this.internals, event);
   private readonly onSheetDrag = (event: MouseEvent): void => onSheetDrag(this.internals, event);
@@ -506,7 +564,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (this.addScroll !== token) {
         return;
       }
-      const box = [...(this.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find((node) => node.dataset.componentId === componentId);
+      const box = [...(this.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find(
+        (node) => node.dataset.componentId === componentId
+      );
       if (box) {
         box.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         return;
@@ -624,7 +684,13 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Back to editing ends a test's step on show, the panel told once.
       endShowing(this.internals);
     }
-    this.dispatchEvent(new CustomEvent<{ previewing: boolean }>("canvas-preview-change", { detail: { previewing: value }, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent<{ previewing: boolean }>("canvas-preview-change", {
+        detail: { previewing: value },
+        bubbles: true,
+        composed: true
+      })
+    );
     this.paint();
   }
 
@@ -839,7 +905,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return undefined;
     }
     // From the box in the renderer's tree: closest() from inside a theme control's own shadow root would never reach it.
-    return field.closest<HTMLElement>("[data-value-path]")?.dataset.valuePath ?? field.closest<HTMLElement>("[data-component-id]")?.dataset.componentId;
+    return (
+      field.closest<HTMLElement>("[data-value-path]")?.dataset.valuePath ??
+      field.closest<HTMLElement>("[data-component-id]")?.dataset.componentId
+    );
   }
 
   /**
@@ -1069,7 +1138,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
      * zoom and the fitted width stay as they were, and so does a test being shown.
      */
     const canvasRevision = controller.canvasRevision();
-    const detaching = swapping || (this.rendererEl !== undefined && !otherTree && canvasRevision !== this.paintedCanvasRevision);
+    const detaching =
+      swapping || (this.rendererEl !== undefined && !otherTree && canvasRevision !== this.paintedCanvasRevision);
     this.paintedCanvasRevision = canvasRevision;
     this.paintedController = controller;
     if (detaching && !swapping) {
@@ -1117,7 +1187,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // element (and the caret inside whatever field is focused) survives every edit.
     if (!this.rendererEl) {
       const icons = this.iconSet();
-      const t = (key: BuilderTextKey, params?: Record<string, string | number>): string => esc(this.words.text(key, params));
+      const t = (key: BuilderTextKey, params?: Record<string, string | number>): string =>
+        esc(this.words.text(key, params));
       this.root.innerHTML = `
         ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}`)}
         ${adoptRootStyles(this.root, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`}
@@ -1136,7 +1207,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
               <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
               <span class="canvas-actions" data-canvas-actions></span>
               <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
-                (device) => `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
+                (device) =>
+                  `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
               ).join("")}</span>
               <span class="canvas-zoom" data-canvas-zoom role="group" aria-label="${t("canvas.zoom")}">
                 <button type="button" class="canvas-tool" data-canvas-zoom-go="out" aria-label="${t("canvas.zoomOut")}" data-tip="${t("canvas.zoomOutTip")}">${strokeIcon("M5 12h14")}</button>
@@ -1183,7 +1255,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.rendererEl.extraStyles = CANVAS_CHROME_STYLES + CANVAS_HOOK_STYLES + (icons.css ?? "");
       // A remote picture of the definition is held as it is drawn, not once it is on the page (the
       // browser asks for it the moment it has a `src`); the guard on the shadow root draws its button.
-      this.rendererEl.creationScope = remoteImageCreationScope(() => isRemoteContentConfirmed(this.loadToken), () => this.ownerDocument);
+      this.rendererEl.creationScope = remoteImageCreationScope(
+        () => isRemoteContentConfirmed(this.loadToken),
+        () => this.ownerDocument
+      );
       const functions = this.pluginFunctions();
       this.preview = new BuilderPreviewRuntime(controller.snapshot(), {
         ...(controller.dataSourceResolver() ? { dataSourceResolver: controller.dataSourceResolver() } : {}),
@@ -1195,7 +1270,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // The form's translations and the host's catalog, so the canvas words every text in the
         // preview language; refreshed below as the controller's map changes.
         ...(controller.translations() !== undefined ? { translations: controller.translations() } : {}),
-        ...(controller.translationCatalog() !== undefined ? { translationCatalog: controller.translationCatalog() } : {}),
+        ...(controller.translationCatalog() !== undefined
+          ? { translationCatalog: controller.translationCatalog() }
+          : {}),
         // The form's locales, for a switcher the author placed in the form's chrome.
         localization: () => controller.localization(),
         // The PDF designer's layouts, so Try it's Preview PDF prints the one the answers choose.
@@ -1250,12 +1327,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (trying && !this.trySession && preview && this.sessionFailedFor !== trying.mode && trying.mode.tryIt?.session) {
       try {
         const seed = preview.state();
-        this.trySession = trying.mode.tryIt.session(kernelJsonAnswers(seed.values as Record<string, unknown>), seed.dirty);
+        this.trySession = trying.mode.tryIt.session(
+          kernelJsonAnswers(seed.values as Record<string, unknown>),
+          seed.dirty
+        );
         watchSession(this.internals, this.trySession);
         applyTryHostContext(this.internals, preview);
       } catch (error) {
         this.sessionFailedFor = trying.mode;
-        console.warn(`datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`, error);
+        console.warn(
+          `datum-builder: the "${trying.mode.id}" mode's Try it did not start; the form is tried on the canvas's preview.`,
+          error
+        );
       }
     }
     if (preview) {
@@ -1293,7 +1376,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       renderer.canvasHooks = hooks;
     }
     // The root has no node of its own: its selection outline hangs on its drop zone.
-    renderer.toggleAttribute("data-db-root-selected", hooks !== undefined && controller.selectedComponentId() === controller.canvasRootId());
+    renderer.toggleAttribute(
+      "data-db-root-selected",
+      hooks !== undefined && controller.selectedComponentId() === controller.canvasRootId()
+    );
     const showHidden = this.previewingValue ? false : controller.showHiddenComponents();
     if (renderer.showHiddenComponents !== showHidden) {
       renderer.showHiddenComponents = showHidden;
@@ -1495,7 +1581,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       tryIt.hidden = !tryable && !previewing;
       tryIt.setAttribute("aria-pressed", String(previewing));
       // Without the Try it panel the toggle only shows the form live: it says Preview, not Try it.
-      writeText(tryIt, this.words.text(previewing ? "canvas.backToEditing" : this.canvasFeaturesValue.tryIt ? "canvas.tryIt" : "canvas.preview"));
+      writeText(
+        tryIt,
+        this.words.text(
+          previewing ? "canvas.backToEditing" : this.canvasFeaturesValue.tryIt ? "canvas.tryIt" : "canvas.preview"
+        )
+      );
     }
     const note = this.root.querySelector<HTMLElement>("[data-previewing-note]");
     if (note) {
@@ -1518,7 +1609,11 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     // A surface with a selection bar of its own (the journey map's selected step) has the canvas's left off.
-    const showBar = !previewing && selected !== undefined && selected !== controller.canvasRootId() && surface?.selectionBar !== false;
+    const showBar =
+      !previewing &&
+      selected !== undefined &&
+      selected !== controller.canvasRootId() &&
+      surface?.selectionBar !== false;
     selectionZone.hidden = !showBar;
     canvasPane?.toggleAttribute("data-selection-shown", showBar);
     if (!showBar || selected === undefined) {
@@ -1610,7 +1705,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     const colour = form && typeof getComputedStyle === "function" ? getComputedStyle(form).backgroundColor.trim() : "";
-    const painted = colour !== "" && !colour.includes("var(") && colour !== "transparent" && !/^rgba\([^)]*,\s*0\)$/.test(colour);
+    const painted =
+      colour !== "" && !colour.includes("var(") && colour !== "transparent" && !/^rgba\([^)]*,\s*0\)$/.test(colour);
     if (painted) {
       surface.style.setProperty("--db-sheet-bg", colour);
     } else {
@@ -1738,7 +1834,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.surfaceEl = surface;
     this.surfaceStyles = surface ? styles : undefined;
     // A surface is neither zoomable by the bar's tools nor tryable unless it says so.
-    this.surfaceShown = surface ? { zoom: options?.zoom, zoomable: options?.zoomable ?? false, tryable: options?.tryable ?? false, selectionBar: options?.selectionBar ?? true } : undefined;
+    this.surfaceShown = surface
+      ? {
+          zoom: options?.zoom,
+          zoomable: options?.zoomable ?? false,
+          tryable: options?.tryable ?? false,
+          selectionBar: options?.selectionBar ?? true
+        }
+      : undefined;
     if (this.previewingValue && this.surfaceShown && !this.surfaceShown.tryable) {
       // Nothing to try on this surface: trying ends first, so Back to editing never hides.
       this.previewing = false;
@@ -1831,7 +1934,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private regionOwnerNow: CanvasRegionOwner | undefined;
 
   /** The binding last laid over with a tree's own types, and what it was made from: a new one would mount the form again. */
-  private extendedBinding: { base: LiveBinding; components: object | undefined; drawing: ComponentDrawing | undefined; binding: LiveBinding } | undefined;
+  private extendedBinding:
+    | { base: LiveBinding; components: object | undefined; drawing: ComponentDrawing | undefined; binding: LiveBinding }
+    | undefined;
 
   /**
    * What the canvas's form element draws with: the controller's binding under the builder's
@@ -1847,7 +1952,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (!components && !drawing) {
       return chosen;
     }
-    const base = chosen === undefined ? canvasDatumBinding() : typeof chosen === "string" ? (bindingById(chosen) ?? canvasDatumBinding()) : chosen;
+    const base =
+      chosen === undefined
+        ? canvasDatumBinding()
+        : typeof chosen === "string"
+          ? (bindingById(chosen) ?? canvasDatumBinding())
+          : chosen;
     const memo = this.extendedBinding;
     if (memo && memo.base === base && memo.components === components && memo.drawing === drawing) {
       return memo.binding;
@@ -1900,7 +2010,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   private relabelShell(): void {
-    const set = (selector: string, labels: { text?: BuilderTextKey; aria?: BuilderTextKey; tip?: BuilderTextKey; title?: BuilderTextKey }): void => {
+    const set = (
+      selector: string,
+      labels: { text?: BuilderTextKey; aria?: BuilderTextKey; tip?: BuilderTextKey; title?: BuilderTextKey }
+    ): void => {
       for (const element of this.root.querySelectorAll<HTMLElement>(selector)) {
         if (labels.text) {
           element.textContent = this.words.text(labels.text);
@@ -1983,14 +2096,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       words: this.wordsFor(undefined),
       ...(liveTypes.length > 0 ? { liveTypes: new Set(liveTypes) } : {}),
       ...(tags ? { tags } : {}),
-      ...(regionOwner ? { regionOwner: { id: regionOwner.id, label: () => this.regionOwnerNow?.label ?? regionOwner.label } } : {}),
+      ...(regionOwner
+        ? { regionOwner: { id: regionOwner.id, label: () => this.regionOwnerNow?.label ?? regionOwner.label } }
+        : {}),
       ...(partOf ? { partOf } : {})
     });
     this.hooksMemo = { key, icons, hooks };
     return hooks;
   }
-
-
 
   /**
    * The shell is built once, so a new icon set repaints the toolbar's glyph slots in place
@@ -2130,7 +2243,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const zoomGo = path.find((el) => el?.dataset?.canvasZoomGo !== undefined);
       if (zoomGo) {
         const go = zoomGo.dataset.canvasZoomGo;
-        this.zoomTo(go === "in" ? this.zoomValue * CANVAS_ZOOM_STEP : go === "out" ? this.zoomValue / CANVAS_ZOOM_STEP : go === "fit" ? "fit" : 1);
+        this.zoomTo(
+          go === "in"
+            ? this.zoomValue * CANVAS_ZOOM_STEP
+            : go === "out"
+              ? this.zoomValue / CANVAS_ZOOM_STEP
+              : go === "fit"
+                ? "fit"
+                : 1
+        );
         return;
       }
       const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
@@ -2188,7 +2309,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.mover?.confirmDialog();
         return;
       }
-      if (path.some((el) => el?.dataset?.selectionBar !== undefined || el?.dataset?.canvasBar !== undefined || el?.tagName === "DIALOG")) {
+      if (
+        path.some(
+          (el) =>
+            el?.dataset?.selectionBar !== undefined || el?.dataset?.canvasBar !== undefined || el?.tagName === "DIALOG"
+        )
+      ) {
         return;
       }
       // Preview: the form is the person's, clicks are theirs; nothing is selected.
@@ -2223,7 +2349,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // A press on the page's buttons says so first, so the inspector the selection brings up is
         // drawn open on their words: the actions region (the canvas's own mark, whatever binding
         // drew it), or a region holding a journey button (a binding that puts Back in the header).
-        const buttons = region.dataset.dbRegion === "page-actions" || region.querySelector("[data-journey-continue], [data-journey-back]") !== null;
+        const buttons =
+          region.dataset.dbRegion === "page-actions" ||
+          region.querySelector("[data-journey-continue], [data-journey-back]") !== null;
         const pressed = this.ctrl?.canvasRegionOwner();
         // A row of a Check answers step's list is in the heading's region: which row says what the step's Wording opens on.
         const row = buttons ? undefined : pressedReviewRow(region, path, event as MouseEvent);
@@ -2322,7 +2450,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.mover.key(keyEvent);
         return;
       }
-      const undoKey = (keyEvent.metaKey || keyEvent.ctrlKey) && (keyEvent.key.toLowerCase() === "z" || keyEvent.key.toLowerCase() === "y");
+      const undoKey =
+        (keyEvent.metaKey || keyEvent.ctrlKey) &&
+        (keyEvent.key.toLowerCase() === "z" || keyEvent.key.toLowerCase() === "y");
       // In a field of the form being tried, undo is the field's own, never the builder's.
       if (undoKey && this.previewingValue && this.rendererEl && keyEvent.composedPath().includes(this.rendererEl)) {
         keyEvent.stopPropagation();
@@ -2339,7 +2469,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       // Escape puts the folded width and zoom buttons away, focus back on the button that opened them.
-      if (keyEvent.key === "Escape" && this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true") {
+      if (
+        keyEvent.key === "Escape" &&
+        this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true"
+      ) {
         keyEvent.preventDefault();
         keyEvent.stopPropagation();
         toggleCanvasMore(this.internals, false, true);
@@ -2361,13 +2494,22 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Zoom, as on the journey map: + and - step, 0 fits the whole form.
       if (!keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey && ["+", "=", "-", "_", "0"].includes(key)) {
         keyEvent.preventDefault();
-        this.zoomTo(key === "0" ? "fit" : key === "-" || key === "_" ? this.zoomValue / CANVAS_ZOOM_STEP : this.zoomValue * CANVAS_ZOOM_STEP);
+        this.zoomTo(
+          key === "0"
+            ? "fit"
+            : key === "-" || key === "_"
+              ? this.zoomValue / CANVAS_ZOOM_STEP
+              : this.zoomValue * CANVAS_ZOOM_STEP
+        );
         return;
       }
       // Shift with an arrow moves the sheet, as a drag on empty canvas does; 0 (Fit) centres it again.
       if (keyEvent.shiftKey && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey && key.startsWith("Arrow")) {
         keyEvent.preventDefault();
-        const step = (axis: "x" | "y", sign: number) => (axis === "x" ? this.panTo(this.panX + sign * PAN_STEP, this.panY) : this.panTo(this.panX, this.panY + sign * PAN_STEP));
+        const step = (axis: "x" | "y", sign: number) =>
+          axis === "x"
+            ? this.panTo(this.panX + sign * PAN_STEP, this.panY)
+            : this.panTo(this.panX, this.panY + sign * PAN_STEP);
         if (key === "ArrowLeft" || key === "ArrowRight") {
           step("x", key === "ArrowRight" ? 1 : -1);
         } else if (key === "ArrowUp" || key === "ArrowDown") {
@@ -2404,18 +2546,22 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
       }
     });
-    this.root.addEventListener("cancel", (event) => {
-      // Escape in the delete prompt: the browser closes the dialog; the canvas takes focus back.
-      if ((event.target as HTMLElement | null)?.dataset?.deletePrompt !== undefined) {
-        event.preventDefault();
-        closeDeleteConfirm(this.internals);
-      }
-      // Escape in the Move to... dialog: nothing moves, the canvas takes focus back.
-      if ((event.target as HTMLElement | null)?.dataset?.movePrompt !== undefined) {
-        event.preventDefault();
-        this.mover?.closeDialog();
-      }
-    }, true);
+    this.root.addEventListener(
+      "cancel",
+      (event) => {
+        // Escape in the delete prompt: the browser closes the dialog; the canvas takes focus back.
+        if ((event.target as HTMLElement | null)?.dataset?.deletePrompt !== undefined) {
+          event.preventDefault();
+          closeDeleteConfirm(this.internals);
+        }
+        // Escape in the Move to... dialog: nothing moves, the canvas takes focus back.
+        if ((event.target as HTMLElement | null)?.dataset?.movePrompt !== undefined) {
+          event.preventDefault();
+          this.mover?.closeDialog();
+        }
+      },
+      true
+    );
     // The Move to... dialog's selects: another place lists its positions; a position turns Move on or off.
     this.root.addEventListener("change", (event) => this.mover?.changed(event.target as HTMLElement | null));
   }

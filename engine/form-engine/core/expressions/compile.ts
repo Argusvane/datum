@@ -32,7 +32,12 @@
 import type { Expression, FormulaErrorPolicy, RunScope } from "./expression.js";
 import type { ComponentNode, FormDefinition } from "../schema/types.js";
 import { normalizeDataGrids } from "../schema/data-grid.js";
-import type { CompiledDefinition, FormulaFunctionSignature, FormulaParseResult, FormulaProblem } from "./formula-types.js";
+import type {
+  CompiledDefinition,
+  FormulaFunctionSignature,
+  FormulaParseResult,
+  FormulaProblem
+} from "./formula-types.js";
 
 /** The parser the compile functions take: `kernelParseFormula` in the kernel, a stub in a test. */
 export type FormulaParser = (text: string, signatures: FormulaFunctionSignature[]) => FormulaParseResult;
@@ -160,7 +165,11 @@ export function kernelExpressionFault(
       }
     }
     if (fault !== undefined) {
-      return { code: "invalidRule", message: "The expression tree holds " + fault + ".", params: { got: "malformed tree" } };
+      return {
+        code: "invalidRule",
+        message: "The expression tree holds " + fault + ".",
+        params: { got: "malformed tree" }
+      };
     }
   }
   if (unknown !== undefined) {
@@ -175,7 +184,11 @@ export function kernelExpressionFault(
  * the shapes.
  */
 export function kernelIsRuleObject(value: unknown): value is Record<string, unknown> {
-  return kernelIsPlainRecord(value) && value.kind === undefined && (typeof value.formula === "string" || kernelIsExpressionTree(value.expression));
+  return (
+    kernelIsPlainRecord(value) &&
+    value.kind === undefined &&
+    (typeof value.formula === "string" || kernelIsExpressionTree(value.expression))
+  );
 }
 
 /**
@@ -383,13 +396,19 @@ export function kernelCompileSite(
   if (shape === "absent") {
     return { expression: undefined, run: undefined, invalid: false };
   }
-  const tree = shape === "tree" || (shape === "object" && kernelIsPlainRecord(source) && kernelIsExpressionTree(source.expression));
+  const tree =
+    shape === "tree" ||
+    (shape === "object" && kernelIsPlainRecord(source) && kernelIsExpressionTree(source.expression));
   if (shape === "invalid" || (tree && recompile !== true)) {
     const got = tree ? "tree" : kernelJsonTypeOf(source);
     problems.push({
       where,
       code: "invalidRule",
-      message: "A " + key + " rule is a formula or an object with a formula; this one is " + (tree ? "an expression tree" : got),
+      message:
+        "A " +
+        key +
+        " rule is a formula or an object with a formula; this one is " +
+        (tree ? "an expression tree" : got),
       params: { key, got }
     });
     return { expression: undefined, run: undefined, invalid: !tree };
@@ -421,7 +440,10 @@ export function kernelCompileSite(
       code: "runScope",
       message: kernelIsBrowserOnlyRuleKey(key)
         ? "A " + key + " rule runs in the browser only; run cannot be " + run
-        : "Only a form component's visibleWhen, requiredWhen, enabledWhen, readonlyWhen, validWhen and value rules may run on the server; a " + key + " rule here cannot run " + run,
+        : "Only a form component's visibleWhen, requiredWhen, enabledWhen, readonlyWhen, validWhen and value rules may run on the server; a " +
+          key +
+          " rule here cannot run " +
+          run,
       params: { key, run },
       start: 0,
       end: text.length,
@@ -461,7 +483,16 @@ export function kernelCompileRules(
       continue;
     }
     const reported = problems.length;
-    const site = kernelCompileSite(source, where + ":" + key, key, serverAllowed && kernelIsServerRuleKey(key), parse, signatures, problems, recompile);
+    const site = kernelCompileSite(
+      source,
+      where + ":" + key,
+      key,
+      serverAllowed && kernelIsServerRuleKey(key),
+      parse,
+      signatures,
+      problems,
+      recompile
+    );
     if (site.expression === undefined) {
       // A check that cannot be read refuses rather than vanishes: a
       // `validWhen` the compile reported (a formula that does not parse, a value of none of the
@@ -496,7 +527,10 @@ export function kernelCompileRules(
  * here (a slot that is not an array becomes `[]`; a `children` that is not a record stays as the
  * copy carries it). A node that is not a record is copied as written and not descended.
  */
-export function kernelCopyTree(root: unknown, rewrite: (node: Record<string, unknown>) => Record<string, unknown>): unknown {
+export function kernelCopyTree(
+  root: unknown,
+  rewrite: (node: Record<string, unknown>) => Record<string, unknown>
+): unknown {
   const holder: unknown[] = [undefined];
   const fixups: Array<{ into: Record<string, unknown>; slot: string; box: unknown[] }> = [];
   const stack: Array<{ node: unknown; into: unknown[]; at: number }> = [{ node: root, into: holder, at: 0 }];
@@ -542,7 +576,12 @@ export function kernelCopyTree(root: unknown, rewrite: (node: Record<string, unk
   }
   for (let f = 0; f < fixups.length; f += 1) {
     const fixup = fixups[f] as { into: Record<string, unknown>; slot: string; box: unknown[] };
-    Object.defineProperty(fixup.into, fixup.slot, { value: fixup.box[0], enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(fixup.into, fixup.slot, {
+      value: fixup.box[0],
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
   }
   return holder[0];
 }
@@ -558,7 +597,15 @@ export function kernelCompileNode(
   return kernelCopyTree(node, function (one: Record<string, unknown>): Record<string, unknown> {
     const copy: Record<string, unknown> = { ...one };
     if (one.rules !== undefined) {
-      copy.rules = kernelCompileRulesOf(one.rules, "rules:" + (typeof one.id === "string" ? one.id : ""), true, parse, signatures, problems, recompile);
+      copy.rules = kernelCompileRulesOf(
+        one.rules,
+        "rules:" + (typeof one.id === "string" ? one.id : ""),
+        true,
+        parse,
+        signatures,
+        problems,
+        recompile
+      );
     }
     return copy;
   }) as ComponentNode;
@@ -581,7 +628,16 @@ export function kernelCompileJourneyEntry(
     const nodeWhere = where + ":node:" + (typeof one.id === "string" ? one.id : "");
     if (one.type === "journey-value" && kernelIsPlainRecord(one.configuration)) {
       const configuration: Record<string, unknown> = { ...one.configuration };
-      const site = kernelCompileSite(one.configuration.value, nodeWhere, "value", false, parse, signatures, problems, recompile);
+      const site = kernelCompileSite(
+        one.configuration.value,
+        nodeWhere,
+        "value",
+        false,
+        parse,
+        signatures,
+        problems,
+        recompile
+      );
       if (site.expression !== undefined) {
         configuration.value = site.expression;
       } else if (!site.invalid) {
@@ -680,7 +736,16 @@ export function kernelCompileJourney(
       if (Array.isArray(page.components)) {
         const entries: unknown[] = [];
         for (let e = 0; e < page.components.length; e += 1) {
-          entries.push(kernelCompileJourneyEntry(page.components[e], "journey:" + journeyId, parse, signatures, problems, recompile));
+          entries.push(
+            kernelCompileJourneyEntry(
+              page.components[e],
+              "journey:" + journeyId,
+              parse,
+              signatures,
+              problems,
+              recompile
+            )
+          );
         }
         pageCopy.components = entries;
       }
@@ -729,8 +794,17 @@ export function kernelCompileJourney(
  * `pattern.risky` is pushed at `where` and the answer is `true` (the caller drops the site, as it
  * does one the parser rejects). Nothing is looked at under `riskyPatterns: "allow"`.
  */
-export function kernelRiskyTreeSite(written: unknown, compiled: unknown, where: string, riskyPatterns: unknown, problems: FormulaProblem[]): boolean {
-  if (riskyPatterns === "allow" || !(kernelIsExpressionTree(written) || (kernelIsRuleObject(written) && kernelIsExpressionTree(written.expression)))) {
+export function kernelRiskyTreeSite(
+  written: unknown,
+  compiled: unknown,
+  where: string,
+  riskyPatterns: unknown,
+  problems: FormulaProblem[]
+): boolean {
+  if (
+    riskyPatterns === "allow" ||
+    !(kernelIsExpressionTree(written) || (kernelIsRuleObject(written) && kernelIsExpressionTree(written.expression)))
+  ) {
     return false;
   }
   if (!kernelIsExpressionTree(compiled)) {
@@ -740,7 +814,14 @@ export function kernelRiskyTreeSite(written: unknown, compiled: unknown, where: 
   if (pattern === undefined) {
     return false;
   }
-  problems.push({ where, code: "pattern.risky", message: kernelRiskyPatternMessage(pattern), params: { pattern }, start: 0, end: 0 });
+  problems.push({
+    where,
+    code: "pattern.risky",
+    message: kernelRiskyPatternMessage(pattern),
+    params: { pattern },
+    start: 0,
+    end: 0
+  });
   return true;
 }
 
@@ -791,20 +872,45 @@ export function kernelPdfRiskyNodes(
     }
     const at = where + ":node:" + (typeof node.id === "string" ? node.id : "");
     if (kernelIsPlainRecord(node.configuration)) {
-      kernelRiskyTreeSite(node.configuration.expression, node.configuration.expression, at + ":expression", riskyPatterns, problems);
+      kernelRiskyTreeSite(
+        node.configuration.expression,
+        node.configuration.expression,
+        at + ":expression",
+        riskyPatterns,
+        problems
+      );
     }
     if (kernelIsPlainRecord(node.rules)) {
       const keys = Object.keys(node.rules);
       for (let k = 0; k < keys.length; k += 1) {
         const written = node.rules[keys[k] as string];
-        const rule = kernelIsRuleObject(written) && typeof written.formula === "string" && !kernelIsExpressionTree(written.expression) ? written.formula : written;
+        const rule =
+          kernelIsRuleObject(written) &&
+          typeof written.formula === "string" &&
+          !kernelIsExpressionTree(written.expression)
+            ? written.formula
+            : written;
         if (typeof rule === "string") {
           const parsed = parse(rule, signatures);
           if (!parsed.ok && parsed.code === "pattern.risky") {
-            problems.push({ where: at + ":rules:" + keys[k], code: "pattern.risky", message: parsed.message, params: kernelIsPlainRecord(parsed.params) ? parsed.params : {}, start: parsed.start, end: parsed.end, text: rule });
+            problems.push({
+              where: at + ":rules:" + keys[k],
+              code: "pattern.risky",
+              message: parsed.message,
+              params: kernelIsPlainRecord(parsed.params) ? parsed.params : {},
+              start: parsed.start,
+              end: parsed.end,
+              text: rule
+            });
           }
         } else {
-          kernelRiskyTreeSite(written, kernelIsRuleObject(written) ? written.expression : written, at + ":rules:" + keys[k], riskyPatterns, problems);
+          kernelRiskyTreeSite(
+            written,
+            kernelIsRuleObject(written) ? written.expression : written,
+            at + ":rules:" + keys[k],
+            riskyPatterns,
+            problems
+          );
         }
       }
     }
@@ -853,14 +959,34 @@ export function kernelCompilePdf(
     if (Array.isArray(layout.fields)) {
       const fields: unknown[] = [];
       for (let f = 0; f < layout.fields.length; f += 1) {
-        fields.push(kernelCompilePdfBinding(layout.fields[f], layoutWhere + ":field:" + f, parse, signatures, problems, riskyPatterns, recompile));
+        fields.push(
+          kernelCompilePdfBinding(
+            layout.fields[f],
+            layoutWhere + ":field:" + f,
+            parse,
+            signatures,
+            problems,
+            riskyPatterns,
+            recompile
+          )
+        );
       }
       copy.fields = fields;
     }
     if (Array.isArray(layout.areas)) {
       const areas: unknown[] = [];
       for (let a = 0; a < layout.areas.length; a += 1) {
-        areas.push(kernelCompilePdfBinding(layout.areas[a], layoutWhere + ":area:" + a, parse, signatures, problems, riskyPatterns, recompile));
+        areas.push(
+          kernelCompilePdfBinding(
+            layout.areas[a],
+            layoutWhere + ":area:" + a,
+            parse,
+            signatures,
+            problems,
+            riskyPatterns,
+            recompile
+          )
+        );
       }
       copy.areas = areas;
     }
@@ -1070,7 +1196,12 @@ export function kernelTreeReadsRow(tree: unknown): boolean {
       continue;
     }
     if (node.kind === "path" && typeof node.path === "string") {
-      if (node.path === "row" || node.path.indexOf("row.") === 0 || node.path === "ancestor" || node.path.indexOf("ancestor.") === 0) {
+      if (
+        node.path === "row" ||
+        node.path.indexOf("row.") === 0 ||
+        node.path === "ancestor" ||
+        node.path.indexOf("ancestor.") === 0
+      ) {
         return true;
       }
       continue;
@@ -1089,7 +1220,12 @@ export function kernelTreeReadsRow(tree: unknown): boolean {
 }
 
 /** The warning for one compiled condition site when it is provably not a yes-or-no; pushes nothing otherwise. */
-export function kernelPushConditionWarning(source: unknown, where: string, key: string, warnings: FormulaProblem[]): void {
+export function kernelPushConditionWarning(
+  source: unknown,
+  where: string,
+  key: string,
+  warnings: FormulaProblem[]
+): void {
   const tree = kernelCompiledTreeOf(source);
   if (tree === undefined || kernelConditionKind(tree) !== "other") {
     return;
@@ -1143,7 +1279,8 @@ export function kernelConditionWarnings(root: unknown, journey: unknown, pdf: un
           where: whereOf(node) + ":validWhen",
           code: "rule.unsupportedScope",
           severity: "warning",
-          message: "A validWhen on a field inside a repeating section is not checked; use a plugin validator for per-entry checks",
+          message:
+            "A validWhen on a field inside a repeating section is not checked; use a plugin validator for per-entry checks",
           params: { key: "validWhen" }
         });
       }
@@ -1159,7 +1296,10 @@ export function kernelConditionWarnings(root: unknown, journey: unknown, pdf: un
               where: whereOf(node) + ":" + key,
               code: "rule.unsupportedScope",
               severity: "warning",
-              message: "A " + key + " formula belongs to the whole data grid and cannot read row., ancestor., rowIndex() or rowCount(); it is not evaluated, so the fixed bound stands",
+              message:
+                "A " +
+                key +
+                " formula belongs to the whole data grid and cannot read row., ancestor., rowIndex() or rowCount(); it is not evaluated, so the fixed bound stands",
               params: { key }
             });
           }
@@ -1219,7 +1359,12 @@ export function kernelConditionWarnings(root: unknown, journey: unknown, pdf: un
     for (let l = 0; l < pdf.layouts.length; l += 1) {
       const layout = pdf.layouts[l];
       if (kernelIsPlainRecord(layout)) {
-        kernelPushConditionWarning(layout.when, "pdf:" + (typeof layout.id === "string" ? layout.id : ""), "when", warnings);
+        kernelPushConditionWarning(
+          layout.when,
+          "pdf:" + (typeof layout.id === "string" ? layout.id : ""),
+          "when",
+          warnings
+        );
       }
     }
   }
@@ -1258,7 +1403,9 @@ export function kernelComponentTreeFault(root: unknown): { code: string; where: 
   }
   // Each frame carries its ancestors as a linked chain of ids (at most the depth cap long).
   type KernelChainLink = { id: string; where: string; up: KernelChainLink | undefined };
-  const stack: Array<{ node: Record<string, unknown>; where: string; up: KernelChainLink | undefined }> = [{ node: root, where: "root", up: undefined }];
+  const stack: Array<{ node: Record<string, unknown>; where: string; up: KernelChainLink | undefined }> = [
+    { node: root, where: "root", up: undefined }
+  ];
   while (stack.length > 0) {
     const top = stack.pop() as { node: Record<string, unknown>; where: string; up: KernelChainLink | undefined };
     const id = top.node.id;
@@ -1290,7 +1437,11 @@ export function kernelComponentTreeFault(root: unknown): { code: string; where: 
         if (!kernelIsPlainRecord(child)) {
           return { code: "definition.malformed", where: top.where + " > " + slots[k] + " > #" + i };
         }
-        pending.push({ node: child, where: top.where + " > " + slots[k] + " > " + (typeof child.id === "string" ? child.id : "#" + i), up: chain });
+        pending.push({
+          node: child,
+          where: top.where + " > " + slots[k] + " > " + (typeof child.id === "string" ? child.id : "#" + i),
+          up: chain
+        });
       }
     }
     // Document order: the first child is walked first, as the run's index walks it.
@@ -1321,7 +1472,9 @@ export function kernelComponentTooDeep(root: unknown, journey: unknown): string 
   if (Array.isArray(journey)) {
     journeys = journey;
   } else if (journey !== null && typeof journey === "object") {
-    journeys = Array.isArray((journey as { journeys?: unknown }).journeys) ? (journey as { journeys?: unknown }).journeys : [journey];
+    journeys = Array.isArray((journey as { journeys?: unknown }).journeys)
+      ? (journey as { journeys?: unknown }).journeys
+      : [journey];
   }
   if (Array.isArray(journeys)) {
     for (let j = 0; j < journeys.length; j += 1) {
@@ -1347,7 +1500,9 @@ export function kernelComponentTooDeep(root: unknown, journey: unknown): string 
   }
   for (let s = 0; s < starts.length; s += 1) {
     const first = starts[s] as { node: unknown; where: string };
-    const stack: Array<{ node: unknown; level: number; where: string }> = [{ node: first.node, level: 1, where: first.where }];
+    const stack: Array<{ node: unknown; level: number; where: string }> = [
+      { node: first.node, level: 1, where: first.where }
+    ];
     while (stack.length > 0) {
       const top = stack.pop() as { node: unknown; level: number; where: string };
       if (top.level > limit) {
@@ -1366,7 +1521,11 @@ export function kernelComponentTooDeep(root: unknown, journey: unknown): string 
         for (let i = 0; i < list.length; i += 1) {
           const child = list[i] as { id?: unknown } | null;
           if (child !== null && typeof child === "object" && !Array.isArray(child)) {
-            stack.push({ node: child, level: top.level + 1, where: top.where + " > " + slots[k] + " > " + (typeof child.id === "string" ? child.id : "#" + i) });
+            stack.push({
+              node: child,
+              level: top.level + 1,
+              where: top.where + " > " + slots[k] + " > " + (typeof child.id === "string" ? child.id : "#" + i)
+            });
           }
         }
       }
@@ -1459,19 +1618,34 @@ export function kernelStripSecretSources(section: unknown): unknown {
  */
 export function kernelStripSecretJourney(section: unknown): unknown {
   const copy = kernelStripSecretSources(section);
-  if (!kernelIsPlainRecord(section) || !Array.isArray(section.journeys) || !kernelIsPlainRecord(copy) || !Array.isArray(copy.journeys)) {
+  if (
+    !kernelIsPlainRecord(section) ||
+    !Array.isArray(section.journeys) ||
+    !kernelIsPlainRecord(copy) ||
+    !Array.isArray(copy.journeys)
+  ) {
     return copy;
   }
   for (let j = 0; j < section.journeys.length; j += 1) {
     const journey = section.journeys[j];
     const journeyCopy = copy.journeys[j];
-    if (!kernelIsPlainRecord(journey) || !Array.isArray(journey.pages) || !kernelIsPlainRecord(journeyCopy) || !Array.isArray(journeyCopy.pages)) {
+    if (
+      !kernelIsPlainRecord(journey) ||
+      !Array.isArray(journey.pages) ||
+      !kernelIsPlainRecord(journeyCopy) ||
+      !Array.isArray(journeyCopy.pages)
+    ) {
       continue;
     }
     for (let p = 0; p < journey.pages.length; p += 1) {
       const page = journey.pages[p];
       const pageCopy = journeyCopy.pages[p];
-      if (kernelIsPlainRecord(page) && page.when !== undefined && kernelIsPlainRecord(pageCopy) && pageCopy.when === undefined) {
+      if (
+        kernelIsPlainRecord(page) &&
+        page.when !== undefined &&
+        kernelIsPlainRecord(pageCopy) &&
+        pageCopy.when === undefined
+      ) {
         pageCopy.when = null;
       }
     }
@@ -1538,7 +1712,10 @@ export function kernelFormulaPolicy(rootConfiguration: unknown, hostOption: unkn
 export function publicDefinition(definition: FormDefinition): FormDefinition {
   // Over the root as the run reads it, every data grid bound; the sandbox's `public`
   // op serves the same tree.
-  const copy: Record<string, unknown> = { ...definition, root: kernelStripSecretRules(normalizeDataGrids(definition.root)) };
+  const copy: Record<string, unknown> = {
+    ...definition,
+    root: kernelStripSecretRules(normalizeDataGrids(definition.root))
+  };
   // A secret rule written where no server scope is allowed is served nowhere either.
   if (definition.journey !== undefined) {
     copy.journey = kernelStripSecretJourney(definition.journey);
@@ -1560,16 +1737,18 @@ export function publicDefinition(definition: FormDefinition): FormDefinition {
  * reads to walk the path it judges. Anything else (a journey's own node, a PDF layout, a
  * browser-only key, a component the index lacks) is the browser's alone.
  */
-export function kernelProblemRunsOnServer(
-  index: { nodeById: Record<string, ComponentNode> },
-  where: string
-): boolean {
+export function kernelProblemRunsOnServer(index: { nodeById: Record<string, ComponentNode> }, where: string): boolean {
   // Own members only (never `Object.prototype.constructor`); local, since this module imports no kernel code.
   const own = <T>(record: Record<string, T>, name: string): T | undefined =>
     Object.prototype.hasOwnProperty.call(record, name) ? record[name] : undefined;
   if (where.indexOf("journey:") === 0) {
     const route = where.lastIndexOf(":route:");
-    return route > 0 && where.indexOf(":page:") > 0 && where.indexOf(":page:") < route && /^[0-9]+$/.test(where.slice(route + 7));
+    return (
+      route > 0 &&
+      where.indexOf(":page:") > 0 &&
+      where.indexOf(":page:") < route &&
+      /^[0-9]+$/.test(where.slice(route + 7))
+    );
   }
   if (where.indexOf("rules:") !== 0) {
     return false;
@@ -1675,7 +1854,11 @@ export function kernelRegexNode(kind: string): KernelRegexNode {
  * index after it; `null` when the source ends there or the escape is malformed. Inside a class
  * (`inClass`) a back-reference and `\b` are not read as such.
  */
-export function kernelRegexEscape(source: string, at: number, inClass: boolean): { node: KernelRegexNode; next: number } | null {
+export function kernelRegexEscape(
+  source: string,
+  at: number,
+  inClass: boolean
+): { node: KernelRegexNode; next: number } | null {
   const c = source.charAt(at + 1);
   if (c === "") {
     return null;
@@ -1725,7 +1908,12 @@ export function kernelRegexEscape(source: string, at: number, inClass: boolean):
   } else if (c === "x" && /^[0-9a-fA-F]{2}$/.test(source.slice(at + 2, at + 4))) {
     lit.cp = parseInt(source.slice(at + 2, at + 4), 16);
     next = at + 4;
-  } else if (c === "u" && source.charAt(at + 2) === "{" && source.indexOf("}", at) > at + 2 && /^[0-9a-fA-F]+$/.test(source.slice(at + 3, source.indexOf("}", at)))) {
+  } else if (
+    c === "u" &&
+    source.charAt(at + 2) === "{" &&
+    source.indexOf("}", at) > at + 2 &&
+    /^[0-9a-fA-F]+$/.test(source.slice(at + 3, source.indexOf("}", at)))
+  ) {
     // A closing brace is required: without one `indexOf` is -1 and the cursor used to fall back
     // to 0 for ever.
     const close = source.indexOf("}", at);
@@ -1735,7 +1923,12 @@ export function kernelRegexEscape(source: string, at: number, inClass: boolean):
     lit.cp = parseInt(source.slice(at + 2, at + 6), 16);
     next = at + 6;
     // Under `u` a high surrogate escape followed by a low one is one character.
-    if (lit.cp >= 0xd800 && lit.cp <= 0xdbff && source.slice(at + 6, at + 8) === "\\u" && /^[dD][c-fC-F][0-9a-fA-F]{2}$/.test(source.slice(at + 8, at + 12))) {
+    if (
+      lit.cp >= 0xd800 &&
+      lit.cp <= 0xdbff &&
+      source.slice(at + 6, at + 8) === "\\u" &&
+      /^[dD][c-fC-F][0-9a-fA-F]{2}$/.test(source.slice(at + 8, at + 12))
+    ) {
       lit.cp = (lit.cp - 0xd800) * 0x400 + (parseInt(source.slice(at + 8, at + 12), 16) - 0xdc00) + 0x10000;
       next = at + 12;
     }
@@ -1767,7 +1960,11 @@ export function kernelRegexProperty(name: string): number[] | null {
   switch (key) {
     case "L":
     case "Letter":
-      return [65, 90, 97, 122, 0xaa, 0xaa, 0xb5, 0xb5, 0xba, 0xba, 0xc0, 0xd6, 0xd8, 0xf6, 0xf8, 0x167f, 0x1681, 0x1fff, 0x2c00, 0x2dff, 0x3005, 0x3006, 0x3031, 0x3035, 0x3041, 0x318f, 0x31a0, 0x31ff, 0x3400, 0xd7ff, 0xf900, 0xfdff, 0xfe70, 0xfefc, 0xff21, 0xff3a, 0xff41, 0xff5a, 0xff66, 0xffdc, 0x10000, 0x1efff, 0x20000, 0x3ffff];
+      return [
+        65, 90, 97, 122, 0xaa, 0xaa, 0xb5, 0xb5, 0xba, 0xba, 0xc0, 0xd6, 0xd8, 0xf6, 0xf8, 0x167f, 0x1681, 0x1fff,
+        0x2c00, 0x2dff, 0x3005, 0x3006, 0x3031, 0x3035, 0x3041, 0x318f, 0x31a0, 0x31ff, 0x3400, 0xd7ff, 0xf900, 0xfdff,
+        0xfe70, 0xfefc, 0xff21, 0xff3a, 0xff41, 0xff5a, 0xff66, 0xffdc, 0x10000, 0x1efff, 0x20000, 0x3ffff
+      ];
     case "Lu":
     case "Uppercase_Letter":
       return [65, 90, 0xc0, 0xd6, 0xd8, 0xde, 0x391, 0x3a9, 0x410, 0x42f];
@@ -1776,16 +1973,25 @@ export function kernelRegexProperty(name: string): number[] | null {
       return [97, 122, 0xb5, 0xb5, 0xdf, 0xf6, 0xf8, 0xff, 0x3b1, 0x3c9, 0x430, 0x45f];
     case "N":
     case "Number":
-      return [48, 57, 0xb2, 0xb3, 0xb9, 0xb9, 0xbc, 0xbe, 0x660, 0x669, 0x6f0, 0x6f9, 0x966, 0x96f, 0x2070, 0x2079, 0x2080, 0x2089, 0x2150, 0x218f, 0x2460, 0x249b, 0xff10, 0xff19];
+      return [
+        48, 57, 0xb2, 0xb3, 0xb9, 0xb9, 0xbc, 0xbe, 0x660, 0x669, 0x6f0, 0x6f9, 0x966, 0x96f, 0x2070, 0x2079, 0x2080,
+        0x2089, 0x2150, 0x218f, 0x2460, 0x249b, 0xff10, 0xff19
+      ];
     case "Nd":
     case "Decimal_Number":
       return [48, 57, 0x660, 0x669, 0x6f0, 0x6f9, 0x966, 0x96f, 0xff10, 0xff19];
     case "P":
     case "Punctuation":
-      return [33, 35, 37, 42, 44, 47, 58, 59, 63, 64, 91, 93, 95, 95, 123, 123, 125, 125, 0xa1, 0xa1, 0xa7, 0xa7, 0xab, 0xab, 0xb6, 0xb7, 0xbb, 0xbb, 0xbf, 0xbf, 0x2010, 0x2027, 0x2030, 0x205e, 0x3001, 0x3003, 0x3008, 0x3011];
+      return [
+        33, 35, 37, 42, 44, 47, 58, 59, 63, 64, 91, 93, 95, 95, 123, 123, 125, 125, 0xa1, 0xa1, 0xa7, 0xa7, 0xab, 0xab,
+        0xb6, 0xb7, 0xbb, 0xbb, 0xbf, 0xbf, 0x2010, 0x2027, 0x2030, 0x205e, 0x3001, 0x3003, 0x3008, 0x3011
+      ];
     case "Z":
     case "Separator":
-      return [32, 32, 0xa0, 0xa0, 0x1680, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029, 0x202f, 0x202f, 0x205f, 0x205f, 0x3000, 0x3000];
+      return [
+        32, 32, 0xa0, 0xa0, 0x1680, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029, 0x202f, 0x202f, 0x205f, 0x205f, 0x3000,
+        0x3000
+      ];
     default:
       return null;
   }
@@ -1883,7 +2089,9 @@ export function kernelRegexClass(source: string, at: number): { node: KernelRege
 export function kernelRegexParse(source: string): KernelRegexNode | "deep" | null {
   const size = source.length;
   const root = kernelRegexNode("group");
-  const frames: { group: KernelRegexNode; seq: KernelRegexElement[]; from: number }[] = [{ group: root, seq: [], from: 0 }];
+  const frames: { group: KernelRegexNode; seq: KernelRegexElement[]; from: number }[] = [
+    { group: root, seq: [], from: 0 }
+  ];
   let i = 0;
   let last = -1;
   while (i < size) {
@@ -2001,7 +2209,18 @@ export function kernelRegexBuiltin(letter: string, cp: number): boolean {
   } else if (lower === "w") {
     inside = (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || cp === 95;
   } else {
-    inside = (cp >= 9 && cp <= 13) || cp === 32 || cp === 160 || cp === 0x1680 || (cp >= 0x2000 && cp <= 0x200a) || cp === 0x2028 || cp === 0x2029 || cp === 0x202f || cp === 0x205f || cp === 0x3000 || cp === 0xfeff;
+    inside =
+      (cp >= 9 && cp <= 13) ||
+      cp === 32 ||
+      cp === 160 ||
+      cp === 0x1680 ||
+      (cp >= 0x2000 && cp <= 0x200a) ||
+      cp === 0x2028 ||
+      cp === 0x2029 ||
+      cp === 0x202f ||
+      cp === 0x205f ||
+      cp === 0x3000 ||
+      cp === 0xfeff;
   }
   return letter === lower ? inside : !inside;
 }
@@ -2033,7 +2252,9 @@ export function kernelRegexMeets(a: KernelRegexNode, b: KernelRegexNode): boolea
   if (a.kind === "lit" && b.kind === "lit") {
     return a.cp === b.cp;
   }
-  const probes = [0, 9, 10, 13, 32, 45, 46, 47, 48, 57, 58, 64, 65, 90, 91, 95, 96, 97, 122, 123, 160, 233, 0x2028, 0x4e00, 0x1f600];
+  const probes = [
+    0, 9, 10, 13, 32, 45, 46, 47, 48, 57, 58, 64, 65, 90, 91, 95, 96, 97, 122, 123, 160, 233, 0x2028, 0x4e00, 0x1f600
+  ];
   const both = [a, b];
   for (let n = 0; n < 2; n += 1) {
     const one = both[n] as KernelRegexNode;
@@ -2101,7 +2322,10 @@ export function kernelRegexElementInfo(element: KernelRegexElement): { first: Ke
 }
 
 /** What the elements of `seq` from `from` on can start with, up to the first that must match. */
-export function kernelRegexSeqFirst(seq: KernelRegexElement[], from: number): { first: KernelRegexNode[]; nullable: boolean } {
+export function kernelRegexSeqFirst(
+  seq: KernelRegexElement[],
+  from: number
+): { first: KernelRegexNode[]; nullable: boolean } {
   let first: KernelRegexNode[] = [];
   for (let k = from; k < seq.length; k += 1) {
     const info = kernelRegexElementInfo(seq[k] as KernelRegexElement);
@@ -2137,7 +2361,12 @@ export function kernelRegexGroupInfo(group: KernelRegexNode): void {
  * (`cont`) or can match nothing: `a|a`, `a|aa`, `\d|\d\d`, `a|a?` overlap; `a|b`, `ab|ac`, `a|ab`
  * (inside a repeat of the whole) do not.
  */
-export function kernelRegexBranchesOverlap(run: KernelRegexRun, sa: KernelRegexElement[], sb: KernelRegexElement[], cont: KernelRegexNode[]): boolean {
+export function kernelRegexBranchesOverlap(
+  run: KernelRegexRun,
+  sa: KernelRegexElement[],
+  sb: KernelRegexElement[],
+  cont: KernelRegexNode[]
+): boolean {
   let x = 0;
   let y = 0;
   for (;;) {
@@ -2172,7 +2401,14 @@ export function kernelRegexBranchesOverlap(run: KernelRegexRun, sa: KernelRegexE
     if (!kernelRegexSetsMeet(run, ia.first, ib.first)) {
       return false;
     }
-    if (ea.node.kind === "group" || eb.node.kind === "group" || ea.min !== 1 || ea.max !== 1 || eb.min !== 1 || eb.max !== 1) {
+    if (
+      ea.node.kind === "group" ||
+      eb.node.kind === "group" ||
+      ea.min !== 1 ||
+      ea.max !== 1 ||
+      eb.min !== 1 ||
+      eb.max !== 1
+    ) {
       return true;
     }
     x += 1;
@@ -2185,7 +2421,11 @@ export function kernelRegexBranchesOverlap(run: KernelRegexRun, sa: KernelRegexE
  * it, up to one that must match, then `outer` (what follows the sequence) when all of them can
  * match nothing.
  */
-export function kernelRegexFollow(run: KernelRegexRun, seq: KernelRegexElement[], outer: KernelRegexNode[]): KernelRegexNode[][] {
+export function kernelRegexFollow(
+  run: KernelRegexRun,
+  seq: KernelRegexElement[],
+  outer: KernelRegexNode[]
+): KernelRegexNode[][] {
   const follow: KernelRegexNode[][] = [];
   let after = outer;
   for (let k = seq.length - 1; k >= 0; k -= 1) {
@@ -2207,7 +2447,12 @@ export function kernelRegexFollow(run: KernelRegexRun, seq: KernelRegexElement[]
  * ({@link kernelRegexBranchesOverlap}), here or in a group inside. Recursive, at most 33 deep
  * ({@link kernelRegexParse}).
  */
-export function kernelRegexScan(run: KernelRegexRun, group: KernelRegexNode, outer: KernelRegexNode[], counted: boolean): boolean {
+export function kernelRegexScan(
+  run: KernelRegexRun,
+  group: KernelRegexNode,
+  outer: KernelRegexNode[],
+  counted: boolean
+): boolean {
   for (let a = 0; a < group.alts.length; a += 1) {
     const seq = group.alts[a] as KernelRegexElement[];
     const follow = kernelRegexFollow(run, seq, outer);
@@ -2215,7 +2460,10 @@ export function kernelRegexScan(run: KernelRegexRun, group: KernelRegexNode, out
     // splits the text only beside something the branch must match (`([ab]a?)+`, not `((a|b)?)+`).
     let mustMatch = false;
     for (let k = 0; k < seq.length; k += 1) {
-      mustMatch = mustMatch || (!kernelRegexIsZero(seq[k] as KernelRegexElement) && !kernelRegexElementInfo(seq[k] as KernelRegexElement).nullable);
+      mustMatch =
+        mustMatch ||
+        (!kernelRegexIsZero(seq[k] as KernelRegexElement) &&
+          !kernelRegexElementInfo(seq[k] as KernelRegexElement).nullable);
     }
     for (let k = 0; k < seq.length; k += 1) {
       const element = seq[k] as KernelRegexElement;
@@ -2224,10 +2472,17 @@ export function kernelRegexScan(run: KernelRegexRun, group: KernelRegexNode, out
       }
       // A repeat whose count can vary (`+`, `*`, `{1,3}`, `{0,2}`, not `{2}`) cuts the text in several ways.
       // In a group repeated a few times (`counted`, 3 to 7) only an unbounded repeat grows with the text (`(a+){7}`).
-      if (element.min !== element.max && (counted ? element.max === Infinity : element.max > 1 || mustMatch) && kernelRegexSetsMeet(run, kernelRegexElementInfo(element).first, follow[k] as KernelRegexNode[])) {
+      if (
+        element.min !== element.max &&
+        (counted ? element.max === Infinity : element.max > 1 || mustMatch) &&
+        kernelRegexSetsMeet(run, kernelRegexElementInfo(element).first, follow[k] as KernelRegexNode[])
+      ) {
         return true;
       }
-      if (element.node.kind === "group" && kernelRegexScan(run, element.node, follow[k] as KernelRegexNode[], counted)) {
+      if (
+        element.node.kind === "group" &&
+        kernelRegexScan(run, element.node, follow[k] as KernelRegexNode[], counted)
+      ) {
         return true;
       }
     }
@@ -2236,7 +2491,14 @@ export function kernelRegexScan(run: KernelRegexRun, group: KernelRegexNode, out
   if (group.alts.length > 1 && !counted) {
     for (let x = 0; x < group.alts.length; x += 1) {
       for (let y = x + 1; y < group.alts.length; y += 1) {
-        if (kernelRegexBranchesOverlap(run, group.alts[x] as KernelRegexElement[], group.alts[y] as KernelRegexElement[], outer)) {
+        if (
+          kernelRegexBranchesOverlap(
+            run,
+            group.alts[x] as KernelRegexElement[],
+            group.alts[y] as KernelRegexElement[],
+            outer
+          )
+        ) {
           return true;
         }
       }
@@ -2252,7 +2514,12 @@ export function kernelRegexScan(run: KernelRegexRun, group: KernelRegexNode, out
  * nothing and has more than one way to (`(a|b|)*`, `(a?b?)*`, `(a|a?)+`), or
  * {@link kernelRegexScan} finds the cuts or the overlapping branches.
  */
-export function kernelRegexLoopRisky(run: KernelRegexRun, element: KernelRegexElement, mult: number, minMult: number): boolean {
+export function kernelRegexLoopRisky(
+  run: KernelRegexRun,
+  element: KernelRegexElement,
+  mult: number,
+  minMult: number
+): boolean {
   if (element.max < 3 && mult * element.max < 3) {
     return false;
   }
@@ -2312,11 +2579,20 @@ export function kernelRegexChain(run: KernelRegexRun, seq: KernelRegexElement[])
     // say how much it took: log2(max + 1), one for `a?`; a group that can match nothing and turns a
     // few times (`(a?b?){7}`) counts its turns times the bits of what it holds, when it can also start
     // what comes before or after it.
-    if (element.min === 0 && element.max !== Infinity && element.max >= 1 && kernelRegexSetsMeet(run, first, follow[k] as KernelRegexNode[])) {
+    if (
+      element.min === 0 &&
+      element.max !== Infinity &&
+      element.max >= 1 &&
+      kernelRegexSetsMeet(run, first, follow[k] as KernelRegexNode[])
+    ) {
       optional += Math.log2(element.max + 1);
     } else if (element.node.kind === "group" && !element.node.look && element.max > 1 && element.max !== Infinity) {
       kernelRegexGroupInfo(element.node);
-      if (element.node.nullable && (kernelRegexSetsMeet(run, first, follow[k] as KernelRegexNode[]) || (previous !== null && kernelRegexSetsMeet(run, first, previous)))) {
+      if (
+        element.node.nullable &&
+        (kernelRegexSetsMeet(run, first, follow[k] as KernelRegexNode[]) ||
+          (previous !== null && kernelRegexSetsMeet(run, first, previous)))
+      ) {
         let holds = 1;
         for (let a = 0; a < element.node.alts.length; a += 1) {
           let taking = 0;
@@ -2335,7 +2611,10 @@ export function kernelRegexChain(run: KernelRegexRun, seq: KernelRegexElement[])
       if (
         kernelRegexSetsMeet(run, first, follow[k] as KernelRegexNode[]) ||
         (before !== null && kernelRegexSetsMeet(run, before, first)) ||
-        (count >= 2 && (follow[k] as KernelRegexNode[]).length === 0 && previous !== null && kernelRegexSetsMeet(run, previous, first))
+        (count >= 2 &&
+          (follow[k] as KernelRegexNode[]).length === 0 &&
+          previous !== null &&
+          kernelRegexSetsMeet(run, previous, first))
       ) {
         hit = first;
         count += 1;
@@ -2371,7 +2650,14 @@ export function kernelRegexWalk(run: KernelRegexRun, group: KernelRegexNode, mul
           return true;
         }
         // What is inside is turned as often as every group around it turns (a lookaround, once).
-        if (kernelRegexWalk(run, element.node, element.node.look || element.max < 1 ? mult : mult * element.max, element.node.look ? minMult : minMult * element.min)) {
+        if (
+          kernelRegexWalk(
+            run,
+            element.node,
+            element.node.look || element.max < 1 ? mult : mult * element.max,
+            element.node.look ? minMult : minMult * element.min
+          )
+        ) {
           return true;
         }
       }
@@ -2538,7 +2824,11 @@ export function kernelRiskyMatchesIn(expression: Expression): string | undefined
 
 /** The plain-English line for a risky pattern, shared by the formula problem and the field one. */
 export function kernelRiskyPatternMessage(pattern: string): string {
-  return 'The pattern "' + pattern + '" repeats a repeat (or a back-reference), which can take very long on some text; rewrite it, or have the host allow risky patterns';
+  return (
+    'The pattern "' +
+    pattern +
+    '" repeats a repeat (or a back-reference), which can take very long on some text; rewrite it, or have the host allow risky patterns'
+  );
 }
 
 /**

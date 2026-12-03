@@ -14,7 +14,12 @@
  */
 
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { kernelEvaluateExpression, kernelExprReadPaths, kernelExprReadScopedPath, type RuleEvaluationContext } from "../../../rules/evaluator/evaluator.js";
+import {
+  kernelEvaluateExpression,
+  kernelExprReadPaths,
+  kernelExprReadScopedPath,
+  type RuleEvaluationContext
+} from "../../../rules/evaluator/evaluator.js";
 import {
   kernelRecord,
   kernelOwn,
@@ -124,17 +129,26 @@ export function kernelResolveSemanticState(
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
   const context = kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation);
   const visibleWhen = kernelCompiledRule(rules.visibleWhen);
-  if (visibleWhen !== undefined && !kernelRuleSkipped(rules.visibleWhen, visibleWhen, "visibleWhen", "server", today, hostKnown)) {
+  if (
+    visibleWhen !== undefined &&
+    !kernelRuleSkipped(rules.visibleWhen, visibleWhen, "visibleWhen", "server", today, hostKnown)
+  ) {
     kernelMarkRule(evaluation, node.id, "visibleWhen");
     state.visible = kernelEvaluateExpression(visibleWhen, context) === true;
   }
   const enabledWhen = kernelCompiledRule(rules.enabledWhen);
-  if (enabledWhen !== undefined && !kernelRuleSkipped(rules.enabledWhen, enabledWhen, "enabledWhen", "server", today, hostKnown)) {
+  if (
+    enabledWhen !== undefined &&
+    !kernelRuleSkipped(rules.enabledWhen, enabledWhen, "enabledWhen", "server", today, hostKnown)
+  ) {
     kernelMarkRule(evaluation, node.id, "enabledWhen");
     state.disabled = kernelEvaluateExpression(enabledWhen, context) !== true;
   }
   const readonlyWhen = kernelCompiledRule(rules.readonlyWhen);
-  if (readonlyWhen !== undefined && !kernelRuleSkipped(rules.readonlyWhen, readonlyWhen, "readonlyWhen", "server", today, hostKnown)) {
+  if (
+    readonlyWhen !== undefined &&
+    !kernelRuleSkipped(rules.readonlyWhen, readonlyWhen, "readonlyWhen", "server", today, hostKnown)
+  ) {
     kernelMarkRule(evaluation, node.id, "readonlyWhen");
     state.readonly = kernelEvaluateExpression(readonlyWhen, context) === true;
   }
@@ -164,11 +178,23 @@ export function kernelRuleRequired(
   // By truthiness, as every rule is read: a hand-written `rules: null` or `requiredWhen: null` is no rule.
   const source = node.rules ? node.rules.requiredWhen : undefined;
   const rule = source ? kernelCompiledRule(source) : undefined;
-  if (rule === undefined || kernelRuleSkipped(source, rule, "requiredWhen", "server", evaluation !== undefined ? evaluation.today : undefined, evaluation !== undefined && evaluation.hostContext !== undefined)) {
+  if (
+    rule === undefined ||
+    kernelRuleSkipped(
+      source,
+      rule,
+      "requiredWhen",
+      "server",
+      evaluation !== undefined ? evaluation.today : undefined,
+      evaluation !== undefined && evaluation.hostContext !== undefined
+    )
+  ) {
     return false;
   }
   kernelMarkRule(evaluation, node.id, "requiredWhen");
-  return kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true;
+  return (
+    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true
+  );
 }
 
 /**
@@ -190,11 +216,23 @@ export function kernelRuleValid(
 ): boolean {
   const source = node.rules ? node.rules.validWhen : undefined;
   const rule = source ? kernelCompiledRule(source) : undefined;
-  if (rule === undefined || kernelRuleSkipped(source, rule, "validWhen", "server", evaluation !== undefined ? evaluation.today : undefined, evaluation !== undefined && evaluation.hostContext !== undefined)) {
+  if (
+    rule === undefined ||
+    kernelRuleSkipped(
+      source,
+      rule,
+      "validWhen",
+      "server",
+      evaluation !== undefined ? evaluation.today : undefined,
+      evaluation !== undefined && evaluation.hostContext !== undefined
+    )
+  ) {
     return true;
   }
   kernelMarkRule(evaluation, node.id, "validWhen");
-  return kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true;
+  return (
+    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true
+  );
 }
 
 /**
@@ -216,7 +254,17 @@ export function kernelRuleRowBound(
 ): unknown {
   const source = node.rules ? node.rules[key] : undefined;
   const rule = source ? kernelCompiledRule(source) : undefined;
-  if (rule === undefined || kernelRuleSkipped(source, rule, key, "server", evaluation !== undefined ? evaluation.today : undefined, evaluation !== undefined && evaluation.hostContext !== undefined)) {
+  if (
+    rule === undefined ||
+    kernelRuleSkipped(
+      source,
+      rule,
+      key,
+      "server",
+      evaluation !== undefined ? evaluation.today : undefined,
+      evaluation !== undefined && evaluation.hostContext !== undefined
+    )
+  ) {
     return undefined;
   }
   kernelMarkRule(evaluation, node.id, key);
@@ -291,7 +339,11 @@ export function kernelReadMayBeWithheld(
   // Only a component whose hidden answer is kept and sent cannot have been withheld: one that says
   // `retain`, or says nothing and asks to be required or validated while hidden (the default of
   // `computeEffectiveNodeState`). By default a hidden answer is left out of the submission.
-  const behavior = kernelReadEnum(node.configuration, "hiddenValueBehavior", ["retain", "clear", "exclude-from-submission"]);
+  const behavior = kernelReadEnum(node.configuration, "hiddenValueBehavior", [
+    "retain",
+    "clear",
+    "exclude-from-submission"
+  ]);
   if (
     behavior === "retain" ||
     (behavior === undefined &&
@@ -303,7 +355,11 @@ export function kernelReadMayBeWithheld(
   let current: string | undefined = read;
   while (current !== undefined) {
     const one = kernelOwn(index.nodeById, current);
-    if (one !== undefined && (kernelReadFlag(one.configuration, "hidden") || (one.rules !== undefined && one.rules !== null && Boolean(one.rules.visibleWhen)))) {
+    if (
+      one !== undefined &&
+      (kernelReadFlag(one.configuration, "hidden") ||
+        (one.rules !== undefined && one.rules !== null && Boolean(one.rules.visibleWhen)))
+    ) {
       return true;
     }
     current = kernelOwn(index.parentOf, current);
@@ -454,7 +510,9 @@ export function kernelRecomputeCalculations(
         continue;
       }
       expressions[id] = expression;
-      if (!kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown)) {
+      if (
+        !kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown)
+      ) {
         calculated.push(node);
         if (rowField !== undefined) {
           const named = kernelOwn(rowCalculated, rowField.collection) ?? kernelRecord();
@@ -520,7 +578,9 @@ export function kernelRecomputeCalculations(
         continue;
       }
       finished[start] = true;
-      const stack: Array<{ at: number; sources: number[]; next: number }> = [{ at: start, sources: sourcesOf(start), next: 0 }];
+      const stack: Array<{ at: number; sources: number[]; next: number }> = [
+        { at: start, sources: sourcesOf(start), next: 0 }
+      ];
       for (let top = stack[stack.length - 1]; top !== undefined; top = stack[stack.length - 1]) {
         const source = top.sources[top.next];
         if (source !== undefined) {
@@ -588,19 +648,28 @@ export function kernelRecomputeCalculations(
       const rowField = kernelOwn(rowOf, node.id);
       const at = rowField !== undefined ? (kernelOwn(entries, rowField.collection) ?? []) : [-1];
       for (const entry of at) {
-        const path = rowField !== undefined ? rowField.collection + "[" + entry + "]" + rowField.suffix : (kernelOwn(pathOf, node.id) ?? node.id);
+        const path =
+          rowField !== undefined
+            ? rowField.collection + "[" + entry + "]" + rowField.suffix
+            : (kernelOwn(pathOf, node.id) ?? node.id);
         const ancestorValues = kernelRecord() as Record<string, unknown>;
         let parent = kernelOwn(index.parentOf, node.id);
         while (parent !== undefined) {
           ancestorValues[parent] = kernelJsonValue(kernelOwn(working, kernelOwn(pathOf, parent) ?? parent));
           parent = kernelOwn(index.parentOf, parent);
         }
-        const context: RuleEvaluationContext = { values: idValues, componentValue: kernelJsonValue(kernelOwn(working, path)), ancestorValues };
+        const context: RuleEvaluationContext = {
+          values: idValues,
+          componentValue: kernelJsonValue(kernelOwn(working, path)),
+          ancestorValues
+        };
         if (rowField !== undefined) {
           const byEntry = rowValues !== undefined ? kernelOwn(rowValues, rowField.collection) : undefined;
           const own = byEntry !== undefined ? kernelOwn(byEntry, String(entry)) : undefined;
           context.rowValues = own ?? (kernelRecord() as Record<string, unknown>);
-          context.rowIndex = (kernelOwn(positions, rowField.collection) as Record<string, number>)[String(entry)] as number;
+          context.rowIndex = (kernelOwn(positions, rowField.collection) as Record<string, number>)[
+            String(entry)
+          ] as number;
           context.rowCount = (kernelOwn(entries, rowField.collection) as number[]).length;
         }
         if (today !== undefined) {
@@ -698,11 +767,17 @@ export function kernelRecomputeCalculations(
     const rowField = kernelOwn(rowOf, node.id);
     const at = rowField !== undefined ? (kernelOwn(entries, rowField.collection) ?? []) : [-1];
     for (const entry of at) {
-      const path = rowField !== undefined ? rowField.collection + "[" + entry + "]" + rowField.suffix : (kernelOwn(pathOf, node.id) ?? node.id);
+      const path =
+        rowField !== undefined
+          ? rowField.collection + "[" + entry + "]" + rowField.suffix
+          : (kernelOwn(pathOf, node.id) ?? node.id);
       if (kernelOwn(unanswered, rowField !== undefined ? path : node.id) !== true) {
         workedOut[path] = true;
       }
-      if (kernelOwn(recalculatedSeen, path) !== true && kernelStableStringify(kernelOwn(working, path)) !== kernelStableStringify(kernelOwn(values, path))) {
+      if (
+        kernelOwn(recalculatedSeen, path) !== true &&
+        kernelStableStringify(kernelOwn(working, path)) !== kernelStableStringify(kernelOwn(values, path))
+      ) {
         recalculatedSeen[path] = true;
         recalculated.push(path);
       }
@@ -712,9 +787,14 @@ export function kernelRecomputeCalculations(
     const rowField = kernelOwn(rowOf, node.id);
     const at = rowField !== undefined ? (kernelOwn(entries, rowField.collection) ?? []) : [-1];
     const expression = kernelOwn(expressions, node.id);
-    const skipped = expression === undefined || kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown);
+    const skipped =
+      expression === undefined ||
+      kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown);
     for (const entry of at) {
-      const path = rowField !== undefined ? rowField.collection + "[" + entry + "]" + rowField.suffix : (kernelOwn(pathOf, node.id) ?? node.id);
+      const path =
+        rowField !== undefined
+          ? rowField.collection + "[" + entry + "]" + rowField.suffix
+          : (kernelOwn(pathOf, node.id) ?? node.id);
       const value = kernelOwn(working, path);
       if (value === undefined || value === null || kernelOwn(unreproducedSeen, path) === true) {
         continue;

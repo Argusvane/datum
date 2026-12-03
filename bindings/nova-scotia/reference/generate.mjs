@@ -54,7 +54,12 @@ cases["input-hint"] = file(
   {
     source: `${PINNED}: forms/form-help-block.html (the hint is a help block after the box)`,
     note: "a text field with a hint",
-    components: [text("field1", { label: "Master number", description: "Your master number can be found on the back of your drivers licence." })]
+    components: [
+      text("field1", {
+        label: "Master number",
+        description: "Your master number can be found on the back of your drivers licence."
+      })
+    ]
   },
   `
 <div class="form-group">
@@ -97,7 +102,9 @@ cases["input-error"] = file(
   {
     source: `${PINNED}: forms/form-group-has-error.html (has-error on the group, the glyph beside the box, the message a help block) under feedback/feedback-error.html (the alert block: glyph, then .alert-message)`,
     note: "a text field too short, validated: the alert block lists the problem, the field shows it. The library's alert has a paragraph where the binding has a heading element (bold, at the form's heading level) and carries aria-label=alert beside role=alert, which the binding leaves out (the role names it).",
-    components: [text("field1", { label: "Full name", minLength: 5, messages: { minLength: "Enter at least 5 characters." } })],
+    components: [
+      text("field1", { label: "Full name", minLength: 5, messages: { minLength: "Enter at least 5 characters." } })
+    ],
     steps: [{ op: "type", id: "field1", text: "ab" }, { op: "validate" }]
   },
   `
@@ -135,7 +142,13 @@ cases["textarea-hint"] = file(
   {
     source: `${PINNED}: forms/form-textarea.html (rows 5, cols 60) with forms/form-help-block.html`,
     note: "a textarea with a hint",
-    components: [{ id: "field1", type: "textarea", configuration: { label: "Notes", description: "Anything we should know.", rows: 5 } }]
+    components: [
+      {
+        id: "field1",
+        type: "textarea",
+        configuration: { label: "Notes", description: "Anything we should know.", rows: 5 }
+      }
+    ]
   },
   `
 <div class="form-group">
@@ -162,7 +175,20 @@ cases["select-default"] = file(
   {
     source: `${PINNED}: forms/form-select.html (the first option, the empty choice, is the renderer's)`,
     note: "a select",
-    components: [{ id: "field1", type: "select", configuration: { label: "Select an option", options: [{ value: "one", label: "option one" }, { value: "two", label: "option two" }, { value: "three", label: "option three" }] } }]
+    components: [
+      {
+        id: "field1",
+        type: "select",
+        configuration: {
+          label: "Select an option",
+          options: [
+            { value: "one", label: "option one" },
+            { value: "two", label: "option two" },
+            { value: "three", label: "option three" }
+          ]
+        }
+      }
+    ]
   },
   `
 <div class="form-group">
@@ -187,7 +213,11 @@ cases["radios-hint"] = file(
         configuration: {
           label: "Preferred contact method",
           description: "We use this for follow-up only.",
-          options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone", description: "Weekdays, 9 to 5." }, { value: "mail", label: "Post" }]
+          options: [
+            { value: "email", label: "Email" },
+            { value: "phone", label: "Phone", description: "Weekdays, 9 to 5." },
+            { value: "mail", label: "Post" }
+          ]
         }
       }
     ]
@@ -211,7 +241,15 @@ cases["checkboxes-hint"] = file(
       {
         id: "field1",
         type: "checkboxes",
-        configuration: { label: "How can we reach you?", description: "Choose all that apply.", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }, { value: "post", label: "Post" }] }
+        configuration: {
+          label: "How can we reach you?",
+          description: "Choose all that apply.",
+          options: [
+            { value: "email", label: "Email" },
+            { value: "phone", label: "Phone" },
+            { value: "post", label: "Post" }
+          ]
+        }
       }
     ]
   },
@@ -241,7 +279,14 @@ cases["fieldset-input"] = file(
   {
     source: `${PINNED}: forms/form-fieldset.html (the library's own legend: 1.5em with a rule) around forms/form-group-has-error.html's group`,
     note: "a fieldset around a text field",
-    components: [{ id: "more", type: "fieldset", configuration: { label: "About your request" }, children: { content: [text("field1", { label: "Extra detail" })] } }]
+    components: [
+      {
+        id: "more",
+        type: "fieldset",
+        configuration: { label: "About your request" },
+        children: { content: [text("field1", { label: "Extra detail" })] }
+      }
+    ]
   },
   `
 <fieldset class="form-group">
@@ -257,7 +302,13 @@ cases["button-submit"] = file(
   {
     source: `${PINNED}: buttons/btn-form-submit.html (btn-lg btn-success; the library's snippet has no .btn class, which the binding adds as Bootstrap 3 writes a button)`,
     note: "the submit button",
-    components: [{ id: "submit", type: "button", configuration: { label: "Submit", variant: "success", size: "lg", action: "submit" } }]
+    components: [
+      {
+        id: "submit",
+        type: "button",
+        configuration: { label: "Submit", variant: "success", size: "lg", action: "submit" }
+      }
+    ]
   },
   `
 <button type="button" class="btn btn-success btn-lg">Submit</button>`
@@ -288,6 +339,10 @@ if (check) {
     different += 1;
     console.error(`reference/${stale} is not written by generate.mjs`);
   }
-  console.log(different === 0 ? `references: ${names.length} files match generate.mjs` : `references: ${different} of ${names.length} differ`);
+  console.log(
+    different === 0
+      ? `references: ${names.length} files match generate.mjs`
+      : `references: ${different} of ${names.length} differ`
+  );
   process.exit(different === 0 ? 0 : 1);
 }

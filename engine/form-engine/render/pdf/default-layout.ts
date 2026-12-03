@@ -12,7 +12,13 @@
  */
 import type { LocalizedText } from "../../core/schema/contracts.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
-import { resolveText, type FormTranslations, type TextAddress, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
+import {
+  resolveText,
+  type FormTranslations,
+  type TextAddress,
+  type TextSources,
+  type TranslationCatalog
+} from "../../core/localization/translations.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { BUTTON_COMPONENT_TYPE } from "../../core/schema/button.js";
 import { BUTTON_GROUP_COMPONENT_TYPE } from "../../core/schema/button-group.js";
@@ -87,7 +93,9 @@ type FormWords = (authored: unknown, address: TextAddress) => string | undefined
 /** A container's heading: its label, unless the author hid it (`hideLabel`), as the form hides it on screen. */
 function readLabel(node: ComponentNode, words: FormWords): string | undefined {
   const config = readConfig(node);
-  return config.hideLabel === true ? undefined : words(config.label, { kind: "components", owner: node.id, path: ["label"] });
+  return config.hideLabel === true
+    ? undefined
+    : words(config.label, { kind: "components", owner: node.id, path: ["label"] });
 }
 
 /**
@@ -102,7 +110,9 @@ function titleText(title: string): { text: string } | { expression: { kind: "lit
 function slotsOf(node: ComponentNode): Array<[string, ComponentNode[]]> {
   const children = node.children ?? {};
   const declared = configuredSlotIds(node);
-  const order = declared ? [...declared, ...Object.keys(children).filter((id) => !declared.includes(id))] : Object.keys(children);
+  const order = declared
+    ? [...declared, ...Object.keys(children).filter((id) => !declared.includes(id))]
+    : Object.keys(children);
   return order.map((slotId) => [slotId, slotChildren(node, slotId) ?? []]);
 }
 
@@ -111,7 +121,10 @@ function isContainer(node: ComponentNode): boolean {
 }
 
 /** Derives the paper layout of a form tree. */
-export function deriveDefaultPdfLayout(authored: ComponentNode, options: DefaultPdfLayoutOptions = {}): PdfGeneratedLayout {
+export function deriveDefaultPdfLayout(
+  authored: ComponentNode,
+  options: DefaultPdfLayoutOptions = {}
+): PdfGeneratedLayout {
   const locale = options.locale;
   const sources: TextSources = { translations: options.translations, catalog: options.translationCatalog };
   const words: FormWords = (authored, address) => {
@@ -121,7 +134,10 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
     return locale === undefined ? authored : resolveText(authored, address, locale, sources);
   };
   // The engine's own wording (an untitled tab's "Tab 2"), in the language asked for.
-  const engineText = createFormTextResolver(locale ?? "en", undefined, undefined, { translations: options.translations, catalog: options.translationCatalog });
+  const engineText = createFormTextResolver(locale ?? "en", undefined, undefined, {
+    translations: options.translations,
+    catalog: options.translationCatalog
+  });
   // A tree handed over raw (a builder's, before its controller read it) may hold a grid with no
   // collection binding; it is bound at its id, so the grid binds below as any
   // collection does. The same tree when it holds none.
@@ -144,7 +160,12 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
     configuration: { componentId: node.id }
   });
 
-  const section = (node: ComponentNode, label: string | undefined, content: ComponentNode[], step?: { index: number; total: number }): ComponentNode => {
+  const section = (
+    node: ComponentNode,
+    label: string | undefined,
+    content: ComponentNode[],
+    step?: { index: number; total: number }
+  ): ComponentNode => {
     // A fieldset's legend mark travels to its section, so the heading carries the theme's required word as the legend does.
     const legendMark = step === undefined ? readLegendMark(node.configuration) : undefined;
     return {
@@ -152,7 +173,12 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
       type: PDF_SECTION_COMPONENT_TYPE,
       // Skipped when nothing in it prints: a container a rule hides leaves no orphan heading.
       // A wizard's step keeps its place, so the theme's step line ("Step 2 of 3") can head it.
-      configuration: { ...(label !== undefined ? { label } : { hideLabel: true }), skipWhenEmpty: true, ...(step ? { step } : {}), ...(legendMark !== undefined ? { legendMark } : {}) },
+      configuration: {
+        ...(label !== undefined ? { label } : { hideLabel: true }),
+        skipWhenEmpty: true,
+        ...(step ? { step } : {}),
+        ...(legendMark !== undefined ? { legendMark } : {})
+      },
       children: { content }
     };
   };
@@ -180,12 +206,22 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
       const tabs = slotsOf(node).map(([slotId, children], index) => {
         const descriptor = descriptors.find((tab) => tab.id === slotId);
         // A tab is worded under its container, by the tab's id (the slot), never its place.
-        const caption = words(descriptor?.label, { kind: "components", owner: node.id, path: ["tabs", slotId, "label"] });
+        const caption = words(descriptor?.label, {
+          kind: "components",
+          owner: node.id,
+          path: ["tabs", slotId, "label"]
+        });
         // An untitled tab is named by the label of the `tab` component that is its whole content,
         // when the author gave it one, else by its place ("Tab 2"): never its slot id, as on screen.
         const lone = children.length === 1 && children[0]?.type === "tab" ? children[0] : undefined;
-        const own = lone ? words(readConfig(lone).label, { kind: "components", owner: lone.id, path: ["label"] }) : undefined;
-        return section({ ...node, id: `${node.id}-${slotId}` }, caption ?? own ?? engineText("tabFallback", { n: index + 1 }), convertChildren(children));
+        const own = lone
+          ? words(readConfig(lone).label, { kind: "components", owner: lone.id, path: ["label"] })
+          : undefined;
+        return section(
+          { ...node, id: `${node.id}-${slotId}` },
+          caption ?? own ?? engineText("tabFallback", { n: index + 1 }),
+          convertChildren(children)
+        );
       });
       const label = readLabel(node, words);
       return label !== undefined ? [section(node, label, tabs)] : tabs;
@@ -210,7 +246,9 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
     }
     if (node.type === STEPS_COMPONENT_TYPE) {
       // A wizard: one section per step, each knowing its place among the steps.
-      const steps = slotsOf(node).flatMap(([, children]) => children).filter((child) => child.type === STEP_COMPONENT_TYPE);
+      const steps = slotsOf(node)
+        .flatMap(([, children]) => children)
+        .filter((child) => child.type === STEP_COMPONENT_TYPE);
       const converted = slotsOf(node).flatMap(([, children]) =>
         children.flatMap((child) => {
           const index = steps.indexOf(child);
@@ -253,7 +291,12 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
     id: unique("footer-pages"),
     type: PDF_TEXT_COMPONENT_TYPE,
     // The theme's wording is host data (a `LocalizedText`): worded for the language here, since a layout's own texts are strings.
-    configuration: { text: resolveLocalizedText(options.pageOf ?? DEFAULT_PDF_TEXTS.pageOf, locale ?? ""), variant: "muted", align: title !== undefined ? "end" : "center", style: noSpacing }
+    configuration: {
+      text: resolveLocalizedText(options.pageOf ?? DEFAULT_PDF_TEXTS.pageOf, locale ?? ""),
+      variant: "muted",
+      align: title !== undefined ? "end" : "center",
+      style: noSpacing
+    }
   };
   const footer: ComponentNode[] = options.noFooter
     ? []
@@ -263,10 +306,20 @@ export function deriveDefaultPdfLayout(authored: ComponentNode, options: Default
             id: unique("footer"),
             type: PDF_TABLE_COMPONENT_TYPE,
             // No flow spacing inside a band: the table sits flush in the footer's box.
-            configuration: { rows: 1, columns: 2, header: false, borders: "none", style: { spacingBefore: 0, spacingAfter: 0 } },
+            configuration: {
+              rows: 1,
+              columns: 2,
+              header: false,
+              borders: "none",
+              style: { spacingBefore: 0, spacingAfter: 0 }
+            },
             children: {
               [pdfTableSlotId(1, 1)]: [
-                { id: unique("footer-title"), type: PDF_TEXT_COMPONENT_TYPE, configuration: { ...titleText(title), variant: "muted", style: noSpacing } }
+                {
+                  id: unique("footer-title"),
+                  type: PDF_TEXT_COMPONENT_TYPE,
+                  configuration: { ...titleText(title), variant: "muted", style: noSpacing }
+                }
               ],
               [pdfTableSlotId(1, 2)]: [pages]
             }

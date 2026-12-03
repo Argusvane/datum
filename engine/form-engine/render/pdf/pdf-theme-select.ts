@@ -4,7 +4,13 @@
  */
 import type { PdfWarning } from "./pdf-document.js";
 import type { PdfThemeLookup } from "./pdf-theme-registry.js";
-import { DEFAULT_PDF_THEME, DEFAULT_PDF_THEME_ID, PLAIN_PDF_THEME, PLAIN_PDF_THEME_ID, isPdfTheme } from "./pdf-theme-defaults.js";
+import {
+  DEFAULT_PDF_THEME,
+  DEFAULT_PDF_THEME_ID,
+  PLAIN_PDF_THEME,
+  PLAIN_PDF_THEME_ID,
+  isPdfTheme
+} from "./pdf-theme-defaults.js";
 import type { PdfThemeDefinition } from "./pdf-theme-types.js";
 
 /** What a design-system binding says about paper: a suggestion, never a derivation. */
@@ -81,7 +87,10 @@ export function selectPdfTheme(options: PdfThemeSelectionOptions): PdfThemeSelec
     // that names `datum-pdf` keeps it even where a host default would otherwise win.
     const raw = options.resolveTheme?.(id) ?? builtInPdfTheme(id);
     if (raw === undefined) {
-      warnings.push({ code: "theme.notFound", message: `No PDF theme "${id}" is registered (asked for by ${asked}); the next rung was used.` });
+      warnings.push({
+        code: "theme.notFound",
+        message: `No PDF theme "${id}" is registered (asked for by ${asked}); the next rung was used.`
+      });
       return undefined;
     }
     return accept(raw, asked);
@@ -106,7 +115,12 @@ export function selectPdfTheme(options: PdfThemeSelectionOptions): PdfThemeSelec
   const suggested = options.binding?.pdfTheme;
   if (suggested !== undefined) {
     const asked = `binding "${options.binding!.id}"`;
-    const theme = typeof suggested === "string" ? (blankId(suggested) ? undefined : lookUp(suggested, asked)) : accept(suggested, asked);
+    const theme =
+      typeof suggested === "string"
+        ? blankId(suggested)
+          ? undefined
+          : lookUp(suggested, asked)
+        : accept(suggested, asked);
     if (theme) {
       return { theme, source: "binding", warnings };
     }

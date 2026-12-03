@@ -88,8 +88,18 @@ describe("error navigation through a steps container", () => {
             configuration: {},
             children: {
               content: [
-                { id: "about", type: "step", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: {} }] } },
-                { id: "where", type: "step", configuration: {}, children: { content: [{ id: "city", type: "text", configuration: {} }] } }
+                {
+                  id: "about",
+                  type: "step",
+                  configuration: {},
+                  children: { content: [{ id: "name", type: "text", configuration: {} }] }
+                },
+                {
+                  id: "where",
+                  type: "step",
+                  configuration: {},
+                  children: { content: [{ id: "city", type: "text", configuration: {} }] }
+                }
               ]
             }
           }
@@ -97,7 +107,10 @@ describe("error navigation through a steps container", () => {
       }
     };
     const tree = new ComponentTree(root);
-    const target = resolveErrorNavigationTarget({ id: "e", code: "required", componentId: "city", stage: "field", source: "client" }, tree);
+    const target = resolveErrorNavigationTarget(
+      { id: "e", code: "required", componentId: "city", stage: "field", source: "client" },
+      tree
+    );
     expect(target.activateStepIds).toEqual(["where"]);
     expect(target.activateTabIds).toEqual([]);
   });

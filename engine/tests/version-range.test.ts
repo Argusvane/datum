@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  parseVersionRange,
-  satisfies,
-  maxSatisfying
-} from "../form-engine/registry/version-range.js";
+import { parseVersionRange, satisfies, maxSatisfying } from "../form-engine/registry/version-range.js";
 
 describe("parseVersionRange", () => {
   it("parses caret ranges (with the 0.x special cases)", () => {

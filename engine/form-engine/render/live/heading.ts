@@ -29,7 +29,12 @@ export function headingLevelOf(level: number, fallback = 2): 1 | 2 | 3 | 4 | 5 |
 }
 
 /** A heading element at `level` ({@link headingLevelOf}) with the marks given. */
-export function headingElement(level: number, marks: HeadingMarks, content: View | string, fallback = 2): TemplateResult {
+export function headingElement(
+  level: number,
+  marks: HeadingMarks,
+  content: View | string,
+  fallback = 2
+): TemplateResult {
   const id = marks.id ?? nothing;
   const part = marks.part ?? nothing;
   const tabindex = marks.focusable === true ? "-1" : nothing;

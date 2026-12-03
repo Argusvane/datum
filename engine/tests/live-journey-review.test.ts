@@ -25,15 +25,24 @@ const envelope = {
   client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
 };
 
-async function onCheck(runtime: FormRuntime = runtimeOf(homeDefinition()), binding = createDatumBinding()): Promise<Mounted> {
+async function onCheck(
+  runtime: FormRuntime = runtimeOf(homeDefinition()),
+  binding = createDatumBinding()
+): Promise<Mounted> {
   await toCheck(runtime);
-  const m = await mounted(homeDefinition(), { runtime, binding, features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)] });
+  const m = await mounted(homeDefinition(), {
+    runtime,
+    binding,
+    features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)]
+  });
   await settled(m.form);
   return m;
 }
 
-const review = (root: ShadowRoot): HTMLElement => root.querySelector<HTMLElement>("[data-journey-review]") as HTMLElement;
-const rowOf = (root: ShadowRoot, key: string): HTMLElement => root.getElementById(`check__review-${key}`) as HTMLElement;
+const review = (root: ShadowRoot): HTMLElement =>
+  root.querySelector<HTMLElement>("[data-journey-review]") as HTMLElement;
+const rowOf = (root: ShadowRoot, key: string): HTMLElement =>
+  root.getElementById(`check__review-${key}`) as HTMLElement;
 const linkIn = (element: HTMLElement): HTMLAnchorElement => element.querySelector("a[href]") as HTMLAnchorElement;
 const text = (element: Element | null | undefined): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 const heading = (root: ShadowRoot): HTMLElement | null => root.querySelector<HTMLElement>("[data-journey-heading]");
@@ -99,7 +108,10 @@ describe("a Check answers page: Datum's drawing", () => {
   it("adopts its own rules into the form's root, and takes them away on unmount", async () => {
     quiet();
     const m = await onCheck();
-    const css = (): string => Array.from((m.root.adoptedStyleSheets ?? []) as Iterable<CSSStyleSheet>).flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n") + [...m.root.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    const css = (): string =>
+      Array.from((m.root.adoptedStyleSheets ?? []) as Iterable<CSSStyleSheet>)
+        .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+        .join("\n") + [...m.root.querySelectorAll("style")].map((s) => s.textContent).join("\n");
     expect(css()).toContain(".datum-form__review-row");
     expect(REVIEW_CSS).toContain(".datum-form__review-card");
     m.form.unmount();
@@ -113,7 +125,10 @@ describe("a Check answers page: Change, Enter and the way back", () => {
     const m = await onCheck();
     linkIn(rowOf(m.root, "agreed")).click();
     await settled(m.form);
-    expect(m.runtime.journeyView()).toMatchObject({ pageId: "landlord", returning: { reviewPageId: "check", nextPageId: "check" } });
+    expect(m.runtime.journeyView()).toMatchObject({
+      pageId: "landlord",
+      returning: { reviewPageId: "check", nextPageId: "check" }
+    });
     expect(m.root.activeElement).toBe(m.root.getElementById("landlord__page-heading"));
     m.runtime.setValue("landlord", "Sam Lee");
     (m.root.querySelector("[data-journey-continue]") as HTMLButtonElement).click();
@@ -180,7 +195,11 @@ describe("a Check answers page: Change, Enter and the way back", () => {
     await toCheck(again);
     // Owning: the landlord's step leaves the path.
     again.setValue("tenure", "own");
-    const n = await mounted(homeDefinition(), { runtime: again, binding: createDatumBinding(), features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)] });
+    const n = await mounted(homeDefinition(), {
+      runtime: again,
+      binding: createDatumBinding(),
+      features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)]
+    });
     await settled(n.form);
     expect(rowOf(n.root, "landlord")).toBeNull();
     linkIn(rowOf(n.root, "tenure")).click();
@@ -190,7 +209,10 @@ describe("a Check answers page: Change, Enter and the way back", () => {
     (n.root.querySelector("[data-journey-continue]") as HTMLButtonElement).click();
     await settled(n.form);
     // The step the new answer put on the path, its heading focused.
-    expect(again.journeyView()).toMatchObject({ pageId: "landlord", returning: { reviewPageId: "check", nextPageId: "check" } });
+    expect(again.journeyView()).toMatchObject({
+      pageId: "landlord",
+      returning: { reviewPageId: "check", nextPageId: "check" }
+    });
     expect(n.root.activeElement).toBe(n.root.getElementById("landlord__page-heading"));
     again.setValue("landlord", "Sam Lee");
     (n.root.querySelector("[data-journey-continue]") as HTMLButtonElement).click();
@@ -226,7 +248,12 @@ describe("a Check answers page in a form that is not interactive", () => {
     quiet();
     const runtime = runtimeOf(homeDefinition());
     await toCheck(runtime);
-    const m = await mounted(homeDefinition(), { runtime, binding: createDatumBinding(), features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)], mode: "disabled" });
+    const m = await mounted(homeDefinition(), {
+      runtime,
+      binding: createDatumBinding(),
+      features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)],
+      mode: "disabled"
+    });
     await settled(m.form);
     const list = review(m.root);
     expect(text(rowOf(m.root, "main").querySelector(".datum-form__review-value"))).toBe("Yes");
@@ -241,7 +268,11 @@ describe("a Check answers page: its rules and the host's", () => {
     const runtime = runtimeOf(homeDefinition());
     await toCheck(runtime);
     expect((await runtime.goToPage("work")).ok).toBe(true);
-    const m = await mounted(homeDefinition(), { runtime, binding: createDatumBinding(), features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)] });
+    const m = await mounted(homeDefinition(), {
+      runtime,
+      binding: createDatumBinding(),
+      features: [...createDatumFeatures(), createJourneyPageFeature(EagerJourneyReviewKit)]
+    });
     await settled(m.form);
     // The host's extra rules, adopted last after the form's (as the element does).
     const extra = new CSSStyleSheet();
@@ -251,7 +282,9 @@ describe("a Check answers page: its rules and the host's", () => {
     await settled(m.form);
     expect(review(m.root)).not.toBeNull();
     const sheets = m.root.adoptedStyleSheets;
-    const own = sheets.findIndex((sheet) => [...sheet.cssRules].some((rule) => rule.cssText.includes(".datum-form__review-row")));
+    const own = sheets.findIndex((sheet) =>
+      [...sheet.cssRules].some((rule) => rule.cssText.includes(".datum-form__review-row"))
+    );
     expect(own).toBeGreaterThanOrEqual(0);
     expect(sheets[sheets.length - 1]).toBe(extra);
     expect(own).toBeLessThan(sheets.indexOf(extra));
@@ -276,7 +309,9 @@ describe("a Check answers page: a blocked send", () => {
     expect(text(landlord.querySelector(".datum-form__review-error"))).not.toBe("");
     // The row's link says why it is in error: the summary moves focus onto it.
     expect(linkIn(landlord).getAttribute("aria-describedby")).toBe("check__review-landlord__error");
-    expect(m.root.getElementById("check__review-landlord__error")?.classList.contains("datum-form__review-error")).toBe(true);
+    expect(m.root.getElementById("check__review-landlord__error")?.classList.contains("datum-form__review-error")).toBe(
+      true
+    );
     expect(linkIn(rowOf(m.root, "main")).hasAttribute("aria-describedby")).toBe(false);
     links[0]!.click();
     expect(m.root.activeElement).toBe(linkIn(landlord));
@@ -297,9 +332,14 @@ describe("a Check answers page: a binding's review hook", () => {
       id: "ds",
       review: (state: ReviewState) => {
         seen.push(state);
-        return lit.html`<div class="ds-review">${state.sections.map((section) => lit.html`<h2>${section.title}</h2>${section.items.map((item) =>
-          item.kind === "row" ? lit.html`<p id=${item.id}>${item.label}: ${item.value}${item.change ? lit.html`<a href=${item.change.href} @click=${(e: Event) => (e.preventDefault(), item.change?.go())}>${item.change.text}</a>` : lit.nothing}</p>` : lit.nothing
-        )}`)}</div>`;
+        return lit.html`<div class="ds-review">${state.sections.map(
+          (section) =>
+            lit.html`<h2>${section.title}</h2>${section.items.map((item) =>
+              item.kind === "row"
+                ? lit.html`<p id=${item.id}>${item.label}: ${item.value}${item.change ? lit.html`<a href=${item.change.href} @click=${(e: Event) => (e.preventDefault(), item.change?.go())}>${item.change.text}</a>` : lit.nothing}</p>`
+                : lit.nothing
+            )}`
+        )}</div>`;
       }
     };
     const m = await onCheck(runtimeOf(homeDefinition()), binding);
@@ -307,8 +347,21 @@ describe("a Check answers page: a binding's review hook", () => {
     expect(state).toMatchObject({ journeyId: "repair", pageId: "check", headingLevel: 2 });
     expect(state.content).toBeDefined();
     const main = state.sections[0]!.items[0]!;
-    expect(main).toMatchObject({ kind: "row", id: "check__review-main", componentId: "main", label: "Is this your main home?", value: "Yes", status: "answered", errorId: "check__review-main__error" });
-    expect(main.kind === "row" && main.change).toMatchObject({ pageId: "home", text: "Change", hidden: " Is this your main home?", href: "#home__page-heading" });
+    expect(main).toMatchObject({
+      kind: "row",
+      id: "check__review-main",
+      componentId: "main",
+      label: "Is this your main home?",
+      value: "Yes",
+      status: "answered",
+      errorId: "check__review-main__error"
+    });
+    expect(main.kind === "row" && main.change).toMatchObject({
+      pageId: "home",
+      text: "Change",
+      hidden: " Is this your main home?",
+      href: "#home__page-heading"
+    });
     expect(m.root.querySelector(".ds-review")).not.toBeNull();
     expect(m.root.querySelector("[data-journey-review]")).toBeNull();
     (m.root.getElementById("check__review-main")?.querySelector("a") as HTMLAnchorElement).click();
@@ -328,7 +381,9 @@ describe("a Check answers page: a binding's review hook", () => {
 
   it("lets a Datum part wrap Datum's drawing of the list", async () => {
     quiet();
-    const binding = createDatumBinding({ parts: { journeyReview: (part) => lit.html`<section class="host-review">${part.default}</section>` } });
+    const binding = createDatumBinding({
+      parts: { journeyReview: (part) => lit.html`<section class="host-review">${part.default}</section>` }
+    });
     const m = await onCheck(runtimeOf(homeDefinition()), binding);
     expect(m.root.querySelector(".host-review [data-journey-review]")).not.toBeNull();
   });
@@ -341,13 +396,21 @@ describe("a Check answers page with no Check answers kit", () => {
     quiet();
     const runtime = runtimeOf(homeDefinition());
     await toCheck(runtime);
-    const m = await mounted(homeDefinition(), { runtime, binding: createDatumBinding(), features: [...createDatumFeatures(), createJourneyPageFeature()] });
+    const m = await mounted(homeDefinition(), {
+      runtime,
+      binding: createDatumBinding(),
+      features: [...createDatumFeatures(), createJourneyPageFeature()]
+    });
     await settled(m.form);
     expect(text(heading(m.root))).toBe("Step 5 of 5: Check your answers before sending your application");
     expect(review(m.root)).toBeNull();
     expect(m.root.querySelector('[data-component-id="declare"]')).not.toBeNull();
     expect(text(m.root.querySelector("[data-journey-continue]"))).toBe("Submit");
-    expect([...m.root.querySelectorAll("style")].some((style) => (style.textContent ?? "").includes(".datum-form__review-list"))).toBe(false);
+    expect(
+      [...m.root.querySelectorAll("style")].some((style) =>
+        (style.textContent ?? "").includes(".datum-form__review-list")
+      )
+    ).toBe(false);
     expect(m.errors).toEqual([]);
   });
 });

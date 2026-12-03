@@ -6,7 +6,11 @@ import type { ComponentDefinition } from "../form-engine/core/schema/contracts.j
 import type { PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { PdfKernelRequest } from "../form-engine/render/pdf/pdf-abi.js";
 import type { PdfRenderProvider } from "../form-engine/render/pdf/pdf-provider.js";
-import { computeEffectiveNodeState, defaultHiddenValueBehaviorFor, DEFAULT_HIDDEN_VALUE_BEHAVIOR } from "../form-engine/core/state/effective-state.js";
+import {
+  computeEffectiveNodeState,
+  defaultHiddenValueBehaviorFor,
+  DEFAULT_HIDDEN_VALUE_BEHAVIOR
+} from "../form-engine/core/state/effective-state.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
@@ -15,7 +19,12 @@ import { formulaFunctionSignatures } from "../form-engine/core/expressions/funct
 import { renderFormPdf } from "../form-engine/render/pdf/pdf-service.js";
 import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-render-bridge.js";
 import { EagerJourneyRenderKit } from "../form-engine/render/core/journey-render-kit-eager.js";
-import { buildPrintModel, type PrintField, type PrintModel, type PrintNode } from "../form-engine/render/print/index.js";
+import {
+  buildPrintModel,
+  type PrintField,
+  type PrintModel,
+  type PrintNode
+} from "../form-engine/render/print/index.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import { buildLogicModel } from "../form-engine/builder/logic/logic-model.js";
@@ -46,7 +55,11 @@ function form(behaviour: Behaviour, extra: Record<string, unknown> = {}): FormDe
           {
             id: "detail",
             type: "text",
-            configuration: { label: "Detail", ...(behaviour !== undefined ? { hiddenValueBehavior: behaviour } : {}), ...extra },
+            configuration: {
+              label: "Detail",
+              ...(behaviour !== undefined ? { hiddenValueBehavior: behaviour } : {}),
+              ...extra
+            },
             rules: { visibleWhen: "more = true" }
           }
         ]
@@ -77,17 +90,32 @@ function typedThenHidden(behaviour: Behaviour): FormRuntime {
 
 const signatures = formulaFunctionSignatures();
 /** The sandbox kernel's values for the same definition and the raw answers (a client that sent everything). */
-function kernelValues(definition: FormDefinition, values: Record<string, unknown>): Record<string, unknown> | undefined {
-  const outcome = runKernel({ formId: definition.id, values, locale: "en", form: definition.root } as never, [], undefined, signatures);
+function kernelValues(
+  definition: FormDefinition,
+  values: Record<string, unknown>
+): Record<string, unknown> | undefined {
+  const outcome = runKernel(
+    { formId: definition.id, values, locale: "en", form: definition.root } as never,
+    [],
+    undefined,
+    signatures
+  );
   // As the outcome crosses the boundary: JSON, where an entry holding no answer is no key.
-  return outcome.values === undefined ? undefined : (JSON.parse(JSON.stringify(outcome.values)) as Record<string, unknown>);
+  return outcome.values === undefined
+    ? undefined
+    : (JSON.parse(JSON.stringify(outcome.values)) as Record<string, unknown>);
 }
 
 describe("the default: a hidden field's answer is not sent", () => {
   it("names exclude-from-submission as the default, and keeps the sibling defaults", () => {
     expect(DEFAULT_HIDDEN_VALUE_BEHAVIOR).toBe("exclude-from-submission");
     const hidden = computeEffectiveNodeState({ visible: false, disabled: false, readonly: false }, []);
-    expect(hidden).toMatchObject({ submitValue: false, clearValue: false, runValidation: false, requiredApplies: false });
+    expect(hidden).toMatchObject({
+      submitValue: false,
+      clearValue: false,
+      runValidation: false,
+      requiredApplies: false
+    });
     const shown = computeEffectiveNodeState({ visible: true, disabled: false, readonly: false }, []);
     expect(shown).toMatchObject({ submitValue: true, clearValue: false });
   });
@@ -106,13 +134,19 @@ describe("the default: a hidden field's answer is not sent", () => {
     runtime.setValue("more", true);
     expect(runtime.state().values.detail).toBe("secret");
     expect(runtime.submittableValues().detail).toBe("secret");
-    expect((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values).toEqual({ more: true, detail: "secret" });
+    expect((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values).toEqual({
+      more: true,
+      detail: "secret"
+    });
   });
 
   it("sends the answer when the field says retain", async () => {
     const runtime = typedThenHidden("retain");
     expect(runtime.submittableValues().detail).toBe("secret");
-    expect((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values).toEqual({ more: false, detail: "secret" });
+    expect((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values).toEqual({
+      more: false,
+      detail: "secret"
+    });
   });
 
   it("sends it empty when the field says clear, the form keeping what was typed", async () => {
@@ -120,7 +154,10 @@ describe("the default: a hidden field's answer is not sent", () => {
     const view = runtime.submittableValues();
     expect("detail" in view && view.detail === undefined).toBe(true);
     expect(runtime.state().values.detail).toBe("secret");
-    const sent = (await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values as Record<string, unknown>;
+    const sent = (await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values as Record<
+      string,
+      unknown
+    >;
     expect(JSON.parse(JSON.stringify(sent))).toEqual({ more: false });
     // Shown again, the answer is there to send.
     runtime.setValue("more", true);
@@ -131,7 +168,9 @@ describe("the default: a hidden field's answer is not sent", () => {
     expect(defaultHiddenValueBehaviorFor({})).toBe("exclude-from-submission");
     expect(defaultHiddenValueBehaviorFor({ hiddenRequiredBehavior: "required" })).toBe("retain");
     expect(defaultHiddenValueBehaviorFor({ hiddenValidationBehavior: "validate" })).toBe("retain");
-    expect(defaultHiddenValueBehaviorFor({ hiddenRequiredBehavior: "required", hiddenValueBehavior: "clear" })).toBe("retain");
+    expect(defaultHiddenValueBehaviorFor({ hiddenRequiredBehavior: "required", hiddenValueBehavior: "clear" })).toBe(
+      "retain"
+    );
     const runtime = runtimeOf(form(undefined, { hiddenRequiredBehavior: "required" }));
     runtime.setValue("more", true);
     runtime.setValue("detail", "kept");
@@ -149,7 +188,9 @@ describe("the browser runtime and the sandbox kernel agree on a hidden answer", 
     it(`for ${behaviour ?? "no setting (the default)"}`, async () => {
       const definition = form(behaviour);
       const runtime = typedThenHidden(behaviour);
-      const browser = JSON.parse(JSON.stringify((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values ?? null)) as unknown;
+      const browser = JSON.parse(
+        JSON.stringify((await runtime.submit("submit", envelope)).canonicalSubmission?.submission.values ?? null)
+      ) as unknown;
       // The server is sent everything the person typed, the hidden answer too.
       const server = kernelValues(definition, { more: false, detail: "secret" });
       expect(server, String(behaviour)).toEqual(browser);
@@ -160,7 +201,12 @@ describe("the browser runtime and the sandbox kernel agree on a hidden answer", 
   it("treats a calculation over a hidden, defaulted input as possibly withheld, and over a retained one as the person's", () => {
     const calc = (behaviour: Behaviour): FormDefinition => {
       const definition = form(behaviour);
-      (definition.root.children!.content as ComponentNode[]).push({ id: "echo", type: "text", configuration: { label: "Echo" }, rules: { value: "detail" } });
+      (definition.root.children!.content as ComponentNode[]).push({
+        id: "echo",
+        type: "text",
+        configuration: { label: "Echo" },
+        rules: { value: "detail" }
+      });
       return definition;
     };
     // Nothing sent for `detail`: by default it may have been withheld, so the sent `echo` is kept as sent.
@@ -174,9 +220,15 @@ describe("a PDF and a printed copy do not show an answer the submission leaves o
   const layout: PdfGeneratedLayout = {
     id: "letter",
     kind: "generated",
-    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "Detail: [{{detail}}]" } }] } }
+    root: {
+      id: "document",
+      type: "pdf-document",
+      configuration: {},
+      children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "Detail: [{{detail}}]" } }] }
+    }
   };
-  const withLayout = (behaviour: Behaviour): FormDefinition => ({ ...form(behaviour), pdf: { layouts: [layout], defaultLayoutId: "letter" } }) as FormDefinition;
+  const withLayout = (behaviour: Behaviour): FormDefinition =>
+    ({ ...form(behaviour), pdf: { layouts: [layout], defaultLayoutId: "letter" } }) as FormDefinition;
 
   function provider(): PdfRenderProvider & { requests: PdfKernelRequest[] } {
     const requests: PdfKernelRequest[] = [];
@@ -186,14 +238,25 @@ describe("a PDF and a printed copy do not show an answer the submission leaves o
       requests,
       render: async (request) => {
         requests.push(request);
-        return { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+        return {
+          bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+          pageCount: 1,
+          pages: [],
+          warnings: [],
+          providerId: "fake"
+        };
       }
     };
   }
   const environment = { now: () => "2026-09-05T10:11:12.345Z", newDocumentId: () => "doc-1" };
 
   it("prints a path in a PDF's text only when the answer is sent", async () => {
-    for (const [behaviour, printed] of [[undefined, false], ["exclude-from-submission", false], ["clear", false], ["retain", true]] as const) {
+    for (const [behaviour, printed] of [
+      [undefined, false],
+      ["exclude-from-submission", false],
+      ["clear", false],
+      ["retain", true]
+    ] as const) {
       const runtime = runtimeOf(withLayout(behaviour));
       runtime.setValue("more", true);
       runtime.setValue("detail", "secret");
@@ -215,16 +278,23 @@ describe("a PDF and a printed copy do not show an answer the submission leaves o
     const runtime = typedThenHidden(undefined);
     expect(runtime.printableValues()).toEqual({ more: false });
     const valueOf = async (mode: "interactive" | "readonly" | "pdf") =>
-      (await buildRuntimeRenderOutput(runtime, mode, { journeyKit: EagerJourneyRenderKit })).components.find((model) => model.id === "detail")?.value;
+      (await buildRuntimeRenderOutput(runtime, mode, { journeyKit: EagerJourneyRenderKit })).components.find(
+        (model) => model.id === "detail"
+      )?.value;
     expect(await valueOf("interactive")).toBe("secret");
     expect(await valueOf("readonly")).toBeUndefined();
     expect(await valueOf("pdf")).toBeUndefined();
   });
 
   it("prints a field kept on paper while hidden without the answer it leaves out", async () => {
-    const all = (nodes: readonly PrintNode[]): PrintNode[] => nodes.flatMap((node) => [node, ...(node.kind === "group" || node.kind === "section" ? all(node.children) : [])]);
-    const printed = (model: PrintModel): PrintField => all(model.nodes).find((node): node is PrintField => node.kind === "field" && node.id === "detail")!;
-    for (const [behaviour, empty] of [[undefined, true], ["retain", false]] as const) {
+    const all = (nodes: readonly PrintNode[]): PrintNode[] =>
+      nodes.flatMap((node) => [node, ...(node.kind === "group" || node.kind === "section" ? all(node.children) : [])]);
+    const printed = (model: PrintModel): PrintField =>
+      all(model.nodes).find((node): node is PrintField => node.kind === "field" && node.id === "detail")!;
+    for (const [behaviour, empty] of [
+      [undefined, true],
+      ["retain", false]
+    ] as const) {
       const runtime = runtimeOf(form(behaviour, { print: { show: "always" } }));
       runtime.setValue("more", true);
       runtime.setValue("detail", "secret");
@@ -255,16 +325,41 @@ describe("a PDF and a printed copy do not show an answer the submission leaves o
 
 describe("the inspector's When hidden row and the Logic workspace read and write one key", () => {
   const DEFS: ComponentDefinition[] = [
-    { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-    { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() },
-    { type: "checkbox", version: "1.0.0", createDefault: () => ({ id: "checkbox", type: "checkbox", configuration: { label: "Box" } }), capabilities: standardFieldCapabilities({ placeholder: false }) }
+    {
+      type: "form",
+      version: "1.0.0",
+      createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+      capabilities: [],
+      children: { slots: [{ id: "content", multiple: true }] }
+    },
+    {
+      type: "text",
+      version: "1.0.0",
+      createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+      capabilities: standardFieldCapabilities()
+    },
+    {
+      type: "checkbox",
+      version: "1.0.0",
+      createDefault: () => ({ id: "checkbox", type: "checkbox", configuration: { label: "Box" } }),
+      capabilities: standardFieldCapabilities({ placeholder: false })
+    }
   ];
   const make = (): BuilderController =>
-    new BuilderController({ initialRoot: form(undefined).root, componentDefinitions: DEFS, identity: { id: "hidden-default", version: "1", schemaVersion: "1" } });
+    new BuilderController({
+      initialRoot: form(undefined).root,
+      componentDefinitions: DEFS,
+      identity: { id: "hidden-default", version: "1", schemaVersion: "1" }
+    });
   const row = (controller: BuilderController) => {
     const model = controller.inspectorModel("detail")!;
-    const section = model.sections.find((entry) => entry.fields.some((field) => field.propertyPath === "hiddenValueBehavior"));
-    return { section: section?.id, field: section?.fields.find((field) => field.propertyPath === "hiddenValueBehavior") };
+    const section = model.sections.find((entry) =>
+      entry.fields.some((field) => field.propertyPath === "hiddenValueBehavior")
+    );
+    return {
+      section: section?.id,
+      field: section?.fields.find((field) => field.propertyPath === "hiddenValueBehavior")
+    };
   };
 
   it("offers the row under Data, beside the Data key, showing the default when nothing is stored", () => {
@@ -294,7 +389,8 @@ describe("the inspector's When hidden row and the Logic workspace read and write
   it("is the key the Logic workspace's show rule reads: both say the same for the same component", () => {
     const controller = make();
     controller.select("detail");
-    const ruleOf = () => buildLogicModel(controller.snapshot()).rules.find((rule) => rule.id === "form:detail:visibleWhen");
+    const ruleOf = () =>
+      buildLogicModel(controller.snapshot()).rules.find((rule) => rule.id === "form:detail:visibleWhen");
     expect(ruleOf()?.hiddenValueBehavior).toBeUndefined();
     for (const choice of ["clear", "retain"] as const) {
       controller.setDraftProperty("detail", "hiddenValueBehavior", choice);

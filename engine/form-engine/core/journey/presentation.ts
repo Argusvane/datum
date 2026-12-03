@@ -175,7 +175,9 @@ export interface PresentationIndex {
 
 function settingsOf(node: { configuration?: unknown }): Record<string, unknown> {
   const configuration = node.configuration;
-  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration)
+    ? (configuration as Record<string, unknown>)
+    : {};
 }
 
 /**
@@ -191,7 +193,9 @@ function isExpression(value: unknown): value is RuleSource {
     return false;
   }
   const record = value as Record<string, unknown>;
-  return typeof record.kind === "string" || typeof record.formula === "string" || kernelIsExpressionTree(record.expression);
+  return (
+    typeof record.kind === "string" || typeof record.formula === "string" || kernelIsExpressionTree(record.expression)
+  );
 }
 
 /**
@@ -284,7 +288,9 @@ export function buildPresentationIndex(
   /** Rule D, as the ownership reads it: the form component a reference names, below the root. */
   const referenced = (node: { configuration?: unknown }): string | undefined => {
     const componentId = settingsOf(node).componentId;
-    return typeof componentId === "string" && formById[componentId] !== undefined && componentId !== root.id ? componentId : undefined;
+    return typeof componentId === "string" && formById[componentId] !== undefined && componentId !== root.id
+      ? componentId
+      : undefined;
   };
   const markDrawn = (pageId: string, componentId: string): void => {
     const drawn = drawnOf[pageId] ?? (drawnOf[pageId] = Object.create(null) as Record<string, true>);
@@ -306,7 +312,12 @@ export function buildPresentationIndex(
       }
     }
   };
-  const register = (node: ComponentNode, kind: PresentationNodeKind, pageId: string, parentId: string | undefined): void => {
+  const register = (
+    node: ComponentNode,
+    kind: PresentationNodeKind,
+    pageId: string,
+    parentId: string | undefined
+  ): void => {
     order.push(node.id);
     nodeById[node.id] = node;
     pageOf[node.id] = pageId;
@@ -353,7 +364,11 @@ export function buildPresentationIndex(
         return undefined;
       }
       references += 1;
-      const placeholder: PresentationReferencePlaceholder = { id: `${containerId}/ref-${references}`, componentId, pageId };
+      const placeholder: PresentationReferencePlaceholder = {
+        id: `${containerId}/ref-${references}`,
+        componentId,
+        pageId
+      };
       const node: ComponentNode = { id: placeholder.id, type: "journey-field", configuration: { componentId } };
       referenceOf[placeholder.id] = placeholder;
       register(node, "reference", pageId, parentId);
@@ -383,9 +398,18 @@ export function buildPresentationIndex(
       // `inheritsLabel` says the label is the target's own words, so the copy words it at the
       // target's address (workedOutTextOwner); an authored label stays the node's.
       configuration.presentation =
-        settings.label !== undefined ? { kind: "worked-out", to: targetId } : { kind: "worked-out", to: targetId, inheritsLabel: true };
+        settings.label !== undefined
+          ? { kind: "worked-out", to: targetId }
+          : { kind: "worked-out", to: targetId, inheritsLabel: true };
       const node: ComponentNode = { id: own.id, type: target.type, configuration };
-      const record: PresentationWorkedOut = { nodeId: own.id, targetId, targetPath: pathOfTarget(targetId), expression, sourceIds: [], pageId };
+      const record: PresentationWorkedOut = {
+        nodeId: own.id,
+        targetId,
+        targetPath: pathOfTarget(targetId),
+        expression,
+        sourceIds: [],
+        pageId
+      };
       workedOutOf[own.id] = record;
       workedOut.push(record);
       register(node, "worked-out", pageId, parentId);
@@ -444,7 +468,10 @@ export function buildPresentationIndex(
    * stack ({@link open}) rather than recursion, so a layout nested however deep — which both
    * shape checks accept — never exhausts the call stack.
    */
-  const synthesize = (entry: PresentationNode, pageId: string): { node: ComponentNode; mapped: boolean } | undefined => {
+  const synthesize = (
+    entry: PresentationNode,
+    pageId: string
+  ): { node: ComponentNode; mapped: boolean } | undefined => {
     const first = visit(entry, pageId, undefined);
     if (first !== OPENED) {
       return first;
@@ -532,8 +559,18 @@ export function buildPresentationIndex(
     record.sourceIds = [...(sourcesOf[record.pageId] ?? [])];
   }
 
-  const container: ComponentNode = { id: containerId, type: "container", configuration: {}, children: { content: entries } };
-  const indexRoot: ComponentNode = { id: root.id, type: "form", configuration: {}, children: { [PRESENTATION_SLOT]: [container] } };
+  const container: ComponentNode = {
+    id: containerId,
+    type: "container",
+    configuration: {},
+    children: { content: entries }
+  };
+  const indexRoot: ComponentNode = {
+    id: root.id,
+    type: "form",
+    configuration: {},
+    children: { [PRESENTATION_SLOT]: [container] }
+  };
 
   return {
     presentationId: journey.id,
@@ -554,7 +591,8 @@ export function buildPresentationIndex(
     referenceOf,
     mapped,
     drawnOf,
-    keyOf: (id) => journeyOwn(aliasOf, id)?.targetPath ?? journeyOwn(workedOutOf, id)?.targetPath ?? journeyOwn(ownKeys, id),
+    keyOf: (id) =>
+      journeyOwn(aliasOf, id)?.targetPath ?? journeyOwn(workedOutOf, id)?.targetPath ?? journeyOwn(ownKeys, id),
     idOfKey: (key) => journeyOwn(idsByKey, key),
     isPresentationKey: (key) => isPresentationKey(key, defines)
   };

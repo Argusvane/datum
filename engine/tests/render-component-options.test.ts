@@ -123,11 +123,22 @@ describe("render component options: a configured source never falls back to the 
     type: "select",
     configuration: { data: { sourceId: "countries" }, options: [{ value: "inline", label: "Inline author list" }] }
   } as never;
-  const plain = { id: "plain", type: "select", configuration: { options: [{ value: "inline", label: "Inline author list" }] } } as never;
+  const plain = {
+    id: "plain",
+    type: "select",
+    configuration: { options: [{ value: "inline", label: "Inline author list" }] }
+  } as never;
   const answering = (answer: unknown): DataSourceResolver => ({ resolveDataSource: async () => answer as never });
 
   it("a throw names the source too, and the inline list stays out of it", async () => {
-    const state = await resolveComponentOptionState({ resolveDataSource: async () => { throw new Error("boom"); } }, configured);
+    const state = await resolveComponentOptionState(
+      {
+        resolveDataSource: async () => {
+          throw new Error("boom");
+        }
+      },
+      configured
+    );
     expect(state).toMatchObject({ status: "error", items: [], error: "boom", sourceId: "countries" });
   });
 
@@ -140,7 +151,12 @@ describe("render component options: a configured source never falls back to the 
 
   it("a pending source is loading, for a component naming one; a component naming none is unaffected", async () => {
     const pending: DataSourceResolver = { resolveDataSource: () => Promise.reject(new DataSourcePending()) };
-    expect(await resolveComponentOptionState(pending, configured)).toEqual({ componentId: "country", status: "loading", items: [], sourceId: "countries" });
+    expect(await resolveComponentOptionState(pending, configured)).toEqual({
+      componentId: "country",
+      status: "loading",
+      items: [],
+      sourceId: "countries"
+    });
     expect((await resolveComponentOptionState(pending, plain)).status).toBe("ready");
   });
 
@@ -152,7 +168,10 @@ describe("render component options: a configured source never falls back to the 
     expect(state.items).toHaveLength(MAX_DATA_SOURCE_ITEMS);
     expect(state.truncated).toEqual({ total: MAX_DATA_SOURCE_ITEMS + 3 });
     expect(warn).toHaveBeenCalledTimes(1);
-    const exact = await resolveComponentOptionState(answering({ items: items.slice(0, MAX_DATA_SOURCE_ITEMS) }), configured);
+    const exact = await resolveComponentOptionState(
+      answering({ items: items.slice(0, MAX_DATA_SOURCE_ITEMS) }),
+      configured
+    );
     expect(exact.truncated).toBeUndefined();
     warn.mockRestore();
   });

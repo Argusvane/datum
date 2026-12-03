@@ -23,7 +23,12 @@ import type { ComponentNode, ComponentRules } from "../../../form-engine/core/sc
 import type { JourneyConfiguration } from "../../../form-engine/core/schema/journey.js";
 import type { PdfConfiguration } from "../../../form-engine/core/schema/pdf-layout.js";
 import { rewritePlaceholders, scanPlaceholders } from "../../../form-engine/core/text/placeholders.js";
-import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../../form-engine/core/tree/data-scope.js";
+import {
+  buildDataPaths,
+  buildRowCollections,
+  buildRowKeys,
+  collectionPathOf
+} from "../../../form-engine/core/tree/data-scope.js";
 import {
   formulaMentionsField,
   pathNamesField,
@@ -34,7 +39,11 @@ import {
   unparsedFormulaNaming,
   type PluckKeyMove
 } from "./rename-legacy.js";
-import { builderPlural, builderText, type BuilderTextOptions } from "../../../form-engine/builder/logic/builder-texts.js";
+import {
+  builderPlural,
+  builderText,
+  type BuilderTextOptions
+} from "../../../form-engine/builder/logic/builder-texts.js";
 import { isRecord } from "../../../form-engine/core/util/values.js";
 
 /** What the dependents are read from: the form's tree, and the blocks the modes hold. */
@@ -204,17 +213,25 @@ function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: readonly st
   }
   const plucked = PLUCK_KEYS.get(ids) ?? [];
   for (const text of formulaTexts(rule)) {
-    const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
+    const spelt = plucked.filter(
+      (key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section))
+    );
     if (spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0) {
       return true;
     }
     for (const id of ids) {
-      if (formulaMentionsField(text, id) && (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)) {
+      if (
+        formulaMentionsField(text, id) &&
+        (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)
+      ) {
         return true;
       }
     }
     for (const key of rowKeys) {
-      if (formulaMentionsField(text, key) && renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text) {
+      if (
+        formulaMentionsField(text, key) &&
+        renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text
+      ) {
         return true;
       }
     }
@@ -285,7 +302,9 @@ function nameOfText(value: unknown): string | undefined {
 
 function declaredJourneys(configuration: JourneyConfiguration | undefined): Array<Record<string, unknown>> {
   const declared = (configuration as { journeys?: unknown } | undefined)?.journeys;
-  return Array.isArray(declared) ? declared.filter((entry): entry is Record<string, unknown> => isRecord(entry) && Array.isArray(entry.pages)) : [];
+  return Array.isArray(declared)
+    ? declared.filter((entry): entry is Record<string, unknown> => isRecord(entry) && Array.isArray(entry.pages))
+    : [];
 }
 
 function declaredLayouts(configuration: PdfConfiguration | undefined): Array<Record<string, unknown>> {
@@ -304,7 +323,11 @@ function declaredLayouts(configuration: PdfConfiguration | undefined): Array<Rec
 export function dependentsOf(source: DependentsSource, componentId: string): Dependent[] {
   const removal = removalOf(source.root, componentId);
   const { ids } = removal;
-  return [...ruleDependents(source.root, removal), ...journeyDependents(source.journey, ids), ...pdfDependents(source.pdf, ids)];
+  return [
+    ...ruleDependents(source.root, removal),
+    ...journeyDependents(source.journey, ids),
+    ...pdfDependents(source.pdf, ids)
+  ];
 }
 
 function ruleDependents(root: ComponentNode, removal: Removal): RuleDependent[] {
@@ -339,10 +362,16 @@ function ownedNodeReads(node: Record<string, unknown>, ids: ReadonlySet<string>)
   if (typeof configuration?.fills === "string" && ids.has(configuration.fills)) {
     found.push("fills");
   }
-  if (node.type === PRESENTATION_VALUE && ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))) {
+  if (
+    node.type === PRESENTATION_VALUE &&
+    ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))
+  ) {
     found.push("value");
   }
-  if (isRecord(node.rules) && OWN_RULE_KEYS.some((key) => ruleReads((node.rules as Record<string, unknown>)[key], ids))) {
+  if (
+    isRecord(node.rules) &&
+    OWN_RULE_KEYS.some((key) => ruleReads((node.rules as Record<string, unknown>)[key], ids))
+  ) {
     found.push("rule");
   }
   for (const held of Object.values(isRecord(node.children) ? node.children : {})) {
@@ -355,7 +384,10 @@ function ownedNodeReads(node: Record<string, unknown>, ids: ReadonlySet<string>)
   return found;
 }
 
-function journeyDependents(configuration: JourneyConfiguration | undefined, ids: ReadonlySet<string>): JourneyDependent[] {
+function journeyDependents(
+  configuration: JourneyConfiguration | undefined,
+  ids: ReadonlySet<string>
+): JourneyDependent[] {
   const out: JourneyDependent[] = [];
   for (const journey of declaredJourneys(configuration)) {
     const journeyId = typeof journey.id === "string" ? journey.id : "";
@@ -421,12 +453,15 @@ function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
 
 /** Whether a template text (plain or localized) has a placeholder that reads the subtree. */
 function textReads(value: unknown, ids: ReadonlySet<string>): boolean {
-  return textsOf(value).some((text) => scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids)));
+  return textsOf(value).some((text) =>
+    scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids))
+  );
 }
 
 /** A template text (plain or localized) with the placeholders that read the subtree taken out; the value itself when none does. */
 function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
-  const strip = (text: string): string => rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
+  const strip = (text: string): string =>
+    rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
   if (typeof value === "string") {
     return strip(value);
   }
@@ -452,12 +487,18 @@ function writesPlaceholder(node: ComponentNode, ids: ReadonlySet<string>): boole
 
 /** The nodes of a generated layout's tree that bind to the subtree. */
 function boundNodes(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode[] {
-  return [...(bindsTo(node, ids) ? [node] : []), ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => boundNodes(child, ids)))];
+  return [
+    ...(bindsTo(node, ids) ? [node] : []),
+    ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => boundNodes(child, ids)))
+  ];
 }
 
 /** The nodes of a generated layout's tree whose text writes a placeholder for the subtree. */
 function placeholderNodes(node: ComponentNode, ids: ReadonlySet<string>): ComponentNode[] {
-  return [...(writesPlaceholder(node, ids) ? [node] : []), ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => placeholderNodes(child, ids)))];
+  return [
+    ...(writesPlaceholder(node, ids) ? [node] : []),
+    ...Object.values(node.children ?? {}).flatMap((group) => group.flatMap((child) => placeholderNodes(child, ids)))
+  ];
 }
 
 /** Whether a template mapping's source (field or area) draws on the subtree. */
@@ -521,7 +562,11 @@ function pdfDependents(configuration: PdfConfiguration | undefined, ids: Readonl
  * when none is left. The controller applies it to the open drafts too, so a Save cannot write
  * a removed component's reference back.
  */
-export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): ComponentRules | undefined {
+export function rulesWithout(
+  rules: ComponentRules,
+  ids: ReadonlySet<string>,
+  rowKeys: readonly string[] = []
+): ComponentRules | undefined {
   const entries = Object.entries(rules);
   const kept = entries.filter(([, value]) => !ruleReads(value, ids, rowKeys));
   if (kept.length === entries.length) {
@@ -560,7 +605,11 @@ export function withoutDependents(source: DependentsSource, componentId: string)
   visit(source.root);
   const journey = clearJourneys(source.journey, ids);
   const pdf = clearLayouts(source.pdf, ids);
-  return { rules, ...(journey !== source.journey && journey !== undefined ? { journey } : {}), ...(pdf !== source.pdf && pdf !== undefined ? { pdf } : {}) };
+  return {
+    rules,
+    ...(journey !== source.journey && journey !== undefined ? { journey } : {}),
+    ...(pdf !== source.pdf && pdf !== undefined ? { pdf } : {})
+  };
 }
 
 /** An owned node (or reference) of a page with what reads the subtree taken out; `undefined`: the node itself goes. */
@@ -575,7 +624,10 @@ function clearOwnedNode(node: unknown, ids: ReadonlySet<string>): unknown {
   if (typeof configuration?.fills === "string" && ids.has(configuration.fills)) {
     return undefined;
   }
-  if (node.type === PRESENTATION_VALUE && ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))) {
+  if (
+    node.type === PRESENTATION_VALUE &&
+    ((typeof configuration?.to === "string" && ids.has(configuration.to)) || ruleReads(configuration?.value, ids))
+  ) {
     return undefined;
   }
   let next: Record<string, unknown> = node;
@@ -614,7 +666,10 @@ function clearPage(page: Record<string, unknown>, ids: ReadonlySet<string>): Rec
     const kept = page.components
       .map((entry) => (typeof entry === "string" ? (ids.has(entry) ? undefined : entry) : clearOwnedNode(entry, ids)))
       .filter((entry) => entry !== undefined);
-    if (kept.length !== page.components.length || kept.some((entry, at) => entry !== (page.components as unknown[])[at])) {
+    if (
+      kept.length !== page.components.length ||
+      kept.some((entry, at) => entry !== (page.components as unknown[])[at])
+    ) {
       next = { ...next, components: kept };
     }
   }
@@ -624,7 +679,10 @@ function clearPage(page: Record<string, unknown>, ids: ReadonlySet<string>): Rec
   return next;
 }
 
-function clearJourneys(configuration: JourneyConfiguration | undefined, ids: ReadonlySet<string>): JourneyConfiguration | undefined {
+function clearJourneys(
+  configuration: JourneyConfiguration | undefined,
+  ids: ReadonlySet<string>
+): JourneyConfiguration | undefined {
   const declared = (configuration as { journeys?: unknown } | undefined)?.journeys;
   if (!Array.isArray(declared)) {
     return configuration;
@@ -694,7 +752,10 @@ function clearBindings(bindings: unknown[], ids: ReadonlySet<string>): unknown[]
   return changed ? kept : bindings;
 }
 
-function clearLayouts(configuration: PdfConfiguration | undefined, ids: ReadonlySet<string>): PdfConfiguration | undefined {
+function clearLayouts(
+  configuration: PdfConfiguration | undefined,
+  ids: ReadonlySet<string>
+): PdfConfiguration | undefined {
   const declared = (configuration as { layouts?: unknown } | undefined)?.layouts;
   if (!Array.isArray(declared)) {
     return configuration;

@@ -12,7 +12,22 @@ import { CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM, REACHABLE } from "../prefligh
  */
 
 /** The report's members, in the order the wire page lists them. No other member is allowed. */
-export const DRY_RUN_MEMBERS = ["outcome", "stage", "errors", "sent", "values", "clientDerived", "clockDependent", "serverRules", "visibilitySkipped", "document", "digest", "logs", "sandbox", "signature"];
+export const DRY_RUN_MEMBERS = [
+  "outcome",
+  "stage",
+  "errors",
+  "sent",
+  "values",
+  "clientDerived",
+  "clockDependent",
+  "serverRules",
+  "visibilitySkipped",
+  "document",
+  "digest",
+  "logs",
+  "sandbox",
+  "signature"
+];
 
 const DIGEST = /[0-9a-f]{64}/;
 
@@ -24,14 +39,24 @@ const DIGEST = /[0-9a-f]{64}/;
 export function expectDryRunShape(report: unknown): void {
   check(isRecord(report), () => `the report is an object: ${shown(report)}`);
   expectSet([...Object.keys(report)].sort(), [...DRY_RUN_MEMBERS].sort(), "the report's members");
-  check(["accepted", "rejected"].includes(textAt(report, "outcome")), () => `outcome is accepted or rejected: ${shown(report)}`);
+  check(
+    ["accepted", "rejected"].includes(textAt(report, "outcome")),
+    () => `outcome is accepted or rejected: ${shown(report)}`
+  );
   const stage = path(report, "stage");
-  check(stage === null || ["journey", "sandbox", "signature", "server"].includes(textAt(report, "stage")), () => `stage is null or journey, sandbox, signature or server: ${shown(stage)}`);
+  check(
+    stage === null || ["journey", "sandbox", "signature", "server"].includes(textAt(report, "stage")),
+    () => `stage is null or journey, sandbox, signature or server: ${shown(stage)}`
+  );
   const errors = path(report, "errors");
   check(Array.isArray(errors), () => `errors is an array: ${shown(errors)}`);
   for (const error of errors as unknown[]) {
     check(isRecord(error), () => `an error is an object: ${shown(error)}`);
-    expectSet(Object.keys(error).sort(), ["code", "field", "message", "severity", "source", "stage"], `the keys of ${shown(error)}`);
+    expectSet(
+      Object.keys(error).sort(),
+      ["code", "field", "message", "severity", "source", "stage"],
+      `the keys of ${shown(error)}`
+    );
     check(typeof error["code"] === "string", () => `an error's code is text: ${shown(error)}`);
     check(typeof error["severity"] === "string", () => `severity defaults to error: ${shown(error)}`);
   }
@@ -40,7 +65,10 @@ export function expectDryRunShape(report: unknown): void {
   check(values === null || isRecord(values), () => `values is null or an object: ${shown(values)}`);
   for (const list of ["clientDerived", "clockDependent", "serverRules", "visibilitySkipped"]) {
     const ids = path(report, list);
-    check(Array.isArray(ids) && ids.every((id) => typeof id === "string"), () => `${list} is an array of strings: ${shown(ids)}`);
+    check(
+      Array.isArray(ids) && ids.every((id) => typeof id === "string"),
+      () => `${list} is an array of strings: ${shown(ids)}`
+    );
   }
   const document = path(report, "document");
   check(document === null || typeof document === "string", () => `document is null or text: ${shown(document)}`);
@@ -50,11 +78,15 @@ export function expectDryRunShape(report: unknown): void {
   check(Array.isArray(path(report, "logs")), () => `logs is an array: ${shown(path(report, "logs"))}`);
   const sandbox = path(report, "sandbox");
   check(sandbox === null || isRecord(sandbox), () => `sandbox is null or an object: ${shown(sandbox)}`);
-  if (isRecord(sandbox)) expectSet(Object.keys(sandbox).sort(), ["elapsedMs", "logLevel", "rules", "unknownFields"], "the keys of sandbox");
+  if (isRecord(sandbox))
+    expectSet(Object.keys(sandbox).sort(), ["elapsedMs", "logLevel", "rules", "unknownFields"], "the keys of sandbox");
   const signature = path(report, "signature");
   check(signature === null || isRecord(signature), () => `signature is null or an object: ${shown(signature)}`);
   if (isRecord(signature)) {
-    check(typeof signature["status"] === "string" && Array.isArray(signature["errors"]), () => `signature is {status, errors}: ${shown(signature)}`);
+    check(
+      typeof signature["status"] === "string" && Array.isArray(signature["errors"]),
+      () => `signature is {status, errors}: ${shown(signature)}`
+    );
   }
 }
 
@@ -67,7 +99,8 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       capability: "submissions-test",
       order: 1150,
       oracle: "SubmissionsDryRunContract#aDryRunReportsTheValuesTheKernelKeptForTheGoldenDocument",
-      expects: "POST <api>/submissions/test {document: CTL-01} -> 200, outcome accepted, values equal to the golden file's CTL-01 values",
+      expects:
+        "POST <api>/submissions/test {document: CTL-01} -> 200, outcome accepted, values equal to the golden file's CTL-01 values",
       async run(context) {
         const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-01")));
         expectStatus(reply, 200);
@@ -81,7 +114,8 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       capability: "submissions-test",
       order: 1151,
       oracle: "SubmissionsDryRunContract#anAcceptedDryRunIsOneFlatReportOfFourteenMembers",
-      expects: "POST <api>/submissions/test {document: CTL-01} -> 200, a report of exactly the 14 members, stage null, values and sandbox objects, document text, digest 64 hex",
+      expects:
+        "POST <api>/submissions/test {document: CTL-01} -> 200, a report of exactly the 14 members, stage null, values and sandbox objects, document text, digest 64 hex",
       async run(context) {
         const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-01")));
         expectStatus(reply, 200);
@@ -90,7 +124,10 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
         expectEqual(textAt(report, "outcome"), "accepted", "outcome");
         check(path(report, "stage") === null, () => `stage is null when accepted: ${shown(report)}`);
         check(isRecord(path(report, "values")), () => `values is an object: ${shown(report)}`);
-        check(typeof path(report, "document") === "string", () => `a run happened, so there is a document: ${shown(report)}`);
+        check(
+          typeof path(report, "document") === "string",
+          () => `a run happened, so there is a document: ${shown(report)}`
+        );
         expectMatches(textAt(report, "digest"), DIGEST, "digest");
         check(isRecord(path(report, "sandbox")), () => `a run happened, so there is a sandbox: ${shown(report)}`);
       }
@@ -100,7 +137,8 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       capability: "submissions-test",
       order: 1152,
       oracle: "SubmissionsDryRunContract#aRefusedDryRunKeepsTheSameShapeAndNamesTheStage",
-      expects: "POST <api>/submissions/test {document: CTL-02} -> 200, the same 14 members, outcome rejected, stage sandbox, findings with all six keys, digest 64 hex",
+      expects:
+        "POST <api>/submissions/test {document: CTL-02} -> 200, the same 14 members, outcome rejected, stage sandbox, findings with all six keys, digest 64 hex",
       async run(context) {
         const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-02")));
         expectStatus(reply, 200);

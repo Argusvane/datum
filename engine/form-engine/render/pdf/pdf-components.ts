@@ -69,12 +69,15 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.palette.pageBreak": "Page break",
   "pdfComponent.theme.label": "PDF theme",
   "pdfComponent.theme.idLabel": "PDF theme id",
-  "pdfComponent.theme.description": "The look this layout prints with. The default is the host's PDF theme when it sets one, then the PDF theme the form's design system suggests, then Datum.",
+  "pdfComponent.theme.description":
+    "The look this layout prints with. The default is the host's PDF theme when it sets one, then the PDF theme the form's design system suggests, then Datum.",
   "pdfComponent.theme.match": "Host or design system default",
-  "pdfComponent.theme.idDescription": "Empty uses the host's PDF theme, then the PDF theme the form's design system suggests, then Datum.",
+  "pdfComponent.theme.idDescription":
+    "Empty uses the host's PDF theme, then the PDF theme the form's design system suggests, then Datum.",
   "pdfComponent.text.text": "Text",
   "pdfComponent.doc.attachName.hint": "Empty uses {name}.",
-  "pdfComponent.doc.budget.hint": "Total size of the uploaded files one document may embed (file components with \"Attach uploaded files to the PDF\" on, or bound here with \"Attach uploaded files\"). Empty uses {megabytes} MB.",
+  "pdfComponent.doc.budget.hint":
+    'Total size of the uploaded files one document may embed (file components with "Attach uploaded files to the PDF" on, or bound here with "Attach uploaded files"). Empty uses {megabytes} MB.',
   "pdfComponent.default.section": "Section",
   "pdfComponent.default.text": "Text",
   "pdfComponent.default.signature": "Signature",
@@ -98,9 +101,11 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.doc.title": "Document title",
   "pdfComponent.doc.title.hint": "Empty uses the form's title.",
   "pdfComponent.doc.pdfa": "Archival (PDF/A)",
-  "pdfComponent.doc.pdfa.hint": "Declare an ISO 19005 level. Needs a font resource for every family. The \"a\" levels tag the document whatever the switch above says.",
+  "pdfComponent.doc.pdfa.hint":
+    'Declare an ISO 19005 level. Needs a font resource for every family. The "a" levels tag the document whatever the switch above says.',
   "pdfComponent.doc.profile": "Output intent profile (ICC)",
-  "pdfComponent.doc.profile.hint": "The output condition the PDF/A file declares: one the kernel carries, one the host offers, or an ICC file of your own. None: the theme's, else sRGB IEC61966-2.1. A Gray or CMYK profile is declared with DefaultRGB for what the kernel draws.",
+  "pdfComponent.doc.profile.hint":
+    "The output condition the PDF/A file declares: one the kernel carries, one the host offers, or an ICC file of your own. None: the theme's, else sRGB IEC61966-2.1. A Gray or CMYK profile is declared with DefaultRGB for what the kernel draws.",
   "pdfComponent.doc.intentId": "Output condition identifier",
   "pdfComponent.doc.intentId.hint": "Empty uses the profile's file name.",
   "pdfComponent.doc.intentInfo": "Output condition description",
@@ -108,7 +113,8 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.doc.intentRegistry": "Output condition registry",
   "pdfComponent.doc.intentRegistry.hint": "http://www.color.org for a registered condition; empty writes none.",
   "pdfComponent.doc.attachData": "Attach the submission data (PDF/A-3)",
-  "pdfComponent.doc.attachData.hint": "Embed the answers as a JSON file the reader lists beside the pages. Part 3 only.",
+  "pdfComponent.doc.attachData.hint":
+    "Embed the answers as a JSON file the reader lists beside the pages. Part 3 only.",
   "pdfComponent.doc.attachName": "Attachment file name",
   "pdfComponent.doc.attachDescription": "Attachment description",
   "pdfComponent.doc.attachDescription.hint": "What the reader's attachment pane says the file is.",
@@ -118,11 +124,14 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.doc.exceeded.warn": "Leave it out and warn",
   "pdfComponent.doc.exceeded.fail": "Refuse the document",
   "pdfComponent.doc.sigRequired": "Require the server's signature",
-  "pdfComponent.doc.sigRequired.hint": "A document rendered without the host's certificates is refused instead of produced unsigned.",
+  "pdfComponent.doc.sigRequired.hint":
+    "A document rendered without the host's certificates is refused instead of produced unsigned.",
   "pdfComponent.doc.sigField": "Signature field",
-  "pdfComponent.doc.sigField.hint": "The pdf-signature block (its field name) the server signs into. Empty: a signature block of its own at the bottom of the last page.",
+  "pdfComponent.doc.sigField.hint":
+    "The pdf-signature block (its field name) the server signs into. Empty: a signature block of its own at the bottom of the last page.",
   "pdfComponent.doc.certify": "Certification",
-  "pdfComponent.doc.certify.hint": "A certification signature says what may still change afterwards; an approval signature says nothing.",
+  "pdfComponent.doc.certify.hint":
+    "A certification signature says what may still change afterwards; an approval signature says nothing.",
   "pdfComponent.doc.certify.approval": "Approval signature",
   "pdfComponent.doc.certify.noChanges": "Certify — no changes allowed",
   "pdfComponent.doc.certify.formFilling": "Certify — allow form filling and further signatures",
@@ -130,7 +139,8 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.doc.sigReason": "Signature reason",
   "pdfComponent.doc.sigReason.hint": "Shown in the signature and its panel, in the document's locale.",
   "pdfComponent.doc.commitment": "Commitment",
-  "pdfComponent.doc.commitment.hint": "What signing means, signed by the key itself (the CAdES commitment type); the reason above sits in the dictionary only.",
+  "pdfComponent.doc.commitment.hint":
+    "What signing means, signed by the key itself (the CAdES commitment type); the reason above sits in the dictionary only.",
   "pdfComponent.none": "None",
   "pdfComponent.doc.commitment.approval": "Proof of approval",
   "pdfComponent.doc.commitment.origin": "Proof of origin",
@@ -163,22 +173,29 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.section.hideHeading": "Hide heading",
   "pdfComponent.section.keepTogether": "Keep on one page",
   "pdfComponent.section.keepTogether.hint": "Move the whole section to the next page rather than split it.",
-  "pdfComponent.section.skipWhenEmpty.hint": "Leave the section out, heading included, when nothing inside it prints (every field in it hidden by a rule, say).",
+  "pdfComponent.section.skipWhenEmpty.hint":
+    "Leave the section out, heading included, when nothing inside it prints (every field in it hidden by a rule, say).",
   "pdfComponent.skipWhenEmpty": "Skip when empty",
-  "pdfComponent.table.skipWhenEmpty.hint": "Leave the table out when no cell prints: no entries in its collection, or every field in it hidden by a rule.",
-  "pdfComponent.box.skipWhenEmpty.hint": "Leave the box out, border and fill included, when nothing inside it prints (every field in it hidden by a rule, say).",
+  "pdfComponent.table.skipWhenEmpty.hint":
+    "Leave the table out when no cell prints: no entries in its collection, or every field in it hidden by a rule.",
+  "pdfComponent.box.skipWhenEmpty.hint":
+    "Leave the box out, border and fill included, when nothing inside it prints (every field in it hidden by a rule, say).",
   "pdfComponent.field.component": "Form component",
   "pdfComponent.field.choose": "— choose —",
   "pdfComponent.field.rendition": "Rendition",
-  "pdfComponent.field.rendition.hint": "How this component appears here; the default follows the layout, the theme, then the component.",
+  "pdfComponent.field.rendition.hint":
+    "How this component appears here; the default follows the layout, the theme, then the component.",
   "pdfComponent.field.label": "Label override",
   "pdfComponent.field.label.hint": "Empty keeps the component's own label.",
   "pdfComponent.field.hideLabel": "Hide label",
   "pdfComponent.field.attach": "Attach uploaded files",
-  "pdfComponent.field.attach.hint": "For a file component: embed its uploaded files in this PDF as attachments. Untouched, the component's own PDF setting decides; once set, this binding decides either way.",
+  "pdfComponent.field.attach.hint":
+    "For a file component: embed its uploaded files in this PDF as attachments. Untouched, the component's own PDF setting decides; once set, this binding decides either way.",
   "pdfComponent.field.widgetName": "PDF field name",
-  "pdfComponent.field.widgetName.hint": "Name of the fillable field written into the PDF: what a viewer or a data-extraction tool sees, and what a submitted PDF reports the answer under. Only the Field rendition uses it. Empty uses the component's value path: its id, prefixed by any data-scoping container (applicant.email) and, inside a repeat or table, by the collection path and row (items[0].email). A checkboxes component gets one field per option, named <field>.<option>. Names must be unique across the layout, and a name set here is not row-numbered inside a repeat, so leave it empty there.",
-  "pdfComponent.text.text.hint": "Write {{fieldId}} to insert an answer, {{row.fieldId}} inside a repeat, {{page}} and {{pages}} in a header or footer. The Variables panel on the strip lists every one.",
+  "pdfComponent.field.widgetName.hint":
+    "Name of the fillable field written into the PDF: what a viewer or a data-extraction tool sees, and what a submitted PDF reports the answer under. Only the Field rendition uses it. Empty uses the component's value path: its id, prefixed by any data-scoping container (applicant.email) and, inside a repeat or table, by the collection path and row (items[0].email). A checkboxes component gets one field per option, named <field>.<option>. Names must be unique across the layout, and a name set here is not row-numbered inside a repeat, so leave it empty there.",
+  "pdfComponent.text.text.hint":
+    "Write {{fieldId}} to insert an answer, {{row.fieldId}} inside a repeat, {{page}} and {{pages}} in a header or footer. The Variables panel on the strip lists every one.",
   "pdfComponent.text.style": "Style",
   "pdfComponent.text.body": "Body text",
   "pdfComponent.text.h1": "Heading 1",
@@ -191,7 +208,8 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.text.alignCenter": "Centre",
   "pdfComponent.text.alignEnd": "End",
   "pdfComponent.text.expression": "Expression",
-  "pdfComponent.text.expression.hint": "Replaces the text with a computed value: a sum, a formula, answers joined together. Leave blank to print the text.",
+  "pdfComponent.text.expression.hint":
+    "Replaces the text with a computed value: a sum, a formula, answers joined together. Leave blank to print the text.",
   "pdfComponent.table.rows": "Rows",
   "pdfComponent.table.columns": "Columns",
   "pdfComponent.table.header": "First row is a header",
@@ -200,11 +218,14 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.table.bordersAll": "All cells",
   "pdfComponent.table.bordersHorizontal": "Between rows",
   "pdfComponent.table.collection": "Repeat rows from collection",
-  "pdfComponent.table.collection.hint": "The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
+  "pdfComponent.table.collection.hint":
+    "The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
   "pdfComponent.table.collectionNone": "— none —",
-  "pdfComponent.table.collection.hintFree": "A repeating section's or data grid's id. The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
+  "pdfComponent.table.collection.hintFree":
+    "A repeating section's or data grid's id. The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
   "pdfComponent.repeat.collection": "Collection",
-  "pdfComponent.repeat.collection.hint": "The repeating section's or data grid's id; the row slot is drawn once per entry.",
+  "pdfComponent.repeat.collection.hint":
+    "The repeating section's or data grid's id; the row slot is drawn once per entry.",
   "pdfComponent.repeat.emptyText": "Text when empty",
   "pdfComponent.repeat.keepRow": "Keep each entry on one page",
   "pdfComponent.repeat.maxRows": "At most",
@@ -228,7 +249,8 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.image.src.hint": "PNG or JPEG. A data: URL embeds the bytes in the layout.",
   "pdfComponent.image.alt": "Alternative text",
   "pdfComponent.signature.fieldName": "Field name",
-  "pdfComponent.signature.fieldName.hint": "The AcroForm signature field this block makes; unique across the layout. The layout's \"Signature field\" setting names it for the server to sign into.",
+  "pdfComponent.signature.fieldName.hint":
+    'The AcroForm signature field this block makes; unique across the layout. The layout\'s "Signature field" setting names it for the server to sign into.',
   "pdfComponent.signature.caption": "Caption",
   "pdfComponent.signature.caption.hint": "Printed above the box; {{path}} templates work as in a text block.",
   "pdfComponent.signature.kind": "Kind",
@@ -263,22 +285,79 @@ export type PdfComponentTextKey = keyof typeof PDF_COMPONENT_TEXT_EN;
 export type PdfComponentText = (key: PdfComponentTextKey, params?: Record<string, string | number>) => string;
 
 const englishPdfComponentText: PdfComponentText = (key, params) =>
-  PDF_COMPONENT_TEXT_EN[key].replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (whole, name: string) => (params !== undefined && name in params ? String(params[name]) : whole));
+  PDF_COMPONENT_TEXT_EN[key].replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (whole, name: string) =>
+    params !== undefined && name in params ? String(params[name]) : whole
+  );
 
 /** What the designer's palette offers; the root is not listed, a layout has exactly one. */
 export function pdfComponentTypes(texts: PdfComponentText = englishPdfComponentText): PdfComponentTypeEntry[] {
   return [
-    { type: PDF_FIELD_COMPONENT_TYPE, label: texts("pdfComponent.palette.formField"), icon: "▤", group: PDF_PALETTE_GROUP_CONTENT },
-    { type: PDF_TEXT_COMPONENT_TYPE, label: texts("pdfComponent.palette.text"), icon: "¶", group: PDF_PALETTE_GROUP_CONTENT },
-    { type: PDF_IMAGE_COMPONENT_TYPE, label: texts("pdfComponent.palette.image"), icon: "▨", group: PDF_PALETTE_GROUP_CONTENT },
-    { type: PDF_SIGNATURE_COMPONENT_TYPE, label: texts("pdfComponent.palette.signature"), icon: "✎", group: PDF_PALETTE_GROUP_CONTENT },
-    { type: PDF_SECTION_COMPONENT_TYPE, label: texts("pdfComponent.palette.section"), icon: "§", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_TABLE_COMPONENT_TYPE, label: texts("pdfComponent.palette.table"), icon: "▦", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_REPEAT_COMPONENT_TYPE, label: texts("pdfComponent.palette.repeat"), icon: "⟳", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_BOX_COMPONENT_TYPE, label: texts("pdfComponent.palette.box"), icon: "▢", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_RULE_COMPONENT_TYPE, label: texts("pdfComponent.palette.rule"), icon: "—", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_SPACER_COMPONENT_TYPE, label: texts("pdfComponent.palette.spacer"), icon: "↕", group: PDF_PALETTE_GROUP_LAYOUT },
-    { type: PDF_PAGE_BREAK_COMPONENT_TYPE, label: texts("pdfComponent.palette.pageBreak"), icon: "⤓", group: PDF_PALETTE_GROUP_LAYOUT }
+    {
+      type: PDF_FIELD_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.formField"),
+      icon: "▤",
+      group: PDF_PALETTE_GROUP_CONTENT
+    },
+    {
+      type: PDF_TEXT_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.text"),
+      icon: "¶",
+      group: PDF_PALETTE_GROUP_CONTENT
+    },
+    {
+      type: PDF_IMAGE_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.image"),
+      icon: "▨",
+      group: PDF_PALETTE_GROUP_CONTENT
+    },
+    {
+      type: PDF_SIGNATURE_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.signature"),
+      icon: "✎",
+      group: PDF_PALETTE_GROUP_CONTENT
+    },
+    {
+      type: PDF_SECTION_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.section"),
+      icon: "§",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_TABLE_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.table"),
+      icon: "▦",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_REPEAT_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.repeat"),
+      icon: "⟳",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_BOX_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.box"),
+      icon: "▢",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_RULE_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.rule"),
+      icon: "—",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_SPACER_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.spacer"),
+      icon: "↕",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    },
+    {
+      type: PDF_PAGE_BREAK_COMPONENT_TYPE,
+      label: texts("pdfComponent.palette.pageBreak"),
+      icon: "⤓",
+      group: PDF_PALETTE_GROUP_LAYOUT
+    }
   ];
 }
 
@@ -365,17 +444,33 @@ function pdfAChoices(t: PdfComponentText): PropertyEditorChoice[] {
 export const PDF_ICC_ACCEPT = "application/vnd.iccprofile,.icc,.icm";
 
 /** The output conditions the profile picker lists ready-made: the kernel's built-ins, then the host's own. */
-export function outputIntentProfileChoices(hostProfiles: readonly PdfProfileOption[] = [], t: PdfComponentText = englishPdfComponentText): PropertyEditorAssetChoice[] {
+export function outputIntentProfileChoices(
+  hostProfiles: readonly PdfProfileOption[] = [],
+  t: PdfComponentText = englishPdfComponentText
+): PropertyEditorAssetChoice[] {
   return [
-    ...PDF_BUILTIN_PROFILES.map((profile) => ({ id: `builtin:${profile.id}`, label: profile.label, group: t("pdfComponent.profile.builtIn"), source: builtinProfileSource(profile.id) })),
-    ...hostProfiles.map((profile) => ({ id: `host:${profile.id}`, label: profile.label, group: t("pdfComponent.profile.host"), source: profile.source }))
+    ...PDF_BUILTIN_PROFILES.map((profile) => ({
+      id: `builtin:${profile.id}`,
+      label: profile.label,
+      group: t("pdfComponent.profile.builtIn"),
+      source: builtinProfileSource(profile.id)
+    })),
+    ...hostProfiles.map((profile) => ({
+      id: `host:${profile.id}`,
+      label: profile.label,
+      group: t("pdfComponent.profile.host"),
+      source: profile.source
+    }))
   ];
 }
 
 /** Every rendition the engine's own types offer, for the binding picker; a bound type offers a subset. */
 export const COMMON_RENDITION_CHOICES: PropertyEditorChoice[] = [
   { value: "", label: "Default — the component's own setting, the theme, then its type" },
-  ...PDF_RENDITION_LABELS.filter((rendition) => rendition.id !== "none").map((rendition) => ({ value: rendition.id, label: rendition.label }))
+  ...PDF_RENDITION_LABELS.filter((rendition) => rendition.id !== "none").map((rendition) => ({
+    value: rendition.id,
+    label: rendition.label
+  }))
 ];
 
 /** The same choices with the default's line worded by the builder's catalog; the renditions' names are the engine's catalog (core/schema/pdf-renditions.ts). */
@@ -383,27 +478,61 @@ function renditionChoices(t: PdfComponentText): PropertyEditorChoice[] {
   return [{ value: "", label: t("pdfComponent.rendition.default") }, ...COMMON_RENDITION_CHOICES.slice(1)];
 }
 
-function number(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function number(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "number", propertyPath, label, ...extra };
 }
 
-function boolean(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function boolean(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "boolean", propertyPath, label, ...extra };
 }
 
-function text(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function text(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "text", propertyPath, label, ...extra };
 }
 
-function localized(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function localized(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "localized-text", propertyPath, label, ...extra };
 }
 
 /** The page-setup fields, shared by the document root and a page break's override. */
 function pageSetupFields(prefix: string, t: PdfComponentText): PropertyEditorField[] {
   return [
-    { id: `${prefix}size`, type: "select", propertyPath: `${prefix}size`, label: t("pdfComponent.page.size"), choices: PAGE_SIZE_CHOICES, defaultValue: "Letter" },
-    { id: `${prefix}orientation`, type: "select", propertyPath: `${prefix}orientation`, label: t("pdfComponent.page.orientation"), choices: orientationChoices(t), defaultValue: "portrait" }
+    {
+      id: `${prefix}size`,
+      type: "select",
+      propertyPath: `${prefix}size`,
+      label: t("pdfComponent.page.size"),
+      choices: PAGE_SIZE_CHOICES,
+      defaultValue: "Letter"
+    },
+    {
+      id: `${prefix}orientation`,
+      type: "select",
+      propertyPath: `${prefix}orientation`,
+      label: t("pdfComponent.page.orientation"),
+      choices: orientationChoices(t),
+      defaultValue: "portrait"
+    }
   ];
 }
 
@@ -414,7 +543,9 @@ function themeField(options: PdfComponentDefinitionOptions): PropertyEditorField
   const themes = options.pdfThemes ?? [];
   const texts = options.texts ?? englishPdfComponentText;
   if (themes.length === 0) {
-    return text("theme", "theme", texts("pdfComponent.theme.idLabel"), { description: texts("pdfComponent.theme.idDescription") });
+    return text("theme", "theme", texts("pdfComponent.theme.idLabel"), {
+      description: texts("pdfComponent.theme.idDescription")
+    });
   }
   return {
     id: "theme",
@@ -423,7 +554,10 @@ function themeField(options: PdfComponentDefinitionOptions): PropertyEditorField
     label: texts("pdfComponent.theme.label"),
     description: texts("pdfComponent.theme.description"),
     defaultValue: "",
-    choices: [{ value: "", label: texts("pdfComponent.theme.match") }, ...themes.map((theme) => ({ value: theme.id, label: theme.label }))]
+    choices: [
+      { value: "", label: texts("pdfComponent.theme.match") },
+      ...themes.map((theme) => ({ value: theme.id, label: theme.label }))
+    ]
   };
 }
 
@@ -453,14 +587,29 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
         ...pageSetupFields("page.", t),
         number("margin-top", "page.margins.top", t("pdfComponent.doc.marginTop"), { min: 0, defaultValue: 54 }),
         number("margin-right", "page.margins.right", t("pdfComponent.doc.marginRight"), { min: 0, defaultValue: 54 }),
-        number("margin-bottom", "page.margins.bottom", t("pdfComponent.doc.marginBottom"), { min: 0, defaultValue: 54 }),
+        number("margin-bottom", "page.margins.bottom", t("pdfComponent.doc.marginBottom"), {
+          min: 0,
+          defaultValue: 54
+        }),
         number("margin-left", "page.margins.left", t("pdfComponent.doc.marginLeft"), { min: 0, defaultValue: 54 }),
-        number("header-height", "page.header.height", t("pdfComponent.doc.headerHeight"), { min: 0, description: t("pdfComponent.doc.headerHeight.hint") }),
-        number("footer-height", "page.footer.height", t("pdfComponent.doc.footerHeight"), { min: 0, description: t("pdfComponent.doc.footerHeight.hint") }),
+        number("header-height", "page.header.height", t("pdfComponent.doc.headerHeight"), {
+          min: 0,
+          description: t("pdfComponent.doc.headerHeight.hint")
+        }),
+        number("footer-height", "page.footer.height", t("pdfComponent.doc.footerHeight"), {
+          min: 0,
+          description: t("pdfComponent.doc.footerHeight.hint")
+        }),
         boolean("tagged", "accessibility.tagged", t("pdfComponent.doc.tagged"), { defaultValue: true }),
-        boolean("displayDocTitle", "accessibility.displayDocTitle", t("pdfComponent.doc.displayTitle"), { defaultValue: true }),
-        text("lang", "accessibility.lang", t("pdfComponent.doc.lang"), { description: t("pdfComponent.doc.lang.hint") }),
-        localized("title", "accessibility.title", t("pdfComponent.doc.title"), { description: t("pdfComponent.doc.title.hint") }),
+        boolean("displayDocTitle", "accessibility.displayDocTitle", t("pdfComponent.doc.displayTitle"), {
+          defaultValue: true
+        }),
+        text("lang", "accessibility.lang", t("pdfComponent.doc.lang"), {
+          description: t("pdfComponent.doc.lang.hint")
+        }),
+        localized("title", "accessibility.title", t("pdfComponent.doc.title"), {
+          description: t("pdfComponent.doc.title.hint")
+        }),
         {
           id: "pdfa",
           type: "select",
@@ -478,17 +627,32 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
           assetChoices: outputIntentProfileChoices(options.outputIntentProfiles, t),
           description: t("pdfComponent.doc.profile.hint")
         },
-        text("output-intent-identifier", "conformance.outputIntent.identifier", t("pdfComponent.doc.intentId"), { description: t("pdfComponent.doc.intentId.hint") }),
-        text("output-intent-info", "conformance.outputIntent.info", t("pdfComponent.doc.intentInfo"), { description: t("pdfComponent.doc.intentInfo.hint") }),
-        text("output-intent-registry", "conformance.outputIntent.registry", t("pdfComponent.doc.intentRegistry"), { description: t("pdfComponent.doc.intentRegistry.hint") }),
+        text("output-intent-identifier", "conformance.outputIntent.identifier", t("pdfComponent.doc.intentId"), {
+          description: t("pdfComponent.doc.intentId.hint")
+        }),
+        text("output-intent-info", "conformance.outputIntent.info", t("pdfComponent.doc.intentInfo"), {
+          description: t("pdfComponent.doc.intentInfo.hint")
+        }),
+        text("output-intent-registry", "conformance.outputIntent.registry", t("pdfComponent.doc.intentRegistry"), {
+          description: t("pdfComponent.doc.intentRegistry.hint")
+        }),
         boolean("attach-data", "conformance.attachData", t("pdfComponent.doc.attachData"), {
           description: t("pdfComponent.doc.attachData.hint")
         }),
-        text("attachment-name", "conformance.attachment.name", t("pdfComponent.doc.attachName"), { description: t("pdfComponent.doc.attachName.hint", { name: DEFAULT_PDF_ATTACHMENT_NAME }) }),
-        localized("attachment-description", "conformance.attachment.description", t("pdfComponent.doc.attachDescription"), { description: t("pdfComponent.doc.attachDescription.hint") }),
+        text("attachment-name", "conformance.attachment.name", t("pdfComponent.doc.attachName"), {
+          description: t("pdfComponent.doc.attachName.hint", { name: DEFAULT_PDF_ATTACHMENT_NAME })
+        }),
+        localized(
+          "attachment-description",
+          "conformance.attachment.description",
+          t("pdfComponent.doc.attachDescription"),
+          { description: t("pdfComponent.doc.attachDescription.hint") }
+        ),
         number("attachments-budget", "attachments.budgetMb", t("pdfComponent.doc.budget"), {
           min: 0,
-          description: t("pdfComponent.doc.budget.hint", { megabytes: DEFAULT_PDF_ATTACHMENT_BUDGET_BYTES / (1024 * 1024) })
+          description: t("pdfComponent.doc.budget.hint", {
+            megabytes: DEFAULT_PDF_ATTACHMENT_BUDGET_BYTES / (1024 * 1024)
+          })
         }),
         {
           id: "attachments-on-exceeded",
@@ -520,7 +684,9 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
             { value: "annotations", label: t("pdfComponent.doc.certify.annotations") }
           ]
         },
-        localized("signature-reason", "signature.reason", t("pdfComponent.doc.sigReason"), { description: t("pdfComponent.doc.sigReason.hint") }),
+        localized("signature-reason", "signature.reason", t("pdfComponent.doc.sigReason"), {
+          description: t("pdfComponent.doc.sigReason.hint")
+        }),
         {
           id: "signature-commitment-type",
           type: "select",
@@ -537,9 +703,16 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
             { value: "creation", label: t("pdfComponent.doc.commitment.creation") }
           ]
         },
-        text("signature-commitment-statement", "signature.commitment.statement", t("pdfComponent.doc.commitmentStatement"), { description: t("pdfComponent.doc.commitmentStatement.hint") }),
+        text(
+          "signature-commitment-statement",
+          "signature.commitment.statement",
+          t("pdfComponent.doc.commitmentStatement"),
+          { description: t("pdfComponent.doc.commitmentStatement.hint") }
+        ),
         text("signature-location", "signature.location", t("pdfComponent.doc.sigLocation")),
-        text("signature-name", "signature.name", t("pdfComponent.doc.sigName"), { description: t("pdfComponent.doc.sigName.hint") }),
+        text("signature-name", "signature.name", t("pdfComponent.doc.sigName"), {
+          description: t("pdfComponent.doc.sigName.hint")
+        }),
         {
           id: "signature-subfilter",
           type: "select",
@@ -550,7 +723,9 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
             { value: "adbe.pkcs7.detached", label: t("pdfComponent.doc.sigProfile.adobe") }
           ]
         },
-        boolean("signature-timestamp", "signature.timestamp", t("pdfComponent.doc.sigTimestamp"), { description: t("pdfComponent.doc.sigTimestamp.hint") }),
+        boolean("signature-timestamp", "signature.timestamp", t("pdfComponent.doc.sigTimestamp"), {
+          description: t("pdfComponent.doc.sigTimestamp.hint")
+        }),
         themeField(options),
         {
           id: "rendition-default",
@@ -582,7 +757,9 @@ function sectionDefinition(t: PdfComponentText): ComponentDefinition {
       fields: [
         localized("label", "label", t("pdfComponent.section.heading")),
         boolean("hideLabel", "hideLabel", t("pdfComponent.section.hideHeading")),
-        boolean("keepTogether", "keepTogether", t("pdfComponent.section.keepTogether"), { description: t("pdfComponent.section.keepTogether.hint") }),
+        boolean("keepTogether", "keepTogether", t("pdfComponent.section.keepTogether"), {
+          description: t("pdfComponent.section.keepTogether.hint")
+        }),
         boolean("skipWhenEmpty", "skipWhenEmpty", t("pdfComponent.skipWhenEmpty"), {
           description: t("pdfComponent.section.skipWhenEmpty.hint")
         })
@@ -627,12 +804,10 @@ function fieldDefinition(options: PdfComponentDefinitionOptions): ComponentDefin
         localized("label", "label", t("pdfComponent.field.label"), { description: t("pdfComponent.field.label.hint") }),
         boolean("hideLabel", "hideLabel", t("pdfComponent.field.hideLabel")),
         boolean("attach", "attach", t("pdfComponent.field.attach"), {
-          description:
-            t("pdfComponent.field.attach.hint")
+          description: t("pdfComponent.field.attach.hint")
         }),
         text("widgetName", "widgetName", t("pdfComponent.field.widgetName"), {
-          description:
-            t("pdfComponent.field.widgetName.hint")
+          description: t("pdfComponent.field.widgetName.hint")
         })
       ]
     }
@@ -687,8 +862,7 @@ function textDefinition(t: PdfComponentText): ComponentDefinition {
           type: "expression",
           propertyPath: "expression",
           label: t("pdfComponent.text.expression"),
-          description:
-            t("pdfComponent.text.expression.hint")
+          description: t("pdfComponent.text.expression.hint")
         }
       ]
     }
@@ -716,7 +890,10 @@ function tableDefinition(options: PdfComponentDefinitionOptions): ComponentDefin
       fields: [
         number("rows", "rows", t("pdfComponent.table.rows"), { min: 1, max: 50, step: 1, defaultValue: 2 }),
         number("columns", "columns", t("pdfComponent.table.columns"), { min: 1, max: 12, step: 1, defaultValue: 2 }),
-        boolean("header", "header", t("pdfComponent.table.header"), { defaultValue: true, description: t("pdfComponent.table.header.hint") }),
+        boolean("header", "header", t("pdfComponent.table.header"), {
+          defaultValue: true,
+          description: t("pdfComponent.table.header.hint")
+        }),
         boolean("skipWhenEmpty", "skipWhenEmpty", t("pdfComponent.skipWhenEmpty"), {
           description: t("pdfComponent.table.skipWhenEmpty.hint")
         }),
@@ -739,7 +916,10 @@ function tableDefinition(options: PdfComponentDefinitionOptions): ComponentDefin
               propertyPath: "collectionPath",
               label: t("pdfComponent.table.collection"),
               description: t("pdfComponent.table.collection.hint"),
-              choices: [{ value: "", label: t("pdfComponent.table.collectionNone") }, ...collections.map((collection) => ({ value: collection.path, label: collection.label }))]
+              choices: [
+                { value: "", label: t("pdfComponent.table.collectionNone") },
+                ...collections.map((collection) => ({ value: collection.path, label: collection.label }))
+              ]
             }
           : text("collectionPath", "collectionPath", t("pdfComponent.table.collection"), {
               description: t("pdfComponent.table.collection.hintFree")
@@ -774,7 +954,9 @@ function repeatDefinition(options: PdfComponentDefinitionOptions): ComponentDefi
               label: t("pdfComponent.repeat.collection"),
               choices: collections.map((collection) => ({ value: collection.path, label: collection.label }))
             }
-          : text("collectionPath", "collectionPath", t("pdfComponent.repeat.collection"), { description: t("pdfComponent.repeat.collection.hint") }),
+          : text("collectionPath", "collectionPath", t("pdfComponent.repeat.collection"), {
+              description: t("pdfComponent.repeat.collection.hint")
+            }),
         localized("emptyText", "emptyText", t("pdfComponent.repeat.emptyText")),
         boolean("keepRowTogether", "keepRowTogether", t("pdfComponent.repeat.keepRow")),
         number("maxRows", "maxRows", t("pdfComponent.repeat.maxRows"), { min: 1, step: 1 })
@@ -878,7 +1060,11 @@ function signatureDefinition(t: PdfComponentText): ComponentDefinition {
   return {
     type: PDF_SIGNATURE_COMPONENT_TYPE,
     version: "1.0.0",
-    createDefault: () => ({ id: "signature", type: PDF_SIGNATURE_COMPONENT_TYPE, configuration: { fieldName: "signature", label: t("pdfComponent.default.signature"), mode: "field" } }),
+    createDefault: () => ({
+      id: "signature",
+      type: PDF_SIGNATURE_COMPONENT_TYPE,
+      configuration: { fieldName: "signature", label: t("pdfComponent.default.signature"), mode: "field" }
+    }),
     capabilities: [],
     propertyEditor: {
       mode: "replace",
@@ -886,7 +1072,9 @@ function signatureDefinition(t: PdfComponentText): ComponentDefinition {
         text("fieldName", "fieldName", t("pdfComponent.signature.fieldName"), {
           description: t("pdfComponent.signature.fieldName.hint")
         }),
-        localized("label", "label", t("pdfComponent.signature.caption"), { description: t("pdfComponent.signature.caption.hint") }),
+        localized("label", "label", t("pdfComponent.signature.caption"), {
+          description: t("pdfComponent.signature.caption.hint")
+        }),
         {
           id: "mode",
           type: "select",
@@ -898,7 +1086,10 @@ function signatureDefinition(t: PdfComponentText): ComponentDefinition {
           ],
           defaultValue: "field"
         },
-        number("width", "width", t("pdfComponent.width"), { min: 8, description: t("pdfComponent.signature.width.hint") }),
+        number("width", "width", t("pdfComponent.width"), {
+          min: 8,
+          description: t("pdfComponent.signature.width.hint")
+        }),
         number("height", "height", t("pdfComponent.height"), { min: 8, defaultValue: 40 })
       ]
     }

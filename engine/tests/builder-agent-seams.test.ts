@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
 import { CANVAS_CHROME_STYLES } from "../form-engine/builder/web-component/builder-shared.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -49,11 +52,16 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement => element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
+  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
 const boxes = (element: DatumBuilderElement, id: string): HTMLElement[] =>
-  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].filter((node) => node.dataset.componentId === id);
+  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].filter(
+    (node) => node.dataset.componentId === id
+  );
 const touched = (element: DatumBuilderElement): string[] =>
-  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>("[data-agent-touched]") ?? [])].map((node) => node.dataset.componentId ?? node.dataset.containerId ?? "");
+  [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>("[data-agent-touched]") ?? [])].map(
+    (node) => node.dataset.componentId ?? node.dataset.containerId ?? ""
+  );
 
 /* The same two fields on two steps: fullName on the first, email on the second. */
 function stepsRoot(): ComponentNode {
@@ -69,8 +77,18 @@ function stepsRoot(): ComponentNode {
           configuration: {},
           children: {
             content: [
-              { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] } },
-              { id: "contact", type: "step", configuration: { label: "Contact" }, children: { content: [{ id: "email", type: "text", configuration: { label: "Email" } }] } }
+              {
+                id: "about",
+                type: "step",
+                configuration: { label: "About you" },
+                children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
+              },
+              {
+                id: "contact",
+                type: "step",
+                configuration: { label: "Contact" },
+                children: { content: [{ id: "email", type: "text", configuration: { label: "Email" } }] }
+              }
             ]
           }
         }
@@ -79,7 +97,10 @@ function stepsRoot(): ComponentNode {
   };
 }
 
-async function mount(setup?: (element: DatumBuilderElement) => void, initialRoot: ComponentNode = formRoot()): Promise<DatumBuilderElement> {
+async function mount(
+  setup?: (element: DatumBuilderElement) => void,
+  initialRoot: ComponentNode = formRoot()
+): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot, componentTypes: [{ type: "text", label: "Text" }] };
   setup?.(element);
@@ -103,7 +124,9 @@ describe("revealComponent", () => {
     // only checked once that step is showing.
     const element = await mount(undefined, stepsRoot());
     const stepPanel = (id: string): HTMLElement | undefined =>
-      [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>("[data-step-panel]") ?? [])].find((panel) => panel.dataset.stepPanel === id);
+      [...(canvasOf(element).previewRoot()?.querySelectorAll<HTMLElement>("[data-step-panel]") ?? [])].find(
+        (panel) => panel.dataset.stepPanel === id
+      );
     await until(() => stepPanel("contact") !== undefined);
     expect(stepPanel("contact")!.hidden).toBe(true);
     const outside = document.createElement("input");
@@ -283,7 +306,13 @@ describe("the canvas highlight rule", () => {
 
   it("wins over every other outline a box can wear: selection, hover, a container's ring, a hidden component's ring", () => {
     // Later than each, at equal or greater weight (jsdom applies no shadow CSS, so order and selectors are asserted).
-    for (const rule of [".db-selected {", ".db-node:hover {", ".db-node--container:hover {", ".db-node--container.db-selected,", ".db-node--hidden:not(.db-selected):not(:hover) {"]) {
+    for (const rule of [
+      ".db-selected {",
+      ".db-node:hover {",
+      ".db-node--container:hover {",
+      ".db-node--container.db-selected,",
+      ".db-node--hidden:not(.db-selected):not(:hover) {"
+    ]) {
       expect(start, rule).toBeGreaterThan(at(rule));
     }
     expect(selectors).toContain(".db-node[data-agent-touched]");

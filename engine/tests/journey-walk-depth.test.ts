@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { kernelMaxComponentDepth } from "../form-engine/core/expressions/compile.js";
 import { buildPresentationIndex } from "../form-engine/core/journey/presentation.js";
-import { JOURNEY_PATH_FUNCTIONS, journeyMaxDepth, journeyOwnership, journeyTargetUsable } from "../form-engine/core/journey/journey-path.js";
+import {
+  JOURNEY_PATH_FUNCTIONS,
+  journeyMaxDepth,
+  journeyOwnership,
+  journeyTargetUsable
+} from "../form-engine/core/journey/journey-path.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { formRecords, listedAbove } from "../form-engine/builder/journey-designer/journey-authoring.js";
@@ -20,7 +25,12 @@ function leaf(id: string): ComponentNode {
 
 /** A form whose one section holds itself: the same object, its own child. */
 function selfHolding(): ComponentNode {
-  const loop: ComponentNode = { id: "loop", type: "group", configuration: { label: "loop" }, children: { content: [] } };
+  const loop: ComponentNode = {
+    id: "loop",
+    type: "group",
+    configuration: { label: "loop" },
+    children: { content: [] }
+  };
   (loop.children as Record<string, ComponentNode[]>).content!.push(loop, leaf("inside"));
   return { id: "form", type: "form", configuration: {}, children: { content: [loop] } };
 }
@@ -43,7 +53,11 @@ describe("the journey walks are bounded by the depth a definition may nest", () 
   });
 
   it("journeyTargetUsable ends on a parent map that loops", () => {
-    const nodeById = { a: leaf("a"), b: { id: "b", type: "group", configuration: {} } as ComponentNode, form: { id: "form", type: "form", configuration: {} } as ComponentNode };
+    const nodeById = {
+      a: leaf("a"),
+      b: { id: "b", type: "group", configuration: {} } as ComponentNode,
+      form: { id: "form", type: "form", configuration: {} } as ComponentNode
+    };
     expect(journeyTargetUsable("a", nodeById, { a: "b", b: "a" }, "form")).toBe(false);
     expect(journeyTargetUsable("a", nodeById, { a: "a" }, "form")).toBe(false);
   });
@@ -61,7 +75,10 @@ describe("the journey walks are bounded by the depth a definition may nest", () 
   });
 
   it("journeyOwnership indexes an over-deep tree to the bound and no further", () => {
-    const ownership = journeyOwnership(nested(DEPTH * 4), { id: "main", pages: [{ id: "one", components: ["g1"] }] } as unknown as Journey);
+    const ownership = journeyOwnership(nested(DEPTH * 4), {
+      id: "main",
+      pages: [{ id: "one", components: ["g1"] }]
+    } as unknown as Journey);
     expect(ownership.order).toHaveLength(DEPTH);
   });
 

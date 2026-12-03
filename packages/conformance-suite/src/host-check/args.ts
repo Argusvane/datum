@@ -45,8 +45,16 @@ const KEY_FLAGS: Readonly<Record<string, string>> = {
   "--csrf": "csrf",
   "--timeout": "timeout"
 };
-const SWITCH_FLAGS: Readonly<Record<string, string>> = { "--builder-enabled": "builder-enabled", "--pdf-signing": "pdf-signing", "--pdf-bindings": "pdf-bindings" };
-const HEADER_FLAGS: Readonly<Record<string, string>> = { "--header": "header.", "--person-header": "person.header.", "--other-person-header": "other-person.header." };
+const SWITCH_FLAGS: Readonly<Record<string, string>> = {
+  "--builder-enabled": "builder-enabled",
+  "--pdf-signing": "pdf-signing",
+  "--pdf-bindings": "pdf-bindings"
+};
+const HEADER_FLAGS: Readonly<Record<string, string>> = {
+  "--header": "header.",
+  "--person-header": "person.header.",
+  "--other-person-header": "other-person.header."
+};
 const OTHER_VALUE_FLAGS = new Set(["--config", "--only", "--skip", "--out", "--tools"]);
 
 export const HOST_USAGE = `datum-host-check: the Datum host conformance kit (the wire contract every host binding answers)
@@ -95,7 +103,14 @@ Exit codes
 `;
 
 export function parseHostArgs(argv: readonly string[]): HostCheckArgs {
-  const args: HostCheckArgs = { command: "run", json: false, properties: new Map(), only: [], skip: [], argv: [...argv] };
+  const args: HostCheckArgs = {
+    command: "run",
+    json: false,
+    properties: new Map(),
+    only: [],
+    skip: [],
+    argv: [...argv]
+  };
   const rest = [...argv];
   const first = rest[0];
   if (first === "list" || first === "explain" || first === "fixtures" || first === "agent-tools") {
@@ -118,7 +133,8 @@ export function parseHostArgs(argv: readonly string[]): HostCheckArgs {
     const value = (): string => {
       if (inline !== undefined) return inline;
       const next = rest[at + 1];
-      if (next === undefined || (next.startsWith("--") && next.length > 2)) throw new HostUsageError(`${flag} needs a value`);
+      if (next === undefined || (next.startsWith("--") && next.length > 2))
+        throw new HostUsageError(`${flag} needs a value`);
       at += 1;
       return next;
     };
@@ -141,7 +157,8 @@ export function parseHostArgs(argv: readonly string[]): HostCheckArgs {
     }
     const switchKey = SWITCH_FLAGS[flag];
     if (switchKey !== undefined) {
-      if (inline !== undefined && !/^(true|false)$/i.test(inline)) throw new HostUsageError(`${flag} takes no value, or =true / =false`);
+      if (inline !== undefined && !/^(true|false)$/i.test(inline))
+        throw new HostUsageError(`${flag} takes no value, or =true / =false`);
       args.properties.set(PREFIX + switchKey, inline ?? "true");
       continue;
     }
@@ -160,7 +177,9 @@ export function parseHostArgs(argv: readonly string[]): HostCheckArgs {
         try {
           text = readFileSync(given, "utf8");
         } catch (error) {
-          throw new HostUsageError(`cannot read --config ${given}: ${error instanceof Error ? error.message : String(error)}`);
+          throw new HostUsageError(
+            `cannot read --config ${given}: ${error instanceof Error ? error.message : String(error)}`
+          );
         }
         for (const [name, entry] of parseProperties(text)) {
           if (name.startsWith(PREFIX)) args.properties.set(name, entry);
@@ -180,10 +199,16 @@ export function parseHostArgs(argv: readonly string[]): HostCheckArgs {
       args.properties.set(raw.slice(0, raw.indexOf("=")), raw.slice(raw.indexOf("=") + 1));
       continue;
     }
-    throw new HostUsageError(raw.startsWith("-") ? `unknown option ${flag}` : `not an option or a datum.tck.<key>=<value>: ${raw}`);
+    throw new HostUsageError(
+      raw.startsWith("-") ? `unknown option ${flag}` : `not an option or a datum.tck.<key>=<value>: ${raw}`
+    );
   }
   if (args.command === "fixtures" && args.out === undefined) throw new HostUsageError("fixtures needs --out <dir>");
-  if (args.command === "agent-tools" && args.tools === undefined) throw new HostUsageError("agent-tools needs --tools <dump.json> (copy(JSON.stringify(await document.modelContext.getTools())) in DevTools, or JSON.stringify(await form.agentTools()))");
-  if (args.command !== "agent-tools" && args.tools !== undefined) throw new HostUsageError("--tools belongs to the agent-tools command");
+  if (args.command === "agent-tools" && args.tools === undefined)
+    throw new HostUsageError(
+      "agent-tools needs --tools <dump.json> (copy(JSON.stringify(await document.modelContext.getTools())) in DevTools, or JSON.stringify(await form.agentTools()))"
+    );
+  if (args.command !== "agent-tools" && args.tools !== undefined)
+    throw new HostUsageError("--tools belongs to the agent-tools command");
   return args;
 }

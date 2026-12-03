@@ -56,7 +56,8 @@ Exit 0 when every page came up and none asked another host for anything; 1 other
 const options = { bindings: [], urls: [], allow: [], timeout: 30000 };
 for (let at = 0; at < argv.length; at += 1) {
   const arg = argv[at];
-  const value = () => (argv[at + 1] && !argv[at + 1].startsWith("--") ? argv[(at += 1)] : fail(`${arg} takes a value.`));
+  const value = () =>
+    argv[at + 1] && !argv[at + 1].startsWith("--") ? argv[(at += 1)] : fail(`${arg} takes a value.`);
   if (arg === "--bundle") options.bundle = resolve(value());
   else if (arg === "--browser-dir") options.browserDir = resolve(value());
   else if (arg === "--packs") options.packs = resolve(value());
@@ -68,8 +69,10 @@ for (let at = 0; at < argv.length; at += 1) {
   else if (arg === "--timeout") options.timeout = Number(value()) || fail("--timeout takes a number of milliseconds.");
   else fail(`unknown option ${arg} (--help lists them).`);
 }
-const browserDir = options.browserDir ?? (options.bundle ? join(options.bundle, "browser") : join(REPO, "packages", "datum", "dist"));
-const packsDir = options.packs ?? (options.bundle ? join(options.bundle, "bindings") : join(REPO, "dist", "offline", "bindings"));
+const browserDir =
+  options.browserDir ?? (options.bundle ? join(options.bundle, "browser") : join(REPO, "packages", "datum", "dist"));
+const packsDir =
+  options.packs ?? (options.bundle ? join(options.bundle, "bindings") : join(REPO, "dist", "offline", "bindings"));
 
 function loadPlaywright() {
   for (const from of ["packages/conformance-suite", "packages/datum"]) {
@@ -79,7 +82,9 @@ function loadPlaywright() {
       // try the next package
     }
   }
-  return fail("Playwright is not installed: run `npm install` in packages/conformance-suite, then `npx playwright install chromium` there.");
+  return fail(
+    "Playwright is not installed: run `npm install` in packages/conformance-suite, then `npx playwright install chromium` there."
+  );
 }
 
 const TYPES = {
@@ -224,14 +229,19 @@ function serveFiles() {
     }
     if (pages[path]) {
       const csp = options.csp && path.endsWith(".html") ? { "content-security-policy": options.csp } : {};
-      response.writeHead(200, { "content-type": pages[path][1], "cache-control": "no-store", ...csp }).end(pages[path][0]);
+      response
+        .writeHead(200, { "content-type": pages[path][1], "cache-control": "no-store", ...csp })
+        .end(pages[path][0]);
       return;
     }
     for (const [prefix, base] of Object.entries(mounts)) {
       if (!path.startsWith(prefix)) continue;
       const file = normalize(join(base, path.slice(prefix.length)));
       if (file.startsWith(base + sep) && existsSync(file) && statSync(file).isFile()) {
-        response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+        response.writeHead(200, {
+          "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+          "cache-control": "no-store"
+        });
         createReadStream(file).pipe(response);
         return;
       }
@@ -246,7 +256,9 @@ let browser;
 try {
   browser = await playwright.chromium.launch();
 } catch (error) {
-  fail(`could not start Chromium: ${String(error.message).split("\n")[0]} (npx playwright install chromium in packages/conformance-suite)`);
+  fail(
+    `could not start Chromium: ${String(error.message).split("\n")[0]} (npx playwright install chromium in packages/conformance-suite)`
+  );
 }
 
 const results = [];
@@ -265,7 +277,9 @@ try {
       try {
         const response = await page.goto(url, { waitUntil: "load", timeout: options.timeout });
         if (response && response.status() >= 400) errors.push(`the page answered ${response.status()}`);
-        await page.waitForLoadState("networkidle", { timeout: options.timeout }).catch(() => errors.push("the page never went quiet (requests still in flight)"));
+        await page
+          .waitForLoadState("networkidle", { timeout: options.timeout })
+          .catch(() => errors.push("the page never went quiet (requests still in flight)"));
         await page.waitForTimeout(1000);
       } catch (error) {
         errors.push(String(error.message).split("\n")[0]);
@@ -274,9 +288,11 @@ try {
       await context.close();
     }
   } else {
-    if (!existsSync(join(browserDir, "datum-form.js"))) fail(`${browserDir} has no datum-form.js: build the bundles first (npm run datum:build).`);
+    if (!existsSync(join(browserDir, "datum-form.js")))
+      fail(`${browserDir} has no datum-form.js: build the bundles first (npm run datum:build).`);
     const manifestFile = join(packsDir, "manifest.json");
-    if (!existsSync(manifestFile)) fail(`${packsDir} has no manifest.json: write the packs first (npm run offline:packs).`);
+    if (!existsSync(manifestFile))
+      fail(`${packsDir} has no manifest.json: write the packs first (npm run offline:packs).`);
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
     const ids = options.bindings.length > 0 ? options.bindings : Object.keys(manifest);
     for (const id of ids) if (!manifest[id]) fail(`${manifestFile} has no pack for ${id}.`);
@@ -285,9 +301,18 @@ try {
     const origin = `http://127.0.0.1:${server.address().port}`;
     const plans = [
       { page: "form (Datum's own look)", path: "/check/form.html", controls: 3 },
-      { page: "form with the PDF module and the validation sandbox", path: "/check/form.html?pdf", controls: 3, pdf: true },
+      {
+        page: "form with the PDF module and the validation sandbox",
+        path: "/check/form.html?pdf",
+        controls: 3,
+        pdf: true
+      },
       { page: "builder", path: "/check/builder.html", controls: 3 },
-      ...ids.map((id) => ({ page: `form under the ${id} pack`, path: `/check/form.html?binding=${encodeURIComponent(id)}`, controls: 3 }))
+      ...ids.map((id) => ({
+        page: `form under the ${id} pack`,
+        path: `/check/form.html?binding=${encodeURIComponent(id)}`,
+        controls: 3
+      }))
     ];
     for (const plan of plans) {
       const context = await browser.newContext();
@@ -301,7 +326,9 @@ try {
       try {
         await page.goto(`${origin}${plan.path}`, { waitUntil: "load", timeout: options.timeout });
         await page.waitForFunction(() => window.__check?.done === true, undefined, { timeout: options.timeout });
-        await page.waitForLoadState("networkidle", { timeout: options.timeout }).catch(() => errors.push("the page never went quiet (requests still in flight)"));
+        await page
+          .waitForLoadState("networkidle", { timeout: options.timeout })
+          .catch(() => errors.push("the page never went quiet (requests still in flight)"));
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         await page.waitForTimeout(500);
         state = await page.evaluate(() => window.__check);
@@ -314,7 +341,14 @@ try {
       if (!state.ready) errors.push("the page did not come up (no datum-ready)");
       else if (controls < plan.controls) errors.push(`only ${controls} controls were drawn`);
       if (plan.pdf && !(state.pdf > 0)) errors.push("renderPdf() gave no PDF");
-      results.push({ page: plan.page, ...watch.take(), errors: [...new Set(errors)], refused: [...new Set(state.violations ?? [])], controls, pdf: plan.pdf ? state.pdf : null });
+      results.push({
+        page: plan.page,
+        ...watch.take(),
+        errors: [...new Set(errors)],
+        refused: [...new Set(state.violations ?? [])],
+        controls,
+        pdf: plan.pdf ? state.pdf : null
+      });
       await context.close();
     }
   }
@@ -332,7 +366,11 @@ for (const result of results) {
   ];
   result.ok = problems.length === 0;
   if (!result.ok) failed += 1;
-  const facts = [`${result.requests} local requests`, ...(result.controls !== null ? [`${result.controls} controls`] : []), ...(result.pdf ? [`a ${result.pdf}-byte PDF`] : [])].join(", ");
+  const facts = [
+    `${result.requests} local requests`,
+    ...(result.controls !== null ? [`${result.controls} controls`] : []),
+    ...(result.pdf ? [`a ${result.pdf}-byte PDF`] : [])
+  ].join(", ");
   console.log(`${LABEL}: ${result.ok ? "ok  " : "FAIL"} ${result.page} (${facts})`);
   for (const problem of problems) console.log(`    ${problem}`);
   for (const refusal of result.refused) console.log(`    the policy refused: ${refusal}`);

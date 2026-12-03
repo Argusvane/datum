@@ -36,7 +36,14 @@ async function fold(
   request: Partial<RenderOrchestratorRequest> = {},
   state: FormState = new FormStateStore(options.locale ?? "en").snapshot()
 ) {
-  const output = await buildRenderOutput({ mode: "interactive", root, state, resolver, componentTree: new ComponentTree(root), ...request });
+  const output = await buildRenderOutput({
+    mode: "interactive",
+    root,
+    state,
+    resolver,
+    componentTree: new ComponentTree(root),
+    ...request
+  });
   return foldPresentation(output, { locale: state.locale, ...options });
 }
 
@@ -64,7 +71,10 @@ function shape(nodes: readonly PresentationNode[]): unknown[] {
 }
 
 const find = <K extends PresentationNode["kind"]>(nodes: readonly PresentationNode[], kind: K, id: string) =>
-  presentationNodes(nodes).find((node) => node.kind === kind && node.id === id) as Extract<PresentationNode, { kind: K }>;
+  presentationNodes(nodes).find((node) => node.kind === kind && node.id === id) as Extract<
+    PresentationNode,
+    { kind: K }
+  >;
 
 describe("presentation fold: groups and fields", () => {
   it("folds every container as a node, never flattening one, in slot order", async () => {
@@ -102,7 +112,14 @@ describe("presentation fold: groups and fields", () => {
       { "group:where": ["city", "postcode"] }
     ]);
     const you = find(tree.nodes, "group", "you");
-    expect(you).toMatchObject({ legend: "You", hint: "About you", hideLegend: true, legendMark: "required", level: 1, base: "fieldset" });
+    expect(you).toMatchObject({
+      legend: "You",
+      hint: "About you",
+      hideLegend: true,
+      legendMark: "required",
+      level: 1,
+      base: "fieldset"
+    });
     // A container its author gave no label is unnamed: `model.label` falls back to the id, the legend does not.
     const plain = find(tree.nodes, "group", "plain");
     expect(plain.legend).toBeUndefined();
@@ -161,14 +178,23 @@ describe("presentation fold: groups and fields", () => {
 
   it("counts the levels from the host's headingLevel, the form's place in the page's outline", async () => {
     const nested = form([
-      { id: "outer", type: "fieldset", configuration: { label: "Outer" }, children: { content: [{ id: "inner", type: "panel", configuration: { label: "Inner" }, children: { content: [] } }] } }
+      {
+        id: "outer",
+        type: "fieldset",
+        configuration: { label: "Outer" },
+        children: {
+          content: [{ id: "inner", type: "panel", configuration: { label: "Inner" }, children: { content: [] } }]
+        }
+      }
     ]);
     const tree = await fold(nested, { headingLevel: 3, keepEmpty: true });
     expect(find(tree.nodes, "group", "outer").level).toBe(3);
     expect(find(tree.nodes, "group", "inner").level).toBe(4);
     // Left out (or not a level), the form heads at 1.
     expect(find((await fold(nested, { keepEmpty: true })).nodes, "group", "outer").level).toBe(1);
-    expect(find((await fold(nested, { headingLevel: Number.NaN, keepEmpty: true })).nodes, "group", "outer").level).toBe(1);
+    expect(
+      find((await fold(nested, { headingLevel: Number.NaN, keepEmpty: true })).nodes, "group", "outer").level
+    ).toBe(1);
   });
 
   it("reads a container type mapped to a plain container base as that base; one mapped to any other container stays unknown", async () => {
@@ -179,7 +205,11 @@ describe("presentation fold: groups and fields", () => {
       children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] }
     });
     const tree = await fold(form([outer("gcds-fieldset")]), { kinds: { "gcds-fieldset": "fieldset" } });
-    expect(find(tree.nodes, "group", "outer")).toMatchObject({ type: "gcds-fieldset", base: "fieldset", legend: "Outer" });
+    expect(find(tree.nodes, "group", "outer")).toMatchObject({
+      type: "gcds-fieldset",
+      base: "fieldset",
+      legend: "Outer"
+    });
     expect(find(tree.nodes, "group", "outer").unknown).toBeUndefined();
     expect(tree.unknownContainers).toEqual([]);
     // A data-scoping container is no drawing-only base: the map names nothing usable.
@@ -211,7 +241,16 @@ describe("presentation fold: groups and fields", () => {
     // ... and it keeps its wrapper empty, as the markup does (a notice's title, an empty details).
     expect(shape(known.nodes)).toEqual([{ "group:mystery": ["a"] }, { "group:lonely": [] }]);
     // An engine container with nothing in it draws nothing.
-    expect(shape((await fold(form([{ id: "bare", type: "fieldset", configuration: { label: "Bare" }, children: { content: [] } }]), { isKnownContainer: () => true })).nodes)).toEqual([]);
+    expect(
+      shape(
+        (
+          await fold(
+            form([{ id: "bare", type: "fieldset", configuration: { label: "Bare" }, children: { content: [] } }]),
+            { isKnownContainer: () => true }
+          )
+        ).nodes
+      )
+    ).toEqual([]);
   });
 });
 
@@ -264,7 +303,10 @@ describe("presentation fold: tabs", () => {
     const root = tabs({ tabs: [{ id: "personal" }] });
     const binding = await fold(root, { bindingTexts: { tabFallback: "Section {{ n }}" } });
     expect(find(binding.nodes, "tabs", "t").tabs[0]?.label).toBe("Section 1");
-    const host = await fold(root, { texts: { tabFallback: "Part {{n}}" }, bindingTexts: { tabFallback: "Section {{n}}" } });
+    const host = await fold(root, {
+      texts: { tabFallback: "Part {{n}}" },
+      bindingTexts: { tabFallback: "Section {{n}}" }
+    });
     expect(find(host.nodes, "tabs", "t").tabs[0]?.label).toBe("Part 1");
   });
 });
@@ -278,9 +320,24 @@ describe("presentation fold: steps", () => {
         configuration: {},
         children: {
           content: [
-            { id: "one", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } },
-            { id: "two", type: "step", configuration: {}, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } },
-            { id: "three", type: "step", configuration: { label: "Done" }, children: { content: [{ id: "ok", type: "checkbox", configuration: { label: "OK" } }] } }
+            {
+              id: "one",
+              type: "step",
+              configuration: { label: "About you" },
+              children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+            },
+            {
+              id: "two",
+              type: "step",
+              configuration: {},
+              children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+            },
+            {
+              id: "three",
+              type: "step",
+              configuration: { label: "Done" },
+              children: { content: [{ id: "ok", type: "checkbox", configuration: { label: "OK" } }] }
+            }
           ]
         }
       }
@@ -294,20 +351,35 @@ describe("presentation fold: steps", () => {
     state.navigation.completedSteps.add("one");
     const tree = await fold(steps(), {}, {}, state);
     const node = find(tree.nodes, "steps", "wizard") as PresentationSteps;
-    expect(node.steps.map((step) => [step.id, step.label, step.status, step.statusText, step.tag, step.shown])).toEqual([
-      ["one", "About you", "completed", "completed", "Step 1 of 3", false],
-      ["two", "Step 2", "active", "", "Step 2 of 3", true],
-      ["three", "Done", "upcoming", "not completed", "Step 3 of 3", false]
-    ]);
-    expect(node).toMatchObject({ activeStepId: "two", progress: "Step 2 of 3", back: { stepId: "one", label: "Back" }, next: { stepId: "three", label: "Continue" } });
+    expect(node.steps.map((step) => [step.id, step.label, step.status, step.statusText, step.tag, step.shown])).toEqual(
+      [
+        ["one", "About you", "completed", "completed", "Step 1 of 3", false],
+        ["two", "Step 2", "active", "", "Step 2 of 3", true],
+        ["three", "Done", "upcoming", "not completed", "Step 3 of 3", false]
+      ]
+    );
+    expect(node).toMatchObject({
+      activeStepId: "two",
+      progress: "Step 2 of 3",
+      back: { stepId: "one", label: "Back" },
+      next: { stepId: "three", label: "Continue" }
+    });
     expect(shape(tree.nodes)).toEqual([{ "steps:wizard": [{ one: ["name"] }, { two: ["city"] }, { three: ["ok"] }] }]);
-    expect(tree.fields.find((field) => field.id === "city")?.reveal).toEqual([{ kind: "step", stepsId: "wizard", stepId: "two" }]);
+    expect(tree.fields.find((field) => field.id === "city")?.reveal).toEqual([
+      { kind: "step", stepsId: "wizard", stepId: "two" }
+    ]);
   });
 
   it("shows every step and offers no Back or Continue in a review", async () => {
     const root = steps();
     const state = new FormStateStore("en").snapshot();
-    const output = await buildRenderOutput({ mode: "readonly", root, state, resolver, componentTree: new ComponentTree(root) });
+    const output = await buildRenderOutput({
+      mode: "readonly",
+      root,
+      state,
+      resolver,
+      componentTree: new ComponentTree(root)
+    });
     const node = find(foldPresentation(output, { locale: "en" }).nodes, "steps", "wizard");
     expect(node.steps.every((step) => step.shown)).toBe(true);
     expect(node.back).toBeUndefined();
@@ -315,7 +387,16 @@ describe("presentation fold: steps", () => {
   });
 
   it("heads a step outside a steps container with its label, else its id, as the markup does", async () => {
-    const tree = await fold(form([{ id: "lone", type: "step", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] } }]));
+    const tree = await fold(
+      form([
+        {
+          id: "lone",
+          type: "step",
+          configuration: {},
+          children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] }
+        }
+      ])
+    );
     expect(find(tree.nodes, "group", "lone") as PresentationGroup).toMatchObject({ base: "step", legend: "lone" });
   });
 });
@@ -342,7 +423,13 @@ describe("presentation fold: data grids", () => {
       id: "f1",
       version: "1",
       schemaVersion: "1",
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] },
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr", label: "Français" }
+        ]
+      },
       root: { id: "root", type: "form", configuration: {}, children: { content: [node] } }
     };
     return new FormRuntime(definition, {
@@ -351,7 +438,11 @@ describe("presentation fold: data grids", () => {
     });
   }
 
-  async function foldRuntime(rt: FormRuntime, mode: RenderMode = "interactive", options: Partial<PresentationFoldOptions> = {}) {
+  async function foldRuntime(
+    rt: FormRuntime,
+    mode: RenderMode = "interactive",
+    options: Partial<PresentationFoldOptions> = {}
+  ) {
     const output = await buildRuntimeRenderOutput(rt, mode);
     return foldPresentation(output, { locale: rt.state().locale, translations: rt.translations(), ...options });
   }
@@ -396,7 +487,12 @@ describe("presentation fold: data grids", () => {
     rt.setValues({ "kids[0].given": "Ada" });
     const english = find((await foldRuntime(rt)).nodes, "grid", "kids");
     expect(english.rows[0]?.label).toBe("Child 1");
-    expect(english.captions).toMatchObject({ add: "Add a child", remove: "Remove", moveUp: "Move up", moveDown: "Move down" });
+    expect(english.captions).toMatchObject({
+      add: "Add a child",
+      remove: "Remove",
+      moveUp: "Move up",
+      moveDown: "Move down"
+    });
     rt.setLocale("fr");
     const french = find((await foldRuntime(rt)).nodes, "grid", "kids");
     expect(french.rows[0]?.label).toBe("Enfant 1");
@@ -422,7 +518,11 @@ describe("presentation fold: data grids", () => {
     expect(review.actions).toEqual({ add: false, remove: false, reorder: false });
     expect(review.rows.every((row) => !row.canRemove && !row.canMoveUp && !row.canMoveDown)).toBe(true);
     // The runtime's bounds win over the configuration's.
-    const widened = find((await foldRuntime(rt, "interactive", { dataGridRowBounds: { kids: { minRows: 0, maxRows: 5 } } })).nodes, "grid", "kids");
+    const widened = find(
+      (await foldRuntime(rt, "interactive", { dataGridRowBounds: { kids: { minRows: 0, maxRows: 5 } } })).nodes,
+      "grid",
+      "kids"
+    );
     expect(widened.canAdd).toBe(true);
   });
 
@@ -451,11 +551,29 @@ describe("presentation fold: data grids", () => {
     rt.setValues({ "kids[0].given": "Ada" });
     const output = await buildRuntimeRenderOutput(rt, "interactive");
     // An index-free path on a template field: the grid's, not a row's.
-    const errors: FormError[] = [{ id: "e1", code: "required", componentId: "given", path: parseComponentPath("kids.given"), stage: "field", source: "client" }];
+    const errors: FormError[] = [
+      {
+        id: "e1",
+        code: "required",
+        componentId: "given",
+        path: parseComponentPath("kids.given"),
+        stage: "field",
+        source: "client"
+      }
+    ];
     const root = rt.formRoot();
-    const withError = await buildRenderOutput({ mode: "interactive", root, state: rt.state(), resolver, errors, componentTree: new ComponentTree(root) });
+    const withError = await buildRenderOutput({
+      mode: "interactive",
+      root,
+      state: rt.state(),
+      resolver,
+      errors,
+      componentTree: new ComponentTree(root)
+    });
     expect(find(foldPresentation(output, { locale: "en" }).nodes, "grid", "kids").errorMessages).toEqual([]);
-    expect(find(foldPresentation(withError, { locale: "en" }).nodes, "grid", "kids").errorMessages).toEqual(["This field is required"]);
+    expect(find(foldPresentation(withError, { locale: "en" }).nodes, "grid", "kids").errorMessages).toEqual([
+      "This field is required"
+    ]);
   });
 
   it("folds a repeating section as a stacked grid", async () => {
@@ -506,7 +624,13 @@ describe("presentation fold: journeys", () => {
     texts: { continue: "Next", back: "Previous" },
     pages: [
       { id: "who", components: ["email", "name"] },
-      { id: "place", title: "Where you live", description: "Your home address", components: ["where"], texts: { continue: "Save and continue" } },
+      {
+        id: "place",
+        title: "Where you live",
+        description: "Your home address",
+        components: ["where"],
+        texts: { continue: "Save and continue" }
+      },
       { id: "done", title: "Finish", components: ["send"] }
     ]
   };
@@ -569,14 +693,26 @@ describe("presentation fold: journeys", () => {
   });
 
   it("draws the form whole under the Noop kit", async () => {
-    const output = await buildRenderOutput({ mode: "interactive", root: root(), state: new FormStateStore("en").snapshot(), resolver, journeyKit: NoopJourneyRenderKit, journey: view("who") });
+    const output = await buildRenderOutput({
+      mode: "interactive",
+      root: root(),
+      state: new FormStateStore("en").snapshot(),
+      resolver,
+      journeyKit: NoopJourneyRenderKit,
+      journey: view("who")
+    });
     const tree = foldPresentation(output, { locale: "en", journeyKit: NoopJourneyRenderKit });
     expect(tree.page).toBeUndefined();
     expect(tree.nodes.map((node) => node.id)).toEqual(["intro", "you", "where", "send"]);
   });
 
   it("folds a printed journey's path into one page per entry, each component once, members nested anywhere included", async () => {
-    const output = await buildRenderOutput({ mode: "readonly", root: root(), state: new FormStateStore("en").snapshot(), resolver });
+    const output = await buildRenderOutput({
+      mode: "readonly",
+      root: root(),
+      state: new FormStateStore("en").snapshot(),
+      resolver
+    });
     const tree = foldPresentation(output, {
       locale: "en",
       pages: [
@@ -584,8 +720,10 @@ describe("presentation fold: journeys", () => {
         { pageId: "place", title: "Where you live", members: ["where", "name"] }
       ]
     });
-    expect(shape(tree.nodes)).toEqual([{ "page:who": ["name", "email"] }, { "page:place": [{ "group:where": ["city", "postcode"] }] }]);
+    expect(shape(tree.nodes)).toEqual([
+      { "page:who": ["name", "email"] },
+      { "page:place": [{ "group:where": ["city", "postcode"] }] }
+    ]);
     expect(find(tree.nodes, "group", "where").level).toBe(2);
   });
 });
-

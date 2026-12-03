@@ -14,10 +14,7 @@ import { isRecord } from "../../core/util/values.js";
 
 /** Where the preview's answers come from. */
 export type PrintSampleSource =
-  | { kind: "none" }
-  | { kind: "try" }
-  | { kind: "scenario"; id: string }
-  | { kind: "pasted" };
+  { kind: "none" } | { kind: "try" } | { kind: "scenario"; id: string } | { kind: "pasted" };
 
 /** A sample source as the picker's option value: `none`, `try`, `pasted`, `scenario:<id>`. */
 export function sampleSourceValue(source: PrintSampleSource): string {

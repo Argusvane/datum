@@ -32,7 +32,9 @@ describe("icon sets", () => {
     for (const name of DATUM_ICON_NAMES) {
       const html = BUILTIN_ICONS.icon(name, { size: 16 });
       expect(html, name).toBeDefined();
-      expect(html, name).toContain('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"');
+      expect(html, name).toContain(
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"'
+      );
       expect(html, name).toContain('stroke="currentColor"');
       expect(html, name).toMatch(/<(path|circle|rect)/);
     }
@@ -68,10 +70,14 @@ describe("icon sets", () => {
       '<svg class="a&quot;b" viewBox="0 0 10 10" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 1h8"/></svg>'
     );
     // A glyph's own attrs win over the set's; the set's apply where the glyph names none.
-    const styled = svgIconSet("styled", {
-      undo: { viewBox: "0 0 10 10", body: "" },
-      redo: { viewBox: "0 0 10 10", body: "", attrs: 'stroke="red"' }
-    }, { attrs: 'stroke="blue"' });
+    const styled = svgIconSet(
+      "styled",
+      {
+        undo: { viewBox: "0 0 10 10", body: "" },
+        redo: { viewBox: "0 0 10 10", body: "", attrs: 'stroke="red"' }
+      },
+      { attrs: 'stroke="blue"' }
+    );
     expect(styled.icon("undo", { size: 8 })).toContain(' stroke="blue">');
     expect(styled.icon("redo", { size: 8 })).toContain(' stroke="red">');
     expect(styled.icon("redo", { size: 8 })).not.toContain("blue");

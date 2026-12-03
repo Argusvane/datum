@@ -78,7 +78,13 @@ export function presentationRoot(): ComponentNode {
           type: "fieldset",
           configuration: { label: "Money" },
           children: {
-            content: [{ id: "annual_income", type: "number", configuration: { label: "Annual income", required: true, max: INCOME_CEILING } }]
+            content: [
+              {
+                id: "annual_income",
+                type: "number",
+                configuration: { label: "Annual income", required: true, max: INCOME_CEILING }
+              }
+            ]
           }
         },
         { id: "approved_amount", type: "number", configuration: { label: "Approved amount" } }
@@ -94,7 +100,11 @@ export function workEmailAlias(): PresentationNode {
 
 /** The worked-out value on `income`: `annual_income`, from the page's own `m1`…`m3`. */
 export function incomeTotal(): PresentationNode {
-  return { id: "income_total", type: "journey-value", configuration: { to: "annual_income", value: incomeFormula(), label: "Annual income" } };
+  return {
+    id: "income_total",
+    type: "journey-value",
+    configuration: { to: "annual_income", value: incomeFormula(), label: "Annual income" }
+  };
 }
 
 /** The journey `apply`: an alias, a worked-out value a route reads, and a reused field. */
@@ -142,7 +152,11 @@ export function publicVariant(): Journey {
               ]
             }
           },
-          { id: "public_note", type: "html", configuration: { tag: "p", content: "We only use your email to reply to you." } }
+          {
+            id: "public_note",
+            type: "html",
+            configuration: { tag: "p", content: "We only use your email to reply to you." }
+          }
         ]
       }
     ]
@@ -173,7 +187,16 @@ export const incomeCeilingValidator = {
     const income = context.values["annual_income"];
     if (typeof income === "number" && income > 1000000) {
       return {
-        errors: [{ code: "max", componentId: "annual_income", path: "annual_income", stage: "plugin", source: "custom", parameters: { max: 1000000 } }]
+        errors: [
+          {
+            code: "max",
+            componentId: "annual_income",
+            path: "annual_income",
+            stage: "plugin",
+            source: "custom",
+            parameters: { max: 1000000 }
+          }
+        ]
       };
     }
     return { errors: [] };

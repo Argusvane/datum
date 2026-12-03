@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BuilderController, type InsertComponentEntry } from "../form-engine/builder/controller/builder-controller.js";
-import { DataModelImporter, formDataModel as importFormDataModel } from "../form-engine/builder/data/data-model-import.js";
+import {
+  DataModelImporter,
+  formDataModel as importFormDataModel
+} from "../form-engine/builder/data/data-model-import.js";
 import {
   dataModelClassifier,
   dataModelExample,
@@ -16,7 +19,11 @@ import {
   type DataModel
 } from "../form-engine/builder/data/data-model-plan.js";
 import { loadDataModelPlan } from "../form-engine/builder/data/data-model-plan-loader.js";
-import { classifyComponentForDataModel, dataModelFromForm, type DataModelClassification } from "../form-engine/builder/data-model/from-form.js";
+import {
+  classifyComponentForDataModel,
+  dataModelFromForm,
+  type DataModelClassification
+} from "../form-engine/builder/data-model/from-form.js";
 import { BuilderWords } from "../form-engine/builder/logic/builder-texts.js";
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
@@ -45,7 +52,9 @@ const box = (type: string): ComponentDefinition => ({
 });
 const DEFINITIONS: ComponentDefinition[] = [
   box("form"),
-  ...["text", "textarea", "number", "checkbox", "select", "radio", "checkboxes", "date", "email"].map((type) => leaf(type)),
+  ...["text", "textarea", "number", "checkbox", "select", "radio", "checkboxes", "date", "email"].map((type) =>
+    leaf(type)
+  ),
   box("container"),
   box("panel"),
   leaf("button", { capabilities: standardFieldCapabilities({ required: false }) }),
@@ -67,14 +76,20 @@ function form(): ComponentNode {
         { id: "age", type: "text", configuration: { label: "Age" } },
         { id: "stars", type: "host-rating", configuration: { label: "Stars" } },
         { id: "flair", type: "host-badge", configuration: { label: "Flair" } },
-        { id: "extras", type: "host-group", configuration: { label: "Extras" }, children: { content: [{ id: "note", type: "textarea", configuration: { label: "Note" } }] } },
+        {
+          id: "extras",
+          type: "host-group",
+          configuration: { label: "Extras" },
+          children: { content: [{ id: "note", type: "textarea", configuration: { label: "Note" } }] }
+        },
         { id: "send", type: "button", configuration: { label: "Send" } }
       ]
     }
   };
 }
 
-const controller = (): BuilderController => new BuilderController({ initialRoot: form(), componentDefinitions: DEFINITIONS });
+const controller = (): BuilderController =>
+  new BuilderController({ initialRoot: form(), componentDefinitions: DEFINITIONS });
 
 const SAMPLE = {
   name: "Ada",
@@ -164,7 +179,9 @@ describe("planDataModelAdd and planDataModelReplace plan what the import builds"
       expect(plan.entries.length).toBeGreaterThan(0);
       expect(plan.entries).toEqual(captured.entries);
       // The plan placed through the controller leaves the tree the import left.
-      expect(planned.requestInsertComponents(() => planDataModelAdd(planned, read(value)).entries, { select: "none" })).toBe(true);
+      expect(
+        planned.requestInsertComponents(() => planDataModelAdd(planned, read(value)).entries, { select: "none" })
+      ).toBe(true);
       expect(planned.snapshot()).toEqual(imported.snapshot());
       expect(plan.added.map((entry) => entry.componentId)).toEqual(plan.entries.map((entry) => entry.node.id));
       expect(plan.comparison.counts.new).toBeGreaterThan(0);
@@ -202,18 +219,26 @@ describe("planDataModelAdd and planDataModelReplace plan what the import builds"
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "tags", type: "checkboxes", configuration: { label: "Tags", options: [{ value: "a", label: "A" }] } }] }
+        children: {
+          content: [
+            { id: "tags", type: "checkboxes", configuration: { label: "Tags", options: [{ value: "a", label: "A" }] } }
+          ]
+        }
       },
       componentDefinitions: DEFINITIONS
     });
     const sample = { tags: { a: true, b: "x" } };
     const english = planDataModelAdd(target, read(sample));
     expect(english.entries).toEqual([]);
-    expect(english.skipped).toEqual([{ path: "tags.b", reason: "The form holds tags as something other than an object." }]);
+    expect(english.skipped).toEqual([
+      { path: "tags.b", reason: "The form holds tags as something other than an object." }
+    ]);
     const french = new BuilderWords();
     french.locale = "fr";
     french.catalog = { fr: { "dataModel.gen.notObject": "Le formulaire ne tient pas {path} comme un objet." } };
-    expect(planDataModelAdd(target, read(sample), french).skipped).toEqual([{ path: "tags.b", reason: "Le formulaire ne tient pas tags comme un objet." }]);
+    expect(planDataModelAdd(target, read(sample), french).skipped).toEqual([
+      { path: "tags.b", reason: "Le formulaire ne tient pas tags comme un objet." }
+    ]);
   });
 });
 
@@ -261,7 +286,13 @@ describe("formDataModel, the classifier and the generate options moved without a
       { id: "e", type: "nobody-knows", configuration: {} }
     ];
     expect(nodes.map(now)).toEqual(nodes.map(before));
-    expect(nodes.map(now)).toEqual([undefined, { role: "value", kind: "unknown" }, { role: "none" }, { role: "group" }, { role: "none" }]);
+    expect(nodes.map(now)).toEqual([
+      undefined,
+      { role: "value", kind: "unknown" },
+      { role: "none" },
+      { role: "group" },
+      { role: "none" }
+    ]);
   });
 
   it("hands the generator the ids the form claims, its types and templates, and the words", () => {
@@ -294,8 +325,12 @@ describe("the module's place", () => {
 
   it("is imported back by the import, which defines none of the three itself", () => {
     const source = readFileSync(join(dir, "data-model-import.ts"), "utf8");
-    expect(source).toMatch(/import \{ dataModelClassifier, dataModelGenerateOptions, formDataModel \} from "\.\/data-model-plan\.js";/);
-    expect(source).not.toMatch(/function (classifier|generateOptions|formDataModel|dataModelClassifier|dataModelGenerateOptions)\b/);
+    expect(source).toMatch(
+      /import \{ dataModelClassifier, dataModelGenerateOptions, formDataModel \} from "\.\/data-model-plan\.js";/
+    );
+    expect(source).not.toMatch(
+      /function (classifier|generateOptions|formDataModel|dataModelClassifier|dataModelGenerateOptions)\b/
+    );
   });
 
   it("loads through its loader as the same module, once", async () => {

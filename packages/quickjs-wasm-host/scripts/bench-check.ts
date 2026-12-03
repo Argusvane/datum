@@ -5,7 +5,12 @@
  * answer bytes, verdict and the structure/problem counts (or the sandbox error).
  */
 import os from "node:os";
-import { FORMULA_FUNCTION_NAMES, InProcessWasmHostAdapter, JsonWasmAbi, WASM_ABI_VERSION } from "@argusvane/datum-engine";
+import {
+  FORMULA_FUNCTION_NAMES,
+  InProcessWasmHostAdapter,
+  JsonWasmAbi,
+  WASM_ABI_VERSION
+} from "@argusvane/datum-engine";
 
 import { QuickJsWasmHostAdapter } from "../src/index.js";
 import { BENCH_FIXTURES } from "./bench-check-fixtures.js";
@@ -19,8 +24,22 @@ async function main(): Promise<void> {
   const only = process.argv[2];
   const abi = new JsonWasmAbi();
   const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
-  console.log(`ABI ${WASM_ABI_VERSION}; load average ${os.loadavg().map((load) => load.toFixed(1)).join(" ")}; warm = best of 5`);
-  console.log("fixture".padEnd(36), "req MiB", "parse", " inproc", "  qjs-cold", " qjs-warm", "answer B", "verdict / note");
+  console.log(
+    `ABI ${WASM_ABI_VERSION}; load average ${os
+      .loadavg()
+      .map((load) => load.toFixed(1))
+      .join(" ")}; warm = best of 5`
+  );
+  console.log(
+    "fixture".padEnd(36),
+    "req MiB",
+    "parse",
+    " inproc",
+    "  qjs-cold",
+    " qjs-warm",
+    "answer B",
+    "verdict / note"
+  );
   for (const fixture of BENCH_FIXTURES) {
     if (only !== undefined && !fixture.name.startsWith(only)) {
       continue;
@@ -68,12 +87,30 @@ async function main(): Promise<void> {
     }
     let summary = "";
     try {
-      const parsed = JSON.parse(answer) as { ok?: boolean; verdict?: string; structure?: unknown[]; problems?: unknown[]; error?: { code?: string } };
-      summary = parsed.ok === true ? `${parsed.verdict} structure=${parsed.structure?.length ?? "-"} problems=${parsed.problems?.length ?? 0}` : `error ${parsed.error?.code}`;
+      const parsed = JSON.parse(answer) as {
+        ok?: boolean;
+        verdict?: string;
+        structure?: unknown[];
+        problems?: unknown[];
+        error?: { code?: string };
+      };
+      summary =
+        parsed.ok === true
+          ? `${parsed.verdict} structure=${parsed.structure?.length ?? "-"} problems=${parsed.problems?.length ?? 0}`
+          : `error ${parsed.error?.code}`;
     } catch {
       summary = "unparsable";
     }
-    console.log(fixture.name.padEnd(36), (bytes / 1048576).toFixed(2).padStart(7), parse, inproc, cold.padStart(10), warm.padStart(9), String(Buffer.byteLength(answer)).padStart(8), summary + note);
+    console.log(
+      fixture.name.padEnd(36),
+      (bytes / 1048576).toFixed(2).padStart(7),
+      parse,
+      inproc,
+      cold.padStart(10),
+      warm.padStart(9),
+      String(Buffer.byteLength(answer)).padStart(8),
+      summary + note
+    );
   }
 }
 

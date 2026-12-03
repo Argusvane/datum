@@ -5,7 +5,14 @@
  */
 import type { ComponentNode } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { buildDataPaths, holdsData, DATA_KEY_PROPERTY, dataKeyProblemOf, findDataKeyProblems, type DataKeyProblem } from "../../core/tree/data-scope.js";
+import {
+  buildDataPaths,
+  holdsData,
+  DATA_KEY_PROPERTY,
+  dataKeyProblemOf,
+  findDataKeyProblems,
+  type DataKeyProblem
+} from "../../core/tree/data-scope.js";
 import { sameData } from "../../core/localization/locale-documents.js";
 import { isValidComponentId } from "../../core/tree/component-id.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
@@ -77,7 +84,12 @@ export function rowBoundOf(value: unknown): number | undefined {
  * edited data key with the new id. The Save's checks ({@link validateId},
  * {@link checkDataKeyFor}) and {@link renameId}'s.
  */
-export function renameDataProblem(controller: ControllerInternals, currentId: string, nextId: string, configuration?: unknown): string | undefined {
+export function renameDataProblem(
+  controller: ControllerInternals,
+  currentId: string,
+  nextId: string,
+  configuration?: unknown
+): string | undefined {
   return dataPathProblemAfter(controller, (tree) => {
     const node = tree.find(currentId);
     if (node) {
@@ -111,7 +123,10 @@ export function checkDataKeyFor(controller: ControllerInternals, componentId: st
   }
   const node = controller.editor.componentTree().find(componentId);
   const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
-  return renameDataProblem(controller, componentId, seatAfterSave(controller, componentId), { ...configuration, [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited });
+  return renameDataProblem(controller, componentId, seatAfterSave(controller, componentId), {
+    ...configuration,
+    [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited
+  });
 }
 
 /**
@@ -125,7 +140,8 @@ export function checkScopeDataFor(controller: ControllerInternals, componentId: 
   if (!draft) {
     return undefined;
   }
-  const read = (configuration: unknown): unknown => (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
+  const read = (configuration: unknown): unknown =>
+    (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
   if (sameData(read(draft.configuration), read(controller.editor.componentTree().find(componentId)?.configuration))) {
     return undefined;
   }
@@ -144,7 +160,9 @@ export function dataPlaceErrorFor(controller: ControllerInternals, componentId: 
  */
 export function seatAfterSave(controller: ControllerInternals, componentId: string): string {
   const nextId = (controller.drafts.get(componentId)?.id ?? componentId).trim();
-  return nextId !== componentId && isValidComponentId(nextId) && !controller.editor.componentTree().find(nextId) ? nextId : componentId;
+  return nextId !== componentId && isValidComponentId(nextId) && !controller.editor.componentTree().find(nextId)
+    ? nextId
+    : componentId;
 }
 
 /**
@@ -155,11 +173,19 @@ export function seatAfterSave(controller: ControllerInternals, componentId: stri
  * component's own record and the value: a setting's path segments (`configuration` and the
  * records its dots make), one for a single rule, none for the whole `rules` or `children`.
  */
-export function assertFitsAt(controller: ControllerInternals, componentId: string, levels: number, value: unknown, what: string): void {
+export function assertFitsAt(
+  controller: ControllerInternals,
+  componentId: string,
+  levels: number,
+  value: unknown,
+  what: string
+): void {
   // A component's record sits three levels under its parent's: `children`, the slot's list, itself.
   const holder = 3 * controller.editor.componentTree().ancestorsOf(componentId).length + 1 + levels;
   if (holder > NESTING_MAX || nestsPast(value, NESTING_MAX - holder)) {
-    throw new Error(`${what} nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`);
+    throw new Error(
+      `${what} nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`
+    );
   }
 }
 
@@ -170,7 +196,10 @@ export function assertFitsAt(controller: ControllerInternals, componentId: strin
  * not the edit's, so they never hold it up; the Data workspace lists those. An edit that nests
  * components past the server's depth is a problem too ({@link componentDepthProblem}).
  */
-export function dataPathProblemAfter(controller: ControllerInternals, mutate: (tree: ComponentTree) => void): string | undefined {
+export function dataPathProblemAfter(
+  controller: ControllerInternals,
+  mutate: (tree: ComponentTree) => void
+): string | undefined {
   const committed = controller.editor.snapshot();
   const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
   const before = new Set(findDataKeyProblems(committed).map(keyOf));
@@ -180,14 +209,16 @@ export function dataPathProblemAfter(controller: ControllerInternals, mutate: (t
   }
   return (
     structureProblem(committed, after) ??
-    findDataKeyProblems(after).find(
-      (problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem))
-    )?.message
+    findDataKeyProblems(after).find((problem) => problem.code !== "invalid-key" && !before.has(keyOf(problem)))?.message
   );
 }
 
 /** The committed tree with `mutate` made on a scratch copy; `undefined` when the edit itself is refused, and the real attempt reports why. */
-export function scratchAfter(controller: ControllerInternals, committed: ComponentNode, mutate: (tree: ComponentTree) => void): ComponentNode | undefined {
+export function scratchAfter(
+  controller: ControllerInternals,
+  committed: ComponentNode,
+  mutate: (tree: ComponentTree) => void
+): ComponentNode | undefined {
   const scratch = scratchTreeOf(committed);
   try {
     mutate(scratch);

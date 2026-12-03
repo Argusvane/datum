@@ -98,7 +98,10 @@ export const adversarialValueVectors: ParityVector[] = [
   { id: "adv-negative-zero-age", context: { formId: "f", values: { email: "a@b.co", age: -0 } } },
   { id: "adv-nan-age", context: { formId: "f", values: { email: "a@b.co", age: Number.NaN } } },
   { id: "adv-infinity-age", context: { formId: "f", values: { email: "a@b.co", age: Number.POSITIVE_INFINITY } } },
-  { id: "adv-negative-infinity-age", context: { formId: "f", values: { email: "a@b.co", age: Number.NEGATIVE_INFINITY } } },
+  {
+    id: "adv-negative-infinity-age",
+    context: { formId: "f", values: { email: "a@b.co", age: Number.NEGATIVE_INFINITY } }
+  },
   { id: "adv-text-age-in-range", context: { formId: "f", values: { email: "a@b.co", age: "30" } } },
   { id: "adv-text-age-out-of-range", context: { formId: "f", values: { email: "a@b.co", age: "5" } } },
   { id: "adv-text-age-spaces", context: { formId: "f", values: { email: "a@b.co", age: " 30 " } } },
@@ -118,7 +121,13 @@ export const adversarialValueVectors: ParityVector[] = [
   { id: "adv-newsletter-one", context: { formId: "f", values: { email: "", wantsNewsletter: 1 } } },
   { id: "adv-newsletter-null-blank-email", context: { formId: "f", values: { email: "", wantsNewsletter: null } } },
   { id: "adv-undefined-entries", context: { formId: "f", values: { email: undefined, age: undefined } } },
-  { id: "adv-proto-key", context: { formId: "f", values: JSON.parse('{"__proto__":{"polluted":1},"email":"a@b.co","age":30}') as Record<string, unknown> } },
+  {
+    id: "adv-proto-key",
+    context: {
+      formId: "f",
+      values: JSON.parse('{"__proto__":{"polluted":1},"email":"a@b.co","age":30}') as Record<string, unknown>
+    }
+  },
   { id: "adv-constructor-key", context: { formId: "f", values: { constructor: "x", email: "a@b.co", age: 30 } } },
   { id: "adv-unknown-key", context: { formId: "f", values: { rogue: 1, email: "a@b.co", age: 30 } } },
   { id: "adv-boundary-18", context: { formId: "f", values: { email: "a@b.co", age: 18 } } },

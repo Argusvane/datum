@@ -112,7 +112,9 @@ export async function registerCredential(options: RegisterCredentialOptions): Pr
       challenge = bytesOf(options.challenge);
     } else {
       challenge = new Uint8Array(32);
-      (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto?.getRandomValues?.(challenge);
+      (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto?.getRandomValues?.(
+        challenge
+      );
     }
   } catch (error) {
     throw new WebAuthnError("protocol", "The challenge or the user handle is not base64url.", error);
@@ -157,12 +159,16 @@ export async function registerCredential(options: RegisterCredentialOptions): Pr
   const response = created.response as AuthenticatorAttestationResponse & AttestationExtras;
   const spki = response.getPublicKey?.();
   if (!spki) {
-    throw new WebAuthnError("unsupported", "This browser did not expose the credential's public key (getPublicKey); the attestation would need CBOR parsing.");
+    throw new WebAuthnError(
+      "unsupported",
+      "This browser did not expose the credential's public key (getPublicKey); the attestation would need CBOR parsing."
+    );
   }
   const authenticatorData = response.getAuthenticatorData?.();
   const parsed = authenticatorData ? parseAuthenticatorData(new Uint8Array(authenticatorData)) : undefined;
   const flags = parsed?.flags ?? { userVerified: false, backupEligible: false, backedUp: false };
-  const attachment = (created as PublicKeyCredential & { authenticatorAttachment?: string | null }).authenticatorAttachment;
+  const attachment = (created as PublicKeyCredential & { authenticatorAttachment?: string | null })
+    .authenticatorAttachment;
   const transports = response.getTransports?.() ?? [];
   return {
     id: bytesToBase64Url(new Uint8Array(created.rawId)),

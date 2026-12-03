@@ -1,7 +1,4 @@
-import type {
-  PdfRenditionContribution,
-  PdfRenditionDeclaration
-} from "../../core/schema/contracts.js";
+import type { PdfRenditionContribution, PdfRenditionDeclaration } from "../../core/schema/contracts.js";
 
 /**
  * Plugin-contributed PDF renditions, keyed by the component type they extend.

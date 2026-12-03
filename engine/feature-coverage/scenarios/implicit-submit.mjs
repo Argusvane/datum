@@ -15,9 +15,17 @@ export default {
     const url = t.page.url();
     await t.click("#email");
     await t.key("Enter");
-    t.equal((await t.errors()).map((e) => e.path), ["email"], "VAL-03: Enter checked the form: the required box is in error");
+    t.equal(
+      (await t.errors()).map((e) => e.path),
+      ["email"],
+      "VAL-03: Enter checked the form: the required box is in error"
+    );
     await t.expectFocus({ region: "summary" }, "VAL-03: and focus is in the error summary");
-    t.equal([t.page.url(), await t.page.evaluate(() => window.__stayed)], [url, true], "VAL-03: the page did not navigate");
+    t.equal(
+      [t.page.url(), await t.page.evaluate(() => window.__stayed)],
+      [url, true],
+      "VAL-03: the page did not navigate"
+    );
     const link = await t.query("[data-datum-summary] a[href]");
     t.equal(link.length, 1, "VAL-03: the summary lists the error");
     await t.shared("implicit submission, summary focus");

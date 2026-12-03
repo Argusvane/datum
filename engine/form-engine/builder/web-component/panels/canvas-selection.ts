@@ -53,18 +53,31 @@ function loadMoveUi(): Promise<MoveUiModule> {
 }
 
 /** The selection bar's actions, in its order. */
-export const SELECTION_ACTIONS: ReadonlyArray<{ id: "up" | "down" | "move" | "duplicate" | "logic" | "delete"; label: BuilderTextKey; tip?: BuilderTextKey; glyph: string }> = [
+export const SELECTION_ACTIONS: ReadonlyArray<{
+  id: "up" | "down" | "move" | "duplicate" | "logic" | "delete";
+  label: BuilderTextKey;
+  tip?: BuilderTextKey;
+  glyph: string;
+}> = [
   { id: "up", label: "common.moveUp", glyph: "M12 19V5M6 11l6-6 6 6" },
   { id: "down", label: "common.moveDown", glyph: "M12 5v14M6 13l6 6 6-6" },
   // Anywhere it may go; the dialog's and the move mode's words are the chunk's.
-  { id: "move", label: "canvas.action.move", tip: "canvas.action.moveTip", glyph: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" },
+  {
+    id: "move",
+    label: "canvas.action.move",
+    tip: "canvas.action.moveTip",
+    glyph: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"
+  },
   { id: "duplicate", label: "canvas.action.duplicate", glyph: "M9 9h11v11H9zM5 15H4V4h11v1" },
   { id: "logic", label: "canvas.action.logic", glyph: "M6 3v6a3 3 0 003 3h6a3 3 0 013 3v6M6 21v-2M18 3v2" },
   { id: "delete", label: "common.delete", glyph: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" }
 ];
 
 /** The Delete action for the selection now: the mode's (see {@link deleteAction}) when it names it. */
-function deleteActionFor(canvas: CanvasInternals, componentId: string | undefined): { label: string; run(): void } | undefined {
+function deleteActionFor(
+  canvas: CanvasInternals,
+  componentId: string | undefined
+): { label: string; run(): void } | undefined {
   const action = canvas.deleteActionValue;
   return action && componentId !== undefined && action.componentId === componentId ? action : undefined;
 }
@@ -106,7 +119,13 @@ export function runSelectionAction(canvas: CanvasInternals, action: string): voi
       return;
     case "logic":
       if (canvas.canvasFeaturesValue.logic) {
-        canvas.dispatchEvent(new CustomEvent<{ componentId: string }>("canvas-add-logic", { detail: { componentId: selected }, bubbles: true, composed: true }));
+        canvas.dispatchEvent(
+          new CustomEvent<{ componentId: string }>("canvas-add-logic", {
+            detail: { componentId: selected },
+            bubbles: true,
+            composed: true
+          })
+        );
       }
       return;
     case "delete": {
@@ -128,7 +147,10 @@ export function runSelectionAction(canvas: CanvasInternals, action: string): voi
 function openDeleteConfirm(canvas: CanvasInternals, componentId: string): void {
   const controller = canvas.ctrl;
   const host = canvas.root.querySelector<HTMLElement>("[data-canvas-prompt]");
-  const pending = controller && !controller.isFixedNode(componentId) ? describeDelete(controller, componentId, canvas.wordsFor(undefined)) : undefined;
+  const pending =
+    controller && !controller.isFixedNode(componentId)
+      ? describeDelete(controller, componentId, canvas.wordsFor(undefined))
+      : undefined;
   if (!host || !controller || !pending) {
     return;
   }
@@ -199,7 +221,9 @@ export function editOptionsOf(canvas: CanvasInternals, componentId: string): voi
 export function openOptionsEditorOn(canvas: CanvasInternals, componentId: string): void {
   canvas.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
   const scope = canvas.getRootNode() as ParentNode;
-  (scope.querySelector?.(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement | null | undefined)?.editOptions(componentId);
+  (
+    scope.querySelector?.(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement | null | undefined
+  )?.editOptions(componentId);
 }
 
 // --- Move to... and the keyboard move mode ----------------------------------------
@@ -215,7 +239,11 @@ export function withMover(canvas: CanvasInternals, run: (mover: CanvasMoveType) 
   }
   // Asked of the canvas as it stood: Try it turned on, the selection moved or another form loaded
   // while the chunk came, and the ask is dropped.
-  const ticket = hold(formLoad(() => canvas.ctrl), () => canvas.ctrl?.selectedComponentId(), () => canvas.previewing);
+  const ticket = hold(
+    formLoad(() => canvas.ctrl),
+    () => canvas.ctrl?.selectedComponentId(),
+    () => canvas.previewing
+  );
   void loadMoveUi().then(
     (module) => {
       canvas.mover ??= new module.CanvasMove(moverHost(canvas));
@@ -253,7 +281,10 @@ function moverHost(canvas: CanvasInternals): CanvasMoveHost {
 }
 
 /** Arrow keys walk the components in reading order; the selection says where it landed. */
-export function stepSelection(canvas: CanvasInternals, to: "next" | "previous" | "first" | "last" | "in" | "out"): void {
+export function stepSelection(
+  canvas: CanvasInternals,
+  to: "next" | "previous" | "first" | "last" | "in" | "out"
+): void {
   const controller = canvas.ctrl;
   if (!controller) {
     return;
@@ -285,7 +316,13 @@ export function stepSelection(canvas: CanvasInternals, to: "next" | "previous" |
     }
   } else {
     index =
-      to === "first" ? 0 : to === "last" ? order.length - 1 : at < 0 ? 0 : Math.min(order.length - 1, Math.max(0, at + (to === "next" ? 1 : -1)));
+      to === "first"
+        ? 0
+        : to === "last"
+          ? order.length - 1
+          : at < 0
+            ? 0
+            : Math.min(order.length - 1, Math.max(0, at + (to === "next" ? 1 : -1)));
   }
   const target = order[index]!;
   const go = (): void => {
@@ -294,7 +331,12 @@ export function stepSelection(canvas: CanvasInternals, to: "next" | "previous" |
       if (announce) {
         // The root that owns its chrome is said as its chrome is named.
         const label = ownsChrome && target === view ? owner.label : target.label || target.id;
-        announce.textContent = canvas.words.text("canvas.position", { label, type: target.type, n: index + 1, total: order.length });
+        announce.textContent = canvas.words.text("canvas.position", {
+          label,
+          type: target.type,
+          n: index + 1,
+          total: order.length
+        });
       }
     }
   };

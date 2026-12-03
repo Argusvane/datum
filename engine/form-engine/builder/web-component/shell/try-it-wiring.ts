@@ -32,7 +32,9 @@ export function canvasTryable(shell: ShellInternals): boolean {
   if (workspace !== "form" && (!isDesignerWorkspace(workspace) || shell.activeMode.id === PRIMARY_BUILDER_MODE)) {
     return false;
   }
-  return shell.surfaces.get(shell.activeMode) === undefined || shell.surfaceOptions.get(shell.activeMode)?.tryable === true;
+  return (
+    shell.surfaces.get(shell.activeMode) === undefined || shell.surfaceOptions.get(shell.activeMode)?.tryable === true
+  );
 }
 
 /** The mode lending `tryIt.pdf` (the PDF designer), on the page or not: Try it's Preview PDF prints through it. */
@@ -71,9 +73,9 @@ export function syncPreviewChrome(shell: ShellInternals): void {
   if (frame) {
     const frameId = typeof chrome?.frame === "string" ? chrome.frame : chrome?.frame?.id;
     const options = `<option value="">${escapeHtml(shell.words.text("view.chrome.frameNone"))}</option>${controller
-        .frameChoices()
-        .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
-        .join("")}`;
+      .frameChoices()
+      .map((option) => `<option value="${escapeHtml(option.id)}">${escapeHtml(option.label)}</option>`)
+      .join("")}`;
     if (frame.dataset.options !== options) {
       frame.innerHTML = options;
       frame.dataset.options = options;
@@ -119,7 +121,8 @@ export function syncTrySubmission(shell: ShellInternals): void {
     return;
   }
   const settings = shell.ctrl.trySubmission();
-  const read = (path: string): unknown => path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], settings);
+  const read = (path: string): unknown =>
+    path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], settings);
   for (const control of section.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-try-setting]")) {
     const next = String(read(control.dataset.trySetting!) ?? "");
     if (control.value !== next) {
@@ -143,7 +146,9 @@ export function readTrySubmission(shell: ShellInternals, target: HTMLElement): v
   }
   let value: unknown;
   if (set) {
-    value = [...set.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((box) => box.checked).map((box) => box.value);
+    value = [...set.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      .filter((box) => box.checked)
+      .map((box) => box.value);
     if ((value as string[]).length === 0) {
       // One end at least: the box just cleared stays ticked.
       (target as HTMLInputElement).checked = true;

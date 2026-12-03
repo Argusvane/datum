@@ -42,7 +42,12 @@ async function named(t) {
   const nodes = await t.ax();
   const controls = nodes.filter((node) => !node.ignored && CONTROL_ROLES.has(node.role));
   for (const node of controls) {
-    if (node.name.trim() === "") problems.push({ rule: "names", message: `a ${node.role} with no accessible name`, at: await t.describeBackend(node.backendId) });
+    if (node.name.trim() === "")
+      problems.push({
+        rule: "names",
+        message: `a ${node.role} with no accessible name`,
+        at: await t.describeBackend(node.backendId)
+      });
   }
   problems.push(...(await t.fc("labels")));
   return { name: "names", ok: problems.length === 0, controls: controls.length, problems };
@@ -54,7 +59,8 @@ async function runtime(t) {
   // load starts a new list, so an index kept across loads would skip the next form's first ones.
   const events = await t.fc("takeBindingErrors");
   for (const event of events) {
-    if (event.type === "datum-binding-error") problems.push({ rule: "runtime", message: `datum-binding-error ${JSON.stringify(event.detail)}` });
+    if (event.type === "datum-binding-error")
+      problems.push({ rule: "runtime", message: `datum-binding-error ${JSON.stringify(event.detail)}` });
   }
   return { name: "runtime", ok: problems.length === 0, problems };
 }

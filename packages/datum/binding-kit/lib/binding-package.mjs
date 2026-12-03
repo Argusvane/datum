@@ -21,12 +21,17 @@ export function configProblems(config) {
   const problems = [];
   if (!config || typeof config !== "object") return ["package.json has no datumBinding block"];
   const text = (key) => typeof config[key] === "string" && config[key].trim() !== "";
-  if (!text("id") || !ID_PATTERN.test(config.id)) problems.push('datumBinding.id must be a lower-case id such as "govuk"');
+  if (!text("id") || !ID_PATTERN.test(config.id))
+    problems.push('datumBinding.id must be a lower-case id such as "govuk"');
   if (!text("designSystem")) problems.push("datumBinding.designSystem must name the design system");
-  if (!text("release")) problems.push("datumBinding.release must name the pinned release (informational: the pinned devDependency)");
-  if (!text("bundle") || !/\.js$/.test(config.bundle)) problems.push('datumBinding.bundle must be the ES module the build writes, such as "dist/govuk.js"');
-  if (!text("global") || !GLOBAL_PATTERN.test(config.global)) problems.push('datumBinding.global must be the IIFE global name, such as "DatumBindingGovuk"');
-  if (typeof config.budgetKb !== "number" || !(config.budgetKb > 0)) problems.push("datumBinding.budgetKb must be the gzip budget of the bundle in KB (a positive number)");
+  if (!text("release"))
+    problems.push("datumBinding.release must name the pinned release (informational: the pinned devDependency)");
+  if (!text("bundle") || !/\.js$/.test(config.bundle))
+    problems.push('datumBinding.bundle must be the ES module the build writes, such as "dist/govuk.js"');
+  if (!text("global") || !GLOBAL_PATTERN.test(config.global))
+    problems.push('datumBinding.global must be the IIFE global name, such as "DatumBindingGovuk"');
+  if (typeof config.budgetKb !== "number" || !(config.budgetKb > 0))
+    problems.push("datumBinding.budgetKb must be the gzip budget of the bundle in KB (a positive number)");
   return problems;
 }
 
@@ -36,12 +41,18 @@ export function loadBindingPackage(idOrDir) {
   const dir = byPath ? resolve(idOrDir) : join(BINDINGS_ROOT, idOrDir);
   const id = byPath ? basename(dir) : idOrDir;
   const file = join(dir, "package.json");
-  if (!existsSync(file)) throw new Error(`no binding "${id}": ${file} does not exist (bindings: ${listBindings().join(", ") || "none"})`);
+  if (!existsSync(file))
+    throw new Error(`no binding "${id}": ${file} does not exist (bindings: ${listBindings().join(", ") || "none"})`);
   const manifest = JSON.parse(readFileSync(file, "utf8"));
   const config = manifest.datumBinding;
   const assetsFile = join(dir, "binding-check.json");
   const assets = existsSync(assetsFile) ? JSON.parse(readFileSync(assetsFile, "utf8")) : {};
-  const entry = [assets.binding && resolve(dir, assets.binding), config?.entry && resolve(dir, config.entry), join(dir, "src", "index.ts"), join(dir, "src", "binding.ts")].find((p) => p && existsSync(p));
+  const entry = [
+    assets.binding && resolve(dir, assets.binding),
+    config?.entry && resolve(dir, config.entry),
+    join(dir, "src", "index.ts"),
+    join(dir, "src", "binding.ts")
+  ].find((p) => p && existsSync(p));
   return {
     id,
     isDatum: false,

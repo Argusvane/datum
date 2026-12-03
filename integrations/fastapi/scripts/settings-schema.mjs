@@ -14,8 +14,19 @@ export const SETTINGS_SCHEMA_DIR = join("packages", "argusvane-datum-core", "src
 // Every top-level property of DatumConfig (datum_core.config.models): the areas plus the four scalar settings; the parse
 // check holds the published schema to all of them.
 export const SETTINGS_AREAS = [
-  "runtime", "host", "submissions", "forms", "web", "builder", "pdf", "bindings", "tsa",
-  "enabled", "silenced_checks", "strict_env", "workers_expected"
+  "runtime",
+  "host",
+  "submissions",
+  "forms",
+  "web",
+  "builder",
+  "pdf",
+  "bindings",
+  "tsa",
+  "enabled",
+  "silenced_checks",
+  "strict_env",
+  "workers_expected"
 ];
 
 const fastapiRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,7 +37,18 @@ export const SETTINGS_SCHEMA_TARGET = join(fastapiRoot, SETTINGS_SCHEMA_DIR, SET
 /** The command that writes the schema to `out`, run from the Python workspace. */
 export const settingsSchemaCommand = (out) => ({
   command: "uv",
-  args: ["run", "--frozen", "--no-sync", "--package", "argusvane-datum-core", "python", "-m", "datum_core.config.schema", "--out", out],
+  args: [
+    "run",
+    "--frozen",
+    "--no-sync",
+    "--package",
+    "argusvane-datum-core",
+    "python",
+    "-m",
+    "datum_core.config.schema",
+    "--out",
+    out
+  ],
   cwd: fastapiRoot
 });
 
@@ -38,7 +60,10 @@ export const checkSettingsSchema = (text) => {
   } catch (error) {
     throw new Error(`settings schema is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const properties = parsed && typeof parsed === "object" && parsed.properties && typeof parsed.properties === "object" ? parsed.properties : {};
+  const properties =
+    parsed && typeof parsed === "object" && parsed.properties && typeof parsed.properties === "object"
+      ? parsed.properties
+      : {};
   for (const area of SETTINGS_AREAS) {
     if (!(area in properties)) {
       throw new Error(`settings schema does not list the settings area "${area}"`);
@@ -66,8 +91,14 @@ export const writeSettingsSchema = ({ target, run = defaultRun, log = console.lo
   const { command, args, cwd } = settingsSchemaCommand(target);
   const result = run(command, args, { cwd });
   if (result.error || result.status !== 0) {
-    const detail = String(result.stderr || result.error?.message || "").trim().split("\n").slice(-3).join(" | ");
-    return skip(`datum_core.config.schema did not run (${detail || `exit ${result.status}`}); sync the workspace with uv sync --all-packages --frozen`);
+    const detail = String(result.stderr || result.error?.message || "")
+      .trim()
+      .split("\n")
+      .slice(-3)
+      .join(" | ");
+    return skip(
+      `datum_core.config.schema did not run (${detail || `exit ${result.status}`}); sync the workspace with uv sync --all-packages --frozen`
+    );
   }
   if (!existsSync(target)) {
     return skip("the module exited cleanly but wrote no file");
@@ -81,7 +112,12 @@ export const writeSettingsSchema = ({ target, run = defaultRun, log = console.lo
 };
 
 /** Run as a command: writes the schema, and exits 1 when it could not be written. */
-export const main = ({ target = SETTINGS_SCHEMA_TARGET, run = defaultRun, log = console.log, error = console.error } = {}) => {
+export const main = ({
+  target = SETTINGS_SCHEMA_TARGET,
+  run = defaultRun,
+  log = console.log,
+  error = console.error
+} = {}) => {
   const outcome = writeSettingsSchema({ target, run, log });
   if (outcome.status !== "written") {
     error(`fastapi: ${SETTINGS_SCHEMA_FILE} was not written: ${outcome.reason}`);

@@ -13,10 +13,25 @@
  * the sandbox run, so a formula the agent is told parses is one the person's form runs.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
-import { kernelIsExpressionTree, kernelJsonTypeOf, kernelRiskGuardParser, kernelRiskyPatternMessage, kernelRuleShape } from "../../core/expressions/compile.js";
+import {
+  kernelIsExpressionTree,
+  kernelJsonTypeOf,
+  kernelRiskGuardParser,
+  kernelRiskyPatternMessage,
+  kernelRuleShape
+} from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
-import type { FormulaFunctionSignature, FormulaParseResult, FormulaPathRef } from "../../core/expressions/formula-types.js";
-import { formulaFieldsOf, isKnownFormulaPath, suggestFormulaField, type FormulaField } from "../../builder/formula/formula-fields.js";
+import type {
+  FormulaFunctionSignature,
+  FormulaParseResult,
+  FormulaPathRef
+} from "../../core/expressions/formula-types.js";
+import {
+  formulaFieldsOf,
+  isKnownFormulaPath,
+  suggestFormulaField,
+  type FormulaField
+} from "../../builder/formula/formula-fields.js";
 import { ruleText } from "../../builder/property-editor/rule-source.js";
 import { builderText, formulaErrorText } from "../../builder/logic/builder-texts.js";
 import { ToolRefusal } from "../tool-types.js";
@@ -24,7 +39,8 @@ import type { BuilderCallScope } from "./context.js";
 import type { FormulaProblem, RuleKey } from "./types.js";
 
 /** Ends every `formula-error` hint. */
-export const FEEL_PRIMER = "FEEL: `and`/`or`/`not()`, `=` for equality (not `==`), strings in double quotes, field ids as bare names.";
+export const FEEL_PRIMER =
+  "FEEL: `and`/`or`/`not()`, `=` for equality (not `==`), strings in double quotes, field ids as bare names.";
 
 /** The whole `ComponentRules` key set, in that order. */
 export const RULE_KEYS: readonly RuleKey[] = [
@@ -42,7 +58,15 @@ export const RULE_KEYS: readonly RuleKey[] = [
 ];
 
 /** The keys a yes-or-no formula holds: the lint warns when one would not answer true or false. */
-const CONDITION_KEYS: readonly string[] = ["visibleWhen", "requiredWhen", "enabledWhen", "readonlyWhen", "validWhen", "navigationGating", "filter"];
+const CONDITION_KEYS: readonly string[] = [
+  "visibleWhen",
+  "requiredWhen",
+  "enabledWhen",
+  "readonlyWhen",
+  "validWhen",
+  "navigationGating",
+  "filter"
+];
 
 /** Whether the rule `key` is a condition. */
 export function isCondition(key: string): boolean {
@@ -72,9 +96,16 @@ export interface FormulaChecker {
   /** Parses one stored rule (bare text or `{ formula, run }`); blank text parses (the rule goes); any other value (an expression tree among them) is a problem. */
   parseRule(scope: BuilderCallScope, rule: RuleRef & { source: unknown }): RuleParse;
   /** `unknownField` warnings for the names a parsed rule reads. */
-  unknownFields(scope: BuilderCallScope, rule: RuleRef & { formula: string; paths: readonly FormulaPathRef[] }, pending?: PendingNames): FormulaProblem[];
+  unknownFields(
+    scope: BuilderCallScope,
+    rule: RuleRef & { formula: string; paths: readonly FormulaPathRef[] },
+    pending?: PendingNames
+  ): FormulaProblem[];
   /** The editor's lint, or `undefined` when its chunk is not on the page (check_form then lists `lint` as skipped). */
-  lintRule(scope: BuilderCallScope, rule: RuleRef & { formula: string; parsed: FormulaParseResult }): FormulaProblem[] | undefined;
+  lintRule(
+    scope: BuilderCallScope,
+    rule: RuleRef & { formula: string; parsed: FormulaParseResult }
+  ): FormulaProblem[] | undefined;
   /** The `formula-error` refusal over every failure a pass saw; `partial` adds set_properties' last sentence. */
   refusal(problems: readonly FormulaProblem[], options?: { partial?: boolean; extra?: string }): ToolRefusal;
 }
@@ -155,7 +186,13 @@ function fieldsOf(scope: BuilderCallScope): FormulaNames {
  * (a name that is both an id and another field's data path is the id's). `undefined` when no
  * field is stored there.
  */
-function holderOf(path: string, ids: ReadonlySet<string>, holders: ReadonlyMap<string, string>, pending: PendingNames | undefined, added: ReadonlySet<string>): string | undefined {
+function holderOf(
+  path: string,
+  ids: ReadonlySet<string>,
+  holders: ReadonlyMap<string, string>,
+  pending: PendingNames | undefined,
+  added: ReadonlySet<string>
+): string | undefined {
   for (let at = path.length; at > 0; at -= 1) {
     if (at < path.length && path.charAt(at) !== "." && path.charAt(at) !== "[") {
       continue;
@@ -198,7 +235,13 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
           // tree among them) as `invalidRule`; a form loaded with one is not clean.
           return { ok: false, formula: "", problem: invalidShapeProblem(rule, rule.source) };
         }
-        return { ok: true, formula: "", blank: rule.source === undefined || rule.source === null, paths: [], parsed: { ok: true, expression: undefined, paths: [] } };
+        return {
+          ok: true,
+          formula: "",
+          blank: rule.source === undefined || rule.source === null,
+          paths: [],
+          parsed: { ok: true, expression: undefined, paths: [] }
+        };
       }
       // The same parser the compile runs: a literal pattern of a catastrophic shape does not parse.
       const parsed = kernelRiskGuardParser(kernelParseFormula, undefined)(text, [...signatures()]);
@@ -208,7 +251,10 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
           formula: text,
           code: parsed.code,
           // The builder's own table has no sentence for a risky pattern (the formula editor's chunk does); the kernel's wording stands in.
-          message: parsed.code === "pattern.risky" ? kernelRiskyPatternMessage(String(parsed.params?.pattern ?? "")) : formulaErrorText(parsed.code, parsed.params, scope.words.options()),
+          message:
+            parsed.code === "pattern.risky"
+              ? kernelRiskyPatternMessage(String(parsed.params?.pattern ?? ""))
+              : formulaErrorText(parsed.code, parsed.params, scope.words.options()),
           start: parsed.start,
           end: parsed.end
         };
@@ -233,7 +279,10 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
         // A field's data path is not a name a formula reads, even where it starts with a
         // container's id (`billing.street` under `billing`): the id that holds it is.
         const holder = holderOf(path, ids, holders, pending, added);
-        if (holder === undefined && (isKnownFormulaPath(path, fields) || knownByPrefix(path, ids) || knownByPrefix(path, added))) {
+        if (
+          holder === undefined &&
+          (isKnownFormulaPath(path, fields) || knownByPrefix(path, ids) || knownByPrefix(path, added))
+        ) {
           continue;
         }
         const key = `${ref.start}:${ref.end}`;
@@ -243,7 +292,14 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
         reported.add(key);
         const suggestion = holder ?? suggestFormulaField(path, fields)?.path;
         let message = builderText("formula.unknownField", { name: path }, scope.words.options());
-        const problem: FormulaProblem = { propertyPath: `rules.${rule.key}`, formula: rule.formula, code: "unknownField", message, start: ref.start, end: ref.end };
+        const problem: FormulaProblem = {
+          propertyPath: `rules.${rule.key}`,
+          formula: rule.formula,
+          code: "unknownField",
+          message,
+          start: ref.start,
+          end: ref.end
+        };
         if (suggestion !== undefined) {
           message += " " + builderText("formula.unknownField.hint", { suggestion }, scope.words.options());
           problem.message = message;
@@ -266,9 +322,23 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
         return [];
       }
       // riskyPatterns: no shell or controller code supplies it.
-      const lints = module.lintFormula(rule.formula, module.scanFormula(rule.formula), rule.parsed, scope.words.options(), isCondition(rule.key), undefined);
+      const lints = module.lintFormula(
+        rule.formula,
+        module.scanFormula(rule.formula),
+        rule.parsed,
+        scope.words.options(),
+        isCondition(rule.key),
+        undefined
+      );
       return lints.map((lint) => {
-        const problem: FormulaProblem = { propertyPath: `rules.${rule.key}`, formula: rule.formula, code: "lint", message: lint.message, start: lint.start, end: lint.end };
+        const problem: FormulaProblem = {
+          propertyPath: `rules.${rule.key}`,
+          formula: rule.formula,
+          code: "lint",
+          message: lint.message,
+          start: lint.start,
+          end: lint.end
+        };
         if (rule.componentId !== undefined) {
           problem.componentId = rule.componentId;
         }

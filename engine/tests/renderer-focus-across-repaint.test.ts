@@ -75,7 +75,10 @@ function runtimeOf(form: FormDefinition, dataSources?: RegisteredClientDataSourc
   });
 }
 
-async function mounted(runtime: FormRuntime, setup?: (element: DatumFormRendererElement) => void): Promise<{ element: DatumFormRendererElement; root: ShadowRoot }> {
+async function mounted(
+  runtime: FormRuntime,
+  setup?: (element: DatumFormRendererElement) => void
+): Promise<{ element: DatumFormRendererElement; root: ShadowRoot }> {
   defineDatumFormRendererElement();
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
   setup?.(element);
@@ -85,8 +88,13 @@ async function mounted(runtime: FormRuntime, setup?: (element: DatumFormRenderer
   return { element, root: element.shadowRoot! };
 }
 
-const box = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-component-id="${id}"]`)!;
-const control = <E extends HTMLElement = HTMLInputElement>(root: ShadowRoot, id: string, selector = "input, select, textarea"): E => box(root, id).querySelector<E>(selector)!;
+const box = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`[data-component-id="${id}"]`)!;
+const control = <E extends HTMLElement = HTMLInputElement>(
+  root: ShadowRoot,
+  id: string,
+  selector = "input, select, textarea"
+): E => box(root, id).querySelector<E>(selector)!;
 
 /** A keystroke: sets the box's text and fires the input event the browser would. */
 function typeInto(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
@@ -100,7 +108,8 @@ const record = (runtime: FormRuntime): Seen => {
   runtime.events().subscribe("*", (event) => seen.push({ type: event.type, data: event.data }));
   return seen;
 };
-const dataOf = (seen: Seen, type: string): unknown[] => seen.filter((event) => event.type === type).map((event) => event.data);
+const dataOf = (seen: Seen, type: string): unknown[] =>
+  seen.filter((event) => event.type === type).map((event) => event.data);
 
 describe("the box being typed in", () => {
   it("keeps the caret where it was, in the same box, when the write repaints the field", async () => {
@@ -142,7 +151,8 @@ describe("the box being typed in", () => {
 
 describe("a date being typed", () => {
   const dateForm = () => definitionOf([{ id: "dob", type: "date", configuration: { label: "Date of birth" } }]);
-  const part = (root: ShadowRoot, name: string): HTMLInputElement => root.querySelector<HTMLInputElement>(`[data-value-part="${name}"]`)!;
+  const part = (root: ShadowRoot, name: string): HTMLInputElement =>
+    root.querySelector<HTMLInputElement>(`[data-value-part="${name}"]`)!;
 
   it("keeps focus in the part being typed once the parts make a date, and stores nothing before they do", async () => {
     const runtime = runtimeOf(dateForm());
@@ -178,8 +188,18 @@ describe("a date being typed", () => {
 });
 
 describe("options fed by a data source", () => {
-  const prefsForm = () => definitionOf([{ id: "prefs", type: "checkboxes", configuration: { label: "How may we contact you?", data: { sourceId: "methods" } } }]);
-  const contactForm = () => definitionOf([{ id: "contact", type: "radio", configuration: { label: "Preferred contact", data: { sourceId: "methods" } } }]);
+  const prefsForm = () =>
+    definitionOf([
+      {
+        id: "prefs",
+        type: "checkboxes",
+        configuration: { label: "How may we contact you?", data: { sourceId: "methods" } }
+      }
+    ]);
+  const contactForm = () =>
+    definitionOf([
+      { id: "contact", type: "radio", configuration: { label: "Preferred contact", data: { sourceId: "methods" } } }
+    ]);
   const choice = (root: ShadowRoot, id: string, type: "checkbox" | "radio", value: string): HTMLInputElement =>
     box(root, id).querySelector<HTMLInputElement>(`input[type="${type}"][value="${value}"]`)!;
 
@@ -192,7 +212,9 @@ describe("options fed by a data source", () => {
 
     choice(root, "prefs", "checkbox", "email").focus();
     choice(root, "prefs", "checkbox", "email").click();
-    await until(() => JSON.stringify(runtime.state().values.prefs) === JSON.stringify({ email: true, phone: false, mail: false }));
+    await until(
+      () => JSON.stringify(runtime.state().values.prefs) === JSON.stringify({ email: true, phone: false, mail: false })
+    );
     await wait(30);
     // The commit repaints: focus stays on the toggled box, which stays checked.
     expect(root.activeElement).toBe(choice(root, "prefs", "checkbox", "email"));
@@ -238,7 +260,9 @@ describe("options fed by a data source", () => {
     expect(dataOf(seen, "COMPONENT_CHANGED")).toEqual([{ value: "phone" }]);
     // Nothing was interim, so there is nothing for leaving the group to commit.
     choice(root, "contact", "radio", "phone").dispatchEvent(new FocusEvent("blur"));
-    choice(root, "contact", "radio", "phone").dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    choice(root, "contact", "radio", "phone").dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, composed: true })
+    );
     expect(dataOf(seen, "COMPONENT_COMMITTED")).toEqual([]);
   });
 });
@@ -247,7 +271,9 @@ describe("the language switcher", () => {
   it("keeps focus on the switcher across the repaint its pick brings", async () => {
     const form = definitionOf([{ id: "fullName", type: "text", configuration: { label: "Full name" } }], {
       localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr-CA" }] },
-      translations: { "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } } }
+      translations: {
+        "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } }
+      }
     } as Partial<FormDefinition>);
     const runtime = runtimeOf(form);
     const { element, root } = await mounted(runtime, (el) => {
@@ -256,7 +282,9 @@ describe("the language switcher", () => {
     const select = root.querySelector<HTMLSelectElement>("select[data-locale-switch]")!;
     expect(select).toBeTruthy();
     const applied: string[] = [];
-    element.addEventListener("datum-locale-applied", (event) => applied.push((event as CustomEvent<{ locale: string }>).detail.locale));
+    element.addEventListener("datum-locale-applied", (event) =>
+      applied.push((event as CustomEvent<{ locale: string }>).detail.locale)
+    );
 
     select.focus();
     select.value = "fr-CA";

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
 
-import { InMemorySubmissionStore, SUBMISSION_ROUTES, createKernelValidator, createSubmissionService, statusOf, type InspectOp } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  SUBMISSION_ROUTES,
+  createKernelValidator,
+  createSubmissionService,
+  statusOf,
+  type InspectOp
+} from "../src/index.js";
 
 /**
  * `SubmissionService.inspect`: the sandbox's three questions about a registered
@@ -9,7 +16,10 @@ import { InMemorySubmissionStore, SUBMISSION_ROUTES, createKernelValidator, crea
  * registered and the server's own policy.
  */
 
-function formWith(rules: Record<string, unknown>, configuration: Record<string, unknown> = { title: "Apply" }): FormDefinition {
+function formWith(
+  rules: Record<string, unknown>,
+  configuration: Record<string, unknown> = { title: "Apply" }
+): FormDefinition {
   return {
     id: "apply-form",
     version: "1",
@@ -62,21 +72,35 @@ describe("SubmissionService.inspect", () => {
 
   it("check: the compile's problems with the policy, the server's setting over the form's own", async () => {
     const service = make();
-    await expect(make().register(formWith({ value: "len(employed", visibleWhen: "regionOk(income)" }))).rejects.toMatchObject({ code: "invalid_definition" });
+    await expect(
+      make().register(formWith({ value: "len(employed", visibleWhen: "regionOk(income)" }))
+    ).rejects.toMatchObject({ code: "invalid_definition" });
     await service.register(formWith({ value: "len(employed", visibleWhen: "regionOk(income)" }), WARN);
     const warned = await service.inspect("apply-form@1", "check");
     expect(warned).toMatchObject({ ok: true, op: "check", policy: "warn", verdict: "fail" }); // the server-run visibleWhen has a function nobody wired: the kernel refuses it under warn too
     if (warned.op !== "check") {
       throw new Error("not a check answer");
     }
-    expect(warned.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual(["rules:reason:value:unclosedParen", "rules:reason:visibleWhen:unknownFunction"]);
+    expect(warned.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual([
+      "rules:reason:value:unclosedParen",
+      "rules:reason:visibleWhen:unknownFunction"
+    ]);
 
     await service.updateSettings("apply-form@1", { validation: { formulaErrors: "fail" } });
     expect(await service.inspect("apply-form@1", "check")).toMatchObject({ policy: "fail", verdict: "fail" });
 
     const strict = make();
     await strict.register(formWith({ visibleWhen: "income > 0" }, { formulaErrors: "fail" }));
-    expect(await strict.inspect("apply-form@1", "check")).toMatchObject({ ok: true, op: "check", problems: [], warnings: [], policy: "fail", structure: [], structureWarnings: [], verdict: "ok" });
+    expect(await strict.inspect("apply-form@1", "check")).toMatchObject({
+      ok: true,
+      op: "check",
+      problems: [],
+      warnings: [],
+      policy: "fail",
+      structure: [],
+      structureWarnings: [],
+      verdict: "ok"
+    });
   });
 
   it("inspect: the rules inventory with scopes, reads and the functions no built-in provides", async () => {
@@ -94,9 +118,33 @@ describe("SubmissionService.inspect", () => {
       ok: true,
       op: "inspect",
       rules: [
-        { componentId: "reason", key: "requiredWhen", run: "server-secret", reads: ["employed", "income"], readsHost: false, readsClock: false, functions: [] },
-        { componentId: "reason", key: "visibleWhen", run: "both", reads: ["employed"], readsHost: true, readsClock: false, functions: ["empty", "regionOk"] },
-        { componentId: "reason", key: "defaultValue", run: "browser", reads: [], readsHost: false, readsClock: false, functions: ["upper"] }
+        {
+          componentId: "reason",
+          key: "requiredWhen",
+          run: "server-secret",
+          reads: ["employed", "income"],
+          readsHost: false,
+          readsClock: false,
+          functions: []
+        },
+        {
+          componentId: "reason",
+          key: "visibleWhen",
+          run: "both",
+          reads: ["employed"],
+          readsHost: true,
+          readsClock: false,
+          functions: ["empty", "regionOk"]
+        },
+        {
+          componentId: "reason",
+          key: "defaultValue",
+          run: "browser",
+          reads: [],
+          readsHost: false,
+          readsClock: false,
+          functions: ["upper"]
+        }
       ],
       functionsUsed: ["empty", "regionOk", "upper"],
       pluginsNeeded: ["regionOk"],

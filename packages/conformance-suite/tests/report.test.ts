@@ -37,8 +37,12 @@ const result = (id: string, status: ResultStatus, gate: VectorResult["gate"] = "
 describe("report schema", () => {
   it("accepts the report of a clean run, a failing run and a run of a program that will not start", async () => {
     expectValid(await runSuite({ program: builtProgram(), gate: "full", argv: ["--program", "x.js"] }));
-    expectValid(await runSuite({ program: programFromText(yesManProgramText(), "yes-man.js", "file"), only: ["CTL", "ISO-01"] }));
-    expectValid(await runSuite({ program: programFromText("syntax (", "broken.js", "file"), only: ["CTL-01", "ABI-01"] }));
+    expectValid(
+      await runSuite({ program: programFromText(yesManProgramText(), "yes-man.js", "file"), only: ["CTL", "ISO-01"] })
+    );
+    expectValid(
+      await runSuite({ program: programFromText("syntax (", "broken.js", "file"), only: ["CTL-01", "ABI-01"] })
+    );
     // Three whole-suite runs, one against the real program; a shared CI runner needs more than the 60 s default.
   }, 180_000);
 
@@ -61,14 +65,26 @@ describe("report schema", () => {
 
 describe("verdict", () => {
   it("is FAIL for an enforced FAIL, and an advisory or pending miss does not fail the run", () => {
-    expect(decideVerdict([result("CTL-01", "PASS"), result("CTL-02", "FAIL")], { failOn: "fail" }).verdict).toBe("FAIL");
-    expect(decideVerdict([result("CTL-01", "PASS"), result("CTL-02", "WARN", "advisory"), result("ISO-04", "XFAIL", "pending")], { failOn: "fail" }).verdict).toBe("PASS");
+    expect(decideVerdict([result("CTL-01", "PASS"), result("CTL-02", "FAIL")], { failOn: "fail" }).verdict).toBe(
+      "FAIL"
+    );
+    expect(
+      decideVerdict(
+        [result("CTL-01", "PASS"), result("CTL-02", "WARN", "advisory"), result("ISO-04", "XFAIL", "pending")],
+        { failOn: "fail" }
+      ).verdict
+    ).toBe("PASS");
   });
 
   it("is INCONCLUSIVE for an enforced ERROR or a preflight reason, and FAIL outranks it", () => {
     expect(decideVerdict([result("CTL-01", "ERROR")], { failOn: "fail" }).verdict).toBe("INCONCLUSIVE");
-    expect(decideVerdict([result("CTL-01", "PASS")], { failOn: "fail", inconclusive: ["preflight failed"] })).toEqual({ verdict: "INCONCLUSIVE", reasons: ["preflight failed"] });
-    expect(decideVerdict([result("CTL-01", "ERROR"), result("CTL-02", "FAIL")], { failOn: "fail" }).verdict).toBe("FAIL");
+    expect(decideVerdict([result("CTL-01", "PASS")], { failOn: "fail", inconclusive: ["preflight failed"] })).toEqual({
+      verdict: "INCONCLUSIVE",
+      reasons: ["preflight failed"]
+    });
+    expect(decideVerdict([result("CTL-01", "ERROR"), result("CTL-02", "FAIL")], { failOn: "fail" }).verdict).toBe(
+      "FAIL"
+    );
     expect(decideVerdict([result("CTL-01", "ERROR", "advisory")], { failOn: "fail" }).verdict).toBe("PASS");
   });
 
@@ -81,22 +97,45 @@ describe("verdict", () => {
   });
 
   it("counts every status", () => {
-    expect(summarize([result("A", "PASS"), result("B", "PASS"), result("C", "FAIL"), result("D", "XFAIL", "pending")])).toEqual({ pass: 2, fail: 1, warn: 0, skip: 0, xfail: 1, xpass: 0, error: 0 });
+    expect(
+      summarize([result("A", "PASS"), result("B", "PASS"), result("C", "FAIL"), result("D", "XFAIL", "pending")])
+    ).toEqual({ pass: 2, fail: 1, warn: 0, skip: 0, xfail: 1, xpass: 0, error: 0 });
   });
 });
 
 describe("Markdown", () => {
   it("follows the report template: headline, program line, counts, sections, one table per class with variant sub-rows", async () => {
     // ISO-04 is enforced since the freeze; a host without it FAILs the vector, so a pending copy of it is XFAIL and shows in the pending section.
-    const pendingIso = { ...(VECTORS.find((vector) => vector.id === "ISO-04") as Vector), gate: { status: "pending" as const, blockedBy: "a kernel fix" } };
+    const pendingIso = {
+      ...(VECTORS.find((vector) => vector.id === "ISO-04") as Vector),
+      gate: { status: "pending" as const, blockedBy: "a kernel fix" }
+    };
     const catalogue = [...VECTORS.filter((vector) => vector.id !== "ISO-04"), pendingIso];
-    const report = await runSuite({ program: builtProgram(), gate: "full", only: ["CTL-06", "ABI-03", "ISO-04"], argv: [], vectors: catalogue, freezeIntrinsics: false });
+    const report = await runSuite({
+      program: builtProgram(),
+      gate: "full",
+      only: ["CTL-06", "ABI-03", "ISO-04"],
+      argv: [],
+      vectors: catalogue,
+      freezeIntrinsics: false
+    });
     const text = renderMarkdown(report);
     expect(text).toMatch(/^# Datum security check: PASS\n/);
     expect(text).toContain(`Suite ${report.suite.version} (vector set ${report.suite.vectorSet})`);
-    expect(text).toMatch(/Program: \(built from source\) \(\d+ B, sha256 [0-9a-f]{8}\) ABI detected 1\.0\.0 \/ floor 1\.0\.0 -> OK/);
+    expect(text).toMatch(
+      /Program: \(built from source\) \(\d+ B, sha256 [0-9a-f]{8}\) ABI detected 1\.0\.0 \/ floor 1\.0\.0 -> OK/
+    );
     expect(text).toContain("| Status | Count |");
-    for (const heading of ["## Failures (enforced)", "## Warnings and promotions (WARN, XPASS)", "## Pending (XFAIL, blocked by open items)", "## All results by class", "### control (1)", "### abi (1)", "### isolation (1)", "## Environment"]) {
+    for (const heading of [
+      "## Failures (enforced)",
+      "## Warnings and promotions (WARN, XPASS)",
+      "## Pending (XFAIL, blocked by open items)",
+      "## All results by class",
+      "### control (1)",
+      "### abi (1)",
+      "### isolation (1)",
+      "## Environment"
+    ]) {
       expect(text).toContain(heading);
     }
     expect(text).toContain("| ↳ 10k-unknown-keys |");
@@ -104,7 +143,10 @@ describe("Markdown", () => {
   });
 
   it("lists failures with what was expected and what was seen, and says why the program is stale", async () => {
-    const report = await runSuite({ program: programFromText(yesManProgramText(), "yes-man.js", "file"), only: ["CTL-02"] });
+    const report = await runSuite({
+      program: programFromText(yesManProgramText(), "yes-man.js", "file"),
+      only: ["CTL-02"]
+    });
     const text = renderMarkdown(report);
     expect(text).toMatch(/^# Datum security check: FAIL\n/);
     const failures = text.split("## Failures (enforced)")[1]?.split("## Warnings")[0] ?? "";
@@ -121,13 +163,19 @@ describe("Markdown", () => {
 
 describe("argv redaction", () => {
   it("keeps a header's name and drops its value, in both spellings, and drops a cookie entirely", () => {
-    expect(redactArgv(["--program", "p.js", "--auth-header", "Authorization: Bearer abc123", "--cookie", "sid=1"])).toEqual(["--program", "p.js", "--auth-header", "Authorization: <redacted>", "--cookie", "<redacted>"]);
+    expect(
+      redactArgv(["--program", "p.js", "--auth-header", "Authorization: Bearer abc123", "--cookie", "sid=1"])
+    ).toEqual(["--program", "p.js", "--auth-header", "Authorization: <redacted>", "--cookie", "<redacted>"]);
     expect(redactArgv(["--auth-header=X-Token: secret"])).toEqual(["--auth-header=X-Token: <redacted>"]);
     expect(redactArgv(["--header", "oddly-no-colon"])).toEqual(["--header", "<redacted>"]);
   });
 
   it("never lets a secret reach a report", async () => {
-    const report = await runSuite({ program: builtProgram(), only: ["CTL-02"], argv: ["--auth-header", "Authorization: Bearer TOPSECRET"] });
+    const report = await runSuite({
+      program: builtProgram(),
+      only: ["CTL-02"],
+      argv: ["--auth-header", "Authorization: Bearer TOPSECRET"]
+    });
     expect(renderJson(report)).not.toContain("TOPSECRET");
     expect(renderMarkdown(report)).not.toContain("TOPSECRET");
   });

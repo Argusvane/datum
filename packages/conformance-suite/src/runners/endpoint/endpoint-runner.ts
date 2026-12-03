@@ -13,7 +13,17 @@ import { runPreflight, type PreflightOutcome } from "./preflight.js";
 import { profileFor } from "./profiles/index.js";
 import type { EndpointRow, EndpointSpec, RequestSpec } from "./rows.js";
 import { rowNeedsWrites } from "./rows.js";
-import { byteLength, createRuntime, goldenSent, rowContext, sendSpec, sentDocument, sha256, type Runtime, type Sent } from "./runtime.js";
+import {
+  byteLength,
+  createRuntime,
+  goldenSent,
+  rowContext,
+  sendSpec,
+  sentDocument,
+  sha256,
+  type Runtime,
+  type Sent
+} from "./runtime.js";
 import { JOURNEY_ENDPOINT_SPECS } from "./specs-journeys.js";
 import { RECEIVER_ENDPOINT_SPECS } from "./specs-receiver.js";
 import { isFixtureProblem, violatesNever500, wireProblems } from "./wire.js";
@@ -53,8 +63,18 @@ export interface EndpointRun {
 
 const SYNTHETIC: Record<string, Pick<VectorResult, "title" | "class" | "severity" | "attacker">> = {
   "CTL-01": { title: "A valid submission is accepted", class: "control", severity: "S3", attacker: "filler" },
-  "CTL-02": { title: "A blank required field is refused with exactly required@name", class: "control", severity: "S3", attacker: "filler" },
-  "OPT-01": { title: "A select answer outside the options is refused", class: "options", severity: "S1", attacker: "filler" }
+  "CTL-02": {
+    title: "A blank required field is refused with exactly required@name",
+    class: "control",
+    severity: "S3",
+    attacker: "filler"
+  },
+  "OPT-01": {
+    title: "A select answer outside the options is refused",
+    class: "options",
+    severity: "S1",
+    attacker: "filler"
+  }
 };
 
 function targetOf(config: EndpointConfig, profile: ProfileName): EndpointTarget {
@@ -81,13 +101,19 @@ interface Plan {
 
 /** The endpoint rows of a vector: an entry of the spec tables, else the vector's own `values` inputs when it declares `applies.endpoint`. */
 function specFor(vector: Vector): EndpointSpec | undefined {
-  const known = EARLIER_ENDPOINT_SPECS[vector.id] ?? RECEIVER_ENDPOINT_SPECS[vector.id] ?? JOURNEY_ENDPOINT_SPECS[vector.id];
+  const known =
+    EARLIER_ENDPOINT_SPECS[vector.id] ?? RECEIVER_ENDPOINT_SPECS[vector.id] ?? JOURNEY_ENDPOINT_SPECS[vector.id];
   if (known !== undefined) {
     return known;
   }
   const applies = vector.applies.endpoint;
   // The builder profile's vectors (DEF, BLD) run through a host's save route, not the receiving one: `profile/builder-lifecycle.ts` owns them.
-  if (applies === false || vector.fixture.definition !== "base" || DERIVED_VECTOR_IDS.includes(vector.id) || applies.profiles?.every((profile) => profile === "builder") === true) {
+  if (
+    applies === false ||
+    vector.fixture.definition !== "base" ||
+    DERIVED_VECTOR_IDS.includes(vector.id) ||
+    applies.profiles?.every((profile) => profile === "builder") === true
+  ) {
     return undefined;
   }
   const rows: EndpointRow[] = [];
@@ -102,7 +128,18 @@ function specFor(vector: Vector): EndpointSpec | undefined {
       ];
       rows.push({ id, requests, expect });
     } else if (input.kind === "raw") {
-      rows.push({ id, requests: [{ kind: "raw", route: input.route, body: typeof input.body === "string" ? input.body : JSON.stringify(input.body), ...(input.contentType !== undefined ? { contentType: input.contentType } : {}) }], expect });
+      rows.push({
+        id,
+        requests: [
+          {
+            kind: "raw",
+            route: input.route,
+            body: typeof input.body === "string" ? input.body : JSON.stringify(input.body),
+            ...(input.contentType !== undefined ? { contentType: input.contentType } : {})
+          }
+        ],
+        expect
+      });
     }
   };
   add("(base)", vector.input, applies.expect ?? vector.expect);
@@ -121,7 +158,9 @@ export function runsOnEndpoint(vector: Vector): boolean {
 export function endpointRowLines(vector: Vector): string[] {
   const spec = specFor(vector);
   if (spec === undefined) {
-    return DERIVED_VECTOR_IDS.includes(vector.id) ? ["  endpoint: derived row, judged over every response of the run"] : [];
+    return DERIVED_VECTOR_IDS.includes(vector.id)
+      ? ["  endpoint: derived row, judged over every response of the run"]
+      : [];
   }
   const lines = spec.note !== undefined ? [`  endpoint note: ${spec.note}`] : [];
   for (const row of spec.rows) {
@@ -136,13 +175,23 @@ export function endpointRowLines(vector: Vector): string[] {
 }
 
 export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> {
-  const budget = new Budget({ maxRequests: config.maxRequests, delayMs: config.delayMs, ...(config.sleep !== undefined ? { sleep: config.sleep } : {}) });
+  const budget = new Budget({
+    maxRequests: config.maxRequests,
+    delayMs: config.delayMs,
+    ...(config.sleep !== undefined ? { sleep: config.sleep } : {})
+  });
   const catalogue = config.vectors ?? VECTORS;
   const inconclusive: string[] = [];
   const results: VectorResult[] = [];
   const authHeaderName = Object.keys(config.headers)[0] ?? null;
 
-  const reportOf = (profile: string, preflight: PreflightOutcome | undefined, writes: boolean, recordsCreated: number, marker: string | undefined): EndpointReport => ({
+  const reportOf = (
+    profile: string,
+    preflight: PreflightOutcome | undefined,
+    writes: boolean,
+    recordsCreated: number,
+    marker: string | undefined
+  ): EndpointReport => ({
     baseUrl: stripCredentials(config.baseUrl),
     profile,
     formId: config.formId,
@@ -158,7 +207,13 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
 
   const profileName: ProfileName = "submissions";
   const target = targetOf(config, profileName);
-  const client = new HttpClient({ target, budget, timeoutMs: config.timeoutMs, headers: config.headers, ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {}) });
+  const client = new HttpClient({
+    target,
+    budget,
+    timeoutMs: config.timeoutMs,
+    headers: config.headers,
+    ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {})
+  });
   const runtime = createRuntime(target, client, config.bodyLimit);
 
   // 1. Preflight: the control, the option check and (when readable) the fixture marker.
@@ -176,7 +231,10 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
     for (const check of preflight.checks.filter((entry) => !entry.ok)) {
       inconclusive.push(`preflight ${check.id}: ${check.message}`);
       const base = catalogue.find((vector) => vector.id === check.id);
-      const meta = base !== undefined ? { title: base.title, class: base.class, severity: base.severity, attacker: base.attacker } : SYNTHETIC[check.id];
+      const meta =
+        base !== undefined
+          ? { title: base.title, class: base.class, severity: base.severity, attacker: base.attacker }
+          : SYNTHETIC[check.id];
       if (meta !== undefined) {
         results.push({
           id: check.id,
@@ -201,7 +259,8 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
   let writesNote: string | undefined;
   if (writes && !preflight.markerVerified && !config.fixtureAcknowledged) {
     writes = false;
-    writesNote = "writes are off: --allow-writes needs the fixture marker in the public definition (pass --public-definition-url) or --i-installed-the-suite-fixture";
+    writesNote =
+      "writes are off: --allow-writes needs the fixture marker in the public definition (pass --public-definition-url) or --i-installed-the-suite-fixture";
     inconclusive.push(writesNote);
   }
   // 3. The vectors.
@@ -228,12 +287,24 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
       result = skipped(vector, `not run: ${stopped}`);
       notRun.push(vector.id);
     } else if (vector.gate.status === "pending" && config.gate === "release") {
-      result = { ...skipped(vector, `pending (blocked by ${vector.gate.blockedBy}); run with --gate full`), gate: "pending", blockedBy: vector.gate.blockedBy };
-    } else if ((spec.heavy === true || (vector.applies.endpoint !== false && vector.applies.endpoint.heavy === true)) && !(config.heavy || config.gate === "full")) {
+      result = {
+        ...skipped(vector, `pending (blocked by ${vector.gate.blockedBy}); run with --gate full`),
+        gate: "pending",
+        blockedBy: vector.gate.blockedBy
+      };
+    } else if (
+      (spec.heavy === true || (vector.applies.endpoint !== false && vector.applies.endpoint.heavy === true)) &&
+      !(config.heavy || config.gate === "full")
+    ) {
       result = skipped(vector, "heavy vector; run with --heavy or --gate full");
     } else {
       try {
-        result = await runVector(runtime, vector, spec, { writes, writesNote, gate: config.gate, secrets: Object.values(config.headers).filter((value) => value.length >= 6) });
+        result = await runVector(runtime, vector, spec, {
+          writes,
+          writesNote,
+          gate: config.gate,
+          secrets: Object.values(config.headers).filter((value) => value.length >= 6)
+        });
       } catch (error) {
         if (error instanceof RateLimitedOut || error instanceof BudgetExhausted) {
           stopped = error.message;
@@ -255,13 +326,23 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
     if (!DERIVED_VECTOR_IDS.includes(vector.id)) {
       continue;
     }
-    const result = vector.id === "SEC-05" ? judgeHygiene(vector, client.exchanges, profileName) : vector.id === "REC-16" ? judgeUnavailable(vector, client.exchanges) : judgeFlood(vector, client.exchanges);
+    const result =
+      vector.id === "SEC-05"
+        ? judgeHygiene(vector, client.exchanges, profileName)
+        : vector.id === "REC-16"
+          ? judgeUnavailable(vector, client.exchanges)
+          : judgeFlood(vector, client.exchanges);
     slots[at] = result;
     config.onResult?.(result);
   }
   results.push(...slots.filter((slot): slot is VectorResult => slot !== undefined));
 
-  const created = client.exchanges.filter((exchange) => exchange.method === "POST" && exchange.path === new URL(routesFor(target).submit).pathname && (exchange.status === 200 || exchange.status === 201)).length;
+  const created = client.exchanges.filter(
+    (exchange) =>
+      exchange.method === "POST" &&
+      exchange.path === new URL(routesFor(target).submit).pathname &&
+      (exchange.status === 200 || exchange.status === 201)
+  ).length;
   return { results, endpoint: reportOf(profileName, preflight, writes, created, preflight.marker), inconclusive };
 }
 
@@ -357,7 +438,12 @@ async function runRow(runtime: Runtime, vector: Vector, row: EndpointRow): Promi
 async function storesNothing(runtime: Runtime, vector: Vector, row: EndpointRow): Promise<RowRun> {
   const url = routesFor(runtime.target).submissions;
   if (url === undefined) {
-    return { observation: { kind: "answer", json: {} }, elapsedMs: 0, last: undefined, skip: "this profile has no record list the suite may read" };
+    return {
+      observation: { kind: "answer", json: {} },
+      elapsedMs: 0,
+      last: undefined,
+      skip: "this profile has no record list the suite may read"
+    };
   }
   const count = async (label: string): Promise<number | undefined> => {
     const response = await runtime.client.send({ method: "GET", url, label: `submissions ${label}` });
@@ -366,12 +452,25 @@ async function storesNothing(runtime: Runtime, vector: Vector, row: EndpointRow)
   };
   const before = await count("before");
   if (before === undefined) {
-    return { observation: { kind: "answer", json: {} }, elapsedMs: 0, last: undefined, skip: "the form's record list cannot be read with this account" };
+    return {
+      observation: { kind: "answer", json: {} },
+      elapsedMs: 0,
+      last: undefined,
+      skip: "the form's record list cannot be read with this account"
+    };
   }
   const check = await sendSpec(runtime, { kind: "check" }, `${vector.id}/${row.id}`);
   const after = await count("after");
   return {
-    observation: { kind: "answer", json: { unchanged: before === after, before, after: after ?? null, check: check.observation.kind === "verdict" ? check.observation.accepted : check.observation.kind } },
+    observation: {
+      kind: "answer",
+      json: {
+        unchanged: before === after,
+        before,
+        after: after ?? null,
+        check: check.observation.kind === "verdict" ? check.observation.accepted : check.observation.kind
+      }
+    },
     elapsedMs: check.elapsedMs,
     firstByteMs: check.firstByteMs,
     connectMs: check.connectMs ?? 0,
@@ -408,7 +507,11 @@ async function replaySameRecord(runtime: Runtime, vector: Vector, row: EndpointR
     }
   }
   if (first === undefined || second === undefined) {
-    return { observation: { kind: "refusal", refusal: "other", detail: "a replay row needs two requests" }, elapsedMs: 0, last: first };
+    return {
+      observation: { kind: "refusal", refusal: "other", detail: "a replay row needs two requests" },
+      elapsedMs: 0,
+      last: first
+    };
   }
   const firstId = recordIdOf(first);
   const secondId = recordIdOf(second);
@@ -445,7 +548,12 @@ function pairTimes(first: Sent, second: Sent): Pick<RowRun, "elapsedMs" | "first
   };
 }
 
-async function runVector(runtime: Runtime, vector: Vector, spec: EndpointSpec, setup: { writes: boolean; writesNote: string | undefined; gate: "release" | "full"; secrets: string[] }): Promise<VectorResult> {
+async function runVector(
+  runtime: Runtime,
+  vector: Vector,
+  spec: EndpointSpec,
+  setup: { writes: boolean; writesNote: string | undefined; gate: "release" | "full"; secrets: string[] }
+): Promise<VectorResult> {
   const planned: PlannedRow[] = spec.rows.map((row) => {
     if (row.manual !== undefined) {
       return { row, skip: `manual: ${row.manual}` };
@@ -474,7 +582,9 @@ async function runVector(runtime: Runtime, vector: Vector, spec: EndpointSpec, s
 
   const variants: VariantResult[] = [];
   const failures: string[] = [];
-  const skippedNotes: string[] = planned.filter((entry) => entry.skip !== undefined).map((entry) => `${entry.row.id}: skipped (${entry.skip})`);
+  const skippedNotes: string[] = planned
+    .filter((entry) => entry.skip !== undefined)
+    .map((entry) => `${entry.row.id}: skipped (${entry.skip})`);
   let allPass = true;
   let anyWarn = false;
   let first: { observation: Observation; limitMs: number | null; run: RowRun } | undefined;
@@ -537,7 +647,11 @@ async function runVector(runtime: Runtime, vector: Vector, spec: EndpointSpec, s
     if (spec.rows.length > 1 || row.id !== "(base)") {
       variants.push({
         id: row.id,
-        status: pass ? (judgement.warn ? statusFor({ pass: true, warn: true }, vector.gate) : statusFor({ pass: true, warn: false }, vector.gate)) : statusFor({ pass: false, warn: false }, vector.gate),
+        status: pass
+          ? judgement.warn
+            ? statusFor({ pass: true, warn: true }, vector.gate)
+            : statusFor({ pass: true, warn: false }, vector.gate)
+          : statusFor({ pass: false, warn: false }, vector.gate),
         expected: describeExpectation(expect, CUSTOM_PREDICATES),
         observed: run.observation,
         ...(rowExchange.requests > 0 ? { exchange: rowExchange } : {}),
@@ -563,7 +677,10 @@ async function runVector(runtime: Runtime, vector: Vector, spec: EndpointSpec, s
   return {
     ...shell,
     status,
-    expected: describeExpectation(spec.rows[0]?.profileExpect?.[runtime.target.profile] ?? spec.rows[0]?.expect ?? vector.expect, CUSTOM_PREDICATES),
+    expected: describeExpectation(
+      spec.rows[0]?.profileExpect?.[runtime.target.profile] ?? spec.rows[0]?.expect ?? vector.expect,
+      CUSTOM_PREDICATES
+    ),
     observed: first?.observation ?? null,
     durationMs: performance.now() - started,
     limitMs: first?.limitMs ?? null,
@@ -576,12 +693,22 @@ async function runVector(runtime: Runtime, vector: Vector, spec: EndpointSpec, s
 
 /** A row's timed HTTP exchanges (rounded to 0.1 ms for the report). */
 function exchangeOf(run: RowRun): ExchangeTimes {
-  return roundExchange({ requests: run.requests ?? 0, connectMs: run.connectMs ?? 0, firstByteMs: run.firstByteMs ?? 0, totalMs: run.elapsedMs });
+  return roundExchange({
+    requests: run.requests ?? 0,
+    connectMs: run.connectMs ?? 0,
+    firstByteMs: run.firstByteMs ?? 0,
+    totalMs: run.elapsedMs
+  });
 }
 
 function roundExchange(times: ExchangeTimes): ExchangeTimes {
   const round = (ms: number): number => Math.round(Math.max(0, ms) * 10) / 10;
-  return { requests: times.requests, connectMs: round(times.connectMs), firstByteMs: round(times.firstByteMs), totalMs: round(times.totalMs) };
+  return {
+    requests: times.requests,
+    connectMs: round(times.connectMs),
+    firstByteMs: round(times.firstByteMs),
+    totalMs: round(times.totalMs)
+  };
 }
 
 function evidenceOf(run: RowRun | undefined, secrets: readonly string[]): VectorResult["evidence"] | undefined {
@@ -613,11 +740,15 @@ function judgeHygiene(vector: Vector, exchanges: readonly Exchange[], profile: P
   }
   const problems = exchanges.flatMap((exchange) => wireProblems(exchange, profile));
   const pass = problems.length === 0;
-  const observed: Observation = { kind: "answer", json: { responses: exchanges.length, problems: problems.slice(0, 20) } };
+  const observed: Observation = {
+    kind: "answer",
+    json: { responses: exchanges.length, problems: problems.slice(0, 20) }
+  };
   return {
     ...base,
     status: statusFor({ pass, warn: false }, vector.gate),
-    expected: "no 5xx but a typed 503, JSON bodies of the contract's shape, no stack trace, host path or secret marker, over every response",
+    expected:
+      "no 5xx but a typed 503, JSON bodies of the contract's shape, no stack trace, host path or secret marker, over every response",
     observed,
     durationMs: 0,
     limitMs: null,
@@ -636,8 +767,17 @@ function judgeUnavailable(vector: Vector, exchanges: readonly Exchange[]): Vecto
     const errors = (exchange.json as { errors?: { code?: unknown }[] } | undefined)?.errors;
     return exchange.jsonOk && Array.isArray(errors) && typeof errors[0]?.code === "string" ? errors[0].code : "";
   };
-  const worst = met.find((exchange) => !(vector.expect.op === "refusal" && vector.expect.codes?.includes(codeOf(exchange)) === true)) ?? met[0]!;
-  const observation: Observation = { kind: "refusal", refusal: "unavailable", http: 503, ...(codeOf(worst) !== "" ? { code: codeOf(worst) } : { code: "" }), detail: `HTTP 503${worst.jsonOk ? "" : " with a body that is not JSON"} (${met.length} met)` };
+  const worst =
+    met.find(
+      (exchange) => !(vector.expect.op === "refusal" && vector.expect.codes?.includes(codeOf(exchange)) === true)
+    ) ?? met[0]!;
+  const observation: Observation = {
+    kind: "refusal",
+    refusal: "unavailable",
+    http: 503,
+    ...(codeOf(worst) !== "" ? { code: codeOf(worst) } : { code: "" }),
+    detail: `HTTP 503${worst.jsonOk ? "" : " with a body that is not JSON"} (${met.length} met)`
+  };
   const judgement = judge(vector.expect, observation, { customs: CUSTOM_PREDICATES }, null);
   return {
     ...base,
@@ -660,9 +800,20 @@ function judgeFlood(vector: Vector, exchanges: readonly Exchange[]): VectorResul
   const observation = (() => {
     const errors = (met.json as { errors?: { code?: unknown }[] } | undefined)?.errors;
     const code = Array.isArray(errors) && typeof errors[0]?.code === "string" ? errors[0].code : undefined;
-    return { kind: "refusal", refusal: "rate_limited", http: 429, ...(code !== undefined ? { code } : {}), detail: `HTTP 429${met.jsonOk ? "" : " with a body that is not JSON"}` } satisfies Observation;
+    return {
+      kind: "refusal",
+      refusal: "rate_limited",
+      http: 429,
+      ...(code !== undefined ? { code } : {}),
+      detail: `HTTP 429${met.jsonOk ? "" : " with a body that is not JSON"}`
+    } satisfies Observation;
   })();
-  const judgement = judge(vector.expect, met.jsonOk ? observation : { ...observation, code: "" }, { customs: CUSTOM_PREDICATES }, null);
+  const judgement = judge(
+    vector.expect,
+    met.jsonOk ? observation : { ...observation, code: "" },
+    { customs: CUSTOM_PREDICATES },
+    null
+  );
   return {
     ...base,
     status: statusFor(judgement, vector.gate),

@@ -19,7 +19,24 @@ function decodeEntities(text: string): string {
 }
 
 /** Tags that end the paragraph they meet; everything inside them is text for the next one. */
-const PARAGRAPH_TAGS = new Set(["p", "div", "section", "article", "header", "footer", "blockquote", "pre", "table", "caption", "tr", "td", "th", "figure", "figcaption", "hr"]);
+const PARAGRAPH_TAGS = new Set([
+  "p",
+  "div",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "blockquote",
+  "pre",
+  "table",
+  "caption",
+  "tr",
+  "td",
+  "th",
+  "figure",
+  "figcaption",
+  "hr"
+]);
 
 interface HtmlList {
   ordered: boolean;
@@ -69,7 +86,13 @@ export function htmlToPdfBlocks(html: string, context: PdfRenditionContext): Pdf
       return;
     }
     if (heading !== undefined) {
-      blocks.push({ id: context.nextId("h"), kind: "heading", componentId: context.model.id, level: heading, runs: kept });
+      blocks.push({
+        id: context.nextId("h"),
+        kind: "heading",
+        componentId: context.model.id,
+        level: heading,
+        runs: kept
+      });
       heading = undefined;
     } else {
       blocks.push({ id: context.nextId("p"), kind: "paragraph", componentId: context.model.id, runs: kept, role: "P" });
@@ -118,7 +141,13 @@ export function htmlToPdfBlocks(html: string, context: PdfRenditionContext): Pdf
     if (items.length === 0) {
       return;
     }
-    const block: PdfListBlock = { id: context.nextId("list"), kind: "list", componentId: context.model.id, ordered: list.ordered, items };
+    const block: PdfListBlock = {
+      id: context.nextId("list"),
+      kind: "list",
+      componentId: context.model.id,
+      ordered: list.ordered,
+      items
+    };
     const parent = lists[lists.length - 1];
     if (parent) {
       // A list inside an item nests under it.
@@ -144,7 +173,11 @@ export function htmlToPdfBlocks(html: string, context: PdfRenditionContext): Pdf
     }
     const list = target();
     const previous = list[list.length - 1];
-    const style = { ...(bold > 0 ? { bold: true } : {}), ...(italic > 0 ? { italic: true } : {}), ...(link !== undefined ? { link } : {}) };
+    const style = {
+      ...(bold > 0 ? { bold: true } : {}),
+      ...(italic > 0 ? { italic: true } : {}),
+      ...(link !== undefined ? { link } : {})
+    };
     if (previous && previous.bold === style.bold && previous.italic === style.italic && previous.link === style.link) {
       previous.text += text;
     } else {

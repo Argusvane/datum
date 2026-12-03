@@ -8,7 +8,13 @@
  * relative path.
  */
 
-export { coerceAnswer, coerceRowsAnswer, STRING_VALUE_CAP, type CoerceOptions, type RowsCoerceOptions } from "./coerce.js";
+export {
+  coerceAnswer,
+  coerceRowsAnswer,
+  STRING_VALUE_CAP,
+  type CoerceOptions,
+  type RowsCoerceOptions
+} from "./coerce.js";
 export {
   DESCRIPTION_CAP,
   LABEL_CAP,
@@ -22,7 +28,13 @@ export {
   type Option
 } from "./kinds.js";
 export { OPTIONS_IN_PROBLEM, matchOption, normalizeLabel, type MatchOptions } from "./match.js";
-export { echoValue, invalidValueProblem, type AnswerProblem, type AnswerProblemCode, type AnswerResult } from "./problems.js";
+export {
+  echoValue,
+  invalidValueProblem,
+  type AnswerProblem,
+  type AnswerProblemCode,
+  type AnswerResult
+} from "./problems.js";
 export {
   writabilityOf,
   writabilityOfState,

@@ -131,13 +131,18 @@ function focusPage(live: LiveContext, page: PresentationPage): void {
 /** The page's own submit button (else its download one), whose press the last page's action is. */
 function ownSubmitButton(live: LiveContext): HTMLElement | undefined {
   const buttons = live.fields().filter((field) => field.node.base === BUTTON_COMPONENT_TYPE && !field.state.disabled);
-  const action = (name: string) => buttons.find((field) => readButtonAction(field.state.model.node.configuration) === name);
+  const action = (name: string) =>
+    buttons.find((field) => readButtonAction(field.state.model.node.configuration) === name);
   const field = action("submit") ?? action("download");
   const wrapper = field ? live.wrapperOf(field.key) : undefined;
   if (!wrapper) {
     return undefined;
   }
-  return wrapper.querySelector<HTMLElement>("button, [role='button'], input[type='submit'], input[type='button'], a[href]") ?? (wrapper.firstElementChild instanceof HTMLElement ? wrapper.firstElementChild : undefined);
+  return (
+    wrapper.querySelector<HTMLElement>(
+      "button, [role='button'], input[type='submit'], input[type='button'], a[href]"
+    ) ?? (wrapper.firstElementChild instanceof HTMLElement ? wrapper.firstElementChild : undefined)
+  );
 }
 
 /** Continue, or Submit on the last page: through the runtime, which decides what the action comes to. */
@@ -145,7 +150,14 @@ async function forward(live: LiveContext, page: PresentationPage): Promise<void>
   const journey = page.journey;
   const runtime = live.runtime as LiveRuntime & JourneyRuntime;
   const memory = memoryOf(live);
-  if (!journey || !runtime.journeyAction || !live.mounted() || live.mode !== "interactive" || memory.running || live.busy() !== undefined) {
+  if (
+    !journey ||
+    !runtime.journeyAction ||
+    !live.mounted() ||
+    live.mode !== "interactive" ||
+    memory.running ||
+    live.busy() !== undefined
+  ) {
     return;
   }
   // The person's own move: an agent's unused quiet must not swallow its focus.
@@ -160,7 +172,14 @@ async function forward(live: LiveContext, page: PresentationPage): Promise<void>
   }
   let outcome: JourneyActionOutcome = { kind: "idle" };
   try {
-    outcome = await runtime.journeyAction({ journeyId: journey.journeyId, pageId: journey.pageId, kind: journey.kind, final: journey.final, hasOwnSubmit: journey.hasOwnSubmit, pending: journey.pending });
+    outcome = await runtime.journeyAction({
+      journeyId: journey.journeyId,
+      pageId: journey.pageId,
+      kind: journey.kind,
+      final: journey.final,
+      hasOwnSubmit: journey.hasOwnSubmit,
+      pending: journey.pending
+    });
   } catch (thrown) {
     live.error({ hook: "journey", id: journey.pageId, message: messageOf(thrown) });
   } finally {
@@ -195,8 +214,13 @@ async function forward(live: LiveContext, page: PresentationPage): Promise<void>
       ownSubmitButton(live)?.click();
       return;
     case "submit": {
-      const rootId = live.output()?.components.find((model) => model.parentId === undefined)?.id ?? live.runtime.formRoot().id;
-      const detail: JourneyFormActionDetail = { componentId: rootId, action: "submit", journey: { journeyId: outcome.journeyId, pageId: outcome.pageId } };
+      const rootId =
+        live.output()?.components.find((model) => model.parentId === undefined)?.id ?? live.runtime.formRoot().id;
+      const detail: JourneyFormActionDetail = {
+        componentId: rootId,
+        action: "submit",
+        journey: { journeyId: outcome.journeyId, pageId: outcome.pageId }
+      };
       live.emit("datum-form-action", detail);
       return;
     }
@@ -213,7 +237,14 @@ async function forward(live: LiveContext, page: PresentationPage): Promise<void>
 async function back(live: LiveContext, page: PresentationPage): Promise<void> {
   const runtime = live.runtime as LiveRuntime & JourneyRuntime;
   const journey = page.journey;
-  if (!journey || !runtime.previousPage || !live.mounted() || live.mode !== "interactive" || live.busy() === "submitting" || journey.pending === "journey") {
+  if (
+    !journey ||
+    !runtime.previousPage ||
+    !live.mounted() ||
+    live.mode !== "interactive" ||
+    live.busy() === "submitting" ||
+    journey.pending === "journey"
+  ) {
     return;
   }
   memoryOf(live).quiet = false;
@@ -225,7 +256,20 @@ async function back(live: LiveContext, page: PresentationPage): Promise<void> {
 }
 
 /** The input types a browser submits a form from on Enter. */
-const IMPLICIT_SUBMIT_TYPES = new Set(["text", "search", "tel", "url", "email", "password", "number", "date", "datetime-local", "month", "week", "time"]);
+const IMPLICIT_SUBMIT_TYPES = new Set([
+  "text",
+  "search",
+  "tel",
+  "url",
+  "email",
+  "password",
+  "number",
+  "date",
+  "datetime-local",
+  "month",
+  "week",
+  "time"
+]);
 
 // ── The page's state ───────────────────────────────────────────────────────────────────────
 
@@ -294,7 +338,15 @@ export function createJourneyPageFeature(review?: JourneyReviewKit): JourneyPage
       });
       // Enter in a text box does what Continue does (what a browser's implicit submission would do).
       const onKeydown = (event: KeyboardEvent): void => {
-        if (event.key !== "Enter" || event.defaultPrevented || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+        if (
+          event.key !== "Enter" ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey
+        ) {
           return;
         }
         const page = live.tree()?.page;
@@ -355,7 +407,9 @@ export function createJourneyPageFeature(review?: JourneyReviewKit): JourneyPage
     formDecor(draw) {
       // A page with no heading drawn makes the form the place focus goes after a page change.
       const page = draw.tree.page;
-      return page?.journey && !headingDrawn(page) ? { attributes: { "data-journey-page-focus": "", tabindex: "-1" } } : undefined;
+      return page?.journey && !headingDrawn(page)
+        ? { attributes: { "data-journey-page-focus": "", tabindex: "-1" } }
+        : undefined;
     },
     afterDraw(report, live) {
       const memory = memoryOf(live);
@@ -372,7 +426,12 @@ export function createJourneyPageFeature(review?: JourneyReviewKit): JourneyPage
             live.focusErrors();
           }
         });
-      } else if (queued.direction === "forward" || queued.direction === "back" || queued.direction === "jump" || queued.direction === "change") {
+      } else if (
+        queued.direction === "forward" ||
+        queued.direction === "back" ||
+        queued.direction === "jump" ||
+        queued.direction === "change"
+      ) {
         void live.updated().then(() => {
           if (live.mounted() && live.tree()?.page?.id === page.id && review?.focusReturn(live, page) !== true) {
             focusPage(live, page);

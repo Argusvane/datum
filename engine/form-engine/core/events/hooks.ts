@@ -140,10 +140,7 @@ export function mergeFormHooks(base: FormHooks, extra: FormHooks | undefined): F
   return merged;
 }
 
-export async function runHookSeries<T>(
-  hooks: Array<(context: T) => void | Promise<void>>,
-  context: T
-): Promise<void> {
+export async function runHookSeries<T>(hooks: Array<(context: T) => void | Promise<void>>, context: T): Promise<void> {
   for (const hook of hooks) {
     await hook(context);
   }

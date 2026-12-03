@@ -453,9 +453,7 @@ export const FORMULA_FUNCTION_TABLE = [
 ] as const satisfies readonly FormulaFunctionRow[];
 
 /** Every built-in name, for shape checks that ask whether a `call` names one. */
-export const FORMULA_FUNCTION_NAMES: ReadonlySet<string> = new Set(
-  FORMULA_FUNCTION_TABLE.map((row) => row.name)
-);
+export const FORMULA_FUNCTION_NAMES: ReadonlySet<string> = new Set(FORMULA_FUNCTION_TABLE.map((row) => row.name));
 
 function rowArity(row: FormulaFunctionRow): { min: number; max: number } {
   const required = row.params.filter((param) => !param.endsWith("?")).length;

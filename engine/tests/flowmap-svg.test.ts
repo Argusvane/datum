@@ -3,11 +3,20 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { checkJourneyTree, findingsSummary, indexJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
+import {
+  checkJourneyTree,
+  findingsSummary,
+  indexJourneyTree
+} from "../form-engine/builder/journey-designer/journey-checks.js";
 import { indexJourneyForm, pageName } from "../form-engine/builder/journey-designer/journey-components.js";
 import { treeFromJourney } from "../form-engine/builder/journey-designer/journey-tree.js";
 import { layoutFlow, type FlowDirection } from "../form-engine/builder/journey-map/journey-map-layout.js";
-import { journeyMapGraph, journeyMapLayoutInput, type JourneyMapGraph, type JourneyMapWords } from "../form-engine/builder/journey-map/journey-map-model.js";
+import {
+  journeyMapGraph,
+  journeyMapLayoutInput,
+  type JourneyMapGraph,
+  type JourneyMapWords
+} from "../form-engine/builder/journey-map/journey-map-model.js";
 import { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES } from "../form-engine/builder/journey-map/journey-map-styles.js";
 import { journeyMapSvg } from "../form-engine/builder/journey-map/journey-map-svg.js";
 import { journeyFlow } from "../form-engine/core/journey/journey-flow.js";
@@ -54,13 +63,25 @@ const WORDS: JourneyMapWords = {
 const APPLY: Journey = {
   id: "apply",
   pages: [
-    { id: "start", title: "Eligibility <script>alert(1)</script>", components: ["age"], routes: [{ when: 'age != "child"', to: "about" }] },
+    {
+      id: "start",
+      title: "Eligibility <script>alert(1)</script>",
+      components: ["age"],
+      routes: [{ when: 'age != "child"', to: "about" }]
+    },
     { id: "too-young", kind: "exit", title: "Too young", components: ["bye"] },
     {
       id: "about",
       title: "About you",
       components: ["name", "method"],
-      routes: [{ when: eq("method", "post"), to: "address" }, { to: "contact" }, { to: "start" }, { to: "gone" }, { to: "$end" }, { to: "about" }]
+      routes: [
+        { when: eq("method", "post"), to: "address" },
+        { to: "contact" },
+        { to: "start" },
+        { to: "gone" },
+        { to: "$end" },
+        { to: "about" }
+      ]
     },
     { id: "contact", title: "Email", components: ["email"] },
     { id: "address", title: "Address", components: ["post"] },
@@ -130,14 +151,29 @@ describe("journeyMapSvg", () => {
       expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" class="jm-svg" viewBox="0 0 ')).toBe(true);
       expect(svg).toContain(`data-direction="${direction}">`);
       expect(svg).not.toContain("data-arrange");
-      expect(all(svg, /<g class="jm-page[^"]*" data-map-node="([^"]+)"/g)).toEqual(graph.nodes.filter((node) => node.kind === "page").map((node) => node.key));
+      expect(all(svg, /<g class="jm-page[^"]*" data-map-node="([^"]+)"/g)).toEqual(
+        graph.nodes.filter((node) => node.kind === "page").map((node) => node.key)
+      );
       // No diamond: every way leaves its step's card.
       expect(svg).not.toContain("jm-gate");
       expect(svg).not.toMatch(/data-(from|to)="(gate|fork):/);
-      expect(svg).toContain('data-edge="route:journey-page_3:0" data-from="page:journey-page_3" data-to="page:journey-page_5"');
-      expect(all(svg, /<g class="jm-edge [^"]*" data-edge="[^"]+" data-from="([^"]+)"/g).filter((from) => from === "page:journey-page_3")).toHaveLength(2);
-      expect(all(svg, /<g class="jm-edge [^"]*" data-edge="([^"]+)"/g).sort()).toEqual(graph.edges.map((edge) => edge.key).sort());
-      expect(all(svg, /<g class="[^"]*jm-label [^"]*" data-edge="([^"]+)"/g).sort()).toEqual(graph.edges.filter((edge) => edge.label).map((edge) => edge.key).sort());
+      expect(svg).toContain(
+        'data-edge="route:journey-page_3:0" data-from="page:journey-page_3" data-to="page:journey-page_5"'
+      );
+      expect(
+        all(svg, /<g class="jm-edge [^"]*" data-edge="[^"]+" data-from="([^"]+)"/g).filter(
+          (from) => from === "page:journey-page_3"
+        )
+      ).toHaveLength(2);
+      expect(all(svg, /<g class="jm-edge [^"]*" data-edge="([^"]+)"/g).sort()).toEqual(
+        graph.edges.map((edge) => edge.key).sort()
+      );
+      expect(all(svg, /<g class="[^"]*jm-label [^"]*" data-edge="([^"]+)"/g).sort()).toEqual(
+        graph.edges
+          .filter((edge) => edge.label)
+          .map((edge) => edge.key)
+          .sort()
+      );
       // Every focusable item is drawn in the reading order — so a screen reader's browse order
       // is the arrows' (a step, its ways out, its stubs) — and every item of it is drawn.
       expect(all(svg, /data-map-item="([^"]+)"/g)).toEqual(graph.readingOrder);
@@ -149,7 +185,9 @@ describe("journeyMapSvg", () => {
       expect(svg).toContain('class="jm-item jm-stub jm-stub--warning"');
       // Clickable things say what they select; route chips select their route node.
       const chip = graph.edges.find((edge) => edge.key === "route:journey-page_3:0")!;
-      expect(svg).toContain(`data-edge="route:journey-page_3:0" data-select="${chip.select}" data-map-item="${chip.select}" role="button" tabindex="-1" aria-label="1 · If Contact method equals “post”. Route 1 of Step 3 · About you: if Contact method equals “post”, goes to Step 5 · Address."`);
+      expect(svg).toContain(
+        `data-edge="route:journey-page_3:0" data-select="${chip.select}" data-map-item="${chip.select}" role="button" tabindex="-1" aria-label="1 · If Contact method equals “post”. Route 1 of Step 3 · About you: if Contact method equals “post”, goes to Step 5 · Address."`
+      );
       // No step is passed over: no pass-by is drawn anywhere.
       expect(svg).not.toContain('data-edge="pass:');
       expect(svg).not.toContain("jm-edge--pass");
@@ -158,11 +196,21 @@ describe("journeyMapSvg", () => {
   }
 
   it("draws a lone rule with no condition on a step that always shows as a small handle with no words, still an item", () => {
-    const graph = graphOf({ id: "apply", pages: [{ id: "one", components: ["age"], routes: [{ to: "two" }] }, { id: "two", components: ["name"] }] });
+    const graph = graphOf({
+      id: "apply",
+      pages: [
+        { id: "one", components: ["age"], routes: [{ to: "two" }] },
+        { id: "two", components: ["name"] }
+      ]
+    });
     for (const direction of ["down", "right"] as const) {
       const svg = svgOf(graph, direction);
       const chip = graph.edges.find((edge) => edge.key === "route:journey-page_1:0")!;
-      expect(svg).toMatch(new RegExp(`<g class="jm-item jm-label jm-label--route is-handle" data-edge="route:journey-page_1:0" data-select="${chip.select}" data-map-item="${chip.select}" role="button"`));
+      expect(svg).toMatch(
+        new RegExp(
+          `<g class="jm-item jm-label jm-label--route is-handle" data-edge="route:journey-page_1:0" data-select="${chip.select}" data-map-item="${chip.select}" role="button"`
+        )
+      );
       expect(svg).not.toContain(">Always</tspan>");
       // Its words are the tooltip; the box is the handle's own size.
       expect(svg).toContain("<title>Always</title>");
@@ -178,7 +226,12 @@ describe("journeyMapSvg", () => {
       id: "apply",
       pages: [
         { id: "about", title: "About you", components: ["name"] },
-        { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }] },
+        {
+          id: "contact",
+          title: "Contact",
+          components: ["method"],
+          routes: [{ when: eq("method", "phone"), to: "details" }]
+        },
         { id: "address", title: "Address", components: ["extra"] },
         { id: "updates", title: "Updates", components: ["email"] },
         { id: "details", title: "Details", components: ["age"] }
@@ -191,7 +244,9 @@ describe("journeyMapSvg", () => {
       const from = all(svg, /<g class="jm-edge [^"]*" data-edge="[^"]+" data-from="([^"]+)"/g);
       expect(from.filter((key) => key === "page:journey-page_2")).toHaveLength(2);
       expect(from.filter((key) => key === "page:journey-page_3")).toHaveLength(1);
-      expect(svg).toContain('<g class="jm-edge jm-edge--route is-conditional" data-edge="route:journey-page_2:0" data-from="page:journey-page_2" data-to="page:journey-page_5"');
+      expect(svg).toContain(
+        '<g class="jm-edge jm-edge--route is-conditional" data-edge="route:journey-page_2:0" data-from="page:journey-page_2" data-to="page:journey-page_5"'
+      );
       expect(svg).toContain(
         '<g class="jm-edge jm-edge--next is-otherwise is-spine" data-edge="next:journey-page_2" data-from="page:journey-page_2" data-to="page:journey-page_3" data-select="journey-page_2">'
       );
@@ -199,7 +254,9 @@ describe("journeyMapSvg", () => {
       // Its chip is no item: hidden from assistive technology, its words in the card's label.
       const tags = elements(svg);
       for (const key of ["next:journey-page_2"]) {
-        const chip = tags.find((element) => element.tag.includes("jm-label ") && element.tag.includes(`data-edge="${key}"`))!;
+        const chip = tags.find(
+          (element) => element.tag.includes("jm-label ") && element.tag.includes(`data-edge="${key}"`)
+        )!;
         expect(chip.tag).not.toContain("data-map-item");
         expect(chip.ancestors.at(-1)).toBe('<g class="jm-labels" aria-hidden="true">');
       }
@@ -207,11 +264,19 @@ describe("journeyMapSvg", () => {
       expect(svg).toContain(
         'aria-label="2 Contact contact · 1 question. Step 2 of 5, Contact, id contact, 1 question. Leaves by: 1, if Contact method equals “phone”, to Step 5 · Details; otherwise to Step 3 · Address."'
       );
-      expect(svg).toContain('aria-label="3 Address address · 1 question. Step 3 of 5, Address, id address, 1 question. Then to Step 4 · Updates."');
+      expect(svg).toContain(
+        'aria-label="3 Address address · 1 question. Step 3 of 5, Address, id address, 1 question. Then to Step 4 · Updates."'
+      );
       expect(all(svg, /data-map-item="([^"]+)"/g)).toEqual(graph.readingOrder);
     }
     // The card's own sentence says the same.
-    expect(graph.nodes.some((node) => node.kind === "page" && node.description === "Step 3 of 5, Address, id address, 1 question. Then to Step 4 · Updates.")).toBe(true);
+    expect(
+      graph.nodes.some(
+        (node) =>
+          node.kind === "page" &&
+          node.description === "Step 3 of 5, Address, id address, 1 question. Then to Step 4 · Updates."
+      )
+    ).toBe(true);
   });
 
   it("escapes what the author wrote", () => {
@@ -239,7 +304,10 @@ describe("journeyMapSvg", () => {
     const buttons = elements(svg).filter((element) => element.tag.includes('role="button"'));
     expect(buttons.length).toBeGreaterThan(8);
     for (const button of buttons) {
-      expect(button.ancestors.some((ancestor) => ancestor.includes('role="button"')), button.tag).toBe(false);
+      expect(
+        button.ancestors.some((ancestor) => ancestor.includes('role="button"')),
+        button.tag
+      ).toBe(false);
       expect(button.tag).toMatch(/aria-label="[^"]+"/);
     }
     // Named once: a <title> of the button's own would be its description too (SVG-AAM), the
@@ -258,7 +326,10 @@ describe("journeyMapSvg", () => {
     // A map to look at promises no action.
     const editing = svgOf(graphOf(APPLY), "down");
     const looking = svgOf(graphOf(APPLY, { ...WORDS, readOnly: true }), "down");
-    const roles = (svg: string): string[] => elements(svg).flatMap((element) => (/ data-map-item="/.test(element.tag) ? [/ role="([^"]+)"/.exec(element.tag)?.[1] ?? ""] : []));
+    const roles = (svg: string): string[] =>
+      elements(svg).flatMap((element) =>
+        / data-map-item="/.test(element.tag) ? [/ role="([^"]+)"/.exec(element.tag)?.[1] ?? ""] : []
+      );
     expect(roles(editing).length).toBeGreaterThan(8);
     expect(new Set(roles(editing))).toEqual(new Set(["button"]));
     expect(roles(looking)).toEqual(roles(editing).map(() => "img"));
@@ -278,7 +349,8 @@ describe("journeyMapSvg", () => {
       const graph = graphOf(APPLY);
       const layout = layoutFlow(journeyMapLayoutInput(graph, { direction }));
       const tags = elements(journeyMapSvg(graph, layout));
-      const hidden = (element: { ancestors: string[] }): boolean => element.ancestors.some((ancestor) => ancestor.includes('aria-hidden="true"'));
+      const hidden = (element: { ancestors: string[] }): boolean =>
+        element.ancestors.some((ancestor) => ancestor.includes('aria-hidden="true"'));
       const chips = tags.filter((element) => /class="[^"]*jm-label[ "]/.test(element.tag));
       expect(chips.filter((chip) => !chip.tag.includes("data-map-item")).length).toBeGreaterThan(0);
       for (const chip of chips) {
@@ -322,7 +394,9 @@ describe("journeyMapSvg", () => {
     for (const page of pages) {
       expect(svg).toContain(page.description.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
     }
-    expect(svg).toContain("Route 4 of Step 3 · About you, ignored: it goes to “gone”, which is not a step of the journey.");
+    expect(svg).toContain(
+      "Route 4 of Step 3 · About you, ignored: it goes to “gone”, which is not a step of the journey."
+    );
     expect(svg).not.toContain("jm-alt");
     expect(svg).not.toContain("The journey in words");
   });
@@ -335,7 +409,9 @@ describe("journeyMapSvg", () => {
     for (const direction of ["down", "right"] as const) {
       drawn.push(svgOf(graph, direction));
     }
-    expect(createHash("sha256").update(drawn.join("\n")).digest("hex")).toBe("425106e58e000352c58701cd4eeb3eef3c03d30ae58a38a743372b8c3fb2d092");
+    expect(createHash("sha256").update(drawn.join("\n")).digest("hex")).toBe(
+      "425106e58e000352c58701cd4eeb3eef3c03d30ae58a38a743372b8c3fb2d092"
+    );
   });
 
   it("draws a presentation's own nodes: a row for what a page fills and works out, and its label and line in words saying so", () => {
@@ -345,13 +421,23 @@ describe("journeyMapSvg", () => {
     for (const direction of ["down", "right"] as const) {
       const svg = svgOf(graph, direction);
       // Each a row under the meta line, as the other notes are.
-      expect(svg).toContain('<text class="jm-node__meta" x="40" y="38">details · 1 question</text> <text class="jm-node__note" x="40" y="53">Fills Email</text>');
-      expect(svg).toContain('<text class="jm-node__meta" x="40" y="38">income · 3 questions</text> <text class="jm-node__note" x="40" y="53">Works out Annual income</text>');
-      expect(svg).toContain('aria-label="1 Your details details · 1 question Fills Email. Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income."');
-      expect(svg).toContain("<title>Step 2 of 3, Your income, id income, 3 questions. It works out Annual income. Leaves by: ");
+      expect(svg).toContain(
+        '<text class="jm-node__meta" x="40" y="38">details · 1 question</text> <text class="jm-node__note" x="40" y="53">Fills Email</text>'
+      );
+      expect(svg).toContain(
+        '<text class="jm-node__meta" x="40" y="38">income · 3 questions</text> <text class="jm-node__note" x="40" y="53">Works out Annual income</text>'
+      );
+      expect(svg).toContain(
+        'aria-label="1 Your details details · 1 question Fills Email. Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income."'
+      );
+      expect(svg).toContain(
+        "<title>Step 2 of 3, Your income, id income, 3 questions. It works out Annual income. Leaves by: "
+      );
       expect(all(svg, /data-map-item="([^"]+)"/g)).toEqual(graph.readingOrder);
     }
-    expect(svgOf(graph, "down")).toContain("Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income.");
+    expect(svgOf(graph, "down")).toContain(
+      "Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income."
+    );
     // A variant of one page: references in a layout of its own, and a paragraph.
     const variant = mapSource(form, publicVariant());
     const one = journeyMapGraph(variant.view, variant.flow!, mapWords(form, "Public"));
@@ -434,11 +520,15 @@ describe("JOURNEY_MAP_STYLES", () => {
 
   it("marks the way taken in classes the surface lays on: the current step on the wash, the ways taken in accent, never a fade", () => {
     const css = JOURNEY_MAP_STYLES.replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(css).toMatch(/\.jm-page\.is-current \.jm-node__box \{[^}]*fill: var\(--jm-accent-soft\);[^}]*stroke: var\(--jm-accent\);/);
+    expect(css).toMatch(
+      /\.jm-page\.is-current \.jm-node__box \{[^}]*fill: var\(--jm-accent-soft\);[^}]*stroke: var\(--jm-accent\);/
+    );
     expect(css).toMatch(/\.jm-page\.is-taken \.jm-node__box \{[^}]*stroke: var\(--jm-accent\);/);
     expect(css).not.toContain("is-passed");
     expect(css).toMatch(/\.datum-journey-map \.jm-edge\.is-taken \.jm-edge__line \{[^}]*stroke: var\(--jm-accent\);/);
-    expect(css).toMatch(/\.datum-journey-map\.has-path \.jm-edge:not\(\.is-taken\) \.jm-edge__line \{ stroke: var\(--jm-muted\); \}/);
+    expect(css).toMatch(
+      /\.datum-journey-map\.has-path \.jm-edge:not\(\.is-taken\) \.jm-edge__line \{ stroke: var\(--jm-muted\); \}/
+    );
     // A read-only map offers no pointer to what it will not select.
     expect(css).toContain(".datum-journey-map[data-read-only] [data-select] { cursor: default; }");
   });
@@ -455,17 +545,28 @@ describe("JOURNEY_MAP_STYLES", () => {
     expect(css).not.toContain("jm-edge--pass");
     expect(css).not.toContain("is-empty");
     expect(css).toMatch(/\.jm-edge\.is-dead \.jm-edge__line \{[^}]*stroke-dasharray:/);
-    const svg = svgOf(graphOf({ id: "apply", pages: [{ id: "one", components: ["age"] }, { id: "nothing" }, { id: "last", components: ["name"] }] }), "down");
+    const svg = svgOf(
+      graphOf({
+        id: "apply",
+        pages: [{ id: "one", components: ["age"] }, { id: "nothing" }, { id: "last", components: ["name"] }]
+      }),
+      "down"
+    );
     expect(svg).toContain('<g class="jm-edge jm-edge--next is-spine" data-edge="next:journey-page_2"');
     expect(svg).not.toContain("is-empty");
     expect(svg).toContain(">No fields yet<");
   });
 
   it("never fades the picture's text: only lines dim, and a tool of the bar that is off", () => {
-    const rules = JOURNEY_MAP_STYLES.replace(/\/\*[\s\S]*?\*\//g, "").split("}").filter((rule) => /opacity\s*:/.test(rule.slice(rule.indexOf("{"))));
+    const rules = JOURNEY_MAP_STYLES.replace(/\/\*[\s\S]*?\*\//g, "")
+      .split("}")
+      .filter((rule) => /opacity\s*:/.test(rule.slice(rule.indexOf("{"))));
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) {
-      const selectors = rule.slice(0, rule.indexOf("{")).split(",").map((selector) => selector.trim());
+      const selectors = rule
+        .slice(0, rule.indexOf("{"))
+        .split(",")
+        .map((selector) => selector.trim());
       for (const selector of selectors) {
         // The picture's lines dim; so does a tool of the bar that is off (a disabled button, as in every bar).
         expect(selector, selector).toMatch(/\.jm-edge__(line|head)$|^\.jm-btn\[aria-disabled="true"\]$/);
@@ -494,7 +595,9 @@ describe("JOURNEY_MAP_STYLES", () => {
     for (const rule of stale) {
       expect(rule[2], rule[1]).not.toMatch(/opacity/);
     }
-    expect(css).toMatch(/\.jm-item, \.jm-page \{ scroll-margin-top: var\(--jm-head-room, \d+px\); scroll-margin-left: calc\(var\(--jm-cover, 0px\) \+ 16px\); \}/);
+    expect(css).toMatch(
+      /\.jm-item, \.jm-page \{ scroll-margin-top: var\(--jm-head-room, \d+px\); scroll-margin-left: calc\(var\(--jm-cover, 0px\) \+ 16px\); \}/
+    );
     // The head sticks clear of the side drawer: inside the canvas, the shell's
     // --db-side-w is how far the drawer reaches, nothing while it is folded. (The foot that held the
     // journey in words is gone: the items' names say it.)
@@ -506,13 +609,27 @@ describe("JOURNEY_MAP_STYLES", () => {
       expect(body, selector).toContain("max-width: calc(var(--jm-view-w, 100%) - var(--jm-cover, 0px));");
     }
     // The shell's half: the drawer folded, it reaches over nothing.
-    const shell = readFileSync(fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)), "utf8");
+    const shell = readFileSync(
+      fileURLToPath(new URL("../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)),
+      "utf8"
+    );
     expect(shell).toContain(".wrap[data-side-collapsed] datum-builder-canvas { --db-side-w: 0px; }");
   });
 
   it("clears the contrast floors in the default palette", () => {
     const t = defaultPalette();
-    for (const token of ["db-backdrop", "db-surface", "db-ink", "db-ink-muted", "db-accent", "db-accent-soft", "db-danger", "db-danger-soft", "db-warn", "db-line-card"]) {
+    for (const token of [
+      "db-backdrop",
+      "db-surface",
+      "db-ink",
+      "db-ink-muted",
+      "db-accent",
+      "db-accent-soft",
+      "db-danger",
+      "db-danger-soft",
+      "db-warn",
+      "db-line-card"
+    ]) {
       expect(t[token], token).toMatch(/^#[0-9a-f]{6}$/);
     }
     // Lines and arrowheads on the backdrop: 3:1 (WCAG 1.4.11). A way no path takes is a dotted
@@ -542,11 +659,23 @@ describe("JOURNEY_MAP_STYLES", () => {
 
 describe("the map's modules", () => {
   it("load no designer faces, checks or preview, and do nothing at import", () => {
-    for (const name of ["journey-map-model.ts", "journey-map-layout.ts", "journey-map-svg.ts", "journey-map-styles.ts", "journey-map-preferences.ts", "journey-map.ts"]) {
-      const source = readFileSync(fileURLToPath(new URL(`../form-engine/builder/journey-map/${name}`, import.meta.url)), "utf8");
+    for (const name of [
+      "journey-map-model.ts",
+      "journey-map-layout.ts",
+      "journey-map-svg.ts",
+      "journey-map-styles.ts",
+      "journey-map-preferences.ts",
+      "journey-map.ts"
+    ]) {
+      const source = readFileSync(
+        fileURLToPath(new URL(`../form-engine/builder/journey-map/${name}`, import.meta.url)),
+        "utf8"
+      );
       for (const match of source.matchAll(/^import\s+(type\s+)?[^;]*?from\s+"([^"]+)";/gms)) {
         const [, typeOnly, from] = match;
-        expect(from, `${name} imports ${from}`).not.toMatch(/journey-components|journey-preview|journey-designer\.js|journey-builder-mode/);
+        expect(from, `${name} imports ${from}`).not.toMatch(
+          /journey-components|journey-preview|journey-designer\.js|journey-builder-mode/
+        );
         if (/journey-checks|journey-diagnostics|journey-tree/.test(from!)) {
           expect(typeOnly, `${name} may import only types from ${from}`).toBeDefined();
         }
@@ -554,7 +683,9 @@ describe("the map's modules", () => {
       // No statement at the top level but declarations, imports and exports of them.
       for (const line of source.split("\n")) {
         if (/^[a-zA-Z]/.test(line)) {
-          expect(line, `${name}: ${line}`).toMatch(/^(import|export (type |interface |function |const |class )|export \{|type |interface |function |const |let |\/\*\*| \*)/);
+          expect(line, `${name}: ${line}`).toMatch(
+            /^(import|export (type |interface |function |const |class )|export \{|type |interface |function |const |let |\/\*\*| \*)/
+          );
         }
       }
     }

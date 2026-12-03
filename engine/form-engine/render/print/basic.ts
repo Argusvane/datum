@@ -85,10 +85,18 @@ function answerHtml(field: PrintField, context: PrintContext): SafeHtml {
   }
   if (filled) {
     if (answer.shape === "files") {
-      return filledBox(1, answer.names.length > 0 ? printHtml`<ul class="dp-files">${answer.names.map((name) => printHtml`<li>${name}</li>`)}</ul>` : undefined);
+      return filledBox(
+        1,
+        answer.names.length > 0
+          ? printHtml`<ul class="dp-files">${answer.names.map((name) => printHtml`<li>${name}</li>`)}</ul>`
+          : undefined
+      );
     }
     // An affix stays beside the box, as on the blank form; a long value never squeezes it.
-    const box = filledBox(answer.shape === "text" ? answer.lines : 1, answer.shape === "text" ? answer.text : undefined);
+    const box = filledBox(
+      answer.shape === "text" ? answer.lines : 1,
+      answer.shape === "text" ? answer.text : undefined
+    );
     return answer.shape === "text" && (answer.prefix || answer.suffix)
       ? printHtml`<div class="dp-affixed">${answer.prefix && printHtml`<span>${answer.prefix}</span>`}${box}${answer.suffix && printHtml`<span>${answer.suffix}</span>`}</div>`
       : box;
@@ -106,17 +114,25 @@ const drawers: PrintDrawers = {
   title: (title) => printHtml`<h1 class="dp-title">${title}</h1>`,
   notice: (notice) =>
     printHtml`<div class="dp-notice dp-notice--${notice.kind}">${
-      notice.title !== undefined && printHtml`<p class="dp-notice__title"><span class="dp-sr">${notice.kindWord}</span>${notice.title}</p>`
+      notice.title !== undefined &&
+      printHtml`<p class="dp-notice__title"><span class="dp-sr">${notice.kindWord}</span>${notice.title}</p>`
     }${notice.message !== undefined && printHtml`<p class="dp-notice__message">${notice.message}</p>`}${
-      notice.details.length > 0 && printHtml`<dl class="dp-notice__details">${notice.details.map((detail) => printHtml`<dt>${detail.label}</dt><dd>${detail.value}</dd>`)}</dl>`
+      notice.details.length > 0 &&
+      printHtml`<dl class="dp-notice__details">${notice.details.map((detail) => printHtml`<dt>${detail.label}</dt><dd>${detail.value}</dd>`)}</dl>`
     }</div>`,
   field: (field, context) => {
     const { model } = context;
-    const required = field.required && model.rendition === "blank" ? printHtml`<span class="dp-req">${model.words.required}</span>` : undefined;
+    const required =
+      field.required && model.rendition === "blank"
+        ? printHtml`<span class="dp-req">${model.words.required}</span>`
+        : undefined;
     const hint = field.hint !== undefined ? printHtml`<span class="dp-hint">${field.hint}</span>` : undefined;
     const note = field.note !== undefined ? printHtml`<span class="dp-hint dp-note">${field.note}</span>` : undefined;
     // A lone checkbox is its own label: the box and the words beside it.
-    const label = field.answer.shape === "choices" && field.answer.single ? undefined : printHtml`<p class="dp-label">${field.label}${required}</p>`;
+    const label =
+      field.answer.shape === "choices" && field.answer.single
+        ? undefined
+        : printHtml`<p class="dp-label">${field.label}${required}</p>`;
     return printHtml`<div class="dp-field">${label}${hint}${note}${answerHtml(field, context)}</div>`;
   },
   group: (group, children) =>
@@ -135,12 +151,22 @@ const drawers: PrintDrawers = {
     )}</tr>`;
     const body = grid.rows.map(
       (row, index) =>
-        printHtml`<tr>${grid.showRowNumbers && printHtml`<th scope="row" class="dp-rownum" title="${row.label}">${index + 1}</th>`}${row.cells.map((cell) =>
-          blank ? printHtml`<td class="dp-cell--blank"></td>` : printHtml`<td class="datum-print__answer">${cellHtml(cell, filled)}</td>`
+        printHtml`<tr>${grid.showRowNumbers && printHtml`<th scope="row" class="dp-rownum" title="${row.label}">${index + 1}</th>`}${row.cells.map(
+          (cell) =>
+            blank
+              ? printHtml`<td class="dp-cell--blank"></td>`
+              : printHtml`<td class="datum-print__answer">${cellHtml(cell, filled)}</td>`
         )}</tr>`
     );
     // No rows given: words on an answers print, an empty box on a filled one.
-    const none = grid.rows.length > 0 ? undefined : filled ? filledBox(1, undefined) : !blank ? printHtml`<p class="dp-empty">${model.words.notAnswered}</p>` : undefined;
+    const none =
+      grid.rows.length > 0
+        ? undefined
+        : filled
+          ? filledBox(1, undefined)
+          : !blank
+            ? printHtml`<p class="dp-empty">${model.words.notAnswered}</p>`
+            : undefined;
     return printHtml`<div class="dp-grid">${grid.legend !== undefined && heading(grid.level, "dp-heading dp-grid-title datum-print__keep", grid.legend)}${
       grid.hint !== undefined && printHtml`<p class="dp-hint datum-print__keep">${grid.hint}</p>`
     }${grid.note !== undefined && printHtml`<p class="dp-hint dp-note datum-print__keep">${grid.note}</p>`}${grid.rows.length > 0 && printHtml`<table><thead>${head}</thead><tbody>${body}</tbody></table>`}${none}</div>`;

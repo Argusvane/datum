@@ -11,8 +11,20 @@
  * (`formula`, `noActual`, `notExpectation`, `action`) so the panel can say why no button is
  * offered, rather than guessing a value.
  */
-import { kernelFormTestContentEnd, kernelFormTestIsId, kernelFormTestIsIsoDay, kernelFormTestIsPath, kernelFormTestIsSpace } from "../../core/form-tests/form-test-parse.js";
-import type { FormTestExpectation, FormTestScenario, FormTestState, FormTestStatement, FormTestStepResult } from "../../core/form-tests/form-test-types.js";
+import {
+  kernelFormTestContentEnd,
+  kernelFormTestIsId,
+  kernelFormTestIsIsoDay,
+  kernelFormTestIsPath,
+  kernelFormTestIsSpace
+} from "../../core/form-tests/form-test-parse.js";
+import type {
+  FormTestExpectation,
+  FormTestScenario,
+  FormTestState,
+  FormTestStatement,
+  FormTestStepResult
+} from "../../core/form-tests/form-test-types.js";
 import type { TestsAcceptOutcome } from "./tests-model.js";
 import { testsValueCheckPath } from "./tests-names.js";
 
@@ -20,7 +32,8 @@ import { testsValueCheckPath } from "./tests-names.js";
 export function testsStringLiteral(value: string): string {
   let out = '"';
   for (const ch of value) {
-    out += ch === "\\" ? "\\\\" : ch === '"' ? '\\"' : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
+    out +=
+      ch === "\\" ? "\\\\" : ch === '"' ? '\\"' : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
   }
   return `${out}"`;
 }
@@ -131,7 +144,12 @@ function errorEntry(entry: unknown): { path?: string; code: string } | undefined
   if (typeof code !== "string") {
     return undefined;
   }
-  const where = typeof record["path"] === "string" ? record["path"] : typeof record["componentId"] === "string" ? record["componentId"] : undefined;
+  const where =
+    typeof record["path"] === "string"
+      ? record["path"]
+      : typeof record["componentId"] === "string"
+        ? record["componentId"]
+        : undefined;
   return where === undefined ? { code } : { path: where, code };
 }
 
@@ -147,7 +165,9 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
     case "expectFormula":
       return { refused: "formula" };
     case "expectState":
-      return code === "expect." + statement.state ? { text: `${statement.path} ${FLIPPED_STATE[statement.state]}` } : noActual();
+      return code === "expect." + statement.state
+        ? { text: `${statement.path} ${FLIPPED_STATE[statement.state]}` }
+        : noActual();
     case "expectValue": {
       if (code !== "expect.value") {
         return noActual();
@@ -169,7 +189,9 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       if (code !== "expect.message") {
         return noActual();
       }
-      const first = Array.isArray(actual) ? actual.find((entry): entry is string => typeof entry === "string") : undefined;
+      const first = Array.isArray(actual)
+        ? actual.find((entry): entry is string => typeof entry === "string")
+        : undefined;
       return first === undefined ? noActual() : { text: `message on ${statement.path} = ${testsStringLiteral(first)}` };
     }
     case "expectNoError": {
@@ -184,11 +206,19 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       return path === undefined || !kernelFormTestIsPath(path) ? noActual() : { text: errorLine(path, first.code) };
     }
     case "expectVerdict":
-      return code === "expect.verdict" ? { text: statement.verdict === "accepted" ? "refused" : "accepted" } : noActual();
+      return code === "expect.verdict"
+        ? { text: statement.verdict === "accepted" ? "refused" : "accepted" }
+        : noActual();
     case "expectPage":
-      return code === "expect.page" && typeof actual === "string" && kernelFormTestIsId(actual) ? { text: `page = ${actual}` } : noActual();
+      return code === "expect.page" && typeof actual === "string" && kernelFormTestIsId(actual)
+        ? { text: `page = ${actual}` }
+        : noActual();
     case "expectPath": {
-      if (code !== "expect.path" || !Array.isArray(actual) || !actual.every((page) => typeof page === "string" && kernelFormTestIsId(page))) {
+      if (
+        code !== "expect.path" ||
+        !Array.isArray(actual) ||
+        !actual.every((page) => typeof page === "string" && kernelFormTestIsId(page))
+      ) {
         return noActual();
       }
       return { text: `path = (${actual.join(", ")})` };
@@ -201,7 +231,9 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       if (end["end"] === "end") {
         return { text: "path ends" };
       }
-      return end["end"] === "exit" && typeof end["last"] === "string" && kernelFormTestIsId(end["last"]) ? { text: `path ends at ${end["last"]}` } : noActual();
+      return end["end"] === "exit" && typeof end["last"] === "string" && kernelFormTestIsId(end["last"])
+        ? { text: `path ends at ${end["last"]}` }
+        : noActual();
     }
     case "expectOnPath":
       return code === "expect.onPath" ? { text: `${statement.page} ${statement.on ? "off" : "on"} path` } : noActual();
@@ -223,9 +255,13 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       return said(literal === undefined ? undefined : `submitted ${statement.path} = ${literal}`);
     }
     case "expectRows":
-      return code === "expect.rows" && typeof actual === "number" && Number.isInteger(actual) && actual >= 0 ? { text: `rows of ${statement.path} = ${actual}` } : noActual();
+      return code === "expect.rows" && typeof actual === "number" && Number.isInteger(actual) && actual >= 0
+        ? { text: `rows of ${statement.path} = ${actual}` }
+        : noActual();
     case "expectLayout":
-      return code === "expect.layout" && typeof actual === "string" && kernelFormTestIsId(actual) ? { text: `layout = ${actual}` } : noActual();
+      return code === "expect.layout" && typeof actual === "string" && kernelFormTestIsId(actual)
+        ? { text: `layout = ${actual}` }
+        : noActual();
     default:
       return noActual();
   }
@@ -240,7 +276,11 @@ function statementAt(scenario: FormTestScenario, line: number): FormTestStatemen
  * The failing step's line rewritten to what the form does now. `source` is the entry's whole
  * source as the panel holds it, `scenario` its parse, `step` the failed step of its last run.
  */
-export function acceptNewBehaviour(source: string, scenario: FormTestScenario, step: FormTestStepResult): TestsAcceptOutcome {
+export function acceptNewBehaviour(
+  source: string,
+  scenario: FormTestScenario,
+  step: FormTestStepResult
+): TestsAcceptOutcome {
   if (step.code === "action.failed" || step.code === "action.refused") {
     return { refused: "action" };
   }

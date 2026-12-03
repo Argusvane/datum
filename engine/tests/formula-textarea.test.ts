@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
-import { FORMULA_FUNCTION_ROWS, FORMULA_SNIPPETS, type FormulaSnippet } from "../form-engine/builder/formula/feel-functions.js";
+import {
+  FORMULA_FUNCTION_ROWS,
+  FORMULA_SNIPPETS,
+  type FormulaSnippet
+} from "../form-engine/builder/formula/feel-functions.js";
 import type { FormulaField } from "../form-engine/builder/formula/formula-fields.js";
 import { SLOW_FACTOR } from "./slow-machine.js";
 import {
@@ -15,7 +19,13 @@ import {
 } from "../form-engine/builder/formula/formula-textarea.js";
 
 const fields: FormulaField[] = [
-  { path: "province", label: "Province", componentId: "province", kind: "choice", options: [{ value: "QC", label: "Quebec" }] },
+  {
+    path: "province",
+    label: "Province",
+    componentId: "province",
+    kind: "choice",
+    options: [{ value: "QC", label: "Quebec" }]
+  },
   { path: "employees", label: "Number of employees", componentId: "employees", kind: "number", options: [] },
   { path: "total", label: "Total", componentId: "total", kind: "number", options: [] },
   { path: "tax", label: "Tax", componentId: "tax", kind: "number", options: [] }
@@ -24,12 +34,15 @@ const fields: FormulaField[] = [
 const signatures = formulaFunctionSignatures();
 
 describe("formulaEditorState", () => {
-  const state = (text: string, scopes?: string[]): FormulaEditorState => formulaEditorState(text, { fields, signatures, scopes });
+  const state = (text: string, scopes?: string[]): FormulaEditorState =>
+    formulaEditorState(text, { fields, signatures, scopes });
 
   it("words a parse error from the catalog with its span", () => {
     const result = state("employees > ");
     expect(result.parsed.ok).toBe(false);
-    expect(result.problems).toEqual([{ kind: "parse", message: "A value is missing at the end of the formula.", start: 12, end: 12 }]);
+    expect(result.problems).toEqual([
+      { kind: "parse", message: "A value is missing at the end of the formula.", start: 12, end: 12 }
+    ]);
     expect(state("sum(1").problems[0]?.message).toBe('Missing "," or ")" at the end of the formula.');
     expect(state("foo(1)").problems[0]?.message).toBe("No function is called foo.");
     expect(state("abs(1, 2)").problems[0]?.message).toBe("abs takes 1 argument, not 2.");
@@ -40,22 +53,47 @@ describe("formulaEditorState", () => {
     const result = state('provnce = "QC" and employes > 1');
     expect(result.parsed.ok).toBe(true);
     expect(result.problems).toEqual([
-      { kind: "unknownField", message: "No field is called provnce. Did you mean Province?", start: 0, end: 7, suggestion: "province" },
-      { kind: "unknownField", message: "No field is called employes. Did you mean Number of employees?", start: 19, end: 27, suggestion: "employees" }
+      {
+        kind: "unknownField",
+        message: "No field is called provnce. Did you mean Province?",
+        start: 0,
+        end: 7,
+        suggestion: "province"
+      },
+      {
+        kind: "unknownField",
+        message: "No field is called employes. Did you mean Number of employees?",
+        start: 19,
+        end: 27,
+        suggestion: "employees"
+      }
     ]);
-    expect(state("zebra > 1").problems[0]).toEqual({ kind: "unknownField", message: "No field is called zebra.", start: 0, end: 5 });
+    expect(state("zebra > 1").problems[0]).toEqual({
+      kind: "unknownField",
+      message: "No field is called zebra.",
+      start: 0,
+      end: 5
+    });
   });
 
   it("hints at spaces when a hyphenated name splits into two fields", () => {
     expect(state("total-tax > 0").problems).toEqual([
-      { kind: "unknownField", message: "Write total - tax with spaces to subtract.", start: 0, end: 9, suggestion: "total - tax" }
+      {
+        kind: "unknownField",
+        message: "Write total - tax with spaces to subtract.",
+        start: 0,
+        end: 9,
+        suggestion: "total - tax"
+      }
     ]);
     expect(state("total - tax > 0").problems).toEqual([]);
   });
 
   it("accepts scoped paths, only the listed scopes when given", () => {
     expect(state("row.amount > host.limit and component and ancestor.x").problems).toEqual([]);
-    expect(state("row.amount > host.limit", ["row."]).problems.map((problem) => problem.message)).toEqual(["No field is called host.limit."]);
+    expect(state("row.amount > host.limit", ["row."]).problems.map((problem) => problem.message)).toEqual([
+      "No field is called host.limit."
+    ]);
     expect(state("component.value = 1", ["component"]).problems).toEqual([]);
   });
 
@@ -76,7 +114,16 @@ describe("snippetInsertion", () => {
     expect(snippetInsertion(anyOf)).toEqual({ text: "field in (a, b)", selectStart: 0, selectEnd: 5 });
     const weekend = FORMULA_SNIPPETS.find((entry) => entry.id === "weekend") as FormulaSnippet;
     expect(snippetInsertion(weekend)).toEqual({ text: "isWeekend(date)", selectStart: 10, selectEnd: 14 });
-    expect(snippetInsertion({ id: "x", group: "plugin", labelKey: "snippet.group.plugin", insert: "today()", blanks: [], preview: "today()" })).toEqual({
+    expect(
+      snippetInsertion({
+        id: "x",
+        group: "plugin",
+        labelKey: "snippet.group.plugin",
+        insert: "today()",
+        blanks: [],
+        preview: "today()"
+      })
+    ).toEqual({
       text: "today()",
       selectStart: 7,
       selectEnd: 7
@@ -92,7 +139,9 @@ describe("mountFormulaTextarea", () => {
     document.body.replaceChildren();
   });
 
-  const mount = (overrides: Partial<FormulaEditorOptions> = {}): { editor: FormulaEditor; onChange: ReturnType<typeof vi.fn>; onCommit: ReturnType<typeof vi.fn> } => {
+  const mount = (
+    overrides: Partial<FormulaEditorOptions> = {}
+  ): { editor: FormulaEditor; onChange: ReturnType<typeof vi.fn>; onCommit: ReturnType<typeof vi.fn> } => {
     const onChange = vi.fn();
     const onCommit = vi.fn();
     const parent = document.createElement("div");
@@ -295,7 +344,9 @@ describe("formulaEditorState: a formula full of unknown names", () => {
     expect(Date.now() - startedDotted).toBeLessThan(1000 * SLOW_FACTOR);
     const tail = formulaEditorState(`${long}-field_number_1-field_number_2.part`, { fields: many, signatures });
     expect(tail.problems[0]?.suggestion).toBeUndefined();
-    expect(formulaEditorState("field_number_1-field_number_2.part", { fields: many, signatures }).problems[0]?.suggestion).toBe("field_number_1 - field_number_2.part");
+    expect(
+      formulaEditorState("field_number_1-field_number_2.part", { fields: many, signatures }).problems[0]?.suggestion
+    ).toBe("field_number_1 - field_number_2.part");
   });
 
   it("still suggests for a misspelt name among the first problems", () => {
@@ -309,7 +360,9 @@ describe("formulaEditorState: what the compile refuses, as the CodeMirror lint s
 
   it("reports a risky matches pattern unless the host allows one", () => {
     const refused = formulaEditorState(RISKY, { fields, signatures });
-    expect(refused.problems.map((problem) => [problem.kind, problem.message])).toEqual([["lint", expect.stringContaining("(a+)+$")]]);
+    expect(refused.problems.map((problem) => [problem.kind, problem.message])).toEqual([
+      ["lint", expect.stringContaining("(a+)+$")]
+    ]);
     expect(formulaEditorState(RISKY, { fields, signatures, riskyPatterns: "refuse" }).problems).toHaveLength(1);
     expect(formulaEditorState(RISKY, { fields, signatures, riskyPatterns: "allow" }).problems).toEqual([]);
   });
@@ -325,7 +378,16 @@ describe("formulaEditorState: what the compile refuses, as the CodeMirror lint s
   it("shows them under the fallback box", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    const box = mountFormulaTextarea(parent, { text: RISKY, label: "Formula", fields, functions: [...FORMULA_FUNCTION_ROWS], signatures, condition: true, onChange: () => {}, onCommit: () => {} });
+    const box = mountFormulaTextarea(parent, {
+      text: RISKY,
+      label: "Formula",
+      fields,
+      functions: [...FORMULA_FUNCTION_ROWS],
+      signatures,
+      condition: true,
+      onChange: () => {},
+      onCommit: () => {}
+    });
     expect(box.dom.querySelector(".formula-problems")?.textContent).toContain("(a+)+$");
     box.setText("employees + 1");
     expect(box.dom.querySelector(".formula-problems")?.textContent).toContain("never holds");

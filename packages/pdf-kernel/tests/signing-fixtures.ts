@@ -3,7 +3,14 @@
  * `scripts/make-signing-fixtures.mjs`), and a host's side of the two-call protocol done with
  * Node's `crypto` — what a server does with its platform crypto.
  */
-import { X509Certificate, createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify, type KeyObject } from "node:crypto";
+import {
+  X509Certificate,
+  createPrivateKey,
+  createPublicKey,
+  sign as nodeSign,
+  verify as nodeVerify,
+  type KeyObject
+} from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,14 +47,26 @@ export function identity(name: FixtureName): SigningIdentity {
   if (name === "chain-leaf") {
     certificates.push(certificateBase64("demo-ca.cert.pem"));
   }
-  const algorithm: PdfSignatureAlgorithm = key.asymmetricKeyType === "rsa" ? "RSASSA-PKCS1-v1_5-SHA256" : key.asymmetricKeyDetails?.namedCurve === "secp384r1" ? "ECDSA-P384-SHA256" : "ECDSA-P256-SHA256";
+  const algorithm: PdfSignatureAlgorithm =
+    key.asymmetricKeyType === "rsa"
+      ? "RSASSA-PKCS1-v1_5-SHA256"
+      : key.asymmetricKeyDetails?.namedCurve === "secp384r1"
+        ? "ECDSA-P384-SHA256"
+        : "ECDSA-P256-SHA256";
   return { name, key, certificates, certificatePem: pem(`${name}.cert.pem`), algorithm };
 }
 
 /** The host's one cryptographic step: sign the DER signed attributes. */
-export function hostSign(identity: SigningIdentity, toBeSigned: string, encoding: "der" | "ieee-p1363" = "der"): string {
+export function hostSign(
+  identity: SigningIdentity,
+  toBeSigned: string,
+  encoding: "der" | "ieee-p1363" = "der"
+): string {
   const data = Buffer.from(base64ToBytes(toBeSigned));
-  const signature = identity.key.asymmetricKeyType === "rsa" ? nodeSign("sha256", data, identity.key) : nodeSign("sha256", data, { key: identity.key, dsaEncoding: encoding });
+  const signature =
+    identity.key.asymmetricKeyType === "rsa"
+      ? nodeSign("sha256", data, identity.key)
+      : nodeSign("sha256", data, { key: identity.key, dsaEncoding: encoding });
   return bytesToBase64(new Uint8Array(signature));
 }
 
@@ -56,10 +75,16 @@ export function hostVerify(report: PdfSignatureReport): boolean {
   if (!report.signer) {
     return false;
   }
-  const key = createPublicKey({ key: Buffer.from(base64ToBytes(report.signer.publicKey)), format: "der", type: "spki" });
+  const key = createPublicKey({
+    key: Buffer.from(base64ToBytes(report.signer.publicKey)),
+    format: "der",
+    type: "spki"
+  });
   const data = Buffer.from(base64ToBytes(report.toBeVerified));
   const signature = Buffer.from(base64ToBytes(report.signature));
-  return key.asymmetricKeyType === "rsa" ? nodeVerify("sha256", data, key, signature) : nodeVerify("sha256", data, { key, dsaEncoding: "der" }, signature);
+  return key.asymmetricKeyType === "rsa"
+    ? nodeVerify("sha256", data, key, signature)
+    : nodeVerify("sha256", data, { key, dsaEncoding: "der" }, signature);
 }
 
 export function hasOpenssl(): boolean {
@@ -71,13 +96,37 @@ export function hasOpenssl(): boolean {
  * bytes the ByteRange names. `-noverify` skips the chain (demo certificates), `-binary` keeps
  * the content as is.
  */
-export function opensslVerifies(bytes: Uint8Array, report: PdfSignatureReport, cmsBase64: string): { ok: boolean; output: string } {
+export function opensslVerifies(
+  bytes: Uint8Array,
+  report: PdfSignatureReport,
+  cmsBase64: string
+): { ok: boolean; output: string } {
   const dir = mkdtempSync(join(tmpdir(), "datum-cms-"));
   const [, length0, start1, length1] = report.byteRange;
-  const content = Buffer.concat([Buffer.from(bytes.subarray(0, length0)), Buffer.from(bytes.subarray(start1, start1 + length1))]);
+  const content = Buffer.concat([
+    Buffer.from(bytes.subarray(0, length0)),
+    Buffer.from(bytes.subarray(start1, start1 + length1))
+  ]);
   writeFileSync(join(dir, "content.bin"), content);
   writeFileSync(join(dir, "cms.der"), Buffer.from(base64ToBytes(cmsBase64)));
-  const result = spawnSync("openssl", ["cms", "-verify", "-inform", "DER", "-in", join(dir, "cms.der"), "-content", join(dir, "content.bin"), "-binary", "-noverify", "-out", join(dir, "out.bin")], { encoding: "utf8" });
+  const result = spawnSync(
+    "openssl",
+    [
+      "cms",
+      "-verify",
+      "-inform",
+      "DER",
+      "-in",
+      join(dir, "cms.der"),
+      "-content",
+      join(dir, "content.bin"),
+      "-binary",
+      "-noverify",
+      "-out",
+      join(dir, "out.bin")
+    ],
+    { encoding: "utf8" }
+  );
   return { ok: result.status === 0, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -105,6 +154,10 @@ export function opensslTimestamp(requestBase64: string, settings: Record<string,
   // OpenSSL 4 takes the TSA's signing digest from the command line only (`-sha512`), no longer
   // from the config's `signer_digest`; OpenSSL 1.1 and 3 accept the flag too, so both are given.
   const digest = settings.signer_digest !== undefined ? [`-${settings.signer_digest}`] : [];
-  execFileSync("openssl", ["ts", "-reply", "-config", "tsa.cnf", "-queryfile", "request.tsq", ...digest, "-out", "reply.tsr"], { cwd: dir, stdio: "pipe" });
+  execFileSync(
+    "openssl",
+    ["ts", "-reply", "-config", "tsa.cnf", "-queryfile", "request.tsq", ...digest, "-out", "reply.tsr"],
+    { cwd: dir, stdio: "pipe" }
+  );
   return bytesToBase64(new Uint8Array(readFileSync(join(dir, "reply.tsr"))));
 }

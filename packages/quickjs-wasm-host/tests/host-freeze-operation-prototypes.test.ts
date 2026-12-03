@@ -10,7 +10,12 @@ import { createQuickJsValidationHost } from "../src/index.js";
  * wraps with. A plugin that patched their `next` would change every other plugin's iteration.
  */
 
-const form = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: {} }] } } as unknown as ComponentNode;
+const form = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "name", type: "text", configuration: {} }] }
+} as unknown as ComponentNode;
 
 describe("the intrinsic freeze", () => {
   it("freezes %IteratorHelperPrototype% and %WrapForValidIteratorPrototype%, and a plugin cannot patch their next", async () => {
@@ -30,8 +35,12 @@ describe("the intrinsic freeze", () => {
     }] })`;
     const host = await createQuickJsValidationHost([{ id: "probe", version: "1", source }]);
     try {
-      const outcome = await host.run({ context: { formId: "f", values: {}, locale: "en", form }, policy: WasmValidationHost.STRICT_POLICY });
-      const report = outcome.errors.find((error) => error.code === "report")?.parameters as Record<string, string> | undefined;
+      const outcome = await host.run({
+        context: { formId: "f", values: {}, locale: "en", form },
+        policy: WasmValidationHost.STRICT_POLICY
+      });
+      const report = outcome.errors.find((error) => error.code === "report")?.parameters as
+        Record<string, string> | undefined;
       expect(report).toEqual({ helper: "frozen", wrap: "frozen", mapped: "2,4" });
     } finally {
       host.dispose();

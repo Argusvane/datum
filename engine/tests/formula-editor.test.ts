@@ -11,7 +11,11 @@ import { EditorState } from "@codemirror/state";
 
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
-import { FORMULA_FUNCTION_ROWS, FORMULA_SNIPPETS, type FormulaSnippet } from "../form-engine/builder/formula/feel-functions.js";
+import {
+  FORMULA_FUNCTION_ROWS,
+  FORMULA_SNIPPETS,
+  type FormulaSnippet
+} from "../form-engine/builder/formula/feel-functions.js";
 import {
   formulaCompletionSource,
   lintFormula,
@@ -25,8 +29,23 @@ import { loadFormulaEditor } from "../form-engine/builder/formula/formula-editor
 import { FORMULA_EDITOR_STYLES } from "../form-engine/builder/formula/formula-editor-styles.js";
 
 const FIELDS: FormulaField[] = [
-  { path: "province", label: "Province", componentId: "province", kind: "choice", options: [{ value: "QC", label: "Québec" }, { value: "ON", label: "Ontario" }] },
-  { path: "inc_province", label: "Province of incorporation", componentId: "inc_province", kind: "choice", options: [{ value: "QC", label: "Québec" }] },
+  {
+    path: "province",
+    label: "Province",
+    componentId: "province",
+    kind: "choice",
+    options: [
+      { value: "QC", label: "Québec" },
+      { value: "ON", label: "Ontario" }
+    ]
+  },
+  {
+    path: "inc_province",
+    label: "Province of incorporation",
+    componentId: "inc_province",
+    kind: "choice",
+    options: [{ value: "QC", label: "Québec" }]
+  },
   { path: "employees", label: "Number of employees", componentId: "employees", kind: "number", options: [] },
   { path: "score", label: "Score", componentId: "score", kind: "number", options: [] },
   { path: "email", label: "Email", componentId: "email", kind: "text", options: [] }
@@ -52,7 +71,10 @@ describe("the formula editor", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
         restore.push(() => delete range[name]);
       }
     }
@@ -101,14 +123,27 @@ describe("the formula editor", () => {
     expect(editor.contentDom.getAttribute("aria-label")).toBe("Show Registered agent when");
     expect(editor.contentDom.getAttribute("aria-multiline")).toBe("false");
     expect(editor.contentDom.getAttribute("aria-invalid")).toBeNull();
-    expect(editor.dom.querySelector(".cm-placeholder")!.textContent).toBe("Type a field name, or pick one with + Field");
+    expect(editor.dom.querySelector(".cm-placeholder")!.textContent).toBe(
+      "Type a field name, or pick one with + Field"
+    );
     expect(editor.dom.querySelector(".cm-gutters")).toBeNull();
     const helpers = [...editor.dom.querySelectorAll(".f-help .help")].map((button) => button.textContent);
     expect(helpers).toEqual(["+Field", "ƒFunction", "Helpers"]);
     // No page named, no link: not an empty anchor, not a spacer left over for it.
     expect(editor.dom.querySelector(".f-reference")).toBeNull();
     expect(editor.dom.querySelector(".f-help .f-spacer")).toBeNull();
-    for (const className of [".f-field", ".f-field.unknown", ".f-kw", ".f-num", ".f-str", ".f-op", ".f-fn", ".f-suggest-footer", ".f-help .help", ".f-menu"]) {
+    for (const className of [
+      ".f-field",
+      ".f-field.unknown",
+      ".f-kw",
+      ".f-num",
+      ".f-str",
+      ".f-op",
+      ".f-fn",
+      ".f-suggest-footer",
+      ".f-help .help",
+      ".f-menu"
+    ]) {
       expect(FORMULA_EDITOR_STYLES).toContain(className);
     }
     expect(FORMULA_EDITOR_STYLES).not.toContain("`");
@@ -151,7 +186,13 @@ describe("the formula editor", () => {
     const state = editor.getState();
     expect(state.parsed.ok).toBe(true);
     expect(state.problems).toEqual([
-      { kind: "unknownField", message: "No field is called provnce. Did you mean Province?", start: 0, end: 7, suggestion: "province" }
+      {
+        kind: "unknownField",
+        message: "No field is called provnce. Did you mean Province?",
+        start: 0,
+        end: 7,
+        suggestion: "province"
+      }
     ]);
     const unknown = editor.contentDom.querySelector(".f-field.unknown");
     expect(unknown).not.toBeNull();
@@ -165,7 +206,13 @@ describe("the formula editor", () => {
   it("offers the spaced subtraction when a hyphenated name splits into two fields", () => {
     const editor = mount({ text: "employees-score > 0" });
     expect(editor.getState().problems).toEqual([
-      { kind: "unknownField", message: "Write employees - score with spaces to subtract.", start: 0, end: 15, suggestion: "employees - score" }
+      {
+        kind: "unknownField",
+        message: "Write employees - score with spaces to subtract.",
+        start: 0,
+        end: 15,
+        suggestion: "employees - score"
+      }
     ]);
   });
 
@@ -181,7 +228,9 @@ describe("the formula editor", () => {
     expect(marked!.textContent).toBe(")");
     // At the end of the text the parser points past the last character; the mark is a point there.
     editor.setText("employees >");
-    expect(editor.getState().problems).toEqual([{ kind: "parse", message: "A value is missing at the end of the formula.", start: 11, end: 11 }]);
+    expect(editor.getState().problems).toEqual([
+      { kind: "parse", message: "A value is missing at the end of the formula.", start: 11, end: 11 }
+    ]);
     await flush();
     expect(editor.contentDom.querySelector(".cm-lintPoint-error")).not.toBeNull();
     expect(editor.contentDom.querySelector(".cm-lintRange-error")).toBeNull();
@@ -204,7 +253,10 @@ describe("the formula editor", () => {
       functions: FORMULA_FUNCTION_ROWS,
       words: {}
     });
-    const complete = (text: string, explicit = false): { from: number; labels: string[]; sections: string[]; options: Array<Record<string, unknown>> } => {
+    const complete = (
+      text: string,
+      explicit = false
+    ): { from: number; labels: string[]; sections: string[]; options: Array<Record<string, unknown>> } => {
       const state = EditorState.create({ doc: text });
       const result = source(new CompletionContext(state, text.length, explicit));
       if (result === null || result instanceof Promise) {
@@ -223,7 +275,13 @@ describe("the formula editor", () => {
       const result = complete("employees > 0 and prov");
       expect(result.from).toBe("employees > 0 and ".length);
       expect(result.sections).toEqual(["Fields", "Functions", "Keywords"]);
-      expect(result.labels.slice(0, 5)).toEqual(["Province", "Province of incorporation", "Number of employees", "Score", "Email"]);
+      expect(result.labels.slice(0, 5)).toEqual([
+        "Province",
+        "Province of incorporation",
+        "Number of employees",
+        "Score",
+        "Email"
+      ]);
       const province = result.options[0]!;
       expect(province.detail).toBe("province");
       expect(province.apply).toBe("province");
@@ -248,7 +306,9 @@ describe("the formula editor", () => {
       expect(list.labels).toEqual(["Québec", "Ontario"]);
       expect(list.from).toBe('province in ("QC", '.length);
       // A number is nothing to suggest: the source stays quiet.
-      expect(source(new CompletionContext(EditorState.create({ doc: "employees = 1" }), "employees = 1".length, false))).toBeNull();
+      expect(
+        source(new CompletionContext(EditorState.create({ doc: "employees = 1" }), "employees = 1".length, false))
+      ).toBeNull();
     });
 
     it("stays quiet with nothing typed unless asked", () => {
@@ -267,7 +327,12 @@ describe("the formula editor", () => {
     });
 
     it("inserts a backticked id for a field the grammar cannot take bare", () => {
-      const odd = formulaCompletionSource({ fieldsOf: () => [{ path: "first name", label: "First name", kind: "text", options: [] }], scopes: [], functions: [], words: {} });
+      const odd = formulaCompletionSource({
+        fieldsOf: () => [{ path: "first name", label: "First name", kind: "text", options: [] }],
+        scopes: [],
+        functions: [],
+        words: {}
+      });
       const state = EditorState.create({ doc: "fir" });
       const result = odd(new CompletionContext(state, 3, false)) as unknown as { options: Array<{ apply: unknown }> };
       expect(result.options[0]!.apply).toBe("`first name`");
@@ -395,7 +460,9 @@ describe("the formula editor", () => {
     const menu = editor.dom.querySelector<HTMLElement>(".f-menu")!;
     expect(menu.hidden).toBe(false);
     const items = [...menu.querySelectorAll(".f-mi")];
-    expect(items.map((item) => item.querySelector(".f-field")!.textContent)).toEqual(FIELDS.map((field) => field.label));
+    expect(items.map((item) => item.querySelector(".f-field")!.textContent)).toEqual(
+      FIELDS.map((field) => field.label)
+    );
     (items[2] as HTMLButtonElement).click();
     expect(editor.getText()).toBe("employees");
     expect(menu.hidden).toBe(true);
@@ -407,7 +474,12 @@ describe("the formula editor", () => {
     functions.click();
     const helpers = editor.dom.querySelector<HTMLButtonElement>('.help[data-action="helpers"]')!;
     helpers.click();
-    expect([...menu.querySelectorAll(".f-mh")].map((head) => head.textContent)).toEqual(["Answers", "Choices", "Dates", "Cases"]);
+    expect([...menu.querySelectorAll(".f-mh")].map((head) => head.textContent)).toEqual([
+      "Answers",
+      "Choices",
+      "Dates",
+      "Cases"
+    ]);
     expect(menu.querySelector(".f-mi .f-sub")!.textContent).toBe("not(empty(…))");
   });
 
@@ -425,16 +497,18 @@ describe("the formula editor", () => {
     expect(mount({ text: "len(email) > 0", condition: true }).getState().problems).toEqual([]);
   });
   it("scans the text as the parser reads it", () => {
-    expect(scanFormula('first-name = "a" and `odd id` > 1.5e3').map((token) => `${token.kind}:${token.value || "-"}`)).toEqual([
-      "name:first-name",
-      "op:=",
-      "str:-",
-      "kw:and",
-      "name:odd id",
-      "op:>",
-      "num:1.5e3"
+    expect(
+      scanFormula('first-name = "a" and `odd id` > 1.5e3').map((token) => `${token.kind}:${token.value || "-"}`)
+    ).toEqual(["name:first-name", "op:=", "str:-", "kw:and", "name:odd id", "op:>", "num:1.5e3"]);
+    expect(scanFormula("not(empty(x))").map((token) => token.kind)).toEqual([
+      "kw",
+      "op",
+      "fn",
+      "op",
+      "name",
+      "op",
+      "op"
     ]);
-    expect(scanFormula("not(empty(x))").map((token) => token.kind)).toEqual(["kw", "op", "fn", "op", "name", "op", "op"]);
   });
 
   it("destroys cleanly, and the loader memoises the chunk", async () => {
@@ -454,7 +528,9 @@ describe("lintFormula", () => {
   const signatures = formulaFunctionSignatures();
   const lint = (text: string): string[] => {
     const parsed = kernelParseFormula(text, signatures);
-    return lintFormula(text, scanFormula(text), parsed, {}).map((problem) => `${problem.start}-${problem.end}:${problem.message}`);
+    return lintFormula(text, scanFormula(text), parsed, {}).map(
+      (problem) => `${problem.start}-${problem.end}:${problem.message}`
+    );
   };
 
   it.each([
@@ -465,7 +541,7 @@ describe("lintFormula", () => {
     ['x in ["z".."a"]', 5, 15, "never true"],
     ['x in [@"2026-12-31"..@"2026-01-01"]', 5, 35, "never true"],
     ['x in [1.."z"]', 5, 13, "number and text"],
-    ["x between 1 and @\"2026-01-01\"", 2, 29, "number and date"]
+    ['x between 1 and @"2026-01-01"', 2, 29, "number and date"]
   ])("%s warns about the range", (text, start, end, words) => {
     const found = lint(text);
     expect(found, text).toHaveLength(1);
@@ -473,7 +549,15 @@ describe("lintFormula", () => {
     expect(found[0]).toContain(words);
   });
 
-  it.each(["x in [1..10]", "x in [1..1]", "x between 1 and 10", 'x in ["a".."z"]', "x in [a..b]", "x in [1..b]", "x in (1, 2)"])("%s is left alone", (text) => {
+  it.each([
+    "x in [1..10]",
+    "x in [1..1]",
+    "x between 1 and 10",
+    'x in ["a".."z"]',
+    "x in [a..b]",
+    "x in [1..b]",
+    "x in (1, 2)"
+  ])("%s is left alone", (text) => {
     expect(lint(text)).toEqual([]);
   });
 
@@ -529,19 +613,36 @@ describe("lintFormula", () => {
   describe("a condition that is no yes-or-no", () => {
     const lintCondition = (text: string): string[] => {
       const parsed = kernelParseFormula(text, signatures);
-      return lintFormula(text, scanFormula(text), parsed, {}, true).map((problem) => `${problem.start}-${problem.end}:${problem.message}`);
+      return lintFormula(text, scanFormula(text), parsed, {}, true).map(
+        (problem) => `${problem.start}-${problem.end}:${problem.message}`
+      );
     };
 
-    it.each(["len(name)", "1", '"yes"', "null", "a + 1", "upper(name)", "if a then 1 else 2", "today()"])("%s is warned about as a condition, over the whole text", (text) => {
-      const found = lintCondition(text);
-      expect(found, text).toHaveLength(1);
-      expect(found[0]).toContain(`0-${text.length}:`);
-      expect(found[0]).toContain("never holds");
-      // A value formula is not a condition: nothing to say.
-      expect(lint(text), text).toEqual([]);
-    });
+    it.each(["len(name)", "1", '"yes"', "null", "a + 1", "upper(name)", "if a then 1 else 2", "today()"])(
+      "%s is warned about as a condition, over the whole text",
+      (text) => {
+        const found = lintCondition(text);
+        expect(found, text).toHaveLength(1);
+        expect(found[0]).toContain(`0-${text.length}:`);
+        expect(found[0]).toContain("never holds");
+        // A value formula is not a condition: nothing to say.
+        expect(lint(text), text).toEqual([]);
+      }
+    );
 
-    it.each(["name = \"x\"", "a > 1 and b < 2", "not(empty(name))", "empty(name)", "true", "consent", "coalesce(consent, false)", "if a then b > 1", "age(dob) >= 18", "x in [1..5]", "somePlugin(name)"])("%s is left alone as a condition", (text) => {
+    it.each([
+      'name = "x"',
+      "a > 1 and b < 2",
+      "not(empty(name))",
+      "empty(name)",
+      "true",
+      "consent",
+      "coalesce(consent, false)",
+      "if a then b > 1",
+      "age(dob) >= 18",
+      "x in [1..5]",
+      "somePlugin(name)"
+    ])("%s is left alone as a condition", (text) => {
       expect(lintCondition(text), text).toEqual([]);
     });
 
@@ -550,7 +651,6 @@ describe("lintFormula", () => {
       expect(lintCondition("")).toEqual([]);
     });
   });
-
 });
 
 describe("the formula editor at phone width", () => {
@@ -559,8 +659,12 @@ describe("the formula editor at phone width", () => {
   });
 
   it("makes the suggestion rows and helper buttons 44px on touch", () => {
-    expect(FORMULA_EDITOR_STYLES).toContain(":host([data-phone]) .formula-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li{min-height:44px");
-    expect(FORMULA_EDITOR_STYLES).toContain("@media (pointer:coarse){.formula-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li{min-height:44px");
+    expect(FORMULA_EDITOR_STYLES).toContain(
+      ":host([data-phone]) .formula-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li{min-height:44px"
+    );
+    expect(FORMULA_EDITOR_STYLES).toContain(
+      "@media (pointer:coarse){.formula-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li{min-height:44px"
+    );
     expect(FORMULA_EDITOR_STYLES).toContain(":host([data-phone]) .formula-editor .f-help .help{min-height:44px");
   });
 

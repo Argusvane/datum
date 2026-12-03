@@ -248,11 +248,7 @@ export function kernelOptionHoldsOwnAnswer(node: ComponentNode): boolean {
 
 /** Mirrors the kernel's `kernelClaimsData`: a node with a place of its own in the data. */
 export function kernelOptionClaimsData(node: ComponentNode): boolean {
-  return (
-    node.collection !== undefined ||
-    kernelOptionScopesData(node) ||
-    kernelOptionHoldsOwnAnswer(node)
-  );
+  return node.collection !== undefined || kernelOptionScopesData(node) || kernelOptionHoldsOwnAnswer(node);
 }
 
 /**
@@ -280,7 +276,11 @@ export function kernelOptionInlineValues(configuration: Record<string, unknown>)
       continue;
     }
     const option = entry as { value?: unknown; label?: unknown; description?: unknown };
-    if (typeof option.value === "string" && kernelOptionIsText(option.label) && kernelOptionIsText(option.description)) {
+    if (
+      typeof option.value === "string" &&
+      kernelOptionIsText(option.label) &&
+      kernelOptionIsText(option.description)
+    ) {
       values.push(option.value);
     }
   }
@@ -342,7 +342,8 @@ export function kernelOptionChoiceOf(
   if (sourceId === undefined && options.length === 0) {
     return undefined;
   }
-  const kind: KernelOptionKind = type === "select" || type === "radio" ? "one" : type === "checkboxes" ? "several" : "plugin";
+  const kind: KernelOptionKind =
+    type === "select" || type === "radio" ? "one" : type === "checkboxes" ? "several" : "plugin";
   if (sourceId === undefined) {
     return { kind, options };
   }
@@ -685,7 +686,12 @@ export function kernelCheckOptions(
     }
     const shape = kernelOptionKeyShape(key);
     // Rows posted whole at a collection path: each row's keys as the flat keys they stand for.
-    if (shape !== undefined && Object.prototype.hasOwnProperty.call(found.rowShapes, shape) && Array.isArray(value) && depth < 8) {
+    if (
+      shape !== undefined &&
+      Object.prototype.hasOwnProperty.call(found.rowShapes, shape) &&
+      Array.isArray(value) &&
+      depth < 8
+    ) {
       for (let row = 0; row < value.length; row += 1) {
         const entry: unknown = value[row];
         if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
@@ -701,12 +707,18 @@ export function kernelCheckOptions(
     let matched: number[] | undefined;
     if (shape !== undefined && Object.prototype.hasOwnProperty.call(found.knownShapes, shape)) {
       // Defined by the schema: a choice answer only where no other component stores too.
-      if (Object.prototype.hasOwnProperty.call(found.byShape, shape) && !Object.prototype.hasOwnProperty.call(found.otherShapes, shape)) {
+      if (
+        Object.prototype.hasOwnProperty.call(found.byShape, shape) &&
+        !Object.prototype.hasOwnProperty.call(found.otherShapes, shape)
+      ) {
         matched = found.byShape[shape];
       }
     } else {
       const path = key.replace(/\[\d+\]/g, "");
-      if (Object.prototype.hasOwnProperty.call(found.byPath, path) && !Object.prototype.hasOwnProperty.call(found.otherPaths, path)) {
+      if (
+        Object.prototype.hasOwnProperty.call(found.byPath, path) &&
+        !Object.prototype.hasOwnProperty.call(found.otherPaths, path)
+      ) {
         matched = found.byPath[path];
       }
     }
@@ -763,7 +775,12 @@ export function kernelCheckOptions(
             source: "wasm",
             parameters: { keys: group.keys, sourceId: question.sourceId as string }
           });
-          unavailable.push({ componentId: question.componentId, path: group.path, sourceId: question.sourceId as string, keys: group.keys });
+          unavailable.push({
+            componentId: question.componentId,
+            path: group.path,
+            sourceId: question.sourceId as string,
+            keys: group.keys
+          });
         } else {
           errors.push({
             code: "option.notAllowed",

@@ -15,7 +15,12 @@ export function assetsFeature(): LiveFeature {
     id: "assets",
     async prepare(live: LiveContext) {
       const assets = live.options.assets;
-      if (!assets || ((assets.stylesheets?.length ?? 0) === 0 && (assets.fonts?.length ?? 0) === 0 && (assets.scripts?.length ?? 0) === 0)) {
+      if (
+        !assets ||
+        ((assets.stylesheets?.length ?? 0) === 0 &&
+          (assets.fonts?.length ?? 0) === 0 &&
+          (assets.scripts?.length ?? 0) === 0)
+      ) {
         return undefined;
       }
       const { adoptInto } = await import("./assets.js");
@@ -23,7 +28,12 @@ export function assetsFeature(): LiveFeature {
       const adopted = await adoptInto(live.root, assets, {
         bindingId: live.binding.id,
         ...(expected !== undefined ? { expectedRootFontSize: expected } : {}),
-        onFontError: (failure) => live.error({ hook: "assets", message: failure.message, ...(failure.url !== undefined ? { url: failure.url } : {}) })
+        onFontError: (failure) =>
+          live.error({
+            hook: "assets",
+            message: failure.message,
+            ...(failure.url !== undefined ? { url: failure.url } : {})
+          })
       });
       return () => adopted.release();
     }

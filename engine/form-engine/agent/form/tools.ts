@@ -191,7 +191,8 @@ export const PROVENANCE_PATHS_CAP = 2_000;
 export const AUTOSAVE_NOTE = "This form saves the answers as a draft on the site as they change.";
 
 /** `end_session`'s warning after a draft restore inside the session. */
-export const RESTORED_IN_SESSION_WARNING = "a saved draft replaced the answers during the session; changes before it cannot be undone";
+export const RESTORED_IN_SESSION_WARNING =
+  "a saved draft replaced the answers during the session; changes before it cannot be undone";
 
 /** The events that move the renderer revision, with the paths each one names. */
 const REVISION_EVENTS: ReadonlySet<string> = new Set([
@@ -210,7 +211,8 @@ const REVISION_EVENTS: ReadonlySet<string> = new Set([
 const HANDLE_PROPERTY = {
   form: {
     type: "string",
-    description: "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
+    description:
+      "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
   }
 } as const;
 
@@ -228,7 +230,8 @@ const EXPECTED_REVISION_SHORT = {
 } as const;
 
 const SERVER_NOTE = "These are the form's own checks; a server may run more when you submit.";
-const ELSEWHERE_NOTE = "Some fields are on other pages or steps; they were written in place and their page checks run when you navigate there.";
+const ELSEWHERE_NOTE =
+  "Some fields are on other pages or steps; they were written in place and their page checks run when you navigate there.";
 
 type Input = Record<string, unknown>;
 type Ctx = ToolContext<FormAgentHost>;
@@ -331,8 +334,16 @@ function refuse(refusal: Refusal): never {
   throw new ToolRefusal(refusal.code, refusal.message, refusal.hint, refusal.details);
 }
 
-function badInput(problems: Array<{ key: string; expected: string }>, message = "The arguments do not fit the tool's schema."): never {
-  throw new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", { problems });
+function badInput(
+  problems: Array<{ key: string; expected: string }>,
+  message = "The arguments do not fit the tool's schema."
+): never {
+  throw new ToolRefusal(
+    "bad-input",
+    message,
+    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+    { problems }
+  );
 }
 
 function tooLarge(key: string, limit: number, got: number): never {
@@ -358,14 +369,21 @@ function cancelled(stillRunning = false): never {
 }
 
 function busySubmission(): never {
-  throw new ToolRefusal("busy", "A submission is in flight.", "Wait a moment and call describe_form before retrying.", { because: "submission" });
+  throw new ToolRefusal("busy", "A submission is in flight.", "Wait a moment and call describe_form before retrying.", {
+    because: "submission"
+  });
 }
 
 function timedOut(afterMs: number, stillRunning: boolean): never {
-  throw new ToolRefusal("timeout", `The call did not finish within ${afterMs} ms.`, "The form is still working. Call describe_form to see where things stand.", {
-    afterMs,
-    stillRunning
-  });
+  throw new ToolRefusal(
+    "timeout",
+    `The call did not finish within ${afterMs} ms.`,
+    "The form is still working. Call describe_form to see where things stand.",
+    {
+      afterMs,
+      stillRunning
+    }
+  );
 }
 
 function checkSignal(ctx: Ctx, stillRunning = false): void {
@@ -375,7 +393,13 @@ function checkSignal(ctx: Ctx, stillRunning = false): void {
 }
 
 function nonEmpty(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0) && !(typeof value === "number" && Number.isNaN(value));
+  return (
+    value !== undefined &&
+    value !== null &&
+    value !== "" &&
+    !(Array.isArray(value) && value.length === 0) &&
+    !(typeof value === "number" && Number.isNaN(value))
+  );
 }
 
 /** Races `work` against a budget; `undefined` when the budget ran out first. */
@@ -451,7 +475,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // The agent's own submit is attributed to it through its submission events alone: the
       // `writing` flag is never held across the await, so a keystroke the person's form commits
       // while the submission is out (flushPendingChanges, a beforeSubmit hook) stays theirs.
-      const ownSubmission = store.submitEvents !== undefined && (event.type === FormEventType.SUBMISSION_COMPLETED || event.type === FormEventType.SUBMISSION_FAILED);
+      const ownSubmission =
+        store.submitEvents !== undefined &&
+        (event.type === FormEventType.SUBMISSION_COMPLETED || event.type === FormEventType.SUBMISSION_FAILED);
       const by: "agent" | "other" = store.writing || ownSubmission ? "agent" : "other";
       const paths: string[] = [];
       if (event.type === FormEventType.COMPONENT_CHANGED && event.path !== undefined) {
@@ -513,7 +539,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           }
         }
       }
-      if (by === "agent" && paths.length > 0 && (event.type === FormEventType.COMPONENT_CHANGED || event.type === FormEventType.COLLECTION_CHANGED)) {
+      if (
+        by === "agent" &&
+        paths.length > 0 &&
+        (event.type === FormEventType.COMPONENT_CHANGED || event.type === FormEventType.COLLECTION_CHANGED)
+      ) {
         // An agent write changed an answer; sticky.
         store.involved = true;
         store.lastWriteAt = Date.now();
@@ -528,7 +558,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         store.restoreSuperseded = true;
         resetJournal();
         store.reshapedAt.clear();
-      } else if (event.type === FormEventType.COMPONENT_CHANGED || event.type === FormEventType.COLLECTION_CHANGED || event.type === FormEventType.DRAFT_LOADED) {
+      } else if (
+        event.type === FormEventType.COMPONENT_CHANGED ||
+        event.type === FormEventType.COLLECTION_CHANGED ||
+        event.type === FormEventType.DRAFT_LOADED
+      ) {
         // Only an answer-bearing event lifts `already-submitted`: a locale switch, a page move or a
         // check (ERRORS_CHANGED) leaves the submitted answers as they were.
         store.submittedClean = false;
@@ -540,7 +574,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   const liveRuntime = (): FormRuntime => {
     const runtime = host.runtime();
     if (runtime === undefined || !host.connected()) {
-      throw new ToolRefusal("form-not-ready", "The form has left the page.", "The form is gone; stop.", { state: "removed" });
+      throw new ToolRefusal("form-not-ready", "The form has left the page.", "The form is gone; stop.", {
+        state: "removed"
+      });
     }
     subscribe(runtime);
     return runtime;
@@ -633,7 +669,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (nonEmpty(value)) {
         continue;
       }
-      const entry: { path: string; id: string; label: string; page?: string } = { path: model.valuePath, id: model.id, label: model.label };
+      const entry: { path: string; id: string; label: string; page?: string } = {
+        path: model.valuePath,
+        id: model.id,
+        label: model.label
+      };
       const page = reading.pages.pageOf(model.id);
       if (page !== undefined) {
         entry.page = page;
@@ -665,7 +705,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   };
 
   /** After a successful write: paint, reveal on the current page only, announce, scroll. */
-  const afterWrite = async (ctx: Ctx, reading: Reading, touchedIds: readonly string[], text: string): Promise<string[]> => {
+  const afterWrite = async (
+    ctx: Ctx,
+    reading: Reading,
+    touchedIds: readonly string[],
+    text: string
+  ): Promise<string[]> => {
     await painted();
     const onPage = touchedIds.filter((id) => onCurrentPage(reading.memo, reading.pages, id));
     // The host's reveal and scroll are presentation: a failure there is logged, the write stands.
@@ -723,7 +768,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   const pageRefOf = (pages: PageContext): PageRef | undefined => pages.current;
 
   /** The ids written sorted into the current page and elsewhere. */
-  const elsewhereOf = (reading: Reading, entries: Array<{ path: string; id: string }>): Array<{ path: string; id: string; page?: string; step?: string }> => {
+  const elsewhereOf = (
+    reading: Reading,
+    entries: Array<{ path: string; id: string }>
+  ): Array<{ path: string; id: string; page?: string; step?: string }> => {
     const out: Array<{ path: string; id: string; page?: string; step?: string }> = [];
     for (const entry of entries) {
       if (onCurrentPage(reading.memo, reading.pages, entry.id)) {
@@ -744,7 +792,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   };
 
   /** A dry run over the written paths: one `checkValues`, its errors narrowed to the touched components and row paths. */
-  const dryRun = async (ctx: Ctx, reading: Reading, ids: ReadonlySet<string>, paths: ReadonlySet<string>): Promise<WordedError[]> => {
+  const dryRun = async (
+    ctx: Ctx,
+    reading: Reading,
+    ids: ReadonlySet<string>,
+    paths: ReadonlySet<string>
+  ): Promise<WordedError[]> => {
     checkSignal(ctx);
     const view = reading.runtime.journeyView();
     const result = await reading.runtime.checkValues(view !== undefined ? { page: view.pageId } : {});
@@ -786,7 +839,8 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         return { state: "live" };
       }
       const runtime = host.runtime();
-      const setting = runtime === undefined ? undefined : readAgentToolsSetting(runtime.definition().root.configuration);
+      const setting =
+        runtime === undefined ? undefined : readAgentToolsSetting(runtime.definition().root.configuration);
       if (setting === "allowed") {
         return { state: "live" };
       }
@@ -802,7 +856,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     const configuration = runtime.formRoot().configuration as { label?: unknown } | undefined;
     const label =
       typeof configuration?.label === "string"
-        ? resolveText(configuration.label, addressOf.form("label"), runtime.state().locale, { translations: runtime.translations(), catalog: runtime.translationCatalog() })
+        ? resolveText(configuration.label, addressOf.form("label"), runtime.state().locale, {
+            translations: runtime.translations(),
+            catalog: runtime.translationCatalog()
+          })
         : undefined;
     return label !== undefined && label !== "" ? label : runtime.definition().id;
   };
@@ -847,7 +904,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
             "'full' (default): options, constraints, current values, rows. 'outline': id, path, kind, label, required, writable, page only; use it for big forms."
         },
         offset: { type: "integer", minimum: 0, description: "Paging over fields: skip this many (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging over fields: at most this many (default 100)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging over fields: at most this many (default 100)."
+        }
       }
     },
     async execute(input, ctx) {
@@ -886,7 +948,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         if (field.kind === "group") {
           continue;
         }
-        const answered = field.kind === "collection" ? reading.fields.rowsOf(field.path).some(rowAnswered) : nonEmpty(values[field.path]);
+        const answered =
+          field.kind === "collection"
+            ? reading.fields.rowsOf(field.path).some(rowAnswered)
+            : nonEmpty(values[field.path]);
         if (field.visible && field.required) {
           counts.required += 1;
           if (!answered) {
@@ -897,8 +962,20 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           counts.answered += 1;
         }
       }
-      const paged = pageOf(fields, (input.offset as number | undefined) ?? 0, (input.limit as number | undefined) ?? DEFAULT_FIELDS_LIMIT);
-      const submit = submitInfo(host, runtime, memo, state, pages, store.submittedClean ? ctx.revision() : undefined, ctx.revision());
+      const paged = pageOf(
+        fields,
+        (input.offset as number | undefined) ?? 0,
+        (input.limit as number | undefined) ?? DEFAULT_FIELDS_LIMIT
+      );
+      const submit = submitInfo(
+        host,
+        runtime,
+        memo,
+        state,
+        pages,
+        store.submittedClean ? ctx.revision() : undefined,
+        ctx.revision()
+      );
       const locales = localesOf(runtime);
       const shown = runtime.errors().filter(isBlocking).length;
       const session = ctx.session;
@@ -907,7 +984,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         errorsShown: shown,
         session:
           session !== undefined
-            ? { id: session.id, purpose: session.purpose, startedAt: session.startedAt, idleInMs: Math.max(0, session.idleTimeoutMs - (Date.now() - session.lastCallAt)) }
+            ? {
+                id: session.id,
+                purpose: session.purpose,
+                startedAt: session.startedAt,
+                idleInMs: Math.max(0, session.idleTimeoutMs - (Date.now() - session.lastCallAt))
+              }
             : null,
         stopped: store.stopped
       };
@@ -932,7 +1014,13 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
                 layouts: pdfNow
                   .layouts()
                   .slice(0, 20)
-                  .map((layout) => ({ id: layout.id, label: layout.label, kind: layout.kind, isDefault: layout.isDefault, conditional: layout.conditional }))
+                  .map((layout) => ({
+                    id: layout.id,
+                    label: layout.label,
+                    kind: layout.kind,
+                    isDefault: layout.isDefault,
+                    conditional: layout.conditional
+                  }))
               };
             })()
           : undefined;
@@ -972,7 +1060,13 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         fieldCount: fields.length,
         counts,
         // Count the pages that carry a number: questions pages on the path and steps, never an exit page.
-        guidance: guidanceFor(pages.structure, pages.pages.filter((page) => page.number !== undefined).length, fields, submit, extras)
+        guidance: guidanceFor(
+          pages.structure,
+          pages.pages.filter((page) => page.number !== undefined).length,
+          fields,
+          submit,
+          extras
+        )
       };
       const description = memo.models.find((model) => model.parentId === undefined)?.description;
       if (description !== undefined && description !== "") {
@@ -1014,7 +1108,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   const groupLabelOf = (memo: RenderMemo, model: RenderComponentModel, rootId: string): string | undefined => {
     let current = model.parentId !== undefined ? memo.modelById.get(model.parentId) : undefined;
     while (current !== undefined && current.id !== rootId) {
-      if (!current.isLayoutContainer && current.label !== "" && current.label !== current.id && current.rows === undefined) {
+      if (
+        !current.isLayoutContainer &&
+        current.label !== "" &&
+        current.label !== current.id &&
+        current.rows === undefined
+      ) {
         return current.label;
       }
       current = current.parentId !== undefined ? memo.modelById.get(current.parentId) : undefined;
@@ -1022,14 +1121,26 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     return undefined;
   };
 
-  const answerOf = (reading: Reading, model: RenderComponentModel, kind: FieldKind, path: string, value: unknown, withValue: boolean, rowErrors?: FormError[]): Answer => {
+  const answerOf = (
+    reading: Reading,
+    model: RenderComponentModel,
+    kind: FieldKind,
+    path: string,
+    value: unknown,
+    withValue: boolean,
+    rowErrors?: FormError[]
+  ): Answer => {
     const answer: Answer = { path, id: model.id, label: model.label, kind };
     const page = reading.pages.pageOf(model.row !== undefined ? model.row.ownerId : model.id);
     if (page !== undefined) {
       answer.page = page;
       answer.pageTitle = reading.pages.titleOf(page);
     }
-    const group = groupLabelOf(reading.memo, model.row !== undefined ? (reading.memo.modelById.get(model.row.ownerId) ?? model) : model, reading.runtime.formRoot().id);
+    const group = groupLabelOf(
+      reading.memo,
+      model.row !== undefined ? (reading.memo.modelById.get(model.row.ownerId) ?? model) : model,
+      reading.runtime.formRoot().id
+    );
     if (group !== undefined) {
       answer.group = group;
     } else if (model.row !== undefined) {
@@ -1059,7 +1170,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     }
     // A cell written as part of a whole table carries the table's writer: the runtime reports a
     // table replaced as one change at the collection path, not one per cell.
-    const writer = store.lastWriter.get(path) ?? (model.row !== undefined ? store.lastWriter.get(model.row.collectionPath) : undefined);
+    const writer =
+      store.lastWriter.get(path) ??
+      (model.row !== undefined ? store.lastWriter.get(model.row.collectionPath) : undefined);
     if (writer !== undefined) {
       answer.lastWriter = writer;
     }
@@ -1083,13 +1196,27 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         scope: {
           type: "string",
           enum: ["page", "visible", "all"],
-          description: "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields too, listed with hidden:true and without their values."
+          description:
+            "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields too, listed with hidden:true and without their values."
         },
-        paths: { type: "array", items: { type: "string" }, description: "Only these fields (paths or ids). Unknown ones are listed under `unknown`." },
-        prefix: { type: "string", description: "Only fields whose path starts with this, e.g. 'items[0].' for one table row or 'address.' for a group." },
+        paths: {
+          type: "array",
+          items: { type: "string" },
+          description: "Only these fields (paths or ids). Unknown ones are listed under `unknown`."
+        },
+        prefix: {
+          type: "string",
+          description:
+            "Only fields whose path starts with this, e.g. 'items[0].' for one table row or 'address.' for a group."
+        },
         includeEmpty: { type: "boolean", description: "Also list fields with no answer (default false)." },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many answers (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging: at most this many answers (default 200)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging: at most this many answers (default 200)."
+        }
       }
     },
     async execute(input, ctx) {
@@ -1125,8 +1252,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           unknown.push(ref as string);
         }
       }
-      const wantedPaths = refs !== undefined ? new Set([...wanted.values()].filter((item): item is ResolvedRef => item !== undefined).map((item) => item.path)) : undefined;
-      const wantedIds = refs !== undefined ? new Set([...wanted.values()].filter((item): item is ResolvedRef => item !== undefined).map((item) => item.id)) : undefined;
+      const wantedPaths =
+        refs !== undefined
+          ? new Set(
+              [...wanted.values()].filter((item): item is ResolvedRef => item !== undefined).map((item) => item.path)
+            )
+          : undefined;
+      const wantedIds =
+        refs !== undefined
+          ? new Set(
+              [...wanted.values()].filter((item): item is ResolvedRef => item !== undefined).map((item) => item.id)
+            )
+          : undefined;
       const accepts = (path: string, id: string): boolean => {
         if (prefix !== undefined && !path.startsWith(prefix)) {
           return false;
@@ -1149,7 +1286,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           }
           const collection = collectionPathOf(model.node) ?? model.valuePath;
           const rows = reading.fields.rowsOf(collection);
-          if (accepts(model.valuePath, model.id) && (includeEmpty || rows.some(rowAnswered)) && (wantedPaths === undefined || wantedPaths.has(model.valuePath) || wantedIds?.has(model.id))) {
+          if (
+            accepts(model.valuePath, model.id) &&
+            (includeEmpty || rows.some(rowAnswered)) &&
+            (wantedPaths === undefined || wantedPaths.has(model.valuePath) || wantedIds?.has(model.id))
+          ) {
             // The rows as JSON, an empty cell `null`, never
             // an `undefined` member, as describe_form copies them.
             answers.push(answerOf(reading, model, kind, model.valuePath, rows.map(rowAsJson), !hidden));
@@ -1177,7 +1318,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         if (!accepts(model.valuePath, model.id)) {
           continue;
         }
-        const value = Object.prototype.hasOwnProperty.call(values, model.valuePath) ? values[model.valuePath] : undefined;
+        const value = Object.prototype.hasOwnProperty.call(values, model.valuePath)
+          ? values[model.valuePath]
+          : undefined;
         if (hidden) {
           answers.push(answerOf(reading, model, kind, model.valuePath, undefined, false));
           continue;
@@ -1190,10 +1333,21 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // A stored key no component draws (a prefill of an unknown path), asked for by path.
       for (const ref of unknown) {
         if (Object.prototype.hasOwnProperty.call(values, ref) && nonEmpty(values[ref])) {
-          answers.push({ path: ref, id: "", label: "", kind: "text", value: values[ref], display: typeof values[ref] === "string" ? (values[ref] as string) : "" });
+          answers.push({
+            path: ref,
+            id: "",
+            label: "",
+            kind: "text",
+            value: values[ref],
+            display: typeof values[ref] === "string" ? (values[ref] as string) : ""
+          });
         }
       }
-      const paged = pageOf(answers, (input.offset as number | undefined) ?? 0, (input.limit as number | undefined) ?? DEFAULT_ANSWERS_LIMIT);
+      const paged = pageOf(
+        answers,
+        (input.offset as number | undefined) ?? 0,
+        (input.limit as number | undefined) ?? DEFAULT_ANSWERS_LIMIT
+      );
       const missing = missingRequired(reading);
       const shown = wordedShown(reading);
       const onPages = new Set<string>();
@@ -1213,7 +1367,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         answerCount: answers.length,
         missingRequired: missing,
         errorsShown: shown.errors,
-        outstanding: { errors: runtime.errors().filter(isBlocking).length, requiredEmpty: missing.length, onPages: [...onPages] }
+        outstanding: {
+          errors: runtime.errors().filter(isBlocking).length,
+          requiredEmpty: missing.length,
+          onPages: [...onPages]
+        }
       };
       if (shown.more > 0) {
         result.moreErrors = shown.more;
@@ -1231,9 +1389,17 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           const configuration = node?.configuration as { label?: unknown } | undefined;
           const label =
             typeof configuration?.label === "string"
-              ? resolveText(configuration.label, addressOf.component(id, "label"), reading.locale, { translations: runtime.translations(), catalog: runtime.translationCatalog() })
+              ? resolveText(configuration.label, addressOf.component(id, "label"), reading.locale, {
+                  translations: runtime.translations(),
+                  catalog: runtime.translationCatalog()
+                })
               : id;
-          const entry: Record<string, unknown> = { id, label, value: value === undefined ? null : value, display: typeof value === "string" ? value : value === undefined || value === null ? "" : String(value) };
+          const entry: Record<string, unknown> = {
+            id,
+            label,
+            value: value === undefined ? null : value,
+            display: typeof value === "string" ? value : value === undefined || value === null ? "" : String(value)
+          };
           const page = index?.pageOf[id];
           if (page !== undefined) {
             entry.page = page;
@@ -1245,7 +1411,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
             entry.path = path;
             const model = memo.modelById.get(id);
             entry.writable =
-              model !== undefined && writabilityOfState(model, kindOf(model, memo.kinds), runtime.effectiveState(id), undefined, placeOf(model, runtime)).writable;
+              model !== undefined &&
+              writabilityOfState(
+                model,
+                kindOf(model, memo.kinds),
+                runtime.effectiveState(id),
+                undefined,
+                placeOf(model, runtime)
+              ).writable;
             const writer = store.lastWriter.get(path);
             if (writer !== undefined) {
               entry.lastWriter = writer;
@@ -1287,9 +1460,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       properties: {
         ...HANDLE_PROPERTY,
         field: { type: "string", description: "The field's path or id from describe_form." },
-        query: { type: "string", maxLength: 200, description: "Case-insensitive text to match against option labels and values. Leave empty for all." },
+        query: {
+          type: "string",
+          maxLength: 200,
+          description: "Case-insensitive text to match against option labels and values. Leave empty for all."
+        },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many options (default 0)." },
-        limit: { type: "integer", minimum: 1, maximum: 500, description: "Paging: at most this many options (default 50)." }
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description: "Paging: at most this many options (default 50)."
+        }
       },
       required: ["field"]
     },
@@ -1312,8 +1494,16 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (sourceId !== undefined && !host.allows("data-sources")) {
         refuse(featureOff("data-sources"));
       }
-      if ((kind !== "choice" && kind !== "multichoice") || (state.status === "not-applicable" && state.items.length === 0)) {
-        throw new ToolRefusal("no-options", `The field '${path}' has no choices.`, "This field takes free text; write it with set_answers.", { path, kind });
+      if (
+        (kind !== "choice" && kind !== "multichoice") ||
+        (state.status === "not-applicable" && state.items.length === 0)
+      ) {
+        throw new ToolRefusal(
+          "no-options",
+          `The field '${path}' has no choices.`,
+          "This field takes free text; write it with set_answers.",
+          { path, kind }
+        );
       }
       const warnings: string[] = [];
       if (!model.visible) {
@@ -1328,15 +1518,25 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       const query = typeof input.query === "string" ? input.query.trim().toLowerCase() : "";
       const current = pickedValues(model.value);
       const all = state.items
-        .filter((item) => query === "" || item.label.toLowerCase().includes(query) || item.value.toLowerCase().includes(query))
+        .filter(
+          (item) => query === "" || item.label.toLowerCase().includes(query) || item.value.toLowerCase().includes(query)
+        )
         .map((item) => {
-          const option: Record<string, unknown> = { value: item.value, label: item.label, selected: current.includes(item.value) };
+          const option: Record<string, unknown> = {
+            value: item.value,
+            label: item.label,
+            selected: current.includes(item.value)
+          };
           if (item.description !== undefined && item.description !== "") {
             option.description = item.description;
           }
           return option;
         });
-      const paged = pageOf(all, (input.offset as number | undefined) ?? 0, (input.limit as number | undefined) ?? DEFAULT_OPTIONS_LIMIT);
+      const paged = pageOf(
+        all,
+        (input.offset as number | undefined) ?? 0,
+        (input.limit as number | undefined) ?? DEFAULT_OPTIONS_LIMIT
+      );
       const result: ToolData = {
         field: { path, id: model.id, label: model.label, kind },
         options: paged.items,
@@ -1378,7 +1578,8 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         scope: {
           type: "string",
           enum: ["page", "form"],
-          description: "'page' (default when the form has pages or steps): the current page's or step's fields. 'form': everything, as submit would check it."
+          description:
+            "'page' (default when the form has pages or steps): the current page's or step's fields. 'form': everything, as submit would check it."
         }
       }
     },
@@ -1400,10 +1601,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       let errors = settled.value.errors;
       // On a steps form the current step's screen holds its subtree plus every field
       // outside any steps container (`pageOf` undefined), as describe_form's scope "page" lists it.
-      const onStepScreen = (componentId: string | undefined): boolean => componentId !== undefined && (pages.pageOf(componentId) === undefined || pages.pageOf(componentId) === pages.currentStepId);
+      const onStepScreen = (componentId: string | undefined): boolean =>
+        componentId !== undefined &&
+        (pages.pageOf(componentId) === undefined || pages.pageOf(componentId) === pages.currentStepId);
       if (scope === "page" && pages.structure === "steps" && pages.currentStepId !== undefined) {
-        const within_ = new Set([pages.currentStepId, ...memo.tree.descendantsOf(pages.currentStepId).map((node) => node.id)]);
-        errors = errors.filter((error) => error.componentId !== undefined && (within_.has(error.componentId) || onStepScreen(error.componentId)));
+        const within_ = new Set([
+          pages.currentStepId,
+          ...memo.tree.descendantsOf(pages.currentStepId).map((node) => node.id)
+        ]);
+        errors = errors.filter(
+          (error) =>
+            error.componentId !== undefined && (within_.has(error.componentId) || onStepScreen(error.componentId))
+        );
       }
       const blocking = errors.filter(isBlocking);
       const soft = errors.filter((error) => !isBlocking(error));
@@ -1414,7 +1623,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         errors: worded,
         notices: wordErrors(soft.slice(0, ERRORS_CAP), memo, reading.fields.messages, pages),
         missingRequired: missingRequired(reading).filter(
-          (entry) => scope === "form" || (pages.current !== undefined && (entry.page === pages.current.id || (pages.structure === "steps" && entry.page === undefined)))
+          (entry) =>
+            scope === "form" ||
+            (pages.current !== undefined &&
+              (entry.page === pages.current.id || (pages.structure === "steps" && entry.page === undefined)))
         ),
         serverChecks: serverChecksOf(runtime, view, scope),
         note: [SERVER_NOTE]
@@ -1519,7 +1731,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       for (const [ref, raw] of entries) {
         const problem = refProblem(ref);
         if (problem !== undefined) {
-          refused.push(refusedOf(ref, { code: "bad-input", message: `'${ref}' is not a field path.`, hint: "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", details: { problems: [{ key: `answers.${ref}`, expected: problem }] } }));
+          refused.push(
+            refusedOf(ref, {
+              code: "bad-input",
+              message: `'${ref}' is not a field path.`,
+              hint: "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+              details: { problems: [{ key: `answers.${ref}`, expected: problem }] }
+            })
+          );
           continue;
         }
         const resolved = resolveRef(ref, memo, runtime);
@@ -1558,13 +1777,27 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           }
           const cap = rowsCapOf(reading, resolved.model);
           if (list.length > cap.max || list.length < cap.min) {
-            refused.push(refusedOf(resolved.path, rowsLimit(collection, cap.min, reading.fields.bounds[resolved.model.id]?.maxRows ?? null, have, list.length)));
+            refused.push(
+              refusedOf(
+                resolved.path,
+                rowsLimit(
+                  collection,
+                  cap.min,
+                  reading.fields.bounds[resolved.model.id]?.maxRows ?? null,
+                  have,
+                  list.length
+                )
+              )
+            );
             continue;
           }
           accepted.set(collection, { ref, resolved, kind, value: list, rows: list });
           continue;
         }
-        const read_ = coerceScalar(resolved.model, kind, raw, resolved.path, { locale: reading.locale, acceptsFreeText: acceptsFreeText(resolved.model.node) });
+        const read_ = coerceScalar(resolved.model, kind, raw, resolved.path, {
+          locale: reading.locale,
+          acceptsFreeText: acceptsFreeText(resolved.model.node)
+        });
         if (!read_.ok) {
           refused.push(refusedOf(resolved.path, read_.refusal));
           continue;
@@ -1579,7 +1812,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         accepted.set(resolved.path, item);
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal("nothing-written", "Every field was refused; nothing was written.", "See each refusal's hint.", { refused });
+        throw new ToolRefusal(
+          "nothing-written",
+          "Every field was refused; nothing was written.",
+          "See each refusal's hint.",
+          { refused }
+        );
       }
       checkSignal(ctx);
       // Every stored answer, own `@` keys included (`formValues()` strips them), and the
@@ -1608,12 +1846,22 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
             code: "invalid-value",
             message: `The form refused the value for '${failure.path}': ${message}`,
             hint: `Pass ${item?.kind === "collection" ? "an array of row objects" : "a value the field accepts"} for \`${failure.path}\`.`,
-            details: { path: failure.path, kind: item?.kind ?? "text", expected: item?.kind === "collection" ? "an array of row objects" : "a value the field accepts", got: message }
+            details: {
+              path: failure.path,
+              kind: item?.kind ?? "text",
+              expected: item?.kind === "collection" ? "an array of row objects" : "a value the field accepts",
+              got: message
+            }
           })
         );
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal("nothing-written", "Every field was refused; nothing was written.", "See each refusal's hint.", { refused });
+        throw new ToolRefusal(
+          "nothing-written",
+          "Every field was refused; nothing was written.",
+          "See each refusal's hint.",
+          { refused }
+        );
       }
       // The journal: scalars in one values entry, each table in its own rows-replaced entry,
       // each with the writers its paths had before the write.
@@ -1650,7 +1898,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // so an undo restores both together.
       const workedOut: Array<{ path: string; from: string; value: unknown }> = [];
       const presentationIndex = runtime.presentationIndex();
-      const ownWritten = [...accepted.values()].filter((item) => item.rows === undefined && item.resolved.path.startsWith("@"));
+      const ownWritten = [...accepted.values()].filter(
+        (item) => item.rows === undefined && item.resolved.path.startsWith("@")
+      );
       if (presentationIndex !== undefined && ownWritten.length > 0) {
         for (const mapping of presentationIndex.workedOut) {
           const sources = ownWritten.filter((item) => mapping.sourceIds.includes(item.resolved.id));
@@ -1713,8 +1963,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           touchedIds.add(item.resolved.id);
         }
         touchedPaths.add(path);
-        const stored = item.rows !== undefined ? runtime.rows(path).map(rowAsJson) : valueAt(runtime, path, valuesAfter);
-        const previous = item.rows !== undefined ? (rowsBefore.get(path) ?? []).map(rowAsJson) : valueAt(runtime, path, valuesBefore);
+        const stored =
+          item.rows !== undefined ? runtime.rows(path).map(rowAsJson) : valueAt(runtime, path, valuesAfter);
+        const previous =
+          item.rows !== undefined ? (rowsBefore.get(path) ?? []).map(rowAsJson) : valueAt(runtime, path, valuesBefore);
         const entry: Record<string, unknown> = {
           path,
           id: item.resolved.id,
@@ -1738,17 +1990,31 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       const stepAfter = runtime.state().navigation.currentStepId;
       const freshPages = pageContext(runtime, fresh, runtime.state(), reading.locale);
       const page: Record<string, unknown> = {
-        ...(freshPages.current ?? pageRefOf(pages) ?? { id: runtime.formRoot().id, title: titleOf(runtime, fresh, reading.locale) }),
+        ...(freshPages.current ??
+          pageRefOf(pages) ?? { id: runtime.formRoot().id, title: titleOf(runtime, fresh, reading.locale) }),
         changed: pageAfter !== pageBefore || stepAfter !== stepBefore
       };
-      const elsewhere = elsewhereOf({ ...freshReading, pages: freshPages }, written.map((entry) => ({ path: entry.path as string, id: entry.id as string })));
+      const elsewhere = elsewhereOf(
+        { ...freshReading, pages: freshPages },
+        written.map((entry) => ({ path: entry.path as string, id: entry.id as string }))
+      );
       const count = written.length;
-      await afterWrite(ctx, { ...freshReading, pages: freshPages }, [...touchedIds], reading.texts.plural("agentFilled", count, { count }));
+      await afterWrite(
+        ctx,
+        { ...freshReading, pages: freshPages },
+        [...touchedIds],
+        reading.texts.plural("agentFilled", count, { count })
+      );
       const result: ToolData = { written, refused, errors, revealed, nowRequired, nowHidden, page, undoable: true };
       if (workedOut.length > 0) {
         result.workedOut = workedOut.map(({ path, from, value }) => {
           const model = fresh.modelByPath.get(path);
-          const display = model !== undefined ? displayOf(model, kindOf(model, fresh.kinds), value, reading.locale, reading.texts) : value === undefined || value === null ? "" : String(value);
+          const display =
+            model !== undefined
+              ? displayOf(model, kindOf(model, fresh.kinds), value, reading.locale, reading.texts)
+              : value === undefined || value === null
+                ? ""
+                : String(value);
           return { path, display, from };
         });
       }
@@ -1774,11 +2040,27 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       properties: {
         ...HANDLE_PROPERTY,
         collection: { type: "string", description: "The table's path or id from describe_form (kind 'collection')." },
-        action: { type: "string", enum: ["add", "remove"], description: "'add' appends rows; 'remove' deletes the row at `index`." },
-        values: { type: "object", description: "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns stay empty." },
-        count: { type: "integer", minimum: 1, maximum: 50, description: "For 'add': how many rows to append (default 1); `values` fills the first." },
+        action: {
+          type: "string",
+          enum: ["add", "remove"],
+          description: "'add' appends rows; 'remove' deletes the row at `index`."
+        },
+        values: {
+          type: "object",
+          description:
+            "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns stay empty."
+        },
+        count: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "For 'add': how many rows to append (default 1); `values` fills the first."
+        },
         index: { type: "integer", minimum: 0, description: "For 'remove': the 0-based row to delete." },
-        force: { type: "boolean", description: "For 'remove': also remove a row that holds values the person typed. Only after they agreed." },
+        force: {
+          type: "boolean",
+          description: "For 'remove': also remove a row that holds values the person typed. Only after they agreed."
+        },
         expectedRevision: EXPECTED_REVISION_SHORT
       },
       required: ["collection", "action"]
@@ -1797,7 +2079,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         problems.push({ key: input.index !== undefined ? "index" : "force", expected: "left out for action 'add'" });
       }
       if (action === "remove" && (input.values !== undefined || input.count !== undefined)) {
-        problems.push({ key: input.values !== undefined ? "values" : "count", expected: "left out for action 'remove'" });
+        problems.push({
+          key: input.values !== undefined ? "values" : "count",
+          expected: "left out for action 'remove'"
+        });
       }
       if (problems.length > 0) {
         badInput(problems);
@@ -1813,13 +2098,19 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (resolved === undefined) {
         refuse(unknownField(ref, memo));
       }
-      const model = resolved.row !== undefined ? (memo.modelById.get(resolved.row.ownerId) ?? resolved.model) : resolved.model;
+      const model =
+        resolved.row !== undefined ? (memo.modelById.get(resolved.row.ownerId) ?? resolved.model) : resolved.model;
       const kind = kindOf(model, memo.kinds);
       if (kind !== "collection") {
-        throw new ToolRefusal("not-a-table", `The field '${resolved.path}' is not a table.`, "edit_rows takes a field of kind 'collection'; write this field with set_answers.", {
-          path: resolved.path,
-          kind
-        });
+        throw new ToolRefusal(
+          "not-a-table",
+          `The field '${resolved.path}' is not a table.`,
+          "edit_rows takes a field of kind 'collection'; write this field with set_answers.",
+          {
+            path: resolved.path,
+            kind
+          }
+        );
       }
       const collection = collectionPathOf(model.node) ?? model.valuePath;
       if (isNestedCollection(model)) {
@@ -1856,7 +2147,15 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           refuse(rowsLocked(collection, "add"));
         }
         if (rows.length + count > cap.max) {
-          refuse(rowsLimit(collection, cap.min, reading.fields.bounds[model.id]?.maxRows ?? null, rows.length, rows.length + count));
+          refuse(
+            rowsLimit(
+              collection,
+              cap.min,
+              reading.fields.bounds[model.id]?.maxRows ?? null,
+              rows.length,
+              rows.length + count
+            )
+          );
         }
         const first: Record<string, unknown> = {};
         const refusedValues: RefusedWrite[] = [];
@@ -1870,7 +2169,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
             first[column.key] = values[column.key];
             continue;
           }
-          const read_ = coerceScalar(template, column.kind, values[column.key], cellPath, { locale: reading.locale, acceptsFreeText: acceptsFreeText(template.node) });
+          const read_ = coerceScalar(template, column.kind, values[column.key], cellPath, {
+            locale: reading.locale,
+            acceptsFreeText: acceptsFreeText(template.node)
+          });
           if (!read_.ok) {
             refusedValues.push(refusedOf(cellPath, read_.refusal));
             continue;
@@ -1884,18 +2186,38 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         }
         const writersBefore = writersOf(store.lastWriter, [collection]);
         try {
-          indexes = writing(() => (count === 1 ? [runtime.addRow(collection, first)] : runtime.addRows(collection, [first, ...Array.from({ length: count - 1 }, () => ({}))])));
+          indexes = writing(() =>
+            count === 1
+              ? [runtime.addRow(collection, first)]
+              : runtime.addRows(collection, [first, ...Array.from({ length: count - 1 }, () => ({}))])
+          );
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           if (message.includes("holds the most rows")) {
-            refuse(rowsLimit(collection, cap.min, reading.fields.bounds[model.id]?.maxRows ?? null, rows.length, rows.length + count));
+            refuse(
+              rowsLimit(
+                collection,
+                cap.min,
+                reading.fields.bounds[model.id]?.maxRows ?? null,
+                rows.length,
+                rows.length + count
+              )
+            );
           }
           if (message.includes("does not allow adding")) {
             refuse(rowsLocked(collection, "add"));
           }
           throw error;
         }
-        record(store.journal, { call, at: Date.now(), ...sessionKey, kind: "rows-added", collection, indexes, writersBefore });
+        record(store.journal, {
+          call,
+          at: Date.now(),
+          ...sessionKey,
+          kind: "rows-added",
+          collection,
+          indexes,
+          writersBefore
+        });
         // The runtime reports a row added as one change at the collection path: the cells the agent filled are marked here.
         for (const key of Object.keys(first)) {
           if (nonEmpty(first[key])) {
@@ -1903,7 +2225,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           }
         }
         result.indexes = indexes;
-        result.rowPaths = indexes.map((index) => Object.fromEntries(columns.map((column) => [column.key, `${collection}[${index}].${column.key}`])));
+        result.rowPaths = indexes.map((index) =>
+          Object.fromEntries(columns.map((column) => [column.key, `${collection}[${index}].${column.key}`]))
+        );
         if (refusedValues.length > 0) {
           result.refusedValues = refusedValues;
         }
@@ -1916,22 +2240,37 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           refuse(rowsLocked(collection, "remove"));
         }
         if (rows.length - 1 < cap.min) {
-          refuse(rowsLimit(collection, cap.min, reading.fields.bounds[model.id]?.maxRows ?? null, rows.length, rows.length - 1));
+          refuse(
+            rowsLimit(
+              collection,
+              cap.min,
+              reading.fields.bounds[model.id]?.maxRows ?? null,
+              rows.length,
+              rows.length - 1
+            )
+          );
         }
         const row = rows[index] as Record<string, unknown>;
         // The person's entries (`person-data`): every non-empty cell the catalogue did not
         // mark as its own, so an unmarked cell (a draft, a prefill, a reshape) is theirs.
         const typed = rowTypedByPerson(store.lastWriter, collection, index, row)
           ? Object.entries(row)
-              .filter(([key, value]) => nonEmpty(value) && store.lastWriter.get(`${collection}[${index}].${key}`) !== "agent")
+              .filter(
+                ([key, value]) => nonEmpty(value) && store.lastWriter.get(`${collection}[${index}].${key}`) !== "agent"
+              )
               .map(([key]) => `${collection}[${index}].${key}`)
           : [];
         if (typed.length > 0 && input.force !== true) {
-          throw new ToolRefusal("person-data", `Row ${index} of '${label}' holds entries the person typed.`, "Removing the person's own entries needs their say; ask them, then pass force: true.", {
-            collection,
-            index,
-            paths: typed
-          });
+          throw new ToolRefusal(
+            "person-data",
+            `Row ${index} of '${label}' holds entries the person typed.`,
+            "Removing the person's own entries needs their say; ask them, then pass force: true.",
+            {
+              collection,
+              index,
+              paths: typed
+            }
+          );
         }
         const removed: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(row)) {
@@ -1957,13 +2296,31 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         // The rows above moved down by one: their cells' marks follow them (the bus handler leaves
         // the marks of the agent's own remove alone).
         remapCellMarks(store.lastWriter, collection, afterRowRemoved(index));
-        record(store.journal, { call, at: Date.now(), ...sessionKey, kind: "row-removed", collection, index, values: row, writersBefore });
+        record(store.journal, {
+          call,
+          at: Date.now(),
+          ...sessionKey,
+          kind: "row-removed",
+          collection,
+          index,
+          values: row,
+          writersBefore
+        });
         indexes = [index];
         result.indexes = indexes;
         result.removed = removed;
       }
       const fresh = await ensureMemo(store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
-      const freshReading: Reading = { ...reading, memo: fresh, fields: { ...reading.fields, memo: fresh, rowsOf: (path) => runtime.rows(path), bounds: runtime.dataGridRowBounds() } };
+      const freshReading: Reading = {
+        ...reading,
+        memo: fresh,
+        fields: {
+          ...reading.fields,
+          memo: fresh,
+          rowsOf: (path) => runtime.rows(path),
+          bounds: runtime.dataGridRowBounds()
+        }
+      };
       const freshModel = fresh.modelById.get(model.id) ?? model;
       const info = rowsInfo(freshModel, freshReading.fields, false);
       result.rows = { count: info.count, min: info.min, max: info.max, canAdd: info.canAdd, canRemove: info.canRemove };
@@ -1994,7 +2351,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
 
   const outlineOfPage = (reading: Reading): Field[] => {
     const models = scopeModels(reading, "page");
-    return models.slice(0, NAVIGATE_FIELDS_CAP).map((model) => fieldOf(model, reading.fields, { detail: "outline", withValues: false }));
+    return models
+      .slice(0, NAVIGATE_FIELDS_CAP)
+      .map((model) => fieldOf(model, reading.fields, { detail: "outline", withValues: false }));
   };
 
   const blocked = (reason: string, message: string | undefined, errors: WordedError[], pageTitle: string): never => {
@@ -2008,7 +2367,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     if (message !== undefined) {
       details.message = message;
     }
-    throw new ToolRefusal("blocked", `The page '${pageTitle}' did not pass its checks, so the form stayed on it.`, hint, details);
+    throw new ToolRefusal(
+      "blocked",
+      `The page '${pageTitle}' did not pass its checks, so the form stayed on it.`,
+      hint,
+      details
+    );
   };
 
   const navigate: AgentTool<Input, FormAgentHost> = {
@@ -2021,8 +2385,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       type: "object",
       properties: {
         ...HANDLE_PROPERTY,
-        to: { type: "string", description: "'next', 'back', or a page/step id from describe_form. Omit when only revealing a field." },
-        reveal: { type: "string", description: "A field path or id to bring into view (opens its tab or step). Does not move focus." },
+        to: {
+          type: "string",
+          description: "'next', 'back', or a page/step id from describe_form. Omit when only revealing a field."
+        },
+        reveal: {
+          type: "string",
+          description: "A field path or id to bring into view (opens its tab or step). Does not move focus."
+        },
         expectedRevision: EXPECTED_REVISION_SHORT
       }
     },
@@ -2067,13 +2437,23 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       await painted();
       const fresh = await ensureMemo(store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
       const freshPages = pageContext(runtime, fresh, runtime.state(), reading.locale);
-      const freshReading: Reading = { ...reading, memo: fresh, pages: freshPages, fields: { ...reading.fields, memo: fresh, pages: freshPages } };
+      const freshReading: Reading = {
+        ...reading,
+        memo: fresh,
+        pages: freshPages,
+        fields: { ...reading.fields, memo: fresh, pages: freshPages }
+      };
       const result: ToolData = {
         moved,
         page: freshPages.current ?? { id: "", title: titleOf(runtime, fresh, reading.locale) },
         pages: freshPages.pages,
         fields: outlineOfPage(freshReading),
-        final: freshPages.view !== undefined ? freshPages.view.final : freshPages.structure === "steps" ? freshPages.pages.find((page) => page.current)?.final === true : true
+        final:
+          freshPages.view !== undefined
+            ? freshPages.view.final
+            : freshPages.structure === "steps"
+              ? freshPages.pages.find((page) => page.current)?.final === true
+              : true
       };
       if (from !== undefined && moved) {
         result.from = from;
@@ -2084,7 +2464,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           refuse(unknownField(revealRef, fresh));
         }
         const id = resolved.row !== undefined ? resolved.row.ownerId : resolved.id;
-        const revealed: Record<string, unknown> = { path: resolved.path, id: resolved.id, onCurrentPage: onCurrentPage(fresh, freshPages, id) };
+        const revealed: Record<string, unknown> = {
+          path: resolved.path,
+          id: resolved.id,
+          onCurrentPage: onCurrentPage(fresh, freshPages, id)
+        };
         if (revealed.onCurrentPage === true) {
           host.reveal([id]);
           let tab: RenderComponentModel | undefined = fresh.modelById.get(id);
@@ -2114,15 +2498,30 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     const view = pages.view as NonNullable<PageContext["view"]>;
     const pageTitle = pages.current?.title ?? view.pageId;
     if (view.pending !== undefined) {
-      throw new ToolRefusal("busy", `A ${view.pending} check is out at the server.`, "Wait a moment and call describe_form before retrying.", {
-        because: view.pending === "page" ? "page-check" : "journey-check"
-      });
+      throw new ToolRefusal(
+        "busy",
+        `A ${view.pending} check is out at the server.`,
+        "Wait a moment and call describe_form before retrying.",
+        {
+          because: view.pending === "page" ? "page-check" : "journey-check"
+        }
+      );
     }
     if (to === "next" && view.kind === "exit") {
-      throw new ToolRefusal("exit-page", "The form has ended on an exit page.", "The form has ended here; read the page's message to the person.", { page: view.pageId, title: pageTitle });
+      throw new ToolRefusal(
+        "exit-page",
+        "The form has ended on an exit page.",
+        "The form has ended here; read the page's message to the person.",
+        { page: view.pageId, title: pageTitle }
+      );
     }
     if (to === "next" && view.final) {
-      throw new ToolRefusal("at-end", "This is the last page.", "This is the last page: call check {scope:'form'} and then submit.", { page: view.pageId });
+      throw new ToolRefusal(
+        "at-end",
+        "This is the last page.",
+        "This is the last page: call check {scope:'form'} and then submit.",
+        { page: view.pageId }
+      );
     }
     // Back is the runtime's: on the way back from a Change link it may lead on from the first page.
     if (to === "back" && view.backPageId === undefined) {
@@ -2134,17 +2533,27 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       }
       const known = view.journey.pages.some((page) => page.id === to);
       if (!known) {
-        throw new ToolRefusal("unknown-page", `No page is named '${to}'.`, "Use 'next', 'back', or one of the listed page ids.", { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) });
+        throw new ToolRefusal(
+          "unknown-page",
+          `No page is named '${to}'.`,
+          "Use 'next', 'back', or one of the listed page ids.",
+          { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) }
+        );
       }
       const frontier = view.path.indexOf(view.frontierPageId);
       const target = view.path.indexOf(to);
       // A Change link from a Check answers page may also open a completed page past the frontier.
       const changing = view.kind === "review" && view.completed.includes(to);
       if (target < 0 || (target > frontier && !changing)) {
-        throw new ToolRefusal("unreachable", `The page '${to}' cannot be jumped to yet.`, `Move with 'next' until ${view.frontierPageId}; later pages open as earlier pages pass their checks.`, {
-          to,
-          frontier: view.frontierPageId
-        });
+        throw new ToolRefusal(
+          "unreachable",
+          `The page '${to}' cannot be jumped to yet.`,
+          `Move with 'next' until ${view.frontierPageId}; later pages open as earlier pages pass their checks.`,
+          {
+            to,
+            frontier: view.frontierPageId
+          }
+        );
       }
     }
     checkSignal(ctx);
@@ -2159,7 +2568,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         // From a Check answers page a move to an earlier page is its Change link: Continue then
         // comes back to the review page rather than walking the journey again.
         const options = view.kind === "review" ? { direction: "change" as const } : {};
-        return writing(() => (to === "next" ? runtime.nextPage() : to === "back" ? runtime.previousPage() : runtime.goToPage(to, options)));
+        return writing(() =>
+          to === "next" ? runtime.nextPage() : to === "back" ? runtime.previousPage() : runtime.goToPage(to, options)
+        );
       } catch (error) {
         release?.();
         throw error;
@@ -2181,23 +2592,55 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     }
     switch (outcome.reason) {
       case "at-end":
-        throw new ToolRefusal("at-end", "This is the last page.", "This is the last page: call check {scope:'form'} and then submit.", { page: view.pageId });
+        throw new ToolRefusal(
+          "at-end",
+          "This is the last page.",
+          "This is the last page: call check {scope:'form'} and then submit.",
+          { page: view.pageId }
+        );
       case "at-start":
-        throw new ToolRefusal("at-start", "This is the first page.", "There is no earlier page.", { page: view.pageId });
-      case "exit":
-        throw new ToolRefusal("exit-page", "The form has ended on an exit page.", "The form has ended here; read the page's message to the person.", { page: view.pageId, title: pageTitle });
-      case "unreachable":
-        throw new ToolRefusal("unreachable", `The page '${to}' cannot be jumped to yet.`, `Move with 'next' until ${view.frontierPageId}; later pages open as earlier pages pass their checks.`, {
-          to,
-          frontier: view.frontierPageId
+        throw new ToolRefusal("at-start", "This is the first page.", "There is no earlier page.", {
+          page: view.pageId
         });
+      case "exit":
+        throw new ToolRefusal(
+          "exit-page",
+          "The form has ended on an exit page.",
+          "The form has ended here; read the page's message to the person.",
+          { page: view.pageId, title: pageTitle }
+        );
+      case "unreachable":
+        throw new ToolRefusal(
+          "unreachable",
+          `The page '${to}' cannot be jumped to yet.`,
+          `Move with 'next' until ${view.frontierPageId}; later pages open as earlier pages pass their checks.`,
+          {
+            to,
+            frontier: view.frontierPageId
+          }
+        );
       case "pending":
-        throw new ToolRefusal("busy", "A page check is out at the server.", "Wait a moment and call describe_form before retrying.", { because: "page-check" });
+        throw new ToolRefusal(
+          "busy",
+          "A page check is out at the server.",
+          "Wait a moment and call describe_form before retrying.",
+          { because: "page-check" }
+        );
       case "no-journey":
-        throw new ToolRefusal("unknown-page", `No page is named '${to}'.`, "Use 'next', 'back', or one of the listed page ids.", { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) });
+        throw new ToolRefusal(
+          "unknown-page",
+          `No page is named '${to}'.`,
+          "Use 'next', 'back', or one of the listed page ids.",
+          { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) }
+        );
       default: {
         const fresh = await ensureMemo(store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
-        const pageErrors = runtime.errors().filter((error) => isBlocking(error) && error.componentId !== undefined && pages.pageOf(error.componentId) === view.pageId);
+        const pageErrors = runtime
+          .errors()
+          .filter(
+            (error) =>
+              isBlocking(error) && error.componentId !== undefined && pages.pageOf(error.componentId) === view.pageId
+          );
         const worded = wordErrors(pageErrors.slice(0, ERRORS_CAP), fresh, reading.fields.messages, pages);
         return blocked(outcome.reason ?? "vetoed", outcome.message, worded, pageTitle);
       }
@@ -2208,7 +2651,8 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     const { runtime, memo, pages } = reading;
     const current = pages.currentStepId;
     const containerOf = (stepId: string | undefined): ComponentNode | undefined =>
-      pages.containers.find((container) => stepNodesOf(container).some((step) => step.id === stepId)) ?? pages.containers[0];
+      pages.containers.find((container) => stepNodesOf(container).some((step) => step.id === stepId)) ??
+      pages.containers[0];
     const container = containerOf(current) as ComponentNode;
     const steps = stepNodesOf(container).map((step) => step.id);
     const index = current !== undefined ? steps.indexOf(current) : -1;
@@ -2217,13 +2661,20 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     if (to === "next") {
       const next = steps[index + 1];
       if (next === undefined) {
-        throw new ToolRefusal("at-end", "This is the last step.", "This is the last page: call check {scope:'form'} and then submit.", { page: current ?? "" });
+        throw new ToolRefusal(
+          "at-end",
+          "This is the last step.",
+          "This is the last page: call check {scope:'form'} and then submit.",
+          { page: current ?? "" }
+        );
       }
       target = next;
     } else if (to === "back") {
       const previous = index > 0 ? steps[index - 1] : undefined;
       if (previous === undefined) {
-        throw new ToolRefusal("at-start", "This is the first step.", "There is no earlier page.", { page: current ?? "" });
+        throw new ToolRefusal("at-start", "This is the first step.", "There is no earlier page.", {
+          page: current ?? ""
+        });
       }
       target = previous;
     } else {
@@ -2232,16 +2683,30 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       }
       const all = pages.containers.flatMap((candidate) => stepNodesOf(candidate).map((step) => step.id));
       if (!all.includes(to)) {
-        throw new ToolRefusal("unknown-page", `No step is named '${to}'.`, "Use 'next', 'back', or one of the listed page ids.", { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) });
+        throw new ToolRefusal(
+          "unknown-page",
+          `No step is named '${to}'.`,
+          "Use 'next', 'back', or one of the listed page ids.",
+          { to, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) }
+        );
       }
       const owner = containerOf(to) as ComponentNode;
       const status = stepStatus(to, pages.currentStepId, memo.output.meta.navigation);
-      const frontier = pages.pages.filter((page) => page.reachable).map((page) => page.id).pop() ?? to;
+      const frontier =
+        pages.pages
+          .filter((page) => page.reachable)
+          .map((page) => page.id)
+          .pop() ?? to;
       if (status === "upcoming" && owner === container) {
-        throw new ToolRefusal("unreachable", `The step '${to}' cannot be jumped to yet.`, `Move with 'next' until ${frontier}; later pages open as earlier pages pass their checks.`, {
-          to,
-          frontier
-        });
+        throw new ToolRefusal(
+          "unreachable",
+          `The step '${to}' cannot be jumped to yet.`,
+          `Move with 'next' until ${frontier}; later pages open as earlier pages pass their checks.`,
+          {
+            to,
+            frontier
+          }
+        );
       }
       target = to;
     }
@@ -2260,9 +2725,19 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     if (!outcome.ok) {
       const reason = outcome.reason ?? "vetoed";
       if (reason === "unknown-step" || reason === "no-steps") {
-        throw new ToolRefusal("unknown-page", `No step is named '${target}'.`, "Use 'next', 'back', or one of the listed page ids.", { to: target, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) });
+        throw new ToolRefusal(
+          "unknown-page",
+          `No step is named '${target}'.`,
+          "Use 'next', 'back', or one of the listed page ids.",
+          { to: target, pages: pages.pages.map((page) => ({ id: page.id, title: page.title })) }
+        );
       }
-      return blocked(reason === "gating-rule" ? "gating-rule" : "hook-veto", reason === "gating-rule" ? undefined : reason, [], pageTitle);
+      return blocked(
+        reason === "gating-rule" ? "gating-rule" : "hook-veto",
+        reason === "gating-rule" ? undefined : reason,
+        [],
+        pageTitle
+      );
     }
     return true;
   };
@@ -2298,12 +2773,23 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       const supported = supportedLocaleCodes(runtime.localization());
       const locales = localesOf(runtime);
       if (supported.length > 0 && !supported.includes(locale)) {
-        throw new ToolRefusal("locale-unsupported", `This form is not available in '${locale}'.`, "Use one of the listed locale codes.", { locale, supported: locales });
+        throw new ToolRefusal(
+          "locale-unsupported",
+          `This form is not available in '${locale}'.`,
+          "Use one of the listed locale codes.",
+          { locale, supported: locales }
+        );
       }
       const previous = runtime.state().locale;
       const memoBefore = await ensureMemo(store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
       if (previous === locale) {
-        return { locale, previous, locales, title: titleOf(runtime, memoBefore, locale), note: ["Already in that language."] };
+        return {
+          locale,
+          previous,
+          locales,
+          title: titleOf(runtime, memoBefore, locale),
+          note: ["Already in that language."]
+        };
       }
       checkSignal(ctx);
       writing(() => host.setLocale(locale));
@@ -2359,7 +2845,15 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     async execute(_input, ctx) {
       const reading = await read(ctx);
       const { runtime, memo, state, pages } = reading;
-      const info = submitInfo(host, runtime, memo, state, pages, store.submittedClean ? ctx.revision() : undefined, ctx.revision());
+      const info = submitInfo(
+        host,
+        runtime,
+        memo,
+        state,
+        pages,
+        store.submittedClean ? ctx.revision() : undefined,
+        ctx.revision()
+      );
       if (info.because !== undefined) {
         throw new ToolRefusal(
           "signature-required",
@@ -2372,24 +2866,41 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         busySubmission();
       }
       if (info.how === "exit-page" && pages.view !== undefined) {
-        throw new ToolRefusal("exit-page", "The form has ended on an exit page.", "The form has ended here; read the page's message to the person.", {
-          page: pages.view.pageId,
-          title: pages.current?.title ?? pages.view.pageId
-        });
+        throw new ToolRefusal(
+          "exit-page",
+          "The form has ended on an exit page.",
+          "The form has ended here; read the page's message to the person.",
+          {
+            page: pages.view.pageId,
+            title: pages.current?.title ?? pages.view.pageId
+          }
+        );
       }
       if (info.how === "not-at-end" && pages.view !== undefined) {
         const remaining = pages.view.path.length - 1 - pages.view.index;
-        throw new ToolRefusal("not-at-end", `The form is on page ${pages.view.number} of ${pages.view.total}; submit is on the last one.`, "Move through the remaining pages with navigate {to:'next'}, then submit.", {
-          page: pages.view.pageId,
-          remaining
-        });
+        throw new ToolRefusal(
+          "not-at-end",
+          `The form is on page ${pages.view.number} of ${pages.view.total}; submit is on the last one.`,
+          "Move through the remaining pages with navigate {to:'next'}, then submit.",
+          {
+            page: pages.view.pageId,
+            remaining
+          }
+        );
       }
       if (info.how === "already-submitted") {
-        const details: Record<string, unknown> = { submittedAt: state.submission.lastAcceptedAt ?? store.submittedAt ?? Date.now() };
+        const details: Record<string, unknown> = {
+          submittedAt: state.submission.lastAcceptedAt ?? store.submittedAt ?? Date.now()
+        };
         if (state.submission.lastSubmissionId !== undefined) {
           details.submissionId = state.submission.lastSubmissionId;
         }
-        throw new ToolRefusal("already-submitted", "The form was submitted and nothing changed since.", "Do not submit twice; tell the person it went through.", details);
+        throw new ToolRefusal(
+          "already-submitted",
+          "The form was submitted and nothing changed since.",
+          "Do not submit twice; tell the person it went through.",
+          details
+        );
       }
       checkSignal(ctx);
       const observed: FormEvent[] = [];
@@ -2398,7 +2909,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // goes through `link.emitAction`, which stamps the handle and the revision and reaches
       // `subscribe()`; a catalogue used without one dispatches the shape it can fill.
       emitAction(
-        { tool: "submit", readOnly: false, input: { ..._input }, outcome: { ok: true, code: "started" }, durationMs: 0, changed: false },
+        {
+          tool: "submit",
+          readOnly: false,
+          input: { ..._input },
+          outcome: { ok: true, code: "started" },
+          durationMs: 0,
+          changed: false
+        },
         { revision: ctx.revision(), sessionId: ctx.session?.id }
       );
       // The `writing` flag is not held across the await: the bus handler attributes the agent's own
@@ -2457,7 +2975,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         if (deliveryErrors !== undefined && deliveryErrors > 0) {
           details.deliveryErrors = deliveryErrors;
         }
-        throw new ToolRefusal("rejected", "The form's checks refused the submission.", "Fix the listed problems with set_answers and submit again when check {scope:'form'} passes.", details);
+        throw new ToolRefusal(
+          "rejected",
+          "The form's checks refused the submission.",
+          "Fix the listed problems with set_answers and submit again when check {scope:'form'} passes.",
+          details
+        );
       }
       const after = runtime.state();
       resetJournal();
@@ -2509,7 +3032,8 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     },
     // The running presentation's index names its worked-out targets (the same source set_answers
     // journals them from); the memo's model for the target is the journey-value node's.
-    workedOut: (path: string): boolean => runtime.presentationIndex()?.workedOut.some((mapping) => mapping.targetPath === path) === true,
+    workedOut: (path: string): boolean =>
+      runtime.presentationIndex()?.workedOut.some((mapping) => mapping.targetPath === path) === true,
     operationsOf: (collection: string) => {
       const owner = collectionModel(memo, collection);
       return owner !== undefined ? rowOperationsOf(owner.node) : undefined;
@@ -2535,7 +3059,16 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
    * it restored in a `values` entry, each table it put back whole in a `rows-replaced` entry (the
    * flat `formValues()` has no key for a collection, so its pre-image is `runtime.rows()`).
    */
-  const undo = async (runtime: FormRuntime, memo: RenderMemo, entries: JournalEntry[], filter: ReadonlySet<string> | undefined, focused: string | undefined, locale: string, texts: FormTextResolver, sessionId: string | undefined): Promise<UndoRun> => {
+  const undo = async (
+    runtime: FormRuntime,
+    memo: RenderMemo,
+    entries: JournalEntry[],
+    filter: ReadonlySet<string> | undefined,
+    focused: string | undefined,
+    locale: string,
+    texts: FormTextResolver,
+    sessionId: string | undefined
+  ): Promise<UndoRun> => {
     // Own `@` answers included, and the marks before the replay: the undo's own entries
     // record them, so undoing the undo gives each value back to the writer it had.
     const valuesBefore = storedValues(runtime);
@@ -2573,12 +3106,24 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         after[path] = valueAt(runtime, path, valuesAfter);
       }
       if (Object.keys(after).length > 0) {
-        record(store.journal, { call, at: Date.now(), ...sessionKey, kind: "values", tool: "undo_agent_changes", before, after, writersBefore: writersOf(marksBefore, Object.keys(after)) });
+        record(store.journal, {
+          call,
+          at: Date.now(),
+          ...sessionKey,
+          kind: "values",
+          tool: "undo_agent_changes",
+          before,
+          after,
+          writersBefore: writersOf(marksBefore, Object.keys(after))
+        });
       }
     }
     const restored = outcome.restored.map(({ path, value }) => {
       const model = memo.modelByPath.get(path);
-      const display = model !== undefined ? displayOf(model, kindOf(model, memo.kinds), value === null ? undefined : value, locale, texts) : "";
+      const display =
+        model !== undefined
+          ? displayOf(model, kindOf(model, memo.kinds), value === null ? undefined : value, locale, texts)
+          : "";
       return { path, value, display };
     });
     return {
@@ -2609,7 +3154,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           description:
             "'session' (default when a session is open): changes since begin_session. 'all' (default otherwise): every agent change still on record. 'last': the most recent set_answers, edit_rows or undo call."
         },
-        paths: { type: "array", items: { type: "string" }, description: "Only these fields (paths or ids). A table path restores its rows." }
+        paths: {
+          type: "array",
+          items: { type: "string" },
+          description: "Only these fields (paths or ids). A table path restores its rows."
+        }
       }
     },
     async execute(input, ctx) {
@@ -2638,37 +3187,68 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // an agent write or an accepted submit has since superseded, leaves nothing-to-undo or
       // submitted the honest answer.
       const restoredAt = store.restoredAt;
-      if (store.journal.entries.length === 0 && restoredAt !== undefined && store.lastWriteAt !== undefined && !store.restoreSuperseded) {
-        throw new ToolRefusal("draft-restored", "A saved draft replaced the answers after your last change; there is nothing of yours to put back.", "A saved draft replaced the answers; changes made before it cannot be undone.", {
-          restoredAt
-        });
+      if (
+        store.journal.entries.length === 0 &&
+        restoredAt !== undefined &&
+        store.lastWriteAt !== undefined &&
+        !store.restoreSuperseded
+      ) {
+        throw new ToolRefusal(
+          "draft-restored",
+          "A saved draft replaced the answers after your last change; there is nothing of yours to put back.",
+          "A saved draft replaced the answers; changes made before it cannot be undone.",
+          {
+            restoredAt
+          }
+        );
       }
       if (store.journal.entries.length === 0 && state.submission.status === "submitted") {
-        throw new ToolRefusal("submitted", "The form was submitted; the assistant's earlier changes are part of it.", "The form was submitted; the submission cannot be undone from here.", {
-          submittedAt: state.submission.lastAcceptedAt ?? store.submittedAt ?? Date.now()
-        });
+        throw new ToolRefusal(
+          "submitted",
+          "The form was submitted; the assistant's earlier changes are part of it.",
+          "The form was submitted; the submission cannot be undone from here.",
+          {
+            submittedAt: state.submission.lastAcceptedAt ?? store.submittedAt ?? Date.now()
+          }
+        );
       }
       const filter =
         refs !== undefined
           ? new Set(
               refs.map((ref) => {
                 const resolved = resolveRef(ref as string, memo, runtime);
-                return resolved !== undefined ? (resolved.row !== undefined && kindOf(resolved.model, memo.kinds) === "collection" ? resolved.row.collection : resolved.path) : (ref as string);
+                return resolved !== undefined
+                  ? resolved.row !== undefined && kindOf(resolved.model, memo.kinds) === "collection"
+                    ? resolved.row.collection
+                    : resolved.path
+                  : (ref as string);
               })
             )
           : undefined;
       const entries = entriesInScope(store.journal, scope, ctx.session?.undoBoundary);
       if (entries.length === 0 || (filter !== undefined && !entries.some((entry) => entryTouchesAny(entry, filter)))) {
-        throw new ToolRefusal("nothing-to-undo", "No change by the assistant is on record in that scope.", "Nothing to do.", {});
+        throw new ToolRefusal(
+          "nothing-to-undo",
+          "No change by the assistant is on record in that scope.",
+          "Nothing to do.",
+          {}
+        );
       }
       checkSignal(ctx);
       const focused = ctx.session === undefined ? host.focusedValuePath() : undefined;
       const run = await undo(runtime, memo, entries, filter, focused, reading.locale, reading.texts, ctx.session?.id);
       const fresh = await ensureMemo(store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
       const freshPages = pageContext(runtime, fresh, runtime.state(), reading.locale);
-      const touchedIds = run.touched.map((path) => fresh.modelByPath.get(path)?.id ?? collectionModel(fresh, path)?.id).filter((id): id is string => id !== undefined);
+      const touchedIds = run.touched
+        .map((path) => fresh.modelByPath.get(path)?.id ?? collectionModel(fresh, path)?.id)
+        .filter((id): id is string => id !== undefined);
       const first = touchedIds[0];
-      await afterWrite(ctx, { ...reading, memo: fresh, pages: freshPages }, first !== undefined ? [first] : [], reading.texts.plural("agentUndone", run.count, { count: run.count }));
+      await afterWrite(
+        ctx,
+        { ...reading, memo: fresh, pages: freshPages },
+        first !== undefined ? [first] : [],
+        reading.texts.plural("agentUndone", run.count, { count: run.count })
+      );
       const result: ToolData = {
         restored: run.restored,
         rowsRemoved: run.rowsRemoved,
@@ -2692,7 +3272,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
 
   const entryTouchesAny = (entry: JournalEntry, paths: ReadonlySet<string>): boolean => {
     if (entry.kind === "values") {
-      return Object.keys(entry.after).some((path) => paths.has(path) || [...paths].some((wanted) => path.startsWith(`${wanted}[`)));
+      return Object.keys(entry.after).some(
+        (path) => paths.has(path) || [...paths].some((wanted) => path.startsWith(`${wanted}[`))
+      );
     }
     return paths.has(entry.collection);
   };
@@ -2735,9 +3317,16 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   };
 
   /** The draft codes a store or the runtime throws (`DraftError`, duck-typed: the class is per bundle), else their old message prefixes. */
-  const draftCodeOf = (error: unknown): "draft.notFound" | "draft.formMismatch" | "draft.incompatible" | "draft.malformed" | undefined => {
+  const draftCodeOf = (
+    error: unknown
+  ): "draft.notFound" | "draft.formMismatch" | "draft.incompatible" | "draft.malformed" | undefined => {
     const code = (error as { code?: unknown } | null | undefined)?.code;
-    if (code === "draft.notFound" || code === "draft.formMismatch" || code === "draft.incompatible" || code === "draft.malformed") {
+    if (
+      code === "draft.notFound" ||
+      code === "draft.formMismatch" ||
+      code === "draft.incompatible" ||
+      code === "draft.malformed"
+    ) {
       return code;
     }
     const message = error instanceof Error ? error.message : "";
@@ -2757,7 +3346,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   };
 
   const noDrafts = (): never => {
-    throw new ToolRefusal("no-drafts", "This form keeps no saved draft.", "This form does not keep drafts; tell the person.", {});
+    throw new ToolRefusal(
+      "no-drafts",
+      "This form keeps no saved draft.",
+      "This form does not keep drafts; tell the person.",
+      {}
+    );
   };
 
   /**
@@ -2775,17 +3369,28 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     } else if (!(error instanceof Error) || error.name === "Error") {
       details.by = "host";
     }
-    throw new ToolRefusal("draft-failed", `The site did not ${what} the draft.`, `The site did not ${what} the draft; tell the person. Try once more only if they ask.`, details);
+    throw new ToolRefusal(
+      "draft-failed",
+      `The site did not ${what} the draft.`,
+      `The site did not ${what} the draft; tell the person. Try once more only if they ask.`,
+      details
+    );
   };
 
   /** Maps what a draft act threw: `DraftError` codes, the reserved key, a store with no key, a left-out feature, else `draft-failed`. */
   const draftRefusal = (error: unknown, what: "save" | "load" | "delete", kind: FormAgentDraftStoreKind): never => {
     const code = draftCodeOf(error);
     if (code === "draft.notFound") {
-      throw new ToolRefusal("no-draft", "No saved draft of this form was found.", "There is no saved draft to restore; tell the person.", { store: kind });
+      throw new ToolRefusal(
+        "no-draft",
+        "No saved draft of this form was found.",
+        "There is no saved draft to restore; tell the person.",
+        { store: kind }
+      );
     }
     if (code === "draft.formMismatch" || code === "draft.incompatible" || code === "draft.malformed") {
-      const reason = code === "draft.formMismatch" ? "other-form" : code === "draft.malformed" ? "damaged" : "form-changed";
+      const reason =
+        code === "draft.formMismatch" ? "other-form" : code === "draft.malformed" ? "damaged" : "form-changed";
       // A malformed draft has no answers to give; the engine's text ("Draft is malformed: ...") stays out of the result.
       const message = {
         "other-form": "The saved draft belongs to another form; nothing was restored.",
@@ -2801,7 +3406,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     }
     const name = error instanceof Error ? error.name : "";
     const message = error instanceof Error ? error.message : "";
-    if (name === "ReservedDraftKeyError" || message.startsWith("Draft store is not configured") || message.includes("has no draft key")) {
+    if (
+      name === "ReservedDraftKeyError" ||
+      message.startsWith("Draft store is not configured") ||
+      message.includes("has no draft key")
+    ) {
       noDrafts();
     }
     if (message.includes('does not include "drafts"')) {
@@ -2823,17 +3432,20 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         action: {
           type: "string",
           enum: ["save", "restore", "clear"],
-          description: "save: keep the answers now. restore: put the saved draft's answers on screen. clear: delete the saved draft."
+          description:
+            "save: keep the answers now. restore: put the saved draft's answers on screen. clear: delete the saved draft."
         },
         ...HANDLE_PROPERTY,
         replaceAnswers: {
           type: "boolean",
-          description: "restore only: allow replacing answers already entered on screen (default false). Pass true only after the person agreed."
+          description:
+            "restore only: allow replacing answers already entered on screen (default false). Pass true only after the person agreed."
         },
         expectedRevision: {
           type: "integer",
           minimum: 1,
-          description: "Optional. The revision from your last result; refused with code 'stale' if the answers changed since."
+          description:
+            "Optional. The revision from your last result; refused with code 'stale' if the answers changed since."
         }
       }
     },
@@ -2864,7 +3476,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (store.draftInFlight) {
         // The agent's own draft act still running after its call timed out; a second
         // call behind a running one of its own waits in the registrar's write chain instead.
-        throw new ToolRefusal("busy", "A draft is still being saved, restored or deleted.", "Wait a moment and call describe_form before retrying.", { because: "draft" });
+        throw new ToolRefusal(
+          "busy",
+          "A draft is still being saved, restored or deleted.",
+          "Wait a moment and call describe_form before retrying.",
+          { because: "draft" }
+        );
       }
       if (action === "restore") {
         // A restore replaces every answer on screen: never over the keystroke the person is typing,
@@ -2922,7 +3539,11 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         const reading = await read(ctx);
         result.savedAt = summary.updatedAt;
         result.answered = answeredCount(reading, false);
-        result.next = [seam.store === "browser" ? "Tell the person the draft is saved in this browser." : "Tell the person the draft is saved on the site."];
+        result.next = [
+          seam.store === "browser"
+            ? "Tell the person the draft is saved in this browser."
+            : "Tell the person the draft is saved on the site."
+        ];
         announce(reading.texts("agentDraftSaved"));
       } else if (action === "restore") {
         const restoredDraft = settled.value.value as { updatedAt: number; locale: string };
@@ -2935,12 +3556,21 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         result.locale = reading.locale;
         if (reading.pages.structure !== "single" && reading.pages.current !== undefined) {
           const current = reading.pages.current;
-          result.page = { id: current.id, title: current.title, ...(current.number !== undefined ? { number: current.number } : {}) };
+          result.page = {
+            id: current.id,
+            title: current.title,
+            ...(current.number !== undefined ? { number: current.number } : {})
+          };
         }
-        result.next = ["Call describe_form to see the restored answers before changing any.", "check { scope: 'form' } shows what is still missing."];
+        result.next = [
+          "Call describe_form to see the restored answers before changing any.",
+          "check { scope: 'form' } shows what is still missing."
+        ];
         announce(reading.texts("agentDraftRestored"));
       } else {
-        result.next = ["Tell the person the saved draft is deleted; the form saves a new one as soon as an answer changes."];
+        result.next = [
+          "Tell the person the saved draft is deleted; the form saves a new one as soon as an answer changes."
+        ];
         announce(textResolver(host, runtime, runtime.state().locale)("agentDraftCleared"));
       }
       if (checked.warnings.length > 0) {
@@ -2957,15 +3587,25 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     const name = error instanceof Error ? error.name : "";
     const message = error instanceof Error ? error.message : "";
     if (name === "ChunkLoadError") {
-      throw new ToolRefusal("chunk-unavailable", "The PDF part of the page could not be loaded.", "Try once more; if it fails again the host removed that file: tell the person.", {
-        what: "pdf",
-        state: "failed"
-      });
+      throw new ToolRefusal(
+        "chunk-unavailable",
+        "The PDF part of the page could not be loaded.",
+        "Try once more; if it fails again the host removed that file: tell the person.",
+        {
+          what: "pdf",
+          state: "failed"
+        }
+      );
     }
     if (name === "PdfKernelError") {
       const code = (error as { code?: unknown }).code;
       if (code === "template") {
-        throw new ToolRefusal("pdf-failed", "The PDF could not be made from its template.", "The PDF could not be made; tell the person.", { what: "template" });
+        throw new ToolRefusal(
+          "pdf-failed",
+          "The PDF could not be made from its template.",
+          "The PDF could not be made; tell the person.",
+          { what: "template" }
+        );
       }
       throw new ToolRefusal("pdf-failed", "The PDF could not be made.", "The PDF could not be made; tell the person.", {
         what: "rendering",
@@ -2974,10 +3614,15 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     }
     const locale = /^Locale "(.*)" is not supported/u.exec(message);
     if (locale !== null) {
-      throw new ToolRefusal("locale-unsupported", `This form is not available in '${locale[1] as string}'.`, "Use one of the listed locale codes.", {
-        locale: locale[1],
-        supported: localesOf(runtime)
-      });
+      throw new ToolRefusal(
+        "locale-unsupported",
+        `This form is not available in '${locale[1] as string}'.`,
+        "Use one of the listed locale codes.",
+        {
+          locale: locale[1],
+          supported: localesOf(runtime)
+        }
+      );
     }
     if (message.includes('does not include "pdf"')) {
       refuse(featureOff("pdf"));
@@ -2985,11 +3630,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     if (message.startsWith("No PDF support")) {
       return noPdf();
     }
-    throw new ToolRefusal("pdf-failed", "The PDF could not be made.", "The PDF could not be made; tell the person.", { what: "rendering" });
+    throw new ToolRefusal("pdf-failed", "The PDF could not be made.", "The PDF could not be made; tell the person.", {
+      what: "rendering"
+    });
   };
 
   const noPdf = (): never => {
-    throw new ToolRefusal("no-pdf", "This page makes no PDF of the form.", "This page does not make PDFs of the form; tell the person.", {});
+    throw new ToolRefusal(
+      "no-pdf",
+      "This page makes no PDF of the form.",
+      "This page does not make PDFs of the form; tell the person.",
+      {}
+    );
   };
 
   const downloadPdfTool: AgentTool<Input, FormAgentHost> = {
@@ -3005,12 +3657,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         layoutId: {
           type: "string",
           maxLength: 128,
-          description: "Optional. A layout id from describe_form pdf.layouts; leave it out to let the form choose by the answers."
+          description:
+            "Optional. A layout id from describe_form pdf.layouts; leave it out to let the form choose by the answers."
         },
-        locale: { type: "string", maxLength: 35, description: "Optional. One of describe_form's locales to print in; default the language shown now." },
+        locale: {
+          type: "string",
+          maxLength: 35,
+          description: "Optional. One of describe_form's locales to print in; default the language shown now."
+        },
         again: {
           type: "boolean",
-          description: "Download again although nothing changed since your last download of this layout (default false). Only when the person asked for another copy."
+          description:
+            "Download again although nothing changed since your last download of this layout (default false). Only when the person asked for another copy."
         },
         expectedRevision: {
           type: "integer",
@@ -3041,34 +3699,60 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // Signing is the person's act: judged before anything renders, so a signer's PIN
       // prompt or a timestamp request can never start.
       if (seam.signed()) {
-        throw new ToolRefusal("signature-required", "This page signs every PDF it makes, so an assistant cannot make one.", "This page signs its PDFs, which is the person's act; tell them to use the form's PDF button themselves.", {
-          because: "pdf-signer"
-        });
+        throw new ToolRefusal(
+          "signature-required",
+          "This page signs every PDF it makes, so an assistant cannot make one.",
+          "This page signs its PDFs, which is the person's act; tell them to use the form's PDF button themselves.",
+          {
+            because: "pdf-signer"
+          }
+        );
       }
       const layouts = seam.layouts();
       if (layoutId !== undefined && !layouts.some((layout) => layout.id === layoutId)) {
         // Never derived silently for an unknown id (the chooser would print a derived layout).
-        throw new ToolRefusal("unknown-layout", `The form has no PDF layout '${layoutId}'.`, "Use one of the listed layout ids, or leave layoutId out to let the form choose.", {
-          layoutId,
-          layouts: layouts.slice(0, 20).map((layout) => ({ id: layout.id, label: layout.label }))
-        });
+        throw new ToolRefusal(
+          "unknown-layout",
+          `The form has no PDF layout '${layoutId}'.`,
+          "Use one of the listed layout ids, or leave layoutId out to let the form choose.",
+          {
+            layoutId,
+            layouts: layouts.slice(0, 20).map((layout) => ({ id: layout.id, label: layout.label }))
+          }
+        );
       }
       const current = runtime.state().locale;
       if (asked !== undefined && asked !== current) {
         const locales = localesOf(runtime);
         if (!locales.some((option) => option.code === asked)) {
-          throw new ToolRefusal("locale-unsupported", `This form is not available in '${asked}'.`, "Use one of the listed locale codes.", { locale: asked, supported: locales });
+          throw new ToolRefusal(
+            "locale-unsupported",
+            `This form is not available in '${asked}'.`,
+            "Use one of the listed locale codes.",
+            { locale: asked, supported: locales }
+          );
         }
       }
       const locale = asked ?? current;
       if (store.pdfInFlight) {
-        throw new ToolRefusal("busy", "A PDF of this form is still being made.", "Wait a moment and call describe_form before retrying.", { because: "pdf" });
+        throw new ToolRefusal(
+          "busy",
+          "A PDF of this form is still being made.",
+          "Wait a moment and call describe_form before retrying.",
+          { because: "pdf" }
+        );
       }
       if (runtime.state().submission.status === "submitting") {
         busySubmission();
       }
       const last = store.lastDownload;
-      if (last !== undefined && input.again !== true && last.revision === ctx.revision() && last.asked === (layoutId ?? "") && last.locale === locale) {
+      if (
+        last !== undefined &&
+        input.again !== true &&
+        last.revision === ctx.revision() &&
+        last.asked === (layoutId ?? "") &&
+        last.locale === locale
+      ) {
         throw new ToolRefusal(
           "already-downloaded",
           "You downloaded this PDF already and nothing changed since.",
@@ -3086,7 +3770,9 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       }
       const blocking = run.value.errors.filter(isBlocking);
       if (blocking.length > 0) {
-        const details: Record<string, unknown> = { errors: wordErrors(blocking.slice(0, ERRORS_CAP), reading.memo, reading.fields.messages, reading.pages) };
+        const details: Record<string, unknown> = {
+          errors: wordErrors(blocking.slice(0, ERRORS_CAP), reading.memo, reading.fields.messages, reading.pages)
+        };
         if (blocking.length > ERRORS_CAP) {
           details.moreErrors = blocking.length - ERRORS_CAP;
         }
@@ -3132,12 +3818,28 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // `delivered` from `cancelled`, not from `downloaded`, which is also false where
       // the environment makes no blob URLs; then nothing reached the person at all.
       if (!made.cancelled && !made.downloaded) {
-        throw new ToolRefusal("pdf-failed", "The PDF was made but could not be handed to the person.", "The PDF could not be made; tell the person.", { what: "delivery" });
+        throw new ToolRefusal(
+          "pdf-failed",
+          "The PDF was made but could not be handed to the person.",
+          "The PDF could not be made; tell the person.",
+          { what: "delivery" }
+        );
       }
       const derived = made.layoutChoice === "derived";
       const printed = derived ? "" : made.layoutId;
-      store.lastDownload = { revision: ctx.revision(), asked: layoutId ?? "", locale, layoutId: printed, at: Date.now() };
-      const choice = made.layoutChoice === undefined || made.layoutChoice === "given" ? (layoutId !== undefined ? "asked" : "default") : made.layoutChoice;
+      store.lastDownload = {
+        revision: ctx.revision(),
+        asked: layoutId ?? "",
+        locale,
+        layoutId: printed,
+        at: Date.now()
+      };
+      const choice =
+        made.layoutChoice === undefined || made.layoutChoice === "given"
+          ? layoutId !== undefined
+            ? "asked"
+            : "default"
+          : made.layoutChoice;
       const label = layouts.find((layout) => layout.id === printed)?.label;
       const fileName = made.fileName;
       const result: ToolData = {
@@ -3154,12 +3856,22 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       const warnings = made.warnings ?? [];
       if (warnings.length > 0) {
         // Codes and component ids only, never the kernel's message.
-        result.pdfWarnings = warnings.slice(0, PDF_WARNINGS_CAP).map((warning) => (warning.componentId !== undefined ? { code: warning.code, componentId: warning.componentId } : { code: warning.code }));
+        result.pdfWarnings = warnings
+          .slice(0, PDF_WARNINGS_CAP)
+          .map((warning) =>
+            warning.componentId !== undefined
+              ? { code: warning.code, componentId: warning.componentId }
+              : { code: warning.code }
+          );
         if (warnings.length > PDF_WARNINGS_CAP) {
           result.morePdfWarnings = warnings.length - PDF_WARNINGS_CAP;
         }
       }
-      result.next = [made.cancelled ? "Tell the person the page has the PDF; it went where this site sends PDFs." : `Tell the person the PDF '${fileName}' is downloading.`];
+      result.next = [
+        made.cancelled
+          ? "Tell the person the page has the PDF; it went where this site sends PDFs."
+          : `Tell the person the PDF '${fileName}' is downloading.`
+      ];
       announce(reading.texts("agentPdfDownloaded"));
       return result;
     }
@@ -3204,7 +3916,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         rowsRemoved += 1;
       }
     }
-    return { changes: { fieldsWritten: fieldsWritten.size, rowsAdded, rowsRemoved, pagesMoved: session.pagesMoved }, undoable: undoableSince(session.boundary) };
+    return {
+      changes: { fieldsWritten: fieldsWritten.size, rowsAdded, rowsRemoved, pagesMoved: session.pagesMoved },
+      undoable: undoableSince(session.boundary)
+    };
   };
 
   const textsNow = (): FormTextResolver | undefined => {
@@ -3263,7 +3978,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       // A session does not start over a submission in flight (the registrar has no view
       // of the runtime, so the hook refuses). Never refused for a focused field.
       if (host.runtime()?.state().submission.status === "submitting") {
-        return { refused: new ToolRefusal("busy", "A submission is in flight.", "Wait a moment and call describe_form before retrying.", { because: "submission" }) };
+        return {
+          refused: new ToolRefusal(
+            "busy",
+            "A submission is in flight.",
+            "Wait a moment and call describe_form before retrying.",
+            { because: "submission" }
+          )
+        };
       }
       const pausedTyping = host.focusedValuePath() !== undefined;
       host.settleInput?.();
@@ -3321,7 +4043,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           announce(texts.plural("agentStopped", undone, { count: undone }));
         }
       } else if (reason === "idle") {
-        host.setSessionUi({ open: false, undoAvailable: counts.undoable > 0, onUndoAll: bannerUndoAll(boundary, endSeq), ...(restoredNote !== undefined ? { restoredNote } : {}) });
+        host.setSessionUi({
+          open: false,
+          undoAvailable: counts.undoable > 0,
+          onUndoAll: bannerUndoAll(boundary, endSeq),
+          ...(restoredNote !== undefined ? { restoredNote } : {})
+        });
         if (texts !== undefined) {
           announce(texts("agentPaused"));
         }
@@ -3368,7 +4095,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
    * through the registrar's link when there is one, so it carries the handle and the revision and
    * reaches `subscribe()`; else on the host alone with the fields the catalogue can fill.
    */
-  const emitAction = (partial: AgentActionPartial, known: { revision?: number; sessionId?: string | undefined } = {}): void => {
+  const emitAction = (
+    partial: AgentActionPartial,
+    known: { revision?: number; sessionId?: string | undefined } = {}
+  ): void => {
     if (link !== undefined) {
       link.emitAction(partial);
       return;
@@ -3476,7 +4206,20 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
 
   const catalogue: AgentCatalogue<FormAgentHost> = {
     host,
-    tools: [describeForm, getAnswers, getOptions, check, setAnswers, editRows, navigate, setLocale, submit, undoAgentChanges, drafts, downloadPdfTool],
+    tools: [
+      describeForm,
+      getAnswers,
+      getOptions,
+      check,
+      setAnswers,
+      editRows,
+      navigate,
+      setLocale,
+      submit,
+      undoAgentChanges,
+      drafts,
+      downloadPdfTool
+    ],
     sessionHooks,
     summary() {
       const runtime = host.runtime();
@@ -3507,7 +4250,10 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (build === "failed") {
         const notice = host.notice?.();
         const runtime = host.runtime();
-        const message = notice !== undefined ? resolveLocalizedText(notice.message ?? notice.title, runtime?.state().locale ?? "en") : undefined;
+        const message =
+          notice !== undefined
+            ? resolveLocalizedText(notice.message ?? notice.title, runtime?.state().locale ?? "en")
+            : undefined;
         return message !== undefined ? { state: "failed", message } : { state: "failed" };
       }
       const runtime = host.runtime();

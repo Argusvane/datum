@@ -2,7 +2,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
-import { createJourneyMap, journeyMapEdgeId, journeyMapStylesInto, JOURNEY_MAP_STYLES, type JourneyMap, type JourneyMapContext, type JourneyMapSubject } from "../form-engine/builder/journey-map/journey-map.js";
+import {
+  createJourneyMap,
+  journeyMapEdgeId,
+  journeyMapStylesInto,
+  JOURNEY_MAP_STYLES,
+  type JourneyMap,
+  type JourneyMapContext,
+  type JourneyMapSubject
+} from "../form-engine/builder/journey-map/journey-map.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { mapSource, mapWords } from "./flowmap-words.js";
@@ -38,14 +46,22 @@ const DEMO: Journey = {
   id: "demo",
   pages: [
     { id: "about", title: "About you", components: ["name"] },
-    { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }] },
+    {
+      id: "contact",
+      title: "Contact",
+      components: ["method"],
+      routes: [{ when: eq("method", "phone"), to: "details" }]
+    },
     { id: "address", title: "Address", components: ["extra"] },
     { id: "updates", title: "Updates", components: ["email"] },
     { id: "details", title: "Details", components: ["age"] }
   ]
 };
 
-function subjectOf(journey: Journey, selected: () => string | undefined = () => undefined): { subject: JourneyMapSubject; steps: string[] } {
+function subjectOf(
+  journey: Journey,
+  selected: () => string | undefined = () => undefined
+): { subject: JourneyMapSubject; steps: string[] } {
   const { view } = mapSource(FORM, journey);
   return {
     subject: { journeyId: journey.id, name: () => journey.id, view: () => view, selected },
@@ -76,8 +92,8 @@ function card(map: JourneyMap, nodeId: string): Element {
 }
 
 function marked(map: JourneyMap): string[] {
-  return [...map.element.querySelectorAll(".is-current, .is-taken, [aria-current]")].map(
-    (element) => `${element.getAttribute("data-map-node") ?? element.getAttribute("data-edge") ?? element.getAttribute("data-map-item")} ${[...element.classList].filter((name) => /^is-(current|taken|selected)$/.test(name)).join(" ")} ${element.getAttribute("aria-current") ?? ""}`.trim()
+  return [...map.element.querySelectorAll(".is-current, .is-taken, [aria-current]")].map((element) =>
+    `${element.getAttribute("data-map-node") ?? element.getAttribute("data-edge") ?? element.getAttribute("data-map-item")} ${[...element.classList].filter((name) => /^is-(current|taken|selected)$/.test(name)).join(" ")} ${element.getAttribute("aria-current") ?? ""}`.trim()
   );
 }
 
@@ -101,18 +117,29 @@ describe("two maps on one page", () => {
     const selectedB: string[] = [];
     let selection: string | undefined;
     const a = mounted({ onSelect: (id) => selectedA.push(id), onOpen: () => undefined });
-    const b = mounted({ readOnly: true, onSelect: (id) => selectedB.push(id), onOpen: (id) => selectedB.push(`open:${id}`) });
+    const b = mounted({
+      readOnly: true,
+      onSelect: (id) => selectedB.push(id),
+      onOpen: (id) => selectedB.push(`open:${id}`)
+    });
     const { subject, steps } = subjectOf(DEMO, () => selection);
     a.map.show(subject);
     b.map.show(subject);
     expect([a.map.readOnly, b.map.readOnly]).toEqual([false, true]);
 
     // B shows the way taken: steps 1, 2 and 3 shown, step 4 current.
-    b.map.setState({ currentNodeId: steps[3], takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`] });
+    b.map.setState({
+      currentNodeId: steps[3],
+      takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`]
+    });
     expect(b.map.element.classList.contains("has-path")).toBe(true);
     expect(step(b.map, steps[3]!).classList.contains("is-current")).toBe(true);
     expect(card(b.map, steps[3]!).getAttribute("aria-current")).toBe("step");
-    expect([step(b.map, steps[0]!), step(b.map, steps[1]!), step(b.map, steps[2]!)].map((group) => group.classList.contains("is-taken"))).toEqual([true, true, true]);
+    expect(
+      [step(b.map, steps[0]!), step(b.map, steps[1]!), step(b.map, steps[2]!)].map((group) =>
+        group.classList.contains("is-taken")
+      )
+    ).toEqual([true, true, true]);
     expect(b.map.element.querySelector('[data-map-node="$start"]')!.classList.contains("is-taken")).toBe(true);
     // A marks nothing of it.
     expect(marked(a.map)).toEqual([]);
@@ -170,7 +197,10 @@ describe("setState", () => {
     map.show(subject);
     const svg = map.element.querySelector("svg")!;
     const markup = svg.outerHTML;
-    map.setState({ currentNodeId: steps[1], takenEdges: [journeyMapEdgeId({ kind: "start" }), journeyMapEdgeId({ kind: "next", from: steps[0]! })] });
+    map.setState({
+      currentNodeId: steps[1],
+      takenEdges: [journeyMapEdgeId({ kind: "start" }), journeyMapEdgeId({ kind: "next", from: steps[0]! })]
+    });
     // The same picture, its classes added.
     expect(map.element.querySelector("svg")).toBe(svg);
     expect(map.element.querySelectorAll(`[data-edge="next:${steps[0]}"].is-taken`).length).toBeGreaterThan(0);
@@ -207,11 +237,17 @@ describe("setState", () => {
     const { subject, steps } = subjectOf(DEMO);
     map.show(subject);
     expect(map.element.querySelector('[data-edge^="pass:"]')).toBeNull();
-    map.setState({ currentNodeId: steps[3], takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`] });
+    map.setState({
+      currentNodeId: steps[3],
+      takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`]
+    });
     expect(map.element.querySelectorAll(`[data-edge="next:${steps[2]}"].is-taken`).length).toBeGreaterThan(0);
     expect(step(map, steps[2]!).classList.contains("is-taken")).toBe(true);
     // A way the map does not draw marks nothing: step 3 is then neither shown nor its line taken.
-    map.setState({ currentNodeId: steps[3], takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `pass:${steps[2]}`] });
+    map.setState({
+      currentNodeId: steps[3],
+      takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `pass:${steps[2]}`]
+    });
     expect(map.element.querySelectorAll(`[data-edge="next:${steps[2]}"].is-taken`)).toHaveLength(0);
     expect(step(map, steps[2]!).classList.contains("is-taken")).toBe(true);
     map.dispose();
@@ -247,7 +283,18 @@ describe("setState", () => {
       map.show(subject);
       expect(pageScrolls).toEqual([]);
       // The scroller shows 0-300 down, 0-400 across; step 5 lies at 900-952 down.
-      const rect = (top: number, left: number, height: number, width: number): DOMRect => ({ top, left, bottom: top + height, right: left + width, height, width, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const rect = (top: number, left: number, height: number, width: number): DOMRect =>
+        ({
+          top,
+          left,
+          bottom: top + height,
+          right: left + width,
+          height,
+          width,
+          x: left,
+          y: top,
+          toJSON: () => ({})
+        }) as DOMRect;
       scroller.getBoundingClientRect = () => rect(0, 0, 300, 400);
       const target = step(map, steps[4]!) as Element;
       target.getBoundingClientRect = () => rect(900, 20, 52, 208);
@@ -445,9 +492,13 @@ describe("a flow map in a host page", () => {
     map.show(subject);
     const items = [...map.element.querySelectorAll("[data-map-item]")];
     expect(items.length).toBeGreaterThan(5);
-    expect(items.every((item) => item.getAttribute("role") === "img" && (item.getAttribute("aria-label") ?? "") !== "")).toBe(true);
+    expect(
+      items.every((item) => item.getAttribute("role") === "img" && (item.getAttribute("aria-label") ?? "") !== "")
+    ).toBe(true);
     const label = map.element.querySelector("svg")!.getAttribute("aria-label")!;
-    expect(label).toBe("Journey map of “demo”: 5 steps. Tab to a step; arrow keys move between steps and their ways out.");
+    expect(label).toBe(
+      "Journey map of “demo”: 5 steps. Tab to a step; arrow keys move between steps and their ways out."
+    );
     // Space neither selects nor scrolls the card; Enter is left to the page.
     expect(key(card(map, steps[0]!), " ").defaultPrevented).toBe(true);
     expect(key(card(map, steps[0]!), "Enter").defaultPrevented).toBe(false);
@@ -472,11 +523,20 @@ describe("a flow map in a host page", () => {
     // replayed another way, through step 3.
     map.setState({ currentNodeId: steps[4], takenEdges: ["start", `next:${steps[0]}`, `route:${steps[1]}:0`] });
     const described = (): string[] =>
-      [...map.element.querySelectorAll("[aria-description]")].map((element) => `${element.getAttribute("data-map-item")} ${element.getAttribute("aria-description")}`);
-    expect(described()).toEqual([`${steps[0]} Shown`, `${steps[1]} Shown`, `${route.getAttribute("data-map-item")} Taken`]);
+      [...map.element.querySelectorAll("[aria-description]")].map(
+        (element) => `${element.getAttribute("data-map-item")} ${element.getAttribute("aria-description")}`
+      );
+    expect(described()).toEqual([
+      `${steps[0]} Shown`,
+      `${steps[1]} Shown`,
+      `${route.getAttribute("data-map-item")} Taken`
+    ]);
     expect(card(map, steps[4]!).getAttribute("aria-current")).toBe("step");
     expect(card(map, steps[4]!).hasAttribute("aria-description")).toBe(false);
-    map.setState({ currentNodeId: steps[3], takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`] });
+    map.setState({
+      currentNodeId: steps[3],
+      takenEdges: ["start", `next:${steps[0]}`, `next:${steps[1]}`, `next:${steps[2]}`]
+    });
     expect(described()).toEqual([`${steps[0]} Shown`, `${steps[1]} Shown`, `${steps[2]} Shown`]);
     // Kept across a redraw, the picture's markup carrying none of it; cleared with the state.
     map.setLayout({ direction: "right" });

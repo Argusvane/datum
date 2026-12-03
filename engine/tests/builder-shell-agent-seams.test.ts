@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BuilderController, type BuilderBindingOption, type TranslatableText } from "../form-engine/builder/controller/builder-controller.js";
+import {
+  BuilderController,
+  type BuilderBindingOption,
+  type TranslatableText
+} from "../form-engine/builder/controller/builder-controller.js";
 import { extendBinding } from "../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
 import { parseSimulatedOptions as fromModule } from "../form-engine/builder/controller/simulated-options.js";
@@ -56,7 +60,8 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement => element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
+  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
 
 async function mount(setup?: (element: DatumBuilderElement) => void): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
@@ -97,7 +102,10 @@ const BINDINGS: BuilderBindingOption[] = [
  * and PBM build theirs, with no bindings offered to it and the form's languages.
  */
 async function enterDesigner(element: DatumBuilderElement, id = "pdf"): Promise<BuilderController> {
-  const controller = new BuilderController({ initialRoot: { id: `${id}-root`, type: "form", configuration: {} }, localization: LANGUAGES });
+  const controller = new BuilderController({
+    initialRoot: { id: `${id}-root`, type: "form", configuration: {} },
+    localization: LANGUAGES
+  });
   element.addMode({ id, label: id, controller });
   expect(element.setMode(id)).toBe(true);
   // The switch activates the mode asynchronously.
@@ -154,7 +162,10 @@ describe("setBindingForAgent", () => {
 
   it("leaves the picker claiming no entry while the canvas draws with a binding it does not list, so choosing one is a change", async () => {
     const element = await mount((el) => {
-      el.options = { availableBindings: BINDINGS.slice(1), binding: extendBinding(datum, { id: "elsewhere", label: "Elsewhere" }) };
+      el.options = {
+        availableBindings: BINDINGS.slice(1),
+        binding: extendBinding(datum, { id: "elsewhere", label: "Elsewhere" })
+      };
     });
     const picker = element.shadowRoot!.querySelector<HTMLSelectElement>("[data-binding]")!;
     await until(() => picker.options.length === 2);
@@ -195,7 +206,14 @@ describe("setBindingForAgent", () => {
 describe("setPreviewLocale", () => {
   async function mountLanguages(): Promise<DatumBuilderElement> {
     return mount((el) => {
-      el.options = { initialRoot: languagesRoot(), localization: LANGUAGES, componentTypes: [{ type: "text", label: "Text" }, { type: "radio", label: "Choice" }] };
+      el.options = {
+        initialRoot: languagesRoot(),
+        localization: LANGUAGES,
+        componentTypes: [
+          { type: "text", label: "Text" },
+          { type: "radio", label: "Choice" }
+        ]
+      };
     });
   }
   const switcherOf = (element: DatumBuilderElement): HTMLElement & { value: string } =>
@@ -203,7 +221,10 @@ describe("setPreviewLocale", () => {
 
   it("follows the bar's locale-change path: the controller moves and the switcher agrees", async () => {
     const element = await mountLanguages();
-    const follow = vi.spyOn(element as unknown as { followBarLocale(locale: string | undefined): void }, "followBarLocale");
+    const follow = vi.spyOn(
+      element as unknown as { followBarLocale(locale: string | undefined): void },
+      "followBarLocale"
+    );
     // The person's switch first, through the switcher's own select.
     const select = switcherOf(element).shadowRoot!.querySelector<HTMLSelectElement>("select")!;
     select.value = "fr";
@@ -224,7 +245,9 @@ describe("setPreviewLocale", () => {
   it("moves Languages with it when the surface is on the page", async () => {
     const element = await mountLanguages();
     element.setWorkspace("languages");
-    await until(() => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale);
+    await until(
+      () => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale
+    );
     const surface = element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")!;
     expect(surface.locale).toBe("en");
     element.setPreviewLocale("fr");
@@ -235,7 +258,9 @@ describe("setPreviewLocale", () => {
   it("moves the form's language from PDF, never the layout's own controller", async () => {
     const element = await mountLanguages();
     element.setWorkspace("languages");
-    await until(() => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale);
+    await until(
+      () => element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")?.locale
+    );
     const surface = element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")!;
     const designer = await enterDesigner(element);
     // The person has no switcher there (an empty list hides it): the seam is not a back door to
@@ -265,7 +290,9 @@ describe("setPreviewLocale", () => {
     element.addMode(mode);
     expect(element.setMode("journeys")).toBe(true);
     // The switch activates the mode (its designer chunk loads); the journey is then built on its controller.
-    await until(() => element.activeController === mode.controller && mode.controller.snapshot().type === JOURNEY_ROOT_TYPE);
+    await until(
+      () => element.activeController === mode.controller && mode.controller.snapshot().type === JOURNEY_ROOT_TYPE
+    );
     const journey = mode.controller;
     expect(journey.currentLocale()).toBe("en");
     const reasons: string[] = [];
@@ -413,7 +440,14 @@ describe("agentLanguageInputs and agentLanguagesPending", () => {
 
   async function mountLanguages(setup?: (element: DatumBuilderElement) => void): Promise<DatumBuilderElement> {
     return mount((el) => {
-      el.options = { initialRoot: languagesRoot(), localization: LANGUAGES, componentTypes: [{ type: "text", label: "Text" }, { type: "radio", label: "Choice" }] };
+      el.options = {
+        initialRoot: languagesRoot(),
+        localization: LANGUAGES,
+        componentTypes: [
+          { type: "text", label: "Text" },
+          { type: "radio", label: "Choice" }
+        ]
+      };
       setup?.(el);
     });
   }
@@ -448,11 +482,18 @@ describe("agentLanguageInputs and agentLanguagesPending", () => {
   });
 
   it("names a side whose documents the form holds while its mode is not registered", async () => {
-    const bareDefinition: FormDefinition = { id: "permit", version: "1.0.0", schemaVersion: "1.0.0", root: languagesRoot() };
+    const bareDefinition: FormDefinition = {
+      id: "permit",
+      version: "1.0.0",
+      schemaVersion: "1.0.0",
+      root: languagesRoot()
+    };
     // Shapes read tolerantly (readJourneys; the layouts only counted), so stand-ins do.
     const definition = {
       ...bareDefinition,
-      journey: { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "about", title: "About", components: ["name"] }] }] },
+      journey: {
+        journeys: [{ id: "apply", name: "Apply", pages: [{ id: "about", title: "About", components: ["name"] }] }]
+      },
       pdf: { layouts: [{ id: "summary", kind: "generated" }] }
     } as unknown as FormDefinition;
     expect(readJourneys(definition)).toHaveLength(1);
@@ -475,10 +516,16 @@ describe("agentLanguageInputs and agentLanguagesPending", () => {
     const element = await mountLanguages();
     expect(element.agentLanguagesPending()).toBe(0);
     element.setWorkspace("languages");
-    await until(() => element.shadowRoot!.querySelector("datum-builder-languages")?.shadowRoot?.querySelector('[data-languages-cell="components/kind/label"][data-languages-locale="fr"]'));
+    await until(() =>
+      element
+        .shadowRoot!.querySelector("datum-builder-languages")
+        ?.shadowRoot?.querySelector('[data-languages-cell="components/kind/label"][data-languages-locale="fr"]')
+    );
     const surface = element.shadowRoot!.querySelector<DatumBuilderLanguagesElement>("datum-builder-languages")!;
     expect(element.agentLanguagesPending()).toBe(0);
-    const cell = surface.shadowRoot!.querySelector<HTMLInputElement>('[data-languages-cell="components/kind/label"][data-languages-locale="fr"]')!;
+    const cell = surface.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-languages-cell="components/kind/label"][data-languages-locale="fr"]'
+    )!;
     cell.focus();
     cell.value = "Genre";
     cell.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

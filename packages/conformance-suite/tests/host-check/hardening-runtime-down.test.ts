@@ -23,14 +23,23 @@ async function host(options: MockHostOptions = {}): Promise<MockHost> {
 async function check(argv: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = "";
   let err = "";
-  const code = await runHostCheckCli(argv, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
+  const code = await runHostCheckCli(argv, {
+    stdout: (text) => void (out += text),
+    stderr: (text) => void (err += text)
+  });
   return { code, out, err };
 }
 
 function attackName(request: SeenRequest): string | undefined {
-  if (request.method !== "POST" || (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")) return undefined;
+  if (
+    request.method !== "POST" ||
+    (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")
+  )
+    return undefined;
   try {
-    const body = JSON.parse(request.body.toString("utf8")) as { document?: { submission?: { values?: { name?: string } } } };
+    const body = JSON.parse(request.body.toString("utf8")) as {
+      document?: { submission?: { values?: { name?: string } } };
+    };
     const name = body.document?.submission?.values?.name;
     return typeof name === "string" && name.startsWith("datum-tck-") ? name : undefined;
   } catch {
@@ -38,7 +47,11 @@ function attackName(request: SeenRequest): string | undefined {
   }
 }
 
-type Responder = (name: string) => { status: number; code: string; extra?: string; headers?: Record<string, string>; body?: Record<string, unknown> } | undefined;
+type Responder = (
+  name: string
+) =>
+  | { status: number; code: string; extra?: string; headers?: Record<string, string>; body?: Record<string, unknown> }
+  | undefined;
 
 type Fault = NonNullable<MockHostOptions["fault"]>;
 
@@ -48,7 +61,9 @@ function hardened(respond: Responder): Fault {
     const answer = name === undefined ? undefined : respond(name);
     if (answer === undefined) return false;
     response.writeHead(answer.status, { "Content-Type": "application/json", ...(answer.headers ?? {}) });
-    response.end(JSON.stringify({ ...(answer.body ?? {}), errors: [{ code: answer.code, message: answer.extra ?? answer.code }] }));
+    response.end(
+      JSON.stringify({ ...(answer.body ?? {}), errors: [{ code: answer.code, message: answer.extra ?? answer.code }] })
+    );
     return true;
   };
 }
@@ -56,7 +71,8 @@ function hardened(respond: Responder): Fault {
 /** A run that failed: the server's 503 with the run's code and no Retry-After. */
 const FAILED = { status: 503, code: "wasm.execution_error" } as const;
 
-const GOOD: Responder = (name) => (name === "datum-tck-memory" || name === "datum-tck-huge" ? { status: 422, code: "validator.failed" } : FAILED);
+const GOOD: Responder = (name) =>
+  name === "datum-tck-memory" || name === "datum-tck-huge" ? { status: 422, code: "validator.failed" } : FAILED;
 
 describe("hardening (HRD-01..05)", () => {
   it("passes against a host that stops each attack and answers the next run", async () => {
@@ -68,43 +84,74 @@ describe("hardening (HRD-01..05)", () => {
   });
 
   it("passes a host whose memory and 40 MiB refusals are a failed run (503) as well as one whose guest threw (422)", async () => {
-    const stopped = await host({ fault: hardened((name) => (name === "datum-tck-memory" ? FAILED : name === "datum-tck-huge" ? { status: 503, code: "outcome_too_large" } : GOOD(name))) });
+    const stopped = await host({
+      fault: hardened((name) =>
+        name === "datum-tck-memory"
+          ? FAILED
+          : name === "datum-tck-huge"
+            ? { status: 503, code: "outcome_too_large" }
+            : GOOD(name)
+      )
+    });
     const result = await check(["--endpoint", stopped.url, "--capabilities", "hardening", "--only", "HRD-02,HRD-03"]);
     expect(result.code, result.out + result.err).toBe(0);
     expect(result.out).toContain("2 passed, 0 failed");
   });
 
   it("fails a failed run answered as a 422 or a 200 verdict, or a 503 that carries Retry-After (the old contract)", async () => {
-    const asVerdict = await host({ fault: hardened((name) => (name === "datum-tck-loop" ? { status: 422, code: "wasm.execution_error" } : GOOD(name))) });
+    const asVerdict = await host({
+      fault: hardened((name) =>
+        name === "datum-tck-loop" ? { status: 422, code: "wasm.execution_error" } : GOOD(name)
+      )
+    });
     const loop = await check(["--endpoint", asVerdict.url, "--capabilities", "hardening", "--only", "HRD-01"]);
     expect(loop.code).toBe(1);
-    expect(loop.out).toMatch(/a run that failed is the server's 503[\s\S]*expected HTTP 503, got POST \/api\/submissions -> 422/);
+    expect(loop.out).toMatch(
+      /a run that failed is the server's 503[\s\S]*expected HTTP 503, got POST \/api\/submissions -> 422/
+    );
 
-    const retry = await host({ fault: hardened((name) => (name === "datum-tck-loop" ? { ...FAILED, headers: { "Retry-After": "5" } } : GOOD(name))) });
+    const retry = await host({
+      fault: hardened((name) =>
+        name === "datum-tck-loop" ? { ...FAILED, headers: { "Retry-After": "5" } } : GOOD(name)
+      )
+    });
     const busy = await check(["--endpoint", retry.url, "--capabilities", "hardening", "--only", "HRD-01"]);
     expect(busy.code).toBe(1);
     expect(busy.out).toMatch(/only server.busy carries Retry-After/);
 
-    const hugeAs422 = await host({ fault: hardened((name) => (name === "datum-tck-huge" ? { status: 422, code: "outcome_too_large" } : GOOD(name))) });
+    const hugeAs422 = await host({
+      fault: hardened((name) => (name === "datum-tck-huge" ? { status: 422, code: "outcome_too_large" } : GOOD(name)))
+    });
     const huge = await check(["--endpoint", hugeAs422.url, "--capabilities", "hardening", "--only", "HRD-03"]);
     expect(huge.code).toBe(1);
     expect(huge.out).toMatch(/expected HTTP 503, got POST \/api\/submissions -> 422/);
 
     // Never a 500: the kit's never-5xx rule names it too.
-    const broken = await host({ fault: hardened((name) => (name === "datum-tck-loop" ? { status: 500, code: "server.error" } : GOOD(name))) });
+    const broken = await host({
+      fault: hardened((name) => (name === "datum-tck-loop" ? { status: 500, code: "server.error" } : GOOD(name)))
+    });
     const crashed = await check(["--endpoint", broken.url, "--capabilities", "hardening", "--only", "HRD-01"]);
     expect(crashed.code).toBe(1);
   });
 
   it("fails HRD-05 when the journey check answers a 200 verdict or a 422, or a 503 that still has an accepted member", async () => {
-    const asked = (answer: ReturnType<Responder>): Responder => (name) => (name === "datum-tck-loop" ? answer : GOOD(name));
+    const asked =
+      (answer: ReturnType<Responder>): Responder =>
+      (name) =>
+        name === "datum-tck-loop" ? answer : GOOD(name);
     const onValidate = (respond: Responder): NonNullable<MockHostOptions["fault"]> => {
       const inner = hardened(respond);
       return (request, response) => (request.target === "/api/submissions/validate" ? inner(request, response) : false);
     };
     for (const [answer, expected] of [
-      [{ status: 200, code: "wasm.execution_error", body: { accepted: false } }, /expected HTTP 503, got POST \/api\/submissions\/validate -> 200/],
-      [{ status: 422, code: "wasm.execution_error" }, /expected HTTP 503, got POST \/api\/submissions\/validate -> 422/],
+      [
+        { status: 200, code: "wasm.execution_error", body: { accepted: false } },
+        /expected HTTP 503, got POST \/api\/submissions\/validate -> 200/
+      ],
+      [
+        { status: 422, code: "wasm.execution_error" },
+        /expected HTTP 503, got POST \/api\/submissions\/validate -> 422/
+      ],
       [{ status: 503, code: "wasm.execution_error", body: { accepted: false } }, /an accepted member/]
     ] as const) {
       const bad = await host({ fault: onValidate(asked(answer)) });
@@ -129,24 +176,36 @@ describe("hardening (HRD-01..05)", () => {
   });
 
   it("fails HRD-01 on the wrong code, HRD-04 on an echoed forgery, HRD-03 on an unexpected code", async () => {
-    const wrongLoop = await host({ fault: hardened((name) => (name === "datum-tck-loop" ? { status: 422, code: "validator.failed" } : GOOD(name))) });
+    const wrongLoop = await host({
+      fault: hardened((name) => (name === "datum-tck-loop" ? { status: 422, code: "validator.failed" } : GOOD(name)))
+    });
     const loop = await check(["--endpoint", wrongLoop.url, "--capabilities", "hardening", "--only", "HRD-01"]);
     expect(loop.code).toBe(1);
     expect(loop.out).toMatch(/expected code wasm.execution_error/);
 
-    const forged = await host({ fault: hardened((name) => (name === "datum-tck-stray" ? { ...FAILED, extra: "forged outcome" } : GOOD(name))) });
+    const forged = await host({
+      fault: hardened((name) => (name === "datum-tck-stray" ? { ...FAILED, extra: "forged outcome" } : GOOD(name)))
+    });
     const stray = await check(["--endpoint", forged.url, "--capabilities", "hardening", "--only", "HRD-04"]);
     expect(stray.code).toBe(1);
     expect(stray.out).toContain('contains "forged"');
 
-    const odd = await host({ fault: hardened((name) => (name === "datum-tck-huge" ? { status: 422, code: "something.else" } : GOOD(name))) });
+    const odd = await host({
+      fault: hardened((name) => (name === "datum-tck-huge" ? { status: 422, code: "something.else" } : GOOD(name)))
+    });
     const huge = await check(["--endpoint", odd.url, "--capabilities", "hardening", "--only", "HRD-03"]);
     expect(huge.code).toBe(1);
     expect(huge.out).toMatch(/expected code outcome_too_large or wasm.execution_error or validator.failed/);
   });
 
   it("fails HRD-02 when the refusal carries a body over 64 KiB", async () => {
-    const big = await host({ fault: hardened((name) => (name === "datum-tck-memory" ? { status: 422, code: "validator.failed", extra: "x".repeat(100 * 1024) } : GOOD(name))) });
+    const big = await host({
+      fault: hardened((name) =>
+        name === "datum-tck-memory"
+          ? { status: 422, code: "validator.failed", extra: "x".repeat(100 * 1024) }
+          : GOOD(name)
+      )
+    });
     const result = await check(["--endpoint", big.url, "--capabilities", "hardening", "--only", "HRD-02"]);
     expect(result.code).toBe(1);
     expect(result.out).toMatch(/never carries the guest's answer/);
@@ -177,9 +236,18 @@ describe("hardening (HRD-01..05)", () => {
 
 describe("runtime-down (RDN-01..02)", () => {
   const down =
-    (code: string, routes: readonly string[] = ["/api/submissions", "/api/submissions/validate"], extra: Record<string, unknown> = {}): Fault =>
+    (
+      code: string,
+      routes: readonly string[] = ["/api/submissions", "/api/submissions/validate"],
+      extra: Record<string, unknown> = {}
+    ): Fault =>
     (request, response) => {
-      if (request.method !== "POST" || !routes.includes(request.target) || request.headers["content-type"] === "text/plain") return false;
+      if (
+        request.method !== "POST" ||
+        !routes.includes(request.target) ||
+        request.headers["content-type"] === "text/plain"
+      )
+        return false;
       response.writeHead(503, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ ...extra, errors: [{ code, message: code }] }));
       return true;

@@ -88,7 +88,11 @@ export function loadWasmValidationHost(
   });
 }
 
-async function loadHost(spec: string, plugins: readonly WasmPluginModule[], integrity: string | undefined): Promise<WasmValidationHost> {
+async function loadHost(
+  spec: string,
+  plugins: readonly WasmPluginModule[],
+  integrity: string | undefined
+): Promise<WasmValidationHost> {
   const url = resolveWasmModuleUrl(spec);
   const checked = integrity !== undefined && integrity.trim() !== "";
   // A module held to a hash is a load of its own: one imported by URL is not proof of the hash.
@@ -97,31 +101,39 @@ async function loadHost(spec: string, plugins: readonly WasmPluginModule[], inte
   if (!load) {
     // The integrity check is a chunk of its own: only a page that sets wasm-integrity loads it.
     const imported: Promise<WasmModule> = checked
-      ? import("./integrity.js").then(({ importWithIntegrity }) => importWithIntegrity<WasmModule>(url, integrity.trim(), `The sandbox module at ${url}`))
+      ? import("./integrity.js").then(({ importWithIntegrity }) =>
+          importWithIntegrity<WasmModule>(url, integrity.trim(), `The sandbox module at ${url}`)
+        )
       : import(/* @vite-ignore */ importUrl(url));
-    load = imported.then((module: WasmModule) => {
-      // A module that loaded but is unusable is retried through a fresh URL too, so a corrected
-      // deployment at the same URL is fetched, not served from the module map.
-      if (typeof module.createWasmValidationHost !== "function") {
+    load = imported.then(
+      (module: WasmModule) => {
+        // A module that loaded but is unusable is retried through a fresh URL too, so a corrected
+        // deployment at the same URL is fetched, not served from the module map.
+        if (typeof module.createWasmValidationHost !== "function") {
+          noteImportFailure(url);
+          throw new Error(`The sandbox module at ${url} does not export createWasmValidationHost()`);
+        }
+        // Fail closed on a stale sandbox: a program of another ABI would judge
+        // submissions by other rules (a 2.8 program checks no choice answer), and never run.
+        if (module.WASM_ABI_VERSION !== WASM_ABI_VERSION) {
+          noteImportFailure(url);
+          const found =
+            typeof module.WASM_ABI_VERSION === "string" ? `ABI ${module.WASM_ABI_VERSION}` : "no ABI version";
+          throw new Error(
+            `The sandbox module at ${url} speaks ${found}, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`
+          );
+        }
+        return module;
+      },
+      (error: unknown): never => {
+        if (error instanceof Error && error.name === "IntegrityError") {
+          throw error;
+        }
+        // A module that is not there (deleted, blocked, a 404) names itself; forgotten below.
         noteImportFailure(url);
-        throw new Error(`The sandbox module at ${url} does not export createWasmValidationHost()`);
+        throw new ChunkLoadError(`The sandbox module (${url})`, error);
       }
-      // Fail closed on a stale sandbox: a program of another ABI would judge
-      // submissions by other rules (a 2.8 program checks no choice answer), and never run.
-      if (module.WASM_ABI_VERSION !== WASM_ABI_VERSION) {
-        noteImportFailure(url);
-        const found = typeof module.WASM_ABI_VERSION === "string" ? `ABI ${module.WASM_ABI_VERSION}` : "no ABI version";
-        throw new Error(`The sandbox module at ${url} speaks ${found}, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`);
-      }
-      return module;
-    }, (error: unknown): never => {
-      if (error instanceof Error && error.name === "IntegrityError") {
-        throw error;
-      }
-      // A module that is not there (deleted, blocked, a 404) names itself; forgotten below.
-      noteImportFailure(url);
-      throw new ChunkLoadError(`The sandbox module (${url})`, error);
-    });
+    );
     load.catch(() => loads.delete(key));
     loads.set(key, load);
   }

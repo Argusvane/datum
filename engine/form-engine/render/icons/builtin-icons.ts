@@ -27,7 +27,10 @@ const VIEWBOX = "0 0 24 24";
 const dot = (cx: number, cy: number, r = 1.4): string =>
   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
 
-const CHROME: Record<Exclude<DatumIconName, `${"field" | "action" | "container" | "content"}-${string}` | "component">, string> = {
+const CHROME: Record<
+  Exclude<DatumIconName, `${"field" | "action" | "container" | "content"}-${string}` | "component">,
+  string
+> = {
   undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   redo: `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
   "preview-width": `<path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>`,

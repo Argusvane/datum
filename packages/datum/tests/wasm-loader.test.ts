@@ -6,7 +6,8 @@ import { importUrl } from "../src/chunk-load-error.js";
 import { loadWasmValidationHost } from "../src/wasm-loader.js";
 
 const mod = (body: string) => `data:text/javascript,${encodeURIComponent(body)}`;
-const fnExport = "export async function createWasmValidationHost(){ return { run: async () => ({errors: []}), dispose(){} }; }";
+const fnExport =
+  "export async function createWasmValidationHost(){ return { run: async () => ({errors: []}), dispose(){} }; }";
 
 describe("wasm loader", () => {
   it("refuses a module of another ABI, with none, or without the export", async () => {

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 
 /** The host forwards `features` to the inner renderer, which is the element that reads it. */
 afterEach(() => {

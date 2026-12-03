@@ -5,7 +5,10 @@ describe("the locale select", () => {
   it("has an accessible name as well as a title", () => {
     const el = document.createElement("datum-locale-select") as HTMLElement & { locales: unknown };
     el.setAttribute("label", "Language");
-    el.locales = [{ code: "en", label: "English" }, { code: "fr", label: "Français" }];
+    el.locales = [
+      { code: "en", label: "English" },
+      { code: "fr", label: "Français" }
+    ];
     document.body.append(el);
     const select = el.shadowRoot!.querySelector("select")!;
     expect(select.getAttribute("aria-label")).toBe("Language");

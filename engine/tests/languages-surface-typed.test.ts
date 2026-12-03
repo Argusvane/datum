@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { defineLanguagesSurface, DATUM_BUILDER_LANGUAGES_TAG, type DatumBuilderLanguagesElement } from "../form-engine/builder/languages/languages-surface.js";
+import {
+  defineLanguagesSurface,
+  DATUM_BUILDER_LANGUAGES_TAG,
+  type DatumBuilderLanguagesElement
+} from "../form-engine/builder/languages/languages-surface.js";
 import { languagesController } from "./fixtures/builder-languages.js";
 
 defineLanguagesSurface();
@@ -11,7 +15,10 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const THREE = { supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }], defaultLocale: "en" };
+const THREE = {
+  supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }],
+  defaultLocale: "en"
+};
 
 const q = <T extends Element = HTMLElement>(root: ParentNode, selector: string): T => {
   const found = root.querySelector<T>(selector);
@@ -26,7 +33,10 @@ function type(box: HTMLInputElement, value: string): void {
   box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
 }
 
-function mount(controller: BuilderController = languagesController(THREE)): { controller: BuilderController; root: ShadowRoot } {
+function mount(controller: BuilderController = languagesController(THREE)): {
+  controller: BuilderController;
+  root: ShadowRoot;
+} {
   const surface = document.createElement(DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
   surface.controller = controller;
   document.body.append(surface);

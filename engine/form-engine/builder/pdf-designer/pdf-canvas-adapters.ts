@@ -49,9 +49,28 @@ import {
 import type { PdfBindableCollection, PdfBindableComponent, PdfComponentText } from "../../render/pdf/pdf-components.js";
 import { PDF_DESIGNER_CSS, PDF_DESIGNER_THEME_ID } from "../../render/pdf/pdf-designer-styles.js";
 import { readColor } from "../../render/pdf/pdf-render-model.js";
-import type { AdapterEntry, FieldAdapter, FieldState, GroupAdapter, GroupState, LiveBinding, View } from "../../render/live/contract.js";
+import type {
+  AdapterEntry,
+  FieldAdapter,
+  FieldState,
+  GroupAdapter,
+  GroupState,
+  LiveBinding,
+  View
+} from "../../render/live/contract.js";
 import { createDatumBinding } from "../../render/live/datum/options.js";
-import { Directive, directive, html, ifDefined, noChange, nothing, PartType, type ElementPart, type PartInfo, type TemplateResult } from "../../render/live/lit.js";
+import {
+  Directive,
+  directive,
+  html,
+  ifDefined,
+  noChange,
+  nothing,
+  PartType,
+  type ElementPart,
+  type PartInfo,
+  type TemplateResult
+} from "../../render/live/lit.js";
 import { builderText } from "./pdf-texts-en.js";
 
 /** The faces' words in English, from the designer's table, for a caller that hands none. */
@@ -81,7 +100,9 @@ export interface PdfCanvasOptions {
 
 function readConfig(node: ComponentNode | undefined): Record<string, unknown> {
   const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
+    ? (configuration as Record<string, unknown>)
+    : {};
 }
 
 /** How a face reads one text of a layout node: the authored string, worded for the canvas's locale. */
@@ -219,10 +240,13 @@ function tableFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter
     const rows: TemplateResult[] = [];
     for (let row = 1; row <= spec.rows; row += 1) {
       const cells = pdfTableRowSlotIds(configuration, row).map((slotId, index) => {
-        const width = spec.widths && total > 0 ? `${(((spec.widths[index] ?? 0) / total) * 100).toFixed(2)}%` : undefined;
+        const width =
+          spec.widths && total > 0 ? `${(((spec.widths[index] ?? 0) / total) * 100).toFixed(2)}%` : undefined;
         return html`<td data-cell=${slotId} ${styleProperties({ width })}>${slotOf(state, slotId)}</td>`;
       });
-      rows.push(html`<tr class=${ifDefined(spec.header && row === 1 ? "datum-pdf-table__header" : undefined)}>${cells}</tr>`);
+      rows.push(
+        html`<tr class=${ifDefined(spec.header && row === 1 ? "datum-pdf-table__header" : undefined)}>${cells}</tr>`
+      );
     }
     const path = spec.collectionPath;
     const missing = path !== undefined && collectionMissing(options, path);
@@ -236,7 +260,10 @@ function tableFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter
 function repeatFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter {
   return group("pdf-repeat", (state) => {
     const config = readConfig(groupNode(state));
-    const path = typeof config.collectionPath === "string" && config.collectionPath.trim() !== "" ? config.collectionPath : undefined;
+    const path =
+      typeof config.collectionPath === "string" && config.collectionPath.trim() !== ""
+        ? config.collectionPath
+        : undefined;
     const chip = path
       ? collectionMissing(options, path)
         ? html`<span class="datum-pdf-chip datum-pdf-field__chip--unbound">${t("pdfComponent.face.repeatUnbound", { path })}</span>`
@@ -252,7 +279,10 @@ function boxFace(t: PdfComponentText): GroupAdapter {
     const config = readConfig(node);
     const anchor = readPdfBoxAnchor(node.configuration);
     // Colours reach the style only as `#rgb`-style hex (readColor), so nothing can break out of the declaration.
-    const border = config.border !== false ? `${typeof config.borderWidth === "number" ? config.borderWidth : 0.75}px solid ${readColor(config.borderColor) ?? "#999999"}` : "0";
+    const border =
+      config.border !== false
+        ? `${typeof config.borderWidth === "number" ? config.borderWidth : 0.75}px solid ${readColor(config.borderColor) ?? "#999999"}`
+        : "0";
     const fill = readColor(config.fill);
     const padding = typeof config.padding === "number" && Number.isFinite(config.padding) ? config.padding : 6;
     const style = { border, background: fill, padding: `${padding}px` };
@@ -294,7 +324,9 @@ function fieldFace(options: PdfCanvasOptions, t: PdfComponentText): FieldAdapter
       copies.delete(state.key);
     }
     const chip = html`<span class=${bound ? "datum-pdf-field__chip" : "datum-pdf-field__chip datum-pdf-field__chip--unbound"}>${
-      bound ? t("pdfComponent.face.fieldBound", { label: bound.label, rendition }) : t("pdfComponent.face.fieldMissing", { id: componentId })
+      bound
+        ? t("pdfComponent.face.fieldBound", { label: bound.label, rendition })
+        : t("pdfComponent.face.fieldMissing", { id: componentId })
     }</span>`;
     const body =
       preview !== undefined
@@ -347,7 +379,8 @@ function imageFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
     if (!safe) {
       return html`<div class="datum-pdf-placeholder">${t(src === "" ? "pdfComponent.face.imageNone" : "pdfComponent.face.imageUnsupported")}</div>`;
     }
-    const width = typeof config.width === "number" && config.width > 0 ? String(Math.round(config.width * 1.333)) : undefined;
+    const width =
+      typeof config.width === "number" && config.width > 0 ? String(Math.round(config.width * 1.333)) : undefined;
     return html`<img class="datum-pdf-image" src=${src} alt=${words(node, "alt") ?? ""} width=${ifDefined(width)}>`;
   });
 }
@@ -358,13 +391,17 @@ function signatureFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
     const node = state.model.node;
     const config = readConfig(node);
     const caption = words(node, "label") ?? "";
-    const captionView = caption ? html`<div class="datum-pdf-signature__label">${templateText(caption)}</div>` : nothing;
+    const captionView = caption
+      ? html`<div class="datum-pdf-signature__label">${templateText(caption)}</div>`
+      : nothing;
     if (config.mode === "line") {
       return html`<div class="datum-pdf-signature datum-pdf-signature--line">${captionView}<div class="datum-pdf-signature__rule"></div></div>`;
     }
-    const fieldName = typeof config.fieldName === "string" && config.fieldName.trim() !== "" ? config.fieldName.trim() : node.id;
+    const fieldName =
+      typeof config.fieldName === "string" && config.fieldName.trim() !== "" ? config.fieldName.trim() : node.id;
     const height = typeof config.height === "number" && config.height > 0 ? config.height : 40;
-    const width = typeof config.width === "number" && config.width > 0 ? `${Math.round(config.width * 1.333)}px` : undefined;
+    const width =
+      typeof config.width === "number" && config.width > 0 ? `${Math.round(config.width * 1.333)}px` : undefined;
     return html`<div class="datum-pdf-signature">${captionView}<div class="datum-pdf-signature__box" ${styleProperties({ height: `${Math.round(height * 1.333)}px`, width })}><span
           class="datum-pdf-signature__mark"
           >✎</span
@@ -375,7 +412,8 @@ function signatureFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
 function pageBreakFace(t: PdfComponentText): FieldAdapter {
   return leaf(
     "pdf-page-break",
-    (state) => html`<div class="datum-pdf-break">${t(readConfig(state.model.node).changePage === true ? "pdfComponent.face.pageBreakChange" : "pdfComponent.face.pageBreak")}</div>`
+    (state) =>
+      html`<div class="datum-pdf-break">${t(readConfig(state.model.node).changePage === true ? "pdfComponent.face.pageBreakChange" : "pdfComponent.face.pageBreak")}</div>`
   );
 }
 

@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_FIELD_TYPE, JOURNEY_PAGES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
-import { CONTROLLER_MARKS, createStepHistory, type StepHistory } from "../form-engine/builder/journey-designer/step-history.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_FIELD_TYPE,
+  JOURNEY_PAGES_SLOT
+} from "../form-engine/builder/journey-designer/journey-mode-model.js";
+import {
+  CONTROLLER_MARKS,
+  createStepHistory,
+  type StepHistory
+} from "../form-engine/builder/journey-designer/step-history.js";
 import { logicJourneyHostOf } from "../form-engine/builder/logic/logic-journey-host.js";
 import type { BuilderModeContext } from "../form-engine/builder/web-component/builder-modes.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
@@ -49,7 +60,12 @@ function seed(): JourneyConfiguration {
 }
 
 function context(): BuilderModeContext {
-  return { host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  return {
+    host: {} as HTMLElement,
+    root: {} as ShadowRoot,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
 }
 
 interface Rig {
@@ -78,23 +94,31 @@ async function rig(): Promise<Rig> {
   // Made as the Step view makes it (step-view.ts): after the mode's own listeners, the journey's steps first.
   const history = createStepHistory([form, journey], CONTROLLER_MARKS, { first: journey });
   const pages = (): ComponentNode[] => journey.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-  const pageNode = (pageId: string): ComponentNode => pages().find((node) => (node.configuration as { pageId?: string }).pageId === pageId)!;
+  const pageNode = (pageId: string): ComponentNode =>
+    pages().find((node) => (node.configuration as { pageId?: string }).pageId === pageId)!;
   const content = (pageId: string): ComponentNode[] => pageNode(pageId).children?.[JOURNEY_CONTENT_SLOT] ?? [];
   const treeRefs = (): string[] =>
     pages()
       .flatMap((page) => page.children?.[JOURNEY_CONTENT_SLOT] ?? [])
       .filter((node) => node.type === JOURNEY_FIELD_TYPE)
       .map((node) => (node.configuration as { componentId: string }).componentId);
-  const writtenRefs = (): string[] => (mode.journey?.pages ?? []).flatMap((page) => (page.components ?? []).filter((entry): entry is string => typeof entry === "string"));
+  const writtenRefs = (): string[] =>
+    (mode.journey?.pages ?? []).flatMap((page) =>
+      (page.components ?? []).filter((entry): entry is string => typeof entry === "string")
+    );
   const label = (id: string): string | undefined =>
-    (form.snapshot().children?.content?.find((node) => node.id === id)?.configuration as { label?: string } | undefined)?.label;
+    (form.snapshot().children?.content?.find((node) => node.id === id)?.configuration as { label?: string } | undefined)
+      ?.label;
   const formIds = (): string[] => (form.snapshot().children?.content ?? []).map((node) => node.id);
   const place = (pageId: string, componentId: string): void => {
     journey.add(JOURNEY_FIELD_TYPE, pageNode(pageId).id, JOURNEY_CONTENT_SLOT, { configuration: { componentId } });
     expect(journey.dropError).toBeUndefined();
   };
   const placed = (pageId: string, componentId: string): boolean =>
-    content(pageId).some((node) => node.type === JOURNEY_FIELD_TYPE && (node.configuration as { componentId?: string }).componentId === componentId);
+    content(pageId).some(
+      (node) =>
+        node.type === JOURNEY_FIELD_TYPE && (node.configuration as { componentId?: string }).componentId === componentId
+    );
   return { form, mode, journey, history, pageNode, content, treeRefs, writtenRefs, label, formIds, place, placed };
 }
 
@@ -129,7 +153,12 @@ describe("the Step view's one history", () => {
     expect(s.history.canRedo()).toBe(false);
 
     expect(s.history.undo()).toBe(true); // (c)
-    expect(s.content("about").slice(0, order.length).map((node) => node.id)).toEqual(order);
+    expect(
+      s
+        .content("about")
+        .slice(0, order.length)
+        .map((node) => node.id)
+    ).toEqual(order);
     expect(s.label("email")).toBe("Email address");
     expect(s.history.undo()).toBe(true); // (a), on the form, although the canvas is the journey's
     expect(s.label("email")).toBe("Email");
@@ -145,7 +174,12 @@ describe("the Step view's one history", () => {
     expect(s.history.redo()).toBe(true); // (a)
     expect(s.label("email")).toBe("Email address");
     expect(s.history.redo()).toBe(true); // (c)
-    expect(s.content("about").slice(0, 2).map((node) => node.id)).toEqual([order[1], order[0]]);
+    expect(
+      s
+        .content("about")
+        .slice(0, 2)
+        .map((node) => node.id)
+    ).toEqual([order[1], order[0]]);
     expect(s.history.redo()).toBe(false);
     s.history.dispose();
   });
@@ -255,7 +289,10 @@ describe("the Step view's one history", () => {
     await turn();
     expect(s.history.stepOn(s.form, "undo")).toBe(true);
     expect(s.label("notes")).toBe("Notes");
-    expect((s.content("finish").filter((node) => (node.configuration as { componentId?: string }).componentId === "submit").length === 2)).toBe(true);
+    expect(
+      s.content("finish").filter((node) => (node.configuration as { componentId?: string }).componentId === "submit")
+        .length === 2
+    ).toBe(true);
     // A controller it does not hold, or one with nothing of its own: false.
     expect(s.history.stepOn(new BuilderController({ initialRoot: formRoot() }), "undo")).toBe(false);
     s.history.dispose();
@@ -314,7 +351,12 @@ describe("the Step view's history over a form step that carries the journeys' bl
   async function stepRig(options: { translated?: boolean } = {}) {
     const form = new BuilderController({ initialRoot: formRoot() });
     if (options.translated) {
-      form.replaceTranslations({ fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } } } as never, { silent: true });
+      form.replaceTranslations(
+        {
+          fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } }
+        } as never,
+        { silent: true }
+      );
     }
     const mode = createJourneyBuilderMode({ form, journey: threeSteps() });
     await mode.activate?.(context());
@@ -323,7 +365,8 @@ describe("the Step view's history over a form step that carries the journeys' bl
     const history = mode.history?.() as StepHistory | undefined;
     expect(history).toBeDefined();
     const pages = (): ComponentNode[] => journey.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-    const pageNode = (pageId: string): ComponentNode | undefined => pages().find((node) => (node.configuration as { pageId?: string }).pageId === pageId);
+    const pageNode = (pageId: string): ComponentNode | undefined =>
+      pages().find((node) => (node.configuration as { pageId?: string }).pageId === pageId);
     const content = (pageId: string): ComponentNode[] => pageNode(pageId)?.children?.[JOURNEY_CONTENT_SLOT] ?? [];
     return { form, mode, journey, history: history!, pages, pageNode, content };
   }
@@ -332,7 +375,9 @@ describe("the Step view's history over a form step that carries the journeys' bl
     it(`a step deleted after a drop${translated ? " on a translated form" : ""}: two Undos take both back, two Redos make both again, the history kept throughout`, async () => {
       const s = await stepRig({ translated });
       const journeyBefore = s.journey;
-      s.journey.add(JOURNEY_FIELD_TYPE, s.pageNode("about")!.id, JOURNEY_CONTENT_SLOT, { configuration: { componentId: "email" } });
+      s.journey.add(JOURNEY_FIELD_TYPE, s.pageNode("about")!.id, JOURNEY_CONTENT_SLOT, {
+        configuration: { componentId: "email" }
+      });
       await turn();
       expect(s.content("about")).toHaveLength(2);
       s.journey.remove(s.pageNode("more")!.id);
@@ -346,7 +391,13 @@ describe("the Step view's history over a form step that carries the journeys' bl
       expect(s.history.undo()).toBe(true);
       await turn();
       expect(s.pages()).toHaveLength(3);
-      expect(JSON.stringify(s.form.translations() ?? {})).toBe(translated ? JSON.stringify({ fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } } }) : "{}");
+      expect(JSON.stringify(s.form.translations() ?? {})).toBe(
+        translated
+          ? JSON.stringify({
+              fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } }
+            })
+          : "{}"
+      );
       // Not built again: the same controller, the same history, and still the drop to take back.
       expect(s.mode.controller).toBe(journeyBefore);
       expect(s.mode.history?.()).toBe(s.history);
@@ -381,7 +432,9 @@ describe("the Step view's history over a form step that carries the journeys' bl
   it("a Logic Go to rule written while the Step view is up: one Undo takes the rule back, the next the drop before it", async () => {
     const s = await stepRig();
     const journeyBefore = s.journey;
-    s.journey.add(JOURNEY_FIELD_TYPE, s.pageNode("about")!.id, JOURNEY_CONTENT_SLOT, { configuration: { componentId: "email" } });
+    s.journey.add(JOURNEY_FIELD_TYPE, s.pageNode("about")!.id, JOURNEY_CONTENT_SLOT, {
+      configuration: { componentId: "email" }
+    });
     await turn();
     const host = logicJourneyHostOf(s.form)!;
     await host.prepare();
@@ -420,7 +473,9 @@ describe("the Step view's history over a form step that carries the journeys' bl
     expect(again).not.toBe(s.history);
     expect(again!.entries()).toEqual([]);
     expect(again!.undo()).toBe(false);
-    const label = (s.form.snapshot().children?.content?.find((node) => node.id === "notes")?.configuration as { label?: string }).label;
+    const label = (
+      s.form.snapshot().children?.content?.find((node) => node.id === "notes")?.configuration as { label?: string }
+    ).label;
     expect(label).toBe("Anything else");
     // The step shown is kept across the round trip.
     expect(s.journey.canvasRootId()).toBe(s.pageNode("about")!.id);

@@ -11,7 +11,12 @@ import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { kernelCollectionOwners, kernelComponentIdsByPath, kernelTreeIndex, runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelCollectionOwners,
+  kernelComponentIdsByPath,
+  kernelTreeIndex,
+  runKernel
+} from "../form-engine/validation/wasm/portable-kernel.js";
 import { formulaFieldsOf } from "../form-engine/builder/formula/formula-fields.js";
 import { formulaEditorState } from "../form-engine/builder/formula/formula-textarea.js";
 import { normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
@@ -24,7 +29,12 @@ import { selectPdfLayoutForValues } from "../form-engine/render/pdf/pdf-layout-s
  * alike.
  */
 
-const formOf = (...content: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } });
+const formOf = (...content: ComponentNode[]): ComponentNode => ({
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content }
+});
 const definitionOf = (root: ComponentNode): FormDefinition => ({ id: "f", version: "1", schemaVersion: "1", root });
 const number = (id: string, value?: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
   id,
@@ -32,7 +42,11 @@ const number = (id: string, value?: string, configuration: Record<string, unknow
   configuration,
   ...(value !== undefined ? { rules: { value } } : {})
 });
-const text = (id: string, configuration: Record<string, unknown> = {}, rules?: Record<string, unknown>): ComponentNode => ({
+const text = (
+  id: string,
+  configuration: Record<string, unknown> = {},
+  rules?: Record<string, unknown>
+): ComponentNode => ({
   id,
   type: "text",
   configuration,
@@ -50,10 +64,14 @@ const section = (id: string, children: ComponentNode[], extra: Partial<Component
 function runtimeOf(root: ComponentNode): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definitionOf(root), { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)]) });
+  return new FormRuntime(definitionOf(root), {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)])
+  });
 }
 
-const parse = (text: string): Expression => (kernelParseFormula(text, formulaFunctionSignatures()) as { expression?: Expression }).expression as Expression;
+const parse = (text: string): Expression =>
+  (kernelParseFormula(text, formulaFunctionSignatures()) as { expression?: Expression }).expression as Expression;
 
 const judge = (root: ComponentNode, values: Record<string, unknown>) =>
   runKernel({ formId: "f", values, locale: "en", form: root }, [], undefined, formulaFunctionSignatures());
@@ -65,7 +83,12 @@ const invoice = (): ComponentNode =>
     number("lines", "count(items)"),
     number("length", "len(items)"),
     { id: "has_a", type: "checkbox", configuration: {}, rules: { value: 'contains(pluck(items, "sku"), "A")' } },
-    { id: "skus", type: "text", configuration: {}, rules: { value: 'concat(first(pluck(items, "sku")), "-", last(pluck(items, "sku")))' } }
+    {
+      id: "skus",
+      type: "text",
+      configuration: {},
+      rules: { value: 'concat(first(pluck(items, "sku")), "-", last(pluck(items, "sku")))' }
+    }
   );
 
 describe("a formula naming a section reads its entries", () => {
@@ -106,7 +129,15 @@ describe("a formula naming a section reads its entries", () => {
       skus: "x"
     });
     expect(outcome.errors).toEqual([]);
-    expect(outcome.values).toMatchObject({ "items[0].line": 6, "items[1].line": 4, total: 10, lines: 2, length: 2, has_a: true, skus: "A-B" });
+    expect(outcome.values).toMatchObject({
+      "items[0].line": 6,
+      "items[1].line": 4,
+      total: 10,
+      lines: 2,
+      length: 2,
+      has_a: true,
+      skus: "A-B"
+    });
     expect(outcome.clientDerived).toBeUndefined();
   });
 
@@ -125,7 +156,12 @@ describe("a formula naming a section reads its entries", () => {
       configuration: {},
       children: { content: [number("amount"), text("note")] }
     };
-    const root = formOf(grid, number("rows", "len(grid)"), number("sum", 'sum(pluck(grid, "amount"))'), number("notes", 'count(pluck(grid, "note"))'));
+    const root = formOf(
+      grid,
+      number("rows", "len(grid)"),
+      number("sum", 'sum(pluck(grid, "amount"))'),
+      number("notes", 'count(pluck(grid, "note"))')
+    );
     const runtime = runtimeOf(root);
     expect(runtime.state().values).toMatchObject({ rows: 0, sum: 0, notes: 0 });
     runtime.addRow("grid", { amount: 5 });
@@ -136,7 +172,10 @@ describe("a formula naming a section reads its entries", () => {
   });
 
   it("a condition reads the entries: a field shown and required once there are two", async () => {
-    const root = formOf(section("items", [text("sku")]), text("why", { required: true }, { visibleWhen: "count(items) >= 2" }));
+    const root = formOf(
+      section("items", [text("sku")]),
+      text("why", { required: true }, { visibleWhen: "count(items) >= 2" })
+    );
     const one = judge(root, { "items[0].sku": "A" });
     expect(one.errors).toEqual([]);
     const two = judge(root, { "items[0].sku": "A", "items[1].sku": "B" });
@@ -146,14 +185,20 @@ describe("a formula naming a section reads its entries", () => {
     expect(runtime.effectiveState("why")?.visible).toBe(false);
     runtime.addRow("items", { sku: "B" });
     expect(runtime.effectiveState("why")?.visible).toBe(true);
-    const submitted = await runtime.submit("submit", { form: { id: "f", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } });
+    const submitted = await runtime.submit("submit", {
+      form: { id: "f", version: "1" },
+      client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+    });
     expect(submitted.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["why:required"]);
   });
 
   it("a hidden, excluded section reads as empty to the rules, and its total is taken on trust when nothing was sent", () => {
     const root = formOf(
       { id: "show", type: "checkbox", configuration: {} },
-      section("items", [number("amount")], { configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "show" } }),
+      section("items", [number("amount")], {
+        configuration: { hiddenValueBehavior: "exclude-from-submission" },
+        rules: { visibleWhen: "show" }
+      }),
       text("note", {}, { visibleWhen: "count(items) > 0" }),
       number("total", 'sum(pluck(items, "amount"))')
     );
@@ -175,12 +220,19 @@ describe("a formula naming a section reads its entries", () => {
   });
 
   it("a line's share of the column total settles on both sides, and is no cycle", () => {
-    const root = formOf(section("items", [number("amount"), number("share", 'row.amount / sum(pluck(items, "amount"))')]));
+    const root = formOf(
+      section("items", [number("amount"), number("share", 'row.amount / sum(pluck(items, "amount"))')])
+    );
     const runtime = runtimeOf(root);
     runtime.addRow("items", { amount: 1 });
     runtime.addRow("items", { amount: 3 });
     expect(runtime.state().values).toMatchObject({ "items[0].share": 0.25, "items[1].share": 0.75 });
-    const outcome = judge(root, { "items[0].amount": 1, "items[1].amount": 3, "items[0].share": 9, "items[1].share": 9 });
+    const outcome = judge(root, {
+      "items[0].amount": 1,
+      "items[1].amount": 3,
+      "items[0].share": 9,
+      "items[1].share": 9
+    });
     expect(outcome.values).toMatchObject({ "items[0].share": 0.25, "items[1].share": 0.75 });
   });
 
@@ -189,7 +241,9 @@ describe("a formula naming a section reads its entries", () => {
     const outcome = judge(root, { "items[0].amount": 1 });
     const refusal = outcome.errors.find((error) => error.code === "calculation.cycle") ?? outcome.errors[0];
     expect(JSON.stringify(refusal)).toContain("amount");
-    const runtime = runtimeOf(formOf(section("items", [number("seed"), number("amount", 'sum(pluck(items, "amount")) + 1')])));
+    const runtime = runtimeOf(
+      formOf(section("items", [number("seed"), number("amount", 'sum(pluck(items, "amount")) + 1')]))
+    );
     expect(() => runtime.addRow("items", { seed: 1 })).toThrow(/did not converge: cycle amount -> amount/);
   });
 
@@ -212,7 +266,14 @@ describe("a formula naming a section reads its entries", () => {
         id: "box",
         type: "container",
         configuration: {},
-        children: { content: [section("parcels", [number("parcel_kg", undefined, { dataKey: "kg" })]), section("bags", [number("bag_kg", undefined, { dataKey: "kg" })], { collection: { itemFields: ["bag_kg"], collectionPath: "box.bags" } as never })] }
+        children: {
+          content: [
+            section("parcels", [number("parcel_kg", undefined, { dataKey: "kg" })]),
+            section("bags", [number("bag_kg", undefined, { dataKey: "kg" })], {
+              collection: { itemFields: ["bag_kg"], collectionPath: "box.bags" } as never
+            })
+          ]
+        }
       },
       section("items", [{ id: "item_qty", type: "number", configuration: { dataKey: "items" } }]),
       number("orders_n", "count(orders)"),
@@ -240,7 +301,12 @@ describe("a formula naming a section reads its entries", () => {
   });
 
   it("re-keys the entries the same way on both sides, in index order, entries without an answer left out", () => {
-    const root = formOf(section("items", [number("amount"), { id: "address", type: "container", configuration: {}, children: { content: [text("city")] } }]));
+    const root = formOf(
+      section("items", [
+        number("amount"),
+        { id: "address", type: "container", configuration: {}, children: { content: [text("city")] } }
+      ])
+    );
     const values: Record<string, unknown> = {
       "items[2].amount": 3,
       "items[0].amount": 1,
@@ -251,7 +317,9 @@ describe("a formula naming a section reads its entries", () => {
       other: 1
     };
     const owners = kernelCollectionOwners(kernelTreeIndex(root));
-    expect(kernelSectionEntries(values, owners)).toEqual({ items: [{ amount: 1, "address.city": "Oslo" }, { amount: 3 }] });
+    expect(kernelSectionEntries(values, owners)).toEqual({
+      items: [{ amount: 1, "address.city": "Oslo" }, { amount: 3 }]
+    });
     const byKernel = { ...kernelRekeyById(values, kernelComponentIdsByPath(root), owners) };
     const byBrowser = valuesByComponentId(values, buildComponentIdsByPath(root), owners);
     expect(byBrowser).toEqual(byKernel);
@@ -260,19 +328,40 @@ describe("a formula naming a section reads its entries", () => {
 
   it("the builder lists a section and a grid as lists, and its lint knows both", () => {
     const root = normalizeDataGrids(
-      formOf(section("items", [number("amount")]), { id: "grid", type: "dataGrid", configuration: {}, children: { content: [number("qty")] } }, number("total"))
+      formOf(
+        section("items", [number("amount")]),
+        { id: "grid", type: "dataGrid", configuration: {}, children: { content: [number("qty")] } },
+        number("total")
+      )
     );
     const fields = formulaFieldsOf(root);
-    expect(fields.filter((field) => field.path === "items" || field.path === "grid").map((field) => `${field.path}:${field.kind}`)).toEqual(["items:list", "grid:list"]);
-    const state = formulaEditorState('sum(pluck(items, "amount")) + len(grid) + count(items)', { fields, signatures: formulaFunctionSignatures() });
+    expect(
+      fields
+        .filter((field) => field.path === "items" || field.path === "grid")
+        .map((field) => `${field.path}:${field.kind}`)
+    ).toEqual(["items:list", "grid:list"]);
+    const state = formulaEditorState('sum(pluck(items, "amount")) + len(grid) + count(items)', {
+      fields,
+      signatures: formulaFunctionSignatures()
+    });
     expect(state.problems).toEqual([]);
   });
 
   it("a PDF layout's condition counts the entries the answers carry", () => {
-    const layout = (id: string, when?: string) => ({ id, kind: "generated", ...(when ? { when } : {}), root: { id: `${id}-doc`, type: "pdf-document", configuration: {}, children: { body: [] } } });
-    const definition = { ...definitionOf(formOf(section("items", [number("amount")]))), pdf: { layouts: [layout("long", "count(items) > 1"), layout("short")], defaultLayoutId: "short" } } as FormDefinition;
+    const layout = (id: string, when?: string) => ({
+      id,
+      kind: "generated",
+      ...(when ? { when } : {}),
+      root: { id: `${id}-doc`, type: "pdf-document", configuration: {}, children: { body: [] } }
+    });
+    const definition = {
+      ...definitionOf(formOf(section("items", [number("amount")]))),
+      pdf: { layouts: [layout("long", "count(items) > 1"), layout("short")], defaultLayoutId: "short" }
+    } as FormDefinition;
     expect(selectPdfLayoutForValues(definition, { "items[0].amount": 1 }).layout?.id).toBe("short");
-    expect(selectPdfLayoutForValues(definition, { "items[0].amount": 1, "items[1].amount": 2 }).layout?.id).toBe("long");
+    expect(selectPdfLayoutForValues(definition, { "items[0].amount": 1, "items[1].amount": 2 }).layout?.id).toBe(
+      "long"
+    );
     // Rows posted whole read alike.
     expect(selectPdfLayoutForValues(definition, { items: [{ amount: 1 }, { amount: 2 }] }).layout?.id).toBe("long");
   });

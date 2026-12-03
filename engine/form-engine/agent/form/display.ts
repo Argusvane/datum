@@ -36,7 +36,9 @@ export function formatNumber(value: number, locale: string): string {
 
 export function formatDate(value: string, locale: string): string {
   try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+    return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(
+      new Date(`${value}T00:00:00Z`)
+    );
   } catch {
     return value;
   }

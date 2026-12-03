@@ -67,7 +67,14 @@ export * from "./web-component/submission-download.js";
 export * from "./react/interactive-renderer.js";
 export * from "./readonly/readonly-renderer.js";
 export * from "./web-component/locale-select-element.js";
-export { adoptRootStyles, canAdoptRootStyles, keepRootStylesFirst, rootStyleMarkup, setRootStyles, type RootStyleOptions } from "./web-component/root-styles.js";
+export {
+  adoptRootStyles,
+  canAdoptRootStyles,
+  keepRootStylesFirst,
+  rootStyleMarkup,
+  setRootStyles,
+  type RootStyleOptions
+} from "./web-component/root-styles.js";
 export * from "./web-component/form-renderer-element.js";
 export * from "./web-component/form-host-element.js";
 export * from "./pdf/pdf-document.js";

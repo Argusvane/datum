@@ -77,7 +77,10 @@ function valueRuns(context: PdfRenditionContext): PdfTextRun[] {
 /** The option values a stored choice answer picks: one, several, or the ticked keys of a checkboxes object. */
 function storedChoices(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return value.filter((entry) => entry !== undefined && entry !== null).map(scalarText).filter((entry) => entry !== "");
+    return value
+      .filter((entry) => entry !== undefined && entry !== null)
+      .map(scalarText)
+      .filter((entry) => entry !== "");
   }
   if (value && typeof value === "object") {
     return Object.entries(value as Record<string, unknown>)
@@ -115,7 +118,10 @@ export function pdfFieldNamePart(value: string): string {
 
 /** The words of the form a rendition draws that no field supplies (a row's heading, an untitled tab's caption). */
 function formTextOf(context: PdfRenditionContext): FormTextResolver {
-  return createFormTextResolver(context.locale, undefined, undefined, { translations: context.translations, catalog: context.translationCatalog });
+  return createFormTextResolver(context.locale, undefined, undefined, {
+    translations: context.translations,
+    catalog: context.translationCatalog
+  });
 }
 
 function blockStyle(context: PdfRenditionContext) {
@@ -185,9 +191,15 @@ function controlKind(type: string): PdfControlKind {
 }
 
 /** The frame the theme puts around a stacked value, and the width the theme gives the type. */
-function frameFor(context: PdfRenditionContext, arrangement: PdfLabelValueBlock["arrangement"], type: string): Pick<PdfLabelValueBlock, "frame" | "control" | "width"> {
+function frameFor(
+  context: PdfRenditionContext,
+  arrangement: PdfLabelValueBlock["arrangement"],
+  type: string
+): Pick<PdfLabelValueBlock, "frame" | "control" | "width"> {
   return {
-    ...(context.theme.controls.valueFrame === "box" && arrangement === "stacked" ? { frame: true, control: controlKind(type) } : {}),
+    ...(context.theme.controls.valueFrame === "box" && arrangement === "stacked"
+      ? { frame: true, control: controlKind(type) }
+      : {}),
     ...(context.style.width !== undefined ? { width: context.style.width } : {})
   };
 }
@@ -213,9 +225,7 @@ function labelValue(
 }
 
 /** Label and value as text; the arrangement follows the theme's style for the type. */
-const textRendition: Renderer = (_node, context) => [
-  labelValue(context, context.style.labelArrangement ?? "stacked")
-];
+const textRendition: Renderer = (_node, context) => [labelValue(context, context.style.labelArrangement ?? "stacked")];
 
 /** Label and rules to write on. Any value present is drawn on the first rule. */
 function ruledRendition(defaultLines: number): Renderer {
@@ -373,10 +383,7 @@ const fileFieldRendition: Renderer = (_node, context) => {
 const fileImageRendition: Renderer = (node, context) => {
   const blocks: PdfBlock[] = [];
   for (const attachment of context.model.file?.attachments ?? []) {
-    if (
-      isBase64FileAttachment(attachment) &&
-      (attachment.type === "image/png" || attachment.type === "image/jpeg")
-    ) {
+    if (isBase64FileAttachment(attachment) && (attachment.type === "image/png" || attachment.type === "image/jpeg")) {
       const resourceId = context.addImage({ type: attachment.type, data: attachment.data });
       blocks.push({
         id: context.nextId("image"),
@@ -471,7 +478,10 @@ function containerHeading(context: PdfRenditionContext): PdfBlock[] {
   if (context.label === undefined || context.label === "" || context.model.hideLabel) {
     return [];
   }
-  const mark = readLegendMark(context.model.node.configuration) === "required" && context.texts.required !== "" ? ` ${context.texts.required}` : undefined;
+  const mark =
+    readLegendMark(context.model.node.configuration) === "required" && context.texts.required !== ""
+      ? ` ${context.texts.required}`
+      : undefined;
   return [
     {
       id: context.nextId("heading"),
@@ -507,7 +517,13 @@ const panelRendition: Renderer = (_node, context) => {
     padding: panel.padding,
     radius: panel.radius,
     ...(heading.length > 0
-      ? { header: { blocks: heading, fill: panel.headerFill ?? context.theme.colors.surface, padding: panel.headerPadding } }
+      ? {
+          header: {
+            blocks: heading,
+            fill: panel.headerFill ?? context.theme.colors.surface,
+            padding: panel.headerPadding
+          }
+        }
       : {})
   };
   return [box];
@@ -550,15 +566,30 @@ const tabsRendition: Renderer = (node, context) => {
     const descriptor = descriptors.find((tab) => tab.id === slotId);
     // A tab is worded under its container, by the tab's id (the slot), never its place.
     const authored = typeof descriptor?.label === "string" && descriptor.label !== "" ? descriptor.label : undefined;
-    const label = authored !== undefined ? resolveText(authored, { kind: "components", owner: node.id, path: ["tabs", slotId, "label"] }, context.locale, sources) : undefined;
+    const label =
+      authored !== undefined
+        ? resolveText(
+            authored,
+            { kind: "components", owner: node.id, path: ["tabs", slotId, "label"] },
+            context.locale,
+            sources
+          )
+        : undefined;
     // An untitled tab is named by the label of the `tab` component that is its whole content, when
     // the author gave it one, else by its place: never its id, as on screen.
     const content = slotChildren(node, slotId) ?? [];
     const lone = content.length === 1 && content[0]?.type === "tab" ? content[0] : undefined;
     const loneLabel = lone ? configuredLabel(lone) : undefined;
-    const own = lone && loneLabel !== undefined ? resolveText(loneLabel, addressOf.component(lone.id, "label"), context.locale, sources) : undefined;
+    const own =
+      lone && loneLabel !== undefined
+        ? resolveText(loneLabel, addressOf.component(lone.id, "label"), context.locale, sources)
+        : undefined;
     const caption =
-      label !== undefined && label !== "" ? label : own !== undefined && own !== "" ? own : formTextOf(context)("tabFallback", { n: index + 1 });
+      label !== undefined && label !== ""
+        ? label
+        : own !== undefined && own !== ""
+          ? own
+          : formTextOf(context)("tabFallback", { n: index + 1 });
     const children = context.children(slotId);
     blocks.push({
       id: context.nextId("tab"),
@@ -677,7 +708,17 @@ const collectionSectionsRendition: Renderer = (_node, context) => {
           id: context.nextId("row-heading"),
           kind: "heading",
           level: headingLevel({ ...context, headingLevel: context.headingLevel + 1 }),
-          runs: [{ text: rowHeadingOf(context.model.node, index + 1, context.locale, { translations: context.translations, catalog: context.translationCatalog }, text) }],
+          runs: [
+            {
+              text: rowHeadingOf(
+                context.model.node,
+                index + 1,
+                context.locale,
+                { translations: context.translations, catalog: context.translationCatalog },
+                text
+              )
+            }
+          ],
           keepWithNext: true
         },
         ...fields.map((field): PdfBlock => {
@@ -702,10 +743,7 @@ const collectionSectionsRendition: Renderer = (_node, context) => {
 
 const NOTHING: Renderer = () => [];
 
-function definition(
-  defaultRendition: string,
-  renditions: Record<string, Renderer>
-): ComponentPdfDefinition {
+function definition(defaultRendition: string, renditions: Record<string, Renderer>): ComponentPdfDefinition {
   return {
     defaultRendition,
     renditions: Object.entries(renditions).map(([id, render]) => ({
@@ -745,8 +783,16 @@ const CHECKBOX_FIELD = definition("checkmark", {
 /** Containers the engine knows; anything else with children takes {@link GENERIC_CONTAINER_PDF_RENDITIONS}. */
 const GROUP = definition("group", { group: groupRendition(false), section: groupRendition(true) });
 /** A container that may draw as a titled box. */
-const PANEL_GROUP = definition("group", { group: groupRendition(false), section: groupRendition(true), panel: panelRendition });
-const SECTION = definition("section", { group: groupRendition(false), section: groupRendition(true), panel: panelRendition });
+const PANEL_GROUP = definition("group", {
+  group: groupRendition(false),
+  section: groupRendition(true),
+  panel: panelRendition
+});
+const SECTION = definition("section", {
+  group: groupRendition(false),
+  section: groupRendition(true),
+  panel: panelRendition
+});
 
 /** What a component carrying a `collection` takes, whatever its type says. */
 export const COLLECTION_PDF_RENDITIONS: ComponentPdfDefinition = definition("table", {
@@ -804,5 +850,3 @@ export const GENERIC_CONTAINER_PDF_RENDITIONS: ComponentPdfDefinition = GROUP;
 
 /** What a leaf type with no entry of its own takes. */
 export const GENERIC_LEAF_PDF_RENDITIONS: ComponentPdfDefinition = TEXT_FIELD;
-
-

@@ -100,7 +100,14 @@ interface ChromeChoices {
   frame: string;
 }
 
-const DEFAULT_CHROME: ChromeChoices = { logo: true, title: true, description: false, switcher: "header", footer: false, frame: "seamless" };
+const DEFAULT_CHROME: ChromeChoices = {
+  logo: true,
+  title: true,
+  description: false,
+  switcher: "header",
+  footer: false,
+  frame: "seamless"
+};
 
 function chromeFrom(choices: ChromeChoices): ChromeLike {
   const header: unknown[] = [];
@@ -128,7 +135,11 @@ export function followSiteScheme(builder: Pick<HTMLElement, "setAttribute">, the
 }
 
 /** A labelled select in the site's style, from a list of choices. */
-function choiceSelect(label: string, choices: DemoChoice[], className: string): { control: HTMLLabelElement; select: HTMLSelectElement } {
+function choiceSelect(
+  label: string,
+  choices: DemoChoice[],
+  className: string
+): { control: HTMLLabelElement; select: HTMLSelectElement } {
   const control = el("label", className);
   control.append(el("span", "label", label));
   const select = el("select", "demo__select");
@@ -142,7 +153,11 @@ function choiceSelect(label: string, choices: DemoChoice[], className: string): 
   return { control, select };
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -296,7 +311,12 @@ function checkRow(label: string, checked: boolean, onChange: (on: boolean) => vo
   return row;
 }
 
-function selectRow(label: string, options: Array<[value: string, text: string]>, value: string, onChange: (value: string) => void): HTMLLabelElement {
+function selectRow(
+  label: string,
+  options: Array<[value: string, text: string]>,
+  value: string,
+  onChange: (value: string) => void
+): HTMLLabelElement {
   const row = el("label", "demo__menu-row demo__menu-row--select");
   const select = el("select", "demo__select");
   for (const [optionValue, text] of options) {
@@ -319,10 +339,12 @@ function chromeMenu(apply: (choices: ChromeChoices) => void): HTMLDetailsElement
   const menu = el("details", "demo__menu");
   const summary = el("summary", "btn btn--small", demo.chrome.label);
   const panel = el("div", "demo__menu-panel");
-  const update = <K extends keyof ChromeChoices>(key: K) => (value: ChromeChoices[K]) => {
-    choices[key] = value;
-    apply(choices);
-  };
+  const update =
+    <K extends keyof ChromeChoices>(key: K) =>
+    (value: ChromeChoices[K]) => {
+      choices[key] = value;
+      apply(choices);
+    };
   panel.append(
     checkRow(demo.chrome.logo, choices.logo, update("logo")),
     checkRow(demo.chrome.title, choices.title, update("title")),
@@ -593,7 +615,10 @@ export function applyAgentAttributes(form: Pick<Element, "setAttribute">, enable
  * only the builder bundle loads. The loader is a parameter so a test can see the order and the
  * failure branch without a browser.
  */
-export async function loadDemoBundles(hasWebMcp: boolean, load: (url: string) => Promise<void> = loadModule): Promise<boolean> {
+export async function loadDemoBundles(
+  hasWebMcp: boolean,
+  load: (url: string) => Promise<void> = loadModule
+): Promise<boolean> {
   const [first, ...rest] = demoBundleUrls(hasWebMcp);
   let rendererLoaded = false;
   if (hasWebMcp) {
@@ -620,11 +645,16 @@ function load(container: HTMLElement): void {
     .then(async () => {
       agentBundleLoaded = await loadDemoBundles(hasWebMcp);
     })
-    .then(() => Promise.all([customElements.whenDefined("datum-form-builder"), customElements.whenDefined("datum-form")]))
+    .then(() =>
+      Promise.all([customElements.whenDefined("datum-form-builder"), customElements.whenDefined("datum-form")])
+    )
     .then(() => mount(container))
     .catch((error: unknown) => {
       if (import.meta.env.DEV) {
-        console.info("The live demo has no bundles to load: run `npm run demo-assets` after building packages/datum and plugins/*.", error);
+        console.info(
+          "The live demo has no bundles to load: run `npm run demo-assets` after building packages/datum and plugins/*.",
+          error
+        );
       }
     });
 }

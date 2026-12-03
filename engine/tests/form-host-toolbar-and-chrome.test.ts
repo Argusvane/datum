@@ -7,7 +7,11 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import { ICON_FALLBACK_CLASS, markupIconSet } from "../form-engine/render/icons/icon-set.js";
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 import type { DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
 
 /**
@@ -34,7 +38,9 @@ function runtimeOf(): FormRuntime {
         { code: "fr-CA", label: "Français (Canada)" }
       ]
     },
-    translations: { "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } } },
+    translations: {
+      "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } }
+    },
     root: {
       id: "root",
       type: "form",
@@ -56,7 +62,8 @@ function mountHost(runtime: FormRuntime = runtimeOf()): DatumFormHostElement {
   return el;
 }
 
-const rendererOf = (el: HTMLElement): DatumFormRendererElement => el.shadowRoot!.querySelector("datum-form-renderer") as DatumFormRendererElement;
+const rendererOf = (el: HTMLElement): DatumFormRendererElement =>
+  el.shadowRoot!.querySelector("datum-form-renderer") as DatumFormRendererElement;
 /** The renderer's shadow root: where the form, and its chrome, draws. */
 const rendererShadowOf = (el: HTMLElement): ShadowRoot => rendererOf(el).shadowRoot!;
 
@@ -138,7 +145,11 @@ describe("the host's icons", () => {
     // No icon set: the engine's own drawings, marked as the fallback they are.
     expect(row.querySelector(`[data-validate] svg.${ICON_FALLBACK_CLASS}`)).toBeTruthy();
 
-    el.icons = markupIconSet("acme", { validate: () => '<i class="acme" data-acme="validate"></i>' }, ".acme { color: red; }");
+    el.icons = markupIconSet(
+      "acme",
+      { validate: () => '<i class="acme" data-acme="validate"></i>' },
+      ".acme { color: red; }"
+    );
     expect(row.querySelector('[data-validate] i[data-acme="validate"]')).toBeTruthy();
     expect(row.querySelector(`[data-print] svg.${ICON_FALLBACK_CLASS}`)).toBeTruthy();
     expect(el.shadowRoot!.querySelector("style[data-icon-css]")!.textContent).toBe(".acme { color: red; }");
@@ -223,7 +234,9 @@ describe("the host's language switcher", () => {
     const select = await localeSelectOf(el);
     // After the fields, not before them: the footer, not the header.
     expect(shadow.querySelector("form")!.firstElementChild?.contains(select)).toBe(false);
-    expect(shadow.querySelector("[data-component-id]")!.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      shadow.querySelector("[data-component-id]")!.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     // Exactly one switcher: the shorthand does not draw a second one in the header.
     expect(shadow.querySelectorAll("select[data-locale-switch]")).toHaveLength(1);
   });

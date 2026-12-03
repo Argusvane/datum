@@ -38,7 +38,16 @@ export type JournalEntry =
       after: Record<string, unknown>;
       writersBefore?: WritersBefore;
     }
-  | { seq: number; call: number; at: number; session?: string; kind: "rows-added"; collection: string; indexes: number[]; writersBefore?: WritersBefore }
+  | {
+      seq: number;
+      call: number;
+      at: number;
+      session?: string;
+      kind: "rows-added";
+      collection: string;
+      indexes: number[];
+      writersBefore?: WritersBefore;
+    }
   | {
       seq: number;
       call: number;
@@ -78,7 +87,11 @@ export function storedValues(runtime: FormRuntime): Record<string, unknown> {
  * flat `formValues()` strips them (for every other path the two agree). `undefined` when nothing
  * is stored there. Pass a `storedValues()` snapshot to read the moment it was taken.
  */
-export function valueAt(runtime: FormRuntime, path: string, stored: Record<string, unknown> = storedValues(runtime)): unknown {
+export function valueAt(
+  runtime: FormRuntime,
+  path: string,
+  stored: Record<string, unknown> = storedValues(runtime)
+): unknown {
   return Object.prototype.hasOwnProperty.call(stored, path) ? stored[path] : undefined;
 }
 
@@ -155,7 +168,12 @@ export type UndoScope = "session" | "all" | "last";
  * session scope at the seq the session ended with (the summary banner's Undo all, undoes
  * what the session did and nothing the agent wrote after it).
  */
-export function entriesInScope(journal: Journal, scope: UndoScope, boundary: number | undefined, until?: number): JournalEntry[] {
+export function entriesInScope(
+  journal: Journal,
+  scope: UndoScope,
+  boundary: number | undefined,
+  until?: number
+): JournalEntry[] {
   let picked = journal.entries;
   if (scope === "last") {
     const last = picked.reduce((max, entry) => Math.max(max, entry.call), -1);
@@ -163,7 +181,9 @@ export function entriesInScope(journal: Journal, scope: UndoScope, boundary: num
   } else {
     picked = picked.filter((entry) => !isUndoEntry(entry));
     if (scope === "session") {
-      picked = picked.filter((entry) => boundary !== undefined && entry.seq >= boundary && (until === undefined || entry.seq < until));
+      picked = picked.filter(
+        (entry) => boundary !== undefined && entry.seq >= boundary && (until === undefined || entry.seq < until)
+      );
     }
   }
   return [...picked].reverse();
@@ -176,7 +196,11 @@ export function entriesInScope(journal: Journal, scope: UndoScope, boundary: num
  * that is gone. Only the agent's operations remap; a person's reshape marks the rows theirs (see
  * the bus handler in tools.ts).
  */
-export function remapCellMarks(marks: Map<string, Writer>, collection: string, remap: (index: number) => number | undefined): void {
+export function remapCellMarks(
+  marks: Map<string, Writer>,
+  collection: string,
+  remap: (index: number) => number | undefined
+): void {
   const prefix = `${collection}[`;
   const moved: Array<[string, Writer]> = [];
   for (const [path, by] of [...marks.entries()]) {
@@ -222,12 +246,15 @@ export function afterRowMoved(from: number, to: number): (index: number) => numb
 /** Whether an entry touches one of `paths` (a collection path covers its rows). */
 export function entryTouches(entry: JournalEntry, paths: ReadonlySet<string>): boolean {
   if (entry.kind === "values") {
-    return Object.keys(entry.after).some((path) => paths.has(path) || [...paths].some((wanted) => path.startsWith(`${wanted}[`)));
+    return Object.keys(entry.after).some(
+      (path) => paths.has(path) || [...paths].some((wanted) => path.startsWith(`${wanted}[`))
+    );
   }
   return paths.has(entry.collection);
 }
 
-export type KeptReason = "person-edited" | "field-in-use" | "rows-not-addable" | "rows-not-removable" | "not-restorable";
+export type KeptReason =
+  "person-edited" | "field-in-use" | "rows-not-addable" | "rows-not-removable" | "not-restorable";
 
 export interface Kept {
   path?: string;
@@ -304,12 +331,21 @@ function cellsOf(row: Record<string, unknown>): Array<[string, unknown]> {
  * hydrated before the catalogue subscribed (a draft, a host prefill) or typed by the person. The
  * guard fails safe, never open.
  */
-export function rowTypedByPerson(lastWriter: ReadonlyMap<string, Writer>, collection: string, index: number, row: Record<string, unknown>): boolean {
+export function rowTypedByPerson(
+  lastWriter: ReadonlyMap<string, Writer>,
+  collection: string,
+  index: number,
+  row: Record<string, unknown>
+): boolean {
   return cellsOf(row).some(([key]) => lastWriter.get(`${collection}[${index}].${key}`) !== "agent");
 }
 
 /** Marks every non-empty cell of `rows` as the agent's: what a whole-table write of its own leaves behind. */
-export function markRowsAgent(lastWriter: Map<string, Writer>, collection: string, rows: readonly Record<string, unknown>[]): void {
+export function markRowsAgent(
+  lastWriter: Map<string, Writer>,
+  collection: string,
+  rows: readonly Record<string, unknown>[]
+): void {
   rows.forEach((row, index) => {
     for (const [key] of cellsOf(row)) {
       lastWriter.set(`${collection}[${index}].${key}`, "agent");
@@ -326,8 +362,20 @@ export function markRowsAgent(lastWriter: Map<string, Writer>, collection: strin
  * record, so a later undo, Stop or Undo all can still put the person's value back. Never throws:
  * a runtime refusal of a row operation becomes a `kept` entry.
  */
-export function replay(journal: Journal, entries: readonly JournalEntry[], context: ReplayContext, filter?: ReadonlySet<string>): ReplayOutcome {
-  const outcome: ReplayOutcome = { restored: [], rowsRemoved: [], rowsRestored: [], kept: [], undoneCalls: 0, touched: [] };
+export function replay(
+  journal: Journal,
+  entries: readonly JournalEntry[],
+  context: ReplayContext,
+  filter?: ReadonlySet<string>
+): ReplayOutcome {
+  const outcome: ReplayOutcome = {
+    restored: [],
+    rowsRemoved: [],
+    rowsRestored: [],
+    kept: [],
+    undoneCalls: 0,
+    touched: []
+  };
   const calls = new Set<number>();
   const { runtime } = context;
   for (const entry of entries) {
@@ -389,7 +437,13 @@ export function replay(journal: Journal, entries: readonly JournalEntry[], conte
       // The person-typed verdict of every row is taken before the first removal: a removal shifts
       // the rows above it and remaps their marks, so the loop must not read marks it is moving.
       const rowsNow = runtime.rows(entry.collection) as Record<string, unknown>[];
-      const typedAt = new Map(entry.indexes.map((index) => [index, index < rowsNow.length && rowTypedByPerson(context.lastWriter, entry.collection, index, rowsNow[index] as Record<string, unknown>)]));
+      const typedAt = new Map(
+        entry.indexes.map((index) => [
+          index,
+          index < rowsNow.length &&
+            rowTypedByPerson(context.lastWriter, entry.collection, index, rowsNow[index] as Record<string, unknown>)
+        ])
+      );
       // The person's reshape since the entry made its indexes stale and the table theirs:
       // the row found at a stale index is kept, an empty row they added included.
       const reshaped = context.reshapedAt.get(entry.collection);
@@ -415,7 +469,10 @@ export function replay(journal: Journal, entries: readonly JournalEntry[], conte
           outcome.kept.push({ collection: entry.collection, index, reason: "rows-not-removable" });
         }
       }
-      if (entry.writersBefore !== undefined && outcome.rowsRemoved.some((removed) => removed.collection === entry.collection)) {
+      if (
+        entry.writersBefore !== undefined &&
+        outcome.rowsRemoved.some((removed) => removed.collection === entry.collection)
+      ) {
         putWriter(context.lastWriter, entry.collection, entry.writersBefore[entry.collection]);
       }
     } else if (entry.kind === "row-removed") {
@@ -460,8 +517,9 @@ export function replay(journal: Journal, entries: readonly JournalEntry[], conte
       const edited =
         entry.tool === "undo_agent_changes" && entry.writersBefore !== undefined
           ? !deepEqual(rows, entry.after)
-          : [...context.lastWriter.entries()].some(([path, by]) => by === "other" && path.startsWith(`${entry.collection}[`)) ||
-            rows.some((row, index) => rowTypedByPerson(context.lastWriter, entry.collection, index, row));
+          : [...context.lastWriter.entries()].some(
+              ([path, by]) => by === "other" && path.startsWith(`${entry.collection}[`)
+            ) || rows.some((row, index) => rowTypedByPerson(context.lastWriter, entry.collection, index, row));
       if (edited) {
         outcome.kept.push({ collection: entry.collection, reason: "person-edited" });
       } else {
@@ -496,7 +554,8 @@ export function replay(journal: Journal, entries: readonly JournalEntry[], conte
     if (at >= 0) {
       if (entry.kind === "values" && pending.length > 0) {
         const keep = new Set(pending);
-        const pick = (values: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(values).filter(([path]) => keep.has(path)));
+        const pick = (values: Record<string, unknown>): Record<string, unknown> =>
+          Object.fromEntries(Object.entries(values).filter(([path]) => keep.has(path)));
         journal.entries[at] = { ...entry, before: pick(entry.before), after: pick(entry.after) };
       } else {
         journal.entries.splice(at, 1);

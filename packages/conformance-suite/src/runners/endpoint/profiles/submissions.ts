@@ -58,6 +58,10 @@ export const submissionsProfile: Profile = {
   submitBody(target, parts, deliver) {
     const built = envelope(target, parts);
     const submissionKey = parts.submissionKey === undefined ? randomUUID() : parts.submissionKey;
-    return stringify({ document: deliver !== undefined ? deliver(built) : built, ...(submissionKey !== null ? { submissionKey } : {}), ...(parts.extra ?? {}) });
+    return stringify({
+      document: deliver !== undefined ? deliver(built) : built,
+      ...(submissionKey !== null ? { submissionKey } : {}),
+      ...(parts.extra ?? {})
+    });
   }
 };

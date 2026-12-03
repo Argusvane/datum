@@ -38,8 +38,7 @@ export interface Refusal {
 }
 
 export type Coerced =
-  | { ok: true; value: unknown; matched?: "value" | "label" | "free"; coerced?: true }
-  | { ok: false; refusal: Refusal };
+  { ok: true; value: unknown; matched?: "value" | "label" | "free"; coerced?: true } | { ok: false; refusal: Refusal };
 
 /** The `invalid-value` refusal: `expected` filled into the hint, the value described in the message. */
 export function invalidValue(path: string, kind: FieldKind, expected: string, got: unknown, message?: string): Refusal {
@@ -75,7 +74,8 @@ export function refusalOf(problem: AnswerProblem): Refusal {
       const kind = problem.kind as FieldKind;
       const expected = problem.expected as string;
       // A date names its format in the message itself; every other kind the generic sentence.
-      const message = kind === "date" ? `${describeGot(problem.input)} is not a date in the form YYYY-MM-DD.` : undefined;
+      const message =
+        kind === "date" ? `${describeGot(problem.input)} is not a date in the form YYYY-MM-DD.` : undefined;
       return { ...invalidValue(problem.path, kind, expected, problem.input, message), details };
     }
     case "too-large":
@@ -121,7 +121,12 @@ function worded(result: AnswerResult): Coerced {
 }
 
 /** The option a scalar names: by value first, else by exactly one label; the refusals otherwise. */
-export function matchOption(model: RenderComponentModel, raw: unknown, path: string, acceptsFreeText: boolean): Coerced {
+export function matchOption(
+  model: RenderComponentModel,
+  raw: unknown,
+  path: string,
+  acceptsFreeText: boolean
+): Coerced {
   // The model's labels are already in the memo's language; the match never reads another, so no locale is needed here.
   return worded(matchAnswerOption(model, raw, path, { acceptsFreeText, locale: "" }));
 }
@@ -132,7 +137,13 @@ export interface CoerceOptions {
 }
 
 /** Reads `raw` into the stored shape of `kind`, or the refusal; clearing values become `undefined`. */
-export function coerceScalar(model: RenderComponentModel, kind: FieldKind, raw: unknown, path: string, options: CoerceOptions): Coerced {
+export function coerceScalar(
+  model: RenderComponentModel,
+  kind: FieldKind,
+  raw: unknown,
+  path: string,
+  options: CoerceOptions
+): Coerced {
   return worded(coerceAnswer(model, kind, raw, path, options));
 }
 

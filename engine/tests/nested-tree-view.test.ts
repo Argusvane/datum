@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildNestedTreeView,
-  flattenNestedTreeView
-} from "../form-engine/builder/tree-editor/nested-tree-view.js";
+import { buildNestedTreeView, flattenNestedTreeView } from "../form-engine/builder/tree-editor/nested-tree-view.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { ParentConstraintsResolver } from "../form-engine/builder/tree-editor/slot-constraints.js";
@@ -36,7 +33,9 @@ const resolver: ParentConstraintsResolver = (type) =>
 
 describe("buildNestedTreeView", () => {
   it("names a node by the labeler it is given, falling back to its label, then its id", () => {
-    const view = buildNestedTreeView(root, resolver, "en", (node) => (node.id === "section" ? "Address" : node.id === "name" ? "  " : undefined));
+    const view = buildNestedTreeView(root, resolver, "en", (node) =>
+      node.id === "section" ? "Address" : node.id === "name" ? "  " : undefined
+    );
     const [name, section] = view.slots[0]!.children;
     expect(view.label).toBe("Intake");
     expect(name?.label).toBe("Name");
@@ -120,7 +119,10 @@ describe("buildNestedTreeView", () => {
     const fr = buildNestedTreeView(localizedRoot, undefined, "fr-CA", undefined, { translations });
     expect(fr.slots[0]?.children[0]?.label).toBe("Nom");
     // The host's catalog wins over the form's own for the same address.
-    const hosted = buildNestedTreeView(localizedRoot, undefined, "fr-CA", undefined, { translations, catalog: { "fr-CA": { components: { name: { label: "Nom (hôte)" } } } } });
+    const hosted = buildNestedTreeView(localizedRoot, undefined, "fr-CA", undefined, {
+      translations,
+      catalog: { "fr-CA": { components: { name: { label: "Nom (hôte)" } } } }
+    });
     expect(hosted.slots[0]?.children[0]?.label).toBe("Nom (hôte)");
     // Without translations the label is the string in the default language.
     expect(buildNestedTreeView(localizedRoot, undefined, "fr-CA").slots[0]?.children[0]?.label).toBe("Name");

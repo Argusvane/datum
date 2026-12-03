@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { FormTestStepResult } from "../../form-engine/core/form-tests/form-test-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { componentIdOfPath, decidingRule, decidingRuleKind, decidingRuleOf } from "../../form-engine/builder/form-tests/tests-rules.js";
+import {
+  componentIdOfPath,
+  decidingRule,
+  decidingRuleKind,
+  decidingRuleOf
+} from "../../form-engine/builder/form-tests/tests-rules.js";
 import { FORM_TESTS_FIXTURE } from "../form-tests/fixtures/form-tests-fixture.js";
 
 // Open rule: which rule of a component decides an expectation, and
@@ -51,7 +56,20 @@ describe("decidingRuleKind", () => {
   });
 
   it("has no rule for what no rule of a component decides", () => {
-    for (const code of ["expect.page", "expect.path", "expect.verdict", "expect.rows", "expect.layout", "expect.submitted", "expect.withheld", "expect.message", "expect.empty", "action.failed", "unreplayable.host", ""]) {
+    for (const code of [
+      "expect.page",
+      "expect.path",
+      "expect.verdict",
+      "expect.rows",
+      "expect.layout",
+      "expect.submitted",
+      "expect.withheld",
+      "expect.message",
+      "expect.empty",
+      "action.failed",
+      "unreplayable.host",
+      ""
+    ]) {
       expect(decidingRuleKind(code), code).toBeUndefined();
     }
   });
@@ -85,11 +103,22 @@ describe("decidingRule", () => {
 
 describe("decidingRuleOf: the component and kind a failed step opens", () => {
   const root = FORM_TESTS_FIXTURE.root;
-  const step = (code: string, extra: Partial<FormTestStepResult> = {}): FormTestStepResult => ({ line: 2, status: "failed", code, ...extra });
+  const step = (code: string, extra: Partial<FormTestStepResult> = {}): FormTestStepResult => ({
+    line: 2,
+    status: "failed",
+    code,
+    ...extra
+  });
 
   it("finds the component by the step's path", () => {
-    expect(decidingRuleOf(root, step("expect.visible", { params: { path: "pet_name" } }))).toEqual({ componentId: "pet_name", kind: "visibleWhen" });
-    expect(decidingRuleOf(root, step("expect.value", { params: { path: "age_next_year", op: "eq" } }))).toEqual({ componentId: "age_next_year", kind: "calculate" });
+    expect(decidingRuleOf(root, step("expect.visible", { params: { path: "pet_name" } }))).toEqual({
+      componentId: "pet_name",
+      kind: "visibleWhen"
+    });
+    expect(decidingRuleOf(root, step("expect.value", { params: { path: "age_next_year", op: "eq" } }))).toEqual({
+      componentId: "age_next_year",
+      kind: "calculate"
+    });
   });
 
   it("offers nothing where the component has no rule of that kind", () => {
@@ -99,14 +128,34 @@ describe("decidingRuleOf: the component and kind a failed step opens", () => {
   });
 
   it("opens a validWhen for an error whose code is rule, from what was expected or what stands", () => {
-    expect(decidingRuleOf(root, step("expect.error", { expected: "rule", actual: [], params: { path: "confirm_email" } }))).toEqual({ componentId: "confirm_email", kind: "validWhen" });
-    expect(decidingRuleOf(root, step("expect.error", { expected: "required", actual: [], params: { path: "confirm_email" } }))).toBeUndefined();
-    expect(decidingRuleOf(root, step("expect.noError", { expected: [], actual: [{ path: "confirm_email", code: "rule" }], params: { path: "confirm_email" } }))).toEqual({
+    expect(
+      decidingRuleOf(root, step("expect.error", { expected: "rule", actual: [], params: { path: "confirm_email" } }))
+    ).toEqual({ componentId: "confirm_email", kind: "validWhen" });
+    expect(
+      decidingRuleOf(
+        root,
+        step("expect.error", { expected: "required", actual: [], params: { path: "confirm_email" } })
+      )
+    ).toBeUndefined();
+    expect(
+      decidingRuleOf(
+        root,
+        step("expect.noError", {
+          expected: [],
+          actual: [{ path: "confirm_email", code: "rule" }],
+          params: { path: "confirm_email" }
+        })
+      )
+    ).toEqual({
       componentId: "confirm_email",
       kind: "validWhen"
     });
-    expect(decidingRuleOf(root, step("expect.noError", { expected: [], actual: [{ path: "confirm_email", code: "rule" }] }))).toEqual({ componentId: "confirm_email", kind: "validWhen" });
-    expect(decidingRuleOf(root, step("expect.noError", { expected: [], actual: [{ path: "email", code: "required" }] }))).toBeUndefined();
+    expect(
+      decidingRuleOf(root, step("expect.noError", { expected: [], actual: [{ path: "confirm_email", code: "rule" }] }))
+    ).toEqual({ componentId: "confirm_email", kind: "validWhen" });
+    expect(
+      decidingRuleOf(root, step("expect.noError", { expected: [], actual: [{ path: "email", code: "required" }] }))
+    ).toBeUndefined();
   });
 
   it("has none for a formula (it names no component) or a step with no code", () => {
@@ -127,10 +176,21 @@ describe("componentIdOfPath", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "first_name_field", type: "text", configuration: { dataKey: "firstName" }, rules: { visibleWhen: "true" } }] }
+      children: {
+        content: [
+          {
+            id: "first_name_field",
+            type: "text",
+            configuration: { dataKey: "firstName" },
+            rules: { visibleWhen: "true" }
+          }
+        ]
+      }
     } as unknown as ComponentNode;
     expect(componentIdOfPath(keyed, "firstName")).toBe("first_name_field");
-    expect(decidingRuleOf(keyed, { line: 2, status: "failed", code: "expect.visible", params: { path: "firstName" } })).toEqual({ componentId: "first_name_field", kind: "visibleWhen" });
+    expect(
+      decidingRuleOf(keyed, { line: 2, status: "failed", code: "expect.visible", params: { path: "firstName" } })
+    ).toEqual({ componentId: "first_name_field", kind: "visibleWhen" });
   });
 
   it("finds a row's field by the path a test names it by, with its row (`items[0].qty`)", () => {
@@ -157,7 +217,11 @@ describe("componentIdOfPath", () => {
     expect(componentIdOfPath(rows, "items[0].qty")).toBe("qty");
     expect(componentIdOfPath(rows, "items[12].note")).toBe("note_field");
     expect(componentIdOfPath(rows, "items[0].missing")).toBeUndefined();
-    expect(decidingRuleOf(rows, { line: 2, status: "failed", code: "expect.visible", params: { path: "items[0].qty" } })).toEqual({ componentId: "qty", kind: "visibleWhen" });
-    expect(decidingRuleOf(rows, { line: 2, status: "failed", code: "expect.required", params: { path: "items[1].note" } })).toEqual({ componentId: "note_field", kind: "requiredWhen" });
+    expect(
+      decidingRuleOf(rows, { line: 2, status: "failed", code: "expect.visible", params: { path: "items[0].qty" } })
+    ).toEqual({ componentId: "qty", kind: "visibleWhen" });
+    expect(
+      decidingRuleOf(rows, { line: 2, status: "failed", code: "expect.required", params: { path: "items[1].note" } })
+    ).toEqual({ componentId: "note_field", kind: "requiredWhen" });
   });
 });

@@ -10,8 +10,21 @@
  */
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFStream, PDFString } from "@cantoo/pdf-lib";
 import type { PdfAConformance, PdfAttachmentPolicy } from "@argusvane/datum-engine/core";
-import type { PdfAttachment, PdfDocumentAttachment, PdfDocumentConformance, PdfKernelEnv, PdfWarning } from "@argusvane/datum-engine/render";
-import { attachmentMimeType, base64ToBytes, enforceAttachmentBudget, isResolvedPdfAttachment, refusedAttachmentType, sanitizeAttachmentName } from "@argusvane/datum-engine/render";
+import type {
+  PdfAttachment,
+  PdfDocumentAttachment,
+  PdfDocumentConformance,
+  PdfKernelEnv,
+  PdfWarning
+} from "@argusvane/datum-engine/render";
+import {
+  attachmentMimeType,
+  base64ToBytes,
+  enforceAttachmentBudget,
+  isResolvedPdfAttachment,
+  refusedAttachmentType,
+  sanitizeAttachmentName
+} from "@argusvane/datum-engine/render";
 import { pdfAPartOf } from "./pdfa.js";
 import { pdfDateString } from "./writer.js";
 
@@ -40,7 +53,13 @@ const FLATE_LIMIT = 1024 * 1024;
  * as it is, which is what keeps a sandboxed render inside its clock.
  */
 function compressible(mimeType: string, size: number): boolean {
-  return size <= FLATE_LIMIT && (mimeType.startsWith("text/") || mimeType === "application/json" || mimeType === "application/xml" || /\+(json|xml)$/.test(mimeType));
+  return (
+    size <= FLATE_LIMIT &&
+    (mimeType.startsWith("text/") ||
+      mimeType === "application/json" ||
+      mimeType === "application/xml" ||
+      /\+(json|xml)$/.test(mimeType))
+  );
 }
 
 const STREAM_OPEN = new Uint8Array([0x0a, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6d, 0x0a]); // "\nstream\n"
@@ -92,11 +111,19 @@ function embeddedFilesNames(pdf: PDFDocument): PDFArray | undefined {
 }
 
 /** Associates the files with the document: embedded file streams, file specifications, the name tree and `/AF`. Returns the names as written. */
-function attachFiles(pdf: PDFDocument, attachments: readonly PdfAttachment[], env: PdfKernelEnv, warnings: PdfWarning[]): string[] {
+function attachFiles(
+  pdf: PDFDocument,
+  attachments: readonly PdfAttachment[],
+  env: PdfKernelEnv,
+  warnings: PdfWarning[]
+): string[] {
   const context = pdf.context;
   const list = embeddedFilesNames(pdf);
   if (!list) {
-    warnings.push({ code: "pdfa.attachments", message: "The document's embedded-files tree has kids, which this kernel does not edit; nothing was attached." });
+    warnings.push({
+      code: "pdfa.attachments",
+      message: "The document's embedded-files tree has kids, which this kernel does not edit; nothing was attached."
+    });
     return [];
   }
   const entries: Array<[string, PDFRef]> = [];
@@ -129,7 +156,9 @@ function attachFiles(pdf: PDFDocument, attachments: readonly PdfAttachment[], en
       Subtype: mimeType,
       Params: { Size: bytes.length, ModDate: PDFString.of(pdfDateString(env.createdAt)) }
     };
-    const embedded = compressible(mimeType, bytes.length) ? context.flateStream(bytes, dict) : context.stream(bytes, dict);
+    const embedded = compressible(mimeType, bytes.length)
+      ? context.flateStream(bytes, dict)
+      : context.stream(bytes, dict);
     copyInOneGo(embedded);
     const stream = context.register(embedded);
     const spec = context.register(
@@ -168,7 +197,7 @@ function attachFiles(pdf: PDFDocument, attachments: readonly PdfAttachment[], en
  */
 export function embedAttachments(pdf: PDFDocument, options: EmbedAttachmentsOptions): string[] | undefined {
   const { claim, conformance, env, warnings } = options;
-  const submission: PdfDocumentAttachment[] = claim ? conformance?.attachments ?? [] : [];
+  const submission: PdfDocumentAttachment[] = claim ? (conformance?.attachments ?? []) : [];
   const uploads = options.attachments ?? [];
   if (submission.length + uploads.length === 0) {
     return undefined;
@@ -176,10 +205,16 @@ export function embedAttachments(pdf: PDFDocument, options: EmbedAttachmentsOpti
   const resolved: PdfAttachment[] = [];
   const resolvedUploads: PdfDocumentAttachment[] = [];
   for (const candidate of [...submission, ...uploads]) {
-    const refusedWhy = isResolvedPdfAttachment(candidate) ? refusedAttachmentType(candidate.mimeType, candidate.data, candidate.name) : undefined;
+    const refusedWhy = isResolvedPdfAttachment(candidate)
+      ? refusedAttachmentType(candidate.mimeType, candidate.data, candidate.name)
+      : undefined;
     if (refusedWhy !== undefined) {
       // The kernel backs the engine's check: a host's own attachments reach it without the collector.
-      warnings.push({ code: "attachment.refusedType", message: `The file "${candidate.name}" was not attached: ${refusedWhy}.`, ...(candidate.componentId !== undefined ? { componentId: candidate.componentId } : {}) });
+      warnings.push({
+        code: "attachment.refusedType",
+        message: `The file "${candidate.name}" was not attached: ${refusedWhy}.`,
+        ...(candidate.componentId !== undefined ? { componentId: candidate.componentId } : {})
+      });
     } else if (isResolvedPdfAttachment(candidate)) {
       (submission.includes(candidate) ? resolved : resolvedUploads).push(candidate);
     } else {
@@ -191,7 +226,9 @@ export function embedAttachments(pdf: PDFDocument, options: EmbedAttachmentsOpti
     }
   }
   // The submission is the document's own data, not an upload: the budget is the uploads'.
-  for (const upload of enforceAttachmentBudget(resolvedUploads, options.attachmentPolicy, (warning) => warnings.push(warning))) {
+  for (const upload of enforceAttachmentBudget(resolvedUploads, options.attachmentPolicy, (warning) =>
+    warnings.push(warning)
+  )) {
     resolved.push(upload as PdfAttachment);
   }
   if (resolved.length === 0) {

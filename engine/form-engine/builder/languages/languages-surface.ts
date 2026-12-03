@@ -83,7 +83,9 @@ export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
  * to the component. The Header & footer panel names a part instead (`kind: "chrome"`): its
  * texts are the part's rows, `chrome › <partId> › …`, and no component of the form.
  */
-export type BuilderLanguagesGotoDetail = { componentId: string; kind?: undefined; partId?: undefined } | { kind: "chrome"; partId: string; componentId?: undefined };
+export type BuilderLanguagesGotoDetail =
+  | { componentId: string; kind?: undefined; partId?: undefined }
+  | { kind: "chrome"; partId: string; componentId?: undefined };
 
 /** Texts a mode lends: the list, or a function asked at every paint (a write to the mode's document changes it). */
 type TextsSource = readonly TranslatableText[] | ((words: BuilderTextOptions) => readonly TranslatableText[]);
@@ -105,7 +107,15 @@ function switchersIn(parts: unknown): RawPart[] {
   if (!Array.isArray(parts)) {
     return [];
   }
-  return parts.flatMap((part) => (!isRecord(part) ? [] : part.type === LANGUAGE_SWITCHER_PART_TYPE ? [part] : part.type === "group" ? switchersIn(part.parts) : []));
+  return parts.flatMap((part) =>
+    !isRecord(part)
+      ? []
+      : part.type === LANGUAGE_SWITCHER_PART_TYPE
+        ? [part]
+        : part.type === "group"
+          ? switchersIn(part.parts)
+          : []
+  );
 }
 
 /** The region's parts without any switcher; a group that held nothing else goes with it. */
@@ -144,7 +154,9 @@ function labelledSwitchers(parts: unknown, label: string): unknown[] {
       void _old;
       return label.trim() ? { ...rest, label: label.trim() } : rest;
     }
-    return part.type === "group" && Array.isArray(part.parts) ? { ...part, parts: labelledSwitchers(part.parts, label) } : part;
+    return part.type === "group" && Array.isArray(part.parts)
+      ? { ...part, parts: labelledSwitchers(part.parts, label) }
+      : part;
   });
 }
 
@@ -152,8 +164,16 @@ function labelledSwitchers(parts: unknown, label: string): unknown[] {
 export function switcherState(chrome: unknown): { place: SwitcherPlace; label: string } {
   const header = isRecord(chrome) ? switchersIn(chrome.header) : [];
   const footer = isRecord(chrome) ? switchersIn(chrome.footer) : [];
-  const label = [...header, ...footer].map((part) => part.label).find((value): value is string => typeof value === "string") ?? "";
-  const place: SwitcherPlace = header.length > 0 && footer.length > 0 ? "both" : header.length > 0 ? "header" : footer.length > 0 ? "footer" : "none";
+  const label =
+    [...header, ...footer].map((part) => part.label).find((value): value is string => typeof value === "string") ?? "";
+  const place: SwitcherPlace =
+    header.length > 0 && footer.length > 0
+      ? "both"
+      : header.length > 0
+        ? "header"
+        : footer.length > 0
+          ? "footer"
+          : "none";
   return { place, label };
 }
 
@@ -163,17 +183,24 @@ export function switcherState(chrome: unknown): { place: SwitcherPlace; label: s
  * id; one that exists keeps its id, so its translations stay where they are. `undefined`
  * when nothing is left of the chrome.
  */
-export function chromeWithSwitcher(chrome: unknown, place: "header" | "footer" | "none", label: string): Record<string, unknown> | undefined {
+export function chromeWithSwitcher(
+  chrome: unknown,
+  place: "header" | "footer" | "none",
+  label: string
+): Record<string, unknown> | undefined {
   const current: RawPart = isRecord(chrome) ? structuredClone(chrome) : {};
   const existing = [...switchersIn(current.header), ...switchersIn(current.footer)][0];
-  const part: RawPart = existing ? { ...existing } : { id: nextChromePartId(chromePartIds({ chrome: current })), type: LANGUAGE_SWITCHER_PART_TYPE };
+  const part: RawPart = existing
+    ? { ...existing }
+    : { id: nextChromePartId(chromePartIds({ chrome: current })), type: LANGUAGE_SWITCHER_PART_TYPE };
   const { label: _old, ...bare } = part;
   void _old;
   const placed: RawPart = label.trim() ? { ...bare, label: label.trim() } : bare;
   const next: RawPart = { ...current };
   for (const region of ["header", "footer"] as const) {
     const parts = Array.isArray(current[region]) ? (current[region] as unknown[]) : [];
-    const kept = place === region && switchersIn(parts).length > 0 ? labelledSwitchers(parts, label) : withoutSwitchers(parts);
+    const kept =
+      place === region && switchersIn(parts).length > 0 ? labelledSwitchers(parts, label) : withoutSwitchers(parts);
     const here = place === region && switchersIn(parts).length === 0 ? [...kept, placed] : kept;
     if (here.length > 0) {
       next[region] = here;
@@ -230,7 +257,13 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private texts: LanguagesTexts = { rows: [], emptyCount: 0 };
   /** What the last paint drew from: a change that alters none of it repaints nothing. */
   private paintedKey: string | undefined;
-  private filter: TextsFilter = { query: "", status: "all", group: "all", componentId: undefined, chromePartId: undefined };
+  private filter: TextsFilter = {
+    query: "",
+    status: "all",
+    group: "all",
+    componentId: undefined,
+    chromePartId: undefined
+  };
   /** All languages in a column each, or one language beside the default text. */
   private view: "grid" | "one" = "grid";
   private oneLanguage: string | undefined;
@@ -289,7 +322,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.root = this.attachShadow({ mode: "open" });
     // The shell's copy of the goto event (a panel's "Open in Languages") reaches the surface itself
     // and does not bubble; the surface's own raise (show it in Form) bubbles and is not for it.
-    this.addEventListener("builder-languages-goto", (event) => this.onGoto(event as CustomEvent<BuilderLanguagesGotoDetail>));
+    this.addEventListener("builder-languages-goto", (event) =>
+      this.onGoto(event as CustomEvent<BuilderLanguagesGotoDetail>)
+    );
   }
 
   public connectedCallback(): void {
@@ -820,12 +855,16 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
         : `<ul class="lang-list">${entries.map((entry) => this.languageHtml(entry, columns)).join("")}</ul>
           ${config?.defaultLocale === undefined ? `<p class="muted small">${this.words.html("languages.noDefault", { code: `<code>${esc(effectiveDefaultLocale(config))}</code>` })}</p>` : ""}`;
     // A form with no second language is invited to add one before anything else.
-    const invite = columns.length === 0 ? `<p class="lead" data-languages-invite>${esc(this.t("languages.invite.body"))}</p>` : "";
+    const invite =
+      columns.length === 0 ? `<p class="lead" data-languages-invite>${esc(this.t("languages.invite.body"))}</p>` : "";
     const taken = new Set(entries.map((entry) => entry.code.toLowerCase()));
     const suggestions = SUGGESTED_CODES.filter((code) => !taken.has(code.toLowerCase()))
       .map((code) => `<option value="${esc(code)}">${esc(localeDisplayName(code))}</option>`)
       .join("");
-    const namePlaceholder = this.addCode.trim() && !languageCodeIssue(this.addCode, config) ? localeDisplayName(this.addCode.trim()) : this.t("languages.add.name.placeholder");
+    const namePlaceholder =
+      this.addCode.trim() && !languageCodeIssue(this.addCode, config)
+        ? localeDisplayName(this.addCode.trim())
+        : this.t("languages.add.name.placeholder");
     return `<section class="langs card" aria-labelledby="languages-title" data-languages-card>
         <header class="card-head"><h2 class="card-title" id="languages-title">${esc(this.t("languages.title"))}</h2><p class="card-lead">${esc(this.t("languages.lead"))}</p></header>
         ${this.rootBlocked ? this.rootBlockedHtml() : ""}
@@ -909,7 +948,12 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     const old = languageEntries(config).find((candidate) => candidate.code === effectiveDefaultLocale(config));
     const count = promotedTextCount(this.texts.rows, entry.code);
     const typed = this.typedCount(entry.code);
-    const detail = count === 0 ? this.t("languages.default.detail.none") : this.words.plural("languages.default.detail.some", count, { old: old?.label ?? effectiveDefaultLocale(config) });
+    const detail =
+      count === 0
+        ? this.t("languages.default.detail.none")
+        : this.words.plural("languages.default.detail.some", count, {
+            old: old?.label ?? effectiveDefaultLocale(config)
+          });
     return `<div class="confirm note" data-tone="warning" role="group" aria-labelledby="languages-default-title" data-languages-default-confirm-box>
         <p id="languages-default-title"><strong>${this.words.html("languages.default.title", { name: esc(entry.label), code: `<code>${esc(entry.code)}</code>` })}</strong></p>
         <p>${esc(detail)}${count > 0 ? ` ${esc(this.t("languages.default.detail.rest"))}` : ""}</p>
@@ -928,13 +972,18 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     // Taking the default language away promotes the first left: its wording becomes the default text.
     const config = this.config();
     const nextCode = entry.isDefault ? defaultAfterRemoval(config, entry.code) : undefined;
-    const next = nextCode !== undefined ? languageEntries(config).find((candidate) => candidate.code === nextCode) : undefined;
+    const next =
+      nextCode !== undefined ? languageEntries(config).find((candidate) => candidate.code === nextCode) : undefined;
     const promoted = nextCode !== undefined ? promotedTextCount(this.texts.rows, nextCode) : 0;
     const typedNext = nextCode !== undefined ? this.typedCount(nextCode) : 0;
     const parts = [
       inline === 0 ? this.t("languages.remove.none") : this.words.plural("languages.remove.some", inline),
       typed > 0 ? this.t("languages.remove.typed", { count: typed }) : "",
-      next ? (promoted === 0 ? this.t("languages.remove.default.none", { next: next.label }) : this.words.plural("languages.remove.default.some", promoted, { next: next.label })) : "",
+      next
+        ? promoted === 0
+          ? this.t("languages.remove.default.none", { next: next.label })
+          : this.words.plural("languages.remove.default.some", promoted, { next: next.label })
+        : "",
       next && typedNext > 0 ? this.words.plural("languages.remove.default.typed", typedNext, { next: next.label }) : ""
     ].filter(Boolean);
     return `<div class="confirm note" data-tone="warning" role="group" aria-labelledby="languages-remove-title" data-languages-confirm>
@@ -969,23 +1018,32 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     const places: Array<[SwitcherPlace, string]> = [
       ["header", this.t("languages.switcher.place.header")],
       ["footer", this.t("languages.switcher.place.footer")],
-      ...(place === "both" ? ([["both", this.t("languages.switcher.place.both")]] as Array<[SwitcherPlace, string]>) : []),
+      ...(place === "both"
+        ? ([["both", this.t("languages.switcher.place.both")]] as Array<[SwitcherPlace, string]>)
+        : []),
       ["none", this.t("languages.switcher.place.none")]
     ];
     // The canvas language: the form's languages, and the language its strings are written in when the list leaves it out (as Settings does).
     const fallback = effectiveDefaultLocale(config);
     const options = supportedLocaleOptions(config);
-    const previewOptions = options.some((option) => option.code === fallback) ? options : [{ code: fallback, label: localeDisplayName(fallback) }, ...options];
+    const previewOptions = options.some((option) => option.code === fallback)
+      ? options
+      : [{ code: fallback, label: localeDisplayName(fallback) }, ...options];
     const preview = this.previewLocale() ?? fallback;
     return `<section class="switcher card" aria-labelledby="languages-switcher-title" data-languages-switcher>
         <header class="card-head"><h3 class="card-heading" id="languages-switcher-title">${esc(this.t("languages.switcher.title"))}</h3><p class="card-lead">${esc(this.t("languages.switcher.lead"))}</p></header>
         <div class="switcher-row">
           <label class="field"><span class="field-label">${esc(this.t("languages.switcher.place"))}</span><select data-languages-switcher-place>${places
-            .map(([value, text]) => `<option value="${value}"${place === value ? " selected" : ""}>${esc(text)}</option>`)
+            .map(
+              ([value, text]) => `<option value="${value}"${place === value ? " selected" : ""}>${esc(text)}</option>`
+            )
             .join("")}</select></label>
           <label class="field"><span class="field-label">${esc(this.t("languages.switcher.label"))}</span><input type="text" data-languages-switcher-label value="${esc(label)}" placeholder="${esc(this.t("languages.switcher.label.placeholder"))}"${place === "none" ? " disabled" : ""}></label>
           <label class="field"><span class="field-label">${esc(this.t("languages.switcher.preview"))}</span><select data-languages-preview>${previewOptions
-            .map((option) => `<option value="${esc(option.code)}"${preview === option.code ? " selected" : ""}>${esc(option.label)}</option>`)
+            .map(
+              (option) =>
+                `<option value="${esc(option.code)}"${preview === option.code ? " selected" : ""}>${esc(option.label)}</option>`
+            )
             .join("")}</select></label>
         </div>
         <p class="muted small">${esc(this.t("languages.switcher.previewNote"))}${columns.length === 0 ? ` ${esc(this.t("languages.switcher.idle"))}` : ""}</p>
@@ -1034,7 +1092,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
               ${
                 columns.length > 0
                   ? `<label class="field"><span class="field-label">${esc(this.t("languages.filter.status"))}</span><select data-languages-status>${statuses
-                      .map(([value, key]) => `<option value="${value}"${this.filter.status === value ? " selected" : ""}>${esc(this.t(key))}</option>`)
+                      .map(
+                        ([value, key]) =>
+                          `<option value="${value}"${this.filter.status === value ? " selected" : ""}>${esc(this.t(key))}</option>`
+                      )
                       .join("")}</select></label>`
                   : ""
               }
@@ -1045,7 +1106,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
                     ${
                       this.view === "one"
                         ? `<label class="field"><span class="field-label">${esc(this.t("languages.view.language"))}</span><select data-languages-language>${columns
-                            .map((entry) => `<option value="${esc(entry.code)}"${this.oneLanguage === entry.code ? " selected" : ""}>${esc(entry.label)}</option>`)
+                            .map(
+                              (entry) =>
+                                `<option value="${esc(entry.code)}"${this.oneLanguage === entry.code ? " selected" : ""}>${esc(entry.label)}</option>`
+                            )
                             .join("")}</select></label>`
                         : ""
                     }`
@@ -1112,7 +1176,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private tableHtml(columns: LanguageEntry[]): string {
     const all = this.texts.rows;
     const shown = this.shownColumns(columns);
-    const empty = this.texts.emptyCount > 0 ? `<p class="muted small">${esc(this.words.plural("languages.unlisted", this.texts.emptyCount))}</p>` : "";
+    const empty =
+      this.texts.emptyCount > 0
+        ? `<p class="muted small">${esc(this.words.plural("languages.unlisted", this.texts.emptyCount))}</p>`
+        : "";
     if (all.length === 0) {
       return `<div class="empty-state"><p>${esc(this.t("languages.table.none"))}</p></div>${empty}`;
     }
@@ -1121,7 +1188,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       return `<div class="empty-state"><p>${esc(this.t("languages.table.noMatch"))}</p></div>${empty}`;
     }
     const config = this.config();
-    const sourceName = config?.defaultLocale !== undefined ? supportedLocaleOptions(config).find((option) => option.code === config.defaultLocale)?.label : undefined;
+    const sourceName =
+      config?.defaultLocale !== undefined
+        ? supportedLocaleOptions(config).find((option) => option.code === config.defaultLocale)?.label
+        : undefined;
     const span = 3 + shown.length;
     const bodies = languagesGroupsOf(rows)
       .map(
@@ -1148,7 +1218,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private groupRowsHtml(id: LanguagesGroupId, rows: LanguagesRow[], shown: LanguageEntry[], span: number): string {
     const mine = rows.filter((row) => row.groupId === id);
     const limit = this.windows.get(id) ?? TEXTS_WINDOW;
-    const html = mine.slice(0, limit).map((row) => this.rowHtml(row, shown)).join("");
+    const html = mine
+      .slice(0, limit)
+      .map((row) => this.rowHtml(row, shown))
+      .join("");
     if (mine.length <= limit) {
       return html;
     }
@@ -1161,28 +1234,44 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     const { address } = row;
     if (row.groupId === "options" && address.path.length === 3) {
       const value = address.path[1]!;
-      return address.path[2] === "description" ? this.t("languages.texts.row.optionDescription", { value }) : this.t("languages.texts.row.option", { value });
+      return address.path[2] === "description"
+        ? this.t("languages.texts.row.optionDescription", { value })
+        : this.t("languages.texts.row.option", { value });
     }
     if (row.groupId === "chrome" && address.owner !== undefined) {
       // The region is not part of the address; the builder's name for the property has it.
       const region = /^chrome\.(header|footer)\./.exec(row.propertyPath ?? "")?.[1];
       const part = address.owner;
-      const name = region === "header" ? this.t("languages.texts.row.header", { part }) : region === "footer" ? this.t("languages.texts.row.footer", { part }) : this.t("languages.texts.row.chromePart", { part });
+      const name =
+        region === "header"
+          ? this.t("languages.texts.row.header", { part })
+          : region === "footer"
+            ? this.t("languages.texts.row.footer", { part })
+            : this.t("languages.texts.row.chromePart", { part });
       const property = address.path[0] ?? "text";
       if (property === "text") {
         return name;
       }
       const key = `languages.texts.property.${property}` as BuilderTextKey;
-      return this.t("languages.texts.row.chromeProperty", { part: name, property: Object.hasOwn(LANGUAGES_CHROME_PROPERTIES, property) ? this.t(key) : property });
+      return this.t("languages.texts.row.chromeProperty", {
+        part: name,
+        property: Object.hasOwn(LANGUAGES_CHROME_PROPERTIES, property) ? this.t(key) : property
+      });
     }
     return row.label;
   }
 
   private whereLabel(row: LanguagesRow): string {
     if (row.groupId === "texts") {
-      return this.t(row.address.owner === TEXTS_MESSAGES_OWNER ? "languages.texts.row.engineMessage" : "languages.texts.row.engineText");
+      return this.t(
+        row.address.owner === TEXTS_MESSAGES_OWNER
+          ? "languages.texts.row.engineMessage"
+          : "languages.texts.row.engineText"
+      );
     }
-    return row.groupId === "catalog" && row.componentId === "" ? this.t("languages.texts.row.catalogForm") : row.componentLabel;
+    return row.groupId === "catalog" && row.componentId === ""
+      ? this.t("languages.texts.row.catalogForm")
+      : row.componentLabel;
   }
 
   /**
@@ -1193,7 +1282,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private defaultCellHtml(row: LanguagesRow): string {
     const source = row.default.trim().length > 0 ? esc(row.default) : '<span class="muted">—</span>';
     const code = effectiveDefaultLocale(this.config());
-    const entry = row.groupId === "texts" && Object.hasOwn(row.cells, code) ? languageEntries(this.config()).find((candidate) => candidate.code === code) : undefined;
+    const entry =
+      row.groupId === "texts" && Object.hasOwn(row.cells, code)
+        ? languageEntries(this.config()).find((candidate) => candidate.code === code)
+        : undefined;
     if (!entry) {
       return `<td class="default">${source}</td>`;
     }
@@ -1228,7 +1320,11 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     // The form's own text in the language's base language (fr for fr-CA) is what the form shows
     // until this cell has a text of its own: present, and still the author's to fill.
     const cell = Object.hasOwn(row.cells, entry.code) ? row.cells[entry.code] : undefined;
-    if (cell?.fallbackFrom === "form" && cell.fallbackText !== undefined && cellText(row, entry.code, this.pending).trim() === "") {
+    if (
+      cell?.fallbackFrom === "form" &&
+      cell.fallbackText !== undefined &&
+      cellText(row, entry.code, this.pending).trim() === ""
+    ) {
       return `<span class="marker marker--page" data-languages-fallback-wording>${esc(this.t("languages.cell.fallbackWording", { language: this.baseLanguageName(entry.code), text: cell.fallbackText }))}</span>`;
     }
     if (status === "stale") {
@@ -1242,7 +1338,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   /** What the language's base language (its primary subtag) is called: the form's name for it, else its own name. */
   private baseLanguageName(code: string): string {
     const base = primaryLocaleSubtag(code);
-    return languageEntries(this.config()).find((candidate) => candidate.code.toLowerCase() === base.toLowerCase())?.label ?? localeDisplayName(base);
+    return (
+      languageEntries(this.config()).find((candidate) => candidate.code.toLowerCase() === base.toLowerCase())?.label ??
+      localeDisplayName(base)
+    );
   }
 
   private cellHtml(row: LanguagesRow, entry: LanguageEntry): string {
@@ -1272,7 +1371,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   }
 
   private coverageText(coverage: LanguageCoverage): string {
-    return this.words.plural("languages.coverage", coverage.total, { translated: coverage.translated, total: coverage.total });
+    return this.words.plural("languages.coverage", coverage.total, {
+      translated: coverage.translated,
+      total: coverage.total
+    });
   }
 
   /** Only the table, for a search: the search box keeps its focus and caret. */
@@ -1324,7 +1426,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private settleRows(keys: string[]): void {
     const texts = this.computeTexts();
     const before = this.texts.rows;
-    const sameShape = texts.rows.length === before.length && texts.rows.every((row, index) => rowKey(row.address) === rowKey(before[index]!.address));
+    const sameShape =
+      texts.rows.length === before.length &&
+      texts.rows.every((row, index) => rowKey(row.address) === rowKey(before[index]!.address));
     if (!sameShape || this.filter.status !== "all" || !this.isConnected) {
       this.paint(texts);
       return;
@@ -1363,7 +1467,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       td.classList.remove("missing", "stale", "overridden", "present");
       td.classList.add(status);
       td.dataset.status = status;
-      td.classList.toggle("changed", status !== "overridden" && cellText(row, locale, this.pending).trim() !== (cell?.text ?? "").trim());
+      td.classList.toggle(
+        "changed",
+        status !== "overridden" && cellText(row, locale, this.pending).trim() !== (cell?.text ?? "").trim()
+      );
       const note = td.querySelector("[data-languages-note]");
       if (note && entry) {
         note.innerHTML = this.cellNoteHtml(row, entry, status);
@@ -1403,7 +1510,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       return "";
     }
     const title = this.t("languages.leave.title");
-    const action = guarded ? this.t(`confirm.unsaved.action.${held!.action}` as BuilderTextKey) : this.t("languages.leave.action.import");
+    const action = guarded
+      ? this.t(`confirm.unsaved.action.${held!.action}` as BuilderTextKey)
+      : this.t("languages.leave.action.import");
     return `<dialog class="db-confirm" role="alertdialog" aria-label="${esc(title)}" data-prompt data-unsaved-prompt>
       <h3>${esc(title)}</h3>
       <p>${esc(this.words.plural("languages.leave.body", Math.max(1, this.pendingCount), { action }))}</p>
@@ -1467,7 +1576,11 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       return;
     }
     const last = this.lastTyped;
-    const cell = last ? this.root.querySelector<HTMLElement>(`input[data-languages-cell="${quoteAttr(last.key)}"][data-languages-locale="${quoteAttr(last.locale)}"]`) : null;
+    const cell = last
+      ? this.root.querySelector<HTMLElement>(
+          `input[data-languages-cell="${quoteAttr(last.key)}"][data-languages-locale="${quoteAttr(last.locale)}"]`
+        )
+      : null;
     (cell ?? this.root.querySelector<HTMLElement>("[data-languages-search]"))?.focus();
   }
 
@@ -1480,9 +1593,13 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     }
     // The Confirm after this one, where focus goes once this one is gone: an author works down them.
     const buttons = [...this.root.querySelectorAll<HTMLElement>("[data-languages-reconcile]")];
-    const at = buttons.findIndex((button) => button.dataset.languagesReconcile === key && button.dataset.languagesLocale === locale);
+    const at = buttons.findIndex(
+      (button) => button.dataset.languagesReconcile === key && button.dataset.languagesLocale === locale
+    );
     const next = at >= 0 ? buttons[at + 1] : undefined;
-    const nextSelector = next ? `[data-languages-reconcile="${quoteAttr(next.dataset.languagesReconcile ?? "")}"][data-languages-locale="${quoteAttr(next.dataset.languagesLocale ?? "")}"]` : undefined;
+    const nextSelector = next
+      ? `[data-languages-reconcile="${quoteAttr(next.dataset.languagesReconcile ?? "")}"][data-languages-locale="${quoteAttr(next.dataset.languagesLocale ?? "")}"]`
+      : undefined;
     // Marked as the surface's own write so the change it raises is not repainted over the page;
     // only the row it touched (and the cards' figures) is drawn again.
     this.committing = true;
@@ -1500,7 +1617,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       // the filter that now shows nothing.
       const target =
         (nextSelector ? this.root.querySelector<HTMLElement>(nextSelector) : null) ??
-        this.root.querySelector<HTMLElement>(`[data-languages-cell="${quoteAttr(key)}"][data-languages-locale="${quoteAttr(locale)}"]`) ??
+        this.root.querySelector<HTMLElement>(
+          `[data-languages-cell="${quoteAttr(key)}"][data-languages-locale="${quoteAttr(locale)}"]`
+        ) ??
         this.root.querySelector<HTMLElement>("[data-languages-status]");
       target?.focus();
     }
@@ -1517,7 +1636,15 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       this.languageProblem = this.t("languages.refused");
     }
     this.paint();
-    this.root.querySelector<HTMLElement>(this.rootBlocked ? "[data-languages-root-discard]" : into === "rename" ? "[data-languages-rename-code]" : "[data-languages-add-code]")?.focus();
+    this.root
+      .querySelector<HTMLElement>(
+        this.rootBlocked
+          ? "[data-languages-root-discard]"
+          : into === "rename"
+            ? "[data-languages-rename-code]"
+            : "[data-languages-add-code]"
+      )
+      ?.focus();
   }
 
   private addLanguage(): void {
@@ -1537,7 +1664,13 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.languageProblem = undefined;
     // A form with no language declared names the one its strings are written in first, and stays in it.
     const first = languageEntries(config).length === 0;
-    if (!controller.localizationActions.addLocale(code, this.addLabel, first ? { sourceLocale: effectiveDefaultLocale(config) } : undefined)) {
+    if (
+      !controller.localizationActions.addLocale(
+        code,
+        this.addLabel,
+        first ? { sourceLocale: effectiveDefaultLocale(config) } : undefined
+      )
+    ) {
       this.languageRefused("add");
       return;
     }
@@ -1653,7 +1786,8 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     }
     const to = this.renameCode.trim();
     const issue = to === from ? undefined : languageRenameIssue(from, to, this.config());
-    const problem = to === from ? this.t("languages.rename.problem.same") : issue ? this.codeIssueText(issue) : undefined;
+    const problem =
+      to === from ? this.t("languages.rename.problem.same") : issue ? this.codeIssueText(issue) : undefined;
     if (problem) {
       this.renameProblem = problem;
       this.paint();
@@ -1695,7 +1829,11 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       this.paint();
       // The question went with the Make default pressed: focus goes back to the card, now the default.
       this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
-      this.say(this.t("languages.say.default", { name: supportedLocaleOptions(this.config()).find((option) => option.code === code)?.label ?? code }));
+      this.say(
+        this.t("languages.say.default", {
+          name: supportedLocaleOptions(this.config()).find((option) => option.code === code)?.label ?? code
+        })
+      );
     } else {
       this.pending.clear();
       for (const [key, cells] of held) {
@@ -1756,20 +1894,22 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.prunePending(texts);
     const config = this.config();
     const columns = translationColumns(config);
-    [this.languagesHtml(config, columns), this.switcherHtml(config, columns), this.textsHtml(config, columns)].forEach((html, index) => {
-      const live = cards[index]!;
-      const template = document.createElement("template");
-      template.innerHTML = html.trim();
-      const fresh = template.content.firstElementChild;
-      if (!fresh) {
-        return;
+    [this.languagesHtml(config, columns), this.switcherHtml(config, columns), this.textsHtml(config, columns)].forEach(
+      (html, index) => {
+        const live = cards[index]!;
+        const template = document.createElement("template");
+        template.innerHTML = html.trim();
+        const fresh = template.content.firstElementChild;
+        if (!fresh) {
+          return;
+        }
+        if (sameShape(live, fresh)) {
+          copyOnto(live, fresh);
+        } else {
+          live.replaceWith(fresh);
+        }
       }
-      if (sameShape(live, fresh)) {
-        copyOnto(live, fresh);
-      } else {
-        live.replaceWith(fresh);
-      }
-    });
+    );
     this.paintedKey = this.drawKey(texts);
     this.syncGuard();
   }
@@ -1854,7 +1994,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
    * (missing or source changed, and not the page's). The cell just typed in counts as answered.
    */
   private focusNextNeeded(from: HTMLInputElement): void {
-    const boxes = [...this.root.querySelectorAll<HTMLInputElement>("input[data-languages-cell][data-languages-locale]")];
+    const boxes = [
+      ...this.root.querySelectorAll<HTMLInputElement>("input[data-languages-cell][data-languages-locale]")
+    ];
     const start = boxes.indexOf(from);
     for (const box of boxes.slice(start + 1)) {
       const status = box.closest("td")?.dataset.status;
@@ -1867,7 +2009,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     }
     // Rows beyond the painted windows may still need a word: say so rather than "done". Only a
     // Show more below the cell counts; a filter hiding rows hides them on purpose.
-    const unpainted = [...this.root.querySelectorAll("[data-languages-more]")].some((more) => (from.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    const unpainted = [...this.root.querySelectorAll("[data-languages-more]")].some(
+      (more) => (from.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
     this.say(this.t(unpainted ? "languages.view.moreLeft" : "languages.view.done"));
   }
 
@@ -1916,7 +2060,13 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       // Undo and Redo are the form's, never a box's own (as on the canvas and in the inspector);
       // a modal dialog over the page (an exchange dialog, the Apply or Discard question) keeps them.
       const key = keyboard.key?.toLowerCase();
-      if ((keyboard.ctrlKey || keyboard.metaKey) && !keyboard.altKey && !keyboard.isComposing && (key === "z" || key === "y") && !target?.closest?.("dialog")) {
+      if (
+        (keyboard.ctrlKey || keyboard.metaKey) &&
+        !keyboard.altKey &&
+        !keyboard.isComposing &&
+        (key === "z" || key === "y") &&
+        !target?.closest?.("dialog")
+      ) {
         keyboard.preventDefault();
         this.flushTyped(target);
         this.stepHistory(key === "y" || keyboard.shiftKey ? "redo" : "undo");
@@ -1938,22 +2088,42 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
         if (this.view === "one") {
           this.focusNextNeeded(target as HTMLInputElement);
         }
-      } else if (keyboard.key === "Enter" && this.renaming !== undefined && target?.hasAttribute?.("data-languages-rename-code")) {
+      } else if (
+        keyboard.key === "Enter" &&
+        this.renaming !== undefined &&
+        target?.hasAttribute?.("data-languages-rename-code")
+      ) {
         keyboard.preventDefault();
         this.renameLanguage(this.renaming);
-      } else if (keyboard.key === "Escape" && this.menuOpen !== undefined && target?.closest?.("[data-languages-menu-wrap]")) {
+      } else if (
+        keyboard.key === "Escape" &&
+        this.menuOpen !== undefined &&
+        target?.closest?.("[data-languages-menu-wrap]")
+      ) {
         keyboard.preventDefault();
         const code = this.menuOpen;
         this.menuOpen = undefined;
         this.paint();
         this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
-      } else if (keyboard.key === "Escape" && this.confirmingRemoval !== undefined && target?.closest?.("[data-languages-confirm]")) {
+      } else if (
+        keyboard.key === "Escape" &&
+        this.confirmingRemoval !== undefined &&
+        target?.closest?.("[data-languages-confirm]")
+      ) {
         keyboard.preventDefault();
         this.keepLanguage();
-      } else if (keyboard.key === "Escape" && this.confirmingDefault !== undefined && target?.closest?.("[data-languages-default-confirm-box]")) {
+      } else if (
+        keyboard.key === "Escape" &&
+        this.confirmingDefault !== undefined &&
+        target?.closest?.("[data-languages-default-confirm-box]")
+      ) {
         keyboard.preventDefault();
         this.keepDefault();
-      } else if (keyboard.key === "Escape" && this.renaming !== undefined && target?.closest?.("[data-languages-rename-form]")) {
+      } else if (
+        keyboard.key === "Escape" &&
+        this.renaming !== undefined &&
+        target?.closest?.("[data-languages-rename-form]")
+      ) {
         keyboard.preventDefault();
         this.cancelRename();
       }
@@ -1992,7 +2162,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   }
 
   private emit<T>(type: string, detail?: T): void {
-    this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, ...(detail !== undefined ? { detail } : {}) }));
+    this.dispatchEvent(
+      new CustomEvent(type, { bubbles: true, composed: true, ...(detail !== undefined ? { detail } : {}) })
+    );
   }
 
   private answerPrompt(decision: "save" | "discard" | "stay"): void {
@@ -2079,7 +2251,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     }
     const goto = hit("[data-languages-goto]");
     if (goto) {
-      this.emit<BuilderLanguagesGotoDetail>("builder-languages-goto", { componentId: goto.dataset.languagesGoto ?? "" });
+      this.emit<BuilderLanguagesGotoDetail>("builder-languages-goto", {
+        componentId: goto.dataset.languagesGoto ?? ""
+      });
       return;
     }
     if (hit("[data-languages-export]")) {
@@ -2229,7 +2403,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       if (!row || !cellEditable(row, data.languagesLocale) || cellStatus(row, data.languagesLocale) === "overridden") {
         return;
       }
-      this.pending.set(data.languagesCell, { ...(this.pending.get(data.languagesCell) ?? {}), [data.languagesLocale]: target.value });
+      this.pending.set(data.languagesCell, {
+        ...(this.pending.get(data.languagesCell) ?? {}),
+        [data.languagesLocale]: target.value
+      });
       this.lastTyped = { key: data.languagesCell, locale: data.languagesLocale };
       this.refreshLive(target);
       return;
@@ -2302,7 +2479,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     if (!active) {
       return undefined;
     }
-    const attributes = active.getAttributeNames().filter((name) => name.startsWith("data-languages") || name.startsWith("data-unsaved"));
+    const attributes = active
+      .getAttributeNames()
+      .filter((name) => name.startsWith("data-languages") || name.startsWith("data-unsaved"));
     if (attributes.length === 0) {
       return undefined;
     }

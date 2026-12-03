@@ -28,7 +28,12 @@ const FORM: FormDefinition = {
     children: {
       content: [
         { id: "name", type: "text", configuration: { required: true } },
-        { id: "admin_note", type: "text", configuration: { required: true }, rules: { visibleWhen: 'host.role = "admin"' } },
+        {
+          id: "admin_note",
+          type: "text",
+          configuration: { required: true },
+          rules: { visibleWhen: 'host.role = "admin"' }
+        },
         { id: "region", type: "text", configuration: {}, rules: { value: 'coalesce(host.region, "none")' } }
       ]
     }
@@ -37,7 +42,10 @@ const FORM: FormDefinition = {
 
 function envelope(values: Record<string, unknown>): CanonicalSubmission {
   return {
-    versionContext: { form: { id: FORM.id, version: FORM.version }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
+    versionContext: {
+      form: { id: FORM.id, version: FORM.version },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    },
     submission: { locale: "en", values }
   };
 }
@@ -46,7 +54,15 @@ function renderer(seen: SubmissionPdfRenderInput[]): SubmissionPdfRenderer {
   return {
     async render(input) {
       seen.push(input);
-      return { bytes: new Uint8Array([37, 80, 68, 70]), pageCount: 1, layoutId: "default", layoutKind: "generated", signed: false, attached: [], warnings: [] };
+      return {
+        bytes: new Uint8Array([37, 80, 68, 70]),
+        pageCount: 1,
+        layoutId: "default",
+        layoutKind: "generated",
+        signed: false,
+        attached: [],
+        warnings: []
+      };
     },
     async verify() {
       return { signatures: [], attachments: [], warnings: [] };
@@ -73,7 +89,8 @@ async function make() {
   return { service, contexts, rendered };
 }
 
-const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
+const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] =>
+  errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
 
 describe("SubmissionService: a host context per call", () => {
   it("validate judges host. rules with the server's context, and as before without one", async () => {
@@ -94,18 +111,27 @@ describe("SubmissionService: a host context per call", () => {
 
   it("receive keeps the server's own calculation over the context, and prints with the same context", async () => {
     const { service, rendered } = await make();
-    const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ name: "N", region: "forged" }) }, { hostContext: { role: "user", region: "QC" } });
+    const { record } = await service.receive(
+      { submissionKey: crypto.randomUUID(), document: envelope({ name: "N", region: "forged" }) },
+      { hostContext: { role: "user", region: "QC" } }
+    );
     expect(record.status).toBe("accepted");
     expect(record.values).toEqual({ name: "N", region: "QC" });
     expect(record.clientDerived).toBeUndefined();
     expect(rendered.at(-1)?.hostContext).toEqual({ role: "user", region: "QC" });
 
-    const refused = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ name: "N" }) }, { hostContext: { role: "admin" } });
+    const refused = await service.receive(
+      { submissionKey: crypto.randomUUID(), document: envelope({ name: "N" }) },
+      { hostContext: { role: "admin" } }
+    );
     expect(refused.record.status).toBe("rejected");
     expect(codes(refused.record.errors)).toEqual(["admin_note:required"]);
 
     // Without one: the calculation is kept as sent and listed, as before.
-    const kept = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ name: "N", region: "forged" }) });
+    const kept = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelope({ name: "N", region: "forged" })
+    });
     expect(kept.record.values).toEqual({ name: "N", region: "forged" });
     expect(kept.record.clientDerived).toEqual(["region"]);
   });

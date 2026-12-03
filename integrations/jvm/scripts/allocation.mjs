@@ -13,7 +13,11 @@ const SKIPPED_FILES = new Set([
 // own dist/; packages/datum's dist/ holds none, so a stray one is reported as unclaimed.
 const SKIPPED_DIRS = new Set(["types"]);
 
-export const isBuilderFile = (file) => file === "datum-builder.js" || file === "datum-builder.css" || file.startsWith("datum-builder-") || file.startsWith("builder-fonts/");
+export const isBuilderFile = (file) =>
+  file === "datum-builder.js" ||
+  file === "datum-builder.css" ||
+  file.startsWith("datum-builder-") ||
+  file.startsWith("builder-fonts/");
 
 /**
  * @param {{distFiles: string[], pdfFeatureFiles: Set<string>, omittedFiles?: Set<string>}} input
@@ -39,7 +43,16 @@ export const allocateDistFiles = ({ distFiles, pdfFeatureFiles, omittedFiles = n
     if (pdfFeatureFiles.has(file)) {
       return "datum-pdf";
     }
-    if (file === "datum-wasm.js" || file === "datum-form.css" || file === "datum-form.js" || file.startsWith("datum-form-") || file === "datum-builder.css" || file === "datum-builder.js" || file.startsWith("datum-builder-") || top === "builder-fonts") {
+    if (
+      file === "datum-wasm.js" ||
+      file === "datum-form.css" ||
+      file === "datum-form.js" ||
+      file.startsWith("datum-form-") ||
+      file === "datum-builder.css" ||
+      file === "datum-builder.js" ||
+      file.startsWith("datum-builder-") ||
+      top === "builder-fonts"
+    ) {
       return "datum-ui";
     }
     return null;

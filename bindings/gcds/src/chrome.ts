@@ -2,7 +2,13 @@
  * The GC Design System button, error summary, journey page, language switcher and the host's
  * receipt on the engine's contract.
  */
-import type { ButtonFieldState, FieldAdapter, FormNoticeState, LiveBinding, SummaryEntry } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  ButtonFieldState,
+  FieldAdapter,
+  FormNoticeState,
+  LiveBinding,
+  SummaryEntry
+} from "../../../engine/form-engine/render/live/contract.js";
 import { busyButton, languageOf, type Hydrating, type Lit } from "./shared.js";
 
 type Hook<K extends keyof LiveBinding> = NonNullable<LiveBinding[K]>;
@@ -17,7 +23,12 @@ export function createChrome(lit: Lit): {
   const { html, nothing, ifDefined, ref } = lit;
 
   // The renderer hears the press by `data-button-action` on the element it lands on, a custom element included.
-  const buttonRole = (variant: string | undefined): string => (variant === "danger" ? "danger" : variant === "secondary" || variant === "light" || variant === "dark" ? "secondary" : "primary");
+  const buttonRole = (variant: string | undefined): string =>
+    variant === "danger"
+      ? "danger"
+      : variant === "secondary" || variant === "light" || variant === "dark"
+        ? "secondary"
+        : "primary";
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
@@ -80,8 +91,12 @@ export function createChrome(lit: Lit): {
       lang=${languageOf(state.locale)}
       @click=${{
         handleEvent(event: Event) {
-          const anchor = event.composedPath().find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
-          const entry = anchor ? entries.find((candidate) => candidate.href === anchor.getAttribute("href")) : undefined;
+          const anchor = event
+            .composedPath()
+            .find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
+          const entry = anchor
+            ? entries.find((candidate) => candidate.href === anchor.getAttribute("href"))
+            : undefined;
           if (entry) {
             event.preventDefault();
             event.stopPropagation();
@@ -103,9 +118,11 @@ export function createChrome(lit: Lit): {
   const notice: Hook<"notice"> = (n: FormNoticeState) => {
     const word = n.kindWord.replace(/\s*:?\s*$/, "");
     const tag = `h${Math.min(5, Math.max(2, n.headingLevel))}` as "h2" | "h3" | "h4" | "h5";
-    const body = html`${n.message !== undefined ? html`<gcds-text margin-bottom="0">${n.message}</gcds-text>` : nothing}${n.details.length > 0
-      ? html`<dl class="datum-gcds-receipt__details">${n.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-      : nothing}`;
+    const body = html`${n.message !== undefined ? html`<gcds-text margin-bottom="0">${n.message}</gcds-text>` : nothing}${
+      n.details.length > 0
+        ? html`<dl class="datum-gcds-receipt__details">${n.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+        : nothing
+    }`;
     const card = html`<gcds-notice notice-role=${NOTICE_ROLES[n.kind]} notice-title=${n.title !== undefined ? `${n.kindWord.trimEnd()} ${n.title}` : word} notice-title-tag=${tag}>${body}</gcds-notice>`;
     return n.echo
       ? html`<div class="datum-gcds-receipt" aria-hidden="true">${card}</div>`

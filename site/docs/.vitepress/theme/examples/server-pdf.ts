@@ -1,6 +1,17 @@
 /** A PDF from the server: the endpoint validates the envelope, renders the record with the PDF program and answers with the bytes. */
 import { SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript } from "./page";
-import { COUNTRIES, env, failed, json, pdfKernel, rejected, serverForm, validate, warningLines, type Envelope } from "./server-stand-in";
+import {
+  COUNTRIES,
+  env,
+  failed,
+  json,
+  pdfKernel,
+  rejected,
+  serverForm,
+  validate,
+  warningLines,
+  type Envelope
+} from "./server-stand-in";
 import type { ExampleSpec } from "./types";
 
 const ENDPOINT = "/api/submissions/pdf";

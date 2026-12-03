@@ -28,8 +28,21 @@ import { AWKWARD_MESSAGE, AWKWARD_NAME, SAMPLE_STARTED_AT, sampleReport } from "
 // A JSON Schema validator for the keywords REPORT_SCHEMA uses.
 
 const KNOWN = new Set([
-  "$schema", "$id", "$ref", "$defs", "title", "type", "enum", "const", "properties", "required", "additionalProperties",
-  "items", "minimum", "pattern", "oneOf"
+  "$schema",
+  "$id",
+  "$ref",
+  "$defs",
+  "title",
+  "type",
+  "enum",
+  "const",
+  "properties",
+  "required",
+  "additionalProperties",
+  "items",
+  "minimum",
+  "pattern",
+  "oneOf"
 ]);
 
 function typeOfValue(value: unknown): string {
@@ -50,7 +63,12 @@ function typeMatches(wanted: string, value: unknown): boolean {
   return wanted === actual || (wanted === "number" && actual === "integer");
 }
 
-function validate(schema: Record<string, unknown>, value: unknown, root: Record<string, unknown>, at: string): string[] {
+function validate(
+  schema: Record<string, unknown>,
+  value: unknown,
+  root: Record<string, unknown>,
+  at: string
+): string[] {
   for (const key of Object.keys(schema)) {
     if (!KNOWN.has(key)) {
       throw new Error(`The test validator does not know the keyword ${key}`);
@@ -92,7 +110,11 @@ function validate(schema: Record<string, unknown>, value: unknown, root: Record<
   if (typeof schema["minimum"] === "number" && typeof value === "number" && value < schema["minimum"]) {
     errors.push(`${at}: ${value} is below ${schema["minimum"]}`);
   }
-  if (typeof schema["pattern"] === "string" && typeof value === "string" && !new RegExp(schema["pattern"]).test(value)) {
+  if (
+    typeof schema["pattern"] === "string" &&
+    typeof value === "string" &&
+    !new RegExp(schema["pattern"]).test(value)
+  ) {
     errors.push(`${at}: ${JSON.stringify(value)} does not match ${schema["pattern"]}`);
   }
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
@@ -109,18 +131,27 @@ function validate(schema: Record<string, unknown>, value: unknown, root: Record<
       } else if (schema["additionalProperties"] === false) {
         errors.push(`${at}: unexpected ${key}`);
       } else if (typeof schema["additionalProperties"] === "object") {
-        errors.push(...validate(schema["additionalProperties"] as Record<string, unknown>, record[key], root, `${at}.${key}`));
+        errors.push(
+          ...validate(schema["additionalProperties"] as Record<string, unknown>, record[key], root, `${at}.${key}`)
+        );
       }
     }
   }
   if (Array.isArray(value) && schema["items"] !== undefined) {
-    value.forEach((item, index) => errors.push(...validate(schema["items"] as Record<string, unknown>, item, root, `${at}[${index}]`)));
+    value.forEach((item, index) =>
+      errors.push(...validate(schema["items"] as Record<string, unknown>, item, root, `${at}[${index}]`))
+    );
   }
   return errors;
 }
 
 function schemaErrors(value: unknown): string[] {
-  return validate(REPORT_SCHEMA as unknown as Record<string, unknown>, value, REPORT_SCHEMA as unknown as Record<string, unknown>, "$");
+  return validate(
+    REPORT_SCHEMA as unknown as Record<string, unknown>,
+    value,
+    REPORT_SCHEMA as unknown as Record<string, unknown>,
+    "$"
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -257,7 +288,12 @@ describe("the JSON report and its schema", () => {
     expect(schemaErrors(JSON.parse(renderJson(sampleReport())))).toEqual([]);
     const inProcess = { ...sampleReport(), program: null };
     expect(schemaErrors(JSON.parse(renderJson(inProcess)))).toEqual([]);
-    const empty = { ...sampleReport(), forms: [], summary: { scenarios: 0, passed: 0, failed: 0, skipped: 0, error: 0, parity: 0, problems: 0 }, verdict: "inconclusive" as const };
+    const empty = {
+      ...sampleReport(),
+      forms: [],
+      summary: { scenarios: 0, passed: 0, failed: 0, skipped: 0, error: 0, parity: 0, problems: 0 },
+      verdict: "inconclusive" as const
+    };
     expect(schemaErrors(JSON.parse(renderJson(empty)))).toEqual([]);
   });
 
@@ -270,7 +306,9 @@ describe("the JSON report and its schema", () => {
     delete missing["verdict"];
     expect(schemaErrors(missing)).toContain("$: missing verdict");
 
-    const nested = JSON.parse(renderJson(sampleReport())) as { forms: Array<{ scenarios: Array<Record<string, unknown>> }> };
+    const nested = JSON.parse(renderJson(sampleReport())) as {
+      forms: Array<{ scenarios: Array<Record<string, unknown>> }>;
+    };
     (nested.forms[0] as { scenarios: Array<Record<string, unknown>> }).scenarios[0]!["status"] = "great";
     expect(schemaErrors(nested).some((error) => error.includes(".status"))).toBe(true);
 
@@ -281,7 +319,11 @@ describe("the JSON report and its schema", () => {
 
   it("leaves the engine's own step and result objects open", () => {
     const report = sampleReport();
-    const extra = JSON.parse(renderJson(report)) as { forms: Array<{ scenarios: Array<{ sides: { runtime: { steps: Array<Record<string, unknown>> } & Record<string, unknown> } }> }> };
+    const extra = JSON.parse(renderJson(report)) as {
+      forms: Array<{
+        scenarios: Array<{ sides: { runtime: { steps: Array<Record<string, unknown>> } & Record<string, unknown> } }>;
+      }>;
+    };
     const side = extra.forms[0]!.scenarios[1]!.sides.runtime;
     side["futureDetail"] = true;
     side.steps[1]!["futureDetail"] = { nested: true };
@@ -290,7 +332,9 @@ describe("the JSON report and its schema", () => {
 
   it("is a draft 2020-12 schema whose references all resolve", () => {
     expect(REPORT_SCHEMA.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
-    const refs = [...JSON.stringify(REPORT_SCHEMA).matchAll(/"\$ref":"#\/\$defs\/([A-Za-z]+)"/g)].map((match) => match[1] as string);
+    const refs = [...JSON.stringify(REPORT_SCHEMA).matchAll(/"\$ref":"#\/\$defs\/([A-Za-z]+)"/g)].map(
+      (match) => match[1] as string
+    );
     expect(refs.length).toBeGreaterThan(10);
     for (const ref of refs) {
       expect(Object.keys(REPORT_SCHEMA.$defs)).toContain(ref);
@@ -323,9 +367,15 @@ describe("the JUnit report", () => {
     for (const suite of suites) {
       expect(suite.attrs["timestamp"]).toBe(SAMPLE_STARTED_AT);
       expect(childrenNamed(suite, "testcase").length).toBe(Number(suite.attrs["tests"]));
-      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "failure")).length).toBe(Number(suite.attrs["failures"]));
-      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "error")).length).toBe(Number(suite.attrs["errors"]));
-      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "skipped")).length).toBe(Number(suite.attrs["skipped"]));
+      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "failure")).length).toBe(
+        Number(suite.attrs["failures"])
+      );
+      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "error")).length).toBe(
+        Number(suite.attrs["errors"])
+      );
+      expect(childrenNamed(suite, "testcase").flatMap((node) => childrenNamed(node, "skipped")).length).toBe(
+        Number(suite.attrs["skipped"])
+      );
     }
     const main = suites[0] as XmlNode;
     expect(main.attrs["tests"]).toBe("6");
@@ -367,17 +417,25 @@ describe("the JUnit report", () => {
   it("words a scenario-level parity difference when no line differs", () => {
     const changed = sampleReport();
     const scenario = changed.forms[0]!.scenarios[4]!;
-    scenario.parity = { status: "differ", lines: [], scenario: { runtime: { status: "passed" }, kernel: { status: "error", reason: "scenario.driverFailed" } } };
+    scenario.parity = {
+      status: "differ",
+      lines: [],
+      scenario: { runtime: { status: "passed" }, kernel: { status: "error", reason: "scenario.driverFailed" } }
+    };
     const node = caseNamed(parseXml(renderJunit(changed)), AWKWARD_NAME);
     const failure = childrenNamed(node, "failure")[0] as XmlNode;
     expect(failure.attrs["type"]).toBe("parity");
-    expect(failure.attrs["message"]).toBe("The runtime came to passed and the kernel to error (scenario.driverFailed).");
+    expect(failure.attrs["message"]).toBe(
+      "The runtime came to passed and the kernel to error (scenario.driverFailed)."
+    );
   });
 
   it("writes an error scenario as an error and a skipped one as skipped, each with its reason worded", () => {
     const error = childrenNamed(caseNamed(root, "clock rule without today"), "error")[0] as XmlNode;
     expect(error.attrs["type"]).toBe("scenario.clockUnset");
-    expect(error.attrs["message"]).toBe("The form reads the current date, so the scenario must say which day it is: add a given today.");
+    expect(error.attrs["message"]).toBe(
+      "The form reads the current date, so the scenario must say which day it is: add a given today."
+    );
     const skipped = childrenNamed(caseNamed(root, "needs a host role"), "skipped")[0] as XmlNode;
     expect(skipped.attrs["message"]).toBe("Skipped: waiting on a host role");
   });
@@ -407,7 +465,9 @@ describe("the JUnit report", () => {
     expect(strictRoot.attrs["failures"]).toBe(String(Number(root.attrs["failures"]) + 1));
     for (const suite of childrenNamed(strictRoot, "testsuite")) {
       expect(childrenNamed(suite, "testcase").length).toBe(Number(suite.attrs["tests"]));
-      expect(childrenNamed(suite, "testcase").flatMap((entry) => childrenNamed(entry, "failure")).length).toBe(Number(suite.attrs["failures"]));
+      expect(childrenNamed(suite, "testcase").flatMap((entry) => childrenNamed(entry, "failure")).length).toBe(
+        Number(suite.attrs["failures"])
+      );
     }
   });
 
@@ -428,7 +488,10 @@ describe("the JUnit report", () => {
     const error = childrenNamed(node, "error")[0] as XmlNode;
     expect(error.attrs["message"]).toBe("2 problems in forms/broken.datum-test");
     expect(error.attrs["type"]).toBe("parse");
-    expect(error.text.split("\n")).toEqual(['3: Unknown statement "expekt".', "8: " + kernelFormTestMessage("expectedPath", { token: "!" })]);
+    expect(error.text.split("\n")).toEqual([
+      '3: Unknown statement "expekt".',
+      "8: " + kernelFormTestMessage("expectedPath", { token: "!" })
+    ]);
   });
 
   it("escapes names and messages: the parsed text equals the original, and the raw text has no bare special character", () => {
@@ -453,10 +516,19 @@ describe("the JUnit report", () => {
     const changed = sampleReport();
     const scenario = changed.forms[0]!.scenarios[1]!;
     scenario.sides.kernel = { ...scenario.sides.kernel!, status: "passed", steps: [{ line: 4, status: "passed" }] };
-    const failure = childrenNamed(caseNamed(parseXml(renderJunit(changed)), "total must be positive"), "failure")[0] as XmlNode;
+    const failure = childrenNamed(
+      caseNamed(parseXml(renderJunit(changed)), "total must be positive"),
+      "failure"
+    )[0] as XmlNode;
     expect(failure.text.split("\n").every((line) => line.includes("[runtime] "))).toBe(true);
 
-    const none = parseXml(renderJunit({ ...sampleReport(), forms: [], summary: { scenarios: 0, passed: 0, failed: 0, skipped: 0, error: 0, parity: 0, problems: 0 } }));
+    const none = parseXml(
+      renderJunit({
+        ...sampleReport(),
+        forms: [],
+        summary: { scenarios: 0, passed: 0, failed: 0, skipped: 0, error: 0, parity: 0, problems: 0 }
+      })
+    );
     expect(none.attrs["tests"]).toBe("0");
     expect(none.children).toEqual([]);
   });
@@ -469,7 +541,9 @@ describe("the Markdown report", () => {
 
   it("has the title, the run line and the totals", () => {
     expect(lines[0]).toBe("# Datum form tests: failed");
-    expect(text).toContain("Runner both | Program dist/datum-wasm.js (123456 B, sha256 01234567) | Started 2026-10-24T12:00:00.000Z | 1.2 s | Fail on failed");
+    expect(text).toContain(
+      "Runner both | Program dist/datum-wasm.js (123456 B, sha256 01234567) | Started 2026-10-24T12:00:00.000Z | 1.2 s | Fail on failed"
+    );
     expect(text).toContain("6 scenarios: 2 passed, 1 failed, 1 parity, 1 error, 1 skipped. 1 source with problems.");
     expect(renderMarkdown(sampleReport())).toBe(text);
     expect(text.endsWith("\n")).toBe(true);
@@ -484,8 +558,12 @@ describe("the Markdown report", () => {
     expect(lines).toContain("| Scenario | Runtime | Kernel | Result |");
     expect(lines).toContain("| adult sees the licence field | passed | passed | PASS |");
     expect(lines).toContain("| total must be positive | failed | failed | FAIL |");
-    expect(lines).toContain("| needs a host role | skipped (waiting on a host role) | skipped (waiting on a host role) | SKIP |");
-    expect(lines).toContain("| clock rule without today | error (scenario.clockUnset) | error (scenario.clockUnset) | ERROR |");
+    expect(lines).toContain(
+      "| needs a host role | skipped (waiting on a host role) | skipped (waiting on a host role) | SKIP |"
+    );
+    expect(lines).toContain(
+      "| clock rule without today | error (scenario.clockUnset) | error (scenario.clockUnset) | ERROR |"
+    );
     expect(lines).toContain("| second form works | passed | passed | PASS |");
     const parityRow = lines.find((line) => line.endsWith("| PARITY |")) as string;
     expect(parityRow).toBe("| a \\< b & \"quoted\" 'single' \\| c | passed | failed | PARITY |");
@@ -586,14 +664,35 @@ describe("the words", () => {
     for (const state of (states![1] as string).matchAll(/"([A-Za-z]+)"/g)) {
       found.add(`expect.${state[1]}`);
     }
-    expect([...found]).toEqual(expect.arrayContaining(["expect.unknownField", "expect.visible", "expect.notEmpty", "action.refused", "scenario.driverFailed", "scenario.tooManySteps", "unreplayable.clientDerived", "snapshot.failed"]));
+    expect([...found]).toEqual(
+      expect.arrayContaining([
+        "expect.unknownField",
+        "expect.visible",
+        "expect.notEmpty",
+        "action.refused",
+        "scenario.driverFailed",
+        "scenario.tooManySteps",
+        "unreplayable.clientDerived",
+        "snapshot.failed"
+      ])
+    );
     const missing = [...found].filter((code) => !hasWord(code));
     expect(missing).toEqual([]);
   });
 
   it("words every code in the table as a sentence, even with no params, without leaking undefined", () => {
     for (const code of wordedCodes()) {
-      for (const message of [stepMessage({ line: 1, status: "failed", code }), stepMessage({ line: 1, status: "failed", code, expected: 1, actual: 2, params: { path: "x", page: "p", op: "ne" } })]) {
+      for (const message of [
+        stepMessage({ line: 1, status: "failed", code }),
+        stepMessage({
+          line: 1,
+          status: "failed",
+          code,
+          expected: 1,
+          actual: 2,
+          params: { path: "x", page: "p", op: "ne" }
+        })
+      ]) {
         expect(message, code).toMatch(/\S/);
         expect(message, code).not.toMatch(/undefined|\[object|NaN/);
         expect(message, code).toMatch(/[.!]$/);
@@ -602,10 +701,14 @@ describe("the words", () => {
   });
 
   it("falls back to the code and the params as JSON for a code it does not know", () => {
-    expect(stepMessage({ line: 2, status: "failed", code: "expect.future", params: { a: 1, b: "two" } })).toBe('expect.future {"a":1,"b":"two"}');
+    expect(stepMessage({ line: 2, status: "failed", code: "expect.future", params: { a: 1, b: "two" } })).toBe(
+      'expect.future {"a":1,"b":"two"}'
+    );
     expect(stepMessage({ line: 2, status: "failed", code: "expect.future" })).toBe("expect.future");
     expect(stepMessage({ line: 2, status: "failed", code: "expect.future", params: {} })).toBe("expect.future");
-    expect(scenarioReasonMessage({ name: "n", status: "error", reason: "scenario.future", params: { x: true }, steps: [] })).toBe('scenario.future {"x":true}');
+    expect(
+      scenarioReasonMessage({ name: "n", status: "error", reason: "scenario.future", params: { x: true }, steps: [] })
+    ).toBe('scenario.future {"x":true}');
   });
 
   it("says only the status for a step with no code", () => {
@@ -617,47 +720,179 @@ describe("the words", () => {
   });
 
   it("words the expectations with their expected and actual values as compact JSON", () => {
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.visible", expected: true, actual: false, params: { path: "licence" } })).toBe('Expected "licence" to be visible, but it is hidden.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.value", expected: "ON", actual: null, params: { path: "province", op: "eq" } })).toBe('Expected "province" to be "ON", but it is null.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.value", expected: 2, actual: 2, params: { path: "n", op: "ne" } })).toBe('Expected "n" not to be 2, but it is.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.path", expected: ["a", "b"], actual: ["a", "c", "d"] })).toBe("Expected the path a > b, but it is a > c > d.");
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.pathEnd", expected: { end: "exit", last: "stop" }, actual: { end: "end" } })).toBe('Expected the path to end where it stops at the exit page "stop", but it runs off the end.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.rows", expected: 1, actual: 3, params: { path: "items" } })).toBe('Expected "items" to have 1 row, but it has 3 rows.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.error", expected: "required", actual: ["rule"], params: { path: "name" } })).toBe('Expected the error "required" on "name", but its errors are ["rule"].');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.error", expected: null, actual: [], params: { path: "name" } })).toBe('Expected an error on "name", but it has no error.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.noError", expected: [], actual: [{ path: "name", code: "required" }] })).toBe('Expected no errors, but found [{"path":"name","code":"required"}].');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" })).toBe("Expected the form to be accepted, but it was refused.");
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.layout", expected: "letter", actual: null })).toBe('Expected the PDF layout "letter", but the answers choose none.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.formula", expected: true, actual: false, params: { formula: "a > b" } })).toBe('The formula "a > b" is not true; it came to false.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.formula", expected: true, params: { formula: "a > b", evaluated: false } })).toBe('The formula "a > b" could not be evaluated.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.unknownField", params: { path: "items[3].qty", reason: "rowOutOfRange" } })).toBe('"items[3].qty" names a row the form does not have.');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.unknownField", params: { path: "nope" } })).toBe('The form has no field "nope".');
-    expect(stepMessage({ line: 1, status: "failed", code: "expect.onPath", expected: false, actual: true, params: { page: "p2" } })).toBe('Expected page "p2" to be off the path, but it is on it.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.visible",
+        expected: true,
+        actual: false,
+        params: { path: "licence" }
+      })
+    ).toBe('Expected "licence" to be visible, but it is hidden.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.value",
+        expected: "ON",
+        actual: null,
+        params: { path: "province", op: "eq" }
+      })
+    ).toBe('Expected "province" to be "ON", but it is null.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.value",
+        expected: 2,
+        actual: 2,
+        params: { path: "n", op: "ne" }
+      })
+    ).toBe('Expected "n" not to be 2, but it is.');
+    expect(
+      stepMessage({ line: 1, status: "failed", code: "expect.path", expected: ["a", "b"], actual: ["a", "c", "d"] })
+    ).toBe("Expected the path a > b, but it is a > c > d.");
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.pathEnd",
+        expected: { end: "exit", last: "stop" },
+        actual: { end: "end" }
+      })
+    ).toBe('Expected the path to end where it stops at the exit page "stop", but it runs off the end.');
+    expect(
+      stepMessage({ line: 1, status: "failed", code: "expect.rows", expected: 1, actual: 3, params: { path: "items" } })
+    ).toBe('Expected "items" to have 1 row, but it has 3 rows.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.error",
+        expected: "required",
+        actual: ["rule"],
+        params: { path: "name" }
+      })
+    ).toBe('Expected the error "required" on "name", but its errors are ["rule"].');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.error",
+        expected: null,
+        actual: [],
+        params: { path: "name" }
+      })
+    ).toBe('Expected an error on "name", but it has no error.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.noError",
+        expected: [],
+        actual: [{ path: "name", code: "required" }]
+      })
+    ).toBe('Expected no errors, but found [{"path":"name","code":"required"}].');
+    expect(
+      stepMessage({ line: 1, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" })
+    ).toBe("Expected the form to be accepted, but it was refused.");
+    expect(stepMessage({ line: 1, status: "failed", code: "expect.layout", expected: "letter", actual: null })).toBe(
+      'Expected the PDF layout "letter", but the answers choose none.'
+    );
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.formula",
+        expected: true,
+        actual: false,
+        params: { formula: "a > b" }
+      })
+    ).toBe('The formula "a > b" is not true; it came to false.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.formula",
+        expected: true,
+        params: { formula: "a > b", evaluated: false }
+      })
+    ).toBe('The formula "a > b" could not be evaluated.');
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.unknownField",
+        params: { path: "items[3].qty", reason: "rowOutOfRange" }
+      })
+    ).toBe('"items[3].qty" names a row the form does not have.');
+    expect(stepMessage({ line: 1, status: "failed", code: "expect.unknownField", params: { path: "nope" } })).toBe(
+      'The form has no field "nope".'
+    );
+    expect(
+      stepMessage({
+        line: 1,
+        status: "failed",
+        code: "expect.onPath",
+        expected: false,
+        actual: true,
+        params: { page: "p2" }
+      })
+    ).toBe('Expected page "p2" to be off the path, but it is on it.');
   });
 
   it("words skipped steps, refused actions and the other codes the runner emits", () => {
-    expect(stepMessage({ line: 4, status: "skipped", code: "unreplayable.host" })).toBe("Skipped: a rule reads the host context and the scenario gives no host value.");
-    expect(stepMessage({ line: 4, status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", path: "items" } })).toBe(
+    expect(stepMessage({ line: 4, status: "skipped", code: "unreplayable.host" })).toBe(
+      "Skipped: a rule reads the host context and the scenario gives no host value."
+    );
+    expect(
+      stepMessage({
+        line: 4,
+        status: "error",
+        code: "action.refused",
+        params: { action: "addRow", reason: "rows.max", path: "items" }
+      })
+    ).toBe(
       'The form refused the addRow action on "items": the collection already holds the most rows it may (maxRows).'
     );
-    expect(stepMessage({ line: 4, status: "error", code: "action.refused", params: { action: "change", reason: "change.off", path: "name" } })).toBe(
-      'The form refused the change action on "name": the Check answers step has its Change links off.'
+    expect(
+      stepMessage({
+        line: 4,
+        status: "error",
+        code: "action.refused",
+        params: { action: "change", reason: "change.off", path: "name" }
+      })
+    ).toBe('The form refused the change action on "name": the Check answers step has its Change links off.');
+    expect(stepMessage({ line: 4, status: "error", code: "action.failed", params: { message: "boom" } })).toBe(
+      "An action failed: boom."
     );
-    expect(stepMessage({ line: 4, status: "error", code: "action.failed", params: { message: "boom" } })).toBe("An action failed: boom.");
-    expect(stepMessage({ line: 4, status: "error", code: "snapshot.failed", params: { message: "boom" } })).toBe("The form's state could not be read after the last action: boom.");
+    expect(stepMessage({ line: 4, status: "error", code: "snapshot.failed", params: { message: "boom" } })).toBe(
+      "The form's state could not be read after the last action: boom."
+    );
   });
 
   it("words the scenario-level reasons, with their params", () => {
     const result = (reason: string, params?: Record<string, unknown>, status: "error" | "skipped" = "error") =>
       scenarioReasonMessage({ name: "n", status, reason, ...(params === undefined ? {} : { params }), steps: [] });
-    expect(result("scenario.clockUnset")).toBe("The form reads the current date, so the scenario must say which day it is: add a given today.");
-    expect(result("scenario.unknownJourney", { journey: "main" })).toBe('The form has no journey "main" (given journey).');
-    expect(result("scenario.badGiven", { given: "locale", locale: "fr" })).toBe('The form does not offer the locale "fr" (given locale).');
-    expect(result("scenario.badGiven", { given: "options", path: "province", reason: "noSource" })).toBe('The choices of "province" do not come from a data source, so given options cannot set them.');
-    expect(result("scenario.badGiven", { given: "options", path: "nope", reason: "unknownField" })).toBe('Given options names "nope", which the form does not have.');
-    expect(result("scenario.formulaInvalid", { problems: [{ code: "unknownFunction", where: "total.rules.value" }] })).toBe(
-      "The form's formulas do not compile (unknownFunction at total.rules.value), so there is no form to test."
+    expect(result("scenario.clockUnset")).toBe(
+      "The form reads the current date, so the scenario must say which day it is: add a given today."
     );
+    expect(result("scenario.unknownJourney", { journey: "main" })).toBe(
+      'The form has no journey "main" (given journey).'
+    );
+    expect(result("scenario.badGiven", { given: "locale", locale: "fr" })).toBe(
+      'The form does not offer the locale "fr" (given locale).'
+    );
+    expect(result("scenario.badGiven", { given: "options", path: "province", reason: "noSource" })).toBe(
+      'The choices of "province" do not come from a data source, so given options cannot set them.'
+    );
+    expect(result("scenario.badGiven", { given: "options", path: "nope", reason: "unknownField" })).toBe(
+      'Given options names "nope", which the form does not have.'
+    );
+    expect(
+      result("scenario.formulaInvalid", { problems: [{ code: "unknownFunction", where: "total.rules.value" }] })
+    ).toBe("The form's formulas do not compile (unknownFunction at total.rules.value), so there is no form to test.");
     expect(result("scenario.driverFailed")).toBe("This side could not be set up for the form.");
     expect(result("scenario.tooManySteps")).toBe("The scenario has more than 1000 statements.");
     expect(result("unreplayable.clock", undefined, "skipped")).toContain("today's date");
@@ -670,11 +905,19 @@ describe("the words", () => {
   it("words a parse problem with the engine's own sentence", () => {
     const problem = { code: "unknownStatement" as const, line: 3, start: 0, end: 6, params: { word: "expekt" } };
     expect(problemMessage(problem)).toBe(kernelFormTestMessage("unknownStatement", { word: "expekt" }));
-    expect(problemMessage({ code: "tooLong", line: 1, start: 0, end: 1 })).toBe("The tests are longer than 200000 characters.");
+    expect(problemMessage({ code: "tooLong", line: 1, start: 0, end: 1 })).toBe(
+      "The tests are longer than 200000 characters."
+    );
   });
 
   it("names the statuses and cuts long JSON", () => {
-    expect(["passed", "failed", "skipped", "error", "parity"].map((status) => statusWord(status as never))).toEqual(["PASS", "FAIL", "SKIP", "ERROR", "PARITY"]);
+    expect(["passed", "failed", "skipped", "error", "parity"].map((status) => statusWord(status as never))).toEqual([
+      "PASS",
+      "FAIL",
+      "SKIP",
+      "ERROR",
+      "PARITY"
+    ]);
     const long = compactJson("x".repeat(500));
     expect(long.length).toBe(160);
     expect(long.endsWith("…")).toBe(true);

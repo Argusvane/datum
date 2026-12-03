@@ -35,15 +35,29 @@ describe("the builder's fonts", () => {
   });
 
   it("is linked by <datum-form-builder load-fonts> and not without it", async () => {
-    const plain = document.createElement("datum-form-builder") as HTMLElement & { definition?: unknown; controller?: unknown };
+    const plain = document.createElement("datum-form-builder") as HTMLElement & {
+      definition?: unknown;
+      controller?: unknown;
+    };
     plain.definition = sampleDefinition();
     document.body.append(plain);
     await until(() => plain.controller);
-    expect([...document.querySelectorAll(`link[${BUILDER_FONT_ATTRIBUTE}]`)].some((link) => link.getAttribute(BUILDER_FONT_ATTRIBUTE)!.endsWith(BUILDER_FONTS_STYLESHEET))).toBe(false);
-    const loading = document.createElement("datum-form-builder") as HTMLElement & { definition?: unknown; controller?: unknown };
+    expect(
+      [...document.querySelectorAll(`link[${BUILDER_FONT_ATTRIBUTE}]`)].some((link) =>
+        link.getAttribute(BUILDER_FONT_ATTRIBUTE)!.endsWith(BUILDER_FONTS_STYLESHEET)
+      )
+    ).toBe(false);
+    const loading = document.createElement("datum-form-builder") as HTMLElement & {
+      definition?: unknown;
+      controller?: unknown;
+    };
     loading.setAttribute("load-fonts", "");
     loading.definition = sampleDefinition();
     document.body.append(loading);
-    await until(() => [...document.querySelectorAll(`link[${BUILDER_FONT_ATTRIBUTE}]`)].some((link) => link.getAttribute(BUILDER_FONT_ATTRIBUTE)!.endsWith(BUILDER_FONTS_STYLESHEET)));
+    await until(() =>
+      [...document.querySelectorAll(`link[${BUILDER_FONT_ATTRIBUTE}]`)].some((link) =>
+        link.getAttribute(BUILDER_FONT_ATTRIBUTE)!.endsWith(BUILDER_FONTS_STYLESHEET)
+      )
+    );
   });
 });

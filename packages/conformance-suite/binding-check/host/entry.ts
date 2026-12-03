@@ -29,7 +29,12 @@ export function createJourneyPageFeature(): ReturnType<typeof createBareJourneyP
 // CNV: the builder canvas's hooks (selection nodes, inert leaves, drop zones), which the tester lays over a fixture the way the builder does.
 export { buildCanvasHooks } from "../../../../engine/form-engine/builder/web-component/canvas-hooks.js";
 // PRT and PDF: the renderer's print path and the PDF theme ladder, for a binding's print and PDF themes.
-export { basicPrintTheme, datumPrintTheme, preparePrint, readPrintSource } from "../../../../engine/form-engine/render/print/index.js";
+export {
+  basicPrintTheme,
+  datumPrintTheme,
+  preparePrint,
+  readPrintSource
+} from "../../../../engine/form-engine/render/print/index.js";
 export { resolvePdfTheme, selectPdfTheme } from "../../../../engine/form-engine/render/pdf/pdf-theme.js";
 export { PdfThemeRegistry, pdfThemeLookup } from "../../../../engine/form-engine/render/pdf/pdf-theme-registry.js";
 
@@ -45,10 +50,27 @@ function stageOf(spec: string): ValidationStage {
   const [kind, a = "", b = ""] = spec.split(":");
   if (kind === "advice") {
     const severity = a as "warning" | "info" | "error";
-    return { id: `advice-${b}-${severity}`, version: "1", validate: () => ({ errors: [{ code: "advice", componentId: b, path: b, severity, stage: `advice-${b}-${severity}`, source: "client" }] }) } as unknown as ValidationStage;
+    return {
+      id: `advice-${b}-${severity}`,
+      version: "1",
+      validate: () => ({
+        errors: [
+          { code: "advice", componentId: b, path: b, severity, stage: `advice-${b}-${severity}`, source: "client" }
+        ]
+      })
+    } as unknown as ValidationStage;
   }
   if (kind === "remote") {
-    return { id: `remote-${a}`, version: "1", kind: "async", paths: () => [a], validate: () => new Promise<ValidationResult>((done) => pendingAnswers.push(() => done({ errors: [] } as unknown as ValidationResult))) } as unknown as ValidationStage;
+    return {
+      id: `remote-${a}`,
+      version: "1",
+      kind: "async",
+      paths: () => [a],
+      validate: () =>
+        new Promise<ValidationResult>((done) =>
+          pendingAnswers.push(() => done({ errors: [] } as unknown as ValidationResult))
+        )
+    } as unknown as ValidationStage;
   }
   throw new Error(`unknown fixture stage "${spec}"`);
 }
@@ -61,14 +83,24 @@ export function answerPending(): number {
 }
 
 /** A runtime for a fixture form: field constraints (and the fixture's own stages) as the validation pipeline, one submission mode, the eager journey engine. */
-export function createFormRuntime(definition: FormDefinition, config: { journeyEngine?: typeof EagerJourneyEngine; stages?: readonly string[] } = {}): FormRuntime {
+export function createFormRuntime(
+  definition: FormDefinition,
+  config: { journeyEngine?: typeof EagerJourneyEngine; stages?: readonly string[] } = {}
+): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "check", validate: true, sign: false, serverValidation: false });
   const compiled = compileFormDefinition(definition, {}).definition;
   return new FormRuntime(definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(compiled.root), ...(config.stages ?? []).map(stageOf)]),
-    versionContext: { formVersion: definition.version, schemaVersion: definition.schemaVersion, rendererVersion: "binding-check" },
+    validationPipeline: new ValidationPipeline([
+      createFieldConstraintsStage(compiled.root),
+      ...(config.stages ?? []).map(stageOf)
+    ]),
+    versionContext: {
+      formVersion: definition.version,
+      schemaVersion: definition.schemaVersion,
+      rendererVersion: "binding-check"
+    },
     ...(config.journeyEngine ? { journeyEngine: config.journeyEngine } : {})
   });
 }

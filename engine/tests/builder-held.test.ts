@@ -10,7 +10,10 @@ import { formLoad, hold, holds, newest, whileHeld } from "../form-engine/builder
 describe("hold", () => {
   it("holds while every fact reads as it did, and fails once one moves", () => {
     const state = { generation: 1, mode: "pdf" };
-    const ticket = hold(() => state.generation, () => state.mode);
+    const ticket = hold(
+      () => state.generation,
+      () => state.mode
+    );
     expect(ticket()).toBe(true);
     state.mode = "journeys";
     expect(ticket()).toBe(false);
@@ -45,13 +48,22 @@ describe("whileHeld", () => {
     let live = true;
     const ran: number[] = [];
     let dropped = 0;
-    const run = whileHeld(() => live, (value: number) => ran.push(value), () => (dropped += 1));
+    const run = whileHeld(
+      () => live,
+      (value: number) => ran.push(value),
+      () => (dropped += 1)
+    );
     run(1);
     live = false;
     run(2);
     expect(ran).toEqual([1]);
     expect(dropped).toBe(1);
-    expect(() => whileHeld(() => false, () => undefined)()).not.toThrow();
+    expect(() =>
+      whileHeld(
+        () => false,
+        () => undefined
+      )()
+    ).not.toThrow();
   });
 });
 

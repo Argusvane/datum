@@ -28,10 +28,7 @@ describe("canonical submission", () => {
 
     const canonical = canonicalizeSubmission(submission);
     expect(Object.keys(canonical.submission.values)).toEqual(["a", "z"]);
-    expect(Object.keys(canonical.versionContext.client.components ?? {})).toEqual([
-      "a",
-      "b"
-    ]);
+    expect(Object.keys(canonical.versionContext.client.components ?? {})).toEqual(["a", "b"]);
   });
 
   it("serializes deterministically", () => {
@@ -57,19 +54,38 @@ describe("canonical submission", () => {
 
   it("sorts keys by code unit, as the sandbox kernel does, where ICU collation would differ", () => {
     const envelope = {
-      versionContext: { form: { id: "f", version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
-      submission: { locale: "en", values: { B: 1, a: 2, Ab: 3, aa: 4, "a-b": 5, a_b: 6, "a.b": 7, "a b": 8, "\u{1F600}": 9, "\uFFFD": 10, z: 11 } }
+      versionContext: {
+        form: { id: "f", version: "1" },
+        client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+      },
+      submission: {
+        locale: "en",
+        values: { B: 1, a: 2, Ab: 3, aa: 4, "a-b": 5, a_b: 6, "a.b": 7, "a b": 8, "\u{1F600}": 9, "\uFFFD": 10, z: 11 }
+      }
     };
     const serialized = serializeCanonicalSubmission(envelope);
     expect(serialized).toBe(kernelStableStringify(envelope));
     expect(Object.keys(canonicalizeSubmission(envelope).submission.values)).toEqual([
-      "Ab", "B", "a", "a b", "a-b", "a.b", "a_b", "aa", "z", "\u{1F600}", "\uFFFD"
+      "Ab",
+      "B",
+      "a",
+      "a b",
+      "a-b",
+      "a.b",
+      "a_b",
+      "aa",
+      "z",
+      "\u{1F600}",
+      "\uFFFD"
     ]);
   });
 
   it("signs in RFC 8785, keys in code-unit order", () => {
     const envelope = {
-      versionContext: { form: { id: "f", version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+      versionContext: {
+        form: { id: "f", version: "1" },
+        client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+      },
       submission: { locale: "en", values: { B: 1, a: 2 } }
     };
     expect(signedCanonicalOf(envelope, "values")).toBe('{"B":1,"a":2}');

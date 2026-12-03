@@ -8,5 +8,8 @@ import { formTests } from "../../src/vitest.js";
 formTests(join(import.meta.dirname, "fixtures/main.json"), {
   name: "helper project: failing",
   tests: [join(import.meta.dirname, "fixtures/failing.datum-test")],
-  sources: ['test "never closed\n  expect applicant_name visible', 'test "half read"\n  expect applicant_name visible\n  this is not a statement']
+  sources: [
+    'test "never closed\n  expect applicant_name visible',
+    'test "half read"\n  expect applicant_name visible\n  this is not a statement'
+  ]
 });

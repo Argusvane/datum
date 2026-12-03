@@ -2,7 +2,13 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { settledPrintEdits, slotResetEdits, titleOnFirstPageEdits, slotEdits, type PrintEdit } from "../form-engine/builder/print/print-settings-model.js";
+import {
+  settledPrintEdits,
+  slotResetEdits,
+  titleOnFirstPageEdits,
+  slotEdits,
+  type PrintEdit
+} from "../form-engine/builder/print/print-settings-model.js";
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 
@@ -14,8 +20,16 @@ const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentD
 function controller(): BuilderController {
   return new BuilderController({
     componentTypes: [{ type: "text", label: "Text" }],
-    initialRoot: { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } },
-    componentDefinitions: [def("form", { capabilities: [], children: { slots: [{ id: "content", multiple: true }] } }), def("text")]
+    initialRoot: {
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    },
+    componentDefinitions: [
+      def("form", { capabilities: [], children: { slots: [{ id: "content", multiple: true }] } }),
+      def("text")
+    ]
   });
 }
 
@@ -25,7 +39,9 @@ function write(ctrl: BuilderController, edits: readonly PrintEdit[]): void {
   if (settled.length === 0) {
     return;
   }
-  ctrl.setProperties(settled.map((edit) => ({ componentId: ctrl.rootId(), propertyPath: edit.propertyPath, value: edit.value })));
+  ctrl.setProperties(
+    settled.map((edit) => ({ componentId: ctrl.rootId(), propertyPath: edit.propertyPath, value: edit.value }))
+  );
 }
 
 const stored = (ctrl: BuilderController): string => JSON.stringify(ctrl.snapshot().configuration);

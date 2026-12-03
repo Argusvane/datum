@@ -36,7 +36,12 @@ function threeSteps(): JourneyConfiguration {
         name: "Intake",
         pages: [
           { id: "about", title: "About you", components: ["fullName"] },
-          { id: "touch", title: "Keeping in touch", components: ["subscribe"], routes: [{ when: "subscribe", to: "mail" }] },
+          {
+            id: "touch",
+            title: "Keeping in touch",
+            components: ["subscribe"],
+            routes: [{ when: "subscribe", to: "mail" }]
+          },
           { id: "where", title: "Where", components: ["country"] },
           { id: "mail", title: "Mail", components: ["email"] }
         ]
@@ -49,12 +54,29 @@ function threeSteps(): JourneyConfiguration {
 /** The sample form plus `count` text questions, and one journey asking one per step. */
 function longJourney(count: number): FormDefinition {
   const base = sampleDefinition();
-  const questions = Array.from({ length: count }, (_, at) => ({ id: `q${at + 1}`, type: "text", configuration: { label: `Question ${at + 1}` } }));
+  const questions = Array.from({ length: count }, (_, at) => ({
+    id: `q${at + 1}`,
+    type: "text",
+    configuration: { label: `Question ${at + 1}` }
+  }));
   return {
     ...base,
-    root: { ...base.root, children: { ...base.root.children, content: [...(base.root.children!.content ?? []), ...questions] } },
+    root: {
+      ...base.root,
+      children: { ...base.root.children, content: [...(base.root.children!.content ?? []), ...questions] }
+    },
     journey: {
-      journeys: [{ id: "long", name: "Long", pages: questions.map((question, at) => ({ id: `s${at + 1}`, title: `Step ${at + 1}`, components: [question.id] })) }],
+      journeys: [
+        {
+          id: "long",
+          name: "Long",
+          pages: questions.map((question, at) => ({
+            id: `s${at + 1}`,
+            title: `Step ${at + 1}`,
+            components: [question.id]
+          }))
+        }
+      ],
       defaultJourneyId: "long"
     }
   };
@@ -82,7 +104,8 @@ function canvasRoot(element: DatumFormBuilderElement): ShadowRoot {
 }
 
 function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
+  const canvas = shell(element).querySelector("datum-builder-canvas") as
+    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
   return canvas?.previewRoot();
 }
 
@@ -119,7 +142,8 @@ async function tryIt(element: DatumFormBuilderElement): Promise<void> {
 /** What the map marks: the current step, the steps taken, and the lines taken. */
 function marks(element: DatumFormBuilderElement): { current: string[]; taken: string[]; lines: string[] } {
   const map = mapOf(element)!;
-  const names = (selector: string): string[] => [...map.querySelectorAll(selector)].map((group) => group.getAttribute("data-map-node")!.replace("page:", ""));
+  const names = (selector: string): string[] =>
+    [...map.querySelectorAll(selector)].map((group) => group.getAttribute("data-map-node")!.replace("page:", ""));
   return {
     current: names(".jm-page.is-current"),
     taken: names(".jm-page.is-taken"),
@@ -215,7 +239,11 @@ describe("Try it's Journey card holds the journey's map", () => {
     runtime.setValue("fullName", "Ada");
     expect((await runtime.nextPage!()).ok).toBe(true);
     await until(() => marks(element).current[0] === touch);
-    expect(marks(element)).toMatchObject({ current: [touch], taken: [about], lines: expect.arrayContaining(["start", `next:${about}`]) });
+    expect(marks(element)).toMatchObject({
+      current: [touch],
+      taken: [about],
+      lines: expect.arrayContaining(["start", `next:${about}`])
+    });
 
     // Subscribing routes past Where to Mail: that route's line is taken, Where is not marked.
     runtime.setValue("subscribe", true);
@@ -299,11 +327,15 @@ describe("Try it's Journey card holds the journey's map", () => {
 
     expect((await runtime.goToPage!(about!, { direction: "change" })).ok).toBe(true);
     await until(() => card(element)!.querySelector("[data-try-journey-returning]"));
-    expect(card(element)!.querySelector("[data-try-journey-returning]")!.textContent).toBe("1 About you · changing an answer. Continue returns to 3 Check your answers.");
+    expect(card(element)!.querySelector("[data-try-journey-returning]")!.textContent).toBe(
+      "1 About you · changing an answer. Continue returns to 3 Check your answers."
+    );
     expect(marks(element).current).toEqual([about]);
     // Open this step still opens the step the person is on.
     card(element)!.querySelector<HTMLElement>("[data-try-journey-show]")!.click();
-    await until(() => element.journeyMode!.view === "step" && element.journeyMode!.controller.selectedComponentId() === about);
+    await until(
+      () => element.journeyMode!.view === "step" && element.journeyMode!.controller.selectedComponentId() === about
+    );
   });
 });
 
@@ -311,10 +343,23 @@ describe("the map stays in its window", () => {
   /** Stands geometry in: the window is 360px tall, each step 80px below the one before, and a scrolled window moves them up. */
   function stubGeometry(element: DatumFormBuilderElement): { pageScrolls: Element[] } {
     const pageScrolls: Element[] = [];
-    (Element.prototype as unknown as { scrollIntoView: (this: Element) => void }).scrollIntoView = function (this: Element) {
+    (Element.prototype as unknown as { scrollIntoView: (this: Element) => void }).scrollIntoView = function (
+      this: Element
+    ) {
       pageScrolls.push(this);
     };
-    const rect = (top: number, height: number): DOMRect => ({ top, bottom: top + height, left: 0, right: 300, height, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    const rect = (top: number, height: number): DOMRect =>
+      ({
+        top,
+        bottom: top + height,
+        left: 0,
+        right: 300,
+        height,
+        width: 300,
+        x: 0,
+        y: top,
+        toJSON: () => ({})
+      }) as DOMRect;
     const window = windowOf(element)!;
     window.getBoundingClientRect = () => rect(0, 360);
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -349,7 +394,9 @@ describe("the map stays in its window", () => {
     await until(() => marks(element).current[0] === all[10]);
     // Step 11 lies at 60 + 10 * 80 = 860, below the 360px window: the window scrolled to bring it in.
     expect(window.scrollTop).toBeGreaterThan(0);
-    const step = [...window.querySelectorAll(".jm-page")].find((group) => group.getAttribute("data-map-node") === `page:${all[10]}`)!;
+    const step = [...window.querySelectorAll(".jm-page")].find(
+      (group) => group.getAttribute("data-map-node") === `page:${all[10]}`
+    )!;
     const top = step.getBoundingClientRect().top;
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top + 52).toBeLessThanOrEqual(360);
@@ -369,7 +416,9 @@ describe("the map stays in its window", () => {
     }
     await until(() => marks(element).current[0] === all[0]);
     // The first step lies at 60 in the window's own terms: scrolled back until it is in view, clear of the top edge.
-    const first = [...window.querySelectorAll(".jm-page")].find((group) => group.getAttribute("data-map-node") === `page:${all[0]}`)!;
+    const first = [...window.querySelectorAll(".jm-page")].find(
+      (group) => group.getAttribute("data-map-node") === `page:${all[0]}`
+    )!;
     expect(first.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     expect(window.scrollTop).toBeLessThan(60);
     expect(pageScrolls).toEqual([]);

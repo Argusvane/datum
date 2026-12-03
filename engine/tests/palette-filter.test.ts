@@ -4,7 +4,12 @@ import { rankCommands, type BuilderCommand } from "../form-engine/builder/palett
 
 /** The command palette's ranking. */
 
-const command = (id: string, label: string, group: BuilderCommand["group"], extra: Partial<BuilderCommand> = {}): BuilderCommand => ({
+const command = (
+  id: string,
+  label: string,
+  group: BuilderCommand["group"],
+  extra: Partial<BuilderCommand> = {}
+): BuilderCommand => ({
   id,
   label,
   group,
@@ -22,11 +27,20 @@ const commands: BuilderCommand[] = [
   command("go:dob", "Go to Date of birth", "go to", { keywords: ["dob"] })
 ];
 
-const ids = (query: string, recent: string[] = []): string[] => rankCommands(commands, query, recent).map((entry) => entry.command.id);
+const ids = (query: string, recent: string[] = []): string[] =>
+  rankCommands(commands, query, recent).map((entry) => entry.command.id);
 
 describe("rankCommands", () => {
   it("lists recent commands, then every group in order, for an empty query", () => {
-    expect(ids("", ["go:country"])).toEqual(["go:country", "workspace:logic", "add:date", "add:text", "go:dob", "edit:undo", "view:outline"]);
+    expect(ids("", ["go:country"])).toEqual([
+      "go:country",
+      "workspace:logic",
+      "add:date",
+      "add:text",
+      "go:dob",
+      "edit:undo",
+      "view:outline"
+    ]);
   });
 
   it("matches the label as a subsequence, word starts first", () => {

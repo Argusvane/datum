@@ -104,7 +104,9 @@ export interface SummaryTargetFeature extends LiveFeature {
 /** The first module that draws the place `entry` goes to (a Check answers row). */
 function ownTarget(entry: ErrorSummaryEntry, draw: DrawContext): { href: string; focus(): void } | undefined {
   for (const feature of (draw.live.options.features ?? []) as readonly SummaryTargetFeature[]) {
-    const target = feature.summaryTarget ? draw.live.call(`${feature.id}.summaryTarget`, entry.componentId, () => feature.summaryTarget?.(entry, draw)) : undefined;
+    const target = feature.summaryTarget
+      ? draw.live.call(`${feature.id}.summaryTarget`, entry.componentId, () => feature.summaryTarget?.(entry, draw))
+      : undefined;
     if (target !== undefined) {
       return target;
     }
@@ -126,7 +128,16 @@ function summaryEntries(draw: DrawContext): SummaryEntry[] {
   return draw.output.meta.errorSummary.entries.map((entry) => {
     const own = ownTarget(entry, draw);
     if (own !== undefined) {
-      return { href: own.href, targetPath: entry.targetPath, componentId: entry.componentId, label: entry.label, message: entry.message, text: entry.text, authored: entry.authored, focus: own.focus };
+      return {
+        href: own.href,
+        targetPath: entry.targetPath,
+        componentId: entry.componentId,
+        label: entry.label,
+        message: entry.message,
+        text: entry.text,
+        authored: entry.authored,
+        focus: own.focus
+      };
     }
     const field = fieldAt.get(entry.targetPath);
     const owner = byId.get(entry.componentId);
@@ -147,7 +158,9 @@ function summaryEntries(draw: DrawContext): SummaryEntry[] {
 /** Moves focus to the control an entry names: the field, else (a grid's own error, a cell error no row owns) the grid: its Add button where it can be pressed, else its first row control. */
 function focusEntry(live: LiveContext, entry: ErrorSummaryEntry): void {
   const fields = live.fields();
-  const field = fields.find((candidate) => candidate.state.valuePath === entry.targetPath) ?? fields.find((candidate) => candidate.state.componentId === entry.componentId && candidate.state.row === undefined);
+  const field =
+    fields.find((candidate) => candidate.state.valuePath === entry.targetPath) ??
+    fields.find((candidate) => candidate.state.componentId === entry.componentId && candidate.state.row === undefined);
   if (field) {
     live.focusField(field.key);
     return;
@@ -178,7 +191,11 @@ function findTabindex(scope: ParentNode, depth: number): HTMLElement | undefined
 
 /** Whether an element of the summary has not drawn itself yet (an undefined custom element, or one with an empty shadow root). */
 function stillDrawing(box: HTMLElement): boolean {
-  return Array.from(box.querySelectorAll("*")).some((element) => element.localName.includes("-") && (customElements.get(element.localName) === undefined || element.shadowRoot?.childElementCount === 0));
+  return Array.from(box.querySelectorAll("*")).some(
+    (element) =>
+      element.localName.includes("-") &&
+      (customElements.get(element.localName) === undefined || element.shadowRoot?.childElementCount === 0)
+  );
 }
 
 function reducedMotion(): boolean {
@@ -244,7 +261,11 @@ async function refocusWhenDrawn(live: LiveContext, box: HTMLElement, current: HT
   const better = findTabindex(box, 2);
   const active = live.root.activeElement;
   // Only while focus is still where the first move put it (or nowhere): the person has not gone elsewhere.
-  if (better !== undefined && better !== current && (active === null || active === box || active === current || box.contains(active))) {
+  if (
+    better !== undefined &&
+    better !== current &&
+    (active === null || active === box || active === current || box.contains(active))
+  ) {
     focusSummaryElement(better);
   }
 }
@@ -257,7 +278,10 @@ function openFirstError(live: LiveContext): void {
   }
   let changed = false;
   for (const feature of live.options.features ?? []) {
-    if (feature.reveal && live.call(`${feature.id}.reveal`, field.key, () => feature.reveal?.(field.state.reveal, live)) === true) {
+    if (
+      feature.reveal &&
+      live.call(`${feature.id}.reveal`, field.key, () => feature.reveal?.(field.state.reveal, live)) === true
+    ) {
       changed = true;
     }
   }

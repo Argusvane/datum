@@ -35,7 +35,16 @@ export function applyPanelControllers(shell: ShellInternals): void {
    * it. Synchronous: every panel is painted by the time this returns.
    */
   // The lazy panels only once their chunk has loaded; until then there is nothing to paint.
-  const panels = [shell.toolbarEl, shell.outlineEl, shell.fieldsEl, shell.canvasEl, shell.propertiesEl, shell.formSettingsEl, ...(shell.chromePanelEl ? [shell.chromePanelEl] : []), ...(shell.variablesPanelEl ? [shell.variablesPanelEl] : [])];
+  const panels = [
+    shell.toolbarEl,
+    shell.outlineEl,
+    shell.fieldsEl,
+    shell.canvasEl,
+    shell.propertiesEl,
+    shell.formSettingsEl,
+    ...(shell.chromePanelEl ? [shell.chromePanelEl] : []),
+    ...(shell.variablesPanelEl ? [shell.variablesPanelEl] : [])
+  ];
   for (const panel of panels) {
     panel.suspendPaints();
   }
@@ -90,7 +99,14 @@ export function syncInspection(shell: ShellInternals): void {
   const mode = shell.activeMode;
   const props = shell.propertiesEl;
   const canvas = shell.canvasEl as DatumBuilderCanvasElement;
-  if (!mode.inspection && !mode.inspectorActions && !shell.inspected && props.modeActions.length === 0 && !canvas.deleteAction && !canvas.selectionGuard) {
+  if (
+    !mode.inspection &&
+    !mode.inspectorActions &&
+    !shell.inspected &&
+    props.modeActions.length === 0 &&
+    !canvas.deleteAction &&
+    !canvas.selectionGuard
+  ) {
     return;
   }
   // While a move waits on the prompt, it takes the latest say once the prompt is answered.
@@ -101,13 +117,15 @@ export function syncInspection(shell: ShellInternals): void {
   const said = mode.inspection?.();
   const routed = said && said.controller !== own ? said : undefined;
   const current = shell.inspected;
-  const moved = !current || !routed || current.controller !== routed.controller || current.componentId !== routed.componentId;
+  const moved =
+    !current || !routed || current.controller !== routed.controller || current.componentId !== routed.componentId;
   if (current && current.controller.hasPendingChanges(current.componentId) && (moved || shell.inspectPinned)) {
     if (shell.inspectPinned) {
       return;
     }
     // Moved by a path that did not ask: asked now, the inspector still on the draft.
-    holdInspected(shell, 
+    holdInspected(
+      shell,
       () => syncInspection(shell),
       () => {
         const back = current.via;
@@ -143,7 +161,11 @@ export function syncInspection(shell: ShellInternals): void {
       }
       // Every time: the panels' re-pointing sets the mode's own (each setter paints only on a change).
       applyInspectorSettings(shell, modeOwning(shell, routed.controller));
-      shell.inspected = { controller: routed.controller, componentId: routed.componentId, via: own.selectedComponentId() };
+      shell.inspected = {
+        controller: routed.controller,
+        componentId: routed.componentId,
+        via: own.selectedComponentId()
+      };
     } else {
       if (wasRouted) {
         if (props.controller !== own) {
@@ -162,7 +184,10 @@ export function syncInspection(shell: ShellInternals): void {
     props.modeActions = actions;
     const standIn = actions.find((action) => action.deleteLabel !== undefined);
     const selected = own.selectedComponentId();
-    canvas.deleteAction = standIn && selected !== undefined ? { componentId: selected, label: standIn.deleteLabel!, run: standIn.run } : undefined;
+    canvas.deleteAction =
+      standIn && selected !== undefined
+        ? { componentId: selected, label: standIn.deleteLabel!, run: standIn.run }
+        : undefined;
   } finally {
     props.resumePaints();
   }
@@ -173,7 +198,10 @@ export function syncInspection(shell: ShellInternals): void {
 
 /** The mode whose controller `controller` is (the form's for the builder's own), for the inspector's settings. */
 export function modeOwning(shell: ShellInternals, controller: BuilderController): BuilderMode {
-  return [...shell.modeMap.values()].find((mode) => mode.controller === controller) ?? shell.modeMap.get(PRIMARY_BUILDER_MODE)!;
+  return (
+    [...shell.modeMap.values()].find((mode) => mode.controller === controller) ??
+    shell.modeMap.get(PRIMARY_BUILDER_MODE)!
+  );
 }
 
 /** The inspector's settings for a tree of `mode`'s, as {@link applyPanelControllersInner} sets them for the mode on the page. */
@@ -203,7 +231,14 @@ export function holdInspected(shell: ShellInternals, run: () => void, stay: () =
   }
   // Asked for the mode on the page: one the host removes (or that gives the page back) while the
   // prompt is up takes the move with it, and the answer then settles only the draft.
-  shell.inspectHold = { held: { controller: held.controller, componentId: held.componentId }, next: whileHeld(hold(() => shell.activeMode), run), stay };
+  shell.inspectHold = {
+    held: { controller: held.controller, componentId: held.componentId },
+    next: whileHeld(
+      hold(() => shell.activeMode),
+      run
+    ),
+    stay
+  };
   // The controller's own prompt: a move away from its selection, which holds for its draft.
   held.controller.requestSelect(undefined);
   return false;
@@ -232,14 +267,23 @@ export function listenInspected(shell: ShellInternals, controller: BuilderContro
     const hold = shell.inspectHold;
     if (hold && hold.held.controller === controller) {
       // Keep editing, or an Apply refused: no prompt, the draft still there, the selection kept.
-      if (!controller.unsavedChangesPrompt() && controller.selectedComponentId() === hold.held.componentId && controller.hasPendingChanges(hold.held.componentId)) {
+      if (
+        !controller.unsavedChangesPrompt() &&
+        controller.selectedComponentId() === hold.held.componentId &&
+        controller.hasPendingChanges(hold.held.componentId)
+      ) {
         shell.inspectHold = undefined;
         hold.stay();
       }
       return;
     }
     // A draft kept in view after its selection went (Keep editing) follows the mode once settled.
-    if (shell.inspectPinned && !event.live && shell.inspected && !controller.hasPendingChanges(shell.inspected.componentId)) {
+    if (
+      shell.inspectPinned &&
+      !event.live &&
+      shell.inspected &&
+      !controller.hasPendingChanges(shell.inspected.componentId)
+    ) {
       syncInspection(shell);
     }
   });
@@ -288,7 +332,8 @@ export function syncInspectGuard(shell: ShellInternals, controller: BuilderContr
   const offChange = controller.on("change", () => {
     // The guard's hold, asked as the inspector's own prompt; its answer answers the hold.
     if (controller.unsavedChangesPrompt()?.external?.id === INSPECTED_LEAVE_GUARD && shell.inspectHold === undefined) {
-      holdInspected(shell, 
+      holdInspected(
+        shell,
         () => controller.answerUnsavedChangesPrompt("save"),
         () => controller.answerUnsavedChangesPrompt("stay")
       );
@@ -347,13 +392,15 @@ export function applyPanelControllersInner(shell: ShellInternals, controller: Bu
     // What the Variables panel lists is the mode's to say too; unset, it follows `primary`.
     shell.variablesPanelEl.modeSyntax = shell.activeMode.variables;
     // In the Journeys workspace the journey's own tree (pages, its own nodes) feeds the condition paths.
-    shell.variablesPanelEl.journeyController = shell.activeMode.id === DESIGNER_WORKSPACES.journeys ? controller : undefined;
+    shell.variablesPanelEl.journeyController =
+      shell.activeMode.id === DESIGNER_WORKSPACES.journeys ? controller : undefined;
   }
   // Other modes' rows on the form's settings, drawn on the form's own tab.
   shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
   // What the Form panel calls what it edits: the form, or the mode's own word for a document.
   shell.formSettingsEl.settingsLabel =
-    shell.activeMode.inspector?.settingsLabel ?? (primary ? workspaceLabel(shell, "form") : modeLabel(shell, shell.activeMode));
+    shell.activeMode.inspector?.settingsLabel ??
+    (primary ? workspaceLabel(shell, "form") : modeLabel(shell, shell.activeMode));
   applyPanelIcons(shell);
   if (shell.pointedController !== controller) {
     shell.pointedController = controller;

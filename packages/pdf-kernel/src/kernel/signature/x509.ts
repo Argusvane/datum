@@ -6,7 +6,21 @@
  * re-encoded. Nothing here verifies anything; that is the host's platform crypto.
  */
 import { PdfKernelError } from "@argusvane/datum-engine/render";
-import { OID, TAG, bytesEqual, children, content, expect, raw, read, readOid, readString, readTime, toHex, type Tlv } from "./der.js";
+import {
+  OID,
+  TAG,
+  bytesEqual,
+  children,
+  content,
+  expect,
+  raw,
+  read,
+  readOid,
+  readString,
+  readTime,
+  toHex,
+  type Tlv
+} from "./der.js";
 
 export type PdfSignatureAlgorithmId = "RSASSA-PKCS1-v1_5-SHA256" | "ECDSA-P256-SHA256" | "ECDSA-P384-SHA256";
 
@@ -45,7 +59,17 @@ const RDN_LABELS: Record<string, string> = {
   [OID.emailAddress]: "E"
 };
 
-const KEY_USAGE_BITS = ["digitalSignature", "nonRepudiation", "keyEncipherment", "dataEncipherment", "keyAgreement", "keyCertSign", "cRLSign", "encipherOnly", "decipherOnly"];
+const KEY_USAGE_BITS = [
+  "digitalSignature",
+  "nonRepudiation",
+  "keyEncipherment",
+  "dataEncipherment",
+  "keyAgreement",
+  "keyCertSign",
+  "cRLSign",
+  "encipherOnly",
+  "decipherOnly"
+];
 
 /** `CN=…, O=…, C=…` in certificate order; other attribute types shown by their dotted id. */
 export function nameText(bytes: Uint8Array, name: Tlv): { text: string; commonName?: string } {
@@ -205,7 +229,10 @@ export function signatureAlgorithmFor(certificate: ParsedCertificate): PdfSignat
     if (certificate.curve === OID.secp384r1) {
       return "ECDSA-P384-SHA256";
     }
-    throw new PdfKernelError("signature", `Unsupported elliptic curve ${certificate.curve ?? "(unnamed)"}; use P-256 or P-384`);
+    throw new PdfKernelError(
+      "signature",
+      `Unsupported elliptic curve ${certificate.curve ?? "(unnamed)"}; use P-256 or P-384`
+    );
   }
   if (certificate.keyAlgorithm === OID.rsassaPss) {
     throw new PdfKernelError("signature", "RSASSA-PSS keys are not supported; use an RSA (PKCS#1) or EC certificate");
@@ -214,16 +241,30 @@ export function signatureAlgorithmFor(certificate: ParsedCertificate): PdfSignat
 }
 
 /** The certificate a SignerInfo's IssuerAndSerialNumber names, if it is among the given ones. */
-export function findByIssuerSerial(certificates: readonly ParsedCertificate[], issuerTlv: Uint8Array, serialTlv: Uint8Array): ParsedCertificate | undefined {
-  return certificates.find((certificate) => bytesEqual(certificate.issuerTlv, issuerTlv) && bytesEqual(certificate.serialTlv, serialTlv));
+export function findByIssuerSerial(
+  certificates: readonly ParsedCertificate[],
+  issuerTlv: Uint8Array,
+  serialTlv: Uint8Array
+): ParsedCertificate | undefined {
+  return certificates.find(
+    (certificate) => bytesEqual(certificate.issuerTlv, issuerTlv) && bytesEqual(certificate.serialTlv, serialTlv)
+  );
 }
 
 /** The certificate a SignerInfo's `[0] subjectKeyIdentifier` names, if it is among the given ones. */
-export function findBySubjectKeyId(certificates: readonly ParsedCertificate[], keyId: Uint8Array): ParsedCertificate | undefined {
-  return certificates.find((certificate) => certificate.subjectKeyId !== undefined && bytesEqual(certificate.subjectKeyId, keyId));
+export function findBySubjectKeyId(
+  certificates: readonly ParsedCertificate[],
+  keyId: Uint8Array
+): ParsedCertificate | undefined {
+  return certificates.find(
+    (certificate) => certificate.subjectKeyId !== undefined && bytesEqual(certificate.subjectKeyId, keyId)
+  );
 }
 
 /** Whether a leaf's issuer is among the certificates (by name), or the leaf signs itself. */
 export function chainNamesIssuer(leaf: ParsedCertificate, certificates: readonly ParsedCertificate[]): boolean {
-  return leaf.selfSigned || certificates.some((candidate) => candidate !== leaf && bytesEqual(candidate.subjectTlv, leaf.issuerTlv));
+  return (
+    leaf.selfSigned ||
+    certificates.some((candidate) => candidate !== leaf && bytesEqual(candidate.subjectTlv, leaf.issuerTlv))
+  );
 }

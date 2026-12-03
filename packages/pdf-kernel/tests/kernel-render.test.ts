@@ -13,7 +13,16 @@ describe("renderDocument", () => {
         { id: "lv", kind: "labelValue", label: "First name", value: [{ text: "Ada" }], arrangement: "stacked" },
         paragraph("p", "Thank you for your application — we will be in touch.")
       ],
-      { metadata: { title: "Intake", lang: "en-CA", textDirection: "ltr", subject: "Forms", author: "Datum", keywords: ["a", "b"] } }
+      {
+        metadata: {
+          title: "Intake",
+          lang: "en-CA",
+          textDirection: "ltr",
+          subject: "Forms",
+          author: "Datum",
+          keywords: ["a", "b"]
+        }
+      }
     );
     const first = await renderDocument(doc, await fonts(), ENV);
     const second = await renderDocument(doc, await fonts(), ENV);
@@ -81,7 +90,11 @@ describe("renderDocument", () => {
     const pack = await fonts();
     // The serif family (DejaVu Serif) has no Arabic; the sans family does. The theme names it as the Arabic fallback.
     const doc = document([paragraph("p", "Serif text with Arabic مرحبا inside")], {
-      typography: { ...DEFAULT_PDF_TYPOGRAPHY, body: { family: "serif", size: 10, lineHeight: 1.35 }, fallbacks: { Arab: "sans-serif" } }
+      typography: {
+        ...DEFAULT_PDF_TYPOGRAPHY,
+        body: { family: "serif", size: 10, lineHeight: 1.35 },
+        fallbacks: { Arab: "sans-serif" }
+      }
     });
     const rendered = await renderDocument(doc, pack, ENV);
     expect(rendered.warnings).toEqual([]);
@@ -105,7 +118,11 @@ describe("renderDocument", () => {
         { id: "img", kind: "image", resourceId: "logo", alt: "Logo", width: 50 },
         { id: "missing", kind: "image", resourceId: "remote", alt: "Remote" }
       ],
-      { resources: { images: { logo: { type: "image/png", data: RED_PNG_BASE64 }, remote: { url: "https://example.test/x.png" } } } }
+      {
+        resources: {
+          images: { logo: { type: "image/png", data: RED_PNG_BASE64 }, remote: { url: "https://example.test/x.png" } }
+        }
+      }
     );
     const rendered = await renderDocument(doc, await fonts(), ENV);
     expect(rendered.warnings.map((w) => w.code).sort()).toEqual(["image.unavailable", "image.unresolved"]);

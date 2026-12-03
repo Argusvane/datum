@@ -55,7 +55,9 @@ describe("live files: the write guard is asked again when the storage answers", 
   it("writes nothing when a submission started while the file was being stored, and says so", async () => {
     quiet();
     const slow = slowStorage();
-    const { runtime, form, errors } = await mounted(single(), { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const { runtime, form, errors } = await mounted(single(), {
+      features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     handed.get("doc")?.files?.([file("a.txt")]);
     await settled(form);
     form.setBusy("submitting", true);
@@ -70,7 +72,10 @@ describe("live files: the write guard is asked again when the storage answers", 
     quiet();
     const slow = slowStorage();
     const definition = single({ rules: { readonlyWhen: 'lock = "yes"' } });
-    const { runtime, form, errors } = await mounted(definition, { runtime: runtimeOf(definition), features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const { runtime, form, errors } = await mounted(definition, {
+      runtime: runtimeOf(definition),
+      features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     handed.get("doc")?.files?.([file("a.txt")]);
     await settled(form);
     runtime.setValue("lock", "yes");
@@ -82,7 +87,10 @@ describe("live files: the write guard is asked again when the storage answers", 
   });
 
   it("takes no drop while a submission is in flight", async () => {
-    const { runtime, root, form } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc" } }]), { features: [createFilesFeature()] });
+    const { runtime, root, form } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc" } }]),
+      { features: [createFilesFeature()] }
+    );
     form.setBusy("submitting", true);
     await settled(form);
     const event = drop(wrapper(root, "doc").querySelector(".face") as Element, [file("d.txt")]);
@@ -94,7 +102,9 @@ describe("live files: the write guard is asked again when the storage answers", 
   it("keeps the latest pick of a single-file field when an earlier pick's storage answers after it", async () => {
     quiet();
     const slow = slowStorage();
-    const { runtime, form, errors } = await mounted(single(), { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const { runtime, form, errors } = await mounted(single(), {
+      features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     handed.get("doc")?.files?.([file("old.txt")]);
     await settled(form);
     handed.get("doc")?.files?.([file("new.txt")]);
@@ -112,7 +122,9 @@ describe("live files: the write guard is asked again when the storage answers", 
     quiet();
     const slow = slowStorage();
     const definition = single({ configuration: { label: "Doc", storage: "bucket", multiple: true } });
-    const { runtime, form } = await mounted(definition, { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const { runtime, form } = await mounted(definition, {
+      features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     handed.get("doc")?.files?.([file("one.txt")]);
     await settled(form);
     handed.get("doc")?.files?.([file("two.txt")]);
@@ -121,12 +133,17 @@ describe("live files: the write guard is asked again when the storage answers", 
     await drained(form);
     slow.answer();
     await drained(form);
-    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((attachment) => attachment.name)).toEqual(["two.txt", "one.txt"]);
+    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((attachment) => attachment.name)).toEqual([
+      "two.txt",
+      "one.txt"
+    ]);
   });
 
   it("still writes a pick that lands while the form takes answers", async () => {
     const slow = slowStorage();
-    const { runtime, form } = await mounted(single(), { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const { runtime, form } = await mounted(single(), {
+      features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     handed.get("doc")?.files?.([file("a.txt")]);
     await settled(form);
     slow.answer();
@@ -158,13 +175,23 @@ describe("live files: a file field in a data grid row writes to its own row", ()
     const definition = grid();
     const runtime = runtimeOf(definition);
     runtime.addRows("items", [{ who: "A" }, { who: "B" }, { who: "C" }]);
-    const m = await mounted(definition, { runtime, features: [createDataGridFeature(), createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    const m = await mounted(definition, {
+      runtime,
+      features: [createDataGridFeature(), createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })]
+    });
     await settled(m.form);
-    const keyB = [...handed.keys()].find((key) => m.root.querySelector(`[data-instance="${CSS.escape(key)}"]`)?.getAttribute("data-value-path") === "items[1].doc");
+    const keyB = [...handed.keys()].find(
+      (key) =>
+        m.root.querySelector(`[data-instance="${CSS.escape(key)}"]`)?.getAttribute("data-value-path") === "items[1].doc"
+    );
     expect(keyB).toBeDefined();
     handed.get(keyB as string)?.files?.([file("B-passport.txt")]);
     await settled(m.form);
-    const rows = () => (runtime.rows("items") as Array<{ who?: string; doc?: { name: string } }>).map((entry) => ({ who: entry.who, doc: entry.doc?.name }));
+    const rows = () =>
+      (runtime.rows("items") as Array<{ who?: string; doc?: { name: string } }>).map((entry) => ({
+        who: entry.who,
+        doc: entry.doc?.name
+      }));
     return { ...m, runtime, slow, rows };
   }
 
@@ -214,17 +241,26 @@ describe("live files: an attachment's Remove is bound to that file", () => {
     const definition = definitionOf([{ id: "f", type: "file", configuration: { label: "Files", multiple: true } }]);
     const runtime = runtimeOf(definition);
     const binding = createDatumBinding();
-    const { root, form } = await mounted(definition, { runtime, binding, datum: binding, features: createDatumFeatures() });
+    const { root, form } = await mounted(definition, {
+      runtime,
+      binding,
+      datum: binding,
+      features: createDatumFeatures()
+    });
     runtime.setValue("f", [attachment("A.txt"), attachment("B.txt"), attachment("C.txt")]);
     await settled(form);
-    const names = (): string[] => Array.from(root.querySelectorAll(".datum-form__file-name"), (name) => name.textContent ?? "");
+    const names = (): string[] =>
+      Array.from(root.querySelectorAll(".datum-form__file-name"), (name) => name.textContent ?? "");
     const rowB = root.querySelectorAll(".datum-form__file-item")[1];
     const button = root.querySelector<HTMLButtonElement>(".datum-form__file-remove") as HTMLButtonElement;
     button.focus();
     button.click();
     button.click();
     await settled(form);
-    expect((runtime.state().values["f"] as Array<{ name: string }>).map((entry) => entry.name)).toEqual(["B.txt", "C.txt"]);
+    expect((runtime.state().values["f"] as Array<{ name: string }>).map((entry) => entry.name)).toEqual([
+      "B.txt",
+      "C.txt"
+    ]);
     expect(names()).toEqual(["B.txt", "C.txt"]);
     // The row went with its file; the rows after it kept their elements.
     expect(button.isConnected).toBe(false);

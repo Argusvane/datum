@@ -64,15 +64,25 @@ export const builderSaveExample: ExampleSpec = {
       serverRevision = 3;
       const { withBase } = await import("vitepress");
       const definition = await fetch(withBase("/forms/customer-intake.json")).then((response) => response.json());
-      return { body: { revision: serverRevision, definition }, log: [`GET ${FORM_ADDRESS}  revision ${serverRevision}`] };
+      return {
+        body: { revision: serverRevision, definition },
+        log: [`GET ${FORM_ADDRESS}  revision ${serverRevision}`]
+      };
     }
     if (request.method !== "PUT") return undefined;
     // The option stands for another author saving between this page's load and its Save.
     if (options.conflict === true && request.headers["if-match"] === String(serverRevision)) serverRevision += 1;
     if (request.headers["if-match"] !== String(serverRevision)) {
-      return { status: 409, body: { error: "stale revision" }, log: [`PUT refused: If-Match ${request.headers["if-match"]}, the form is at revision ${serverRevision}`] };
+      return {
+        status: 409,
+        body: { error: "stale revision" },
+        log: [`PUT refused: If-Match ${request.headers["if-match"]}, the form is at revision ${serverRevision}`]
+      };
     }
     serverRevision += 1;
-    return { body: { revision: serverRevision }, log: [`PUT accepted: If-Match ${request.headers["if-match"]}, the form is now at revision ${serverRevision}`] };
+    return {
+      body: { revision: serverRevision },
+      log: [`PUT accepted: If-Match ${request.headers["if-match"]}, the form is now at revision ${serverRevision}`]
+    };
   }
 };

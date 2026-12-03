@@ -22,7 +22,9 @@ function usable(tool: HTMLElement): boolean {
     return false;
   }
   // checkVisibility sees display: none on any ancestor; a DOM without it reads the tool's own style.
-  return typeof tool.checkVisibility === "function" ? tool.checkVisibility() : getComputedStyle(tool).display !== "none";
+  return typeof tool.checkVisibility === "function"
+    ? tool.checkVisibility()
+    : getComputedStyle(tool).display !== "none";
 }
 
 /**
@@ -50,7 +52,10 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
     }
     // A bar with nothing showing (not laid out yet, or hidden with its surface) keeps the stop it had, or
     // its first tool: it is never left with none, since nothing tells it when it shows again.
-    const stop = (last && shown.includes(last) ? last : shown[0]) ?? all.find((tool) => tool.tabIndex === 0 && tool.hasAttribute("tabindex")) ?? all[0];
+    const stop =
+      (last && shown.includes(last) ? last : shown[0]) ??
+      all.find((tool) => tool.tabIndex === 0 && tool.hasAttribute("tabindex")) ??
+      all[0];
     for (const tool of all) {
       const index = tool === stop ? "0" : "-1";
       if (tool.getAttribute("tabindex") !== index) {
@@ -67,7 +72,13 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
   });
   bar.addEventListener("keydown", (event) => {
     const target = event.target as HTMLElement;
-    if (!ROVE_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || target.matches("input, textarea, select, [contenteditable]")) {
+    if (
+      !ROVE_KEYS.has(event.key) ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      target.matches("input, textarea, select, [contenteditable]")
+    ) {
       return;
     }
     const shown = tools().filter(usable);
@@ -76,7 +87,12 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
       return;
     }
     const forward = (event.key === "ArrowRight") !== (getComputedStyle(bar).direction === "rtl");
-    const next = event.key === "Home" ? 0 : event.key === "End" ? shown.length - 1 : (at + (forward ? 1 : -1) + shown.length) % shown.length;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? shown.length - 1
+          : (at + (forward ? 1 : -1) + shown.length) % shown.length;
     event.preventDefault();
     last = shown[next];
     sync();
@@ -85,10 +101,22 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
   if (typeof MutationObserver === "function") {
     // Only a real change: a paint that writes an attribute its tool already has moves nothing.
     new MutationObserver((records) => {
-      if (records.some((record) => record.type === "childList" || record.oldValue !== (record.target as Element).getAttribute(record.attributeName!))) {
+      if (
+        records.some(
+          (record) =>
+            record.type === "childList" ||
+            record.oldValue !== (record.target as Element).getAttribute(record.attributeName!)
+        )
+      ) {
         sync();
       }
-    }).observe(bar, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["hidden", "disabled"] });
+    }).observe(bar, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ["hidden", "disabled"]
+    });
   }
   if (watchSize && typeof ResizeObserver === "function") {
     new ResizeObserver(sync).observe(bar);

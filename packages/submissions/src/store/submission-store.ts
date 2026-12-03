@@ -1,4 +1,12 @@
-import type { CatalogKey, FormCatalogEntry, Page, RecordFilter, RecordListOptions, StoredKeyMaterial, SubmissionRecord } from "../types.js";
+import type {
+  CatalogKey,
+  FormCatalogEntry,
+  Page,
+  RecordFilter,
+  RecordListOptions,
+  StoredKeyMaterial,
+  SubmissionRecord
+} from "../types.js";
 
 /**
  * Where the server keeps things. One interface, several homes: a `Map` for tests,
@@ -72,14 +80,17 @@ export function cursorOf(record: SubmissionRecord): string {
 
 /** Newest first by default; the id breaks ties so the order is total. */
 export function compareRecords(a: SubmissionRecord, b: SubmissionRecord, order: "desc" | "asc"): number {
-  const byTime = a.receivedAt < b.receivedAt ? -1 : a.receivedAt > b.receivedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const byTime =
+    a.receivedAt < b.receivedAt ? -1 : a.receivedAt > b.receivedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   return order === "asc" ? byTime : -byTime;
 }
 
 /** Filters, orders and pages a whole list in memory — what the `Map` store does, and what the IndexedDB store does after its index narrowed the set. */
 export function pageRecords(all: readonly SubmissionRecord[], options: RecordListOptions = {}): Page<SubmissionRecord> {
   const order = options.order ?? "desc";
-  const matching = all.filter((record) => recordMatches(record, options.filter)).sort((a, b) => compareRecords(a, b, order));
+  const matching = all
+    .filter((record) => recordMatches(record, options.filter))
+    .sort((a, b) => compareRecords(a, b, order));
   const start = options.cursor ? matching.findIndex((record) => cursorOf(record) === options.cursor) + 1 : 0;
   const limit = Math.max(1, options.limit ?? DEFAULT_PAGE_SIZE);
   const items = matching.slice(start, start + limit);

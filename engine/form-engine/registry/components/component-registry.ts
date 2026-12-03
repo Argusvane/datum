@@ -7,9 +7,7 @@ export class ComponentRegistry {
   public register(definition: ComponentDefinition): void {
     const list = this.definitions.get(definition.type) ?? [];
     if (list.some((d) => d.version === definition.version)) {
-      throw new Error(
-        `Component ${definition.type}@${definition.version} is already registered`
-      );
+      throw new Error(`Component ${definition.type}@${definition.version} is already registered`);
     }
 
     list.push(definition);

@@ -194,7 +194,11 @@ export const EagerJourneyEngine: JourneyEngine = {
       case "jump":
         return journeyReachable(trace, view.completed, to);
       case "change":
-        return view.kind === "review" && to !== view.pageId && (view.completed.includes(to) || journeyReachable(trace, view.completed, to));
+        return (
+          view.kind === "review" &&
+          to !== view.pageId &&
+          (view.completed.includes(to) || journeyReachable(trace, view.completed, to))
+        );
     }
   },
 
@@ -227,7 +231,10 @@ export const EagerJourneyEngine: JourneyEngine = {
         pageId: saved.page,
         completedPages: saved.completed,
         // What its worked-out values had written: read tolerantly, as a draft is.
-        written: written !== null && typeof written === "object" && !Array.isArray(written) ? (written as Record<string, unknown>) : undefined,
+        written:
+          written !== null && typeof written === "object" && !Array.isArray(written)
+            ? (written as Record<string, unknown>)
+            : undefined,
         returnTo: typeof saved.returnTo === "string" && saved.returnTo !== "" ? saved.returnTo : undefined
       };
     }

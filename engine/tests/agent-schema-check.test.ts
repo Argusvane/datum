@@ -99,7 +99,9 @@ describe("checkInput: keywords", () => {
   });
 
   it("checks a closed nested object's listed properties and required keys", () => {
-    expect(checkInput(schema, { field: "a", options: {} }).problems).toEqual([{ key: "options.reveal", expected: "required" }]);
+    expect(checkInput(schema, { field: "a", options: {} }).problems).toEqual([
+      { key: "options.reveal", expected: "required" }
+    ]);
     expect(checkInput(schema, { field: "a", options: { reveal: "no" } }).problems).toEqual([
       { key: "options.reveal", expected: "a boolean" }
     ]);

@@ -44,7 +44,15 @@ export type Expectation =
    * `excludes` and `max` pass on an absent list. `last`
    * is the code of the final entry.
    */
-  | { op: "answerProblems"; list: "structure" | "structureWarnings" | "problems" | "warnings"; includes?: string[]; excludes?: string[]; exactly?: string[]; max?: number; last?: string }
+  | {
+      op: "answerProblems";
+      list: "structure" | "structureWarnings" | "problems" | "warnings";
+      includes?: string[];
+      excludes?: string[];
+      exactly?: string[];
+      max?: number;
+      last?: string;
+    }
   /** The whole answer, as JSON text, is at most this many bytes (UTF-8). */
   | { op: "answerSize"; maxBytes: number }
   /** The verdict's digest equals the named golden digest (`golden.documents[name].digest`). */
@@ -101,7 +109,11 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
       if (observation.kind !== "verdict") {
         return fail(`wanted ${expect.value ? "accepted" : "rejected"}, got ${observation.kind}`);
       }
-      return observation.accepted === expect.value ? pass() : fail(`wanted ${expect.value ? "accepted" : "rejected"}, got ${observation.accepted ? "accepted" : "rejected"}`);
+      return observation.accepted === expect.value
+        ? pass()
+        : fail(
+            `wanted ${expect.value ? "accepted" : "rejected"}, got ${observation.accepted ? "accepted" : "rejected"}`
+          );
     }
     case "codes": {
       if (observation.kind !== "verdict") {
@@ -118,7 +130,9 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
           rest.splice(at, 1);
         }
         if (rest.length > 0) {
-          return fail(`unexpected ${rest.map((entry) => entry.token).join(", ")}; wanted exactly [${expect.exactly.join(", ")}]`);
+          return fail(
+            `unexpected ${rest.map((entry) => entry.token).join(", ")}; wanted exactly [${expect.exactly.join(", ")}]`
+          );
         }
       }
       for (const want of expect.includes ?? []) {
@@ -127,7 +141,9 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         }
       }
       for (const unwanted of expect.excludes ?? []) {
-        if (observation.errors.some((error) => matchesToken({ code: error.code, token: errorToken(error) }, unwanted))) {
+        if (
+          observation.errors.some((error) => matchesToken({ code: error.code, token: errorToken(error) }, unwanted))
+        ) {
           return fail(`unexpected ${unwanted}; saw [${observed.join(", ")}]`);
         }
       }
@@ -163,13 +179,19 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         return at === undefined ? pass() : fail(`${expect.path} is present: ${JSON.stringify(at).slice(0, 120)}`);
       }
       if (expect.equals !== undefined) {
-        return JSON.stringify(at) === JSON.stringify(expect.equals) ? pass() : fail(`${expect.path} is ${JSON.stringify(at)?.slice(0, 120)}, wanted ${JSON.stringify(expect.equals)}`);
+        return JSON.stringify(at) === JSON.stringify(expect.equals)
+          ? pass()
+          : fail(`${expect.path} is ${JSON.stringify(at)?.slice(0, 120)}, wanted ${JSON.stringify(expect.equals)}`);
       }
       if (expect.contains !== undefined) {
         const held = Array.isArray(at)
           ? at.some((item) => JSON.stringify(item) === JSON.stringify(expect.contains))
           : typeof at === "string" && typeof expect.contains === "string" && at.includes(expect.contains);
-        return held ? pass() : fail(`${expect.path} (${JSON.stringify(at)?.slice(0, 120)}) does not contain ${JSON.stringify(expect.contains)}`);
+        return held
+          ? pass()
+          : fail(
+              `${expect.path} (${JSON.stringify(at)?.slice(0, 120)}) does not contain ${JSON.stringify(expect.contains)}`
+            );
       }
       return at !== undefined ? pass() : fail(`${expect.path} is absent`);
     }
@@ -184,35 +206,49 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
       if (observation.outcome.length !== pinned.canonicalLength) {
         return fail(`the outcome is ${observation.outcome.length} characters, golden says ${pinned.canonicalLength}`);
       }
-      return observation.outcome.sha256 === pinned.canonicalSha256 ? pass() : fail(`the outcome's SHA-256 ${observation.outcome.sha256.slice(0, 12)}... differs from golden ${pinned.canonicalSha256.slice(0, 12)}...`);
+      return observation.outcome.sha256 === pinned.canonicalSha256
+        ? pass()
+        : fail(
+            `the outcome's SHA-256 ${observation.outcome.sha256.slice(0, 12)}... differs from golden ${pinned.canonicalSha256.slice(0, 12)}...`
+          );
     }
     case "logsSome": {
       if (observation.kind !== "verdict") {
         return fail(`wanted a verdict, got ${observation.kind}`);
       }
       const pattern = new RegExp(expect.pattern, expect.flags);
-      return (observation.logs ?? []).some((entry) => pattern.test(entry.message)) ? pass() : fail(`no log message matches /${expect.pattern}/`);
+      return (observation.logs ?? []).some((entry) => pattern.test(entry.message))
+        ? pass()
+        : fail(`no log message matches /${expect.pattern}/`);
     }
     case "logsMaxMessage": {
       if (observation.kind !== "verdict") {
         return fail(`wanted a verdict, got ${observation.kind}`);
       }
       const longest = Math.max(0, ...(observation.logs ?? []).map((entry) => entry.message.length));
-      return longest <= expect.max ? pass(`longest ${longest}`) : fail(`a log message is ${longest} characters, over ${expect.max}`);
+      return longest <= expect.max
+        ? pass(`longest ${longest}`)
+        : fail(`a log message is ${longest} characters, over ${expect.max}`);
     }
     case "refusal": {
       if (observation.kind !== "refusal") {
         return fail(`wanted a refusal of ${expect.anyOf.join("|")}, got ${observation.kind}`);
       }
       if (!expect.anyOf.includes(observation.refusal)) {
-        return fail(`wanted a refusal of ${expect.anyOf.join("|")}, got ${observation.refusal}${observation.code !== undefined ? ` (${observation.code})` : ""}: ${observation.detail}`);
+        return fail(
+          `wanted a refusal of ${expect.anyOf.join("|")}, got ${observation.refusal}${observation.code !== undefined ? ` (${observation.code})` : ""}: ${observation.detail}`
+        );
       }
       if (expect.codes !== undefined && (observation.code === undefined || !expect.codes.includes(observation.code))) {
-        return fail(`wanted a refusal coded ${expect.codes.join("|")}, got ${observation.code ?? "no code"}: ${observation.detail}`);
+        return fail(
+          `wanted a refusal coded ${expect.codes.join("|")}, got ${observation.code ?? "no code"}: ${observation.detail}`
+        );
       }
       if (expect.includesCodes !== undefined) {
         const held = observation.codes ?? (observation.code !== undefined ? [observation.code] : []);
-        const missing = expect.includesCodes.find((code) => !held.some((entry) => entry === code || entry.startsWith(`${code}@`)));
+        const missing = expect.includesCodes.find(
+          (code) => !held.some((entry) => entry === code || entry.startsWith(`${code}@`))
+        );
         if (missing !== undefined) {
           return fail(`the refusal lacks the code ${missing}; it listed [${held.join(", ")}]`);
         }
@@ -230,7 +266,9 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         return fail(`wanted an answer, got ${observation.kind}`);
       }
       const bytes = Buffer.byteLength(JSON.stringify(observation.json) ?? "", "utf8");
-      return bytes <= expect.maxBytes ? pass(`${bytes} bytes`) : fail(`the answer is ${bytes} bytes, over ${expect.maxBytes}`);
+      return bytes <= expect.maxBytes
+        ? pass(`${bytes} bytes`)
+        : fail(`the answer is ${bytes} bytes, over ${expect.maxBytes}`);
     }
     case "digestEquals":
     case "canonicalEquals": {
@@ -243,7 +281,11 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
       }
       const seen = expect.op === "digestEquals" ? observation.digest : observation.canonical;
       const want = expect.op === "digestEquals" ? document.digest : document.canonical;
-      return seen === want ? pass() : fail(`${expect.op === "digestEquals" ? "digest" : "canonical text"} ${seen === undefined ? "absent" : "differs"} from golden ${expect.golden}`);
+      return seen === want
+        ? pass()
+        : fail(
+            `${expect.op === "digestEquals" ? "digest" : "canonical text"} ${seen === undefined ? "absent" : "differs"} from golden ${expect.golden}`
+          );
     }
     case "golden": {
       if (observation.kind !== "verdict") {
@@ -254,14 +296,19 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         return fail(`golden control ${expect.key} is not in the golden file`);
       }
       if (observation.accepted !== control.accepted) {
-        return fail(`golden says ${control.accepted ? "accepted" : "rejected"}, got ${observation.accepted ? "accepted" : "rejected"}`);
+        return fail(
+          `golden says ${control.accepted ? "accepted" : "rejected"}, got ${observation.accepted ? "accepted" : "rejected"}`
+        );
       }
       const seen = observation.errors.map(errorToken).sort();
       const want = [...control.errors].sort();
       if (seen.length !== want.length || seen.some((token, at) => token !== want[at])) {
         return fail(`golden errors [${want.join(", ")}], got [${seen.join(", ")}]`);
       }
-      if (control.values !== undefined && JSON.stringify(sortKeys(observation.values ?? null)) !== JSON.stringify(sortKeys(control.values))) {
+      if (
+        control.values !== undefined &&
+        JSON.stringify(sortKeys(observation.values ?? null)) !== JSON.stringify(sortKeys(control.values))
+      ) {
         return fail(`the sanitized values differ from golden: ${JSON.stringify(observation.values ?? null)}`);
       }
       return pass();
@@ -279,14 +326,18 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
           at = typeof at === "object" && at !== null ? (at as Record<string, unknown>)[key] : undefined;
         }
       }
-      return JSON.stringify(at) === JSON.stringify(expect.equals) ? pass() : fail(`${expect.path} is ${JSON.stringify(at)}, wanted ${JSON.stringify(expect.equals)}`);
+      return JSON.stringify(at) === JSON.stringify(expect.equals)
+        ? pass()
+        : fail(`${expect.path} is ${JSON.stringify(at)}, wanted ${JSON.stringify(expect.equals)}`);
     }
     case "elapsedMax": {
       const elapsed = env.elapsedMs;
       if (elapsed === undefined) {
         return fail("no elapsed time was measured");
       }
-      return elapsed <= expect.ms ? pass(`${Math.round(elapsed)} ms`) : fail(`took ${Math.round(elapsed)} ms, over ${expect.ms} ms`);
+      return elapsed <= expect.ms
+        ? pass(`${Math.round(elapsed)} ms`)
+        : fail(`took ${Math.round(elapsed)} ms, over ${expect.ms} ms`);
     }
     case "all": {
       for (const part of expect.of) {
@@ -314,7 +365,9 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
     }
     case "custom": {
       const custom = env.customs?.[expect.name];
-      return custom === undefined ? fail(`custom predicate ${expect.name} is not registered`) : custom.check(observation, env);
+      return custom === undefined
+        ? fail(`custom predicate ${expect.name} is not registered`)
+        : custom.check(observation, env);
     }
   }
 }
@@ -337,7 +390,8 @@ function problemMatches(token: string, want: string): boolean {
 }
 
 function judgeProblems(expect: Extract<Expectation, { op: "answerProblems" }>, json: Json): PredicateResult {
-  const answer = json !== null && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, Json>) : {};
+  const answer =
+    json !== null && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, Json>) : {};
   const list = answer[expect.list];
   if (!Array.isArray(list)) {
     if (expect.includes !== undefined || expect.exactly !== undefined || expect.last !== undefined) {
@@ -375,7 +429,10 @@ function judgeProblems(expect: Extract<Expectation, { op: "answerProblems" }>, j
   }
   if (expect.last !== undefined) {
     const finalEntry = list[list.length - 1];
-    const code = finalEntry !== null && typeof finalEntry === "object" ? (finalEntry as Record<string, unknown>)["code"] : undefined;
+    const code =
+      finalEntry !== null && typeof finalEntry === "object"
+        ? (finalEntry as Record<string, unknown>)["code"]
+        : undefined;
     if (code !== expect.last) {
       return fail(`the last ${expect.list} entry is ${JSON.stringify(code)}, wanted ${expect.last}`);
     }
@@ -392,7 +449,11 @@ function sortKeys(value: Json): Json {
     return value.map(sortKeys);
   }
   if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortKeys((value as Record<string, Json>)[key] as Json)]));
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortKeys((value as Record<string, Json>)[key] as Json)])
+    );
   }
   return value;
 }

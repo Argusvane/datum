@@ -10,7 +10,9 @@ afterEach(() => {
 });
 
 /** A registry whose subscriptions are counted: `active` is how many are still held. */
-function counted<T extends { subscribe(listener: () => void): () => void }>(registry: T): { registry: T; active: () => number } {
+function counted<T extends { subscribe(listener: () => void): () => void }>(
+  registry: T
+): { registry: T; active: () => number } {
   let active = 0;
   const wrapped = Object.create(registry) as T;
   wrapped.subscribe = (listener) => {

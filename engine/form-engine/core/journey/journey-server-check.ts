@@ -128,7 +128,9 @@ export function journeyErrorBlocks(error: { severity?: ErrorSeverity | undefined
 }
 
 /** What a reply's (kept) entries make of a check. */
-export function journeyReplyOutcome(errors: readonly { severity?: ErrorSeverity | undefined }[]): Extract<JourneyCheckOutcome, "clean" | "invalid" | "warnings"> {
+export function journeyReplyOutcome(
+  errors: readonly { severity?: ErrorSeverity | undefined }[]
+): Extract<JourneyCheckOutcome, "clean" | "invalid" | "warnings"> {
   if (errors.some(journeyErrorBlocks)) {
     return "invalid";
   }
@@ -150,7 +152,9 @@ export function classifyValidatorFailure(error: unknown, timedOut: boolean): Jou
   const raw = isRecord(error) ? error.status : undefined;
   const status = typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
   if (timedOut) {
-    return status !== undefined ? { outcome: "unavailable", reason: "timeout", status } : { outcome: "unavailable", reason: "timeout" };
+    return status !== undefined
+      ? { outcome: "unavailable", reason: "timeout", status }
+      : { outcome: "unavailable", reason: "timeout" };
   }
   if (status === undefined) {
     return { outcome: "unavailable", reason: "network" };

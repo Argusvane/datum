@@ -6,9 +6,19 @@
  * the runtime and registrar recipes every test file shares.
  */
 
-import { createAgentRegistrar, type AgentRegistrar, type AgentRegistrarOptions, type FormRegistration } from "../../form-engine/agent/registrar.js";
+import {
+  createAgentRegistrar,
+  type AgentRegistrar,
+  type AgentRegistrarOptions,
+  type FormRegistration
+} from "../../form-engine/agent/registrar.js";
 import { createFormAgentTools } from "../../form-engine/agent/form/tools.js";
-import { runtimeAgentHost, type FormAgentHost, type RuntimeAgentHost, type RuntimeAgentHostOptions } from "../../form-engine/agent/form/host.js";
+import {
+  runtimeAgentHost,
+  type FormAgentHost,
+  type RuntimeAgentHost,
+  type RuntimeAgentHostOptions
+} from "../../form-engine/agent/form/host.js";
 import type { DraftStore } from "../../form-engine/persistence/core/draft-store.js";
 import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
 import type { PdfLayoutOption } from "../../form-engine/render/web-component/form-renderer-element.js";
@@ -75,7 +85,17 @@ export const AGENT_STEPS_FORM: FormDefinition = form("steps", [
           configuration: { label: "Where" },
           children: {
             content: [
-              { id: "city", type: "select", configuration: { label: "City", options: [{ value: "ott", label: "Ottawa" }, { value: "qc", label: "Quebec City" }] } },
+              {
+                id: "city",
+                type: "select",
+                configuration: {
+                  label: "City",
+                  options: [
+                    { value: "ott", label: "Ottawa" },
+                    { value: "qc", label: "Quebec City" }
+                  ]
+                }
+              },
               { id: "notes", type: "textarea", configuration: { label: "Notes" } }
             ]
           }
@@ -94,7 +114,11 @@ export const AGENT_SIGNING_BUTTON_FORM: FormDefinition = form("signing-button", 
 /** A `signature` component declaring participants (`signature-required { because: "participants" }`). */
 export const AGENT_PARTICIPANTS_FORM: FormDefinition = form("participants", [
   { id: "name", type: "text", configuration: { label: "Name" } },
-  { id: "sig", type: "signature", configuration: { label: "Signatures", participants: [{ id: "applicant", role: "signer" }] } }
+  {
+    id: "sig",
+    type: "signature",
+    configuration: { label: "Signatures", participants: [{ id: "applicant", role: "signer" }] }
+  }
 ]);
 
 /**
@@ -132,7 +156,13 @@ export const AGENT_SINGLE_FORM: FormDefinition = form("single", [
   {
     id: "topics",
     type: "checkboxes",
-    configuration: { label: "Topics", options: [{ value: "news", label: "News" }, { value: "offers", label: "Offers" }] }
+    configuration: {
+      label: "Topics",
+      options: [
+        { value: "news", label: "News" },
+        { value: "offers", label: "Offers" }
+      ]
+    }
   },
   { id: "double", type: "number", configuration: { label: "Age doubled" }, rules: { value: "age * 2" } },
   {
@@ -144,7 +174,17 @@ export const AGENT_SINGLE_FORM: FormDefinition = form("single", [
       content: [
         { id: "when", type: "date", configuration: { label: "Date" } },
         { id: "amount", type: "number", configuration: { label: "Amount", required: true } },
-        { id: "category", type: "select", configuration: { label: "Category", options: [{ value: "meal", label: "Meal" }, { value: "taxi", label: "Taxi" }] } }
+        {
+          id: "category",
+          type: "select",
+          configuration: {
+            label: "Category",
+            options: [
+              { value: "meal", label: "Meal" },
+              { value: "taxi", label: "Taxi" }
+            ]
+          }
+        }
       ]
     }
   },
@@ -154,7 +194,14 @@ export const AGENT_SINGLE_FORM: FormDefinition = form("single", [
     type: "tabs",
     configuration: { label: "More" },
     children: {
-      first: [{ id: "tab1", type: "tab", configuration: { label: "First" }, children: { content: [{ id: "tabbed", type: "text", configuration: { label: "In a tab" } }] } }]
+      first: [
+        {
+          id: "tab1",
+          type: "tab",
+          configuration: { label: "First" },
+          children: { content: [{ id: "tabbed", type: "text", configuration: { label: "In a tab" } }] }
+        }
+      ]
     }
   },
   { id: "blurb", type: "html", configuration: { html: "<p>Read me</p>" } },
@@ -220,7 +267,14 @@ export function pdfDownloadResult(overrides: Partial<DownloadPdfResult> = {}): D
 export function bigForm(count: number): FormDefinition {
   const children: ComponentNode[] = [];
   for (let index = 0; index < count; index += 1) {
-    children.push({ id: `field_${index}`, type: "text", configuration: { label: `Field number ${index} with a label long enough to count`, description: "A description that adds bytes to every field row." } });
+    children.push({
+      id: `field_${index}`,
+      type: "text",
+      configuration: {
+        label: `Field number ${index} with a label long enough to count`,
+        description: "A description that adds bytes to every field row."
+      }
+    });
   }
   return form("big", children);
 }
@@ -240,7 +294,9 @@ export function agentRuntime(definition: FormDefinition, options: AgentRuntimeOp
     submissionModes: modes,
     validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
     journeyEngine: EagerJourneyEngine,
-    ...(options.dataSources === false ? {} : { dataSources: options.dataSources ?? defineDataSources({ provinces: PROVINCES }) }),
+    ...(options.dataSources === false
+      ? {}
+      : { dataSources: options.dataSources ?? defineDataSources({ provinces: PROVINCES }) }),
     ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
     ...(options.journey !== undefined ? { journey: options.journey } : {}),
     ...(options.deps ?? {})
@@ -287,7 +343,9 @@ export function agentSetup(definition: FormDefinition, options: AgentSetupOption
   const draftStore = options.drafts !== undefined ? (options.drafts.store ?? new InMemoryDraftStore()) : undefined;
   const runtime = agentRuntime(
     definition,
-    draftStore !== undefined ? { ...options, deps: { draftStore, versionContext: AGENT_VERSION_CONTEXT, ...(options.deps ?? {}) } } : options
+    draftStore !== undefined
+      ? { ...options, deps: { draftStore, versionContext: AGENT_VERSION_CONTEXT, ...(options.deps ?? {}) } }
+      : options
   );
   const events: FormEvent[] = [];
   runtime.events().subscribe("*", (event) => {
@@ -306,7 +364,8 @@ export function agentSetup(definition: FormDefinition, options: AgentSetupOption
   const registrar = createAgentRegistrar(options.registrar);
   const controller = new AbortController();
   const registration = registrar.registerForm({ host, catalogue: createFormAgentTools, signal: controller.signal });
-  const execute = (name: string, input: unknown = {}, signal?: AbortSignal): Promise<AgentToolResult> => registrar.execute(name, input, signal !== undefined ? { signal } : undefined);
+  const execute = (name: string, input: unknown = {}, signal?: AbortSignal): Promise<AgentToolResult> =>
+    registrar.execute(name, input, signal !== undefined ? { signal } : undefined);
   return {
     runtime,
     host,

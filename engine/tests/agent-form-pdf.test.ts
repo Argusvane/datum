@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentActionDetail } from "../form-engine/agent/registrar.js";
 import { PdfKernelError } from "../form-engine/render/pdf/pdf-abi.js";
 import type { DownloadPdfResult } from "../form-engine/render/web-component/pdf-download.js";
-import { TRAVEL_CLAIM_FORM, TRAVEL_CLAIM_LAYOUTS, agentSetup as baseSetup, pdfDownloadResult, personTypes, type AgentSetup, type AgentSetupOptions } from "./fixtures/agent-form.js";
+import {
+  TRAVEL_CLAIM_FORM,
+  TRAVEL_CLAIM_LAYOUTS,
+  agentSetup as baseSetup,
+  pdfDownloadResult,
+  personTypes,
+  type AgentSetup,
+  type AgentSetupOptions
+} from "./fixtures/agent-form.js";
 
 /**
  * `download_pdf` and `describe_form.pdf`:
@@ -45,9 +53,17 @@ afterEach(async () => {
   }
 });
 
-function pdfSetup(download: (options: { layoutId?: string; locale?: string }) => Promise<DownloadPdfResult> = () => Promise.resolve(pdfDownloadResult()), extra: AgentSetupOptions = {}, signed = false): { setup: AgentSetup; download: ReturnType<typeof vi.fn> } {
+function pdfSetup(
+  download: (options: { layoutId?: string; locale?: string }) => Promise<DownloadPdfResult> = () =>
+    Promise.resolve(pdfDownloadResult()),
+  extra: AgentSetupOptions = {},
+  signed = false
+): { setup: AgentSetup; download: ReturnType<typeof vi.fn> } {
   const spy = vi.fn(download);
-  const setup = agentSetup(TRAVEL_CLAIM_FORM, { ...extra, host: { pdf: { layouts: TRAVEL_CLAIM_LAYOUTS, signed, download: spy }, ...(extra.host ?? {}) } });
+  const setup = agentSetup(TRAVEL_CLAIM_FORM, {
+    ...extra,
+    host: { pdf: { layouts: TRAVEL_CLAIM_LAYOUTS, signed, download: spy }, ...(extra.host ?? {}) }
+  });
   return { setup, download: spy };
 }
 
@@ -71,7 +87,9 @@ function strings(value: unknown, out: string[] = []): string[] {
 /** Never the bytes, a fill report, a signature, the document model or a PdfWarning message. */
 function expectNoPdfInternals(result: unknown, words: readonly string[] = []): void {
   const all = strings(result);
-  for (const key of ["bytes", "fields", "areas", "signature", "attachments", "document", "message"].filter((key) => key !== "message" || (result as Row).ok === true)) {
+  for (const key of ["bytes", "fields", "areas", "signature", "attachments", "document", "message"].filter(
+    (key) => key !== "message" || (result as Row).ok === true
+  )) {
     expect(all, `${key} in ${JSON.stringify(result).slice(0, 200)}`).not.toContain(key);
   }
   for (const word of words) {
@@ -116,10 +134,19 @@ describe("download_pdf refusals before anything renders", () => {
     expect(layout).toMatchObject({
       code: "unknown-layout",
       hint: "Use one of the listed layout ids, or leave layoutId out to let the form choose.",
-      details: { layoutId: "invoice", layouts: [{ id: "claim-summary", label: "Claim summary" }, { id: "receipt", label: "Receipt" }] }
+      details: {
+        layoutId: "invoice",
+        layouts: [
+          { id: "claim-summary", label: "Claim summary" },
+          { id: "receipt", label: "Receipt" }
+        ]
+      }
     });
     const locale = await setup.refused("download_pdf", { locale: "de" });
-    expect(locale).toMatchObject({ code: "locale-unsupported", details: { locale: "de", supported: [{ code: "en" }, { code: "fr" }] } });
+    expect(locale).toMatchObject({
+      code: "locale-unsupported",
+      details: { locale: "de", supported: [{ code: "en" }, { code: "fr" }] }
+    });
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -136,7 +163,13 @@ describe("download_pdf refusals before anything renders", () => {
     });
     const errors = (result.details as Row).errors as Row[];
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ path: "amount", id: "amount", label: "Amount", code: "required", severity: "error" });
+    expect(errors[0]).toMatchObject({
+      path: "amount",
+      id: "amount",
+      label: "Amount",
+      code: "required",
+      severity: "error"
+    });
     expect(validate).not.toHaveBeenCalled();
     expect(setup.runtime.errors()).toEqual([]);
     expect(download).not.toHaveBeenCalled();
@@ -147,14 +180,25 @@ describe("download_pdf refusals before anything renders", () => {
     personTypes(setup.runtime, FILLED);
     const described = await setup.ok("describe_form");
     personTypes(setup.runtime, { trip_start: "2026-10-02" });
-    expect((await setup.refused("download_pdf", { expectedRevision: described.revision as number })).code).toBe("stale");
+    expect((await setup.refused("download_pdf", { expectedRevision: described.revision as number })).code).toBe(
+      "stale"
+    );
     expect(download).not.toHaveBeenCalled();
   });
 });
 
 describe("download_pdf delivered", () => {
   it("hands the seam layoutId and locale and nothing else, and reports the layout, pages and file without the bytes", async () => {
-    const { setup, download } = pdfSetup(() => Promise.resolve(pdfDownloadResult({ layoutId: "receipt", layoutChoice: "asked", fileName: "travel-claim-receipt-fr.pdf", pageCount: 1 })));
+    const { setup, download } = pdfSetup(() =>
+      Promise.resolve(
+        pdfDownloadResult({
+          layoutId: "receipt",
+          layoutChoice: "asked",
+          fileName: "travel-claim-receipt-fr.pdf",
+          pageCount: 1
+        })
+      )
+    );
     personTypes(setup.runtime, FILLED);
     const result = await setup.ok("download_pdf", { layoutId: "receipt", locale: "fr" });
     expect(download).toHaveBeenCalledTimes(1);
@@ -176,7 +220,9 @@ describe("download_pdf delivered", () => {
     });
     expect(result.next).toEqual(["Tell the person the PDF 'travel-claim-receipt-fr.pdf' is downloading."]);
     expectNoPdfInternals(result);
-    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain("An assistant downloaded a PDF of the form");
+    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain(
+      "An assistant downloaded a PDF of the form"
+    );
     const action = setup.host.calls
       .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
       .map((call) => call.args[1] as AgentActionDetail)
@@ -189,19 +235,31 @@ describe("download_pdf delivered", () => {
     personTypes(setup.runtime, FILLED);
     const result = await setup.ok("download_pdf");
     expect(download.mock.calls[0]?.[0]).toEqual({});
-    expect(result).toMatchObject({ layoutId: "claim-summary", layoutLabel: "Claim summary", layoutChoice: "default", locale: "en" });
+    expect(result).toMatchObject({
+      layoutId: "claim-summary",
+      layoutLabel: "Claim summary",
+      layoutChoice: "default",
+      locale: "en"
+    });
   });
 
   it("delivered: page when a datum-pdf listener cancelled; pdf-failed { delivery } when nothing reached anybody", async () => {
     const page = pdfSetup(() => Promise.resolve(pdfDownloadResult({ downloaded: false, cancelled: true })));
     personTypes(page.setup.runtime, FILLED);
     const taken = await page.setup.ok("download_pdf");
-    expect(taken).toMatchObject({ delivered: "page", next: ["Tell the person the page has the PDF; it went where this site sends PDFs."] });
+    expect(taken).toMatchObject({
+      delivered: "page",
+      next: ["Tell the person the page has the PDF; it went where this site sends PDFs."]
+    });
 
     const nowhere = pdfSetup(() => Promise.resolve(pdfDownloadResult({ downloaded: false, cancelled: false })));
     personTypes(nowhere.setup.runtime, FILLED);
     const failed = await nowhere.setup.refused("download_pdf");
-    expect(failed).toMatchObject({ code: "pdf-failed", hint: "The PDF could not be made; tell the person.", details: { what: "delivery" } });
+    expect(failed).toMatchObject({
+      code: "pdf-failed",
+      hint: "The PDF could not be made; tell the person.",
+      details: { what: "delivery" }
+    });
     // Nothing was delivered, so a second try is not "already downloaded".
     expect((await nowhere.setup.refused("download_pdf")).code).toBe("pdf-failed");
   });
@@ -228,8 +286,15 @@ describe("download_pdf delivered", () => {
   });
 
   it("PDF warnings come back as codes and component ids only, at most 20, never the kernel's words", async () => {
-    const warnings = Array.from({ length: 23 }, (_, index) => ({ code: `text-clipped-${index}`, message: `The kernel says clipped secret ${index}`, componentId: index % 2 === 0 ? "traveller" : undefined, blockId: "b1" }));
-    const { setup } = pdfSetup(() => Promise.resolve(pdfDownloadResult({ warnings: warnings as DownloadPdfResult["warnings"] })));
+    const warnings = Array.from({ length: 23 }, (_, index) => ({
+      code: `text-clipped-${index}`,
+      message: `The kernel says clipped secret ${index}`,
+      componentId: index % 2 === 0 ? "traveller" : undefined,
+      blockId: "b1"
+    }));
+    const { setup } = pdfSetup(() =>
+      Promise.resolve(pdfDownloadResult({ warnings: warnings as DownloadPdfResult["warnings"] }))
+    );
     personTypes(setup.runtime, FILLED);
     const result = await setup.ok("download_pdf");
     const listed = result.pdfWarnings as Row[];
@@ -241,8 +306,10 @@ describe("download_pdf delivered", () => {
     expectNoPdfInternals(result, ["kernel says", "secret", "blockId"]);
   });
 
-  it("a derived layout reports layoutId \"\" and choice derived", async () => {
-    const { setup } = pdfSetup(() => Promise.resolve(pdfDownloadResult({ layoutId: "derived-form", layoutChoice: "derived" })));
+  it('a derived layout reports layoutId "" and choice derived', async () => {
+    const { setup } = pdfSetup(() =>
+      Promise.resolve(pdfDownloadResult({ layoutId: "derived-form", layoutChoice: "derived" }))
+    );
     personTypes(setup.runtime, FILLED);
     expect(await setup.ok("download_pdf")).toMatchObject({ layoutId: "", layoutChoice: "derived" });
   });
@@ -250,15 +317,27 @@ describe("download_pdf delivered", () => {
 
 describe("download_pdf failures", () => {
   it("chunk-unavailable { pdf } (retryable) for a PDF service that did not load", async () => {
-    const { setup } = pdfSetup(() => Promise.reject(Object.assign(new Error("The PDF service (datum-form-pdf-service-abc.js) could not be loaded: 404"), { name: "ChunkLoadError" })));
+    const { setup } = pdfSetup(() =>
+      Promise.reject(
+        Object.assign(new Error("The PDF service (datum-form-pdf-service-abc.js) could not be loaded: 404"), {
+          name: "ChunkLoadError"
+        })
+      )
+    );
     personTypes(setup.runtime, FILLED);
     const result = await setup.refused("download_pdf");
-    expect(result).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "pdf", state: "failed" } });
+    expect(result).toMatchObject({
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "pdf", state: "failed" }
+    });
     expectNoPdfInternals(result, ["datum-form-pdf-service"]);
   });
 
   it("kernel failures give their code, template failures say template, and no kernel text is returned", async () => {
-    const kernel = pdfSetup(() => Promise.reject(new PdfKernelError("font", "Font Noto failed at /fonts/private-path.ttf")));
+    const kernel = pdfSetup(() =>
+      Promise.reject(new PdfKernelError("font", "Font Noto failed at /fonts/private-path.ttf"))
+    );
     personTypes(kernel.setup.runtime, FILLED);
     const font = await kernel.setup.refused("download_pdf");
     expect(font).toMatchObject({ code: "pdf-failed", details: { what: "rendering", code: "font" } });
@@ -276,7 +355,9 @@ describe("download_pdf failures", () => {
     expect(crashed).toMatchObject({ code: "pdf-failed", details: { what: "rendering" } });
     expectNoPdfInternals(crashed, ["secret"]);
 
-    const support = pdfSetup(() => Promise.reject(new Error('No PDF support: set the "pdf" attribute (e.g. pdf="auto") or assign pdfSupport')));
+    const support = pdfSetup(() =>
+      Promise.reject(new Error('No PDF support: set the "pdf" attribute (e.g. pdf="auto") or assign pdfSupport'))
+    );
     personTypes(support.setup.runtime, FILLED);
     expect((await support.setup.refused("download_pdf")).code).toBe("no-pdf");
   });
@@ -296,8 +377,16 @@ describe("download_pdf failures", () => {
     const first = setup.execute("download_pdf");
     // The memo build and the dry run come first, then the 60 s budget starts.
     await vi.advanceTimersByTimeAsync(61_000);
-    expect(await first).toMatchObject({ ok: false, code: "timeout", retryable: true, details: { afterMs: 60_000, stillRunning: true } });
-    expect(await setup.refused("download_pdf", { again: true })).toMatchObject({ code: "busy", details: { because: "pdf" } });
+    expect(await first).toMatchObject({
+      ok: false,
+      code: "timeout",
+      retryable: true,
+      details: { afterMs: 60_000, stillRunning: true }
+    });
+    expect(await setup.refused("download_pdf", { again: true })).toMatchObject({
+      code: "busy",
+      details: { because: "pdf" }
+    });
     finish?.(pdfDownloadResult());
     await vi.advanceTimersByTimeAsync(0);
     expect((await setup.ok("download_pdf", { again: true })).ok).toBe(true);
@@ -317,7 +406,9 @@ describe("describe_form.drafts and describe_form.pdf", () => {
       ]
     });
     const guidance = result.guidance as string[];
-    expect(guidance).toContain("download_pdf gives the person the PDF when they ask for it; the form's checks run first.");
+    expect(guidance).toContain(
+      "download_pdf gives the person the PDF when they ask for it; the form's checks run first."
+    );
     expect(guidance).not.toContain("PDFs from this page are signed; the person makes them with the form's PDF button.");
     expect(guidance.at(-1)).toMatch(/^For more than a couple of writes, call begin_session first/u);
     expect(JSON.stringify(result)).not.toContain("wouldPrint");
@@ -326,19 +417,28 @@ describe("describe_form.drafts and describe_form.pdf", () => {
     const signed = pdfSetup(undefined, {}, true);
     const signedResult = await signed.setup.ok("describe_form");
     expect(signedResult.pdf).toMatchObject({ canDownload: false, signed: true });
-    expect(signedResult.guidance as string[]).toContain("PDFs from this page are signed; the person makes them with the form's PDF button.");
-    expect(signedResult.guidance as string[]).not.toContain("download_pdf gives the person the PDF when they ask for it; the form's checks run first.");
+    expect(signedResult.guidance as string[]).toContain(
+      "PDFs from this page are signed; the person makes them with the form's PDF button."
+    );
+    expect(signedResult.guidance as string[]).not.toContain(
+      "download_pdf gives the person the PDF when they ask for it; the form's checks run first."
+    );
   });
 
   it("drafts says where the draft is kept and that it autosaves, with the site guidance line; both blocks absent when not applicable", async () => {
     const kept = await agentSetup(TRAVEL_CLAIM_FORM, { drafts: {} }).ok("describe_form");
     expect(kept.drafts).toEqual({ store: "page", autosave: true });
-    expect(kept.guidance as string[]).toContain("This form keeps a draft on the site and saves it as answers change, yours included; use drafts only when the person asks.");
+    expect(kept.guidance as string[]).toContain(
+      "This form keeps a draft on the site and saves it as answers change, yours included; use drafts only when the person asks."
+    );
     const plain = await agentSetup(TRAVEL_CLAIM_FORM).ok("describe_form");
     expect(plain).not.toHaveProperty("drafts");
     expect(plain).not.toHaveProperty("pdf");
     expect((plain.guidance as string[]).some((line) => line.includes("draft") || line.includes("PDF"))).toBe(false);
-    const off = await agentSetup(TRAVEL_CLAIM_FORM, { drafts: {}, host: { allows: { drafts: false, pdf: false }, pdf: { layouts: TRAVEL_CLAIM_LAYOUTS } } }).ok("describe_form");
+    const off = await agentSetup(TRAVEL_CLAIM_FORM, {
+      drafts: {},
+      host: { allows: { drafts: false, pdf: false }, pdf: { layouts: TRAVEL_CLAIM_LAYOUTS } }
+    }).ok("describe_form");
     expect(off).not.toHaveProperty("drafts");
     expect(off).not.toHaveProperty("pdf");
   });

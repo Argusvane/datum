@@ -7,7 +7,10 @@ import type { Fixture, VectorInput } from "../../vectors/schema.js";
  * method is private and another stage owns the file). Both parity sides serialize this one object
  * with the same ABI, so any difference they show is the engines', never the inputs'.
  */
-export function contextFor(fixture: Pick<Fixture, "definition" | "patch" | "policy" | "snapshot">, input: Extract<VectorInput, { kind: "values" }>): Record<string, unknown> {
+export function contextFor(
+  fixture: Pick<Fixture, "definition" | "patch" | "policy" | "snapshot">,
+  input: Extract<VectorInput, { kind: "values" }>
+): Record<string, unknown> {
   const context: Record<string, unknown> = {
     formId: BASE_FORM_ID,
     values: resolveGenerators(input.values),

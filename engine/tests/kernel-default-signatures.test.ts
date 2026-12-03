@@ -43,14 +43,22 @@ describe("a kernel given no signatures", () => {
 
   it("still refuses a call to a function no built-in names, and checks a built-in's argument count", () => {
     const unknown = runKernel({ formId: "f", values: { a: 3 }, locale: "en", form: form({ value: "shout()" }) }, []);
-    expect(unknown.errors).toEqual([expect.objectContaining({ code: "formula.invalid", parameters: expect.objectContaining({ where: "rules:b:value" }) })]);
+    expect(unknown.errors).toEqual([
+      expect.objectContaining({
+        code: "formula.invalid",
+        parameters: expect.objectContaining({ where: "rules:b:value" })
+      })
+    ]);
     const arity = runKernel({ formId: "f", values: { a: 3 }, locale: "en", form: form({ value: "abs(a, 2)" }) }, []);
     expect(arity.errors).toEqual([expect.objectContaining({ code: "formula.invalid" })]);
   });
 
   it("checks a definition calling a built-in as passing in inspect", () => {
     const definition = { id: "f", version: "1", root: form({ value: "sum(a, 2)" }) };
-    const answer = kernelRunInspect({ op: "check", abi: "1.0.0", definition }) as { verdict?: string; problems?: unknown[] };
+    const answer = kernelRunInspect({ op: "check", abi: "1.0.0", definition }) as {
+      verdict?: string;
+      problems?: unknown[];
+    };
     expect(answer.problems ?? []).toEqual([]);
   });
 });

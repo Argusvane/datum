@@ -41,11 +41,20 @@ function journeyBlock(): JourneyConfiguration {
           name: "Intake",
           pages: [
             { id: "about", title: "About you", components: ["fullName"] },
-            { id: "contact", title: "Keeping in touch", components: ["subscribe"], routes: [{ when: "subscribe", to: "$end" }] }
+            {
+              id: "contact",
+              title: "Keeping in touch",
+              components: ["subscribe"],
+              routes: [{ when: "subscribe", to: "$end" }]
+            }
           ],
           "x-journey-note": "kept"
         },
-        { id: "quick", name: "Quick", pages: [{ id: "all", components: ["fullName", "country", "subscribe", "email"] }] }
+        {
+          id: "quick",
+          name: "Quick",
+          pages: [{ id: "all", components: ["fullName", "country", "subscribe", "email"] }]
+        }
       ],
       defaultJourneyId: "intake",
       opensAs: "form",
@@ -81,7 +90,10 @@ function entries(element: DatumFormBuilderElement): Array<[string, string]> {
 }
 
 /** One journey as the side lists it: its name, whether it is the default, and its badge (a journey shows none). */
-function entry(element: DatumFormBuilderElement, journeyId: string): { label: string; isDefault?: boolean | undefined; badge?: string | undefined } {
+function entry(
+  element: DatumFormBuilderElement,
+  journeyId: string
+): { label: string; isDefault?: boolean | undefined; badge?: string | undefined } {
   return element.journeyMode!.documents!.list().find((document) => document.id === journeyId)!;
 }
 
@@ -102,7 +114,8 @@ function open(element: DatumFormBuilderElement, journeyId: string): void {
 
 /** The sheet the canvas draws a journey on: its faces are the designer's. */
 function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
+  const canvas = shell(element).querySelector("datum-builder-canvas") as
+    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
   return canvas?.previewRoot();
 }
 
@@ -140,13 +153,17 @@ function menuAction(element: DatumFormBuilderElement, action: string): void {
 
 function journeyChanges(element: DatumFormBuilderElement): DatumJourneyChangeDetail[] {
   const changes: DatumJourneyChangeDetail[] = [];
-  element.addEventListener("datum-journey-change", (event) => changes.push((event as CustomEvent<DatumJourneyChangeDetail>).detail));
+  element.addEventListener("datum-journey-change", (event) =>
+    changes.push((event as CustomEvent<DatumJourneyChangeDetail>).detail)
+  );
   return changes;
 }
 
 function builderChanges(element: DatumFormBuilderElement): DatumFormBuilderChangeDetail[] {
   const changes: DatumFormBuilderChangeDetail[] = [];
-  element.addEventListener("datum-builder-change", (event) => changes.push((event as CustomEvent<DatumFormBuilderChangeDetail>).detail));
+  element.addEventListener("datum-builder-change", (event) =>
+    changes.push((event as CustomEvent<DatumFormBuilderChangeDetail>).detail)
+  );
   return changes;
 }
 
@@ -185,7 +202,11 @@ function ownNodesBlock(): JourneyConfiguration {
               id: "who",
               title: "Who",
               components: [
-                { id: "legal_name", type: "text", configuration: { label: "Legal name", fills: "fullName", required: true } },
+                {
+                  id: "legal_name",
+                  type: "text",
+                  configuration: { label: "Legal name", fills: "fullName", required: true }
+                },
                 { id: "nick", type: "text", configuration: { label: "Nickname" }, rules: { visibleWhen: "subscribe" } }
               ]
             },
@@ -211,7 +232,14 @@ function ownNodesBlock(): JourneyConfiguration {
           ],
           "x-journey-note": "kept"
         },
-        { id: "plain", name: "Plain", pages: [{ id: "one", title: "One", components: ["fullName", "country"] }, { id: "two", components: ["subscribe", "email"] }] }
+        {
+          id: "plain",
+          name: "Plain",
+          pages: [
+            { id: "one", title: "One", components: ["fullName", "country"] },
+            { id: "two", components: ["subscribe", "email"] }
+          ]
+        }
       ],
       defaultJourneyId: "guarded",
       opensAs: "form",
@@ -231,7 +259,12 @@ function branching(): JourneyConfiguration {
         id: "branch",
         name: "Branch",
         pages: [
-          { id: "start", title: "Start", components: ["fullName", "subscribe"], routes: [{ when: "subscribe", to: "news" }] },
+          {
+            id: "start",
+            title: "Start",
+            components: ["fullName", "subscribe"],
+            routes: [{ when: "subscribe", to: "news" }]
+          },
           { id: "plain", title: "Plain", components: ["country"] },
           { id: "news", title: "News", components: ["email"] }
         ]
@@ -268,7 +301,9 @@ function tryHeading(element: DatumFormBuilderElement): string {
 }
 
 function viewButton(element: DatumFormBuilderElement, view: "map" | "step"): HTMLElement {
-  return shell(element).querySelector<HTMLElement>(`[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`)!;
+  return shell(element).querySelector<HTMLElement>(
+    `[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`
+  )!;
 }
 
 /** Clicks Try it in the canvas and waits for the Journey card to appear. */
@@ -324,7 +359,9 @@ describe("<datum-form-builder> journeys", () => {
         el.setAttribute("features", "-pdf");
         el.definition = withJourneys();
       });
-      element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+      element.addEventListener("datum-error", (event) =>
+        errors.push((event as CustomEvent<{ message: string }>).detail.message)
+      );
       await ready(element);
       // The side named by its mode's label, the form on the page under its title.
       expect(element.modes).toEqual([
@@ -366,7 +403,9 @@ describe("<datum-form-builder> journeys", () => {
       el.definition = withJourneys();
     });
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     await ready(element);
     // Mocked before the Journeys side opens: once a journey is on the page the mode loads the
     // chunk ahead when the page is idle (a quiet failure there is left to the Try it that meets
@@ -410,7 +449,12 @@ describe("<datum-form-builder> journeys", () => {
           {
             id: "letter",
             kind: "generated",
-            root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }] } }
+            root: {
+              id: "document",
+              type: "pdf-document",
+              configuration: {},
+              children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }] }
+            }
           }
         ],
         defaultLayoutId: "letter"
@@ -452,7 +496,9 @@ describe("<datum-form-builder> journeys", () => {
     element.journeyMode!.renameJourney("quick", "Quick path");
     const block = element.definition.journey as unknown as Record<string, unknown>;
     expect(block["x-block-note"]).toEqual({ kept: true });
-    expect((journeyOf(element.definition, "intake") as unknown as Record<string, unknown>)["x-journey-note"]).toBe("kept");
+    expect((journeyOf(element.definition, "intake") as unknown as Record<string, unknown>)["x-journey-note"]).toBe(
+      "kept"
+    );
     expect(journeyOf(element.definition, "quick")?.name).toBe("Quick path");
     expect(JSON.stringify(journeyOf(element.definition, "intake"))).toBe(JSON.stringify(journeyBlock().journeys![0]));
     expect(Object.keys(block)).toEqual(["journeys", "defaultJourneyId", "opensAs", "x-block-note"]);
@@ -484,7 +530,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(popover().querySelector('[data-journey-add="questions-one-page"]')).toBeNull();
     expect(popover().querySelector('[data-journey-add="sections"]')).toBeNull();
     // What is at stake is said before a journey exists.
-    expect(popover().querySelector("[data-journey-add-stakes]")!.textContent).toContain("accepted by the server as a way to submit");
+    expect(popover().querySelector("[data-journey-add-stakes]")!.textContent).toContain(
+      "accepted by the server as a way to submit"
+    );
     // No designer's empty page meanwhile: the overview stands where the canvas is.
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
     expect(canvasRoot.querySelector("[data-journey-empty]")).toBeNull();
@@ -512,9 +560,13 @@ describe("<datum-form-builder> journeys", () => {
     // The only one, so the default the side falls back to.
     expect(barLabel(element)).toEqual({ name: "Short path", kind: "Journey", badges: ["Default"] });
     // The empty state has given the sheet back to the journey, which opens on its map even with one step.
-    await until(() => element.journeyMode!.view === "map" && canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]"));
+    await until(
+      () => element.journeyMode!.view === "map" && canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]")
+    );
     expect(element.journeyMode!.view).toBe("map");
-    expect(shell(element).querySelector<HTMLElement>('[data-journey-views] [data-journey-view="map"]')!.hidden).toBe(false);
+    expect(shell(element).querySelector<HTMLElement>('[data-journey-views] [data-journey-view="map"]')!.hidden).toBe(
+      false
+    );
     expect(canvasRoot.querySelector("[data-canvas-surface] [data-journey-empty]")).toBeNull();
   });
 
@@ -530,11 +582,17 @@ describe("<datum-form-builder> journeys", () => {
     popover().querySelector<HTMLElement>('[data-journey-add="blank"]')!.click();
     await until(() => element.journeyMode!.journeys.length === 1 && element.journeyMode!.ready);
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
-    await until(() => element.journeyMode!.view === "map" && canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]"));
+    await until(
+      () => element.journeyMode!.view === "map" && canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]")
+    );
     // The switch to Step comes while the popover's focus is still being followed: the map's item
     // goes with the map, and focus is left where the author's switch left it.
     element.journeyMode!.view = "step";
-    await until(() => !canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]") && canvasRoot.querySelector(".canvas-page"));
+    await until(
+      () =>
+        !canvasRoot.querySelector("[data-canvas-surface] [data-journey-map]") &&
+        canvasRoot.querySelector(".canvas-page")
+    );
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(canvasRoot.activeElement?.classList.contains("canvas-page") ?? false).toBe(false);
   });
@@ -639,7 +697,8 @@ describe("<datum-form-builder> journeys", () => {
     });
     const journeys = journeyChanges(element);
     await ready(element);
-    const row = (): HTMLSelectElement | null => formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
+    const row = (): HTMLSelectElement | null =>
+      formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
     await until(() => row());
     expect(row()!.value).toBe("form");
     // The whole form, then each journey by name, one page or many.
@@ -670,7 +729,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(entry(element, "intake").isDefault).toBe(false);
     expect(journeys.at(-1)).toMatchObject({ reason: "journeys", journey: { id: "quick" } });
     formPanel(element).querySelector<HTMLElement>("[data-inspector-save]")!.click();
-    await until(() => row()!.value === "quick" && !formPanel(element).querySelector("[data-inspector-save]:not([disabled])"));
+    await until(
+      () => row()!.value === "quick" && !formPanel(element).querySelector("[data-inspector-save]:not([disabled])")
+    );
     expect(element.journeyMode!.opensAs).toBe("journey");
 
     // With no journey left there is nothing to open as: the row goes.
@@ -685,7 +746,8 @@ describe("<datum-form-builder> journeys", () => {
       el.definition = withJourneys();
     });
     await ready(element);
-    const row = (): HTMLSelectElement | null => formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
+    const row = (): HTMLSelectElement | null =>
+      formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
     await until(() => row());
     const body = (): HTMLElement => formPanel(element).querySelector<HTMLElement>(".inspector-body")!;
     body().scrollTop = 480;
@@ -722,8 +784,12 @@ describe("<datum-form-builder> journeys", () => {
     popover().querySelector<HTMLElement>('[data-journey-add="blank"]')!.click();
     await until(() => element.journeyMode!.journeys.length === 1 && element.journeyMode!.ready);
     // A new journey opens on its map, even with one step: focus goes to the map's one tab stop.
-    await until(() => element.journeyMode!.view === "map" && canvasRoot(element).querySelector("[data-journey-map] [data-map-item]"));
-    const stop = (): HTMLElement | null => canvasRoot(element).querySelector<HTMLElement>('[data-journey-map] [data-map-item][tabindex="0"]');
+    await until(
+      () =>
+        element.journeyMode!.view === "map" && canvasRoot(element).querySelector("[data-journey-map] [data-map-item]")
+    );
+    const stop = (): HTMLElement | null =>
+      canvasRoot(element).querySelector<HTMLElement>('[data-journey-map] [data-map-item][tabindex="0"]');
     await until(() => stop() !== null && deepActive() === stop());
   });
 
@@ -786,7 +852,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(await element.journeyMode!.addUnassigned()).toBe(true);
     await until(() => pageComponents(journeyOf(element.definition, "intake")).flat().length === 4);
     element.undo();
-    await until(() => JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) === JSON.stringify(before));
+    await until(
+      () => JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) === JSON.stringify(before)
+    );
   });
 
   it("edits a route's condition in the Logic workspace, not on a Rules tab: the route's own when, never its rules, read back when the form is opened again", async () => {
@@ -801,17 +869,21 @@ describe("<datum-form-builder> journeys", () => {
     // A page has no condition of its own, and the route's is edited in Logic (the Logic workspace): neither has a Rules tab.
     const routeId = (): string => controller.snapshot().children!.pages![1]!.children!.routes![0]!.id;
     controller.select(routeId());
-    const rulesTab = (host: DatumFormBuilderElement): HTMLElement | null => properties(host).querySelector<HTMLElement>('[data-inspector-tab="rules"]');
+    const rulesTab = (host: DatumFormBuilderElement): HTMLElement | null =>
+      properties(host).querySelector<HTMLElement>('[data-inspector-tab="rules"]');
     await until(() => properties(element).querySelector("[data-inspector-tab]"));
     expect(rulesTab(element)).toBeNull();
     const pageId = journeyOf(element.definition, "intake")!.pages[1]!.id;
     const ruleId = `journeys:intake:${pageId}:route:0`;
-    const logicOf = (host: DatumFormBuilderElement): ShadowRoot | undefined => shell(host).querySelector("datum-builder-logic")?.shadowRoot ?? undefined;
+    const logicOf = (host: DatumFormBuilderElement): ShadowRoot | undefined =>
+      shell(host).querySelector("datum-builder-logic")?.shadowRoot ?? undefined;
     const openInLogic = async (host: DatumFormBuilderElement): Promise<void> => {
       host.builder!.setWorkspace("logic");
       await until(() => logicOf(host)?.querySelector(`[data-logic-rule="${ruleId}"]:not(.rule--readonly)`));
       // The plain box: the one jsdom can type into.
-      (shell(host).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<unknown> }).formulaEditorLoader = () => Promise.reject(new Error("offline"));
+      (
+        shell(host).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<unknown> }
+      ).formulaEditorLoader = () => Promise.reject(new Error("offline"));
       logicOf(host)!.querySelector<HTMLElement>(`[data-logic-rule="${ruleId}"]`)!.click();
     };
     await openInLogic(element);
@@ -863,11 +935,15 @@ describe("<datum-form-builder> journeys", () => {
     const intake = journeyOf(element.definition, "intake")!;
     expect(pageComponents(intake)).toEqual([["fullName"], ["wantsNews"]]);
     expect(intake.pages[1]!.routes![0]!.when).toBe("wantsNews");
-    expect(pageComponents(journeyOf(element.definition, "quick"))).toEqual([["fullName", "country", "wantsNews", "email"]]);
+    expect(pageComponents(journeyOf(element.definition, "quick"))).toEqual([
+      ["fullName", "country", "wantsNews", "email"]
+    ]);
   });
 
   it("does not forward a page rename to the builder: the mode tells the shell itself, and datum-journey-change keeps its reason", async () => {
-    const tests = { scenarios: [{ id: "test-1", source: 'test "contact page"\n  given journey = intake\n  expect page = contact' }] };
+    const tests = {
+      scenarios: [{ id: "test-1", source: 'test "contact page"\n  given journey = intake\n  expect page = contact' }]
+    };
     const element = mount((el) => {
       el.setAttribute("features", "-pdf");
       el.definition = { ...withJourneys(), tests };
@@ -881,7 +957,9 @@ describe("<datum-form-builder> journeys", () => {
     controller.setProperty(controller.snapshot().children!.pages![1]!.id, "pageId", "touch");
 
     await until(() => journeys.some((change) => change.reason === "page-rename"));
-    expect(journeys.find((change) => change.reason === "page-rename")).toMatchObject({ renamed: { journeyId: "intake", from: "contact", to: "touch" } });
+    expect(journeys.find((change) => change.reason === "page-rename")).toMatchObject({
+      renamed: { journeyId: "intake", from: "contact", to: "touch" }
+    });
     // The tests followed the page with no host code.
     await until(() => element.definition.tests?.scenarios[0]?.source.includes("expect page = touch"));
     expect(element.definition.tests!.scenarios[0]!.source).not.toContain("= contact");
@@ -910,7 +988,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(journeyOf(element.definition, "intake")?.name).toBe("Intake, edited");
     expect((element.definition.journey as unknown as Record<string, unknown>)["x-block-note"]).toEqual({ kept: true });
     // A new definition passes through untouched while the side is off.
-    const other: JourneyConfiguration = { journeys: [{ id: "solo", pages: [{ id: "one", components: ["fullName"] }] }] };
+    const other: JourneyConfiguration = {
+      journeys: [{ id: "solo", pages: [{ id: "one", components: ["fullName"] }] }]
+    };
     element.journeyConfiguration = other;
     expect(element.definition.journey).toBe(other);
 
@@ -920,12 +1000,14 @@ describe("<datum-form-builder> journeys", () => {
     expect(element.definition.journey).toBe(other);
   });
 
-  it("gives the PDF layouts alone (workspaces=\"pdf\") no journeys, and passes the definition's through", async () => {
+  it('gives the PDF layouts alone (workspaces="pdf") no journeys, and passes the definition\'s through', async () => {
     const seed = withJourneys();
     const designer = pdfAlone();
     designer.definition = seed;
     document.body.append(designer);
-    await until(() => designer.builder?.shadowRoot?.querySelector("datum-builder-canvas") && designer.modes.length === 2);
+    await until(
+      () => designer.builder?.shadowRoot?.querySelector("datum-builder-canvas") && designer.modes.length === 2
+    );
     expect(designer.modes.map((mode) => mode.id)).toEqual(["form", "pdf"]);
     expect(designer.journeyMode).toBeUndefined();
     expect(designer.definition.journey).toBe(seed.journey);
@@ -975,7 +1057,9 @@ describe("<datum-form-builder> journeys", () => {
 
     // Restart: a new runtime, no answers, the first page.
     tryJourneyCard(element)!.querySelector<HTMLElement>("[data-try-journey-restart]")!.click();
-    await until(() => element.journeyMode!.previewRuntime !== runtime && tryText(element, "path") === "1 Start · step 1 of 3");
+    await until(
+      () => element.journeyMode!.previewRuntime !== runtime && tryText(element, "path") === "1 Start · step 1 of 3"
+    );
     expect(element.journeyMode!.previewRuntime!.state().values.fullName).toBeUndefined();
 
     // Back to editing: the step's sheet is back.
@@ -1022,7 +1106,8 @@ describe("<datum-form-builder> journeys", () => {
     await openTry(element);
     const controller = element.journeyMode!.controller;
     const start = controller.snapshot().children!.pages![0]!.id;
-    const title = (): unknown => (controller.snapshot().children!.pages![0]!.configuration as Record<string, unknown>).title;
+    const title = (): unknown =>
+      (controller.snapshot().children!.pages![0]!.configuration as Record<string, unknown>).title;
 
     // An edit on the journey shows in the try session as it lands.
     controller.setProperty(start, "title", "Begin");
@@ -1031,7 +1116,9 @@ describe("<datum-form-builder> journeys", () => {
     // Cmd+Z in a box of the form is the box's own: the journey keeps its edit.
     const box = control(tryFormRoot(element)!, "fullName");
     const undoKey = (target: EventTarget): void => {
-      target.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true, composed: true, cancelable: true }));
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true, composed: true, cancelable: true })
+      );
     };
     undoKey(box);
     expect(title()).toBe("Begin");
@@ -1047,8 +1134,9 @@ describe("<datum-form-builder> journeys", () => {
     };
     element.addEventListener("datum-locale-applied", listen);
     try {
-      tryForm(element)!
-        .dispatchEvent(new CustomEvent("datum-locale-applied", { detail: { locale: "fr-CA" }, bubbles: true, composed: true }));
+      tryForm(element)!.dispatchEvent(
+        new CustomEvent("datum-locale-applied", { detail: { locale: "fr-CA" }, bubbles: true, composed: true })
+      );
       expect(heard).toEqual([]);
       expect(element.builder!.controller.currentLocale()).toBe("en");
     } finally {
@@ -1112,7 +1200,8 @@ describe("<datum-form-builder> journeys", () => {
       await until(() => element.modes.length === 3 && element.pdfMode);
       // A layout to draw: the form declares none, and none is derived for it.
       element.pdfMode!.newLayout({ name: "Letter", from: "form", select: true });
-      const formCard = (): Element | null | undefined => sheet(element)?.querySelector('[data-component-id="fullName"]');
+      const formCard = (): Element | null | undefined =>
+        sheet(element)?.querySelector('[data-component-id="fullName"]');
       await until(() => formCard());
       // Each way round: the canvas takes the new tree, its renderers and its theme together.
       for (const mode of ["journeys", "form", "pdf", "journeys", "pdf", "form"] as const) {
@@ -1123,10 +1212,16 @@ describe("<datum-form-builder> journeys", () => {
         } else if (mode === "form") {
           await until(() => formCard());
         } else {
-          await until(() => sheet(element)?.querySelector(".datum-pdf-field") && !sheet(element)!.querySelector("[data-journey-heading]"));
+          await until(
+            () =>
+              sheet(element)?.querySelector(".datum-pdf-field") &&
+              !sheet(element)!.querySelector("[data-journey-heading]")
+          );
         }
       }
-      const unknown = warn.mock.calls.map((call) => String(call[0])).filter((message) => message.includes("Unknown component type"));
+      const unknown = warn.mock.calls
+        .map((call) => String(call[0]))
+        .filter((message) => message.includes("Unknown component type"));
       expect(unknown).toEqual([]);
     } finally {
       warn.mockRestore();
@@ -1135,7 +1230,9 @@ describe("<datum-form-builder> journeys", () => {
 
   /** Where a row's text lives, as the Languages workspace keys it: kind, owner and the property path, never an index. */
   const where = (text: { address: { kind: string; owner?: string; path: readonly string[] } }): string =>
-    [text.address.kind, ...(text.address.owner === undefined ? [] : [text.address.owner]), ...text.address.path].join("/");
+    [text.address.kind, ...(text.address.owner === undefined ? [] : [text.address.owner]), ...text.address.path].join(
+      "/"
+    );
 
   it("lists every journey's texts after the form's, addressed by journey and page id", async () => {
     const element = mount((el) => {
@@ -1148,11 +1245,21 @@ describe("<datum-form-builder> journeys", () => {
     const texts = element.builder!.translatableTexts();
     const keys = texts.map(where);
     expect(keys).toEqual(
-      expect.arrayContaining(["components/fullName/label", "journeys/intake/name", "journeys/intake/texts/back", "journeys/intake/pages/about/title", "journeys/quick/pages/all/title"])
+      expect.arrayContaining([
+        "components/fullName/label",
+        "journeys/intake/name",
+        "journeys/intake/texts/back",
+        "journeys/intake/pages/about/title",
+        "journeys/quick/pages/all/title"
+      ])
     );
     expect(keys.indexOf("components/fullName/label")).toBeLessThan(keys.indexOf("journeys/intake/name"));
     const about = texts.find((text) => where(text) === "journeys/intake/pages/about/title");
-    expect(about).toMatchObject({ componentId: "journey.intake.about", componentLabel: "Intake · Step 1 · About you", default: "About you" });
+    expect(about).toMatchObject({
+      componentId: "journey.intake.about",
+      componentLabel: "Intake · Step 1 · About you",
+      default: "About you"
+    });
     expect(texts.filter((text) => text.componentId === "journey.intake").map((text) => text.label)).toEqual([
       "Journey name",
       "Back button",
@@ -1205,7 +1312,8 @@ describe("<datum-form-builder> journeys", () => {
     const two = controller.snapshot().children!.pages![1]!;
     controller.select(two.id);
     await until(() => properties(element).querySelector('[data-prop="pageId"]'));
-    const section = (id: string): HTMLDetailsElement => properties(element).querySelector<HTMLDetailsElement>(`[data-inspector-section="${id}"]`)!;
+    const section = (id: string): HTMLDetailsElement =>
+      properties(element).querySelector<HTMLDetailsElement>(`[data-inspector-section="${id}"]`)!;
     expect(section("page").open).toBe(true);
     expect(section("wording").open).toBe(false);
     expect(properties(element).querySelector<HTMLInputElement>('[data-prop="pageId"]')!.placeholder).toBe(two.id);
@@ -1223,10 +1331,14 @@ describe("<datum-form-builder> journeys", () => {
     expect(section("wording").open).toBe(false);
 
     // A question the form does not have: said under its form component, the box not marked invalid.
-    const ghost = two.children!.content!.find((node) => (node.configuration as { componentId: string }).componentId === "ghost")!;
+    const ghost = two.children!.content!.find(
+      (node) => (node.configuration as { componentId: string }).componentId === "ghost"
+    )!;
     controller.select(ghost.id);
     await until(() => properties(element).querySelector('[data-note="componentId"]'));
-    expect(properties(element).querySelector('[data-note="componentId"]')!.textContent).toContain("ghost, which is not a component of the form");
+    expect(properties(element).querySelector('[data-note="componentId"]')!.textContent).toContain(
+      "ghost, which is not a component of the form"
+    );
     const picker = properties(element).querySelector<HTMLSelectElement>('[data-prop="componentId"]')!;
     expect(picker.getAttribute("aria-describedby")).toContain("note-componentId-0");
     expect(picker.hasAttribute("aria-invalid")).toBe(false);
@@ -1262,10 +1374,17 @@ describe("<datum-form-builder> journeys", () => {
     const question = element.journeyMode!.controller.snapshot().children!.pages![1]!.children!.content![0]!.id;
     expect(element.journeyMode!.controller.selectedComponentId()).toBe(question);
     remove()!.click();
-    await until(() => JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) === JSON.stringify([["fullName"], []]));
+    await until(
+      () =>
+        JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) === JSON.stringify([["fullName"], []])
+    );
     await until(() => remove() === null);
     element.undo();
-    await until(() => JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) === JSON.stringify([["fullName"], ["subscribe"]]));
+    await until(
+      () =>
+        JSON.stringify(pageComponents(journeyOf(element.definition, "intake"))) ===
+        JSON.stringify([["fullName"], ["subscribe"]])
+    );
     await until(() => remove());
   });
 
@@ -1279,7 +1398,13 @@ describe("<datum-form-builder> journeys", () => {
             name: "Intake",
             pages: [
               { id: "about", title: "About you", components: ["fullName"] },
-              { id: "check", title: "Check your answers", kind: "review", review: { labels: { fullName: "Who are you?" } }, components: [] },
+              {
+                id: "check",
+                title: "Check your answers",
+                kind: "review",
+                review: { labels: { fullName: "Who are you?" } },
+                components: []
+              },
               { id: "contact", title: "Keeping in touch", components: ["subscribe"] }
             ]
           }
@@ -1292,26 +1417,45 @@ describe("<datum-form-builder> journeys", () => {
     const check = mode.controller.snapshot().children!.pages![1]!;
 
     // The step's row wording is a text of the Languages workspace, at its address in the definition's map.
-    const wording = element.builder!.translatableTexts().find((text) => where(text) === "journeys/intake/pages/check/review/labels/fullName");
+    const wording = element
+      .builder!.translatableTexts()
+      .find((text) => where(text) === "journeys/intake/pages/check/review/labels/fullName");
     expect(wording).toMatchObject({ default: "Who are you?", componentId: "journey.intake.check" });
 
     // Its inspector has the Answers listed section, and Kind says Check answers.
     mode.controller.select(check.id);
     await until(() => properties(element).querySelector('[data-prop="kind"]'));
     const root = properties(element);
-    expect([...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map((section) => section.dataset.inspectorSection)).toEqual(["page", "review", "validation", "wording"]);
+    expect(
+      [...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map(
+        (section) => section.dataset.inspectorSection
+      )
+    ).toEqual(["page", "review", "validation", "wording"]);
     expect(root.querySelector<HTMLSelectElement>('[data-prop="kind"]')!.value).toBe("review");
     expect(root.querySelector('[data-prop="review.change"]')).not.toBeNull();
 
     // A step is after it: the finding offers Move to the end, in one undo.
     const card = (): HTMLElement | null => formPanel(element).querySelector<HTMLElement>("[data-mode-findings]");
-    const move = (): HTMLElement | undefined => [...(card()?.querySelectorAll<HTMLElement>("[data-finding-fix]") ?? [])].find((button) => button.textContent === "Move to the end");
+    const move = (): HTMLElement | undefined =>
+      [...(card()?.querySelectorAll<HTMLElement>("[data-finding-fix]") ?? [])].find(
+        (button) => button.textContent === "Move to the end"
+      );
     await until(() => move());
     move()!.click();
-    await until(() => journeyOf(element.definition, "intake")?.pages.map((page) => page.id).join() === "about,contact,check");
+    await until(
+      () =>
+        journeyOf(element.definition, "intake")
+          ?.pages.map((page) => page.id)
+          .join() === "about,contact,check"
+    );
     await until(() => move() === undefined);
     element.undo();
-    await until(() => journeyOf(element.definition, "intake")?.pages.map((page) => page.id).join() === "about,check,contact");
+    await until(
+      () =>
+        journeyOf(element.definition, "intake")
+          ?.pages.map((page) => page.id)
+          .join() === "about,check,contact"
+    );
     await until(() => move());
   });
 
@@ -1334,7 +1478,10 @@ describe("<datum-form-builder> journeys", () => {
       await element.journeyMode!.newJourney({ from: "one-page" });
       // A nameless one-page start is a journey like any other, its page heading hidden,
       // and the first one the form gets, so the form opens as it.
-      expect(element.definition.journey).toMatchObject({ journeys: [{ id: "journey-1", heading: "hidden" }], opensAs: "journey" });
+      expect(element.definition.journey).toMatchObject({
+        journeys: [{ id: "journey-1", heading: "hidden" }],
+        opensAs: "journey"
+      });
       element.remove();
     }
   });
@@ -1374,7 +1521,12 @@ describe("<datum-form-builder> journeys", () => {
     await openJourneys(element);
     // Try it is off, open it again.
     await openTry(element);
-    await until(() => element.journeyMode?.previewRuntime && element.journeyMode.previewRuntime !== before && tryHeading(element) !== "");
+    await until(
+      () =>
+        element.journeyMode?.previewRuntime &&
+        element.journeyMode.previewRuntime !== before &&
+        tryHeading(element) !== ""
+    );
     expect(element.journeyMode!.previewRuntime!.state().values.fullName).toBeUndefined();
   });
 
@@ -1387,7 +1539,10 @@ describe("<datum-form-builder> journeys", () => {
     await openJourneys(element);
     // `quick`, not the default: every item of its menu is on.
     open(element, "quick");
-    await until(() => element.journeyMode!.journeyId === "quick" && element.journeyMode!.ready && barLabel(element).name === "Quick");
+    await until(
+      () =>
+        element.journeyMode!.journeyId === "quick" && element.journeyMode!.ready && barLabel(element).name === "Quick"
+    );
     const label = shell(element).querySelector<HTMLElement>("[data-document-menu]")!;
     expect(label.title).toBe("Journey options");
     label.click();
@@ -1396,7 +1551,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(items.map((item) => item.dataset.documentAction)).toEqual(["rename", "duplicate", "default", "remove"]);
     expect(shell(element).activeElement).toBe(items[0]);
     const press = (key: string): void => {
-      (shell(element).activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
+      (shell(element).activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true })
+      );
     };
     press("ArrowDown");
     expect(shell(element).activeElement).toBe(items[1]);
@@ -1451,7 +1608,11 @@ describe("<datum-form-builder> journeys", () => {
     expect(shell(element).querySelector<HTMLElement>("[data-document-menu]")!.title).toBe("Journey options");
 
     // It opens on its map, with one step: the bar offers Map, and the map's counts say what is to put right.
-    await until(() => element.journeyMode!.view === "map" && canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map]"));
+    await until(
+      () =>
+        element.journeyMode!.view === "map" &&
+        canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map]")
+    );
     const mapButton = shell(element).querySelector<HTMLElement>('[data-journey-view="map"]')!;
     expect(mapButton.hidden).toBe(false);
     expect(mapButton.getAttribute("aria-pressed")).toBe("true");
@@ -1468,7 +1629,10 @@ describe("<datum-form-builder> journeys", () => {
     nameBox().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await until(() => element.journeyMode!.journeys.length === before + 1 && element.journeyMode!.ready);
     expect(popover().hidden).toBe(true);
-    expect(element.journeyMode!.journeys[before]).toMatchObject({ name: "Journey 2", pages: [{ id: "step-1", title: "Step 1" }] });
+    expect(element.journeyMode!.journeys[before]).toMatchObject({
+      name: "Journey 2",
+      pages: [{ id: "step-1", title: "Step 1" }]
+    });
     expect(element.journeyMode!.view).toBe("map");
   });
 
@@ -1490,29 +1654,52 @@ describe("<datum-form-builder> journeys", () => {
       el.definition = {
         ...definition,
         // Every question but `cost`; the calculated `total` is on the page, and empty without it.
-        journey: { journeys: [{ id: "public", name: "Public", pages: [{ id: "one", title: "Public", components: ["fullName", "country", "subscribe", "email", "total", "submit"] }] }] }
+        journey: {
+          journeys: [
+            {
+              id: "public",
+              name: "Public",
+              pages: [
+                {
+                  id: "one",
+                  title: "Public",
+                  components: ["fullName", "country", "subscribe", "email", "total", "submit"]
+                }
+              ]
+            }
+          ]
+        }
       };
     });
     await ready(element);
     await openJourneys(element);
     const card = (): HTMLElement | null => formPanel(element).querySelector<HTMLElement>("[data-mode-findings]");
     const item = (): HTMLElement | undefined =>
-      [...(card()?.querySelectorAll<HTMLElement>("[data-finding]") ?? [])].find((entry) => entry.querySelector(".mode-finding-text")!.textContent!.includes("worked out from Cost"));
+      [...(card()?.querySelectorAll<HTMLElement>("[data-finding]") ?? [])].find((entry) =>
+        entry.querySelector(".mode-finding-text")!.textContent!.includes("worked out from Cost")
+      );
     await until(() => item());
     expect(item()!.dataset.severity).toBe("error");
     expect(item()!.querySelector(".mode-finding-text")!.textContent).toBe(
       "Total is required by the form and worked out from Cost, which this journey never asks: it comes out empty, so no submission through the journey can pass until Cost is asked."
     );
     // The fix-its: the input is what a step can ask, the calculated field what the form can make optional.
-    const fixes = (): string[] => [...item()!.querySelectorAll("[data-finding-fix]")].map((button) => button.textContent!);
+    const fixes = (): string[] =>
+      [...item()!.querySelectorAll("[data-finding-fix]")].map((button) => button.textContent!);
     expect(fixes()).toEqual(["Ask it here", "Make Total optional on the form"]);
-    [...item()!.querySelectorAll<HTMLElement>("[data-finding-fix]")].find((button) => button.textContent === "Ask it here")!.click();
+    [...item()!.querySelectorAll<HTMLElement>("[data-finding-fix]")]
+      .find((button) => button.textContent === "Ask it here")!
+      .click();
     await until(() => element.journeyMode!.journey?.pages[0]?.components?.includes("cost"));
-    expect(pageComponents(element.journeyMode!.journey)).toEqual([["fullName", "country", "subscribe", "email", "total", "cost", "submit"]]);
+    expect(pageComponents(element.journeyMode!.journey)).toEqual([
+      ["fullName", "country", "subscribe", "email", "total", "cost", "submit"]
+    ]);
     await until(() => item() === undefined);
     element.journeyMode!.controller.undo();
     await until(() => item());
-    [...item()!.querySelectorAll<HTMLElement>("[data-finding-fix]")].find((button) => button.textContent === "Make Total optional on the form")!.click();
+    [...item()!.querySelectorAll<HTMLElement>("[data-finding-fix]")]
+      .find((button) => button.textContent === "Make Total optional on the form")!
+      .click();
     await until(() => element.builder!.mode === "form");
     expect(element.controller!.selectedComponentId()).toBe("total");
   });
@@ -1522,7 +1709,15 @@ describe("<datum-form-builder> journeys", () => {
       el.setAttribute("features", "-pdf");
       el.definition = {
         ...sampleDefinition(),
-        journey: { journeys: [{ id: "public", name: "Public", pages: [{ id: "one", title: "Public", components: ["fullName", "submit"] }] }] }
+        journey: {
+          journeys: [
+            {
+              id: "public",
+              name: "Public",
+              pages: [{ id: "one", title: "Public", components: ["fullName", "submit"] }]
+            }
+          ]
+        }
       };
     });
     await ready(element);
@@ -1586,7 +1781,9 @@ describe("<datum-form-builder> journeys", () => {
     for (const id of ids) {
       expect(shell(element).getElementById(id)).not.toBeNull();
     }
-    expect(shell(element).getElementById("jd-add-stakes")!.textContent).toContain("accepted by the server as a way to submit");
+    expect(shell(element).getElementById("jd-add-stakes")!.textContent).toContain(
+      "accepted by the server as a way to submit"
+    );
   });
 
   it("opens a folded Wording while the filter matches inside it, and folds it again after, without remembering it opened", async () => {
@@ -1600,7 +1797,8 @@ describe("<datum-form-builder> journeys", () => {
     const page = controller.snapshot().children!.pages![0]!;
     controller.select(page.id);
     await until(() => properties(element).querySelector('[data-prop="pageId"]'));
-    const section = (id: string): HTMLDetailsElement => properties(element).querySelector<HTMLDetailsElement>(`[data-inspector-section="${id}"]`)!;
+    const section = (id: string): HTMLDetailsElement =>
+      properties(element).querySelector<HTMLDetailsElement>(`[data-inspector-section="${id}"]`)!;
     expect(section("wording").open).toBe(false);
     const filter = properties(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     const type = (text: string): void => {
@@ -1609,7 +1807,9 @@ describe("<datum-form-builder> journeys", () => {
     };
     type("back");
     expect(section("wording").open).toBe(true);
-    const backRow = [...section("wording").querySelectorAll<HTMLElement>(".property-row")].find((row) => row.textContent?.includes("Back button"));
+    const backRow = [...section("wording").querySelectorAll<HTMLElement>(".property-row")].find((row) =>
+      row.textContent?.includes("Back button")
+    );
     expect(backRow?.hidden).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     type("");
@@ -1633,7 +1833,18 @@ describe("<datum-form-builder> journeys", () => {
     await ready(element);
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
     const wrapEl = shell(element).querySelector<HTMLElement>("[data-shell=wrap]")!;
-    wrapEl.getBoundingClientRect = () => ({ width: 390, height: 844, x: 0, y: 0, top: 0, left: 0, right: 390, bottom: 844, toJSON: () => ({}) }) as DOMRect;
+    wrapEl.getBoundingClientRect = () =>
+      ({
+        width: 390,
+        height: 844,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 390,
+        bottom: 844,
+        toJSON: () => ({})
+      }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
     const host = shell(element).querySelector<HTMLElement>("[data-menu-host]")!;
     expect(shell(element).querySelector<HTMLElement>("[data-menu-host-section]")!.hidden).toBe(false);
@@ -1643,7 +1854,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(views.querySelector('[data-journey-view="map"]')).not.toBeNull();
     expect(host.querySelector<HTMLElement>("[data-journey-add-unassigned]")).toBeNull();
     // The views switch is navigation: the canvas's toolbar never takes it.
-    expect(shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-journey-views]")).toBeNull();
+    expect(
+      shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-journey-views]")
+    ).toBeNull();
   });
 
   it("opens a journey with nodes of its own: they are nodes of its tree, and the definition is byte for byte until it is edited", async () => {
@@ -1657,7 +1870,9 @@ describe("<datum-form-builder> journeys", () => {
     });
     const journeys = journeyChanges(element);
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     await ready(element);
     // `mode="journeys"` opens on the default journey, and draws it on its map like any other's.
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
@@ -1684,7 +1899,9 @@ describe("<datum-form-builder> journeys", () => {
     expect(who!.children!.content![1]!.rules).toEqual({ visibleWhen: "subscribe" });
     const [box, country] = news!.children!.content!;
     expect([box!.id, box!.type, country!.type]).toEqual(["box", "fieldset", "journey-field"]);
-    expect(box!.children!.content!.map((node) => [node.type, (node.configuration as { componentId: string }).componentId])).toEqual([
+    expect(
+      box!.children!.content!.map((node) => [node.type, (node.configuration as { componentId: string }).componentId])
+    ).toEqual([
       ["journey-field", "subscribe"],
       ["journey-field", "email"],
       ["journey-field", "ghost"]
@@ -1706,14 +1923,18 @@ describe("<datum-form-builder> journeys", () => {
     mode.controller.setProperty(who!.id, "title", "Who are you");
     await until(() => journeys.length === 1);
     const written = journeyOf(element.definition, "guarded")!;
-    expect(JSON.stringify(written.pages)).toBe(JSON.stringify((JSON.parse(own) as Journey).pages).replace('"title":"Who"', '"title":"Who are you"'));
+    expect(JSON.stringify(written.pages)).toBe(
+      JSON.stringify((JSON.parse(own) as Journey).pages).replace('"title":"Who"', '"title":"Who are you"')
+    );
     expect((written as unknown as Record<string, unknown>)["x-journey-note"]).toBe("kept");
     expect(journeyOf(element.definition, "plain")).toBe(seed.journey!.journeys![1]);
     // Undone, it is the journey given again.
     mode.controller.undo();
     await until(() => journeys.length === 2);
     expect(journeyOf(element.definition, "guarded")).toEqual(JSON.parse(own));
-    expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(JSON.stringify((JSON.parse(own) as Journey).pages));
+    expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(
+      JSON.stringify((JSON.parse(own) as Journey).pages)
+    );
     expect(errors).toEqual([]);
   });
 
@@ -1728,7 +1949,8 @@ describe("<datum-form-builder> journeys", () => {
     await ready(element);
 
     // Opens as lists it beside the rest; choosing it makes it the default at once.
-    const row = (): HTMLSelectElement | null => formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
+    const row = (): HTMLSelectElement | null =>
+      formPanel(element).querySelector<HTMLSelectElement>('[data-root-setting="journeys.opensAs"]');
     await until(() => row());
     expect([...row()!.options].map((option) => [option.value, option.textContent])).toEqual([
       ["form", "The whole form"],
@@ -1740,11 +1962,20 @@ describe("<datum-form-builder> journeys", () => {
     await until(() => element.definition.journey?.defaultJourneyId === "guarded");
     expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(pagesGiven);
     formPanel(element).querySelector<HTMLElement>("[data-inspector-save]")!.click();
-    await until(() => element.journeyMode!.opensAs === "journey" && !formPanel(element).querySelector("[data-inspector-save]:not([disabled])"));
+    await until(
+      () =>
+        element.journeyMode!.opensAs === "journey" &&
+        !formPanel(element).querySelector("[data-inspector-save]:not([disabled])")
+    );
 
     // On the page, opened; its menu acts on it. Rename: the name alone.
     open(element, "guarded");
-    await until(() => element.builder!.mode === "journeys" && element.journeyMode!.journeyId === "guarded" && element.journeyMode!.ready);
+    await until(
+      () =>
+        element.builder!.mode === "journeys" &&
+        element.journeyMode!.journeyId === "guarded" &&
+        element.journeyMode!.ready
+    );
     menuAction(element, "rename");
     const box = shell(element).querySelector<HTMLInputElement>("[data-document-rename]")!;
     expect(box.value).toBe("Guarded");
@@ -1752,7 +1983,9 @@ describe("<datum-form-builder> journeys", () => {
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
     await until(() => journeyOf(element.definition, "guarded")?.name === "Guarded path");
     expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(pagesGiven);
-    expect((journeyOf(element.definition, "guarded") as unknown as Record<string, unknown>)["x-journey-note"]).toBe("kept");
+    expect((journeyOf(element.definition, "guarded") as unknown as Record<string, unknown>)["x-journey-note"]).toBe(
+      "kept"
+    );
 
     // Duplicate: a deep copy, put on the page and opened.
     menuAction(element, "duplicate");
@@ -1761,13 +1994,17 @@ describe("<datum-form-builder> journeys", () => {
     const copy = journeyOf(element.definition, "guarded-copy")!;
     expect(JSON.stringify(copy.pages)).toBe(pagesGiven);
     expect(copy.pages[0]!.components![0]).not.toBe(original.pages[0]!.components![0]);
-    expect(element.journeyMode!.controller.snapshot().children!.pages![0]!.children!.content![0]!.id).toBe("legal_name");
+    expect(element.journeyMode!.controller.snapshot().children!.pages![0]!.children!.content![0]!.id).toBe(
+      "legal_name"
+    );
 
     // Set as default, then delete (two clicks): the copy goes, the original is as written.
     menuAction(element, "default");
     await until(() => element.definition.journey?.defaultJourneyId === "guarded-copy");
     menuAction(element, "remove");
-    shell(element).querySelector<HTMLElement>('[data-document-menu-popover] [data-document-action="remove"][data-confirm]')!.click();
+    shell(element)
+      .querySelector<HTMLElement>('[data-document-menu-popover] [data-document-action="remove"][data-confirm]')!
+      .click();
     await until(() => !journeyOf(element.definition, "guarded-copy"));
     expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(pagesGiven);
     expect(journeys.every((change) => change.reason === "journeys")).toBe(true);
@@ -1787,11 +2024,18 @@ describe("<datum-form-builder> journeys", () => {
       .replace('"visibleWhen":"subscribe"', '"visibleWhen":"wantsNews"')
       .replace('"componentId":"subscribe"', '"componentId":"wantsNews"');
     expect(JSON.stringify(journeyOf(element.definition, "guarded")!.pages)).toBe(renamed);
-    expect(pageComponents(journeyOf(element.definition, "plain"))).toEqual([["legalName", "country"], ["wantsNews", "email"]]);
+    expect(pageComponents(journeyOf(element.definition, "plain"))).toEqual([
+      ["legalName", "country"],
+      ["wantsNews", "email"]
+    ]);
     expect(controller.undoMark()).toBe(top);
     // The second rename moved the own rule and the reference in one step.
     element.controller!.undo();
-    await until(() => JSON.stringify(journeyOf(element.definition, "guarded")!.pages) === pagesGiven.replace('"fills":"fullName"', '"fills":"legalName"'));
+    await until(
+      () =>
+        JSON.stringify(journeyOf(element.definition, "guarded")!.pages) ===
+        pagesGiven.replace('"fills":"fullName"', '"fills":"legalName"')
+    );
     // The form claims the open tree's own ids: none may be taken by a form component.
     element.controller!.renameId("email", "nick");
     expect(element.controller!.idError).toBe('ID "nick" is already used by a page-only field of a journey.');
@@ -1806,7 +2050,9 @@ describe("<datum-form-builder> journeys", () => {
     });
     const journeys = journeyChanges(element);
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     await ready(element);
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
     const mode = element.journeyMode!;
@@ -1827,7 +2073,11 @@ describe("<datum-form-builder> journeys", () => {
     expect((country.configuration as { componentId?: string }).componentId).toBe("country");
     expect(await mode.askDifferently(country.id)).toBe(true);
     await until(() => journeys.length === 1);
-    expect(pageComponents(journeyOf(element.definition, "guarded"))[1]?.[1]).toEqual({ id: "select_1", type: "select", configuration: { label: "Country", fills: "country" } });
+    expect(pageComponents(journeyOf(element.definition, "guarded"))[1]?.[1]).toEqual({
+      id: "select_1",
+      type: "select",
+      configuration: { label: "Country", fills: "country" }
+    });
     expect(mode.controller.selectedComponentId()).toBe("select_1");
     // One undo takes it back.
     mode.controller.undo();
@@ -1836,7 +2086,6 @@ describe("<datum-form-builder> journeys", () => {
     expect(errors).toEqual([]);
   }, 20_000);
 });
-
 
 /**
  * A form in three languages whose journey and PDF layout are worded in the form's own
@@ -1847,7 +2096,10 @@ function threeLanguages(): FormDefinition {
   const t = (text: string, source: string): { text: string; source: string } => ({ text, source: sourceHash(source) });
   return {
     ...sampleDefinition(),
-    localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr-CA", label: "Français" }, { code: "es" }] },
+    localization: {
+      defaultLocale: "en",
+      supportedLocales: [{ code: "en" }, { code: "fr-CA", label: "Français" }, { code: "es" }]
+    },
     translations: {
       "fr-CA": {
         journeys: { intake: { name: t("Accueil", "Intake"), pages: { about: { title: t("A propos", "About") } } } },
@@ -1872,7 +2124,11 @@ function threeLanguages(): FormDefinition {
             id: "document",
             type: "pdf-document",
             configuration: {},
-            children: { body: [{ id: "intro", type: "pdf-text", configuration: { text: "Hello" } }], header: [], footer: [] }
+            children: {
+              body: [{ id: "intro", type: "pdf-text", configuration: { text: "Hello" } }],
+              header: [],
+              footer: []
+            }
           }
         }
       ]
@@ -1922,7 +2178,9 @@ describe("the language lifecycle reaches the journeys and PDF layouts", () => {
     await until(() => !translationsOf(element).includes('"es"'));
     controller.undo();
     await until(() => translationsOf(element) === before);
-    expect(controller.localization()!.supportedLocales!.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr-CA", "es"]);
+    expect(
+      controller.localization()!.supportedLocales!.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "fr-CA", "es"]);
     controller.redo();
     await until(() => !translationsOf(element).includes('"es"'));
     expect(translationsOf(element)).toContain("Accueil");
@@ -1939,7 +2197,9 @@ describe("the language lifecycle reaches the journeys and PDF layouts", () => {
     expect(element.localeChangesSinceSave()).toEqual({ removed: [], renamed: [{ from: "es", to: "es-MX" }] });
     controller.undo();
     await until(() => translationsOf(element) === before);
-    expect(controller.localization()!.supportedLocales!.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr-CA", "es"]);
+    expect(
+      controller.localization()!.supportedLocales!.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "fr-CA", "es"]);
     expect(element.localeChangesSinceSave()).toEqual({ removed: [], renamed: [] });
   }, 30_000);
 
@@ -1947,14 +2207,17 @@ describe("the language lifecycle reaches the journeys and PDF layouts", () => {
     const element = await localized();
     const controller = element.controller!;
     element.builder!.setWorkspace("languages");
-    await until(() => shell(element).querySelector("datum-builder-languages")?.shadowRoot?.querySelector("[data-languages-row]"));
+    await until(() =>
+      shell(element).querySelector("datum-builder-languages")?.shadowRoot?.querySelector("[data-languages-row]")
+    );
     const root = shell(element).querySelector("datum-builder-languages")!.shadowRoot!;
     const ids = [...root.querySelectorAll<HTMLElement>("[data-languages-row]")].map((row) => row.dataset.languagesRow!);
     expect(ids).toContain("journeys/intake/name");
     expect(ids).toContain("journeys/intake/pages/about/title");
     expect(ids).toContain("pdf/plain/name");
     expect(ids).toContain("pdf/plain/nodes/intro/text");
-    const cell = (row: string, locale: string): HTMLInputElement => root.querySelector<HTMLInputElement>(`[data-languages-cell="${row}"][data-languages-locale="${locale}"]`)!;
+    const cell = (row: string, locale: string): HTMLInputElement =>
+      root.querySelector<HTMLInputElement>(`[data-languages-cell="${row}"][data-languages-locale="${locale}"]`)!;
     expect(cell("pdf/plain/name", "es").readOnly).toBe(false);
     const type = (row: string, locale: string, text: string): void => {
       const input = cell(row, locale);
@@ -2080,12 +2343,16 @@ describe("the Step view's inspector (forms and steps)", () => {
     journey: () => StepController;
     /** The page node on the canvas. */
     page: { id: string | undefined };
-    pageNode(pageId: string): { id: string; children?: Record<string, Array<{ id: string; type: string; configuration?: Record<string, unknown> }>> };
+    pageNode(pageId: string): {
+      id: string;
+      children?: Record<string, Array<{ id: string; type: string; configuration?: Record<string, unknown> }>>;
+    };
     placement(pageId: string, componentId: string): string;
     notify(): void;
   }
 
-  type StepController = import("../../../engine/form-engine/builder/controller/builder-controller.js").BuilderController;
+  type StepController =
+    import("../../../engine/form-engine/builder/controller/builder-controller.js").BuilderController;
 
   async function stepRig(pageId = "about"): Promise<StepRig> {
     const element = mount((el) => {
@@ -2097,7 +2364,9 @@ describe("the Step view's inspector (forms and steps)", () => {
     const journey = (): StepController => mode.controller as StepController;
     await openJourneys(element);
     const pageNode = (id: string) =>
-      (journey().snapshot().children?.pages ?? []).find((node) => (node.configuration as { pageId?: string }).pageId === id)! as ReturnType<StepRig["pageNode"]>;
+      (journey().snapshot().children?.pages ?? []).find(
+        (node) => (node.configuration as { pageId?: string }).pageId === id
+      )! as ReturnType<StepRig["pageNode"]>;
     // The real Step view, from the bar, on the step asked for.
     viewButton(element, "step").click();
     await until(() => mode.view === "step");
@@ -2111,7 +2380,9 @@ describe("the Step view's inspector (forms and steps)", () => {
       }
     };
     const placement = (onPage: string, componentId: string): string =>
-      (pageNode(onPage).children?.content ?? []).find((node) => node.type === "journey-field" && node.configuration?.componentId === componentId)!.id;
+      (pageNode(onPage).children?.content ?? []).find(
+        (node) => node.type === "journey-field" && node.configuration?.componentId === componentId
+      )!.id;
     await until(() => sheet(element)?.querySelector(`.db-node[data-component-id="${placement(pageId, "fullName")}"]`));
     return { element, form, journey, page, pageNode, placement, notify: () => undefined };
   }
@@ -2119,7 +2390,10 @@ describe("the Step view's inspector (forms and steps)", () => {
   const canvasEl = (element: DatumFormBuilderElement) =>
     shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewRoot(): ShadowRoot | undefined };
   const renderer = (element: DatumFormBuilderElement) =>
-    canvasEl(element).shadowRoot!.querySelector("[data-preview]") as HTMLElement & { painted(): Promise<void>; live?: { draws(): number } };
+    canvasEl(element).shadowRoot!.querySelector("[data-preview]") as HTMLElement & {
+      painted(): Promise<void>;
+      live?: { draws(): number };
+    };
   const propsEl = (element: DatumFormBuilderElement) =>
     shell(element).querySelector("datum-builder-properties") as HTMLElement & { controller: unknown };
 
@@ -2147,10 +2421,14 @@ describe("the Step view's inspector (forms and steps)", () => {
     return { draws: after === before ? after.draws() - from : before.draws() - from + after.draws(), writes };
   }
 
-  const boxOf = (element: DatumFormBuilderElement, id: string): HTMLElement => sheet(element)!.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
-  const labelBox = (element: DatumFormBuilderElement): HTMLInputElement => properties(element).querySelector<HTMLInputElement>('input[data-prop="label"]')!;
-  const takeOffButton = (element: DatumFormBuilderElement) => properties(element).querySelector<HTMLButtonElement>('[data-inspector-mode-action="take-off"]');
-  const prompt = (element: DatumFormBuilderElement) => properties(element).querySelector<HTMLElement>("[data-unsaved-prompt]");
+  const boxOf = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+    sheet(element)!.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`)!;
+  const labelBox = (element: DatumFormBuilderElement): HTMLInputElement =>
+    properties(element).querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+  const takeOffButton = (element: DatumFormBuilderElement) =>
+    properties(element).querySelector<HTMLButtonElement>('[data-inspector-mode-action="take-off"]');
+  const prompt = (element: DatumFormBuilderElement) =>
+    properties(element).querySelector<HTMLElement>("[data-unsaved-prompt]");
   const type = (input: HTMLInputElement, text: string): void => {
     input.value = text;
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -2185,7 +2463,9 @@ describe("the Step view's inspector (forms and steps)", () => {
     expect(barDelete.getAttribute("aria-label")).toBe("Take off this step");
 
     // The step itself is the journey's, inspected there as before, in one paint too.
-    const back = await costOf(rig.element, () => sheet(rig.element)!.querySelector<HTMLElement>("[data-db-region-owner]")!.click());
+    const back = await costOf(rig.element, () =>
+      sheet(rig.element)!.querySelector<HTMLElement>("[data-db-region-owner]")!.click()
+    );
     expect(rig.journey().selectedComponentId()).toBe(rig.page.id);
     expect(propsEl(rig.element).controller).toBe(rig.journey());
     expect(back.writes).toBe(1);
@@ -2204,7 +2484,12 @@ describe("the Step view's inspector (forms and steps)", () => {
     properties(rig.element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
     const field = rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!;
     expect((field.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
-    expect((rig.element.definition!.root.children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
+    expect(
+      (
+        rig.element.definition!.root.children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Your full name");
     expect(rig.journey().canUndo()).toBe(journeyUndo);
     await settled(rig.element);
     expect(boxOf(rig.element, placementId).textContent).toContain("Your full name");
@@ -2264,7 +2549,12 @@ describe("the Step view's inspector (forms and steps)", () => {
     // Again, and Apply: the label lands on the form, then the step is selected and inspected.
     sheet(rig.element)!.querySelector<HTMLElement>("[data-db-region-owner]")!.click();
     answer(rig.element, "save");
-    expect((rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
+    expect(
+      (
+        rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Your full name");
     expect(rig.journey().selectedComponentId()).toBe(rig.page.id);
     expect(propsEl(rig.element).controller).toBe(rig.journey());
     expect(prompt(rig.element)).toBeNull();
@@ -2279,7 +2569,12 @@ describe("the Step view's inspector (forms and steps)", () => {
     answer(rig.element, "discard");
     expect(rig.journey().selectedComponentId()).toBeUndefined();
     expect(rig.form.hasPendingChanges("fullName")).toBe(false);
-    expect((rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Full name");
+    expect(
+      (
+        rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Full name");
   }, 30_000);
 
   it("guards Take it off and the bar's Delete: Keep editing keeps the placement and the draft, Apply applies and takes it off", async () => {
@@ -2296,7 +2591,12 @@ describe("the Step view's inspector (forms and steps)", () => {
     expect(content()).toContain(rig.placementId);
     answer(rig.element, "save");
     expect(content()).not.toContain(rig.placementId);
-    expect((rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
+    expect(
+      (
+        rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Your full name");
     // One step on the journey's history for the take-off, the label on the form's.
     rig.journey().undo();
     expect(content()).toContain(rig.placementId);
@@ -2311,7 +2611,8 @@ describe("the Step view's inspector (forms and steps)", () => {
     await tick(50);
     expect(canvasEl(rig.element).shadowRoot!.querySelector("[data-move-prompt]")).toBeNull();
     // The mode's own: what the step picker calls before it shows another step.
-    const context = (rig.element.journeyMode as unknown as { context: { holdForInspector(run: () => void): boolean } }).context;
+    const context = (rig.element.journeyMode as unknown as { context: { holdForInspector(run: () => void): boolean } })
+      .context;
     let shown = 0;
     expect(context.holdForInspector(() => (shown += 1))).toBe(false);
     expect(prompt(rig.element)).toBeTruthy();
@@ -2334,7 +2635,12 @@ describe("the Step view's inspector (forms and steps)", () => {
     expect(rig.element.builder!.setWorkspace("form")).toBe(false);
     answer(rig.element, "save");
     await until(() => rig.element.builder!.workspace === "form");
-    expect((rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
+    expect(
+      (
+        rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Your full name");
     expect(propsEl(rig.element).controller).toBe(rig.form);
     expect(takeOffButton(rig.element)).toBeNull();
   }, 30_000);
@@ -2388,7 +2694,11 @@ describe("the Step view's inspector (forms and steps)", () => {
     await until(() => deep()?.classList.contains("canvas-page") === true);
     // The keyboard's Delete is pressed on the sheet, and focus stays there.
     rig.journey().undo();
-    await until(() => content().includes(placementId) && sheet(rig.element)?.querySelector(`.db-node[data-component-id="${placementId}"]`));
+    await until(
+      () =>
+        content().includes(placementId) &&
+        sheet(rig.element)?.querySelector(`.db-node[data-component-id="${placementId}"]`)
+    );
     await selectPlacement(rig);
     const page = canvasEl(rig.element).shadowRoot!.querySelector<HTMLElement>(".canvas-page")!;
     page.focus();
@@ -2416,14 +2726,20 @@ describe("the Step view's inspector (forms and steps)", () => {
     viewButton(rig.element, "map").click();
     answer(rig.element, "save");
     await until(() => mode.view === "map");
-    expect((rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as { label?: unknown } | undefined)?.label).toBe("Your full name");
+    expect(
+      (
+        rig.form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as
+          { label?: unknown } | undefined
+      )?.label
+    ).toBe("Your full name");
     expect(prompt(rig.element)).toBeNull();
   }, 30_000);
 
   it("keeps a draft in view, asked once, when the Step view goes away by a path that did not ask", async () => {
     const rig = await drafted();
     // The Step view put away under the inspector, the journey's selection left where it was.
-    const entries = (rig.element.journeyMode as unknown as { entries: Map<string, { step?: { leave(): void } }> }).entries;
+    const entries = (rig.element.journeyMode as unknown as { entries: Map<string, { step?: { leave(): void } }> })
+      .entries;
     entries.get("intake")!.step!.leave();
     expect(prompt(rig.element)).toBeTruthy();
     answer(rig.element, "stay");
@@ -2438,8 +2754,10 @@ describe("the Step view's inspector (forms and steps)", () => {
 
   it("a press on the step's actions opens Wording by the canvas's own region mark, and only once the inspector's guard lets it through", async () => {
     const rig = await drafted();
-    const wording = (): HTMLDetailsElement | null => properties(rig.element).querySelector<HTMLDetailsElement>('[data-inspector-section="wording"]');
-    const actions = (): HTMLElement => sheet(rig.element)!.querySelector<HTMLElement>('[data-db-region="page-actions"]')!;
+    const wording = (): HTMLDetailsElement | null =>
+      properties(rig.element).querySelector<HTMLDetailsElement>('[data-inspector-section="wording"]');
+    const actions = (): HTMLElement =>
+      sheet(rig.element)!.querySelector<HTMLElement>('[data-db-region="page-actions"]')!;
     // Held by the form field's draft: Keep editing opens nothing and selects nothing.
     actions().click();
     expect(prompt(rig.element)).toBeTruthy();
@@ -2462,7 +2780,8 @@ describe("the Step view's inspector (forms and steps)", () => {
 });
 
 describe("the Step view's one Undo (shared history)", () => {
-  type StepController = import("../../../engine/form-engine/builder/controller/builder-controller.js").BuilderController;
+  type StepController =
+    import("../../../engine/form-engine/builder/controller/builder-controller.js").BuilderController;
   type StepHistory = import("../../../engine/form-engine/builder/journey-designer/step-history.js").StepHistory;
 
   interface HistoryRig {
@@ -2490,7 +2809,9 @@ describe("the Step view's one Undo (shared history)", () => {
     const journey = (): StepController => mode.controller as StepController;
     await openJourneys(element);
     const pageNode = (id: string) =>
-      (journey().snapshot().children?.pages ?? []).find((node) => (node.configuration as { pageId?: string }).pageId === id)! as {
+      (journey().snapshot().children?.pages ?? []).find(
+        (node) => (node.configuration as { pageId?: string }).pageId === id
+      )! as {
         id: string;
         children?: Record<string, Array<{ id: string; type: string; configuration?: Record<string, unknown> }>>;
       };
@@ -2505,7 +2826,8 @@ describe("the Step view's one Undo (shared history)", () => {
       }
     };
     const content = () => pageNode(pageId).children?.content ?? [];
-    const placementOf = (componentId: string) => content().find((node) => node.type === "journey-field" && node.configuration?.componentId === componentId);
+    const placementOf = (componentId: string) =>
+      content().find((node) => node.type === "journey-field" && node.configuration?.componentId === componentId);
     await until(() => sheet(element)?.querySelector(`.db-node[data-component-id="${placementOf("fullName")!.id}"]`));
     return {
       element,
@@ -2517,7 +2839,11 @@ describe("the Step view's one Undo (shared history)", () => {
         mode.view = "map";
       },
       page,
-      label: (id) => (form.snapshot().children!.content!.find((node) => node.id === id)!.configuration as { label?: unknown } | undefined)?.label,
+      label: (id) =>
+        (
+          form.snapshot().children!.content!.find((node) => node.id === id)!.configuration as
+            { label?: unknown } | undefined
+        )?.label,
       placed: (componentId) => placementOf(componentId) !== undefined,
       place: (componentId) => {
         journey().add("journey-field", page.id!, "content", { configuration: { componentId } });
@@ -2530,10 +2856,20 @@ describe("the Step view's one Undo (shared history)", () => {
     };
   }
 
-  const bar = (element: DatumFormBuilderElement, which: "undo" | "redo") => shell(element).querySelector<HTMLButtonElement>(`[data-${which}]`)!;
+  const bar = (element: DatumFormBuilderElement, which: "undo" | "redo") =>
+    shell(element).querySelector<HTMLButtonElement>(`[data-${which}]`)!;
   const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
   const zKey = (target: EventTarget, shift = false): void => {
-    target.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, shiftKey: shift, bubbles: true, composed: true, cancelable: true }));
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "z",
+        metaKey: true,
+        shiftKey: shift,
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      })
+    );
   };
 
   it("the bar's Undo and Redo take back and make again a form field's edit made from the Step view, and follow it although the bar is bound to the journey", async () => {
@@ -2577,7 +2913,11 @@ describe("the Step view's one Undo (shared history)", () => {
     zKey(outline.shadowRoot!, true);
     expect(rig.label("fullName")).toBe("Your full name");
     // The palette's Undo, its enabled() first.
-    const commands = (rig.element.builder as unknown as { paletteCommands(): Array<{ id: string; enabled?: () => boolean; run(): void }> }).paletteCommands();
+    const commands = (
+      rig.element.builder as unknown as {
+        paletteCommands(): Array<{ id: string; enabled?: () => boolean; run(): void }>;
+      }
+    ).paletteCommands();
     const command = (id: string) => commands.find((entry) => entry.id === id)!;
     expect(command("edit:undo").enabled!()).toBe(true);
     command("edit:undo").run();
@@ -2658,16 +2998,23 @@ describe("the Step view on the bar and its palette", () => {
     return element;
   }
 
-  const toolbar = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-toolbar")!.shadowRoot!;
-  const listed = (element: DatumFormBuilderElement): string[] => [...toolbar(element).querySelectorAll<HTMLElement>("[data-add-type]")].map((entry) => entry.dataset.addType!);
-  const groups = (element: DatumFormBuilderElement): string[] => [...toolbar(element).querySelectorAll<HTMLElement>(".palette-list summary")].map((entry) => entry.textContent!.replace(/\s+/g, " ").trim());
+  const toolbar = (element: DatumFormBuilderElement): ShadowRoot =>
+    shell(element).querySelector("datum-builder-toolbar")!.shadowRoot!;
+  const listed = (element: DatumFormBuilderElement): string[] =>
+    [...toolbar(element).querySelectorAll<HTMLElement>("[data-add-type]")].map((entry) => entry.dataset.addType!);
+  const groups = (element: DatumFormBuilderElement): string[] =>
+    [...toolbar(element).querySelectorAll<HTMLElement>(".palette-list summary")].map((entry) =>
+      entry.textContent!.replace(/\s+/g, " ").trim()
+    );
 
   it("opens on the map with Map | Step on the bar, and nothing else; Step draws the step as the person sees it with a picker, the back link and no Edit | Preview switch", async () => {
     const element = await onMap();
     const mode = element.journeyMode!;
     expect(mode.view).toBe("map");
     const buttons = [...shell(element).querySelectorAll<HTMLElement>("[data-journey-views] [data-journey-view]")];
-    expect(buttons.map((button) => [button.dataset.journeyView, button.hidden, button.getAttribute("aria-pressed")])).toEqual([
+    expect(
+      buttons.map((button) => [button.dataset.journeyView, button.hidden, button.getAttribute("aria-pressed")])
+    ).toEqual([
       ["map", false, "true"],
       ["step", false, "false"]
     ]);
@@ -2695,17 +3042,24 @@ describe("the Step view on the bar and its palette", () => {
     const controller = mode.controller;
     const [, second] = controller.snapshot().children!.pages!;
     expect(controller.selectedComponentId()).toBe(second!.id);
-    await until(() => sheet(element)?.querySelector(`.db-node[data-component-id="${second!.children!.content![0]!.id}"]`));
+    await until(() =>
+      sheet(element)?.querySelector(`.db-node[data-component-id="${second!.children!.content![0]!.id}"]`)
+    );
     expect(sheet(element)!.querySelector("[data-journey-continue]")!.textContent).toMatch(/Submit|Send/);
 
     // Leaving it: the map, no picker, nothing of the step left on the controller.
     viewButton(element, "map").click();
-    await until(() => canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map]") && canvas.querySelector<HTMLElement>("[data-canvas-stepper]")!.hidden);
+    await until(
+      () =>
+        canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map]") &&
+        canvas.querySelector<HTMLElement>("[data-canvas-stepper]")!.hidden
+    );
     expect(controller.canvasStepper()).toBeUndefined();
     expect(controller.canvasRootId()).toBe(controller.rootId());
   }, 30_000);
 
-  const canvasEl = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector("datum-builder-canvas") as HTMLElement;
+  const canvasEl = (element: DatumFormBuilderElement): HTMLElement =>
+    shell(element).querySelector("datum-builder-canvas") as HTMLElement;
 
   it("draws the step in a dark builder's dark scheme, as the Form canvas draws the form", async () => {
     const element = mount((el) => {
@@ -2718,7 +3072,9 @@ describe("the Step view on the bar and its palette", () => {
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
     viewButton(element, "step").click();
     await until(() => element.journeyMode!.view === "step" && sheet(element)?.querySelector("[data-journey-continue]"));
-    const renderer = canvasEl(element).shadowRoot!.querySelector<HTMLElement & { colorScheme?: string }>("[data-preview]")!;
+    const renderer = canvasEl(element).shadowRoot!.querySelector<HTMLElement & { colorScheme?: string }>(
+      "[data-preview]"
+    )!;
     expect(element.builder!.controller.canvasColorScheme()).toBe("dark");
     await until(() => renderer.colorScheme === "dark");
   }, 30_000);
@@ -2742,7 +3098,12 @@ describe("the Step view on the bar and its palette", () => {
     const group = shell(element).querySelector<HTMLElement>("[data-journey-views]")!;
     await until(() => viewButton(element, "map").textContent === "Carte");
     expect(group.getAttribute("aria-label")).toBe("Ce que montre le canevas");
-    expect([...group.querySelectorAll<HTMLElement>("[data-journey-view]")].map((button) => [button.textContent, button.title])).toEqual([
+    expect(
+      [...group.querySelectorAll<HTMLElement>("[data-journey-view]")].map((button) => [
+        button.textContent,
+        button.title
+      ])
+    ).toEqual([
       ["Carte", "Tous les chemins"],
       ["Étape", "Edit one step as the person sees it: its fields, heading and buttons"]
     ]);
@@ -2752,8 +3113,10 @@ describe("the Step view on the bar and its palette", () => {
     const element = await onMap();
     viewButton(element, "step").click();
     await until(() => element.journeyMode!.view === "step" && sheet(element)?.querySelector("[data-db-region]"));
-    const wording = (): HTMLDetailsElement | null => properties(element).querySelector<HTMLDetailsElement>('[data-inspector-section="wording"]');
-    const region = (name: string): HTMLElement => sheet(element)!.querySelector<HTMLElement>(`[data-db-region="${name}"]`)!;
+    const wording = (): HTMLDetailsElement | null =>
+      properties(element).querySelector<HTMLDetailsElement>('[data-inspector-section="wording"]');
+    const region = (name: string): HTMLElement =>
+      sheet(element)!.querySelector<HTMLElement>(`[data-db-region="${name}"]`)!;
     const regions = [...sheet(element)!.querySelectorAll<HTMLElement>("[data-db-region]")];
     const buttons = regions.find((box) => box.querySelector("[data-journey-continue], [data-journey-back]"))!;
     const heading = regions.find((box) => !box.querySelector("[data-journey-continue], [data-journey-back]"))!;
@@ -2777,7 +3140,9 @@ describe("the Step view on the bar and its palette", () => {
     const element = await onMap();
     await until(() => listed(element).length > 0);
     // On the map the palette is whole.
-    expect(listed(element)).toEqual(expect.arrayContaining(["journey-page", "journey-field", "journey-route", "journey-value", "text"]));
+    expect(listed(element)).toEqual(
+      expect.arrayContaining(["journey-page", "journey-field", "journey-route", "journey-value", "text"])
+    );
 
     viewButton(element, "step").click();
     await until(() => element.journeyMode!.view === "step" && !listed(element).includes("journey-page"));
@@ -2802,7 +3167,11 @@ describe("the Step view on the bar and its palette", () => {
     const added = controller.selectedComponentId()!;
     expect(controller.snapshot().children!.pages![0]!.children!.content!.map((node) => node.id)).toContain(added);
     expect(controller.snapshot().children!.pages![0]!.children!.content).toHaveLength(before + 1);
-    await until(() => sheet(element)?.querySelector(`.db-node[data-component-id="${added}"] .db-tag--note`)?.textContent === "Not sent");
+    await until(
+      () =>
+        sheet(element)?.querySelector(`.db-node[data-component-id="${added}"] .db-tag--note`)?.textContent ===
+        "Not sent"
+    );
     controller.undo();
     expect(controller.snapshot().children!.pages![0]!.children!.content).toHaveLength(before);
 
@@ -2827,7 +3196,8 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     return element;
   }
 
-  const card = (element: DatumFormBuilderElement): HTMLElement | null => formPanel(element).querySelector<HTMLElement>("[data-mode-findings]");
+  const card = (element: DatumFormBuilderElement): HTMLElement | null =>
+    formPanel(element).querySelector<HTMLElement>("[data-mode-findings]");
   const findings = (element: DatumFormBuilderElement): Array<{ severity: string; text: string; fixes: string[] }> =>
     [...(card(element)?.querySelectorAll<HTMLElement>("[data-finding]") ?? [])].map((item) => ({
       severity: item.dataset.severity!,
@@ -2852,7 +3222,11 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     // At the top: the card is the first thing in the panel's body, over the settings.
     const body = formPanel(element).querySelector<HTMLElement>(".inspector-body")!;
     expect(body.firstElementChild!.matches("[data-mode-findings]")).toBe(true);
-    expect(body.querySelector("[data-mode-findings]")!.compareDocumentPosition(body.querySelector("[data-inspector-section]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      body
+        .querySelector("[data-mode-findings]")!
+        .compareDocumentPosition(body.querySelector("[data-inspector-section]")!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     // The map says it too: one step, its errors from the start.
     await until(() => canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map]"));
     expect(element.journeyMode!.view).toBe("map");
@@ -2863,7 +3237,10 @@ describe("the Journey panel's findings card, the blank start and the settings", 
   it("asks the field from its finding in one undo, and the finding goes; Make it optional on the form opens the field on the Form tab", async () => {
     const element = await blankJourney();
     await until(() => card(element));
-    const fix = (label: string): HTMLElement => [...card(element)!.querySelectorAll<HTMLElement>("[data-finding-fix]")].find((button) => button.textContent === label)!;
+    const fix = (label: string): HTMLElement =>
+      [...card(element)!.querySelectorAll<HTMLElement>("[data-finding-fix]")].find(
+        (button) => button.textContent === label
+      )!;
     fix("Ask it here").click();
     await until(() => pageComponents(journeyOf(element.definition, "quick")).flat().includes("fullName"));
     await until(() => !findings(element).some((entry) => entry.text.startsWith("Full name is required")));
@@ -2896,7 +3273,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
       }
       return active;
     };
-    const removes = (): HTMLElement[] => [...(card(element)?.querySelectorAll<HTMLElement>('[data-fix-id="remove"]') ?? [])];
+    const removes = (): HTMLElement[] => [
+      ...(card(element)?.querySelectorAll<HTMLElement>('[data-fix-id="remove"]') ?? [])
+    ];
     const first = removes()[0]!;
     const pressed = first.closest<HTMLElement>("[data-finding]")!;
     const nextId = removes()[1]!.closest<HTMLElement>("[data-finding]")!.dataset.finding;
@@ -2907,7 +3286,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     // The finding now in the pressed one's place: its text button, which selects its question.
     await until(() => formPanel(element).activeElement?.closest("[data-finding]") != null);
     expect(first.isConnected).toBe(false);
-    expect((formPanel(element).activeElement as HTMLElement).closest<HTMLElement>("[data-finding]")!.dataset.finding).toBe(nextId);
+    expect(
+      (formPanel(element).activeElement as HTMLElement).closest<HTMLElement>("[data-finding]")!.dataset.finding
+    ).toBe(nextId);
     expect(deepActive()).not.toBe(document.body);
     // The last fix: no finding with a button is left, so focus goes to the panel itself.
     const last = removes()[0]!;
@@ -2927,7 +3308,8 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     });
     await ready(element);
     await openJourneys(element);
-    const select = (): HTMLSelectElement | null => formPanel(element).querySelector<HTMLSelectElement>('select[data-mode-choice="journeys.opensAs"]');
+    const select = (): HTMLSelectElement | null =>
+      formPanel(element).querySelector<HTMLSelectElement>('select[data-mode-choice="journeys.opensAs"]');
     await until(() => select());
     const label = formPanel(element).querySelector<HTMLLabelElement>(`label[for="${select()!.id}"]`)!;
     expect(label.textContent).toBe("The form opens as");
@@ -2963,7 +3345,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     // A step with a question whose component is gone: its finding names the question's node.
     element.builder!.controller.remove("subscribe");
     await until(() => findings(element).some((entry) => entry.fixes.includes("Remove")));
-    const pressed = [...card(element)!.querySelectorAll<HTMLElement>("[data-finding]")].find((item) => item.querySelector('[data-fix-id="remove"]'))!;
+    const pressed = [...card(element)!.querySelectorAll<HTMLElement>("[data-finding]")].find((item) =>
+      item.querySelector('[data-fix-id="remove"]')
+    )!;
     pressed.querySelector<HTMLElement>("[data-finding-select]")!.click();
     const question = mode.controller.snapshot().children!.pages![1]!.children!.content![0]!.id;
     expect(mode.controller.selectedComponentId()).toBe(question);
@@ -2976,7 +3360,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     mode.controller.setDraftProperty(first, "title", "About you, again");
     mode.controller.setDraftProperty(first, "title", "About you, once more");
     await Promise.resolve();
-    expect(watcher.takeRecords().filter((record) => (record.target as Element).closest?.("[data-mode-findings]"))).toHaveLength(0);
+    expect(
+      watcher.takeRecords().filter((record) => (record.target as Element).closest?.("[data-mode-findings]"))
+    ).toHaveLength(0);
     watcher.disconnect();
   });
 
@@ -2984,7 +3370,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     const element = await blankJourney();
     const panel = formPanel(element);
     await until(() => panel.querySelector('[data-inspector-section="validation"]'));
-    const sectionTitles = [...panel.querySelectorAll<HTMLElement>("[data-inspector-section]")].map((section) => section.dataset.inspectorSection);
+    const sectionTitles = [...panel.querySelectorAll<HTMLElement>("[data-inspector-section]")].map(
+      (section) => section.dataset.inspectorSection
+    );
     expect(sectionTitles).toEqual(["journey", "validation", "wording"]);
     const text = panel.querySelector(".inspector-body")!.textContent!;
     expect(text).toContain("Progress");
@@ -2992,7 +3380,10 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     expect(text).toContain("On Continue");
     expect(text).toContain("Ask the host's server");
     const continueSelect = panel.querySelector<HTMLSelectElement>('[data-prop="validation.continue"]')!;
-    expect([...continueSelect.options].map((option) => option.textContent)).toEqual(["Move on, check at the end", "Check each step on Continue"]);
+    expect([...continueSelect.options].map((option) => option.textContent)).toEqual([
+      "Move on, check at the end",
+      "Check each step on Continue"
+    ]);
     const progress = panel.querySelector<HTMLSelectElement>('[data-prop="progress"]')!;
     // The counter is the default: the blank choice counts the steps, None turns it off.
     expect([...progress.options].map((option) => [option.value, option.textContent])).toEqual([
@@ -3000,7 +3391,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
       ["none", "None"]
     ]);
     expect(progress.value).toBe("");
-    expect(panel.querySelector(".inspector-body")!.textContent).toContain("Each questions step is captioned with where it sits on the path, unless this is None.");
+    expect(panel.querySelector(".inspector-body")!.textContent).toContain(
+      "Each questions step is captioned with where it sits on the path, unless this is None."
+    );
   });
 
   it("leaves a step's inspector at Step, Validation and Wording, with nothing about a condition of the step's own", async () => {
@@ -3010,7 +3403,11 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     mode.controller.select(step.id);
     await until(() => properties(element).querySelector('[data-prop="pageId"]'));
     const root = properties(element);
-    expect([...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map((section) => section.dataset.inspectorSection)).toEqual(["page", "validation", "wording"]);
+    expect(
+      [...root.querySelectorAll<HTMLElement>("[data-inspector-section]")].map(
+        (section) => section.dataset.inspectorSection
+      )
+    ).toEqual(["page", "validation", "wording"]);
     expect(root.querySelector<HTMLInputElement>('[data-prop="title"]')!.value).toBe("Step 1");
     expect(root.querySelector<HTMLInputElement>('[data-prop="pageId"]')!.value).toBe("step-1");
     const kind = root.querySelector<HTMLSelectElement>('[data-prop="kind"]')!;
@@ -3018,6 +3415,8 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     expect(root.querySelector('[data-prop="when"]')).toBeNull();
     expect(root.querySelector(".inspector-body")!.textContent).not.toMatch(/condition|shown when|skipped/i);
     // Its Go to rules are on its Logic tab, not in the Step tab.
-    expect([...root.querySelectorAll<HTMLElement>('[role="tab"][data-inspector-tab]')].map((tab) => tab.textContent!.trim())).toEqual(["Step", "Logic"]);
+    expect(
+      [...root.querySelectorAll<HTMLElement>('[role="tab"][data-inspector-tab]')].map((tab) => tab.textContent!.trim())
+    ).toEqual(["Step", "Logic"]);
   });
 });

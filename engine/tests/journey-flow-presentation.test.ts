@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { validateJourneyShape, type Journey, type JourneyPage, type JourneyPageEntry } from "../form-engine/core/schema/journey.js";
-import { diagnoseJourney, exploreJourneyWalks, journeyWalkGraph } from "../form-engine/core/journey/journey-diagnostics.js";
+import {
+  validateJourneyShape,
+  type Journey,
+  type JourneyPage,
+  type JourneyPageEntry
+} from "../form-engine/core/schema/journey.js";
+import {
+  diagnoseJourney,
+  exploreJourneyWalks,
+  journeyWalkGraph
+} from "../form-engine/core/journey/journey-diagnostics.js";
 import { journeyFlow, type JourneyFlow } from "../form-engine/core/journey/journey-flow.js";
 import { journeyOwnership, journeyPath } from "../form-engine/core/journey/journey-path.js";
 import { applyJourney, presentationRoot, publicVariant } from "./fixtures/presentation-form.js";
@@ -34,18 +43,30 @@ function form(): ComponentNode {
   return root;
 }
 
-const reference = (componentId: string): JourneyPageEntry => ({ type: "journey-field", configuration: { componentId } });
-const own = (id: string, type = "text", configuration: Record<string, unknown> = { label: id }, extra: Record<string, unknown> = {}): JourneyPageEntry =>
-  ({ id, type, configuration, ...extra }) as unknown as JourneyPageEntry;
+const reference = (componentId: string): JourneyPageEntry => ({
+  type: "journey-field",
+  configuration: { componentId }
+});
+const own = (
+  id: string,
+  type = "text",
+  configuration: Record<string, unknown> = { label: id },
+  extra: Record<string, unknown> = {}
+): JourneyPageEntry => ({ id, type, configuration, ...extra }) as unknown as JourneyPageEntry;
 const alias = (id: string, fills: string): JourneyPageEntry => own(id, "text", { label: id, fills });
 const paragraph = (id: string): JourneyPageEntry => own(id, "html", { content: "<p>Read this.</p>" });
-const layout = (id: string, ...children: JourneyPageEntry[]): JourneyPageEntry => own(id, "fieldset", { label: id }, { children: { content: children } });
+const layout = (id: string, ...children: JourneyPageEntry[]): JourneyPageEntry =>
+  own(id, "fieldset", { label: id }, { children: { content: children } });
 
 /** A first page every path shows, the page under test, and a last page. */
 function around(page: JourneyPage): Journey {
   const journey: Journey = {
     id: "j",
-    pages: [{ id: "first", title: "First", components: ["name"] }, page, { id: "last", title: "Last", components: ["approved_amount"] }]
+    pages: [
+      { id: "first", title: "First", components: ["name"] },
+      page,
+      { id: "last", title: "Last", components: ["approved_amount"] }
+    ]
   };
   expect(validateJourneyShape(journey)).toEqual([]);
   return journey;
@@ -66,7 +87,12 @@ describe("journeyFlow over pages holding nodes of their own", () => {
       { pageId: "income", exit: false, ...ON_PATH },
       { pageId: "assist", exit: false, ...ON_PATH }
     ]);
-    expect(flow.edges.map((edge) => `${edge.kind}:${edge.from}>${edge.to}${edge.live ? "" : " dead"}`)).toEqual(["next:0>1", "route:1>2", "route:1>3", "next:2>3"]);
+    expect(flow.edges.map((edge) => `${edge.kind}:${edge.from}>${edge.to}${edge.live ? "" : " dead"}`)).toEqual([
+      "next:0>1",
+      "route:1>2",
+      "route:1>3",
+      "next:2>3"
+    ]);
     expect(flow.ignored).toEqual([]);
     expect(flow.ends).toBe(true);
 
@@ -84,7 +110,10 @@ describe("journeyFlow over pages holding nodes of their own", () => {
     ["an alias of a field hidden for good", [alias("alt", "never")]],
     ["a layout of references to a field a rule may hide", [layout("box", reference("sometimes"))]],
     ["a reference at the top of a page to a field a rule may hide", [reference("sometimes")]],
-    ["a worked-out value alone, of a field a rule may hide", [own("sum", "journey-value", { to: "sometimes", value: "1" })]],
+    [
+      "a worked-out value alone, of a field a rule may hide",
+      [own("sum", "journey-value", { to: "sometimes", value: "1" })]
+    ],
     ["only entries a usability rule drops", [own("upload", "file"), own("email")]],
     ["a layout whose only reference names nothing", [layout("box", reference("ghost"))]]
   ];
@@ -101,14 +130,28 @@ describe("journeyFlow over pages holding nodes of their own", () => {
     expect(messages).toEqual([]);
     const ownership = journeyOwnership(root, journey);
     for (const name of ["show", "hide"]) {
-      const pages = journeyPath(journey, { values: { name }, ownership, evaluate: (expression, values) => evaluateExpression(expression, { values }) }).pages;
+      const pages = journeyPath(journey, {
+        values: { name },
+        ownership,
+        evaluate: (expression, values) => evaluateExpression(expression, { values })
+      }).pages;
       expect(pages).toEqual(["first", "own", "last"]);
     }
   });
 
   it("gives a page of references at its top the facts of the same page written with ids", () => {
-    const asIds = around({ id: "own", title: "Own", components: ["sometimes", "email"], routes: [{ when: visibleWhen, to: "$end" }] });
-    const asReferences = around({ id: "own", title: "Own", components: [reference("sometimes"), reference("email")], routes: [{ when: visibleWhen, to: "$end" }] });
+    const asIds = around({
+      id: "own",
+      title: "Own",
+      components: ["sometimes", "email"],
+      routes: [{ when: visibleWhen, to: "$end" }]
+    });
+    const asReferences = around({
+      id: "own",
+      title: "Own",
+      components: [reference("sometimes"), reference("email")],
+      routes: [{ when: visibleWhen, to: "$end" }]
+    });
     expect(journeyFlow(asReferences)).toEqual(journeyFlow(asIds));
   });
 
@@ -117,7 +160,16 @@ describe("journeyFlow over pages holding nodes of their own", () => {
     for (let depth = 0; depth < 3000; depth += 1) {
       deep = { id: `level${depth}`, type: "fieldset", children: { content: [deep] } };
     }
-    const odd = [null, 7, {}, { type: 5 }, { id: 7, type: "text" }, { id: "kids", type: "fieldset", children: { content: [null, { type: "journey-field" }] } }, { id: "val", type: "journey-value" }, deep];
+    const odd = [
+      null,
+      7,
+      {},
+      { type: 5 },
+      { id: 7, type: "text" },
+      { id: "kids", type: "fieldset", children: { content: [null, { type: "journey-field" }] } },
+      { id: "val", type: "journey-value" },
+      deep
+    ];
     const journey: Journey = {
       id: "j",
       pages: [

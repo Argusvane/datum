@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { adoptRootStyles, keepRootStylesFirst, rootStyleMarkup, setRootStyles } from "../form-engine/render/web-component/root-styles.js";
+import {
+  adoptRootStyles,
+  keepRootStylesFirst,
+  rootStyleMarkup,
+  setRootStyles
+} from "../form-engine/render/web-component/root-styles.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
@@ -46,10 +51,18 @@ describe("root styles, adopted", () => {
     root.adoptedStyleSheets = [foreign];
     setRootStyles(root, "shell", ".shell { color: red; }");
     setRootStyles(root, "icons", ".icon { color: green; }");
-    expect(root.adoptedStyleSheets.map(textOf)).toEqual([".shell { color: red; }", ".icon { color: green; }", ".cm { color: blue; }"]);
+    expect(root.adoptedStyleSheets.map(textOf)).toEqual([
+      ".shell { color: red; }",
+      ".icon { color: green; }",
+      ".cm { color: blue; }"
+    ]);
     // A part given new text stays where it was; one taken away is gone.
     setRootStyles(root, "shell", ".shell { color: black; }");
-    expect(root.adoptedStyleSheets.map(textOf)).toEqual([".shell { color: black; }", ".icon { color: green; }", ".cm { color: blue; }"]);
+    expect(root.adoptedStyleSheets.map(textOf)).toEqual([
+      ".shell { color: black; }",
+      ".icon { color: green; }",
+      ".cm { color: blue; }"
+    ]);
     setRootStyles(root, "icons", undefined);
     expect(root.adoptedStyleSheets.map(textOf)).toEqual([".shell { color: black; }", ".cm { color: blue; }"]);
     // CodeMirror adopts its sheet at the front: the root's own go back ahead of it.
@@ -57,7 +70,11 @@ describe("root styles, adopted", () => {
     late.replaceSync(".late { color: gray; }");
     root.adoptedStyleSheets = [late, ...root.adoptedStyleSheets];
     keepRootStylesFirst(root);
-    expect(root.adoptedStyleSheets.map(textOf)).toEqual([".shell { color: black; }", ".late { color: gray; }", ".cm { color: blue; }"]);
+    expect(root.adoptedStyleSheets.map(textOf)).toEqual([
+      ".shell { color: black; }",
+      ".late { color: gray; }",
+      ".cm { color: blue; }"
+    ]);
   });
 
   it("rewrites a varying part's own sheet in place rather than keeping a sheet per value", () => {

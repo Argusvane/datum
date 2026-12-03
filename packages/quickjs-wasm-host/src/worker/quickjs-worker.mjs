@@ -36,7 +36,10 @@ function detailOf(sandbox, handle) {
   const dumped = sandbox.vm.dump(handle);
   handle.dispose();
   const name = dumped !== null && typeof dumped === "object" && typeof dumped.name === "string" ? dumped.name : "";
-  const message = dumped !== null && typeof dumped === "object" && typeof dumped.message === "string" ? dumped.message : String(dumped);
+  const message =
+    dumped !== null && typeof dumped === "object" && typeof dumped.message === "string"
+      ? dumped.message
+      : String(dumped);
   return { name, message };
 }
 
@@ -71,7 +74,10 @@ function withDeadline(sandbox, ms, work) {
     return work();
   } catch (error) {
     if (heapHit) {
-      throw new Failure("interrupted", `Sandbox evaluation interrupted: the sandbox's memory passed ${limits.maxWasmHeapBytes} bytes`);
+      throw new Failure(
+        "interrupted",
+        `Sandbox evaluation interrupted: the sandbox's memory passed ${limits.maxWasmHeapBytes} bytes`
+      );
     }
     // The host types a failure as `interrupted` by this flag alone, never by the guest error's words.
     if (deadlineHit && error instanceof Failure) {
@@ -154,7 +160,10 @@ async function build() {
   const memory = quickJs.getWasmMemory();
   if (spent.has(memory)) {
     // The property every call relies on; a loader that handed back an instance it had already made would break it.
-    throw new Failure("runtime_error", "The engine handed back a WebAssembly memory a call already ran in; refusing to reuse it");
+    throw new Failure(
+      "runtime_error",
+      "The engine handed back a WebAssembly memory a call already ran in; refusing to reuse it"
+    );
   }
   const runtime = quickJs.newRuntime();
   runtime.setMemoryLimit(limits.memoryLimitBytes);
@@ -243,7 +252,10 @@ function call(sandbox, entry, argument, maxEvalMs, resultCap) {
         throw new Failure("runtime_error", `The program returned a ${typeof value}, not a string`);
       }
       if (value.length > resultCap) {
-        throw new Failure("outcome_too_large", `outcome.tooLarge: the sandbox answered with ${value.length} characters; a run's outcome is at most ${resultCap}`);
+        throw new Failure(
+          "outcome_too_large",
+          `outcome.tooLarge: the sandbox answered with ${value.length} characters; a run's outcome is at most ${resultCap}`
+        );
       }
       return value;
     });
@@ -257,7 +269,16 @@ function call(sandbox, entry, argument, maxEvalMs, resultCap) {
 
 function failureMessage(type, id, error, heap) {
   if (error instanceof Failure) {
-    return { type, id, code: error.code, message: error.message, detail: error.detail, plugin: error.plugin, interrupted: error.interrupted === true, heapBytes: heap };
+    return {
+      type,
+      id,
+      code: error.code,
+      message: error.message,
+      detail: error.detail,
+      plugin: error.plugin,
+      interrupted: error.interrupted === true,
+      heapBytes: heap
+    };
   }
   // Not QuickJS's verdict but the thread's own (V8 unwinding through the WASM frames): the instance's state is unknown, and it is dropped.
   const name = error instanceof Error ? error.name : typeof error;
@@ -292,7 +313,10 @@ parentPort.on("message", (message) => {
       sandbox.poisoned = true;
     }
     // No sandbox to run in: nothing is being built after this, so the host replaces the thread.
-    parentPort.postMessage({ ...failureMessage("error", message.id, error, heapBytes(sandbox)), replace: sandbox === undefined });
+    parentPort.postMessage({
+      ...failureMessage("error", message.id, error, heapBytes(sandbox)),
+      replace: sandbox === undefined
+    });
   }
   if (sandbox !== undefined) {
     discard(sandbox);

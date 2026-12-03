@@ -18,11 +18,30 @@
  * - checkbox: a lone checkbox is gcds-checkboxes with one option (its single-checkbox mode: the
  *   option's label, the hint and the error under it); the list it holds is reported as a boolean.
  */
-import type { CheckboxesFieldState, CheckboxFieldState, FieldAdapter, RadioFieldState, SelectFieldState, TextareaFieldState } from "../../../engine/form-engine/render/live/contract.js";
-import { boxesIn, hintOf, keepDescription, languageOf, messageOf, noticesOf, readyOf, reflectDescription, valueOf, type Lit } from "./shared.js";
+import type {
+  CheckboxesFieldState,
+  CheckboxFieldState,
+  FieldAdapter,
+  RadioFieldState,
+  SelectFieldState,
+  TextareaFieldState
+} from "../../../engine/form-engine/render/live/contract.js";
+import {
+  boxesIn,
+  hintOf,
+  keepDescription,
+  languageOf,
+  messageOf,
+  noticesOf,
+  readyOf,
+  reflectDescription,
+  valueOf,
+  type Lit
+} from "./shared.js";
 
 /** The `fieldset` inside a group component (radios, checkboxes, date input), where its description lives. */
-const groupBox = (field: HTMLElement, tag: string): HTMLElement | null => field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
+const groupBox = (field: HTMLElement, tag: string): HTMLElement | null =>
+  field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
 
 export function createFields(lit: Lit): {
   textarea: FieldAdapter<TextareaFieldState>;
@@ -37,7 +56,14 @@ export function createFields(lit: Lit): {
   const textarea: FieldAdapter<TextareaFieldState> = {
     kind: "field",
     name: "gcds-textarea",
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "degraded", characterCount: "drawn", hideLabel: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      characterCount: "drawn",
+      hideLabel: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) => html`<gcds-textarea
         textarea-id=${s.id}
@@ -55,12 +81,14 @@ export function createFields(lit: Lit): {
         validate-on="other"
         @input=${(event: Event) => on.input(valueOf(event), { interim: true })}
         @change=${() => on.commit()}
-      ></gcds-textarea>${noticesOf(lit, s)}${s.characterCount === undefined
-        ? lit.nothing
-        : html`<div class=${s.characterCount.over ? "datum-gcds-count datum-gcds-count--over" : "datum-gcds-count"}>
+      ></gcds-textarea>${noticesOf(lit, s)}${
+        s.characterCount === undefined
+          ? lit.nothing
+          : html`<div class=${s.characterCount.over ? "datum-gcds-count datum-gcds-count--over" : "datum-gcds-count"}>
             <gcds-sr-only tag="span" id=${s.characterCount.limitId} data-describes>${s.characterCount.limit}</gcds-sr-only>
             <gcds-text aria-hidden="true" margin-bottom="0">${s.characterCount.status}</gcds-text>
-          </div>`}`,
+          </div>`
+      }`,
     // No `readonly` on gcds-textarea: set on its box. No spell-check setting either.
     after(field, s) {
       for (const box of boxesIn(field, "gcds-textarea")) {
@@ -84,7 +112,14 @@ export function createFields(lit: Lit): {
   const select: FieldAdapter<SelectFieldState> = {
     kind: "field",
     name: "gcds-select",
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) => html`<gcds-select
         select-id=${s.id}
@@ -118,7 +153,13 @@ export function createFields(lit: Lit): {
     name: "gcds-radios",
     // gcds-radios draws nothing for fewer than two options.
     when: (s) => s.options.length >= 2,
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) =>
       // `options` is a string so it is written again only when an option changes.
@@ -144,7 +185,9 @@ export function createFields(lit: Lit): {
     ready: readyOf("gcds-radios"),
     // A radio, never the group's fieldset, which is where the element itself sends focus.
     focusTarget(field) {
-      const inputs = Array.from(field.querySelector("gcds-radios")?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []);
+      const inputs = Array.from(
+        field.querySelector("gcds-radios")?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []
+      );
       return inputs.find((input) => input.checked) ?? inputs[0] ?? null;
     }
   };
@@ -155,7 +198,13 @@ export function createFields(lit: Lit): {
     name: "gcds-checkboxes",
     // One option is gcds-checkboxes' lone checkbox, which drops the legend; none draws nothing.
     when: (s) => s.options.length >= 2,
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) => html`<gcds-checkboxes
         name=${s.name}
@@ -177,7 +226,9 @@ export function createFields(lit: Lit): {
     connect: (field) => keepDescription(field, () => groupBox(field, "gcds-checkboxes")),
     ready: readyOf("gcds-checkboxes"),
     focusTarget(field) {
-      const boxes = boxesIn(field, "gcds-checkboxes").filter((box): box is HTMLInputElement => box instanceof HTMLInputElement);
+      const boxes = boxesIn(field, "gcds-checkboxes").filter(
+        (box): box is HTMLInputElement => box instanceof HTMLInputElement
+      );
       return boxes.find((box) => box.checked) ?? boxes[0] ?? null;
     }
   };
@@ -189,7 +240,13 @@ export function createFields(lit: Lit): {
   const checkbox: FieldAdapter<CheckboxFieldState> = {
     kind: "field",
     name: "gcds-checkbox",
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) => {
       const hint = hintOf(s);

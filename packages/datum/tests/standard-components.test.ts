@@ -45,7 +45,10 @@ describe("standard component catalogue", () => {
       const node = controller.selectedNode()!;
       const configuration = node.configuration as { label: string; options: Array<{ value: string; label: string }> };
       expect(configuration.label, `${type} label`).toBe("Untitled field");
-      expect(configuration.options.map((option) => option.label), `${type} options`).toEqual(["Option 1", "Option 2"]);
+      expect(
+        configuration.options.map((option) => option.label),
+        `${type} options`
+      ).toEqual(["Option 1", "Option 2"]);
       expect(new Set(configuration.options.map((option) => option.value)).size, `${type} keys`).toBe(2);
     }
     // Two adds do not share one list: editing the first leaves the next one's as seeded.
@@ -65,7 +68,12 @@ describe("standard component catalogue", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "pick", type: "radio", configuration: { label: "Pick" } }, { id: "few", type: "select", configuration: { label: "Few", options: [{ value: "a", label: "A" }] } }] }
+        children: {
+          content: [
+            { id: "pick", type: "radio", configuration: { label: "Pick" } },
+            { id: "few", type: "select", configuration: { label: "Few", options: [{ value: "a", label: "A" }] } }
+          ]
+        }
       },
       componentTypes: standardComponentTypes(),
       componentDefinitions: standardComponentDefinitions()

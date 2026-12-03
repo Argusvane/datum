@@ -13,7 +13,8 @@ export const FORMULA_EN = {
   "formula.lint.reversedRange": "This range is never true: the lower bound is above the upper one.",
   "formula.lint.mixedRange": "This range mixes {low} and {high} bounds, so it is never true.",
   "formula.lint.backslash": "A backslash before the letter {letter} is not an escape; only \\n, \\t and \\r are.",
-  "formula.lint.decimalEquals": "A calculated number is rarely exactly {value}; wrap the calculation in roundTo(..., 2) before comparing.",
+  "formula.lint.decimalEquals":
+    "A calculated number is rarely exactly {value}; wrap the calculation in roundTo(..., 2) before comparing.",
   // The formula editor's words.
   "editor.field": "Field",
   "editor.function": "Function",
@@ -26,4 +27,5 @@ export const FORMULA_EN = {
   "editor.suggest.options": "Options"
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(FORMULA_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(FORMULA_EN);

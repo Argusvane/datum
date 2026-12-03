@@ -19,9 +19,20 @@ function journeyRuntime(riskyPatterns?: "allow" | "refuse") {
     id: "form",
     type: "form",
     configuration: {},
-    children: { content: [{ id: "t", type: "text", configuration: {} }, { id: "u", type: "text", configuration: {} }] }
+    children: {
+      content: [
+        { id: "t", type: "text", configuration: {} },
+        { id: "u", type: "text", configuration: {} }
+      ]
+    }
   };
-  const journey: any = { id: "j", pages: [{ id: "p1", components: ["t"], routes: [{ when, to: "$end" }] }, { id: "p2", components: ["u"] }] };
+  const journey: any = {
+    id: "j",
+    pages: [
+      { id: "p1", components: ["t"], routes: [{ when, to: "$end" }] },
+      { id: "p2", components: ["u"] }
+    ]
+  };
   const definition: any = { id: "f", version: "1", schemaVersion: "1", root, journey: { journeys: [journey] } };
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });

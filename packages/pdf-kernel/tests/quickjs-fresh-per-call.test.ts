@@ -68,7 +68,9 @@ describe("the QuickJS PDF provider", () => {
       for (let index = 0; index < 3; index += 1) {
         expect((await provider.capabilities()).kernelVersion).toBe("1");
       }
-      await expect(provider.verify({ abi: PDF_ABI_VERSION, op: "deep" } as unknown as Parameters<typeof provider.verify>[0])).rejects.toThrow();
+      await expect(
+        provider.verify({ abi: PDF_ABI_VERSION, op: "deep" } as unknown as Parameters<typeof provider.verify>[0])
+      ).rejects.toThrow();
       expect((await provider.capabilities()).kernelVersion).toBe("1");
     } finally {
       provider.dispose();
@@ -86,7 +88,9 @@ describe("the QuickJS PDF provider", () => {
         await provider.capabilities();
       }
       const perCall = (performance.now() - started) / calls;
-      console.log(`QuickJS PDF provider: ${perCall.toFixed(1)} ms per call, a sandbox built for each (slow factor ${SLOW_FACTOR.toFixed(1)})`);
+      console.log(
+        `QuickJS PDF provider: ${perCall.toFixed(1)} ms per call, a sandbox built for each (slow factor ${SLOW_FACTOR.toFixed(1)})`
+      );
       // Most of it is evaluating the program; an order of magnitude more than that fails.
       expect(perCall).toBeLessThan(1_500 * SLOW_FACTOR);
     } finally {

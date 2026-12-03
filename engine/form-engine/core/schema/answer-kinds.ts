@@ -227,7 +227,12 @@ export function kernelIsEmptyValue(value: unknown, type: string, kinds?: unknown
     return value !== true;
   }
   if (base === "checkboxes") {
-    return value === null || typeof value !== "object" || Array.isArray(value) || !Object.values(value).some((entry) => entry === true);
+    return (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      !Object.values(value).some((entry) => entry === true)
+    );
   }
   if (value === undefined || value === null) {
     return true;

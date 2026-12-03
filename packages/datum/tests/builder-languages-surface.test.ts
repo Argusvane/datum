@@ -47,7 +47,9 @@ function type(input: HTMLInputElement, text: string): void {
 }
 
 const codes = (element: DatumFormBuilderElement): string[] =>
-  (element.definition.localization?.supportedLocales ?? []).map((entry) => (typeof entry === "string" ? entry : entry.code));
+  (element.definition.localization?.supportedLocales ?? []).map((entry) =>
+    typeof entry === "string" ? entry : entry.code
+  );
 
 describe("the Languages workspace in <datum-form-builder>", () => {
   it("lists the form's languages and texts, and shows what the host's catalog words read-only (the `translations` property)", async () => {
@@ -55,7 +57,9 @@ describe("the Languages workspace in <datum-form-builder>", () => {
       el.translations = { "fr-CA": { components: { fullName: { label: "Nom (catalogue)" } } } };
     });
     const root = await languages(element);
-    expect([...root.querySelectorAll<HTMLElement>("[data-languages-lang]")].map((card) => card.dataset.languagesLang)).toEqual(["en", "fr-CA"]);
+    expect(
+      [...root.querySelectorAll<HTMLElement>("[data-languages-lang]")].map((card) => card.dataset.languagesLang)
+    ).toEqual(["en", "fr-CA"]);
     expect(root.querySelector('[data-languages-lang="en"] [data-languages-default-badge]')).toBeTruthy();
     // The form's own French for the label is overridden by the page's catalog: locked, and the catalog's text shows.
     expect(cell(root, "components/fullName/label", "fr-CA").readOnly).toBe(true);
@@ -121,7 +125,9 @@ describe("the Languages workspace in <datum-form-builder>", () => {
 
     element.controller!.undo();
     expect(codes(element)).toEqual(["en", "fr-CA", "es"]);
-    expect(element.definition.translations!["fr-CA"]!.components!.fullName!.label).toMatchObject({ text: "Nom complet" });
+    expect(element.definition.translations!["fr-CA"]!.components!.fullName!.label).toMatchObject({
+      text: "Nom complet"
+    });
     expect(element.localeChangesSinceSave()).toEqual({ removed: [], renamed: [] });
   });
 
@@ -171,7 +177,9 @@ describe("the Languages workspace in <datum-form-builder>", () => {
   it("takes the author from a text to its component with Show it in Form", async () => {
     const element = await mount();
     const root = await languages(element);
-    const goto = root.querySelector<HTMLElement>('[data-languages-row="components/subscribe/label"] [data-languages-goto]')!;
+    const goto = root.querySelector<HTMLElement>(
+      '[data-languages-row="components/subscribe/label"] [data-languages-goto]'
+    )!;
     goto.click();
     await until(() => element.builder!.workspace === "form");
     expect(element.controller!.selectedComponentId()).toBe("subscribe");
@@ -189,9 +197,14 @@ describe("the Languages workspace in <datum-form-builder>", () => {
 
 describe("the options dialog at short heights", () => {
   it("tightens the tools and keeps the grid a scrolling region of its own under 700px of height", async () => {
-    const { OPTIONS_EDITOR_STYLES } = await import("../../../engine/form-engine/builder/web-component/builder-shared.js");
-    expect(OPTIONS_EDITOR_STYLES).toMatch(/@media \(max-height: 700px\) \{[^@]*\.db-options-scroll \{ min-height: 180px; \}/);
-    expect(OPTIONS_EDITOR_STYLES).toMatch(/@media \(max-height: 700px\) \{[^@]*\.db-options-tools \{ gap: var\(--db-space-1\); \}/);
+    const { OPTIONS_EDITOR_STYLES } =
+      await import("../../../engine/form-engine/builder/web-component/builder-shared.js");
+    expect(OPTIONS_EDITOR_STYLES).toMatch(
+      /@media \(max-height: 700px\) \{[^@]*\.db-options-scroll \{ min-height: 180px; \}/
+    );
+    expect(OPTIONS_EDITOR_STYLES).toMatch(
+      /@media \(max-height: 700px\) \{[^@]*\.db-options-tools \{ gap: var\(--db-space-1\); \}/
+    );
     expect(OPTIONS_EDITOR_STYLES).toMatch(/\.db-options-scroll \{\s*flex: 1;[^}]*overflow: auto;/);
   });
 });

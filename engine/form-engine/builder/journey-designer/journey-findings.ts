@@ -46,7 +46,11 @@ export interface JourneyFindingEntry {
 
 /** The form component a required field's finding is asked through: the member listed, or the component itself. */
 function askTarget(componentId: string, members: readonly string[], form: JourneyFormIndex): string {
-  for (let cursor: string | undefined = componentId; cursor !== undefined; cursor = form.components.get(cursor)?.parentId) {
+  for (
+    let cursor: string | undefined = componentId;
+    cursor !== undefined;
+    cursor = form.components.get(cursor)?.parentId
+  ) {
     if (members.includes(cursor)) {
       return cursor;
     }
@@ -59,11 +63,21 @@ function askTarget(componentId: string, members: readonly string[], form: Journe
  * check placed it. `missing` is the set of nodes whose form field the form no longer has
  * (`journeyMissingQuestions`): each such node's findings carry "Remove".
  */
-export function journeyFindingEntries(view: JourneyDesignView, form: JourneyFormIndex, missing: ReadonlySet<string>, text?: BuilderTextOptions): JourneyFindingEntry[] {
+export function journeyFindingEntries(
+  view: JourneyDesignView,
+  form: JourneyFormIndex,
+  missing: ReadonlySet<string>,
+  text?: BuilderTextOptions
+): JourneyFindingEntry[] {
   const findings = view.check.findings;
   const entries: JourneyFindingEntry[] = [];
   const label = (componentId: string): string => form.components.get(componentId)?.label ?? componentId;
-  const push = (scope: string, finding: JourneyFinding, index: number, partial: Pick<JourneyFindingEntry, "fixes"> & { nodeId?: string; message?: string }): void => {
+  const push = (
+    scope: string,
+    finding: JourneyFinding,
+    index: number,
+    partial: Pick<JourneyFindingEntry, "fixes"> & { nodeId?: string; message?: string }
+  ): void => {
     entries.push({
       id: `${scope}:${finding.code}:${index}`,
       severity: finding.severity,
@@ -133,11 +147,18 @@ export function journeyFindingEntries(view: JourneyDesignView, form: JourneyForm
         const field = finding.requiredField ?? componentId;
         // A required field hidden on the form for good cannot be asked on any step: only the form's own Required helps.
         if (finding.hidden !== true) {
-          fixes.push({ kind: "ask", label: builderText("journey.designer.fix.ask", undefined, text), componentId: askTarget(componentId, view.unassigned, form) });
+          fixes.push({
+            kind: "ask",
+            label: builderText("journey.designer.fix.ask", undefined, text),
+            componentId: askTarget(componentId, view.unassigned, form)
+          });
         }
         fixes.push({
           kind: "optional",
-          label: field === componentId ? builderText("journey.designer.fix.optionalIt", undefined, text) : builderText("journey.designer.fix.optionalNamed", { field: label(field) }, text),
+          label:
+            field === componentId
+              ? builderText("journey.designer.fix.optionalIt", undefined, text)
+              : builderText("journey.designer.fix.optionalNamed", { field: label(field) }, text),
           componentId: field
         });
         if (finding.code === "component.unassigned" && finding.hostBound !== true) {
@@ -149,7 +170,10 @@ export function journeyFindingEntries(view: JourneyDesignView, form: JourneyForm
       push(`field:${componentId}`, finding, at, { fixes, message });
     });
   }
-  return [...entries.filter((entry) => entry.severity === "error"), ...entries.filter((entry) => entry.severity !== "error")];
+  return [
+    ...entries.filter((entry) => entry.severity === "error"),
+    ...entries.filter((entry) => entry.severity !== "error")
+  ];
 }
 
 /** One form field in the Form fields panel: where the journey asks it. */

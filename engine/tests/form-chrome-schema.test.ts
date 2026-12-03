@@ -43,7 +43,16 @@ describe("form chrome schema — reading the form's authored block", () => {
       { id: "blurb", type: "html", html: "<p>x</p>" },
       { id: "title", type: "form-title" },
       { id: "desc", type: "form-description", align: "sideways" },
-      { id: "row", type: "group", justify: "end", verticalAlign: "start", parts: [{ id: "in", type: "text", text: "in" }, { id: "gone", type: "nope" }] },
+      {
+        id: "row",
+        type: "group",
+        justify: "end",
+        verticalAlign: "start",
+        parts: [
+          { id: "in", type: "text", text: "in" },
+          { id: "gone", type: "nope" }
+        ]
+      },
       { id: "bare", type: "group", parts: "none" },
       { id: "x", type: "unknown", text: "x" },
       "text",
@@ -57,7 +66,13 @@ describe("form chrome schema — reading the form's authored block", () => {
       { id: "blurb", type: "html", html: "<p>x</p>" },
       { id: "title", type: "form-title" },
       { id: "desc", type: "form-description" },
-      { id: "row", type: "group", justify: "end", verticalAlign: "start", parts: [{ id: "in", type: "text", text: "in" }] },
+      {
+        id: "row",
+        type: "group",
+        justify: "end",
+        verticalAlign: "start",
+        parts: [{ id: "in", type: "text", text: "in" }]
+      },
       { id: "bare", type: "group", parts: [] }
     ]);
     expect(readFormChromePart({ id: "h", type: "html" })).toBeUndefined();
@@ -70,7 +85,16 @@ describe("form chrome schema — reading the form's authored block", () => {
     expect(readFormChromePart({ id: "__proto__", type: "text", text: "x" })).toBeUndefined();
     expect(readFormChromePart({ id: "constructor", type: "form-title" })).toBeUndefined();
     // Inside a group the same holds for each part.
-    expect(readFormChromePart({ id: "row", type: "group", parts: [{ type: "text", text: "no id" }, { id: "ok", type: "text", text: "id" }] })).toEqual({
+    expect(
+      readFormChromePart({
+        id: "row",
+        type: "group",
+        parts: [
+          { type: "text", text: "no id" },
+          { id: "ok", type: "text", text: "id" }
+        ]
+      })
+    ).toEqual({
       id: "row",
       type: "group",
       parts: [{ id: "ok", type: "text", text: "id" }]
@@ -78,8 +102,17 @@ describe("form chrome schema — reading the form's authored block", () => {
   });
 
   it("reads an authored text only as a string, and a host's as a string or a LocalizedText marked host", () => {
-    expect(readFormChromePart({ id: "t", type: "text", text: { default: "T", locales: { fr: "T-fr" } } })).toBeUndefined();
-    expect(readHostChromeConfiguration({ header: [{ type: "text", text: { default: "T", locales: { fr: "T-fr", de: 3 } } }, { type: "text", text: "plain" }] })).toEqual({
+    expect(
+      readFormChromePart({ id: "t", type: "text", text: { default: "T", locales: { fr: "T-fr" } } })
+    ).toBeUndefined();
+    expect(
+      readHostChromeConfiguration({
+        header: [
+          { type: "text", text: { default: "T", locales: { fr: "T-fr", de: 3 } } },
+          { type: "text", text: "plain" }
+        ]
+      })
+    ).toEqual({
       header: [
         { type: "text", text: { default: "T", locales: { fr: "T-fr" } }, host: true },
         { type: "text", text: "plain", host: true }
@@ -129,12 +162,31 @@ describe("form chrome schema — merging the host's parts with the form's", () =
 
   it("drops the host's switcher when the author placed one, carrying the host's wording over as the host's", () => {
     const host = { header: [{ ...hostSwitcher, label: "Lang", hideLabel: true }] };
-    expect(resolveRegionParts("header", host, form)).toEqual([form.header[0], { ...switcher, label: "Lang", hideLabel: true, host: true }]);
+    expect(resolveRegionParts("header", host, form)).toEqual([
+      form.header[0],
+      { ...switcher, label: "Lang", hideLabel: true, host: true }
+    ]);
     // The author's slot in a group is found too, and a host switcher in a group is dropped from it.
-    const grouped = { header: [{ id: "row", type: "group" as const, parts: [{ id: "logo", type: "text" as const, text: "logo" }, switcher] }] };
-    const hostGrouped = { header: [{ type: "group" as const, host: true as const, parts: [{ ...hostSwitcher, label: "Lang" }] }, hostText("after")] };
+    const grouped = {
+      header: [
+        { id: "row", type: "group" as const, parts: [{ id: "logo", type: "text" as const, text: "logo" }, switcher] }
+      ]
+    };
+    const hostGrouped = {
+      header: [
+        { type: "group" as const, host: true as const, parts: [{ ...hostSwitcher, label: "Lang" }] },
+        hostText("after")
+      ]
+    };
     expect(resolveRegionParts("header", hostGrouped, grouped)).toEqual([
-      { id: "row", type: "group", parts: [{ id: "logo", type: "text", text: "logo" }, { ...switcher, label: "Lang", host: true }] },
+      {
+        id: "row",
+        type: "group",
+        parts: [
+          { id: "logo", type: "text", text: "logo" },
+          { ...switcher, label: "Lang", host: true }
+        ]
+      },
       hostText("after")
     ]);
   });
@@ -146,12 +198,19 @@ describe("form chrome schema — merging the host's parts with the form's", () =
   });
 
   it("drops the author's switcher instead when the host says formLanguageSwitcher: false", () => {
-    expect(resolveRegionParts("header", { footer: [hostSwitcher], formLanguageSwitcher: false }, form)).toEqual([form.header[0]]);
-    expect(resolveRegionParts("footer", { footer: [hostSwitcher], formLanguageSwitcher: false }, form)).toEqual([...form.footer, hostSwitcher]);
+    expect(resolveRegionParts("header", { footer: [hostSwitcher], formLanguageSwitcher: false }, form)).toEqual([
+      form.header[0]
+    ]);
+    expect(resolveRegionParts("footer", { footer: [hostSwitcher], formLanguageSwitcher: false }, form)).toEqual([
+      ...form.footer,
+      hostSwitcher
+    ]);
   });
 
   it("draws the host's parts alone under formChrome: exclude", () => {
-    expect(resolveRegionParts("header", { header: [hostSwitcher], formChrome: "exclude" }, form)).toEqual([hostSwitcher]);
+    expect(resolveRegionParts("header", { header: [hostSwitcher], formChrome: "exclude" }, form)).toEqual([
+      hostSwitcher
+    ]);
     expect(resolveRegionParts("footer", { formChrome: "exclude" }, form)).toEqual([]);
   });
 });

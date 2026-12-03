@@ -29,7 +29,11 @@ function sheetsOf(doc: Document): Map<string, SheetEntry> {
 }
 
 /** One user's hold on a shared sheet: `release` gives it back, and the last release forgets it. */
-export function acquireSheet(doc: Document, source: AssetSource, options: RewriteOptions): { key: string; made: SheetEntry["made"]; release(): void } {
+export function acquireSheet(
+  doc: Document,
+  source: AssetSource,
+  options: RewriteOptions
+): { key: string; made: SheetEntry["made"]; release(): void } {
   const address = absolute(source.url, documentBase(doc));
   const key = keyOf(address, source.integrity, rewriteKey(options));
   const sheets = sheetsOf(doc);
@@ -93,7 +97,10 @@ export function hasAdoptedSheets(target: Document | ShadowRoot): boolean {
  * shadow root is never registered, so the faces a design system's stylesheets declare are
  * declared here, once per binding however many forms use it, and taken away with the last form.
  */
-export function acquireFontSheet(doc: Document, bindingId: string): { add(faces: readonly string[]): void; release(): void } {
+export function acquireFontSheet(
+  doc: Document,
+  bindingId: string
+): { add(faces: readonly string[]): void; release(): void } {
   let sheets = fontSheetsByDocument.get(doc);
   if (!sheets) {
     sheets = new Map();

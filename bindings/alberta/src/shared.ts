@@ -9,7 +9,12 @@
  * `detail` `{ name, value }`) and `_blur`; `goa-form-item` owns the label, help text and error
  * message around the control.
  */
-import type { FieldNotice, FieldState, TextFieldState, View } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  FieldNotice,
+  FieldState,
+  TextFieldState,
+  View
+} from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 
 export type { Lit };
@@ -24,18 +29,27 @@ export const bool = (value: boolean): string => (value ? "true" : "false");
 export const messageOf = (errors: readonly string[]): string => errors.join("; ");
 
 /** goa-form-item's `requirement`: a field that is not disabled and is required says so. */
-export const requirementOf = (s: Pick<FieldState, "required" | "disabled">): string => (s.required && !s.disabled ? "required" : "");
+export const requirementOf = (s: Pick<FieldState, "required" | "disabled">): string =>
+  s.required && !s.disabled ? "required" : "";
 
 /**
  * The detail a goa-* `_change` event carries. Read from the event, never from the element:
  * a goa-input's `value` property catches up on keyup, the event's detail is what the box held.
  */
-export const detailOf = (event: Event): { name?: string; value?: unknown; checked?: boolean } => ((event as CustomEvent).detail ?? {}) as { name?: string; value?: unknown; checked?: boolean };
+export const detailOf = (event: Event): { name?: string; value?: unknown; checked?: boolean } =>
+  ((event as CustomEvent).detail ?? {}) as { name?: string; value?: unknown; checked?: boolean };
 
 /** The native control inside a goa-* component: `goa-input` gives its `<input>`, `goa-textarea` its `<textarea>`, `goa-dropdown` its combobox `<input>` or native `<select>`. */
-export function boxIn(field: HTMLElement, tag: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null {
+export function boxIn(
+  field: HTMLElement,
+  tag: string
+): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null {
   const host = field.querySelector(tag);
-  return host?.shadowRoot?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") ?? null;
+  return (
+    host?.shadowRoot?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      "input, textarea, select"
+    ) ?? null
+  );
 }
 
 /**
@@ -86,7 +100,13 @@ export const countLine = (lit: Lit, s: TextFieldState): View =>
  * the component's: it writes `aria-label`, `aria-required` and `aria-describedby` onto the control
  * itself, with ids inside its own shadow root.
  */
-export function formItem(lit: Lit, s: FieldState, type: string, control: View, below: View = lit.nothing): TemplateResult {
+export function formItem(
+  lit: Lit,
+  s: FieldState,
+  type: string,
+  control: View,
+  below: View = lit.nothing
+): TemplateResult {
   return lit.html`<goa-form-item
     label=${s.hideLabel ? "" : s.label}
     helptext=${s.hint ?? ""}
@@ -121,12 +141,17 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
   if (attribute) {
     // The component's own ids live in its goa-form-item's shadow root.
     const item = field.querySelector("goa-form-item");
-    const homes: Array<ShadowRoot | Document | undefined> = [item?.shadowRoot ?? undefined, box.getRootNode() as ShadowRoot | Document];
+    const homes: Array<ShadowRoot | Document | undefined> = [
+      item?.shadowRoot ?? undefined,
+      box.getRootNode() as ShadowRoot | Document
+    ];
     lastOwn.set(
       box,
       attribute
         .split(/\s+/)
-        .map((id) => homes.map((home) => home?.getElementById?.(id) ?? null).find((element) => element !== null) ?? null)
+        .map(
+          (id) => homes.map((home) => home?.getElementById?.(id) ?? null).find((element) => element !== null) ?? null
+        )
         .filter((element): element is HTMLElement => element !== null)
     );
   }
@@ -151,7 +176,9 @@ export function describeText(element: HTMLElement | null | undefined, s: Pick<Fi
   if (!element) {
     return;
   }
-  const text = [s.hint, ...s.errors].filter((part): part is string => typeof part === "string" && part !== "").join(" ");
+  const text = [s.hint, ...s.errors]
+    .filter((part): part is string => typeof part === "string" && part !== "")
+    .join(" ");
   if (text === "") {
     element.removeAttribute("aria-description");
   } else if (element.getAttribute("aria-description") !== text) {
@@ -171,4 +198,5 @@ export function keepDescription(field: HTMLElement, box: () => HTMLElement | nul
 }
 
 /** A heading of `level` (1 to 6), clamped. */
-export const levelOf = (level: number): number => Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
+export const levelOf = (level: number): number =>
+  Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));

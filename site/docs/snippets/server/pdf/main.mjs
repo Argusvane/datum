@@ -26,7 +26,8 @@ const FORM = JSON.parse(readFileSync("forms/customer-intake.json", "utf8"));
 // path skipped is judged hidden, and a form field one of the journey's own fields fills or works
 // out counts as asked on that page. None named, or one the form does not have: null, and the
 // answers are judged as the whole form, which asks for every required field.
-const journeyOf = (submission) => FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
+const journeyOf = (submission) =>
+  FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
 
 // The engine: qjs-wasi.wasm, QuickJS-ng's own WebAssembly build from its release page, on V8 with
 // node:wasi (qjs.mjs) — nothing to install. Every request runs it in a process of its own, so requests
@@ -70,13 +71,15 @@ function qjs(argv, request, seconds, memory) {
     const err = [];
     run.stdout.on("data", (chunk) => out.push(chunk));
     run.stderr.on("data", (chunk) => err.push(chunk));
-    run.stdin.on("error", () => {});  // a run that ended before reading its request: what ended it is on stderr
+    run.stdin.on("error", () => {}); // a run that ended before reading its request: what ended it is on stderr
     run.stdin.end(request);
     run.on("error", reject);
     run.on("close", (code, signal) => {
-      if (signal !== null) {  // the budget: the timeout ended the process
+      if (signal !== null) {
+        // the budget: the timeout ended the process
         reject(new SandboxError("interrupt"));
-      } else if (code !== 0) {  // a throw: qjs printed it to stderr and exited 1
+      } else if (code !== 0) {
+        // a throw: qjs printed it to stderr and exited 1
         reject(new SandboxError(Buffer.concat(err).toString().trim()));
       } else {
         resolve(Buffer.concat(out).toString().trimEnd());
@@ -92,7 +95,12 @@ const VALIDATE = ["-I", "/app/datum-sandbox-program.js", "-e", "print(__datum_ru
 // The PDF program, under the document profile: a PDF takes seconds and real memory. __datum_pdf
 // answers with a promise; qjs runs the pending jobs once the script has run (the program's only
 // timers are microtasks), so the answer is printed before it exits.
-const RENDER = ["-I", "/app/datum-pdf-program.js", "-e", "__datum_pdf(std.in.readAsString()).then((json) => print(json));"];
+const RENDER = [
+  "-I",
+  "/app/datum-pdf-program.js",
+  "-e",
+  "__datum_pdf(std.in.readAsString()).then((json) => print(json));"
+];
 
 // The fonts to embed, read from beside the bundles: the program has no file system. DejaVu Sans
 // covers Latin, Greek, Cyrillic, Arabic and Hebrew; with no fonts, the standard 14 stand in.
@@ -100,13 +108,20 @@ function font(id, family, weight, file) {
   return { id, family, weight, style: "normal", data: readFileSync(join("fonts", file)).toString("base64") };
 }
 
-const FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")];
+const FONTS = [
+  font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+  font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")
+];
 
 // What the Country select shows, resolved here: the program never fetches a data source.
-const COUNTRIES = [{ value: "CA", label: "Canada" }, { value: "US", label: "United States" }, { value: "MX", label: "Mexico" }];
+const COUNTRIES = [
+  { value: "CA", label: "Canada" },
+  { value: "US", label: "United States" },
+  { value: "MX", label: "Mexico" }
+];
 
-const LOCALE = null;  // null renders in the submission's language; "en" or "fr-CA" picks one
-const COMPACT = false;  // object streams and a compressed cross-reference: smaller, slower to write
+const LOCALE = null; // null renders in the submission's language; "en" or "fr-CA" picks one
+const COMPACT = false; // object streams and a compressed cross-reference: smaller, slower to write
 
 // Which of the form's PDF layouts prints. A form designed in the builder's PDF mode may
 // carry several under FORM.pdf.layouts — an applicant copy, an internal summary, a government
@@ -132,9 +147,17 @@ app.post("/api/submissions/pdf", async (req, res) => {
   const { submission } = req.body;
   const locale = submission.locale ?? "en";
   // The journey, if the answers came through one: the path is worked out again from the values (see journeyOf).
-  const context = { formId: FORM.id, form: FORM.root, values: submission.values, locale, journey: journeyOf(submission), optionSnapshot: { countries: COUNTRIES } };
+  const context = {
+    formId: FORM.id,
+    form: FORM.root,
+    values: submission.values,
+    locale,
+    journey: journeyOf(submission),
+    optionSnapshot: { countries: COUNTRIES }
+  };
   const outcome = JSON.parse(await qjs(VALIDATE, JSON.stringify(context), 5, 32 * 1024 * 1024));
-  if (outcome.errors.length > 0) {  // 422 with codes and fields, never text; the page's messages word them
+  if (outcome.errors.length > 0) {
+    // 422 with codes and fields, never text; the page's messages word them
     const errors = outcome.errors.map((e) => ({ field: e.componentId ?? null, code: e.code }));
     return res.status(422).json({ errors });
   }
@@ -142,7 +165,7 @@ app.post("/api/submissions/pdf", async (req, res) => {
     abi: "1.0.0",
     op: "document",
     form: FORM.root,
-    pdf: FORM.pdf,  // the form's PDF layouts, as designed in the builder's PDF mode
+    pdf: FORM.pdf, // the form's PDF layouts, as designed in the builder's PDF mode
     values: outcome.values,
     locale: LOCALE ?? locale,
     optionSnapshot: { country: COUNTRIES },
@@ -151,14 +174,20 @@ app.post("/api/submissions/pdf", async (req, res) => {
     // The only time and identity the program ever sees: the same request gives the same bytes.
     env: { createdAt: new Date().toISOString(), documentId: randomUUID() }
   };
-  if (LAYOUT_ID) {  // a specific layout by id, whatever the answers; left out, the answers choose (see LAYOUT_ID)
+  if (LAYOUT_ID) {
+    // a specific layout by id, whatever the answers; left out, the answers choose (see LAYOUT_ID)
     request.layoutId = LAYOUT_ID;
   }
   const response = await render(request);
-  if (!response.ok) {  // {"code": "font" | "layout" | "template" | "internal", "message": ...}
+  if (!response.ok) {
+    // {"code": "font" | "layout" | "template" | "internal", "message": ...}
     return res.status(500).json({ error: response.error });
   }
-  res.set({ "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="customer-intake.pdf"', "X-Page-Count": String(response.pageCount) });
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'attachment; filename="customer-intake.pdf"',
+    "X-Page-Count": String(response.pageCount)
+  });
   res.send(Buffer.from(response.bytes, "base64"));
 });
 

@@ -30,15 +30,13 @@ export interface ErrorFocusTarget {
 }
 
 export function buildErrorAnnouncement(error: FormError): ErrorAnnouncement {
-  const targetInstancePath = error.path ? error.path.segments.map((segment) =>
-    segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`
-  ).join(".") : undefined;
+  const targetInstancePath = error.path
+    ? error.path.segments
+        .map((segment) => (segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`))
+        .join(".")
+    : undefined;
 
-  const text = [
-    error.code,
-    targetInstancePath,
-    error.componentId
-  ].filter(Boolean).join(" | ");
+  const text = [error.code, targetInstancePath, error.componentId].filter(Boolean).join(" | ");
 
   return {
     text,
@@ -47,10 +45,7 @@ export function buildErrorAnnouncement(error: FormError): ErrorAnnouncement {
   };
 }
 
-export function resolveFirstErrorFocusTarget(
-  errors: FormError[],
-  tree: ComponentTree
-): ErrorFocusTarget | undefined {
+export function resolveFirstErrorFocusTarget(errors: FormError[], tree: ComponentTree): ErrorFocusTarget | undefined {
   const first = errors.find((error) => (error.severity ?? "error") === "error" && error.componentId);
   if (!first || !first.componentId) {
     return undefined;

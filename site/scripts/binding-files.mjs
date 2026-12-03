@@ -18,7 +18,8 @@ export function walk(dir, base = dir) {
 export const published = (path) => path.replace(/^\/?node_modules\//, "").replace(/^\//, "");
 
 /** The `vendor` sources of a spec entry that `dir` (bindings/<id>) does not hold. */
-export const missingVendor = (dir, spec) => spec.vendor.filter((item) => !existsSync(join(dir, item.from))).map((item) => item.from);
+export const missingVendor = (dir, spec) =>
+  spec.vendor.filter((item) => !existsSync(join(dir, item.from))).map((item) => item.from);
 
 /**
  * Copies what `spec.vendor` lists from `dir` (bindings/<id>) into `filesDir`, applies `spec.redact` and
@@ -60,7 +61,9 @@ export function copyBindingFiles({ id, dir, spec, filesDir }) {
       if (next !== text) writeFileSync(file, next);
     }
     if (matches !== expected) {
-      throw new Error(`${id}: redacting ${filePattern} matched ${matches} times, expected ${expected}; the library changed, so check what it draws before publishing it`);
+      throw new Error(
+        `${id}: redacting ${filePattern} matched ${matches} times, expected ${expected}; the library changed, so check what it draws before publishing it`
+      );
     }
   }
 
@@ -86,7 +89,13 @@ export function placeCheckFiles({ id, check, at, has }) {
     return {
       url: at(entry.url),
       ...(entry.classic ? { classic: true } : {}),
-      ...(entry.attributes ? { attributes: Object.fromEntries(Object.entries(entry.attributes).map(([key, value]) => [key, value.startsWith("/") ? at(value) : value])) } : {})
+      ...(entry.attributes
+        ? {
+            attributes: Object.fromEntries(
+              Object.entries(entry.attributes).map(([key, value]) => [key, value.startsWith("/") ? at(value) : value])
+            )
+          }
+        : {})
     };
   };
   return {

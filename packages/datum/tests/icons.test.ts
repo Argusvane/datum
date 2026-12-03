@@ -46,7 +46,9 @@ describe("icon sets on <datum-form-builder>", () => {
     expect(palette.classList.contains(ICON_FALLBACK_CLASS)).toBe(false);
     // The bar's controls and the activity strip draw from the same set.
     const shell = element.builder!.shadowRoot!;
-    expect(shell.querySelector('[data-undo] [data-glyph="undo"] svg path[fill="currentColor"][data-acme-icon]')).toBeTruthy();
+    expect(
+      shell.querySelector('[data-undo] [data-glyph="undo"] svg path[fill="currentColor"][data-acme-icon]')
+    ).toBeTruthy();
     expect(shell.querySelector('[data-panel="components"] svg path[fill="currentColor"][data-acme-icon]')).toBeTruthy();
     expect(shell.querySelector('[data-panel="outline"] svg path[fill="currentColor"][data-acme-icon]')).toBeTruthy();
   });
@@ -90,7 +92,9 @@ describe("icon sets on <datum-form-builder>", () => {
     const renderer = canvas.querySelector("datum-form-renderer")!.shadowRoot!;
     await until(() => renderer.querySelector(".db-handle"));
     expect(renderer.querySelector(`.db-handle svg.${ICON_FALLBACK_CLASS}`)).toBeTruthy();
-    expect([...renderer.querySelectorAll("style")].some((style) => style.textContent?.includes("font-family: Acme"))).toBe(true);
+    expect(
+      [...renderer.querySelectorAll("style")].some((style) => style.textContent?.includes("font-family: Acme"))
+    ).toBe(true);
   });
 
   it("repaints the glyphs in place when the set changes after the builder has drawn, and again when cleared", async () => {
@@ -112,7 +116,9 @@ describe("icon sets on <datum-form-builder>", () => {
     expect(undo.innerHTML).toContain("<!--late-undo-->");
     expect(undo.innerHTML).not.toBe(before);
     expect(outline.innerHTML).toContain("<!--late-outline-->");
-    expect(panel(element, "datum-builder-toolbar").querySelector('[data-add-type="text"]')!.innerHTML).toContain("<!--late-text-->");
+    expect(panel(element, "datum-builder-toolbar").querySelector('[data-add-type="text"]')!.innerHTML).toContain(
+      "<!--late-text-->"
+    );
     // The collapsed properties panel's reopen stub draws its glyph from the set too.
     const properties = shell.querySelector("datum-builder-properties") as HTMLElement & { collapsed: boolean };
     properties.collapsed = true;
@@ -121,6 +127,8 @@ describe("icon sets on <datum-form-builder>", () => {
     element.icons = undefined;
     expect(undo.innerHTML).toBe(before);
     expect(outline.innerHTML).not.toContain("<!--late-outline-->");
-    expect(properties.shadowRoot!.querySelector('[data-panel-toggle] svg path[fill="currentColor"][data-acme-icon]')).toBeTruthy();
+    expect(
+      properties.shadowRoot!.querySelector('[data-panel-toggle] svg path[fill="currentColor"][data-acme-icon]')
+    ).toBeTruthy();
   });
 });

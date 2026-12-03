@@ -5,9 +5,23 @@ import { createInProcessPdfProvider } from "../src/in-process-provider.js";
 import { ENV, fonts } from "./helpers.js";
 
 const provider = createInProcessPdfProvider();
-const form: ComponentNode = { id: "f", type: "form", configuration: { title: "Caps" }, children: { content: [{ id: "ta", type: "textarea", configuration: { label: "Story" } }] } } as never;
+const form: ComponentNode = {
+  id: "f",
+  type: "form",
+  configuration: { title: "Caps" },
+  children: { content: [{ id: "ta", type: "textarea", configuration: { label: "Story" } }] }
+} as never;
 async function request(value: string, extra: Partial<PdfDocumentRequest> = {}): Promise<PdfDocumentRequest> {
-  return { abi: PDF_ABI_VERSION, op: "document", form, values: { ta: value }, locale: "en", fonts: await fonts(), env: ENV, ...extra };
+  return {
+    abi: PDF_ABI_VERSION,
+    op: "document",
+    form,
+    values: { ta: value },
+    locale: "en",
+    fonts: await fonts(),
+    env: ENV,
+    ...extra
+  };
 }
 
 // A huge answer cannot pin a render slot; both caps are overridable per layout.
@@ -28,7 +42,10 @@ describe("render caps", () => {
 
   it("refuses a document past the page cap with render_limit (render.pageCap)", async () => {
     const layout = { ...deriveDefaultPdfLayout(form), limits: { pages: 1, answerChars: 20000 } };
-    await expect(provider.document!(await request("word ".repeat(3000), { layout } as never))).rejects.toMatchObject({ code: "render_limit", message: expect.stringContaining("render.pageCap") });
+    await expect(provider.document!(await request("word ".repeat(3000), { layout } as never))).rejects.toMatchObject({
+      code: "render_limit",
+      message: expect.stringContaining("render.pageCap")
+    });
   }, 60_000);
 
   it("keeps a document inside the default 200 pages", async () => {

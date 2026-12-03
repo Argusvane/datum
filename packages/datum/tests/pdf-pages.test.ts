@@ -28,7 +28,13 @@ describe("datum-pdf-pages", () => {
   // document side — opening, counting and sizing pages, closing — through pdf.js's own worker
   // module run in-process. The picture itself is checked in a browser.
   it("opens a PDF and reports each page's size in points, then closes it", async () => {
-    const rasterizer = createPdfPageRasterizer({ workerUrl: WORKER_URL, standardFontsUrl: null, cmapsUrl: null, wasmUrl: null, iccUrl: null });
+    const rasterizer = createPdfPageRasterizer({
+      workerUrl: WORKER_URL,
+      standardFontsUrl: null,
+      cmapsUrl: null,
+      wasmUrl: null,
+      iccUrl: null
+    });
     const bytes = twoPages();
     const before = bytes.slice();
     const set = await rasterizer.open(bytes);

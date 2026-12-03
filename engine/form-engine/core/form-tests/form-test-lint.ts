@@ -78,7 +78,13 @@ export function formTestLints(scenarios: readonly FormTestScenario[], root: Comp
       }
       next = at + 1;
       if (!known.has(step.path.replace(/\[\d+\]/g, "[]"))) {
-        out.push({ code: step.kind === "set" ? "tests.set.unknownPath" : "tests.change.unknownPath", line: step.line, start: ref.span.start, end: ref.span.end, params: { path: step.path } });
+        out.push({
+          code: step.kind === "set" ? "tests.set.unknownPath" : "tests.change.unknownPath",
+          line: step.line,
+          start: ref.span.start,
+          end: ref.span.end,
+          params: { path: step.path }
+        });
       }
     }
   }

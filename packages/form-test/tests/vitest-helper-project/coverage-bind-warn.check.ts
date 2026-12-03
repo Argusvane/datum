@@ -17,5 +17,8 @@ formTests(join(import.meta.dirname, "fixtures/uncovered.json"), {
   program: join(import.meta.dirname, "fixtures/noop-program.js")
 });
 afterAll(() => {
-  expect(warn.mock.calls.map((call) => call.join(" ")), "no untested-rule warning").toEqual([]);
+  expect(
+    warn.mock.calls.map((call) => call.join(" ")),
+    "no untested-rule warning"
+  ).toEqual([]);
 });

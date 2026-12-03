@@ -29,14 +29,19 @@ const bindingErrors = async (t) => (await t.fc("takeBindingErrors")).map((event)
 
 const lateBinding = {
   id: "element-binding-id",
-  title: "A binding id nothing registered is reported once and Datum draws meanwhile; registering the id draws with it at once",
+  title:
+    "A binding id nothing registered is reported once and Datum draws meanwhile; registering the id draws with it at once",
   hosts: ["element"],
   features: ["ELM-01"],
   async run(t) {
     await t.load("coverage-one-box");
     const marked = () => t.query("[data-drawn-by]");
     t.equal(await marked(), [], "ELM-01: Datum's binding draws the form to start");
-    t.equal(await t.fc("adapterOf", "email"), { from: "binding", via: "text", name: "datum-text" }, "ELM-01: and its text adapter draws the box");
+    t.equal(
+      await t.fc("adapterOf", "email"),
+      { from: "binding", via: "text", name: "datum-text" },
+      "ELM-01: and its text adapter draws the box"
+    );
 
     // The element names a binding by id before the page has registered it.
     await bindingErrors(t);
@@ -47,8 +52,16 @@ const lateBinding = {
       [["binding", "fc-late"]],
       "ELM-01: an id nothing registered is reported as a datum-binding-error naming the id"
     );
-    t.check("ELM-01: the report says which binding draws instead", /Datum's binding/.test(reported[0]?.message ?? ""), reported[0]);
-    t.equal((await t.query('[data-value-path="email"] input')).length, 1, "ELM-01: the form is drawn by Datum's binding meanwhile");
+    t.check(
+      "ELM-01: the report says which binding draws instead",
+      /Datum's binding/.test(reported[0]?.message ?? ""),
+      reported[0]
+    );
+    t.equal(
+      (await t.query('[data-value-path="email"] input')).length,
+      1,
+      "ELM-01: the form is drawn by Datum's binding meanwhile"
+    );
     t.equal(await marked(), [], "ELM-01: and nothing of another binding is drawn");
     await t.shared("unregistered id");
 
@@ -61,7 +74,11 @@ const lateBinding = {
     await t.fc("registerBinding", "fc-late", ["fc-registered"]);
     const drawn = await until(t, marked, (found) => found.length === 1);
     t.equal(drawn.length, 1, "ELM-01: registering the id draws the form with that binding at once");
-    t.equal(await t.fc("adapterOf", "email"), { from: "binding", via: "text", name: "feature-coverage registered text" }, "ELM-01: its adapter now draws the box");
+    t.equal(
+      await t.fc("adapterOf", "email"),
+      { from: "binding", via: "text", name: "feature-coverage registered text" },
+      "ELM-01: its adapter now draws the box"
+    );
     t.equal((await t.values()).email, "ada@example.com", "ELM-01: the answer typed meanwhile is kept");
     t.equal((await t.query('[data-value-path="email"] input')).length, 1, "ELM-01: the box is still there");
     t.equal(await bindingErrors(t), [], "ELM-01: a registered id is reported no more");
@@ -70,7 +87,11 @@ const lateBinding = {
     // Replacing the registration under the same id draws again with the new binding.
     await t.fc("registerBinding", "fc-late", []);
     const replaced = await until(t, marked, (found) => found.length === 0);
-    t.equal(replaced.length, 0, "ELM-01: a binding registered again under the id replaces the first, which draws no more");
+    t.equal(
+      replaced.length,
+      0,
+      "ELM-01: a binding registered again under the id replaces the first, which draws no more"
+    );
     await t.shared("registered again");
   }
 };
@@ -106,7 +127,17 @@ const extraStyles = {
     t.equal(await outline(), "rgb(1, 2, 3)", "ELM-02: the form mounted again for another mode still has the rule");
     await t.fc("registerBinding", "fc-styled", ["fc-registered"]);
     await t.fc("setElement", "binding", "fc-styled");
-    t.equal((await until(t, () => t.query("[data-drawn-by]"), (found) => found.length === 1)).length, 1, "ELM-02: the form is drawn by the other binding");
+    t.equal(
+      (
+        await until(
+          t,
+          () => t.query("[data-drawn-by]"),
+          (found) => found.length === 1
+        )
+      ).length,
+      1,
+      "ELM-02: the form is drawn by the other binding"
+    );
     t.equal(await outline(), "rgb(1, 2, 3)", "ELM-02: and the rule still applies under it");
 
     // Cleared, it goes.
@@ -129,12 +160,16 @@ const colorScheme = {
     t.equal(await dark(), false, "ELM-03: the form is drawn light to start");
     await t.type({ path: "email" }, "ada@");
     await t.fc("markForm");
-    const look = async () => JSON.stringify([await t.fc("computed", "form", "background-color"), await t.fc("computed", "form", "color")]);
+    const look = async () =>
+      JSON.stringify([await t.fc("computed", "form", "background-color"), await t.fc("computed", "form", "color")]);
     const before = await look();
 
     await t.fc("setElement", "colorScheme", "dark");
     t.equal(await dark(), true, "ELM-03: colorScheme dark draws the binding's dark look");
-    t.check("ELM-03: and the form's colours change with it", (await look()) !== before, { before, after: await look() });
+    t.check("ELM-03: and the form's colours change with it", (await look()) !== before, {
+      before,
+      after: await look()
+    });
     t.equal(await t.fc("formMarked"), true, "ELM-03: the same form element is drawn again, not mounted anew");
     await t.expectFocus({ valuePath: "email" }, "ELM-03: focus stays in the box the person was typing in");
     t.equal((await t.values()).email, "ada@", "ELM-03: and so does what was typed");
@@ -150,7 +185,11 @@ const colorScheme = {
     // A binding with no dark look shows as itself in either scheme.
     await t.load("coverage-one-box", { binding: { dark: false } });
     await t.fc("setElement", "colorScheme", "dark");
-    t.equal(await dark(), false, "ELM-03: a binding with no dark look (dark: false) is drawn light under a dark scheme");
+    t.equal(
+      await dark(),
+      false,
+      "ELM-03: a binding with no dark look (dark: false) is drawn light under a dark scheme"
+    );
     await t.shared("no dark look");
   }
 };
@@ -159,33 +198,62 @@ const colorScheme = {
 
 const capabilities = {
   id: "element-capabilities",
-  title: "capabilitiesOf answers what the binding draws for a type, from the kind registry and the adapter, and follows a change of binding",
+  title:
+    "capabilitiesOf answers what the binding draws for a type, from the kind registry and the adapter, and follows a change of binding",
   hosts: ["element"],
   features: ["ELM-04"],
   async run(t) {
     await t.load("coverage-unknown");
     const text = await t.fc("capabilitiesOf", "text");
-    t.check("ELM-04: a text field is a text kind drawn by Datum's adapter", text?.kind === "text" && ["binding", "datum", "datum-base"].includes(text.from), text);
-    t.equal([text?.answers.placeholder, text?.answers.tooltip, text?.answers.characterCount, text?.answers.hideLabel], ["drawn", "drawn", "drawn", "drawn"], "ELM-04: Datum draws the placeholder, tooltip, count and hidden label of a text field");
-    t.equal(text?.answers.rowNumbers, undefined, "ELM-04: a capability the registry does not ask of the kind is left out");
+    t.check(
+      "ELM-04: a text field is a text kind drawn by Datum's adapter",
+      text?.kind === "text" && ["binding", "datum", "datum-base"].includes(text.from),
+      text
+    );
+    t.equal(
+      [text?.answers.placeholder, text?.answers.tooltip, text?.answers.characterCount, text?.answers.hideLabel],
+      ["drawn", "drawn", "drawn", "drawn"],
+      "ELM-04: Datum draws the placeholder, tooltip, count and hidden label of a text field"
+    );
+    t.equal(
+      text?.answers.rowNumbers,
+      undefined,
+      "ELM-04: a capability the registry does not ask of the kind is left out"
+    );
     const date = await t.fc("capabilitiesOf", "date");
     t.equal(date?.kind, "date", "ELM-04: a date field reads as the date kind");
     t.equal(date?.answers.characterCount, undefined, "ELM-04: and is not asked about a character count");
     t.equal(await t.fc("capabilitiesOf", "mystery-dial"), null, "ELM-04: a type nothing draws has no answers");
-    t.equal((await t.fc("capabilitiesOf", "number"))?.kind, "number", "ELM-04: a number field reads as the number kind");
+    t.equal(
+      (await t.fc("capabilitiesOf", "number"))?.kind,
+      "number",
+      "ELM-04: a number field reads as the number kind"
+    );
 
     // Another binding answers for the types it draws; Datum's stand behind it for the rest.
     await t.fc("registerBinding", "fc-answers", ["fc-registered"]);
     await t.fc("setElement", "binding", "fc-answers");
-    const own = await until(t, () => t.fc("capabilitiesOf", "text"), (found) => found?.answers.placeholder === "none");
+    const own = await until(
+      t,
+      () => t.fc("capabilitiesOf", "text"),
+      (found) => found?.answers.placeholder === "none"
+    );
     t.equal(own?.answers.placeholder, "none", "ELM-04: a binding that does not draw a placeholder says so");
     t.equal(own?.from, "binding", "ELM-04: the answer is the binding's own adapter's");
     t.equal(own?.answers.tooltip, "drawn", "ELM-04: and keeps the rest of its adapter's answers");
     const number = await t.fc("capabilitiesOf", "number");
-    t.check("ELM-04: a type the binding did not change keeps Datum's answers", number?.kind === "number" && number.answers.placeholder === "drawn", number);
+    t.check(
+      "ELM-04: a type the binding did not change keeps Datum's answers",
+      number?.kind === "number" && number.answers.placeholder === "drawn",
+      number
+    );
 
     await t.fc("setElement", "binding", undefined);
-    const back = await until(t, () => t.fc("capabilitiesOf", "text"), (found) => found?.answers.placeholder === "drawn");
+    const back = await until(
+      t,
+      () => t.fc("capabilitiesOf", "text"),
+      (found) => found?.answers.placeholder === "drawn"
+    );
     t.equal(back?.answers.placeholder, "drawn", "ELM-04: back on Datum's binding the placeholder is drawn again");
     await t.shared("capabilities");
   }
@@ -218,18 +286,30 @@ const remount = {
     await t.fc("setElement", "mode", "readonly");
     t.equal(await t.fc("formMarked"), false, "ELM-05: another mode mounts the form anew");
     const box = await t.facts('[data-value-path="email"] input');
-    t.check("ELM-05: the new form shows the answer read-only", box?.value === "grace@example.com" && box.readOnly === true, box);
+    t.check(
+      "ELM-05: the new form shows the answer read-only",
+      box?.value === "grace@example.com" && box.readOnly === true,
+      box
+    );
     t.equal((await t.values()).email, "grace@example.com", "ELM-05: the runtime kept the answer through the mount");
     await t.shared("read-only");
 
     // And back; another binding mounts anew too.
     await t.fc("setElement", "mode", "interactive");
     const interactive = await t.facts('[data-value-path="email"] input');
-    t.check("ELM-05: back in the interactive mode the box takes answers again", interactive?.readOnly === false && interactive.value === "grace@example.com", interactive);
+    t.check(
+      "ELM-05: back in the interactive mode the box takes answers again",
+      interactive?.readOnly === false && interactive.value === "grace@example.com",
+      interactive
+    );
     await t.fc("markForm");
     await t.fc("registerBinding", "fc-remount", ["fc-registered"]);
     await t.fc("setElement", "binding", "fc-remount");
-    await until(t, () => t.query("[data-drawn-by]"), (found) => found.length === 1);
+    await until(
+      t,
+      () => t.query("[data-drawn-by]"),
+      (found) => found.length === 1
+    );
     t.equal(await t.fc("formMarked"), false, "ELM-05: another binding mounts the form anew");
     await t.fc("markForm");
     await t.fc("setElement", "binding", "fc-remount");

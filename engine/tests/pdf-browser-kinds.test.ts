@@ -17,7 +17,13 @@ function provider(): PdfRenderProvider & { requests: PdfKernelRequest[] } {
     requests,
     render: async (request) => {
       requests.push(request);
-      return { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+      return {
+        bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake"
+      };
     }
   };
 }
@@ -40,7 +46,10 @@ describe("the browser PDF and the definition's kinds map", () => {
     };
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "standard", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([])
+    });
     runtime.setValue("agree", true);
     const kernel = provider();
     const result = await renderFormPdf(runtime, { provider: kernel, environment }, { unknownComponents: "fail" });

@@ -13,9 +13,27 @@ function appearanceStates(widget: { dict: PDFDict }): string[] {
 describe("a checkbox widget's export value", () => {
   it("names the on state, so each option exports its own value rather than /Yes", async () => {
     const doc = document([
-      { id: "a", kind: "widget", label: "Cat", labelPosition: "after", field: { name: "pets.cat", kind: "checkbox", value: true, exportValue: "cat" } },
-      { id: "b", kind: "widget", label: "U.S.", labelPosition: "after", field: { name: "pets.U%2ES%2E", kind: "checkbox", value: false, exportValue: "U.S. #1 é" } },
-      { id: "c", kind: "widget", label: "Agree", labelPosition: "after", field: { name: "agree", kind: "checkbox", value: true } }
+      {
+        id: "a",
+        kind: "widget",
+        label: "Cat",
+        labelPosition: "after",
+        field: { name: "pets.cat", kind: "checkbox", value: true, exportValue: "cat" }
+      },
+      {
+        id: "b",
+        kind: "widget",
+        label: "U.S.",
+        labelPosition: "after",
+        field: { name: "pets.U%2ES%2E", kind: "checkbox", value: false, exportValue: "U.S. #1 é" }
+      },
+      {
+        id: "c",
+        kind: "widget",
+        label: "Agree",
+        labelPosition: "after",
+        field: { name: "agree", kind: "checkbox", value: true }
+      }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);
     expect(rendered.warnings).toEqual([]);
@@ -43,7 +61,12 @@ describe("a checkbox widget's export value", () => {
 describe("a text widget's length limit", () => {
   it("is widened to a value longer in UTF-16 units than the limit, so the widget and its value are kept", async () => {
     const doc = document([
-      { id: "a", kind: "widget", label: "Emoji", field: { name: "emo", kind: "text", maxLength: 3, value: "\u{1F600}\u{1F600}\u{1F600}" } },
+      {
+        id: "a",
+        kind: "widget",
+        label: "Emoji",
+        field: { name: "emo", kind: "text", maxLength: 3, value: "\u{1F600}\u{1F600}\u{1F600}" }
+      },
       { id: "b", kind: "widget", label: "Code", field: { name: "code", kind: "text", maxLength: 5, value: "ABC" } }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);
@@ -58,8 +81,18 @@ describe("a text widget's length limit", () => {
 describe("a choice widget's value no option lists", () => {
   it("is kept as an option of its own and picked", async () => {
     const doc = document([
-      { id: "a", kind: "widget", label: "Size", field: { name: "size", kind: "dropdown", value: "xl", options: [{ value: "s", label: "Small" }] } },
-      { id: "b", kind: "widget", label: "Toppings", field: { name: "toppings", kind: "listbox", value: ["a", "z"], options: [{ value: "a", label: "Olives" }] } }
+      {
+        id: "a",
+        kind: "widget",
+        label: "Size",
+        field: { name: "size", kind: "dropdown", value: "xl", options: [{ value: "s", label: "Small" }] }
+      },
+      {
+        id: "b",
+        kind: "widget",
+        label: "Toppings",
+        field: { name: "toppings", kind: "listbox", value: ["a", "z"], options: [{ value: "a", label: "Olives" }] }
+      }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);
     expect(rendered.warnings).toEqual([]);

@@ -58,7 +58,9 @@ const suiteOptions = {
   external: ["@argusvane/datum-quickjs-wasm-host/worker"],
   metafile: true,
   logLevel: "warning",
-  banner: { js: "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);" }
+  banner: {
+    js: "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);"
+  }
 };
 await build(suiteOptions);
 renameSync(join(staging, "index.mjs"), join(dist, "index.mjs"));
@@ -109,12 +111,21 @@ for (const path of files) {
   const text = readFileSync(path, "utf8");
   if (/\b__name\(/.test(text)) problems.push(`${path} contains an injected __name helper`);
 }
-if (minifiedBytes > SIZE_BUDGET_BYTES) problems.push(`dist/index.mjs is ${minifiedBytes} bytes minified, over its ${SIZE_BUDGET_BYTES} budget (code has grown: a dependency pulled in, or a deliberate raise is due)`);
+if (minifiedBytes > SIZE_BUDGET_BYTES)
+  problems.push(
+    `dist/index.mjs is ${minifiedBytes} bytes minified, over its ${SIZE_BUDGET_BYTES} budget (code has grown: a dependency pulled in, or a deliberate raise is due)`
+  );
 const hostCheckBytes = statSync(HOST_CHECK_FILE).size;
-if (hostCheckBytes > HOST_CHECK_SIZE_BUDGET_BYTES) problems.push(`dist/host-check.mjs is ${hostCheckBytes} bytes, over its ${HOST_CHECK_SIZE_BUDGET_BYTES} budget`);
-writeFileSync(join(dist, "bundle-size.txt"), `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\ntotal ${total}\nindex.mjs minified ${minifiedBytes}\nhost-check ${hostCheckBytes}\n`);
+if (hostCheckBytes > HOST_CHECK_SIZE_BUDGET_BYTES)
+  problems.push(`dist/host-check.mjs is ${hostCheckBytes} bytes, over its ${HOST_CHECK_SIZE_BUDGET_BYTES} budget`);
+writeFileSync(
+  join(dist, "bundle-size.txt"),
+  `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\ntotal ${total}\nindex.mjs minified ${minifiedBytes}\nhost-check ${hostCheckBytes}\n`
+);
 if (problems.length > 0) {
   console.error(`build-cli: ${problems.join("; ")}`);
   process.exit(1);
 }
-console.log(`build-cli: ${files.length} files, ${total} bytes as shipped; index.mjs ${minifiedBytes} bytes minified (budget ${SIZE_BUDGET_BYTES}); host-check.mjs ${hostCheckBytes} bytes (budget ${HOST_CHECK_SIZE_BUDGET_BYTES})`);
+console.log(
+  `build-cli: ${files.length} files, ${total} bytes as shipped; index.mjs ${minifiedBytes} bytes minified (budget ${SIZE_BUDGET_BYTES}); host-check.mjs ${hostCheckBytes} bytes (budget ${HOST_CHECK_SIZE_BUDGET_BYTES})`
+);

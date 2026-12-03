@@ -23,13 +23,15 @@ export type { Lit };
 export const languageOf = (locale: string): "en" | "fr" => (locale.toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /** The one message an Ontario field shows: every error, in the order Datum raised them. */
-export const messageOf = (errors: readonly string[]): string | undefined => (errors.length > 0 ? errors.join("; ") : undefined);
+export const messageOf = (errors: readonly string[]): string | undefined =>
+  errors.length > 0 ? errors.join("; ") : undefined;
 
 /** `caption` as a JSON string: Ontario parses a string caption, and a bare "123" would not survive that. */
 export const captionOf = (label: string): string => JSON.stringify({ captionText: label, captionType: "default" });
 
 /** `hint-text` likewise. */
-export const hintJson = (hint: string | undefined): string | undefined => (hint === undefined || hint === "" ? undefined : JSON.stringify({ hint, hintContentType: "string" }));
+export const hintJson = (hint: string | undefined): string | undefined =>
+  hint === undefined || hint === "" ? undefined : JSON.stringify({ hint, hintContentType: "string" });
 
 export type Hydrating = HTMLElement & { componentOnReady?: () => Promise<unknown> };
 
@@ -43,17 +45,32 @@ export const readyOf =
   async (field: HTMLElement): Promise<void> => {
     const host = field.querySelector(selector) as Hydrating | null;
     await host?.componentOnReady?.();
-    const nested = Array.from(host?.shadowRoot?.querySelectorAll<Hydrating>("*") ?? []).filter((element) => element.localName.startsWith("ontario-"));
+    const nested = Array.from(host?.shadowRoot?.querySelectorAll<Hydrating>("*") ?? []).filter((element) =>
+      element.localName.startsWith("ontario-")
+    );
     await Promise.all(nested.map((element) => element.componentOnReady?.()));
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
 
 /** The boxes inside an Ontario component (they live in its shadow root). */
-export const boxesIn = (field: HTMLElement, tag: string): Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> =>
-  Array.from(field.querySelector(tag)?.shadowRoot?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") ?? []);
+export const boxesIn = (
+  field: HTMLElement,
+  tag: string
+): Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> =>
+  Array.from(
+    field
+      .querySelector(tag)
+      ?.shadowRoot?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        "input, textarea, select"
+      ) ?? []
+  );
 
 /** Ontario has no disabled or read-only state: the boxes inside take both, and `aria-invalid` (no component writes it). */
-export function applyModes(field: HTMLElement, tag: string, s: Pick<FieldState, "disabled" | "readOnly" | "invalid">): void {
+export function applyModes(
+  field: HTMLElement,
+  tag: string,
+  s: Pick<FieldState, "disabled" | "readOnly" | "invalid">
+): void {
   for (const box of boxesIn(field, tag)) {
     box.disabled = s.disabled;
     if (box instanceof HTMLSelectElement) {
@@ -89,7 +106,10 @@ export const noticesOf = (lit: Lit, s: Pick<FieldState, "notices" | "noticeId" |
  * and the figure as it stands is Ontario's hint, hidden from them (it changes on every keystroke; the
  * renderer's announcer reads it out once typing pauses).
  */
-export const countOf = (lit: Lit, s: { characterCount?: { limit: string; limitId: string; status: string; over: boolean } | undefined }): View =>
+export const countOf = (
+  lit: Lit,
+  s: { characterCount?: { limit: string; limitId: string; status: string; over: boolean } | undefined }
+): View =>
   s.characterCount === undefined
     ? lit.nothing
     : lit.html`<div class=${s.characterCount.over ? "datum-ontario-count datum-ontario-count--over" : "datum-ontario-count"}>
@@ -105,7 +125,9 @@ export const countOf = (lit: Lit, s: { characterCount?: { limit: string; limitId
  * the renderer folded into it (a tooltip, the pending word, a worked-out line).
  */
 export const describedHint = (lit: Lit, s: Pick<FieldState, "hint" | "hintId">): View =>
-  s.hint === undefined || s.hint === "" ? lit.nothing : lit.html`<span hidden id=${s.hintId ?? lit.nothing} data-describes data-hint-copy>${s.hint}</span>`;
+  s.hint === undefined || s.hint === ""
+    ? lit.nothing
+    : lit.html`<span hidden id=${s.hintId ?? lit.nothing} data-describes data-hint-copy>${s.hint}</span>`;
 
 const reflected = new WeakSet<HTMLElement>();
 
@@ -117,12 +139,18 @@ const reflected = new WeakSet<HTMLElement>();
  * root, below the box, which reflection cannot name (the design system's). Run after every draw and
  * again whenever the component rewrites the box's `aria-describedby`, which resets the reflected list.
  */
-export function reflectDescription(field: HTMLElement, host: Element | null | undefined, control: HTMLElement | null | undefined, first: readonly Element[] = []): void {
+export function reflectDescription(
+  field: HTMLElement,
+  host: Element | null | undefined,
+  control: HTMLElement | null | undefined,
+  first: readonly Element[] = []
+): void {
   if (!host || !control || !("ariaDescribedByElements" in control)) {
     return;
   }
   const outside = Array.from(field.querySelectorAll<HTMLElement>("[data-describes]"));
-  const error = host.shadowRoot?.querySelector<HTMLElement>(".ontario-error-messaging:not(.ontario-error__hidden)") ?? null;
+  const error =
+    host.shadowRoot?.querySelector<HTMLElement>(".ontario-error-messaging:not(.ontario-error__hidden)") ?? null;
   const next = [...first, ...outside, ...(error ? [error] : [])];
   const reflecting = control as HTMLElement & { ariaDescribedByElements: readonly Element[] | null };
   if (next.length === 0 && !reflected.has(control)) {
@@ -140,14 +168,24 @@ export function reflectDescription(field: HTMLElement, host: Element | null | un
  * Keeps `reflectDescription` true after the component redraws: when it rewrites the box's
  * `aria-describedby` (which resets the reflected list) or shows or hides its error line. Returns the cleanup.
  */
-export function keepDescription(field: HTMLElement, host: () => Element | null | undefined, control: () => HTMLElement | null | undefined, first: () => readonly Element[] = () => []): () => void {
+export function keepDescription(
+  field: HTMLElement,
+  host: () => Element | null | undefined,
+  control: () => HTMLElement | null | undefined,
+  first: () => readonly Element[] = () => []
+): () => void {
   const target = control();
   const root = host()?.shadowRoot;
   if (!target || !root) {
     return () => undefined;
   }
   const observer = new MutationObserver(() => reflectDescription(field, host(), target, first()));
-  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-describedby", "class"] });
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["aria-describedby", "class"]
+  });
   return () => observer.disconnect();
 }
 
@@ -211,7 +249,12 @@ export const busyButton =
  * A heading at a level (h1 to h6) in Ontario's heading classes: lit cannot template a tag name, so
  * the six are written out. `tabindex` makes it a place focus can be sent (a journey page's heading, a step's).
  */
-export function headingOf(lit: Lit, level: number, attributes: { id?: string | undefined; className?: string | undefined; tabindex?: string | undefined }, content: unknown): View {
+export function headingOf(
+  lit: Lit,
+  level: number,
+  attributes: { id?: string | undefined; className?: string | undefined; tabindex?: string | undefined },
+  content: unknown
+): View {
   const { html, ifDefined } = lit;
   const id = ifDefined(attributes.id);
   const className = ifDefined(attributes.className);

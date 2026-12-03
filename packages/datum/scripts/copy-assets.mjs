@@ -21,15 +21,29 @@ const assets = [
   // name the sandbox program's sets (datum-sandbox-program.js): what a server evaluates in a
   // QuickJS of its own to render the very PDF the browser's PDF button renders.
   // Built by `npm run build:program` in packages/pdf-kernel, which the package's own tests run.
-  [join(root, "node_modules", "@argusvane", "datum-pdf-kernel", "dist", "datum-pdf.program.js"), "datum-pdf-program.js"],
+  [
+    join(root, "node_modules", "@argusvane", "datum-pdf-kernel", "dist", "datum-pdf.program.js"),
+    "datum-pdf-program.js"
+  ],
   // The licence text of the packages the program carries (pdf-lib, fontkit and the rest), written by the same build.
-  [join(root, "node_modules", "@argusvane", "datum-pdf-kernel", "dist", "datum-pdf.program.LICENSE.txt"), "datum-pdf-program.LICENSE.txt"]
+  [
+    join(root, "node_modules", "@argusvane", "datum-pdf-kernel", "dist", "datum-pdf.program.LICENSE.txt"),
+    "datum-pdf-program.LICENSE.txt"
+  ]
 ];
 
 // The fonts the PDF module (`dist/datum-pdf.js`) fetches from `fonts/` beside itself: the
 // DejaVu Sans pair it loads by default, plus the rest of the pack for a page that asks for more.
 const fontsDir = join(root, "node_modules", "dejavu-fonts-ttf", "ttf");
-for (const file of ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"]) {
+for (const file of [
+  "DejaVuSans.ttf",
+  "DejaVuSans-Bold.ttf",
+  "DejaVuSans-Oblique.ttf",
+  "DejaVuSerif.ttf",
+  "DejaVuSerif-Bold.ttf",
+  "DejaVuSansMono.ttf",
+  "DejaVuSansMono-Bold.ttf"
+]) {
   assets.push([join(fontsDir, file), join("fonts", file)]);
 }
 // The DejaVu licence asks that its notice travel with every copy of the fonts: it sits beside them.
@@ -44,7 +58,9 @@ console.log("copy-assets: dist/builder-fonts/");
 
 for (const [from, name] of assets) {
   if (!existsSync(from)) {
-    const hint = name.startsWith("datum-pdf-program") ? "run npm run build:program in packages/pdf-kernel" : "run npm install?";
+    const hint = name.startsWith("datum-pdf-program")
+      ? "run npm run build:program in packages/pdf-kernel"
+      : "run npm install?";
     console.error(`copy-assets: missing ${from} (${hint})`);
     process.exit(1);
   }

@@ -28,12 +28,25 @@ import {
 import { readEmbeddedFiles } from "../embedded-files.js";
 import { pdfDateToXmp } from "../pdfa.js";
 import { sha256 } from "../util/sha256.js";
-import { commitmentTypeName, digestFor, ecdsaToP1363, parseSignedData, parseTimestampToken, timestampCovers, type ParsedTimestamp } from "./cms.js";
+import {
+  commitmentTypeName,
+  digestFor,
+  ecdsaToP1363,
+  parseSignedData,
+  parseTimestampToken,
+  timestampCovers,
+  type ParsedTimestamp
+} from "./cms.js";
 import { OID, bytesEqual, fromHex, toHex } from "./der.js";
 import { certificationSignature, docMdpPermissionsOf, findSignatureFields } from "./field.js";
 import { digestOverRanges, rangeIsWellFormed, type ByteRange } from "./placeholder.js";
 import { loadRevision } from "./revision.js";
-import { analyzeLaterRevisions, type LaterChangeKind, type LaterRevisionsReport, type ReliedOnSignature } from "./revisions.js";
+import {
+  analyzeLaterRevisions,
+  type LaterChangeKind,
+  type LaterRevisionsReport,
+  type ReliedOnSignature
+} from "./revisions.js";
 import { findByIssuerSerial, findBySubjectKeyId, parseCertificate, type ParsedCertificate } from "./x509.js";
 import { loadPdfDocument } from "../util/parse-depth.js";
 
@@ -89,7 +102,10 @@ function certificatesOf(ders: readonly Uint8Array[], warnings: PdfWarning[], fie
     try {
       out.push(parseCertificate(der));
     } catch (error) {
-      warnings.push({ code: "signature.certificate", message: `A certificate in "${field}" could not be read: ${error instanceof Error ? error.message : String(error)}` });
+      warnings.push({
+        code: "signature.certificate",
+        message: `A certificate in "${field}" could not be read: ${error instanceof Error ? error.message : String(error)}`
+      });
     }
   }
   return out;
@@ -117,7 +133,12 @@ void KINDS_AGREE;
 
 /** The classifier's report as the ABI carries it (a compile-time check that it fits); `reliedOnSignatures` is named afterwards. */
 function laterRevisionsReport(report: LaterRevisionsReport): PdfLaterRevisionsReport {
-  return { revisions: report.revisions, changes: report.changes.map((change) => ({ ...change })), permitted: report.permitted, reliedOnSignatures: [] };
+  return {
+    revisions: report.revisions,
+    changes: report.changes.map((change) => ({ ...change })),
+    permitted: report.permitted,
+    reliedOnSignatures: []
+  };
 }
 
 /** The ECDSA field size of a certificate's curve, for the `r‖s` form; `undefined` for any other key. */
@@ -283,7 +304,12 @@ function findValueByRange(pdf: PDFDocument, range: ByteRange, gap: string): PDFD
  * revision that matches so. The revision's trailer is inside the signed bytes, so its `/ID`
  * is the one the signer signed.
  */
-async function readSignedRevision(revisions: RevisionLoader, bytes: Uint8Array, range: ByteRange, field: string | undefined): Promise<SignedRevision | undefined> {
+async function readSignedRevision(
+  revisions: RevisionLoader,
+  bytes: Uint8Array,
+  range: ByteRange,
+  field: string | undefined
+): Promise<SignedRevision | undefined> {
   const revision = await revisions.load(range[2] + range[3]);
   if (!revision || revision.isEncrypted) {
     return undefined;
@@ -295,12 +321,19 @@ async function readSignedRevision(revisions: RevisionLoader, bytes: Uint8Array, 
       return own !== undefined && own.every((n, i) => n === range[i]) && contentsHexOf(value) === gap;
     };
     const entries = findSignatureFields(revision).filter((entry) => entry.value !== undefined);
-    const found = (field !== undefined ? entries.find((entry) => entry.name === field && holds(entry.value!)) : undefined) ?? entries.find((entry) => holds(entry.value!));
+    const found =
+      (field !== undefined ? entries.find((entry) => entry.name === field && holds(entry.value!)) : undefined) ??
+      entries.find((entry) => holds(entry.value!));
     const value = found?.value ?? findValueByRange(revision, range, gap);
     if (!value) {
       return undefined;
     }
-    return { details: detailsOf(value), ...(found ? { fieldName: found.name } : {}), documentId: documentIdOf(revision), value };
+    return {
+      details: detailsOf(value),
+      ...(found ? { fieldName: found.name } : {}),
+      documentId: documentIdOf(revision),
+      value
+    };
   } catch {
     return undefined;
   }
@@ -334,7 +367,8 @@ function byteRangesWritten(bytes: Uint8Array): ByteRange[] {
 
 /** `[ n n n n ]` at `from`, white space allowed around the numbers. */
 function readNumbers(bytes: Uint8Array, from: number): ByteRange | undefined {
-  const isSpace = (code: number | undefined): boolean => code === 0x20 || code === 0x0a || code === 0x0d || code === 0x09 || code === 0x0c || code === 0x00;
+  const isSpace = (code: number | undefined): boolean =>
+    code === 0x20 || code === 0x0a || code === 0x0d || code === 0x09 || code === 0x0c || code === 0x00;
   let at = from;
   while (isSpace(bytes[at])) {
     at += 1;
@@ -385,7 +419,12 @@ interface Candidate {
  * dictionary. One signature is reported once, by its `/Contents` and `/ByteRange`. A range
  * written in the bytes is looked into only when it frames hex and ends a revision.
  */
-async function collectSignatures(pdf: PDFDocument, bytes: Uint8Array, warnings: PdfWarning[], revisions: RevisionLoader): Promise<Candidate[]> {
+async function collectSignatures(
+  pdf: PDFDocument,
+  bytes: Uint8Array,
+  warnings: PdfWarning[],
+  revisions: RevisionLoader
+): Promise<Candidate[]> {
   const out: Candidate[] = [];
   const seen = new Set<string>();
   const add = (value: PDFDict, name: string | undefined, fromRevision?: SignedRevision): void => {
@@ -398,9 +437,17 @@ async function collectSignatures(pdf: PDFDocument, bytes: Uint8Array, warnings: 
       return;
     }
     seen.add(key);
-    out.push({ value, ...(name !== undefined ? { name } : {}), ...(fromRevision ? { fromRevision } : {}), state: /^0*$/.test(hex) ? "prepared" : "signed" });
+    out.push({
+      value,
+      ...(name !== undefined ? { name } : {}),
+      ...(fromRevision ? { fromRevision } : {}),
+      state: /^0*$/.test(hex) ? "prepared" : "signed"
+    });
     if (out.length > MAX_SIGNATURES) {
-      throw new PdfKernelError("signature", `The document carries more than ${MAX_SIGNATURES} signatures; it is not read`);
+      throw new PdfKernelError(
+        "signature",
+        `The document carries more than ${MAX_SIGNATURES} signatures; it is not read`
+      );
     }
   };
   const fieldProblem = (message: string): void => {
@@ -458,7 +505,13 @@ function documentIdOf(pdf: PDFDocument): string | null {
  * over the TSTInfo, the content type, the certificate binding) and what the host checks the
  * TSA's signature with.
  */
-function timestampReportOf(token: ParsedTimestamp, signatureValue: Uint8Array, warnings: PdfWarning[], field: string, known: readonly ParsedCertificate[]): PdfTimestampReport {
+function timestampReportOf(
+  token: ParsedTimestamp,
+  signatureValue: Uint8Array,
+  warnings: PdfWarning[],
+  field: string,
+  known: readonly ParsedCertificate[]
+): PdfTimestampReport {
   const certificates = certificatesOf(token.certificates, warnings, field);
   const base: PdfTimestampReport = {
     time: token.time,
@@ -474,28 +527,55 @@ function timestampReportOf(token: ParsedTimestamp, signatureValue: Uint8Array, w
   };
   const info = token.signer;
   if (!info) {
-    warnings.push({ code: "signature.timestamp", message: `The timestamp on "${field}" has a SignerInfo the kernel cannot read: ${token.signerProblem ?? "unknown"}` });
-    return { ...base, digestAlgorithm: "", toBeVerified: "", signatureAlgorithm: "", signature: "", signer: null, signerSource: null, messageDigestMatches: false, contentTypeMatches: false, certificateMatches: false };
+    warnings.push({
+      code: "signature.timestamp",
+      message: `The timestamp on "${field}" has a SignerInfo the kernel cannot read: ${token.signerProblem ?? "unknown"}`
+    });
+    return {
+      ...base,
+      digestAlgorithm: "",
+      toBeVerified: "",
+      signatureAlgorithm: "",
+      signature: "",
+      signer: null,
+      signerSource: null,
+      messageDigestMatches: false,
+      contentTypeMatches: false,
+      certificateMatches: false
+    };
   }
-  const named = (among: readonly ParsedCertificate[]): ParsedCertificate | undefined => (info.keyId ? findBySubjectKeyId(among, info.keyId) : findByIssuerSerial(among, info.issuerTlv!, info.serialTlv!));
+  const named = (among: readonly ParsedCertificate[]): ParsedCertificate | undefined =>
+    info.keyId ? findBySubjectKeyId(among, info.keyId) : findByIssuerSerial(among, info.issuerTlv!, info.serialTlv!);
   // The token's own certificates first; a token asked for without certReq carries none, and the host may know its TSA's.
   const carried = named(certificates);
   const knownSigner = named(known);
   if (carried && knownSigner && !bytesEqual(carried.der, knownSigner.der)) {
-    warnings.push({ code: "signature.certificateMismatch", message: `The timestamp on "${field}" carries a certificate for its signer that differs from the known one with the same name; the carried one is reported.` });
+    warnings.push({
+      code: "signature.certificateMismatch",
+      message: `The timestamp on "${field}" carries a certificate for its signer that differs from the known one with the same name; the carried one is reported.`
+    });
   }
   const signer = carried ?? knownSigner;
   const signerSource = carried ? "token" : signer ? "known" : null;
   const expected = digestFor(info.digestAlgorithm, token.tstInfo);
   if (!expected) {
-    warnings.push({ code: "signature.timestamp", message: `The timestamp on "${field}" uses digest algorithm ${info.digestAlgorithm}; its messageDigest is not checked.` });
+    warnings.push({
+      code: "signature.timestamp",
+      message: `The timestamp on "${field}" uses digest algorithm ${info.digestAlgorithm}; its messageDigest is not checked.`
+    });
   }
   let certificateMatches = false;
   if (!signer) {
-    warnings.push({ code: "signature.timestamp", message: `The timestamp on "${field}" names a signer whose certificate neither it nor the known certificates hold.` });
+    warnings.push({
+      code: "signature.timestamp",
+      message: `The timestamp on "${field}" names a signer whose certificate neither it nor the known certificates hold.`
+    });
   } else if (info.essCertId === undefined) {
     // RFC 3161 §2.4.2 requires the attribute on a token: without it the TSA's certificate is not bound, which counts as no match.
-    warnings.push({ code: "signature.timestamp", message: `The timestamp on "${field}" carries no signing-certificate attribute, which RFC 3161 requires; its certificate is not bound to the signed attributes.` });
+    warnings.push({
+      code: "signature.timestamp",
+      message: `The timestamp on "${field}" carries no signing-certificate attribute, which RFC 3161 requires; its certificate is not bound to the signed attributes.`
+    });
   } else if (info.essCertId !== null) {
     const hash = digestFor(info.essCertId.algorithm, signer.der);
     certificateMatches = hash !== undefined && bytesEqual(hash, info.essCertId.hash);
@@ -510,7 +590,8 @@ function timestampReportOf(token: ParsedTimestamp, signatureValue: Uint8Array, w
     ...(signatureP1363 !== undefined ? { signatureP1363 } : {}),
     signer: signer ? signerOf(signer) : null,
     signerSource,
-    messageDigestMatches: expected !== undefined && info.messageDigest !== undefined && bytesEqual(expected, info.messageDigest),
+    messageDigestMatches:
+      expected !== undefined && info.messageDigest !== undefined && bytesEqual(expected, info.messageDigest),
     contentTypeMatches: info.contentType === OID.tstInfo,
     certificateMatches
   };
@@ -518,7 +599,12 @@ function timestampReportOf(token: ParsedTimestamp, signatureValue: Uint8Array, w
 
 /** The embedded files under the catalog's `EmbeddedFiles` name tree, digests only: what the signature sealed. */
 function attachmentsOf(pdf: PDFDocument, warnings: PdfWarning[]): PdfAttachmentReport[] {
-  return readEmbeddedFiles(pdf, warnings, { data: false }).map(({ name, sha256: digest, size, relationship }) => ({ name, sha256: digest, size, ...(relationship !== undefined ? { relationship } : {}) }));
+  return readEmbeddedFiles(pdf, warnings, { data: false }).map(({ name, sha256: digest, size, relationship }) => ({
+    name,
+    sha256: digest,
+    size,
+    ...(relationship !== undefined ? { relationship } : {})
+  }));
 }
 
 export interface VerifyOptions {
@@ -544,14 +630,20 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
     const contents = value.lookup(PDFName.of("Contents"));
     const label = candidate.name ?? "(unlinked)";
     if (!range || !(contents instanceof PDFHexString)) {
-      warnings.push({ code: "signature.malformed", message: `The signature in "${label}" has no usable /ByteRange or /Contents.` });
+      warnings.push({
+        code: "signature.malformed",
+        message: `The signature in "${label}" has no usable /ByteRange or /Contents.`
+      });
       continue;
     }
     const wellFormed = rangeIsWellFormed(bytes, range);
     const gap = wellFormed ? hexInFile(bytes, range) : undefined;
     const hexMatches = gap !== undefined && gap === contents.asString().replace(/\s+/g, "").toLowerCase();
     if (!wellFormed || !hexMatches) {
-      warnings.push({ code: "signature.byteRange", message: `The /ByteRange of "${label}" does not frame its /Contents; the signature cannot be trusted.` });
+      warnings.push({
+        code: "signature.byteRange",
+        message: `The /ByteRange of "${label}" does not frame its /Contents; the signature cannot be trusted.`
+      });
     }
     const coversDocument = wellFormed && range[2] + range[3] === bytes.length;
     // What was signed: the file itself when the range reaches its end, else the revision the range ends with.
@@ -571,13 +663,23 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
     }
     // A dictionary only its own revision still defines has no latest definition: its details are the signed ones.
     const latest = detailsOf(value);
-    let revision: Pick<PdfSignatureReport, "details" | "signedRevision" | "changedAfter" | "signedDocumentId"> = { details: "current" };
+    let revision: Pick<PdfSignatureReport, "details" | "signedRevision" | "changedAfter" | "signedDocumentId"> = {
+      details: "current"
+    };
     if (coversDocument) {
       revision = { details: "signed", changedAfter: {}, signedDocumentId: documentIdOf(pdf) };
     } else if (signed) {
-      revision = { details: "signed", signedRevision: signed.details, changedAfter: changesBetween(signed.details, latest), signedDocumentId: signed.documentId };
+      revision = {
+        details: "signed",
+        signedRevision: signed.details,
+        changedAfter: changesBetween(signed.details, latest),
+        signedDocumentId: signed.documentId
+      };
     } else if (wellFormed) {
-      warnings.push({ code: "signature.revision", message: `The revision the signature in "${label}" covers could not be read; its details are the file's latest and what changed after it is not judged.` });
+      warnings.push({
+        code: "signature.revision",
+        message: `The revision the signature in "${label}" covers could not be read; its details are the file's latest and what changed after it is not judged.`
+      });
     }
     // What the updates after it changed, judged by the permissions the signed revision gives.
     // Without the signed revision nothing is judged: the latest dictionary's permissions are not the signer's.
@@ -593,10 +695,22 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
         laterRevisions = laterRevisionsReport(report);
         relied.set(laterRevisions, report.reliedOnSignatures);
       } catch (error) {
-        warnings.push({ code: "signature.revisions", message: `The updates after the signature in "${label}" could not be read: ${error instanceof Error ? error.message : String(error)}` });
+        warnings.push({
+          code: "signature.revisions",
+          message: `The updates after the signature in "${label}" could not be read: ${error instanceof Error ? error.message : String(error)}`
+        });
       }
     }
-    const base: Omit<PdfSignatureReport, "digestMatches" | "certificateMatches" | "signer" | "certificates" | "signatureAlgorithm" | "toBeVerified" | "signature"> = {
+    const base: Omit<
+      PdfSignatureReport,
+      | "digestMatches"
+      | "certificateMatches"
+      | "signer"
+      | "certificates"
+      | "signatureAlgorithm"
+      | "toBeVerified"
+      | "signature"
+    > = {
       field,
       subFilter: nameOf(value, "SubFilter") ?? "",
       byteRange: range,
@@ -606,29 +720,65 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
       ...(laterRevisions ? { laterRevisions } : {})
     };
     if (candidate.state === "prepared") {
-      warnings.push({ code: "signature.unfinished", message: `The signature in "${label}" was prepared and never completed.` });
-      signatures.push({ ...base, digestMatches: false, certificateMatches: false, signer: null, signerSource: null, certificates: [], signatureAlgorithm: "", toBeVerified: "", signature: "" });
+      warnings.push({
+        code: "signature.unfinished",
+        message: `The signature in "${label}" was prepared and never completed.`
+      });
+      signatures.push({
+        ...base,
+        digestMatches: false,
+        certificateMatches: false,
+        signer: null,
+        signerSource: null,
+        certificates: [],
+        signatureAlgorithm: "",
+        toBeVerified: "",
+        signature: ""
+      });
       continue;
     }
     let cms;
     try {
       cms = parseSignedData(fromHex(contents.asString()));
     } catch (error) {
-      warnings.push({ code: "signature.malformed", message: `The signature in "${label}" is not a CMS the kernel can read: ${error instanceof Error ? error.message : String(error)}` });
-      signatures.push({ ...base, digestMatches: false, certificateMatches: false, signer: null, signerSource: null, certificates: [], signatureAlgorithm: "", toBeVerified: "", signature: "" });
+      warnings.push({
+        code: "signature.malformed",
+        message: `The signature in "${label}" is not a CMS the kernel can read: ${error instanceof Error ? error.message : String(error)}`
+      });
+      signatures.push({
+        ...base,
+        digestMatches: false,
+        certificateMatches: false,
+        signer: null,
+        signerSource: null,
+        certificates: [],
+        signatureAlgorithm: "",
+        toBeVerified: "",
+        signature: ""
+      });
       continue;
     }
     let digestMatches = false;
     if (cms.digestAlgorithm === OID.sha256) {
-      digestMatches = wellFormed && hexMatches && cms.messageDigest !== undefined && bytesEqual(cms.messageDigest, digestOverRanges(bytes, range));
+      digestMatches =
+        wellFormed &&
+        hexMatches &&
+        cms.messageDigest !== undefined &&
+        bytesEqual(cms.messageDigest, digestOverRanges(bytes, range));
     } else {
-      warnings.push({ code: "signature.digestAlgorithm", message: `The signature in "${label}" uses digest algorithm ${cms.digestAlgorithm}; only SHA-256 is checked.` });
+      warnings.push({
+        code: "signature.digestAlgorithm",
+        message: `The signature in "${label}" uses digest algorithm ${cms.digestAlgorithm}; only SHA-256 is checked.`
+      });
     }
     const certificates = certificatesOf(cms.certificates, warnings, label);
     const carriedLeaf = findByIssuerSerial(certificates, cms.signerIssuerTlv, cms.signerSerialTlv);
     const knownLeaf = findByIssuerSerial(known, cms.signerIssuerTlv, cms.signerSerialTlv);
     if (carriedLeaf && knownLeaf && !bytesEqual(carriedLeaf.der, knownLeaf.der)) {
-      warnings.push({ code: "signature.certificateMismatch", message: `The signature in "${label}" carries a certificate for its signer that differs from the known one with the same issuer and serial; the carried one is reported.` });
+      warnings.push({
+        code: "signature.certificateMismatch",
+        message: `The signature in "${label}" carries a certificate for its signer that differs from the known one with the same issuer and serial; the carried one is reported.`
+      });
     }
     const leaf = carriedLeaf ?? knownLeaf;
     let certificateMatches = false;
@@ -639,10 +789,16 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
         // A carried certificate without the attribute is the signer's by the CMS's own word; a known one is
         // named only by the unsigned SignerIdentifier, so without the attribute nothing binds it.
         certificateMatches = carriedLeaf !== undefined;
-        warnings.push({ code: "signature.noSigningCertificate", message: `The signature in "${label}" carries no signing-certificate attribute; the certificate is not bound to the signed attributes.` });
+        warnings.push({
+          code: "signature.noSigningCertificate",
+          message: `The signature in "${label}" carries no signing-certificate attribute; the certificate is not bound to the signed attributes.`
+        });
       }
     } else {
-      warnings.push({ code: "signature.signerMissing", message: `The signature in "${label}" names a signer whose certificate neither it nor the known certificates hold.` });
+      warnings.push({
+        code: "signature.signerMissing",
+        message: `The signature in "${label}" names a signer whose certificate neither it nor the known certificates hold.`
+      });
     }
     const signatureP1363 = p1363Of(cms.signature, leaf);
     let timestamp: PdfSignatureReport["timestamp"];
@@ -650,7 +806,10 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
       try {
         timestamp = timestampReportOf(parseTimestampToken(cms.timestampToken), cms.signature, warnings, label, known);
       } catch (error) {
-        warnings.push({ code: "signature.timestamp", message: `The timestamp on "${label}" could not be read: ${error instanceof Error ? error.message : String(error)}` });
+        warnings.push({
+          code: "signature.timestamp",
+          message: `The timestamp on "${label}" could not be read: ${error instanceof Error ? error.message : String(error)}`
+        });
       }
     }
     signatures.push({
@@ -666,15 +825,28 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
       ...(signatureP1363 !== undefined ? { signatureP1363 } : {}),
       ...(cms.signingTime !== undefined ? { signingTimeAttribute: cms.signingTime } : {}),
       ...(timestamp ? { timestamp } : {}),
-      ...(cms.commitment ? { commitment: { type: commitmentTypeName(cms.commitment.typeOid), ...(cms.commitment.statement !== undefined ? { statement: cms.commitment.statement } : {}) } } : {})
+      ...(cms.commitment
+        ? {
+            commitment: {
+              type: commitmentTypeName(cms.commitment.typeOid),
+              ...(cms.commitment.statement !== undefined ? { statement: cms.commitment.statement } : {})
+            }
+          }
+        : {})
     });
   }
   // The later signatures a classifier trusted to seal their updates, named by the reports above, for the host to check.
   for (const [report, entries] of relied) {
-    report.reliedOnSignatures = entries.map((entry) => ({ field: fieldByKey.get(signatureKey(entry.contentsHex, entry.byteRange)) ?? "", byteRange: [...entry.byteRange] }));
+    report.reliedOnSignatures = entries.map((entry) => ({
+      field: fieldByKey.get(signatureKey(entry.contentsHex, entry.byteRange)) ?? "",
+      byteRange: [...entry.byteRange]
+    }));
   }
   if (revisions.limited()) {
-    warnings.push({ code: "signature.revision", message: `More than ${MAX_SIGNATURES} earlier revisions would have to be read; the rest were not, and what changed after their signatures is not judged.` });
+    warnings.push({
+      code: "signature.revision",
+      message: `More than ${MAX_SIGNATURES} earlier revisions would have to be read; the rest were not, and what changed after their signatures is not judged.`
+    });
   }
   return { signatures, attachments: attachmentsOf(pdf, warnings), warnings, documentId: documentIdOf(pdf) };
 }

@@ -10,7 +10,9 @@ import type { RenderCollectionRows, RenderComponentModel } from "./component-mod
  * (`items[1].sku`): what an error raised at an entry's key is shown against, in the summary
  * ("Row 2: Quantity") and when focus goes to it.
  */
-export function rowModelsByValuePath(output: { readonly components: readonly RenderComponentModel[] }): Map<string, RenderComponentModel> {
+export function rowModelsByValuePath(output: {
+  readonly components: readonly RenderComponentModel[];
+}): Map<string, RenderComponentModel> {
   const out = new Map<string, RenderComponentModel>();
   const visit = (rows: RenderCollectionRows): void => {
     for (const entry of rows.entries) {
@@ -33,7 +35,10 @@ export function rowModelsByValuePath(output: { readonly components: readonly Ren
 }
 
 /** The row-drawn model an error belongs to: the one at the error's path, when it is an entry's key. */
-export function rowModelOfError(rowModels: ReadonlyMap<string, RenderComponentModel>, error: FormError): RenderComponentModel | undefined {
+export function rowModelOfError(
+  rowModels: ReadonlyMap<string, RenderComponentModel>,
+  error: FormError
+): RenderComponentModel | undefined {
   if (rowModels.size === 0 || error.path === undefined) {
     return undefined;
   }
@@ -61,7 +66,7 @@ export function gridOfCellError(
   if (model === undefined || model.rows !== undefined) {
     return undefined;
   }
-  for (let id = model.parentId; id !== undefined; ) {
+  for (let id = model.parentId; id !== undefined;) {
     const parent = componentsById.get(id);
     if (parent === undefined) {
       return undefined;

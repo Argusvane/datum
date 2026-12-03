@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DataModelImporter, type BuilderDataModelApplyDetail, type DataModelImporterHost } from "../form-engine/builder/data/data-model-import.js";
+import {
+  DataModelImporter,
+  type BuilderDataModelApplyDetail,
+  type DataModelImporterHost
+} from "../form-engine/builder/data/data-model-import.js";
 import { standardFieldCapabilities } from "../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 
@@ -40,7 +44,10 @@ function controllerWith(...ids: string[]): BuilderController {
       type: "form",
       configuration: {},
       children: {
-        content: [...ids.map((id) => ({ id, type: "text", configuration: { label: id } })), { id: "send", type: "button", configuration: { label: "Send" } }]
+        content: [
+          ...ids.map((id) => ({ id, type: "text", configuration: { label: id } })),
+          { id: "send", type: "button", configuration: { label: "Send" } }
+        ]
       }
     },
     componentDefinitions: DEFINITIONS
@@ -71,7 +78,8 @@ function harness(controller: BuilderController, overrides: Partial<DataModelImpo
 
 /** A button as the importer reads one: its data attributes. */
 const button = (name: string): HTMLElement => ({ dataset: { [name]: "" } }) as unknown as HTMLElement;
-const ids = (controller: BuilderController): string[] => (controller.snapshot().children?.content ?? []).map((node) => node.id);
+const ids = (controller: BuilderController): string[] =>
+  (controller.snapshot().children?.content ?? []).map((node) => node.id);
 
 describe("the shared data model import", () => {
   it("reads a sample, says what is new and what the form holds, and offers to add the missing fields", () => {
@@ -94,7 +102,10 @@ describe("the shared data model import", () => {
     expect(importer.click(button("modelAdd"))).toBe(true);
     expect(ids(controller)).toEqual(["name", "phone", "send"]);
     expect(built).toEqual([
-      { detail: { action: "add-missing", source: "sample", ids: ["phone"], skipped: [] }, message: "Added 1 component. Undo takes it all back in one step." }
+      {
+        detail: { action: "add-missing", source: "sample", ids: ["phone"], skipped: [] },
+        message: "Added 1 component. Undo takes it all back in one step."
+      }
     ]);
     expect(said.at(-1)).toBe("Added 1 component. Undo takes it all back in one step.");
     controller.undo();
@@ -134,7 +145,10 @@ describe("the shared data model import", () => {
   });
 
   it("offers Build form on an empty form, and no build where it may not build", () => {
-    const empty = new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: DEFINITIONS });
+    const empty = new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+      componentDefinitions: DEFINITIONS
+    });
     const { importer } = harness(empty);
     importer.setText(JSON.stringify({ name: "Ada" }));
     expect(importer.results().html).toContain("data-model-build");
@@ -146,7 +160,11 @@ describe("the shared data model import", () => {
   });
 
   it("reads a host's own types through the classifier it now imports: a value-holding one is on the form, one holding nothing is not", () => {
-    const definitions: ComponentDefinition[] = [...DEFINITIONS, leaf("host-rating"), leaf("host-badge", { capabilities: [] })];
+    const definitions: ComponentDefinition[] = [
+      ...DEFINITIONS,
+      leaf("host-rating"),
+      leaf("host-badge", { capabilities: [] })
+    ];
     const controller = new BuilderController({
       initialRoot: {
         id: "root",
@@ -193,7 +211,10 @@ describe("the shared data model import", () => {
   });
 
   it("builds an empty form from a JSON Schema: the title, the required flag and an enum's options", () => {
-    const empty = new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: DEFINITIONS });
+    const empty = new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+      componentDefinitions: DEFINITIONS
+    });
     const { importer, built } = harness(empty);
     importer.setText(
       JSON.stringify({
@@ -207,17 +228,34 @@ describe("the shared data model import", () => {
     expect(importer.click(button("modelBuild"))).toBe(true);
     const [name, size] = empty.snapshot().children!.content!;
     expect(name).toMatchObject({ id: "name", type: "text", configuration: { label: "Your name", required: true } });
-    expect(size).toMatchObject({ id: "size", type: "radio", configuration: { options: [{ value: "s", label: "S" }, { value: "m", label: "M" }, { value: "l", label: "L" }] } });
+    expect(size).toMatchObject({
+      id: "size",
+      type: "radio",
+      configuration: {
+        options: [
+          { value: "s", label: "S" },
+          { value: "m", label: "M" },
+          { value: "l", label: "L" }
+        ]
+      }
+    });
     expect(built[0]!.detail.action).toBe("build");
   });
 
   it("builds a list of objects as a data grid that keeps its rows at the list's path, and undoes it in one step", () => {
     const controller = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Name" } }] } },
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "fullName", type: "text", configuration: { label: "Name" } }] }
+      },
       componentDefinitions: [...DEFINITIONS, box("dataGrid")]
     });
     const { importer } = harness(controller);
-    importer.setText(JSON.stringify({ fullName: "Ada", dependants: [{ given: "Grace", born: "2010-01-02", age: 14 }] }));
+    importer.setText(
+      JSON.stringify({ fullName: "Ada", dependants: [{ given: "Grace", born: "2010-01-02", age: 14 }] })
+    );
     importer.click(button("modelAdd"));
     const grid = controller.snapshot().children!.content!.find((node) => node.id === "dependants")!;
     expect(grid.type).toBe("dataGrid");

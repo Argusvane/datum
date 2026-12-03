@@ -72,7 +72,12 @@ function pick<T>(parsed: T | undefined, base: T): T {
  * An optional field: `null` takes it away, a valid value sets it, anything else keeps the
  * base's. Spread the result so an absent field stays absent.
  */
-function optional<K extends string, T>(key: K, given: unknown, parsed: T | undefined, base: T | undefined): { [P in K]?: T } {
+function optional<K extends string, T>(
+  key: K,
+  given: unknown,
+  parsed: T | undefined,
+  base: T | undefined
+): { [P in K]?: T } {
   if (given === null) {
     return {};
   }
@@ -108,7 +113,9 @@ export function mergeTypography(over: PdfTypographySettings | undefined): PdfTyp
   const given: Record<string, unknown> = isRecord(over) ? over : {};
   const heading: Record<string, unknown> = isRecord(given.heading) ? given.heading : {};
   const levels = (value: unknown, fallback: number[]): number[] =>
-    Array.isArray(value) && value.length > 0 && value.every((entry: unknown) => positive(entry) !== undefined) ? [...(value as number[])] : [...fallback];
+    Array.isArray(value) && value.length > 0 && value.every((entry: unknown) => positive(entry) !== undefined)
+      ? [...(value as number[])]
+      : [...fallback];
   const body = mergeFontSpec(base.body, given.body);
   const label = mergeFontSpec(base.label, given.label);
   const typography: PdfTypography = {
@@ -117,8 +124,20 @@ export function mergeTypography(over: PdfTypographySettings | undefined): PdfTyp
     heading: {
       family: typeof heading.family === "string" && heading.family !== "" ? heading.family : base.heading.family,
       sizes: levels(heading.sizes, base.heading.sizes),
-      ...optional("lineHeights", heading.lineHeights, Array.isArray(heading.lineHeights) ? levels(heading.lineHeights, base.heading.lineHeights ?? [1.25]) : undefined, base.heading.lineHeights),
-      ...optional("bold", heading.bold, typeof heading.bold === "boolean" ? heading.bold : undefined, base.heading.bold),
+      ...optional(
+        "lineHeights",
+        heading.lineHeights,
+        Array.isArray(heading.lineHeights)
+          ? levels(heading.lineHeights, base.heading.lineHeights ?? [1.25])
+          : undefined,
+        base.heading.lineHeights
+      ),
+      ...optional(
+        "bold",
+        heading.bold,
+        typeof heading.bold === "boolean" ? heading.bold : undefined,
+        base.heading.bold
+      ),
       ...optional("weight", heading.weight, positive(heading.weight), base.heading.weight),
       ...optional("color", heading.color, color(heading.color), base.heading.color)
     },
@@ -210,7 +229,9 @@ export function mergeFields(over: unknown): PdfFieldSettings {
   const width = given.inlineLabelWidth;
   const inlineLabelWidth =
     positive(width) ??
-    (isRecord(width) && positive(width.fraction) !== undefined && (width.fraction as number) < 1 ? { fraction: width.fraction as number } : undefined);
+    (isRecord(width) && positive(width.fraction) !== undefined && (width.fraction as number) < 1
+      ? { fraction: width.fraction as number }
+      : undefined);
   return {
     labelToValue: pick(nonNegative(given.labelToValue), base.labelToValue),
     labelToControl: pick(nonNegative(given.labelToControl), base.labelToControl),
@@ -283,7 +304,9 @@ export function mergeList(over: unknown): PdfListSettings {
 }
 
 function isSpacingPair(value: unknown): value is [number, number] {
-  return Array.isArray(value) && value.length === 2 && value.every((entry: unknown) => nonNegative(entry) !== undefined);
+  return (
+    Array.isArray(value) && value.length === 2 && value.every((entry: unknown) => nonNegative(entry) !== undefined)
+  );
 }
 
 /** The form look's table with the theme's pairs over it; a kind set to `null` is left to the kernel. */
@@ -311,7 +334,9 @@ export function mergeTexts(over: PdfThemeTexts | undefined): Required<PdfThemeTe
     pageOf: isText(over?.pageOf) ? over.pageOf : DEFAULT_PDF_TEXTS.pageOf,
     required: isText(over?.required) ? over.required : DEFAULT_PDF_TEXTS.required,
     stepOf: isText(over?.stepOf) ? over.stepOf : DEFAULT_PDF_TEXTS.stepOf,
-    attachmentDescription: isText(over?.attachmentDescription) ? over.attachmentDescription : DEFAULT_PDF_TEXTS.attachmentDescription,
+    attachmentDescription: isText(over?.attachmentDescription)
+      ? over.attachmentDescription
+      : DEFAULT_PDF_TEXTS.attachmentDescription,
     signatureAlt: isText(over?.signatureAlt) ? over.signatureAlt : DEFAULT_PDF_TEXTS.signatureAlt
   };
 }
@@ -320,7 +345,10 @@ export function mergeTexts(over: PdfThemeTexts | undefined): Required<PdfThemeTe
 const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => unknown; expected: string }> = {
   spacingBefore: { read: nonNegative, expected: "a number of points, 0 or more" },
   spacingAfter: { read: nonNegative, expected: "a number of points, 0 or more" },
-  labelArrangement: { read: (value) => oneOf(value, ["stacked", "inline"] as const), expected: '"stacked" or "inline"' },
+  labelArrangement: {
+    read: (value) => oneOf(value, ["stacked", "inline"] as const),
+    expected: '"stacked" or "inline"'
+  },
   ruledLines: { read: positiveInteger, expected: "a whole number above 0" },
   widgetHeight: { read: positive, expected: "a number of points above 0" },
   width: { read: positive, expected: "a number of points above 0" },
@@ -335,13 +363,18 @@ const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => 
  * draws. `null` drops a field without a report. A field no built-in reads is kept as given, for a
  * plugin's rendition to read.
  */
-export function readPdfComponentStyle(value: unknown, report?: (key: string, expected: string) => void): PdfComponentStyle {
+export function readPdfComponentStyle(
+  value: unknown,
+  report?: (key: string, expected: string) => void
+): PdfComponentStyle {
   if (!isRecord(value)) {
     return {};
   }
   const out: Record<string, unknown> = {};
   for (const [key, given] of Object.entries(value)) {
-    const field = Object.prototype.hasOwnProperty.call(STYLE_FIELDS, key) ? STYLE_FIELDS[key as keyof PdfComponentStyle] : undefined;
+    const field = Object.prototype.hasOwnProperty.call(STYLE_FIELDS, key)
+      ? STYLE_FIELDS[key as keyof PdfComponentStyle]
+      : undefined;
     if (!field) {
       out[key] = given;
       continue;
@@ -368,7 +401,10 @@ export function pdfStyleWarning(where: string, key: string, expected: string, co
   };
 }
 
-export function mergeComponents(over: unknown, warn?: (warning: PdfWarning) => void): Record<string, PdfThemeComponentChoice> {
+export function mergeComponents(
+  over: unknown,
+  warn?: (warning: PdfWarning) => void
+): Record<string, PdfThemeComponentChoice> {
   const components: Record<string, PdfThemeComponentChoice> = { ...DEFAULT_PDF_COMPONENTS };
   if (!isRecord(over)) {
     return components;
@@ -382,7 +418,9 @@ export function mergeComponents(over: unknown, warn?: (warning: PdfWarning) => v
       entry.rendition = choice.rendition;
     }
     if (isRecord(choice.style)) {
-      entry.style = readPdfComponentStyle(choice.style, (key, expected) => warn?.(pdfStyleWarning(`theme's "${type}"`, key, expected)));
+      entry.style = readPdfComponentStyle(choice.style, (key, expected) =>
+        warn?.(pdfStyleWarning(`theme's "${type}"`, key, expected))
+      );
     }
     components[type] = entry;
   }

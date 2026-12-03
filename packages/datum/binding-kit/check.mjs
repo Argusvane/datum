@@ -59,8 +59,14 @@ function runScript(file, args, cwd, log) {
     };
     child.stdout.on("data", pass);
     child.stderr.on("data", pass);
-    child.on("error", (error) => { log(`  ${error.message}`); resolveExit(4); });
-    child.on("close", (code) => { if (rest) log(`  ${rest}`); resolveExit(code ?? 4); });
+    child.on("error", (error) => {
+      log(`  ${error.message}`);
+      resolveExit(4);
+    });
+    child.on("close", (code) => {
+      if (rest) log(`  ${rest}`);
+      resolveExit(code ?? 4);
+    });
   });
 }
 const RANK = { 4: 5, 3: 4, 1: 3, 2: 2, 0: 0 };
@@ -69,7 +75,8 @@ const RANK = { 4: 5, 3: 4, 1: 3, 2: 2, 0: 0 };
 export async function runCheck(binding, options = {}) {
   const log = options.log ?? ((line) => console.log(line));
   const pkg = typeof binding === "string" ? resolveBinding(binding) : binding;
-  const wanted = (step) => (!options.only?.length || options.only.includes(step)) && !(options.skip ?? []).includes(step);
+  const wanted = (step) =>
+    (!options.only?.length || options.only.includes(step)) && !(options.skip ?? []).includes(step);
   const steps = [];
   const record = (step, exit, note) => {
     steps.push({ step, exit, note });
@@ -81,10 +88,17 @@ export async function runCheck(binding, options = {}) {
     if (pkg.isDatum) record("package", 0, "datum is an engine binding, not a package");
     else {
       for (const problem of pkg.problems) log(`  FAIL ${problem}`);
-      if (!pkg.entry) log("  FAIL no binding module (src/index.ts or src/binding.ts, or \"binding\" in binding-check.json)");
+      if (!pkg.entry)
+        log('  FAIL no binding module (src/index.ts or src/binding.ts, or "binding" in binding-check.json)');
       let routingProblem;
       // routes, network and known: a `known` id that matches no case of the behaviour suite or the conformance suite is a problem here, where both are at hand.
-      try { readRouting(pkg.assets, pkg.assetsFile); knownOf(pkg); } catch (error) { routingProblem = error.message; log(`  FAIL ${routingProblem}`); }
+      try {
+        readRouting(pkg.assets, pkg.assetsFile);
+        knownOf(pkg);
+      } catch (error) {
+        routingProblem = error.message;
+        log(`  FAIL ${routingProblem}`);
+      }
       record("package", pkg.problems.length === 0 && pkg.entry && !routingProblem ? 0 : 1);
     }
   }
@@ -92,7 +106,10 @@ export async function runCheck(binding, options = {}) {
     if (pkg.problems.length > 0) record("build", 1, "the package block is incomplete");
     else {
       const { outputs, problems } = await buildBinding(pkg);
-      for (const o of outputs) log(`  ${o.file.padEnd(18)} ${String(o.bytes).padStart(7)} B  ${String(o.gzip).padStart(6)} B gzip (budget ${pkg.config.budgetKb} KB)`);
+      for (const o of outputs)
+        log(
+          `  ${o.file.padEnd(18)} ${String(o.bytes).padStart(7)} B  ${String(o.gzip).padStart(6)} B gzip (budget ${pkg.config.budgetKb} KB)`
+        );
       for (const problem of problems) log(`  FAIL ${problem}`);
       record("build", problems.length === 0 ? 0 : 1);
     }
@@ -131,13 +148,28 @@ export async function runCheck(binding, options = {}) {
         record("binding", problems.length === 0 ? 0 : 1, "the binding object");
       }
       if (equalityHere) {
-        const result = await runEquality(pkg, { session, update: options.update, report: options.report, only: undefined, log });
-        record("equality", result.exit, result.skipped ?? `${result.summary.pass} pass, ${result.summary.fail} fail, ${result.summary.skip} skip${result.summary.known ? `, ${result.summary.known} known` : ""}`);
+        const result = await runEquality(pkg, {
+          session,
+          update: options.update,
+          report: options.report,
+          only: undefined,
+          log
+        });
+        record(
+          "equality",
+          result.exit,
+          result.skipped ??
+            `${result.summary.pass} pass, ${result.summary.fail} fail, ${result.summary.skip} skip${result.summary.known ? `, ${result.summary.known} known` : ""}`
+        );
       }
       if (wanted("behaviour")) {
         try {
           const result = await runBehaviour(pkg, { session, report: options.report, log });
-          record("behaviour", result.exit, `${result.summary.pass} pass, ${result.summary.fail} fail, ${result.summary.skip} skip${result.summary.known ? `, ${result.summary.known} known` : ""}`);
+          record(
+            "behaviour",
+            result.exit,
+            `${result.summary.pass} pass, ${result.summary.fail} fail, ${result.summary.skip} skip${result.summary.known ? `, ${result.summary.known} known` : ""}`
+          );
         } catch (error) {
           if (!(error instanceof PreflightError)) throw error;
           log(`  ${error.message}`);
@@ -153,14 +185,23 @@ export async function runCheck(binding, options = {}) {
     const scripts = pkg.config?.checks ?? [];
     // A package's scripts launch the browser they need themselves (Chromium: its page.pdf, its own pictures) and take only
     // --port. Under another browser they would run in Chromium all the same, or fail where only that browser is installed.
-    if (options.browser && options.browser !== "chromium") record("checks", 0, `not run in ${options.browser}: the package's own checks run in Chromium (kit:check with no --browser)`);
-    else if (!Array.isArray(scripts) || scripts.some((script) => typeof script !== "string" || script.trim() === "")) record("checks", 1, "datumBinding.checks must be a list of script paths");
-    else if (scripts.length === 0) record("checks", 0, "the package declares no checks of its own (datumBinding.checks)");
+    if (options.browser && options.browser !== "chromium")
+      record(
+        "checks",
+        0,
+        `not run in ${options.browser}: the package's own checks run in Chromium (kit:check with no --browser)`
+      );
+    else if (!Array.isArray(scripts) || scripts.some((script) => typeof script !== "string" || script.trim() === ""))
+      record("checks", 1, "datumBinding.checks must be a list of script paths");
+    else if (scripts.length === 0)
+      record("checks", 0, "the package declares no checks of its own (datumBinding.checks)");
     else {
       let exit = 0;
       for (const script of scripts) {
         const file = join(pkg.dir, script);
-        const code = existsSync(file) ? await runScript(file, ["--port", String(await pickPort(options.port))], pkg.dir, log) : (log(`  FAIL ${script}: no such file`), 1);
+        const code = existsSync(file)
+          ? await runScript(file, ["--port", String(await pickPort(options.port))], pkg.dir, log)
+          : (log(`  FAIL ${script}: no such file`), 1);
         const mapped = code === 0 ? 0 : code === 1 ? 1 : 4;
         log(`  ${script}: ${mapped === 0 ? "ok" : `exit ${code}`}`);
         if (RANK[mapped] > RANK[exit]) exit = mapped;
@@ -173,7 +214,13 @@ export async function runCheck(binding, options = {}) {
       const reportDir = options.report ? join(options.report, "conformance") : undefined;
       if (reportDir) mkdirSync(reportDir, { recursive: true });
       const target = conformanceTarget(pkg);
-      const exit = await runConformance({ ...target, ...(reportDir ? { report: reportDir } : {}), ...(options.browser ? { browser: options.browser } : {}), ...(options.port ? { port: await pickPort(options.port) } : {}), log });
+      const exit = await runConformance({
+        ...target,
+        ...(reportDir ? { report: reportDir } : {}),
+        ...(options.browser ? { browser: options.browser } : {}),
+        ...(options.port ? { port: await pickPort(options.port) } : {}),
+        log
+      });
       record("conformance", exit, "datum-binding-check");
     } catch (error) {
       log(`  ${error?.message ?? error}`);
@@ -190,8 +237,15 @@ export async function main(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const next = () => { if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`); return argv[++i]; };
-    const list = () => next().split(",").map((s) => s.trim()).filter(Boolean);
+    const next = () => {
+      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
+      return argv[++i];
+    };
+    const list = () =>
+      next()
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
     try {
       if (arg === "--binding") args.binding = next();
       else if (arg === "--skip") args.skip = list();
@@ -207,18 +261,34 @@ export async function main(argv) {
       return 2;
     }
   }
-  if (args.help || !args.binding) { console.log(USAGE); return args.help ? 0 : 2; }
+  if (args.help || !args.binding) {
+    console.log(USAGE);
+    return args.help ? 0 : 2;
+  }
   for (const step of [...(args.skip ?? []), ...(args.only ?? [])]) {
-    if (!STEPS.includes(step)) { console.error(`unknown step "${step}" (${STEPS.join(", ")})`); return 2; }
+    if (!STEPS.includes(step)) {
+      console.error(`unknown step "${step}" (${STEPS.join(", ")})`);
+      return 2;
+    }
   }
   let pkg;
-  try { pkg = resolveBinding(args.binding); } catch (error) { console.error(error.message); return 2; }
+  try {
+    pkg = resolveBinding(args.binding);
+  } catch (error) {
+    console.error(error.message);
+    return 2;
+  }
   return (await runCheck(pkg, args)).exit;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(
-    (code) => { process.exitCode = code; },
-    (error) => { console.error(`kit:check: ${error?.stack ?? error}`); process.exitCode = 4; }
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      console.error(`kit:check: ${error?.stack ?? error}`);
+      process.exitCode = 4;
+    }
   );
 }

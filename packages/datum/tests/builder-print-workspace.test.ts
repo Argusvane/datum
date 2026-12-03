@@ -39,7 +39,10 @@ afterEach(() => {
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function mount(setup?: (element: DatumFormBuilderElement) => void, definition: FormDefinition = sampleDefinition()): Promise<DatumFormBuilderElement> {
+async function mount(
+  setup?: (element: DatumFormBuilderElement) => void,
+  definition: FormDefinition = sampleDefinition()
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.setAttribute("features", "-pdf");
   element.definition = definition;
@@ -50,7 +53,8 @@ async function mount(setup?: (element: DatumFormBuilderElement) => void, definit
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const surfaceOf = (element: DatumFormBuilderElement): DatumBuilderPrintElement | null => shell(element).querySelector("datum-builder-print") as DatumBuilderPrintElement | null;
+const surfaceOf = (element: DatumFormBuilderElement): DatumBuilderPrintElement | null =>
+  shell(element).querySelector("datum-builder-print") as DatumBuilderPrintElement | null;
 
 /** A measure with two blocks: the first page full, the second component past its foot. */
 const MEASURE = (): { height: number; blocks: Array<{ top: number; height: number; componentId?: string }> } => ({
@@ -62,7 +66,9 @@ const MEASURE = (): { height: number; blocks: Array<{ top: number; height: numbe
 });
 
 /** Opens Print, stubs the measure, and waits for the first sheet. */
-async function openPrint(element: DatumFormBuilderElement): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
+async function openPrint(
+  element: DatumFormBuilderElement
+): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
   element.builder!.setWorkspace("print");
   await until(() => surfaceOf(element)?.shadowRoot?.querySelector("[data-print-settings] h2"));
   const surface = surfaceOf(element)!;
@@ -104,7 +110,9 @@ describe("the Print workspace", () => {
     expect(asked.print).toBe(1);
     // The canvas and the inspector step aside; the Variables panel is offered, reading placeholders.
     expect(shell(element).querySelector("[data-print-host]")!.hasAttribute("hidden")).toBe(false);
-    expect(shell(element).querySelector('[data-strip] [data-panel="variables"]')!.hasAttribute("data-out-of-workspace")).toBe(false);
+    expect(
+      shell(element).querySelector('[data-strip] [data-panel="variables"]')!.hasAttribute("data-out-of-workspace")
+    ).toBe(false);
     builder.setWorkspace("form");
     await until(() => builder.workspace === "form");
     builder.setWorkspace("print");
@@ -141,12 +149,17 @@ describe("the Print workspace", () => {
     const box = (): HTMLInputElement => root.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!;
     // A slot the form says nothing about shows what prints there: the header's end prints nothing.
     expect(box().value).toBe("");
-    expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe("Page {{page}} of {{pages}}");
+    expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe(
+      "Page {{page}} of {{pages}}"
+    );
     expect(root.querySelector<HTMLElement>('[data-print-slot-reset="header.end"]')!.hidden).toBe(true);
     const input = box();
     typeInto(input, "Ref {{receipt.reference}}");
     input.setSelectionRange(3, 3);
-    await until(() => (printBlock(element)?.header as { end?: string } | undefined)?.end === "Ref {{receipt.reference}}", 3000);
+    await until(
+      () => (printBlock(element)?.header as { end?: string } | undefined)?.end === "Ref {{receipt.reference}}",
+      3000
+    );
     await surface.previewSettled();
     // The same box, still focused, its caret where it was.
     expect(box()).toBe(input);
@@ -175,8 +188,14 @@ describe("the Print workspace", () => {
     await until(() => root.querySelector<HTMLElement>("[data-print-pasted-error]")!.hidden === false);
     expect(root.querySelector("[data-print-pasted-error]")!.textContent).toBe("That is not JSON.");
     // A submission envelope: its answers are drawn.
-    typeInto(pasted, JSON.stringify({ versionContext: {}, submission: { locale: "en", values: { fullName: "Ada Lovelace" } } }));
-    typeInto(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!, JSON.stringify({ reference: "CG-2026-00418" }));
+    typeInto(
+      pasted,
+      JSON.stringify({ versionContext: {}, submission: { locale: "en", values: { fullName: "Ada Lovelace" } } })
+    );
+    typeInto(
+      root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!,
+      JSON.stringify({ reference: "CG-2026-00418" })
+    );
     await pause(300);
     await surface.previewSettled();
     expect(root.querySelector<HTMLElement>("[data-print-pasted-error]")!.hidden).toBe(true);
@@ -217,7 +236,9 @@ describe("the Print workspace", () => {
     // Hidden, the receipt is still the sample's: the badge stays, and so does the text.
     expect(root.querySelector("[data-print-receipt-set]")).not.toBeNull();
     toggle().click();
-    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.value).toBe(JSON.stringify({ reference: "CG-1" }));
+    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.value).toBe(
+      JSON.stringify({ reference: "CG-1" })
+    );
     // The submission's box shows for a pasted sample only, and keeps its text when the picker moves away.
     const sample = root.querySelector<HTMLSelectElement>("[data-print-sample]")!;
     sample.value = "pasted";
@@ -230,7 +251,9 @@ describe("the Print workspace", () => {
     expect(samples.hidden).toBe(false);
     sample.value = "pasted";
     sample.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(root.querySelector<HTMLTextAreaElement>("[data-print-pasted]")!.value).toBe(JSON.stringify({ fullName: "Ada" }));
+    expect(root.querySelector<HTMLTextAreaElement>("[data-print-pasted]")!.value).toBe(
+      JSON.stringify({ fullName: "Ada" })
+    );
     await surface.previewSettled();
     expect(surface.prepared!.html).toContain("Ada");
     // The scroller is keyboard-scrollable and named.
@@ -287,7 +310,13 @@ describe("the Print workspace", () => {
     expect(root.querySelector('[data-print-footer] [data-slot="end"]')!.textContent).toBe("Page 2 of 2");
     expect(root.querySelector("[data-print-chromium]")!.textContent).toContain("Firefox and Safari");
     // An author's break is an accent line naming the component.
-    surface.measurePreview = () => ({ height: 1400, blocks: [{ top: 0, height: 200, componentId: "fullName" }, { top: 200, height: 100, componentId: "country", breakBefore: true }] });
+    surface.measurePreview = () => ({
+      height: 1400,
+      blocks: [
+        { top: 0, height: 200, componentId: "fullName" },
+        { top: 200, height: 100, componentId: "country", breakBefore: true }
+      ]
+    });
     await until(() => root.querySelector('[data-print-break="forced"]'));
     expect(root.querySelector('[data-print-break="forced"]')!.textContent).toBe("New page: Country");
   });
@@ -297,7 +326,9 @@ describe("the Print workspace", () => {
     const { root, surface } = await openPrint(element);
     const frame = root.querySelector<HTMLIFrameElement>("iframe[data-print-frame]:not([data-print-frame-back])")!;
     const doc = frame.contentDocument!;
-    const target = doc.querySelector<HTMLElement>('[data-component-id="email"]') ?? doc.querySelector<HTMLElement>('[data-component-id="fullName"]')!;
+    const target =
+      doc.querySelector<HTMLElement>('[data-component-id="email"]') ??
+      doc.querySelector<HTMLElement>('[data-component-id="fullName"]')!;
     const id = target.getAttribute("data-component-id")!;
     target.click();
     expect(element.controller!.selectedComponentId()).toBe(id);
@@ -324,7 +355,9 @@ describe("the Print workspace", () => {
     const { root } = await openPrint(element);
     const notice = root.querySelector<HTMLElement>("[data-print-fallback]")!;
     expect(notice.hidden).toBe(false);
-    expect(notice.textContent).toBe("The Acme print theme cannot draw this form as it should, so the preview shows the basic look.");
+    expect(notice.textContent).toBe(
+      "The Acme print theme cannot draw this form as it should, so the preview shows the basic look."
+    );
   });
 
   it("shows an empty state for a form with nothing to print", async () => {
@@ -506,8 +539,13 @@ describe("the Print workspace's typed values", () => {
     picker.value = "fullName";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => root.querySelector('[data-print-component="fullName"]'));
-    const note = (): HTMLInputElement => root.querySelector<HTMLInputElement>("[data-print-on-paper] input[data-prop='print.note']")!;
-    const stored = (): unknown => (element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as { print?: { note?: unknown } } | undefined)?.print?.note;
+    const note = (): HTMLInputElement =>
+      root.querySelector<HTMLInputElement>("[data-print-on-paper] input[data-prop='print.note']")!;
+    const stored = (): unknown =>
+      (
+        element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as
+          { print?: { note?: unknown } } | undefined
+      )?.print?.note;
     typeInto(note(), "Only if married");
     expect(press(note(), "z", { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(stored()).toBeUndefined();
@@ -534,7 +572,11 @@ describe("the Print workspace's typed values", () => {
     for (const selector of ["[data-print-pasted]", "[data-print-receipt]"]) {
       const box = root.querySelector<HTMLTextAreaElement>(selector)!;
       typeInto(box, '{ "a": 1 }');
-      for (const init of [{ ctrlKey: true }, { metaKey: true }, { ctrlKey: true, shiftKey: true }] as KeyboardEventInit[]) {
+      for (const init of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { ctrlKey: true, shiftKey: true }
+      ] as KeyboardEventInit[]) {
         expect(press(box, init.shiftKey ? "Z" : "z", init).defaultPrevented).toBe(false);
       }
       expect(press(box, "y", { ctrlKey: true }).defaultPrevented).toBe(false);
@@ -543,7 +585,9 @@ describe("the Print workspace's typed values", () => {
     expect(steps).toEqual([]);
     expect(printBlock(element)?.titleOnFirstPage).toBe(false);
     // Out of them, the keys are the form's again.
-    expect(press(root.querySelector<HTMLInputElement>("[data-print-title-first]")!, "z", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(
+      press(root.querySelector<HTMLInputElement>("[data-print-title-first]")!, "z", { ctrlKey: true }).defaultPrevented
+    ).toBe(true);
     expect(steps).toEqual(["undo"]);
   });
 
@@ -581,7 +625,8 @@ describe("the Print workspace by keyboard", () => {
     // Named apart from the Preview card beside the settings.
     expect(toolbar.getAttribute("aria-label")).toBe("Preview tools");
     // One Tab stop (the ARIA toolbar): the first tool, the arrows move it.
-    const stops = (): HTMLElement[] => [...toolbar.querySelectorAll<HTMLElement>("button")].filter((button) => button.getAttribute("tabindex") === "0");
+    const stops = (): HTMLElement[] =>
+      [...toolbar.querySelectorAll<HTMLElement>("button")].filter((button) => button.getAttribute("tabindex") === "0");
     expect(stops().length).toBe(1);
     const first = stops()[0]!;
     first.focus();
@@ -591,7 +636,9 @@ describe("the Print workspace by keyboard", () => {
     expect(root.activeElement).toBe(stops()[0]);
     stops()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, composed: true }));
     expect(root.activeElement).toBe(first);
-    expect(root.getElementById(root.querySelector("[data-print-preview]")!.getAttribute("aria-labelledby")!)!.textContent).toBe("Preview");
+    expect(
+      root.getElementById(root.querySelector("[data-print-preview]")!.getAttribute("aria-labelledby")!)!.textContent
+    ).toBe("Preview");
     const picker = (): HTMLSelectElement => root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
     expect(picker().closest("label")!.textContent).toContain("Component");
     const values = [...picker().options].map((option) => option.value);
@@ -615,7 +662,8 @@ describe("the Print workspace by keyboard", () => {
     const element = await mount();
     const { root } = await openPrint(element);
     const controller = element.controller!;
-    const button = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('button[data-print-insert="header.end"]')!;
+    const button = (): HTMLButtonElement =>
+      root.querySelector<HTMLButtonElement>('button[data-print-insert="header.end"]')!;
     const menu = (): HTMLElement => root.querySelector<HTMLElement>('[data-print-insert-menu="header.end"]')!;
     const items = (): HTMLElement[] => [...menu().querySelectorAll<HTMLElement>("[role=menuitem]")];
     expect(root.querySelector("select[data-print-insert]")).toBeNull();
@@ -625,7 +673,9 @@ describe("the Print workspace by keyboard", () => {
     expect(menu().getAttribute("role")).toBe("menu");
     expect(menu().hidden).toBe(true);
     expect(items().every((item) => item.localName === "button" && item.getAttribute("tabindex") === "-1")).toBe(true);
-    expect(items().map((item) => item.textContent)).toEqual(expect.arrayContaining(["Form title", "Page numbers", "Date printed", "Receipt value…", "Full name"]));
+    expect(items().map((item) => item.textContent)).toEqual(
+      expect.arrayContaining(["Form title", "Page numbers", "Date printed", "Receipt value…", "Full name"])
+    );
     // ArrowDown on the button opens the menu on its first item; the arrows, Home and End walk it.
     button().focus();
     expect(press(button(), "ArrowDown").defaultPrevented).toBe(true);
@@ -680,7 +730,11 @@ describe("the Print workspace by keyboard", () => {
     expect(item).toMatch(/^header\.end\|/);
     // An edit from elsewhere that changes the card's markup (a field's label in the Fields group).
     element.controller!.setProperty("fullName", "label", "Whole name");
-    await until(() => [...root.querySelectorAll('[data-print-insert-menu="header.end"] [role=menuitem]')].some((entry) => entry.textContent === "Whole name"));
+    await until(() =>
+      [...root.querySelectorAll('[data-print-insert-menu="header.end"] [role=menuitem]')].some(
+        (entry) => entry.textContent === "Whole name"
+      )
+    );
     expect(root.querySelector<HTMLElement>('[data-print-insert-menu="header.end"]')!.hidden).toBe(false);
     expect((root.activeElement as HTMLElement | null)?.getAttribute("data-print-insert-item")).toBe(item);
     // The keys still reach the menu.
@@ -704,7 +758,9 @@ describe("the Print workspace by keyboard", () => {
     box.dispatchEvent(new Event("change", { bubbles: true }));
     expect((printBlock(element)?.footer as { end?: string }).end).toBe("Page {{page}} of {{pages}}");
     expect(root.querySelector<HTMLElement>('[data-print-slot-default="footer.end"]')!.hidden).toBe(true);
-    expect(reset.isConnected ? reset.hidden : root.querySelector<HTMLElement>('[data-print-slot-reset="footer.end"]')!.hidden).toBe(false);
+    expect(
+      reset.isConnected ? reset.hidden : root.querySelector<HTMLElement>('[data-print-slot-reset="footer.end"]')!.hidden
+    ).toBe(false);
   });
 
   it("leaves no print block and no history step when a setting never written is put back to its default", async () => {
@@ -730,11 +786,15 @@ describe("the Print workspace by keyboard", () => {
     const { root } = await openPrint(element);
     const controller = element.controller!;
     const option = (id: string): string | undefined =>
-      [...root.querySelectorAll<HTMLOptionElement>("select[data-print-pick] option")].find((entry) => entry.value === id)?.textContent?.trim();
+      [...root.querySelectorAll<HTMLOptionElement>("select[data-print-pick] option")]
+        .find((entry) => entry.value === id)
+        ?.textContent?.trim();
     expect(option("fullName")).toBe("Full name (text)");
     controller.setOptions({ locale: "fr-CA" });
     await until(() => option("fullName") === "Nom complet (text)");
-    controller.setTranslations([{ locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }]);
+    controller.setTranslations([
+      { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }
+    ]);
     await until(() => option("fullName") === "Nom et prénom (text)");
     controller.undo();
     await until(() => option("fullName") === "Nom complet (text)");
@@ -763,11 +823,21 @@ describe("the Print workspace by keyboard", () => {
 describe("the Print workspace's words", () => {
   it("shows and inserts the engine's page number line in the form's default language, as the form words it", async () => {
     const definition = sampleDefinition();
-    definition.localization = { defaultLocale: "fr", supportedLocales: [{ code: "fr", label: "Français" }, { code: "en", label: "English" }] };
-    definition.translations = { fr: { texts: { form: { printPageNumber: { text: "Page {{page}} sur {{pages}}", source: "x" } } } } } as unknown as NonNullable<FormDefinition["translations"]>;
+    definition.localization = {
+      defaultLocale: "fr",
+      supportedLocales: [
+        { code: "fr", label: "Français" },
+        { code: "en", label: "English" }
+      ]
+    };
+    definition.translations = {
+      fr: { texts: { form: { printPageNumber: { text: "Page {{page}} sur {{pages}}", source: "x" } } } }
+    } as unknown as NonNullable<FormDefinition["translations"]>;
     const element = await mount(undefined, definition);
     const { root } = await openPrint(element);
-    expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe("Page {{page}} sur {{pages}}");
+    expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe(
+      "Page {{page}} sur {{pages}}"
+    );
     insertFromMenu(root, "header.end", "pages");
     expect((printBlock(element)?.header as { end?: string }).end).toBe("Page {{page}} sur {{pages}}");
   });
@@ -775,12 +845,26 @@ describe("the Print workspace's words", () => {
   it("names the sheet's frames and the receipt box's example in the builder's language", async () => {
     const element = await mount();
     const { root } = await openPrint(element);
-    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.getAttribute("placeholder")).toBe('{ "reference": "CG-2026-00418" }');
-    element.builder!.textCatalog = { fr: { "printing.frame": "Le formulaire imprimé", "printing.receipt.placeholder": "{ \"référence\": \"A-1\" }" } as never };
+    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.getAttribute("placeholder")).toBe(
+      '{ "reference": "CG-2026-00418" }'
+    );
+    element.builder!.textCatalog = {
+      fr: {
+        "printing.frame": "Le formulaire imprimé",
+        "printing.receipt.placeholder": '{ "référence": "A-1" }'
+      } as never
+    };
     element.builder!.textLocale = "fr";
-    await until(() => root.querySelector("iframe[data-print-frame]")?.getAttribute("title") === "Le formulaire imprimé");
-    expect([...root.querySelectorAll("iframe[data-print-frame]")].map((frame) => frame.getAttribute("title"))).toEqual(["Le formulaire imprimé", "Le formulaire imprimé"]);
-    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.getAttribute("placeholder")).toBe('{ "référence": "A-1" }');
+    await until(
+      () => root.querySelector("iframe[data-print-frame]")?.getAttribute("title") === "Le formulaire imprimé"
+    );
+    expect([...root.querySelectorAll("iframe[data-print-frame]")].map((frame) => frame.getAttribute("title"))).toEqual([
+      "Le formulaire imprimé",
+      "Le formulaire imprimé"
+    ]);
+    expect(root.querySelector<HTMLTextAreaElement>("[data-print-receipt]")!.getAttribute("placeholder")).toBe(
+      '{ "référence": "A-1" }'
+    );
   });
 
   it("prints Try it's host values where a slot reads host", async () => {
@@ -813,14 +897,22 @@ describe("a journey form in the Print workspace", () => {
         ],
         defaultJourneyId: "intake"
       },
-      tests: { scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Grace Hopper"' }] } as unknown as FormDefinition["tests"]
+      tests: {
+        scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Grace Hopper"' }]
+      } as unknown as FormDefinition["tests"]
     } as FormDefinition;
   }
 
-  async function journeyPrint(element: DatumFormBuilderElement): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
+  async function journeyPrint(
+    element: DatumFormBuilderElement
+  ): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
     await modesReady(element);
     const opened = await openPrint(element);
-    await until(() => opened.surface.prepared?.model.nodes.some((node) => node.kind === "section" && node.from === "page") === true, 6000);
+    await until(
+      () =>
+        opened.surface.prepared?.model.nodes.some((node) => node.kind === "section" && node.from === "page") === true,
+      6000
+    );
     return opened;
   }
 
@@ -839,14 +931,23 @@ describe("a journey form in the Print workspace", () => {
     expect(surface.prepared!.html).not.toContain("Ada Lovelace");
     expect(surface.prepared!.model.nodes.every((node) => node.kind === "section" && node.from === "page")).toBe(true);
     // A scenario, replayed to its end.
-    await until(() => [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) => option.value.startsWith("scenario:")));
-    const scenario = [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].find((option) => option.value.startsWith("scenario:"))!.value;
+    await until(() =>
+      [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) =>
+        option.value.startsWith("scenario:")
+      )
+    );
+    const scenario = [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].find((option) =>
+      option.value.startsWith("scenario:")
+    )!.value;
     await choose(surface, root, scenario);
     await until(() => surface.prepared!.html.includes("Grace Hopper"), 4000);
     expect(surface.prepared!.model.nodes.every((node) => node.kind === "section" && node.from === "page")).toBe(true);
     // Pasted.
     await choose(surface, root, "pasted");
-    typeInto(root.querySelector<HTMLTextAreaElement>("[data-print-pasted]")!, JSON.stringify({ fullName: "Ada Lovelace" }));
+    typeInto(
+      root.querySelector<HTMLTextAreaElement>("[data-print-pasted]")!,
+      JSON.stringify({ fullName: "Ada Lovelace" })
+    );
     await pause(300);
     await surface.previewSettled();
     await until(() => surface.prepared!.html.includes("Ada Lovelace"), 4000);

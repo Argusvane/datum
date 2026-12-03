@@ -4,14 +4,28 @@ import { KIT, load } from "./load.js";
 
 const mod = () => load(join(KIT, "lib", "binding-package.mjs"));
 
-const complete = { id: "demo", designSystem: "Demo", release: "1.0.0", bundle: "dist/demo.js", global: "DatumBindingDemo", budgetKb: 10 };
+const complete = {
+  id: "demo",
+  designSystem: "Demo",
+  release: "1.0.0",
+  bundle: "dist/demo.js",
+  global: "DatumBindingDemo",
+  budgetKb: 10
+};
 
 describe("binding package", () => {
   it("accepts a complete datumBinding block and says what is missing from an incomplete one", async () => {
     const { configProblems } = await mod();
     expect(configProblems(complete)).toEqual([]);
     expect(configProblems(undefined)).toEqual(["package.json has no datumBinding block"]);
-    for (const [key, pattern] of [["id", /id/], ["designSystem", /designSystem/], ["release", /release/], ["bundle", /bundle/], ["global", /global/], ["budgetKb", /budgetKb/]] as const) {
+    for (const [key, pattern] of [
+      ["id", /id/],
+      ["designSystem", /designSystem/],
+      ["release", /release/],
+      ["bundle", /bundle/],
+      ["global", /global/],
+      ["budgetKb", /budgetKb/]
+    ] as const) {
       const broken = { ...complete, [key]: key === "budgetKb" ? 0 : "" };
       expect(configProblems(broken).join(), key).toMatch(pattern);
     }

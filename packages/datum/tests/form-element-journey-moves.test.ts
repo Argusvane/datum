@@ -12,20 +12,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const draft = (id: string): FormDraft => ({ id, formId: "f", formVersion: "1", locale: "en", updatedAt: 1, values: {} }) as never;
+const draft = (id: string): FormDraft =>
+  ({ id, formId: "f", formVersion: "1", locale: "en", updatedAt: 1, values: {} }) as never;
 
 describe("journeys in the element: moves, change reports and draft stores", () => {
   it("the element offers no 'error' move, so a jump past the frontier stays refused and hooks guard it", async () => {
     const calls: string[] = [];
     const el = mountForm((e) => {
       e.definition = branchingJourneyForm();
-      e.plugins = [{ id: "gate", version: "1.0.0", hooks: { beforePageChange: [({ toPageId }: { toPageId: string }) => { calls.push(toPageId); throw new Error("no"); }] } }] as never;
+      e.plugins = [
+        {
+          id: "gate",
+          version: "1.0.0",
+          hooks: {
+            beforePageChange: [
+              ({ toPageId }: { toPageId: string }) => {
+                calls.push(toPageId);
+                throw new Error("no");
+              }
+            ]
+          }
+        }
+      ] as never;
     });
     await onJourneyPage(el, "About you");
     el.runtime!.setValue("resident", "yes");
     await until(() => el.values.resident === "yes");
     // The element's own goToPage takes a page id and nothing else: a direction it is handed is not read.
-    const jump = await (el as unknown as { goToPage(page: string, options?: unknown): Promise<{ ok: boolean }> }).goToPage("contact", { direction: "error" });
+    const jump = await (
+      el as unknown as { goToPage(page: string, options?: unknown): Promise<{ ok: boolean }> }
+    ).goToPage("contact", { direction: "error" });
     expect(jump.ok).toBe(false);
     expect(el.page).toBe("about");
     expect(calls).toEqual([]);
@@ -33,11 +49,28 @@ describe("journeys in the element: moves, change reports and draft stores", () =
 
   it("what was typed on a page is reported before the page change is", async () => {
     const saved: any[] = [];
-    const store = { async save(d: any) { saved.push(JSON.parse(JSON.stringify(d))); }, async load() { throw new Error("none"); }, async list() { return []; }, async delete() {} };
-    const el = mountForm((e) => { e.draftStore = store as never; e.draft = "gj3-draft"; e.definition = branchingJourneyForm(); });
+    const store = {
+      async save(d: any) {
+        saved.push(JSON.parse(JSON.stringify(d)));
+      },
+      async load() {
+        throw new Error("none");
+      },
+      async list() {
+        return [];
+      },
+      async delete() {}
+    };
+    const el = mountForm((e) => {
+      e.draftStore = store as never;
+      e.draft = "gj3-draft";
+      e.definition = branchingJourneyForm();
+    });
     const order: string[] = [];
     el.addEventListener("datum-change", (e) => order.push("change:" + String((e as CustomEvent).detail.path)));
-    el.addEventListener("datum-page-change", (e) => order.push("page:" + String((e as CustomEvent).detail.to ?? (e as CustomEvent).detail.toPageId)));
+    el.addEventListener("datum-page-change", (e) =>
+      order.push("page:" + String((e as CustomEvent).detail.to ?? (e as CustomEvent).detail.toPageId))
+    );
     let root = await onJourneyPage(el, "About you");
     pickRadio(root, "resident", "yes");
     await until(() => el.values.resident === "yes");
@@ -55,7 +88,13 @@ describe("journeys in the element: moves, change reports and draft stores", () =
 
   it("the server draft store keeps every request one segment under its base", async () => {
     const urls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => { urls.push(`${init?.method ?? "GET"} ${u}`); return new Response("{}", { status: 200 }); }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string, init?: RequestInit) => {
+        urls.push(`${init?.method ?? "GET"} ${u}`);
+        return new Response("{}", { status: 200 });
+      })
+    );
     const store = createUrlDraftStore("https://app.example/api/drafts");
     for (const key of ["..", ".", ""]) {
       await expect(store.save(draft(key)), JSON.stringify(key)).rejects.toThrow(/cannot name a draft/);
@@ -76,12 +115,19 @@ describe("journeys in the element: moves, change reports and draft stores", () =
 
   it("the local draft store refuses a key the store keeps for itself, with a typed error", async () => {
     const memory = new Map<string, string>();
-    const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) };
+    const storage = {
+      getItem: (k: string) => memory.get(k) ?? null,
+      setItem: (k: string, v: string) => void memory.set(k, v),
+      removeItem: (k: string) => void memory.delete(k)
+    };
     const store = new BrowserLocalDraftStore(storage, "datum-form:");
     await store.save(draft("real"));
     await store.rebuildIndex(["real"]);
     for (const key of ["__index__", "__other"]) {
-      await expect(store.save(draft(key))).rejects.toMatchObject({ code: "draft.reservedKey", name: "ReservedDraftKeyError" });
+      await expect(store.save(draft(key))).rejects.toMatchObject({
+        code: "draft.reservedKey",
+        name: "ReservedDraftKeyError"
+      });
       await expect(store.load(key)).rejects.toMatchObject({ code: "draft.reservedKey" });
       await expect(store.delete(key)).rejects.toMatchObject({ code: "draft.reservedKey" });
     }

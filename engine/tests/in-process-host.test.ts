@@ -11,7 +11,11 @@ import {
   createInProcessRunHost,
   createInProcessWasmValidationHost
 } from "../form-engine/validation/wasm/in-process-host.js";
-import { JsonWasmAbi, WasmValidationHost, type WasmPlugin } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  JsonWasmAbi,
+  WasmValidationHost,
+  type WasmPlugin
+} from "../form-engine/validation/wasm/wasm-validation-host.js";
 
 /**
  * The two in-process factories: the full host answers
@@ -46,7 +50,10 @@ const plugin = {
       version: "1",
       validate: (context: { values?: Record<string, unknown> }) => ({
         valid: context.values?.name !== "Bob",
-        errors: context.values?.name === "Bob" ? [{ code: "noBob", componentId: "name", path: "name", stage: "custom", severity: "error" }] : []
+        errors:
+          context.values?.name === "Bob"
+            ? [{ code: "noBob", componentId: "name", path: "name", stage: "custom", severity: "error" }]
+            : []
       })
     }
   ]
@@ -70,10 +77,16 @@ describe("in-process hosts: the full host and the run-only host", () => {
     const abi = new JsonWasmAbi();
     expect(new InProcessRunHostAdapter().instantiate([], abi).inspect).toBeUndefined();
     expect(typeof new InProcessWasmHostAdapter().instantiate([], abi).inspect).toBe("function");
-    await expect(createInProcessRunHost().inspect({ op: "inspect", definition: { id: "f", version: "1", schemaVersion: "1", root } })).rejects.toThrow(
-      /no inspect entry point/
-    );
-    const full = await createInProcessWasmValidationHost().inspect({ op: "inspect", definition: { id: "f", version: "1", schemaVersion: "1", root } });
+    await expect(
+      createInProcessRunHost().inspect({
+        op: "inspect",
+        definition: { id: "f", version: "1", schemaVersion: "1", root }
+      })
+    ).rejects.toThrow(/no inspect entry point/);
+    const full = await createInProcessWasmValidationHost().inspect({
+      op: "inspect",
+      definition: { id: "f", version: "1", schemaVersion: "1", root }
+    });
     expect(full).toMatchObject({ ok: true, op: "inspect" });
   });
 
@@ -88,7 +101,10 @@ describe("in-process hosts: the full host and the run-only host", () => {
       // The run answered twice from the prepared cache is the same bytes as the first.
       expect(runOnly.run(serialized)).toBe(answered);
     }
-    const outcome = await createInProcessRunHost([plugin]).run({ context: { formId: "f", values: { name: "Bob", n: 3 }, form: root }, policy: WasmValidationHost.STRICT_POLICY });
+    const outcome = await createInProcessRunHost([plugin]).run({
+      context: { formId: "f", values: { name: "Bob", n: 3 }, form: root },
+      policy: WasmValidationHost.STRICT_POLICY
+    });
     expect(outcome.errors.map((error) => error.code)).toContain("noBob");
   });
 
@@ -112,12 +128,20 @@ describe("in-process hosts: the full host and the run-only host", () => {
 
   it("only the full adapter names runInspect in the source, and the Tests runner takes the run-only factory", () => {
     const host = readFileSync(join(engine, "validation/wasm/in-process-host.ts"), "utf8");
-    const runOnly = host.slice(host.indexOf("export class InProcessRunHostAdapter"), host.indexOf("export function createInProcessWasmValidationHost"));
-    const full = host.slice(host.indexOf("export class InProcessWasmHostAdapter"), host.indexOf("export class InProcessRunHostAdapter"));
+    const runOnly = host.slice(
+      host.indexOf("export class InProcessRunHostAdapter"),
+      host.indexOf("export function createInProcessWasmValidationHost")
+    );
+    const full = host.slice(
+      host.indexOf("export class InProcessWasmHostAdapter"),
+      host.indexOf("export class InProcessRunHostAdapter")
+    );
     expect(full).toContain("runInspect(");
     expect(runOnly).not.toMatch(/runInspect|kernelRunInspect|InProcessWasmHostAdapter\(/);
     // The helpers both adapters share sit before the full adapter and never introspect.
-    expect(host.slice(0, host.indexOf("export class InProcessWasmHostAdapter")).replace(/^import[\s\S]*?;\n/gm, "")).not.toContain("runInspect(");
+    expect(
+      host.slice(0, host.indexOf("export class InProcessWasmHostAdapter")).replace(/^import[\s\S]*?;\n/gm, "")
+    ).not.toContain("runInspect(");
     const runner = readFileSync(join(engine, "builder/form-tests/tests-runner.ts"), "utf8");
     expect(runner).toContain("createInProcessRunHost(");
     expect(runner).not.toContain("createInProcessWasmValidationHost");
@@ -127,8 +151,14 @@ describe("in-process hosts: the full host and the run-only host", () => {
     const offenders: string[] = [];
     for (const path of filesUnder(join(engine, "builder"))) {
       // Code only: a comment may name what the code must not reach.
-      const text = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      if (/\b(?:runInspect|kernelRunInspect|kernelInspectDefinition|kernelFormTestOp\w*|createInProcessWasmValidationHost|InProcessWasmHostAdapter)\b/.test(text)) {
+      const text = readFileSync(path, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      if (
+        /\b(?:runInspect|kernelRunInspect|kernelInspectDefinition|kernelFormTestOp\w*|createInProcessWasmValidationHost|InProcessWasmHostAdapter)\b/.test(
+          text
+        )
+      ) {
         offenders.push(path.slice(engine.length));
       }
     }

@@ -50,14 +50,30 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
           effect:
             "a connected <ontario-language-toggle> sets the page's <html lang> to the form's language and emits setAppLanguage on window, which every Ontario component listens to; nothing undoes it. The toggle is drawn only for a form in one English and one French locale, and its own click is kept from it."
         },
-        { target: "customElements", effect: "the component library defines the ontario-* elements in the page's one registry: one release of the design system per page." },
-        { target: "document.head", effect: "Stencil's loader adds one <style data-styles> (ontario-* hidden until hydrated) for the life of the page." },
-        { target: "document", effect: "the library adds one keydown listener while a form is drawn, and one listener it keeps for the life of the page." }
+        {
+          target: "customElements",
+          effect:
+            "the component library defines the ontario-* elements in the page's one registry: one release of the design system per page."
+        },
+        {
+          target: "document.head",
+          effect:
+            "Stencil's loader adds one <style data-styles> (ontario-* hidden until hydrated) for the life of the page."
+        },
+        {
+          target: "document",
+          effect:
+            "the library adds one keydown listener while a form is drawn, and one listener it keeps for the life of the page."
+        }
       ],
       // What this binding relies on the design system to draw: a box with the id it gave, one input per option, the date's parts.
       selfCheck(root) {
         const problems: string[] = [];
-        for (const [tag, inner] of [["ontario-input", "input"], ["ontario-textarea", "textarea"], ["ontario-dropdown-list", "select"]] as const) {
+        for (const [tag, inner] of [
+          ["ontario-input", "input"],
+          ["ontario-textarea", "textarea"],
+          ["ontario-dropdown-list", "select"]
+        ] as const) {
           for (const element of root.querySelectorAll(tag)) {
             const id = element.getAttribute("element-id") ?? "";
             if (id === "") {
@@ -67,7 +83,10 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
             }
           }
         }
-        for (const [tag, kind] of [["ontario-radio-buttons", "radio"], ["ontario-checkboxes", "checkbox"]] as const) {
+        for (const [tag, kind] of [
+          ["ontario-radio-buttons", "radio"],
+          ["ontario-checkboxes", "checkbox"]
+        ] as const) {
           for (const element of root.querySelectorAll(tag)) {
             const expected = (JSON.parse(element.getAttribute("options") ?? "[]") as unknown[]).length;
             const drawn = element.shadowRoot?.querySelectorAll(`input[type="${kind}"]`).length ?? 0;
@@ -115,7 +134,9 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
     // The design system loads each component's code the first time it is used. Every one of its elements says when it has
     // drawn itself (`componentOnReady`). Every field adapter has a `ready` of its own: this stands in for one without.
     ready: async (root) => {
-      const elements = Array.from(root.querySelectorAll<Hydrating>("*")).filter((element) => element.localName.startsWith("ontario-"));
+      const elements = Array.from(root.querySelectorAll<Hydrating>("*")).filter((element) =>
+        element.localName.startsWith("ontario-")
+      );
       await Promise.all(elements.map((element) => element.componentOnReady?.()));
     }
   };

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { checkJourneyTree, findingsSummary, indexJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
+import {
+  checkJourneyTree,
+  findingsSummary,
+  indexJourneyTree
+} from "../form-engine/builder/journey-designer/journey-checks.js";
 import { treeFromJourney } from "../form-engine/builder/journey-designer/journey-tree.js";
 import {
   estimateTextWidth,
@@ -13,7 +17,12 @@ import {
   type FlowLayoutInput,
   type FlowNodeInput
 } from "../form-engine/builder/journey-map/journey-map-layout.js";
-import { journeyMapGraph, journeyMapLayoutInput, type JourneyMapGraph, type JourneyMapWords } from "../form-engine/builder/journey-map/journey-map-model.js";
+import {
+  journeyMapGraph,
+  journeyMapLayoutInput,
+  type JourneyMapGraph,
+  type JourneyMapWords
+} from "../form-engine/builder/journey-map/journey-map-model.js";
 import { journeyFlow } from "../form-engine/core/journey/journey-flow.js";
 import { mapSource, mapWords } from "./flowmap-words.js";
 import { applyJourney, presentationRoot, publicVariant } from "./fixtures/presentation-form.js";
@@ -68,7 +77,13 @@ function randomGraph(seed: number, maxNodes = 60): Pick<FlowLayoutInput, "nodes"
   const edges: FlowEdgeInput[] = pairs.map(([from, to], index) => {
     const order = outs.get(from) ?? 0;
     outs.set(from, order + 1);
-    const edge: FlowEdgeInput = { key: `e${index}`, from: `n${from}`, to: `n${to}`, order, weight: 1 + Math.floor(next() * 3) };
+    const edge: FlowEdgeInput = {
+      key: `e${index}`,
+      from: `n${from}`,
+      to: `n${to}`,
+      order,
+      weight: 1 + Math.floor(next() * 3)
+    };
     if (order === 0 && next() < 0.8) {
       edge.spine = true;
     }
@@ -85,17 +100,29 @@ function overlaps(a: FlowBox, b: FlowBox): boolean {
 }
 
 function inside(point: { x: number; y: number }, box: FlowBox, margin = 0.75): boolean {
-  return point.x > box.x + margin && point.x < box.x + box.width - margin && point.y > box.y + margin && point.y < box.y + box.height - margin;
+  return (
+    point.x > box.x + margin &&
+    point.x < box.x + box.width - margin &&
+    point.y > box.y + margin &&
+    point.y < box.y + box.height - margin
+  );
 }
 
-type Command = { op: "M" | "L"; to: [number, number] } | { op: "C"; c1: [number, number]; c2: [number, number]; to: [number, number] };
+type Command =
+  | { op: "M" | "L"; to: [number, number] }
+  | { op: "C"; c1: [number, number]; c2: [number, number]; to: [number, number] };
 
 function parsePath(d: string): Command[] {
   const out: Command[] = [];
   for (const match of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
     const numbers = match[2]!.trim().split(/\s+/).map(Number);
     if (match[1] === "C") {
-      out.push({ op: "C", c1: [numbers[0]!, numbers[1]!], c2: [numbers[2]!, numbers[3]!], to: [numbers[4]!, numbers[5]!] });
+      out.push({
+        op: "C",
+        c1: [numbers[0]!, numbers[1]!],
+        c2: [numbers[2]!, numbers[3]!],
+        to: [numbers[4]!, numbers[5]!]
+      });
     } else {
       out.push({ op: match[1] as "M" | "L", to: [numbers[0]!, numbers[1]!] });
     }
@@ -112,8 +139,10 @@ function sample(d: string, steps = 6): Array<[number, number]> {
       for (let step = 1; step <= steps; step += 1) {
         const t = step / steps;
         const u = 1 - t;
-        const x = u * u * u * at[0] + 3 * u * u * t * command.c1[0] + 3 * u * t * t * command.c2[0] + t * t * t * command.to[0];
-        const y = u * u * u * at[1] + 3 * u * u * t * command.c1[1] + 3 * u * t * t * command.c2[1] + t * t * t * command.to[1];
+        const x =
+          u * u * u * at[0] + 3 * u * u * t * command.c1[0] + 3 * u * t * t * command.c2[0] + t * t * t * command.to[0];
+        const y =
+          u * u * u * at[1] + 3 * u * u * t * command.c1[1] + 3 * u * t * t * command.c2[1] + t * t * t * command.to[1];
         points.push([x, y]);
       }
     } else if (command.op === "L") {
@@ -196,7 +225,12 @@ function runTogether(edges: readonly FlowEdgeInput[], layout: FlowLayout, limit:
   for (let i = 0; i < edges.length; i += 1) {
     for (let j = i + 1; j < edges.length; j += 1) {
       const [x, y] = [bounds[i]!, bounds[j]!];
-      if (x.low[0] > y.high[0] + 3 || y.low[0] > x.high[0] + 3 || x.low[1] > y.high[1] + 3 || y.low[1] > x.high[1] + 3) {
+      if (
+        x.low[0] > y.high[0] + 3 ||
+        y.low[0] > x.high[0] + 3 ||
+        x.low[1] > y.high[1] + 3 ||
+        y.low[1] > x.high[1] + 3
+      ) {
         continue;
       }
       const a = lines[i]!;
@@ -220,7 +254,9 @@ function runTogether(edges: readonly FlowEdgeInput[], layout: FlowLayout, limit:
         }
       }
       if (length > limit) {
-        out.push(`${layout.direction}: ${edges[i]!.key} and ${edges[j]!.key} run together for ${Math.round(length)} px`);
+        out.push(
+          `${layout.direction}: ${edges[i]!.key} and ${edges[j]!.key} run together for ${Math.round(length)} px`
+        );
       }
     }
   }
@@ -228,7 +264,12 @@ function runTogether(edges: readonly FlowEdgeInput[], layout: FlowLayout, limit:
 }
 
 /** Whether segment p1-p2 and segment p3-p4 cross at a point inside both (touching ends and running along each other do not count). */
-function segmentsCross(p1: [number, number], p2: [number, number], p3: [number, number], p4: [number, number]): boolean {
+function segmentsCross(
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  p4: [number, number]
+): boolean {
   const side = (a: [number, number], b: [number, number], c: [number, number]): number => {
     const value = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     return Math.abs(value) < 1e-6 ? 0 : Math.sign(value);
@@ -272,7 +313,9 @@ function crossingLines(input: Pick<FlowLayoutInput, "edges">, layout: FlowLayout
 /** The flow coordinate of every point a path passes through or pulls toward, in order. */
 function flowCoordinates(d: string, direction: FlowDirection): number[] {
   const axis = direction === "down" ? 1 : 0;
-  return parsePath(d).flatMap((command) => (command.op === "C" ? [command.c1[axis], command.c2[axis], command.to[axis]] : [command.to[axis]]));
+  return parsePath(d).flatMap((command) =>
+    command.op === "C" ? [command.c1[axis], command.c2[axis], command.to[axis]] : [command.to[axis]]
+  );
 }
 
 /**
@@ -285,7 +328,9 @@ function layoutProblems(input: FlowLayoutInput, layout: FlowLayout, withPaths: b
   const context = input.direction;
   const boxes: Array<{ key: string; box: FlowBox }> = [
     ...Object.entries(layout.nodes).map(([key, box]) => ({ key: `node:${key}`, box })),
-    ...Object.entries(layout.edges).flatMap(([key, edge]) => (edge.label ? [{ key: `label:${key}`, box: edge.label }] : []))
+    ...Object.entries(layout.edges).flatMap(([key, edge]) =>
+      edge.label ? [{ key: `label:${key}`, box: edge.label }] : []
+    )
   ];
   for (let a = 0; a < boxes.length; a += 1) {
     for (let b = a + 1; b < boxes.length; b += 1) {
@@ -324,7 +369,12 @@ function layoutProblems(input: FlowLayoutInput, layout: FlowLayout, withPaths: b
     if (withPaths) {
       for (const [x, y] of sample(route.d)) {
         for (const { key, box } of boxes) {
-          if (key !== `node:${edge.from}` && key !== `node:${edge.to}` && key !== `label:${edge.key}` && inside({ x, y }, box)) {
+          if (
+            key !== `node:${edge.from}` &&
+            key !== `node:${edge.to}` &&
+            key !== `label:${edge.key}` &&
+            inside({ x, y }, box)
+          ) {
             problems.push(`${context}: ${edge.key} crosses ${key} at ${x.toFixed(1)},${y.toFixed(1)}`);
           }
         }
@@ -359,15 +409,23 @@ describe("layoutFlow", () => {
   });
 
   for (const direction of DIRECTIONS) {
-    it(seeded(`never overlaps boxes or chips, runs every line forward, and keeps lanes clear, over ${runsOf(200)} random graphs, ${direction}`), () => {
-      const problems: string[] = [];
-      for (let at = 1; at <= runsOf(200) && problems.length === 0; at += 1) {
-        const seed = seedFor(at);
-        const input: FlowLayoutInput = { ...randomGraph(seed), direction };
-        problems.push(...layoutProblems(input, layoutFlow(input), at <= 25).map((problem) => `seed ${seed} ${problem}`));
-      }
-      expect(problems).toEqual([]);
-    }, 60_000);
+    it(
+      seeded(
+        `never overlaps boxes or chips, runs every line forward, and keeps lanes clear, over ${runsOf(200)} random graphs, ${direction}`
+      ),
+      () => {
+        const problems: string[] = [];
+        for (let at = 1; at <= runsOf(200) && problems.length === 0; at += 1) {
+          const seed = seedFor(at);
+          const input: FlowLayoutInput = { ...randomGraph(seed), direction };
+          problems.push(
+            ...layoutProblems(input, layoutFlow(input), at <= 25).map((problem) => `seed ${seed} ${problem}`)
+          );
+        }
+        expect(problems).toEqual([]);
+      },
+      60_000
+    );
   }
 
   it("draws Right as Down transposed when every node is square and nothing is labelled", () => {
@@ -381,7 +439,13 @@ describe("layoutFlow", () => {
     }));
     const edges: FlowEdgeInput[] = [];
     for (let index = 1; index < nodes.length; index += 1) {
-      edges.push({ key: `a${index}`, from: `n${Math.floor(next() * index)}`, to: `n${index}`, order: 0, spine: index % 2 === 0 });
+      edges.push({
+        key: `a${index}`,
+        from: `n${Math.floor(next() * index)}`,
+        to: `n${index}`,
+        order: 0,
+        spine: index % 2 === 0
+      });
       if (index + 2 < nodes.length) {
         edges.push({ key: `b${index}`, from: `n${index}`, to: `n${index + 2}`, order: 1 });
       }
@@ -452,7 +516,12 @@ describe("layoutFlow", () => {
   });
 
   it("puts alternatives on one layer, in try order across", () => {
-    const nodes: FlowNodeInput[] = ["a", "b", "c", "d", "e"].map((key, order) => ({ key, order, width: 100, height: 40 }));
+    const nodes: FlowNodeInput[] = ["a", "b", "c", "d", "e"].map((key, order) => ({
+      key,
+      order,
+      width: 100,
+      height: 40
+    }));
     const edges: FlowEdgeInput[] = [
       { key: "ab", from: "a", to: "b", order: 0 },
       { key: "ac", from: "a", to: "c", order: 1 },
@@ -475,23 +544,43 @@ describe("layoutFlow", () => {
       for (const edge of graph.edges) {
         const box = layout.nodes[edge.to]!;
         const tip = layout.edges[edge.key]!.end;
-        expect(tip).toEqual(direction === "down" ? { x: box.x + box.width / 2, y: box.y } : { x: box.x, y: box.y + box.height / 2 });
+        expect(tip).toEqual(
+          direction === "down" ? { x: box.x + box.width / 2, y: box.y } : { x: box.x, y: box.y + box.height / 2 }
+        );
       }
     }
   });
 
   it("lays out 60 pages and 150 edges quickly (a loose bound)", () => {
     const next = random(5);
-    const nodes: FlowNodeInput[] = Array.from({ length: 60 }, (_value, index) => ({ key: `p${index}`, order: index, width: 208, height: 76 }));
+    const nodes: FlowNodeInput[] = Array.from({ length: 60 }, (_value, index) => ({
+      key: `p${index}`,
+      order: index,
+      width: 208,
+      height: 76
+    }));
     const edges: FlowEdgeInput[] = [];
     for (let index = 0; index + 1 < 60; index += 1) {
-      edges.push({ key: `next${index}`, from: `p${index}`, to: `p${index + 1}`, order: 9, spine: true, label: { width: 70, height: 22 } });
+      edges.push({
+        key: `next${index}`,
+        from: `p${index}`,
+        to: `p${index + 1}`,
+        order: 9,
+        spine: true,
+        label: { width: 70, height: 22 }
+      });
     }
     while (edges.length < 150) {
       const from = Math.floor(next() * 58);
       const to = from + 2 + Math.floor(next() * (59 - from - 1));
       if (to < 60) {
-        edges.push({ key: `jump${edges.length}`, from: `p${from}`, to: `p${to}`, order: edges.length % 5, label: { width: 120, height: 36 } });
+        edges.push({
+          key: `jump${edges.length}`,
+          from: `p${from}`,
+          to: `p${to}`,
+          order: edges.length % 5,
+          label: { width: 120, height: 36 }
+        });
       }
     }
     const started = performance.now();
@@ -512,7 +601,11 @@ const FORM: ComponentNode = {
   configuration: {},
   children: {
     content: [
-      ...Array.from({ length: 24 }, (_value, index): ComponentNode => ({ id: `q${index}`, type: "text", configuration: { label: `Question ${index}` } })),
+      ...Array.from({ length: 24 }, (_value, index): ComponentNode => ({
+        id: `q${index}`,
+        type: "text",
+        configuration: { label: `Question ${index}` }
+      })),
       { id: "sorry", type: "html", configuration: { content: "Sorry" } },
       { id: "hid", type: "text", configuration: { label: "Hideable" }, rules: { visibleWhen: "true" } }
     ]
@@ -537,7 +630,11 @@ function graphOf(journey: Journey): JourneyMapGraph {
  * What bends the main line from Start: a node on it off Start's cross coordinate, or a line
  * between two of them that is not straight. Its length alongside.
  */
-function mainLineProblems(graph: JourneyMapGraph, layout: FlowLayout, direction: FlowDirection): { length: number; problems: string[] } {
+function mainLineProblems(
+  graph: JourneyMapGraph,
+  layout: FlowLayout,
+  direction: FlowDirection
+): { length: number; problems: string[] } {
   const context = direction;
   const cross = (box: FlowBox): number => (direction === "down" ? box.x + box.width / 2 : box.y + box.height / 2);
   const main: string[] = ["$start"];
@@ -580,7 +677,10 @@ function expectStraight(graph: JourneyMapGraph, direction: FlowDirection): numbe
 
 describe("the main line stays straight", () => {
   it("through ten eligibility exits, each reached by a route", () => {
-    const routes = Array.from({ length: 10 }, (_value, index) => ({ when: eq("q0", `no${index + 1}`), to: `stop${index + 1}` }));
+    const routes = Array.from({ length: 10 }, (_value, index) => ({
+      when: eq("q0", `no${index + 1}`),
+      to: `stop${index + 1}`
+    }));
     const pages: JourneyPage[] = [{ id: "start", components: ["q0"], routes: [...routes, { to: "go" }] }];
     for (let index = 1; index <= 10; index += 1) {
       pages.push({ id: `stop${index}`, kind: "exit", components: ["sorry"] });
@@ -614,14 +714,26 @@ describe("the main line stays straight", () => {
     const graph = graphOf({
       id: "fans",
       pages: [
-        { id: "ask", components: ["q0"], routes: [{ when: eq("q0", "a"), to: "a" }, { when: eq("q0", "b"), to: "b" }, { when: eq("q0", "c"), to: "join" }] },
+        {
+          id: "ask",
+          components: ["q0"],
+          routes: [
+            { when: eq("q0", "a"), to: "a" },
+            { when: eq("q0", "b"), to: "b" },
+            { when: eq("q0", "c"), to: "join" }
+          ]
+        },
         { id: "main", components: ["q1"] },
         { id: "a", components: ["q2"], routes: [{ to: "join" }] },
         { id: "b", components: ["hid"] },
         {
           id: "join",
           components: ["q4"],
-          routes: [{ when: eq("q4", "x"), to: "$end" }, { when: eq("q4", "y"), to: "last" }, { when: 'q4 != "z"', to: "more" }]
+          routes: [
+            { when: eq("q4", "x"), to: "$end" },
+            { when: eq("q4", "y"), to: "last" },
+            { when: 'q4 != "z"', to: "more" }
+          ]
         },
         { id: "stop", kind: "exit", components: ["sorry"] },
         { id: "more", components: ["q5"] },
@@ -640,7 +752,11 @@ describe("the main line stays straight", () => {
     const graph = graphOf({
       id: "rejoin",
       pages: [
-        { id: "a", components: ["q0"], routes: [{ when: eq("q0", "rent"), to: "side" }, { when: eq("q0", "stop"), to: "b" }, { to: "c" }] },
+        {
+          id: "a",
+          components: ["q0"],
+          routes: [{ when: eq("q0", "rent"), to: "side" }, { when: eq("q0", "stop"), to: "b" }, { to: "c" }]
+        },
         { id: "side", components: ["q1"], routes: [{ to: "c" }] },
         { id: "b", kind: "exit", components: ["sorry"] },
         { id: "c", components: ["q2"] }
@@ -652,54 +768,64 @@ describe("the main line stays straight", () => {
     }
   });
 
-  it(seeded(`over ${runsOf(150)} random journeys`), () => {
-    const form: ComponentNode = {
-      id: "root",
-      type: "form",
-      configuration: {},
-      children: {
-        content: [
-          ...Array.from({ length: 40 }, (_value, index): ComponentNode => ({ id: `q${index}`, type: "text", configuration: { label: `Q${index}` } })),
-          { id: "sorry", type: "html", configuration: { content: "Sorry" } },
-          { id: "hid", type: "text", configuration: { label: "H" }, rules: { visibleWhen: eq("q0", "x") } }
-        ]
-      }
-    };
-    const problems: string[] = [];
-    for (let at = 1; at <= runsOf(150); at += 1) {
-      const seed = seedFor(at);
-      const next = random(seed);
-      const count = 3 + Math.floor(next() * 25);
-      const pages: JourneyPage[] = [];
-      for (let index = 0; index < count; index += 1) {
-        const page: JourneyPage = { id: `p${index}`, components: [`q${index % 40}`] };
-        const roll = next();
-        if (roll > 0.88) {
-          page.kind = "exit";
-          page.components = ["sorry"];
+  it(
+    seeded(`over ${runsOf(150)} random journeys`),
+    () => {
+      const form: ComponentNode = {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            ...Array.from({ length: 40 }, (_value, index): ComponentNode => ({
+              id: `q${index}`,
+              type: "text",
+              configuration: { label: `Q${index}` }
+            })),
+            { id: "sorry", type: "html", configuration: { content: "Sorry" } },
+            { id: "hid", type: "text", configuration: { label: "H" }, rules: { visibleWhen: eq("q0", "x") } }
+          ]
         }
-        if (next() < 0.06) {
-          page.components = ["hid"];
+      };
+      const problems: string[] = [];
+      for (let at = 1; at <= runsOf(150); at += 1) {
+        const seed = seedFor(at);
+        const next = random(seed);
+        const count = 3 + Math.floor(next() * 25);
+        const pages: JourneyPage[] = [];
+        for (let index = 0; index < count; index += 1) {
+          const page: JourneyPage = { id: `p${index}`, components: [`q${index % 40}`] };
+          const roll = next();
+          if (roll > 0.88) {
+            page.kind = "exit";
+            page.components = ["sorry"];
+          }
+          if (next() < 0.06) {
+            page.components = ["hid"];
+          }
+          if (next() < 0.3 && index + 2 < count) {
+            const routes = Array.from({ length: 1 + Math.floor(next() * 3) }, () => ({
+              when: eq(`q${index % 40}`, `r${Math.floor(next() * 100)}`),
+              to: next() < 0.08 ? "$end" : `p${index + 1 + Math.floor(next() * Math.min(8, count - index - 1))}`
+            }));
+            page.routes = next() < 0.2 ? [...routes, { to: `p${Math.min(count - 1, index + 2)}` }] : routes;
+          }
+          pages.push(page);
         }
-        if (next() < 0.3 && index + 2 < count) {
-          const routes = Array.from({ length: 1 + Math.floor(next() * 3) }, () => ({
-            when: eq(`q${index % 40}`, `r${Math.floor(next() * 100)}`),
-            to: next() < 0.08 ? "$end" : `p${index + 1 + Math.floor(next() * Math.min(8, count - index - 1))}`
-          }));
-          page.routes = next() < 0.2 ? [...routes, { to: `p${Math.min(count - 1, index + 2)}` }] : routes;
+        const tree = treeFromJourney({ id: `j${seed}`, pages });
+        const view = { tree, index: indexJourneyTree(tree), check: checkJourneyTree(form, tree, `j${seed}`) };
+        const graph = journeyMapGraph(view, journeyFlow(view.check.journey!), WORDS);
+        for (const direction of DIRECTIONS) {
+          const layout = layoutFlow(journeyMapLayoutInput(graph, { direction }));
+          problems.push(
+            ...mainLineProblems(graph, layout, direction).problems.map((problem) => `seed ${seed} ${problem}`)
+          );
         }
-        pages.push(page);
       }
-      const tree = treeFromJourney({ id: `j${seed}`, pages });
-      const view = { tree, index: indexJourneyTree(tree), check: checkJourneyTree(form, tree, `j${seed}`) };
-      const graph = journeyMapGraph(view, journeyFlow(view.check.journey!), WORDS);
-      for (const direction of DIRECTIONS) {
-        const layout = layoutFlow(journeyMapLayoutInput(graph, { direction }));
-        problems.push(...mainLineProblems(graph, layout, direction).problems.map((problem) => `seed ${seed} ${problem}`));
-      }
-    }
-    expect(problems).toEqual([]);
-  }, 60_000);
+      expect(problems).toEqual([]);
+    },
+    60_000
+  );
 });
 
 describe("crossings", () => {
@@ -709,7 +835,11 @@ describe("crossings", () => {
     const rejoin = graphOf({
       id: "rejoin",
       pages: [
-        { id: "a", components: ["q0"], routes: [{ when: eq("q0", "rent"), to: "side" }, { when: eq("q0", "stop"), to: "b" }, { to: "c" }] },
+        {
+          id: "a",
+          components: ["q0"],
+          routes: [{ when: eq("q0", "rent"), to: "side" }, { when: eq("q0", "stop"), to: "b" }, { to: "c" }]
+        },
         { id: "side", components: ["q1"], routes: [{ to: "c" }] },
         { id: "b", kind: "exit", components: ["sorry"] },
         { id: "c", components: ["q2"] }
@@ -726,7 +856,10 @@ describe("crossings", () => {
           page.components = ["hid"];
         }
         if (index % 6 === 1 && index + 4 < 45) {
-          page.routes = [{ when: eq(`q${index % 24}`, "a"), to: `s${index + 3}` }, ...(index % 12 === 1 ? [{ when: eq(`q${index % 24}`, "b"), to: `s${index + 4}` }] : [])];
+          page.routes = [
+            { when: eq(`q${index % 24}`, "a"), to: `s${index + 3}` },
+            ...(index % 12 === 1 ? [{ when: eq(`q${index % 24}`, "b"), to: `s${index + 4}` }] : [])
+          ];
         }
         if (index === 20) {
           page.routes = [{ when: eq("q20", "back"), to: "s2" }, { to: "s22" }, { when: eq("q20", "late"), to: "s30" }];
@@ -779,7 +912,8 @@ describe("pages nothing leads to", () => {
       const input = journeyMapLayoutInput(graph, { direction });
       const layout = layoutFlow(input);
       checkLayout(input, layout, true);
-      const extent = (box: FlowBox): [number, number] => (direction === "down" ? [box.x, box.x + box.width] : [box.y, box.y + box.height]);
+      const extent = (box: FlowBox): [number, number] =>
+        direction === "down" ? [box.x, box.x + box.width] : [box.y, box.y + box.height];
       const [exitLow, exitHigh] = extent(layout.nodes["page:journey-page_4"]!);
       const [lostLow, lostHigh] = extent(layout.nodes["page:journey-page_5"]!);
       expect(lostLow >= exitHigh || lostHigh <= exitLow, direction).toBe(true);
@@ -793,9 +927,17 @@ describe("lines keep apart", () => {
     return {
       id: `fan${routes}`,
       pages: [
-        { id: "ask", components: ["q0"], routes: Array.from({ length: routes }, (_value, index) => ({ when: eq("q0", `o${index}`), to: `b${index}` })) },
+        {
+          id: "ask",
+          components: ["q0"],
+          routes: Array.from({ length: routes }, (_value, index) => ({ when: eq("q0", `o${index}`), to: `b${index}` }))
+        },
         { id: "main", components: ["q1"], routes: [{ to: "join" }] },
-        ...Array.from({ length: routes }, (_value, index): JourneyPage => ({ id: `b${index}`, components: [`q${index + 2}`], routes: [{ to: "join" }] })),
+        ...Array.from({ length: routes }, (_value, index): JourneyPage => ({
+          id: `b${index}`,
+          components: [`q${index + 2}`],
+          routes: [{ to: "join" }]
+        })),
         { id: "join", components: ["q20"] },
         { id: "check", components: ["q21"] }
       ]
@@ -824,16 +966,20 @@ describe("lines keep apart", () => {
     expect(problems).toEqual([]);
   });
 
-  it(seeded("over random graphs"), () => {
-    const problems: string[] = [];
-    for (const seed of Array.from({ length: runsOf(30) }, (_value, at) => seedFor(at + 1))) {
-      for (const direction of DIRECTIONS) {
-        const input: FlowLayoutInput = { ...randomGraph(seed, 24), direction };
-        problems.push(...runTogether(input.edges, layoutFlow(input), 16).map((problem) => `seed ${seed} ${problem}`));
+  it(
+    seeded("over random graphs"),
+    () => {
+      const problems: string[] = [];
+      for (const seed of Array.from({ length: runsOf(30) }, (_value, at) => seedFor(at + 1))) {
+        for (const direction of DIRECTIONS) {
+          const input: FlowLayoutInput = { ...randomGraph(seed, 24), direction };
+          problems.push(...runTogether(input.edges, layoutFlow(input), 16).map((problem) => `seed ${seed} ${problem}`));
+        }
       }
-    }
-    expect(problems).toEqual([]);
-  }, 60_000);
+      expect(problems).toEqual([]);
+    },
+    60_000
+  );
 
   it(seeded("leaves a card by ports at least 8 apart, neighbours sharing one where its side is too short"), () => {
     const outPorts = (input: FlowLayoutInput, layout: FlowLayout): string[] => {
@@ -849,7 +995,9 @@ describe("lines keep apart", () => {
         const distinct = [...new Set(starts)].sort((a, b) => a - b);
         for (let index = 1; index < distinct.length; index += 1) {
           if (distinct[index]! - distinct[index - 1]! < 8) {
-            problems.push(`${input.direction}: ${node.key} leaves by ports ${distinct[index]! - distinct[index - 1]!} px apart`);
+            problems.push(
+              `${input.direction}: ${node.key} leaves by ports ${distinct[index]! - distinct[index - 1]!} px apart`
+            );
           }
         }
       }
@@ -874,9 +1022,20 @@ describe("lines keep apart", () => {
     const input: FlowLayoutInput = {
       nodes: [
         { key: "ask", order: 0, width: 208, height: 52 },
-        ...Array.from({ length: 8 }, (_value, index): FlowNodeInput => ({ key: `b${index}`, order: index + 1, width: 208, height: 52 }))
+        ...Array.from({ length: 8 }, (_value, index): FlowNodeInput => ({
+          key: `b${index}`,
+          order: index + 1,
+          width: 208,
+          height: 52
+        }))
       ],
-      edges: Array.from({ length: 8 }, (_value, index): FlowEdgeInput => ({ key: `ask-b${index}`, from: "ask", to: `b${index}`, order: index, label: { width: 120, height: 22 } })),
+      edges: Array.from({ length: 8 }, (_value, index): FlowEdgeInput => ({
+        key: `ask-b${index}`,
+        from: "ask",
+        to: `b${index}`,
+        order: index,
+        label: { width: 120, height: 22 }
+      })),
       direction: "right"
     };
     const layout = layoutFlow(input);
@@ -894,12 +1053,25 @@ describe("a step with three or more ways out", () => {
   function decision(ways: number, main: number): Pick<FlowLayoutInput, "nodes" | "edges"> {
     const nodes: FlowNodeInput[] = [
       { key: "card", order: 0, width: 208, height: 52 },
-      ...Array.from({ length: ways }, (_value, index): FlowNodeInput => ({ key: `to${index}`, order: index + 1, width: 208, height: 52 + 16 * (index % 2) })),
+      ...Array.from({ length: ways }, (_value, index): FlowNodeInput => ({
+        key: `to${index}`,
+        order: index + 1,
+        width: 208,
+        height: 52 + 16 * (index % 2)
+      })),
       { key: "last", order: ways + 1, width: 208, height: 52 }
     ];
     const edges: FlowEdgeInput[] = [];
     for (let index = 0; index < ways; index += 1) {
-      edges.push({ key: `way${index}`, from: "card", to: `to${index}`, order: index, weight: index === main ? 3 : 1, spine: index === main, label: { width: 70 + 24 * index, height: index % 2 === 0 ? 36 : 22 } });
+      edges.push({
+        key: `way${index}`,
+        from: "card",
+        to: `to${index}`,
+        order: index,
+        weight: index === main ? 3 : 1,
+        spine: index === main,
+        label: { width: 70 + 24 * index, height: index % 2 === 0 ? 36 : 22 }
+      });
       edges.push({ key: `on${index}`, from: `to${index}`, to: "last", order: 0, weight: 3, spine: index === main });
     }
     return { nodes, edges };
@@ -936,7 +1108,14 @@ describe("a step with three or more ways out", () => {
   for (const direction of DIRECTIONS) {
     it(`leaves the card by its out side, each way to its own lane, across no box or chip, ${direction}`, () => {
       // Four ways out, the third the main line (two on one side); then three, five and seven.
-      for (const [ways, main] of [[4, 2], [4, 0], [4, 3], [3, 1], [5, 2], [7, 6]] as const) {
+      for (const [ways, main] of [
+        [4, 2],
+        [4, 0],
+        [4, 3],
+        [3, 1],
+        [5, 2],
+        [7, 6]
+      ] as const) {
         const input: FlowLayoutInput = { ...decision(ways, main), direction };
         const layout = layoutFlow(input);
         const context = `${ways} ways, main ${main}`;
@@ -946,14 +1125,18 @@ describe("a step with three or more ways out", () => {
         expect(JSON.stringify(layoutFlow(input)), context).toBe(JSON.stringify(layout));
         // The main way runs straight on from the card's centre into its card, and on to the last.
         const cross = (box: FlowBox): number => (direction === "down" ? box.x + box.width / 2 : box.y + box.height / 2);
-        expect([cross(layout.nodes[`to${main}`]!), cross(layout.nodes.last!)], context).toEqual(Array(2).fill(cross(layout.nodes.card!)));
+        expect([cross(layout.nodes[`to${main}`]!), cross(layout.nodes.last!)], context).toEqual(
+          Array(2).fill(cross(layout.nodes.card!))
+        );
         const card = layout.nodes.card!;
         const outSide = direction === "down" ? card.y + card.height : card.x + card.width;
         for (let index = 0; index < ways; index += 1) {
           // Every way leaves the card's out side, within it.
           const start = layout.edges[`way${index}`]!.start;
           const [along, across, low, high] =
-            direction === "down" ? [start.y, start.x, card.x, card.x + card.width] : [start.x, start.y, card.y, card.y + card.height];
+            direction === "down"
+              ? [start.y, start.x, card.x, card.x + card.width]
+              : [start.x, start.y, card.y, card.y + card.height];
           expect(along, `${context} way${index}`).toBe(outSide);
           expect(across > low && across < high, `${context} way${index}`).toBe(true);
           if (index === main) {
@@ -1003,7 +1186,15 @@ describe("a step with three or more ways out", () => {
       {
         id: "three",
         pages: [
-          { id: "ask", components: ["q0"], routes: [{ when: eq("q0", "a"), to: "c" }, { when: eq("q0", "b"), to: "d" }, { when: eq("q0", "c"), to: "$end" }] },
+          {
+            id: "ask",
+            components: ["q0"],
+            routes: [
+              { when: eq("q0", "a"), to: "c" },
+              { when: eq("q0", "b"), to: "d" },
+              { when: eq("q0", "c"), to: "$end" }
+            ]
+          },
           { id: "b", components: ["q1"], routes: [{ to: "e" }] },
           { id: "c", components: ["q2"], routes: [{ to: "e" }] },
           { id: "d", components: ["q3"] },
@@ -1014,7 +1205,16 @@ describe("a step with three or more ways out", () => {
       {
         id: "exits",
         pages: [
-          { id: "ask", components: ["q0"], routes: [{ when: eq("q0", "a"), to: "finish" }, { when: eq("q0", "y"), to: "young" }, { when: eq("q0", "o"), to: "old" }, { to: "address" }] },
+          {
+            id: "ask",
+            components: ["q0"],
+            routes: [
+              { when: eq("q0", "a"), to: "finish" },
+              { when: eq("q0", "y"), to: "young" },
+              { when: eq("q0", "o"), to: "old" },
+              { to: "address" }
+            ]
+          },
           { id: "young", kind: "exit", components: ["sorry"] },
           { id: "old", kind: "exit", components: ["sorry"] },
           { id: "address", components: ["hid"] },
@@ -1024,7 +1224,10 @@ describe("a step with three or more ways out", () => {
     ];
     for (const journey of journeys) {
       const graph = graphOf(journey);
-      expect(graph.nodes.map((node) => node.kind).filter((kind) => kind !== "page" && kind !== "start" && kind !== "end"), journey.id).toEqual([]);
+      expect(
+        graph.nodes.map((node) => node.kind).filter((kind) => kind !== "page" && kind !== "start" && kind !== "end"),
+        journey.id
+      ).toEqual([]);
       for (const direction of DIRECTIONS) {
         const context = `${journey.id} ${direction}`;
         expectStraight(graph, direction);
@@ -1034,12 +1237,16 @@ describe("a step with three or more ways out", () => {
         for (const edge of graph.edges.filter((candidate) => candidate.from.startsWith("page:"))) {
           const box = layout.nodes[edge.from]!;
           const start = layout.edges[edge.key]!.start;
-          expect(direction === "down" ? start.y : start.x, `${context} ${edge.key}`).toBe(direction === "down" ? box.y + box.height : box.x + box.width);
+          expect(direction === "down" ? start.y : start.x, `${context} ${edge.key}`).toBe(
+            direction === "down" ? box.y + box.height : box.x + box.width
+          );
         }
         expect(layout.crossings, context).toBe(0);
         expect(crossingLines(input, layout), context).toEqual([]);
         expect(runTogether(input.edges, layout, 16), context).toEqual([]);
-        expect(JSON.stringify(layoutFlow(journeyMapLayoutInput(graphOf(journey), { direction })))).toBe(JSON.stringify(layout));
+        expect(JSON.stringify(layoutFlow(journeyMapLayoutInput(graphOf(journey), { direction })))).toBe(
+          JSON.stringify(layout)
+        );
       }
     }
   });
@@ -1137,7 +1344,12 @@ describe("presentations' own nodes", () => {
           id: "more",
           type: "fieldset",
           configuration: { label: "More" },
-          children: { content: [{ type: "journey-field", configuration: { componentId: "name" } }, { id: "aside", type: "html", configuration: { content: "Aside" } }] }
+          children: {
+            content: [
+              { type: "journey-field", configuration: { componentId: "name" } },
+              { id: "aside", type: "html", configuration: { content: "Aside" } }
+            ]
+          }
         }
       ]
     } as JourneyPage);
@@ -1166,7 +1378,9 @@ describe("presentations' own nodes", () => {
         for (const card of cards) {
           expect(layout.nodes[card.key]!.height, `${context} ${card.key}`).toBe(card.height);
         }
-        expect(JSON.stringify(layoutFlow(journeyMapLayoutInput(ownGraph(journey), { direction }))), context).toBe(JSON.stringify(layout));
+        expect(JSON.stringify(layoutFlow(journeyMapLayoutInput(ownGraph(journey), { direction }))), context).toBe(
+          JSON.stringify(layout)
+        );
       }
     }
     const [details, extra, income] = ownGraph(withRoute()).nodes.filter((node) => node.kind === "page");

@@ -32,7 +32,8 @@ export const PRINT_EN = {
   "printing.page.scale.problem": "A scale from 25 to 200.",
   "printing.page.host": "Paper size and margins are set by the page that embeds the form.",
   "printing.slots.title": "Header and footer",
-  "printing.slots.lead": "One line at the top and bottom of every page, each with a start and an end. Placeholders in double braces are filled in as it prints.",
+  "printing.slots.lead":
+    "One line at the top and bottom of every page, each with a start and an end. Placeholders in double braces are filled in as it prints.",
   "printing.slot.header.start": "Header, start",
   "printing.slot.header.end": "Header, end",
   "printing.slot.footer.start": "Footer, start",
@@ -49,7 +50,8 @@ export const PRINT_EN = {
   "printing.insert.receipt": "Receipt value…",
   "printing.insert.fields": "Fields",
   "printing.slots.chromium.title": "Chrome and Edge only",
-  "printing.slots.chromium": "Firefox and Safari print their own header and footer, chosen in the print dialog. For a line that must be on every page in every browser, use a PDF layout.",
+  "printing.slots.chromium":
+    "Firefox and Safari print their own header and footer, chosen in the print dialog. For a line that must be on every page in every browser, use a PDF layout.",
   "printing.breaks.title": "Page breaks and what prints",
   "printing.breaks.lead": "Select anything on the pages to set how it prints.",
   "printing.breaks.none": "Nothing in this form sets how it prints yet.",
@@ -97,18 +99,21 @@ export const PRINT_EN = {
   "printing.preview.lead": "What the sheet is drawn with. For this session only, never saved in the form.",
   // The samples
   "printing.pasted.label": "Submission (JSON)",
-  "printing.pasted.hint": "The answers alone, a submission as the form sends it, or a saved record. Kept for this session only.",
+  "printing.pasted.hint":
+    "The answers alone, a submission as the form sends it, or a saved record. Kept for this session only.",
   "printing.pasted.error.json": "That is not JSON.",
   "printing.pasted.error.shape": "No answers found in that JSON.",
   "printing.receipt.toggle": "Sample receipt",
   "printing.receipt.set": "(set)",
   "printing.receipt.label": "Sample receipt (JSON)",
-  "printing.receipt.placeholder": "{ \"reference\": \"CG-2026-00418\" }",
-  "printing.receipt.hint": "What the server's reply would carry, read by the receipt placeholders. Kept for this session only.",
+  "printing.receipt.placeholder": '{ "reference": "CG-2026-00418" }',
+  "printing.receipt.hint":
+    "What the server's reply would carry, read by the receipt placeholders. Kept for this session only.",
   "printing.receipt.error.json": "That is not JSON.",
   "printing.receipt.error.shape": "A receipt is a JSON object.",
   // The sheet
-  "printing.fallback": "The {theme} print theme cannot draw this form as it should, so the preview shows the basic look.",
+  "printing.fallback":
+    "The {theme} print theme cannot draw this form as it should, so the preview shows the basic look.",
   "printing.frame": "The printed form",
   "printing.sheet.label": "Preview of the printed form",
   "printing.break.estimated": "Page {page} starts about here",
@@ -120,4 +125,5 @@ export const PRINT_EN = {
   "printing.say.cleared": "{label} prints as the form does by default."
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(PRINT_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(PRINT_EN);

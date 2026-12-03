@@ -6,7 +6,12 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 const MANY = 300_000;
 
 function stageReporting(count: number, kind: "deterministic" | "async" = "deterministic"): ValidationStage {
-  const errors = Array.from({ length: count }, (_, index) => ({ componentId: `c${index}`, code: "required", stage: "field", source: "client" as const }));
+  const errors = Array.from({ length: count }, (_, index) => ({
+    componentId: `c${index}`,
+    code: "required",
+    stage: "field",
+    source: "client" as const
+  }));
   return { id: `stage-${kind}`, version: "1.0.0", kind, validate: () => ({ errors }) } as unknown as ValidationStage;
 }
 

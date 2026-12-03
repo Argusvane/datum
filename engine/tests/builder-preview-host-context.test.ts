@@ -20,14 +20,25 @@ function form(): ComponentNode {
     children: {
       content: [
         { id: "name", type: "text", configuration: { label: "Name" } },
-        { id: "note", type: "text", configuration: { label: "Admin note" }, rules: { visibleWhen: 'host.role = "admin"' } },
-        { id: "region", type: "text", configuration: { label: "Region" }, rules: { value: 'coalesce(host.region, "none")' } }
+        {
+          id: "note",
+          type: "text",
+          configuration: { label: "Admin note" },
+          rules: { visibleWhen: 'host.role = "admin"' }
+        },
+        {
+          id: "region",
+          type: "text",
+          configuration: { label: "Region" },
+          rules: { value: 'coalesce(host.region, "none")' }
+        }
       ]
     }
   } as unknown as ComponentNode;
 }
 
-const visible = (preview: BuilderPreviewRuntime, id: string): boolean => preview.effectiveStatesMap().get(id)?.visible ?? false;
+const visible = (preview: BuilderPreviewRuntime, id: string): boolean =>
+  preview.effectiveStatesMap().get(id)?.visible ?? false;
 
 describe("BuilderPreviewRuntime.setHostContext", () => {
   it("evaluates a host. rule with nothing until given values, then follows them in place", () => {
@@ -57,7 +68,11 @@ describe("BuilderPreviewRuntime.setHostContext", () => {
     const preview = new BuilderPreviewRuntime(form());
     preview.setHostContext({ role: "admin" });
     const edited = form();
-    edited.children!.content!.push({ id: "extra", type: "text", configuration: { label: "Extra" } } as unknown as ComponentNode);
+    edited.children!.content!.push({
+      id: "extra",
+      type: "text",
+      configuration: { label: "Extra" }
+    } as unknown as ComponentNode);
     preview.setFormRoot(edited);
     expect(visible(preview, "note")).toBe(true);
   });
@@ -91,7 +106,10 @@ describe("BuilderController host values", () => {
 
 describe("plainHostContext, the one sanitiser for the page property and Try it's Settings", () => {
   it("keeps plain JSON, leaves out what JSON cannot carry with its path, and takes no list as a context", () => {
-    expect(plainHostContext({ role: "admin", site: { id: 7 }, gone: undefined })).toEqual({ context: { role: "admin", site: { id: 7 } }, problems: [] });
+    expect(plainHostContext({ role: "admin", site: { id: 7 }, gone: undefined })).toEqual({
+      context: { role: "admin", site: { id: 7 } },
+      problems: []
+    });
     const kept = plainHostContext({ ok: 1, bad: Number.NaN, fn: () => 1 });
     expect(kept.context).toEqual({ ok: 1 });
     expect(kept.problems).toHaveLength(2);

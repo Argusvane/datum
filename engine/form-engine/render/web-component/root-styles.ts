@@ -41,12 +41,17 @@ function ownerDocumentOf(root: StyleRoot): Document {
 function sheetConstructorOf(doc: Document): typeof CSSStyleSheet | undefined {
   const view = doc.defaultView as (Window & { CSSStyleSheet?: typeof CSSStyleSheet }) | null;
   const made = view?.CSSStyleSheet ?? (typeof CSSStyleSheet === "function" ? CSSStyleSheet : undefined);
-  return typeof made === "function" && typeof (made.prototype as { replaceSync?: unknown }).replaceSync === "function" ? made : undefined;
+  return typeof made === "function" && typeof (made.prototype as { replaceSync?: unknown }).replaceSync === "function"
+    ? made
+    : undefined;
 }
 
 /** Whether constructed sheets can be adopted into `root`. */
 export function canAdoptRootStyles(root: StyleRoot): boolean {
-  return Array.isArray((root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets) && sheetConstructorOf(ownerDocumentOf(root)) !== undefined;
+  return (
+    Array.isArray((root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets) &&
+    sheetConstructorOf(ownerDocumentOf(root)) !== undefined
+  );
 }
 
 /** The document's sheet for `text`, made on first use. */
@@ -99,7 +104,12 @@ export interface RootStyleOptions {
  * Sets the root's `part` to `css` (removes it for `undefined` or an empty text) and adopts the
  * root's parts. Whether it could: `false` where the root cannot adopt sheets, and nothing changed.
  */
-export function adoptRootStyles(root: StyleRoot, part: string, css: string | undefined, options: RootStyleOptions = {}): boolean {
+export function adoptRootStyles(
+  root: StyleRoot,
+  part: string,
+  css: string | undefined,
+  options: RootStyleOptions = {}
+): boolean {
   const text = css ?? "";
   try {
     if (!canAdoptRootStyles(root)) {
@@ -127,13 +137,20 @@ export function adoptRootStyles(root: StyleRoot, part: string, css: string | und
  * {@link adoptRootStyles}, or, where the root cannot adopt sheets, the part as a marked `<style>`
  * element at the end of the root (a document's head). Never throws.
  */
-export function setRootStyles(root: StyleRoot, part: string, css: string | undefined, options: RootStyleOptions = {}): void {
+export function setRootStyles(
+  root: StyleRoot,
+  part: string,
+  css: string | undefined,
+  options: RootStyleOptions = {}
+): void {
   if (adoptRootStyles(root, part, css, options)) {
     return;
   }
   const text = css ?? "";
   try {
-    const existing = [...root.querySelectorAll<HTMLStyleElement>(`style[${FALLBACK_MARKER}]`)].find((style) => style.getAttribute(FALLBACK_MARKER) === part);
+    const existing = [...root.querySelectorAll<HTMLStyleElement>(`style[${FALLBACK_MARKER}]`)].find(
+      (style) => style.getAttribute(FALLBACK_MARKER) === part
+    );
     if (text === "") {
       existing?.remove();
       return;

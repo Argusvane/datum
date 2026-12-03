@@ -81,10 +81,16 @@ export interface StepHistory extends BuilderModeHistory {
   dispose(): void;
 }
 
-export function createStepHistory(controllers: readonly BuilderController[], marks: StepHistoryMarks = CONTROLLER_MARKS, options: StepHistoryOptions = {}): StepHistory {
+export function createStepHistory(
+  controllers: readonly BuilderController[],
+  marks: StepHistoryMarks = CONTROLLER_MARKS,
+  options: StepHistoryOptions = {}
+): StepHistory {
   const done: Step[][] = [];
   const undone: Step[][] = [];
-  const seen = new Map<BuilderController, unknown>(controllers.map((controller) => [controller, marks.undo(controller)]));
+  const seen = new Map<BuilderController, unknown>(
+    controllers.map((controller) => [controller, marks.undo(controller)])
+  );
   const listeners = new Set<() => void>();
   let open: Step[] | undefined;
   let stepping = false;
@@ -140,7 +146,12 @@ export function createStepHistory(controllers: readonly BuilderController[], mar
       if (stepping || disposed) {
         return;
       }
-      if (event.historyStep === undefined && event.reason !== "select" && event.reason !== "preview" && event.reason !== "init") {
+      if (
+        event.historyStep === undefined &&
+        event.reason !== "select" &&
+        event.reason !== "preview" &&
+        event.reason !== "init"
+      ) {
         // A step whose command published no mutation of its own: recorded late, never lost.
         record(controller);
       } else {
@@ -166,7 +177,13 @@ export function createStepHistory(controllers: readonly BuilderController[], mar
     // Each controller's own steps newest first for Undo, oldest first for Redo; the `first` controller's before the others'.
     const ordered = direction === "undo" ? [...group].reverse() : group;
     const lead = options.first;
-    const steps = lead === undefined ? ordered : [...ordered.filter((step) => step.controller === lead), ...ordered.filter((step) => step.controller !== lead)];
+    const steps =
+      lead === undefined
+        ? ordered
+        : [
+            ...ordered.filter((step) => step.controller === lead),
+            ...ordered.filter((step) => step.controller !== lead)
+          ];
     const after = direction === "undo" ? marks.redo : marks.undo;
     open = undefined;
     stepping = true;

@@ -13,9 +13,20 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const esbuild = createRequire(join(here, "..", "package.json"))("esbuild");
 
-const common = { entryPoints: [join(here, "index.ts")], bundle: true, target: "es2022", minify: true, logLevel: "warning" };
+const common = {
+  entryPoints: [join(here, "index.ts")],
+  bundle: true,
+  target: "es2022",
+  minify: true,
+  logLevel: "warning"
+};
 await esbuild.build({ ...common, format: "esm", outfile: join(here, "..", "dist", "govuk.js") });
-await esbuild.build({ ...common, format: "iife", globalName: "DatumBindingGovuk", outfile: join(here, "..", "dist", "govuk.iife.js") });
+await esbuild.build({
+  ...common,
+  format: "iife",
+  globalName: "DatumBindingGovuk",
+  outfile: join(here, "..", "dist", "govuk.iife.js")
+});
 for (const file of ["govuk.js", "govuk.iife.js"]) {
   const bytes = readFileSync(join(here, "..", "dist", file));
   console.log(`${file}: ${(bytes.length / 1024).toFixed(1)} KB, ${(gzipSync(bytes).length / 1024).toFixed(1)} KB gzip`);

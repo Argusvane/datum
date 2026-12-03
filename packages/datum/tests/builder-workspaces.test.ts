@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
-import { clearPanelMemory, readPanelMemory, writePanelMemory, type BuilderWorkspaceChangeDetail, type PdfGeneratedLayout } from "@argusvane/datum-engine";
+import {
+  clearPanelMemory,
+  readPanelMemory,
+  writePanelMemory,
+  type BuilderWorkspaceChangeDetail,
+  type PdfGeneratedLayout
+} from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
@@ -14,10 +20,14 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const tab = (element: DatumFormBuilderElement, id: string): HTMLButtonElement => shell(element).querySelector<HTMLButtonElement>(`[data-workspace-tab="${id}"]`)!;
-const stripItem = (element: DatumFormBuilderElement, id: string): HTMLElement => shell(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${id}"]`)!;
-const offered = (element: DatumFormBuilderElement, id: string): boolean => !stripItem(element, id).hasAttribute("data-out-of-workspace");
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const tab = (element: DatumFormBuilderElement, id: string): HTMLButtonElement =>
+  shell(element).querySelector<HTMLButtonElement>(`[data-workspace-tab="${id}"]`)!;
+const stripItem = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+  shell(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${id}"]`)!;
+const offered = (element: DatumFormBuilderElement, id: string): boolean =>
+  !stripItem(element, id).hasAttribute("data-out-of-workspace");
 
 async function mount(setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -36,7 +46,11 @@ describe("builder workspaces", () => {
     const builder = element.builder!;
     expect(builder.workspace).toBe("form");
     expect(builder.getAttribute("workspace")).toBe("form");
-    const tabs = [...shell(element).querySelectorAll<HTMLElement>("[data-workspace-tab]")].map((entry) => [entry.textContent, entry.getAttribute("aria-selected"), entry.tabIndex]);
+    const tabs = [...shell(element).querySelectorAll<HTMLElement>("[data-workspace-tab]")].map((entry) => [
+      entry.textContent,
+      entry.getAttribute("aria-selected"),
+      entry.tabIndex
+    ]);
     expect(tabs).toEqual([
       ["Form", "true", 0],
       ["Logic", "false", -1],
@@ -49,7 +63,9 @@ describe("builder workspaces", () => {
     expect(builder.availableWorkspaces()).toEqual(["form", "logic", "data", "languages", "journeys", "pdf", "print"]);
     for (const id of ["form", "chrome", "outline", "view", "settings"]) expect(offered(element, id), id).toBe(true);
     // The form's settings panel is "Form settings", apart from the Form tab.
-    expect(stripItem(element, "form").getAttribute("aria-label") ?? stripItem(element, "form").textContent).toMatch(/Form settings/);
+    expect(stripItem(element, "form").getAttribute("aria-label") ?? stripItem(element, "form").textContent).toMatch(
+      /Form settings/
+    );
     // The palette is the rail's All components in Form; its strip tab is for the designers, which have no rail.
     for (const id of ["components", "variables"]) expect(offered(element, id), id).toBe(false);
     // The data model is the Data workspace's, with its Import; the strip has no panel for it.
@@ -66,7 +82,9 @@ describe("builder workspaces", () => {
     const element = await mount();
     const builder = element.builder!;
     const heard: BuilderWorkspaceChangeDetail[] = [];
-    builder.addEventListener("builder-workspace-change", (event) => heard.push((event as CustomEvent<BuilderWorkspaceChangeDetail>).detail));
+    builder.addEventListener("builder-workspace-change", (event) =>
+      heard.push((event as CustomEvent<BuilderWorkspaceChangeDetail>).detail)
+    );
 
     tab(element, "data").click();
     expect(builder.workspace).toBe("data");
@@ -83,7 +101,11 @@ describe("builder workspaces", () => {
     tab(element, "data").click();
     // The panel last open there, not the workspace's default.
     expect(builder.panel).toBe("variables");
-    expect(heard.map((detail) => `${detail.previous}→${detail.workspace}`)).toEqual(["form→data", "data→form", "form→data"]);
+    expect(heard.map((detail) => `${detail.previous}→${detail.workspace}`)).toEqual([
+      "form→data",
+      "data→form",
+      "form→data"
+    ]);
     expect(builder.getAttribute("workspace")).toBe("data");
   });
 
@@ -108,7 +130,9 @@ describe("builder workspaces", () => {
     tab(element, "print").click();
     expect(builder.workspace).toBe("print");
     expect(builder.panel).toBeUndefined();
-    await until(() => shell(element).querySelector("datum-builder-print")?.shadowRoot?.querySelector("[data-print-settings] h2"));
+    await until(() =>
+      shell(element).querySelector("datum-builder-print")?.shadowRoot?.querySelector("[data-print-settings] h2")
+    );
     expect(shell(element).querySelector<HTMLElement>("[data-print-host]")!.hidden).toBe(false);
     expect(shell(element).querySelector(".wrap")!.getAttribute("data-workspace")).toBe("print");
     // Variables (placeholders), Tests and Settings are Print's strip panels; the palette and View are Form's.
@@ -121,12 +145,17 @@ describe("builder workspaces", () => {
 
   it("opens PDF on its overview, a card into a designer and back, and follows a mode change made anywhere else", async () => {
     // A layout to open: none is derived for a form that declares none.
-    const letter: PdfGeneratedLayout = { id: "letter", kind: "generated", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+    const letter: PdfGeneratedLayout = {
+      id: "letter",
+      kind: "generated",
+      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+    };
     const element = await mount((el) => {
       el.definition = { ...sampleDefinition(), pdf: { layouts: [letter] } };
     });
     const builder = element.builder!;
-    const overview = (): ShadowRoot | null | undefined => shell(element).querySelector("datum-builder-overview")?.shadowRoot;
+    const overview = (): ShadowRoot | null | undefined =>
+      shell(element).querySelector("datum-builder-overview")?.shadowRoot;
     const host = (): HTMLElement => shell(element).querySelector<HTMLElement>("[data-overview-host]")!;
     tab(element, "data").click();
     tab(element, "pdf").click();
@@ -175,11 +204,16 @@ describe("builder workspaces", () => {
     const element = await mount((el) => {
       el.definition = {
         ...sampleDefinition(),
-        journey: { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "about", title: "About you", components: ["fullName"] }] }] }
+        journey: {
+          journeys: [
+            { id: "intake", name: "Intake", pages: [{ id: "about", title: "About you", components: ["fullName"] }] }
+          ]
+        }
       };
     });
     const builder = element.builder!;
-    const overview = (): ShadowRoot | null | undefined => shell(element).querySelector("datum-builder-overview")?.shadowRoot;
+    const overview = (): ShadowRoot | null | undefined =>
+      shell(element).querySelector("datum-builder-overview")?.shadowRoot;
     tab(element, "journeys").click();
     expect(builder.workspace).toBe("journeys");
     expect(builder.mode).toBe("form");
@@ -195,12 +229,16 @@ describe("builder workspaces", () => {
     tab(element, "pdf").click();
     await until(() => builder.mode === "form");
     expect(builder.workspace).toBe("pdf");
-    await until(() => overview()?.querySelector("[data-overview-section]")?.getAttribute("data-overview-section") === "pdf");
+    await until(
+      () => overview()?.querySelector("[data-overview-section]")?.getAttribute("data-overview-section") === "pdf"
+    );
     expect(overview()!.querySelector("[data-overview-pdf-none]")).not.toBeNull();
     expect(overview()!.querySelector('[data-overview-add="pdf"]')).not.toBeNull();
     // Back to Journeys: its overview again.
     tab(element, "journeys").click();
-    await until(() => overview()?.querySelector("[data-overview-section]")?.getAttribute("data-overview-section") === "journeys");
+    await until(
+      () => overview()?.querySelector("[data-overview-section]")?.getAttribute("data-overview-section") === "journeys"
+    );
     expect(builder.mode).toBe("form");
   });
 
@@ -223,7 +261,9 @@ describe("builder workspaces", () => {
     const builder = element.builder!;
     builder.controller.select("email");
     await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "email");
-    const label = inspector(element).querySelector<HTMLInputElement>('input[data-prop="label"], input[data-prop$=".label"]')!;
+    const label = inspector(element).querySelector<HTMLInputElement>(
+      'input[data-prop="label"], input[data-prop$=".label"]'
+    )!;
     label.focus();
     label.value = "Work email";
     label.dispatchEvent(new Event("input", { bubbles: true }));
@@ -312,7 +352,8 @@ describe("builder workspaces", () => {
     const root = shell(element);
     const onTheBar = (): void => {
       // No overflow menu gathers them any more.
-      for (const gone of ["[data-overflow]", "[data-overflow-toggle]", "[data-overflow-menu]"]) expect(root.querySelector(gone), gone).toBeNull();
+      for (const gone of ["[data-overflow]", "[data-overflow-toggle]", "[data-overflow-menu]"])
+        expect(root.querySelector(gone), gone).toBeNull();
       const centre = root.querySelector<HTMLElement>("[data-bar-centre]")!;
       const documents = centre.querySelector<HTMLElement>("[data-documents]")!;
       expect(documents.hidden).toBe(false);
@@ -334,13 +375,26 @@ describe("builder workspaces", () => {
 
     // Narrow, too: nothing moves off the bar.
     const wrap = root.querySelector<HTMLElement>('[data-shell="wrap"]')!;
-    wrap.getBoundingClientRect = () => ({ width: 600, height: 700, x: 0, y: 0, top: 0, left: 0, right: 600, bottom: 700, toJSON: () => ({}) }) as DOMRect;
+    wrap.getBoundingClientRect = () =>
+      ({
+        width: 600,
+        height: 700,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 600,
+        bottom: 700,
+        toJSON: () => ({})
+      }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
     expect(builder.narrowLayout).toBe(true);
     onTheBar();
 
     // The language select (in Settings) is the form's own: picking one moves the form's locale.
-    const select = root.querySelector("[data-settings-panel] [data-locale-select]")!.shadowRoot!.querySelector<HTMLSelectElement>("select")!;
+    const select = root
+      .querySelector("[data-settings-panel] [data-locale-select]")!
+      .shadowRoot!.querySelector<HTMLSelectElement>("select")!;
     select.value = "fr-CA";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => builder.controller.currentLocale() === "fr-CA");
@@ -377,7 +431,9 @@ describe("builder workspaces", () => {
   it("knows whether the form changed since it was loaded or last saved", async () => {
     const element = await mount();
     const changes: boolean[] = [];
-    element.addEventListener("datum-builder-dirty-change", (event) => changes.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty));
+    element.addEventListener("datum-builder-dirty-change", (event) =>
+      changes.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
     await until(() => element.builder?.controller);
     expect(element.dirty).toBe(false);
     element.builder!.controller.add("text");
@@ -429,7 +485,18 @@ describe("builder workspaces", () => {
     const element = await mount((el) => el.setAttribute("persist-panels", "ws-t"));
     const builder = element.builder!;
     const wrap = shell(element).querySelector<HTMLElement>('[data-shell="wrap"]')!;
-    wrap.getBoundingClientRect = () => ({ width: 1000, height: 700, x: 0, y: 0, top: 0, left: 0, right: 1000, bottom: 700, toJSON: () => ({}) }) as DOMRect;
+    wrap.getBoundingClientRect = () =>
+      ({
+        width: 1000,
+        height: 700,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 1000,
+        bottom: 700,
+        toJSON: () => ({})
+      }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
     expect(builder.narrowLayout).toBe(false);
     const props = shell(element).querySelector("datum-builder-properties") as HTMLElement & { collapsed: boolean };
@@ -456,7 +523,18 @@ describe("builder workspaces", () => {
     // None of it reached panel memory: the palette stays remembered as the author left it.
     expect(readPanelMemory("ws-t")?.propsCollapsed ?? false).toBe(false);
     // Wide: both stay open.
-    wrap.getBoundingClientRect = () => ({ width: 1400, height: 700, x: 0, y: 0, top: 0, left: 0, right: 1400, bottom: 700, toJSON: () => ({}) }) as DOMRect;
+    wrap.getBoundingClientRect = () =>
+      ({
+        width: 1400,
+        height: 700,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 1400,
+        bottom: 700,
+        toJSON: () => ({})
+      }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
     builder.panel = "components";
     expect(props.collapsed).toBe(false);

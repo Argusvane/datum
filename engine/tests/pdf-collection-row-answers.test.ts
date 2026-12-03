@@ -29,8 +29,12 @@ function blocks(document: PdfDocument | undefined): PdfBlock[] {
 }
 
 function tableCells(document: PdfDocument | undefined): string[][] {
-  const table = blocks(document).find((block): block is Extract<PdfBlock, { kind: "table" }> => block.kind === "table" && block.componentId === "people");
-  return (table?.rows ?? []).map((row) => row.cells.map((cell) => cell.blocks.map((block) => ("runs" in block ? runsText(block.runs) : "")).join("")));
+  const table = blocks(document).find(
+    (block): block is Extract<PdfBlock, { kind: "table" }> => block.kind === "table" && block.componentId === "people"
+  );
+  return (table?.rows ?? []).map((row) =>
+    row.cells.map((cell) => cell.blocks.map((block) => ("runs" in block ? runsText(block.runs) : "")).join(""))
+  );
 }
 
 /** A top-level `email` beside a repeating section whose entries hold a field keyed `email` too. */
@@ -59,11 +63,21 @@ function root(peopleConfiguration: Record<string, unknown> = {}): ComponentNode 
   };
 }
 
-const answers = { email: "boss@corp.test", "people[0].name": "Ann", "people[0].email": "ann@x.test", "people[1].name": "Bob" };
+const answers = {
+  email: "boss@corp.test",
+  "people[0].name": "Ann",
+  "people[0].email": "ann@x.test",
+  "people[1].name": "Bob"
+};
 
 describe("a collection entry with no answer at a field's key", () => {
   it("formats an explicit undefined as no answer, not the model's own value", () => {
-    const model = { id: "f", type: "text", value: "elsewhere", optionState: { componentId: "f", status: "not-applicable", items: [] } } as never;
+    const model = {
+      id: "f",
+      type: "text",
+      value: "elsewhere",
+      optionState: { componentId: "f", status: "not-applicable", items: [] }
+    } as never;
     expect(formatPdfValue(model, undefined, undefined)).toEqual({ text: "", empty: true });
     expect(formatPdfValue(model).text).toBe("elsewhere");
   });
@@ -71,7 +85,11 @@ describe("a collection entry with no answer at a field's key", () => {
   it("prints a blank table cell, never the top-level answer at the same bare key", async () => {
     for (const rendition of ["table", "sections"]) {
       const model = await buildPdfRenderModel(root({ pdf: { rendition } }), state(answers), resolver);
-      const printed = JSON.stringify(blocks(model.document).map((block) => ("runs" in block ? runsText(block.runs) : block.kind === "labelValue" ? runsText(block.value) : "")));
+      const printed = JSON.stringify(
+        blocks(model.document).map((block) =>
+          "runs" in block ? runsText(block.runs) : block.kind === "labelValue" ? runsText(block.value) : ""
+        )
+      );
       expect(printed).toContain("ann@x.test");
       expect(printed.match(/boss@corp\.test/g)?.length).toBe(1);
     }
@@ -108,7 +126,9 @@ describe("a collection entry with no answer at a field's key", () => {
       }
     };
     const model = await buildPdfRenderModel(root(), state(answers), resolver, {}, { layout });
-    const texts = blocks(model.document).filter((block) => block.kind === "paragraph").map((block) => runsText((block as Extract<PdfBlock, { kind: "paragraph" }>).runs));
+    const texts = blocks(model.document)
+      .filter((block) => block.kind === "paragraph")
+      .map((block) => runsText((block as Extract<PdfBlock, { kind: "paragraph" }>).runs));
     expect(texts).toEqual(["Ann <ann@x.test>", "Bob <>"]);
     const values = blocks(model.document)
       .filter((block): block is Extract<PdfBlock, { kind: "labelValue" }> => block.kind === "labelValue")
@@ -161,7 +181,18 @@ describe("the fields a collection rendition lists", () => {
   it("leaves out a field its rules hide", async () => {
     const model = await buildPdfRenderModel(itemsRoot("table"), state(rows), resolver, {
       effectiveStates: new Map([
-        ["sku", { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false }]
+        [
+          "sku",
+          {
+            visible: false,
+            disabled: false,
+            readonly: false,
+            runValidation: false,
+            requiredApplies: false,
+            submitValue: false,
+            clearValue: false
+          }
+        ]
       ])
     });
     expect(JSON.stringify(model.document?.blocks)).not.toContain("A1");
@@ -203,14 +234,24 @@ describe("a file field drawn as an image in a repeat", () => {
               id: "rep",
               type: "pdf-repeat",
               configuration: { collectionPath: "items" },
-              children: { row: [{ id: "b", type: "pdf-field", configuration: { componentId: "photo", rendition: "image" } }] }
+              children: {
+                row: [{ id: "b", type: "pdf-field", configuration: { componentId: "photo", rendition: "image" } }]
+              }
             }
           ]
         }
       }
     };
-    const model = await buildPdfRenderModel(form, state({ "items[0].photo": [file("a.png", PNG_A)], "items[1].photo": [file("b.png", PNG_B)] }), resolver, {}, { layout });
-    const images = blocks(model.document).filter((block): block is Extract<PdfBlock, { kind: "image" }> => block.kind === "image");
+    const model = await buildPdfRenderModel(
+      form,
+      state({ "items[0].photo": [file("a.png", PNG_A)], "items[1].photo": [file("b.png", PNG_B)] }),
+      resolver,
+      {},
+      { layout }
+    );
+    const images = blocks(model.document).filter(
+      (block): block is Extract<PdfBlock, { kind: "image" }> => block.kind === "image"
+    );
     expect(images.map((image) => image.alt)).toEqual(["a.png", "b.png"]);
     const data = images.map((image) => {
       const resource = model.document!.resources.images[image.resourceId]!;

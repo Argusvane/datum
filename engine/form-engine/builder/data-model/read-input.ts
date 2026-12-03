@@ -19,10 +19,27 @@ export type ReadDataModelResult =
   | { ok: false; empty?: true; error?: string; line?: number; column?: number };
 
 const JSON_TYPES: ReadonlySet<string> = new Set(["object", "array", "string", "number", "integer", "boolean", "null"]);
-const SCHEMA_KEYWORDS = ["type", "$ref", "enum", "const", "properties", "items", "format", "oneOf", "anyOf", "allOf", "title", "description"];
+const SCHEMA_KEYWORDS = [
+  "type",
+  "$ref",
+  "enum",
+  "const",
+  "properties",
+  "items",
+  "format",
+  "oneOf",
+  "anyOf",
+  "allOf",
+  "title",
+  "description"
+];
 
 function isTypeName(value: unknown): boolean {
-  return typeof value === "string" ? JSON_TYPES.has(value) : Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === "string" && JSON_TYPES.has(entry));
+  return typeof value === "string"
+    ? JSON_TYPES.has(value)
+    : Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((entry) => typeof entry === "string" && JSON_TYPES.has(entry));
 }
 
 /**
@@ -37,12 +54,18 @@ export function detectDataModelSource(value: unknown): DataModelSourceKind {
   if (typeof value.$schema === "string" || isRecord(value.$defs) || isRecord(value.definitions)) {
     return "schema";
   }
-  if (isTypeName(value.type) && (isRecord(value.properties) || value.items !== undefined || Array.isArray(value.enum))) {
+  if (
+    isTypeName(value.type) &&
+    (isRecord(value.properties) || value.items !== undefined || Array.isArray(value.enum))
+  ) {
     return "schema";
   }
   if (isRecord(value.properties)) {
     const entries = Object.values(value.properties);
-    if (entries.length > 0 && entries.every((entry) => isRecord(entry) && SCHEMA_KEYWORDS.some((keyword) => keyword in entry))) {
+    if (
+      entries.length > 0 &&
+      entries.every((entry) => isRecord(entry) && SCHEMA_KEYWORDS.some((keyword) => keyword in entry))
+    ) {
       return "schema";
     }
   }
@@ -69,7 +92,10 @@ export function jsonErrorOffset(text: string): number | undefined {
     throw index;
   };
   const space = (): void => {
-    while (index < text.length && (text[index] === " " || text[index] === "\t" || text[index] === "\n" || text[index] === "\r")) {
+    while (
+      index < text.length &&
+      (text[index] === " " || text[index] === "\t" || text[index] === "\n" || text[index] === "\r")
+    ) {
       index += 1;
     }
   };
@@ -201,13 +227,23 @@ function parseFailure(text: string, error: unknown, words: BuilderWords): ReadDa
  * JSON syntax error; empty text is `{ ok: false, empty: true }`. Its messages read in `words`
  * (English when absent).
  */
-export function readDataModelInput(text: string, readAs: DataModelReadAs = "auto", given?: BuilderWords): ReadDataModelResult {
+export function readDataModelInput(
+  text: string,
+  readAs: DataModelReadAs = "auto",
+  given?: BuilderWords
+): ReadDataModelResult {
   const words = areaWords(given);
   if (text.trim() === "") {
     return { ok: false, empty: true };
   }
   if (text.length > MAX_DATA_MODEL_INPUT) {
-    return { ok: false, error: words.text("dataModel.input.tooBig", { kb: Math.round(text.length / 1024), mb: MAX_DATA_MODEL_INPUT / 1024 / 1024 }) };
+    return {
+      ok: false,
+      error: words.text("dataModel.input.tooBig", {
+        kb: Math.round(text.length / 1024),
+        mb: MAX_DATA_MODEL_INPUT / 1024 / 1024
+      })
+    };
   }
   let value: unknown;
   try {

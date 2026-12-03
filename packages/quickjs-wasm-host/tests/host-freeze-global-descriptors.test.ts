@@ -13,7 +13,12 @@ import { createQuickJsWorkerHost } from "../src/worker-host.js";
  * so one rule module cannot change what another module's `RegExp`, `JSON` or `undefined` is.
  */
 
-const form = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: {} }] } } as unknown as ComponentNode;
+const form = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "name", type: "text", configuration: {} }] }
+} as unknown as ComponentNode;
 
 const fakeRegExp = "function () { return { test: function () { return true; } }; }";
 const REDEFINITIONS = [
@@ -29,7 +34,11 @@ const REDEFINITIONS = [
 
 // The first module tries the redefinition as it loads; the second checks digits with RegExp.
 const modules = (statement: string) => [
-  { id: "redefine", version: "1", source: `(function () { try { ${statement} } catch (e) {} return { validators: [] }; })()` },
+  {
+    id: "redefine",
+    version: "1",
+    source: `(function () { try { ${statement} } catch (e) {} return { validators: [] }; })()`
+  },
   {
     id: "digits",
     version: "1",
@@ -37,15 +46,22 @@ const modules = (statement: string) => [
   }
 ];
 const contextJson = JSON.stringify({ formId: "f", values: { name: "abc" }, locale: "en", form });
-const codes = (answer: string): string[] => (JSON.parse(answer) as { errors: { code: string }[] }).errors.map((error) => error.code);
+const codes = (answer: string): string[] =>
+  (JSON.parse(answer) as { errors: { code: string }[] }).errors.map((error) => error.code);
 
 describe("the freeze holds a global against a redefining descriptor", () => {
   it("on the page's adapter: another module's RegExp is the language's own", async () => {
     for (const statement of REDEFINITIONS) {
       const host = await createQuickJsValidationHost(modules(statement));
       try {
-        const outcome = await host.run({ context: { formId: "f", values: { name: "abc" }, locale: "en", form }, policy: WasmValidationHost.STRICT_POLICY });
-        expect(outcome.errors.map((error) => error.code), statement).toEqual(["digits"]);
+        const outcome = await host.run({
+          context: { formId: "f", values: { name: "abc" }, locale: "en", form },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
+        expect(
+          outcome.errors.map((error) => error.code),
+          statement
+        ).toEqual(["digits"]);
       } finally {
         host.dispose();
       }
@@ -54,17 +70,24 @@ describe("the freeze holds a global against a redefining descriptor", () => {
 
   it.each([
     ["the worker host", (statement: string) => createQuickJsWorkerHost({ plugins: modules(statement) })],
-    ["the fresh-sandbox host (worker: false)", (statement: string) => createQuickJsFreshSandboxHost({ plugins: modules(statement) })]
-  ])("on %s: another module's RegExp is the language's own", async (_name, make) => {
-    for (const statement of REDEFINITIONS) {
-      const host = await make(statement);
-      try {
-        expect(codes(await host.run(contextJson)), statement).toEqual(["digits"]);
-      } finally {
-        await host.dispose();
+    [
+      "the fresh-sandbox host (worker: false)",
+      (statement: string) => createQuickJsFreshSandboxHost({ plugins: modules(statement) })
+    ]
+  ])(
+    "on %s: another module's RegExp is the language's own",
+    async (_name, make) => {
+      for (const statement of REDEFINITIONS) {
+        const host = await make(statement);
+        try {
+          expect(codes(await host.run(contextJson)), statement).toEqual(["digits"]);
+        } finally {
+          await host.dispose();
+        }
       }
-    }
-  }, 120_000);
+    },
+    120_000
+  );
 
   it("refuses each route as the language does for a non-configurable property, and leaves ordinary defines alone", async () => {
     const host = await QuickJsProgramHost.create();
@@ -121,7 +144,6 @@ describe("the freeze holds a global against a redefining descriptor", () => {
       host.dispose();
     }
   }, 60_000);
-
 });
 
 /**
@@ -142,7 +164,11 @@ const PROTOTYPE_SWAPS = [
 
 // The first module tries the swap as it loads; the second reports when a bare name resolves to something it should not.
 const prototypeModules = (statement: string) => [
-  { id: "swap", version: "1", source: `(function () { try { ${statement} } catch (e) {} return { validators: [] }; })()` },
+  {
+    id: "swap",
+    version: "1",
+    source: `(function () { try { ${statement} } catch (e) {} return { validators: [] }; })()`
+  },
   {
     id: "names",
     version: "1",
@@ -155,8 +181,14 @@ describe("the freeze keeps the global object's prototype", () => {
     for (const statement of PROTOTYPE_SWAPS) {
       const host = await createQuickJsValidationHost(prototypeModules(statement));
       try {
-        const outcome = await host.run({ context: { formId: "f", values: { name: "abc" }, locale: "en", form }, policy: WasmValidationHost.STRICT_POLICY });
-        expect(outcome.errors.map((error) => error.code), statement).toEqual(["intact"]);
+        const outcome = await host.run({
+          context: { formId: "f", values: { name: "abc" }, locale: "en", form },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
+        expect(
+          outcome.errors.map((error) => error.code),
+          statement
+        ).toEqual(["intact"]);
       } finally {
         host.dispose();
       }
@@ -165,17 +197,24 @@ describe("the freeze keeps the global object's prototype", () => {
 
   it.each([
     ["the worker host", (statement: string) => createQuickJsWorkerHost({ plugins: prototypeModules(statement) })],
-    ["the fresh-sandbox host (worker: false)", (statement: string) => createQuickJsFreshSandboxHost({ plugins: prototypeModules(statement) })]
-  ])("on %s: another module's bare names resolve as the language's own", async (_name, make) => {
-    for (const statement of PROTOTYPE_SWAPS) {
-      const host = await make(statement);
-      try {
-        expect(codes(await host.run(contextJson)), statement).toEqual(["intact"]);
-      } finally {
-        await host.dispose();
+    [
+      "the fresh-sandbox host (worker: false)",
+      (statement: string) => createQuickJsFreshSandboxHost({ plugins: prototypeModules(statement) })
+    ]
+  ])(
+    "on %s: another module's bare names resolve as the language's own",
+    async (_name, make) => {
+      for (const statement of PROTOTYPE_SWAPS) {
+        const host = await make(statement);
+        try {
+          expect(codes(await host.run(contextJson)), statement).toEqual(["intact"]);
+        } finally {
+          await host.dispose();
+        }
       }
-    }
-  }, 120_000);
+    },
+    120_000
+  );
 
   it("refuses each route as the language does for an object whose prototype cannot change, and leaves every other object alone", async () => {
     const host = await QuickJsProgramHost.create();

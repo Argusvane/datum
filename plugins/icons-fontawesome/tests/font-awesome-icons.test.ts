@@ -32,7 +32,9 @@ describe("Font Awesome icon set", () => {
     expect(glyph.attrs).toBeUndefined();
     // A multi-path (duotone-style) definition keeps every path.
     const twoPaths = { ...faRotateLeft, icon: [10, 10, [], "", ["M0 0", "M1 1"]] } as typeof faRotateLeft;
-    expect(fontAwesomeGlyph(twoPaths).body).toBe('<path fill="currentColor" d="M0 0"/><path fill="currentColor" d="M1 1"/>');
+    expect(fontAwesomeGlyph(twoPaths).body).toBe(
+      '<path fill="currentColor" d="M0 0"/><path fill="currentColor" d="M1 1"/>'
+    );
   });
 
   it("draws at the size and with the class asked for, decoratively", () => {

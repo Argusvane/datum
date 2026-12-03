@@ -134,7 +134,13 @@ export type {
 export type { AgentProvenance } from "@argusvane/datum-engine";
 export { elementAgentHost } from "./agent-host.js";
 export { AGENT_HIGHLIGHT_MS, AGENT_HIGHLIGHT_RULE } from "./agent-ui.js";
-export type { AgentAttachment, AgentMarks, BuilderAgentAttachment, DatumAgentToolsDetail, FormAgentAttachment } from "./agent-attach.js";
+export type {
+  AgentAttachment,
+  AgentMarks,
+  BuilderAgentAttachment,
+  DatumAgentToolsDetail,
+  FormAgentAttachment
+} from "./agent-attach.js";
 
 import { agentRegistrarFor, createFormAgentTools } from "@argusvane/datum-engine/agent";
 

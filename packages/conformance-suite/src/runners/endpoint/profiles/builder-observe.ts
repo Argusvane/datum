@@ -11,12 +11,18 @@ import { LEAK_MARKERS } from "../wire.js";
  * rule: always a failure). A 3xx is `other` with the code `redirect`: the runner treats it as
  * "the credentials sent us to a login page", never as an answer.
  */
-export function observeBuilder(response: Pick<HttpResponse, "status" | "text" | "json" | "jsonOk">, options: { htmlOk?: boolean } = {}): Observation {
+export function observeBuilder(
+  response: Pick<HttpResponse, "status" | "text" | "json" | "jsonOk">,
+  options: { htmlOk?: boolean } = {}
+): Observation {
   const { status } = response;
   const detail = `HTTP ${status}${response.text.length > 0 ? `: ${clip(response.text, 2000)}` : ""}`;
   const body = response.jsonOk && isRecord(response.json) ? response.json : undefined;
   const { code, codes } = codesOf(body);
-  const refusal = (kind: Extract<Observation, { kind: "refusal" }>["refusal"], extra: { code?: string; codes?: string[] } = {}): Observation => ({
+  const refusal = (
+    kind: Extract<Observation, { kind: "refusal" }>["refusal"],
+    extra: { code?: string; codes?: string[] } = {}
+  ): Observation => ({
     kind: "refusal",
     refusal: kind,
     http: status,
@@ -26,7 +32,9 @@ export function observeBuilder(response: Pick<HttpResponse, "status" | "text" | 
   });
 
   if (status === 503) {
-    return body !== undefined && typeof body["code"] === "string" ? refusal("unavailable", { code: body["code"] as string }) : refusal("unavailable", code !== undefined ? { code } : {});
+    return body !== undefined && typeof body["code"] === "string"
+      ? refusal("unavailable", { code: body["code"] as string })
+      : refusal("unavailable", code !== undefined ? { code } : {});
   }
   if (status >= 500) {
     return refusal("server_error");
@@ -83,7 +91,11 @@ function codesOf(body: Record<string, unknown> | undefined): { code: string | un
   if (Array.isArray(kernel)) {
     for (const entry of kernel) {
       if (isRecord(entry) && typeof entry["code"] === "string") {
-        tokens.push(typeof entry["where"] === "string" && entry["where"] !== "" ? `${entry["code"]}@${entry["where"]}` : entry["code"]);
+        tokens.push(
+          typeof entry["where"] === "string" && entry["where"] !== ""
+            ? `${entry["code"]}@${entry["where"]}`
+            : entry["code"]
+        );
       }
     }
   }
@@ -116,7 +128,15 @@ const HTML_OK = new Set([401, 403, 404, 405, 413, 415, 431]);
  * source is unreachable, or a run gave no verdict (`wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` of the
  * registered form), which a chained check after a save can meet.
  */
-const UNAVAILABLE_CODES = new Set(["server.unavailable", "validator_unavailable", "server.busy", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep"]);
+const UNAVAILABLE_CODES = new Set([
+  "server.unavailable",
+  "validator_unavailable",
+  "server.busy",
+  "data_source.unavailable",
+  "wasm.execution_error",
+  "outcome_too_large",
+  "definition.tooDeep"
+]);
 
 /** The builder's SEC-05: the never-500 rule and the leak markers over one JSON-route exchange (page reads are judged by their own rows). */
 export function builderWireProblems(exchange: Exchange): string[] {
@@ -127,14 +147,23 @@ export function builderWireProblems(exchange: Exchange): string[] {
   const where = `${exchange.method} ${exchange.path} -> ${exchange.status}`;
   if (exchange.status >= 500) {
     // The builder's own errors carry `code` at the top; the receiving routes (a chained check) carry `errors: [{code}]`.
-    const first = isRecord(exchange.json) && Array.isArray(exchange.json["errors"]) && isRecord(exchange.json["errors"][0]) ? exchange.json["errors"][0]["code"] : undefined;
+    const first =
+      isRecord(exchange.json) && Array.isArray(exchange.json["errors"]) && isRecord(exchange.json["errors"][0])
+        ? exchange.json["errors"][0]["code"]
+        : undefined;
     const code = isRecord(exchange.json) ? (exchange.json["code"] ?? first) : undefined;
     if (!(exchange.status === 503 && typeof code === "string" && UNAVAILABLE_CODES.has(code))) {
       problems.push(`${where}: a server error that is not a typed 503`);
     }
   }
   const redirect = exchange.status >= 300 && exchange.status < 400;
-  if (!exchange.jsonOk && !exchange.truncated && !redirect && !HTML_OK.has(exchange.status) && exchange.status !== 204) {
+  if (
+    !exchange.jsonOk &&
+    !exchange.truncated &&
+    !redirect &&
+    !HTML_OK.has(exchange.status) &&
+    exchange.status !== 204
+  ) {
     problems.push(`${where}: the body is not JSON`);
   }
   // A page the web framework drew links to its own assets (`/core/assets/vendor/...`): those two markers only count in a JSON body.

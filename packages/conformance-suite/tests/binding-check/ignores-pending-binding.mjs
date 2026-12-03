@@ -8,5 +8,9 @@ export const createBinding = (lit, datum) => {
     capabilities: { ...adapter.capabilities, pending: "drawn" },
     template: (state, ...rest) => adapter.template({ ...state, pending: false }, ...rest)
   }));
-  return { ...datum, id: "ignores-pending", components: { ...datum.components, text: Array.isArray(entry) ? ignoring : ignoring[0] } };
+  return {
+    ...datum,
+    id: "ignores-pending",
+    components: { ...datum.components, text: Array.isArray(entry) ? ignoring : ignoring[0] }
+  };
 };

@@ -13,7 +13,9 @@ const root: ComponentNode = {
   id: "root",
   type: "form",
   configuration: {},
-  children: { content: [{ id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "countries" } } }] }
+  children: {
+    content: [{ id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "countries" } } }]
+  }
 };
 const definition = {
   id: "f",
@@ -48,9 +50,17 @@ describe("a render in another locale than the runtime's", () => {
   it("asks the host's data sources in the render's locale, and keeps the answer under it", async () => {
     const asked: string[] = [];
     const load = countries(asked);
-    const dataSources: DataSourceSet = { has: (id) => id === "countries", ids: () => ["countries"], load: (_id, query, context) => load(query, context) };
+    const dataSources: DataSourceSet = {
+      has: (id) => id === "countries",
+      ids: () => ["countries"],
+      load: (_id, query, context) => load(query, context)
+    };
     const memo = new Map<string, DataSourceResult | undefined>();
-    const output = await buildRuntimeRenderOutput(runtimeWith(), "readonly", { locale: "fr", dataSources, answerMemo: memo });
+    const output = await buildRuntimeRenderOutput(runtimeWith(), "readonly", {
+      locale: "fr",
+      dataSources,
+      answerMemo: memo
+    });
     expect(asked).toEqual(["fr"]);
     expect(labelOf(output)).toBe("Allemagne");
     expect(memo.get("fr\u0000country")?.items[0]?.label).toBe("Allemagne");
@@ -73,7 +83,11 @@ describe("a render in another locale than the runtime's", () => {
   it("prints a copy in another language with the source's answers in that language", async () => {
     const asked: string[] = [];
     const load = countries(asked);
-    const dataSources: DataSourceSet = { has: (id) => id === "countries", ids: () => ["countries"], load: (_id, query, context) => load(query, context) };
+    const dataSources: DataSourceSet = {
+      has: (id) => id === "countries",
+      ids: () => ["countries"],
+      load: (_id, query, context) => load(query, context)
+    };
     const runtime = runtimeWith();
     runtime.setValue("country", "de");
     const model = await buildPrintModel(runtime, { mode: "readonly", locale: "fr", render: { dataSources } });

@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
-import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail, TestsPin, TestsPinsOf } from "../form-engine/builder/form-tests/tests-model.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
+import type {
+  BuilderLogicOpenTestDetail,
+  BuilderLogicWriteTestDetail,
+  TestsPin,
+  TestsPinsOf
+} from "../form-engine/builder/form-tests/tests-model.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -56,20 +64,30 @@ interface LogicSurface extends HTMLElement {
 
 async function mountInLogic(features?: string): Promise<{ element: DatumBuilderElement; surface: LogicSurface }> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
-  element.options = { initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }, { type: "checkbox", label: "Checkbox" }] };
+  element.options = {
+    initialRoot: formRoot(),
+    componentTypes: [
+      { type: "text", label: "Text" },
+      { type: "checkbox", label: "Checkbox" }
+    ]
+  };
   if (features) {
     element.setAttribute("features", features);
   }
   document.body.append(element);
   await until(() => element.shadowRoot?.querySelector("[data-tests-panel-item]"));
   element.setWorkspace("logic");
-  await until(() => element.shadowRoot?.querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]"));
+  await until(() =>
+    element.shadowRoot?.querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]")
+  );
   return { element, surface: element.shadowRoot!.querySelector("datum-builder-logic") as LogicSurface };
 }
 
 const inside = (surface: LogicSurface): ShadowRoot => surface.shadowRoot!;
-const editorKind = (surface: LogicSurface): string | null | undefined => inside(surface).querySelector("[data-logic-editor]")?.getAttribute("data-logic-kind");
-const pinsLine = (surface: LogicSurface): HTMLElement | null => inside(surface).querySelector<HTMLElement>("[data-logic-pins]");
+const editorKind = (surface: LogicSurface): string | null | undefined =>
+  inside(surface).querySelector("[data-logic-editor]")?.getAttribute("data-logic-kind");
+const pinsLine = (surface: LogicSurface): HTMLElement | null =>
+  inside(surface).querySelector<HTMLElement>("[data-logic-pins]");
 const SHOW_EMAIL = "form:email:visibleWhen";
 
 function openCard(surface: LogicSurface, ruleId: string): void {
@@ -98,7 +116,10 @@ describe("the Pinned-by line", () => {
     expect(line.querySelector(".row-label")!.textContent).toBe("Pinned by:");
     const buttons = [...line.querySelectorAll<HTMLButtonElement>("[data-logic-open-test]")];
     expect(buttons.map((button) => button.dataset.logicOpenTest)).toEqual(["test-1", "test-4"]);
-    expect(buttons.map((button) => button.textContent)).toEqual(["Email is shown when subscribed", "Email is hidden otherwise"]);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Email is shown when subscribed",
+      "Email is hidden otherwise"
+    ]);
     expect(buttons[0]!.title).toBe('Open the test "Email is shown when subscribed"');
     expect(line.querySelector("[data-logic-write-test]")).toBeNull();
     // The line asks about the open rule, by its id.
@@ -112,7 +133,11 @@ describe("the Pinned-by line", () => {
     const heard: Array<{ detail: BuilderLogicOpenTestDetail; bubbles: boolean; composed: boolean }> = [];
     surface.addEventListener("builder-logic-open-test", (event) => {
       event.stopPropagation();
-      heard.push({ detail: (event as CustomEvent<BuilderLogicOpenTestDetail>).detail, bubbles: event.bubbles, composed: event.composed });
+      heard.push({
+        detail: (event as CustomEvent<BuilderLogicOpenTestDetail>).detail,
+        bubbles: event.bubbles,
+        composed: event.composed
+      });
     });
     pinsLine(surface)!.querySelector<HTMLButtonElement>("[data-logic-open-test]")!.click();
     expect(heard).toEqual([{ detail: { entryId: "test-4" }, bubbles: true, composed: true }]);

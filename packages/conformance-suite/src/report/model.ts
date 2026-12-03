@@ -133,7 +133,15 @@ export interface Summary {
 export interface Report {
   schemaVersion: 1;
   suite: { name: string; version: string; vectorSet: string; vectorCount: number };
-  run: { id: string; startedAt: string; finishedAt: string; durationMs: number; modes: RunnerName[]; gate: "release" | "full"; argv: string[] };
+  run: {
+    id: string;
+    startedAt: string;
+    finishedAt: string;
+    durationMs: number;
+    modes: RunnerName[];
+    gate: "release" | "full";
+    argv: string[];
+  };
   environment: {
     node: string;
     platform: string;
@@ -174,7 +182,10 @@ export interface VerdictOptions {
  * PASS. WARN, XFAIL and XPASS never fail unless `--fail-on warn` (then WARN and XPASS do).
  * FAIL outranks INCONCLUSIVE: a known failure is never reported as "could not tell".
  */
-export function decideVerdict(results: readonly VectorResult[], options: VerdictOptions): { verdict: Verdict; reasons: string[] } {
+export function decideVerdict(
+  results: readonly VectorResult[],
+  options: VerdictOptions
+): { verdict: Verdict; reasons: string[] } {
   const reasons: string[] = [];
   for (const result of results) {
     if (result.status === "FAIL" && result.gate === "enforced") {
@@ -192,5 +203,7 @@ export function decideVerdict(results: readonly VectorResult[], options: Verdict
       inconclusive.push(`${result.id} could not run`);
     }
   }
-  return inconclusive.length > 0 ? { verdict: "INCONCLUSIVE", reasons: inconclusive } : { verdict: "PASS", reasons: [] };
+  return inconclusive.length > 0
+    ? { verdict: "INCONCLUSIVE", reasons: inconclusive }
+    : { verdict: "PASS", reasons: [] };
 }

@@ -42,7 +42,12 @@ function toHostError(entry: unknown, note: boolean): HostError | undefined {
   if (!isRecord(entry) || typeof entry.code !== "string" || entry.code === "") {
     return undefined;
   }
-  const field = typeof entry.componentId === "string" ? entry.componentId : typeof entry.field === "string" ? entry.field : undefined;
+  const field =
+    typeof entry.componentId === "string"
+      ? entry.componentId
+      : typeof entry.field === "string"
+        ? entry.field
+        : undefined;
   const given = (SEVERITIES as unknown[]).includes(entry.severity) ? (entry.severity as ErrorSeverity) : undefined;
   const severity = note ? (given === "info" ? "info" : "warning") : given;
   return {
@@ -77,7 +82,10 @@ function blocks(error: HostError): boolean {
  * rejects as the fetch did. Every rejection is the runtime's to class: the person
  * never sees a status code.
  */
-export function createFetchJourneyValidator(url: string, options: FetchJourneyValidatorOptions = {}): JourneyServerValidator {
+export function createFetchJourneyValidator(
+  url: string,
+  options: FetchJourneyValidatorOptions = {}
+): JourneyServerValidator {
   return async (
     request: JourneyValidationRequest,
     call?: { signal?: AbortSignal; document?: CanonicalSubmission }
@@ -86,7 +94,11 @@ export function createFetchJourneyValidator(url: string, options: FetchJourneyVa
       throw new Error(`No document to post to ${url}`);
     }
     // JSON leaves an undefined pageId out: a journey's check names no page.
-    const delivery = { document: call.document, scope: request.scope, pageId: request.scope === "page" ? request.pageId : undefined };
+    const delivery = {
+      document: call.document,
+      scope: request.scope,
+      pageId: request.scope === "page" ? request.pageId : undefined
+    };
     const response = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", ...(options.headers ?? {}) },

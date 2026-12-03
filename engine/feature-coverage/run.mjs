@@ -77,14 +77,23 @@ if (!["live", "element", "both"].includes(args.host)) {
 }
 const hosts = args.host === "both" ? ["live", "element"] : [args.host];
 
-const only = args.only ? new Set(args.only.split(",").map((s) => s.trim()).filter(Boolean)) : undefined;
+const only = args.only
+  ? new Set(
+      args.only
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  : undefined;
 const chosen = only ? SCENARIOS.filter((s) => only.has(s.id) || s.features.some((f) => only.has(f))) : SCENARIOS;
 if (chosen.length === 0) {
   console.error(`--only ${args.only} matches no scenario.`);
   process.exit(2);
 }
 if (!hosts.some((host) => chosen.some((scenario) => runsIn(scenario, host)))) {
-  console.error(`No scenario chosen runs in the ${hosts.join(" or ")} host: ${chosen.map((s) => `${s.id} runs in ${s.hosts.join(", ")}`).join("; ")}.`);
+  console.error(
+    `No scenario chosen runs in the ${hosts.join(" or ")} host: ${chosen.map((s) => `${s.id} runs in ${s.hosts.join(", ")}`).join("; ")}.`
+  );
   process.exit(2);
 }
 
@@ -97,58 +106,69 @@ try {
   const { files, ms } = await buildHost({ engineRoot });
   server = await serve(files, Number(args.port));
   browser = await chromium.launch({ headless: !args.headed });
-  if (args.verbose) console.log(`built ${files.size} files in ${ms} ms${engineRoot ? ` from ${engineRoot}` : ""}; ${server.url}; Chromium ${browser.version()}`);
+  if (args.verbose)
+    console.log(
+      `built ${files.size} files in ${ms} ms${engineRoot ? ` from ${engineRoot}` : ""}; ${server.url}; Chromium ${browser.version()}`
+    );
 
-  for (const host of hosts) for (const scenario of chosen) {
-    // A scenario about the element's own settings has nothing to say in the live host.
-    if (!runsIn(scenario, host)) continue;
-    const record = {
-      host,
-      id: scenario.id,
-      title: scenario.title,
-      features: scenario.features,
-      ...(scenario.pending ? { pending: scenario.pending } : {}),
-      fixtures: [],
-      checks: [],
-      shared: [],
-      console: []
-    };
-    const t0 = Date.now();
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    const page = await context.newPage();
-    // A control that is not there fails its step in 5 s, not at the scenario's timeout.
-    page.setDefaultTimeout(5000);
-    try {
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("DOM.enable");
-      await cdp.send("Accessibility.enable");
-      await page.goto(`${server.url}?host=${host}`);
-      await page.waitForFunction(() => window.fc?.ready === true, undefined, { timeout: 10000 });
-      const reported = await page.evaluate(() => window.fc.host);
-      if (reported !== host) throw new Error(`the page mounts in the "${reported}" host, not "${host}"`);
-      const t = new Scenario(page, cdp, record);
-      let timer;
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`timed out after ${args.timeout} ms`)), Number(args.timeout));
-      });
+  for (const host of hosts)
+    for (const scenario of chosen) {
+      // A scenario about the element's own settings has nothing to say in the live host.
+      if (!runsIn(scenario, host)) continue;
+      const record = {
+        host,
+        id: scenario.id,
+        title: scenario.title,
+        features: scenario.features,
+        ...(scenario.pending ? { pending: scenario.pending } : {}),
+        fixtures: [],
+        checks: [],
+        shared: [],
+        console: []
+      };
+      const t0 = Date.now();
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      // A control that is not there fails its step in 5 s, not at the scenario's timeout.
+      page.setDefaultTimeout(5000);
       try {
-        await Promise.race([scenario.run(t), timeout]);
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("DOM.enable");
+        await cdp.send("Accessibility.enable");
+        await page.goto(`${server.url}?host=${host}`);
+        await page.waitForFunction(() => window.fc?.ready === true, undefined, { timeout: 10000 });
+        const reported = await page.evaluate(() => window.fc.host);
+        if (reported !== host) throw new Error(`the page mounts in the "${reported}" host, not "${host}"`);
+        const t = new Scenario(page, cdp, record);
+        let timer;
+        const timeout = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`timed out after ${args.timeout} ms`)), Number(args.timeout));
+        });
+        try {
+          await Promise.race([scenario.run(t), timeout]);
+        } catch (error) {
+          if (!(error instanceof ScenarioStop))
+            record.error = String(error?.stack ?? error)
+              .split("\n")
+              .slice(0, 4)
+              .join(" | ");
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!record.error)
+          await t
+            .shared("end")
+            .catch((error) => (record.error = `shared assertions at the end: ${error?.message ?? error}`));
+        record.console = await page.evaluate(() => window.fc.consoleTake()).catch(() => []);
       } catch (error) {
-        if (!(error instanceof ScenarioStop)) record.error = String(error?.stack ?? error).split("\n").slice(0, 4).join(" | ");
+        record.error = String(error?.message ?? error);
       } finally {
-        clearTimeout(timer);
+        await context.close().catch(() => undefined);
       }
-      if (!record.error) await t.shared("end").catch((error) => (record.error = `shared assertions at the end: ${error?.message ?? error}`));
-      record.console = await page.evaluate(() => window.fc.consoleTake()).catch(() => []);
-    } catch (error) {
-      record.error = String(error?.message ?? error);
-    } finally {
-      await context.close().catch(() => undefined);
+      record.durationMs = Date.now() - t0;
+      Object.assign(record, scenarioStatus(record));
+      records.push(record);
     }
-    record.durationMs = Date.now() - t0;
-    Object.assign(record, scenarioStatus(record));
-    records.push(record);
-  }
 } catch (error) {
   console.error(`feature-coverage: ${error?.stack ?? error}`);
   await browser?.close().catch(() => undefined);
@@ -161,12 +181,18 @@ await server?.close();
 const byHost = {};
 for (const host of hosts) {
   const hostRecords = records.filter((r) => r.host === host);
-  const features = featureStatuses(checklist, hostRecords, SCENARIOS.filter((s) => runsIn(s, host)), SCENARIOS);
+  const features = featureStatuses(
+    checklist,
+    hostRecords,
+    SCENARIOS.filter((s) => runsIn(s, host)),
+    SCENARIOS
+  );
   byHost[host] = { summary: summarize(hostRecords, features), scenarios: hostRecords, features };
 }
 const report = {
   harness: "engine/feature-coverage",
-  renderer: "render/live createDatumBinding() + createDatumFeatures(), mounted by mountLive (host live) and by <datum-form-renderer> (host element)",
+  renderer:
+    "render/live createDatumBinding() + createDatumFeatures(), mounted by mountLive (host live) and by <datum-form-renderer> (host element)",
   browser: "chromium (Playwright)",
   startedAt: new Date(started).toISOString(),
   durationMs: Date.now() - started,
@@ -184,7 +210,10 @@ try {
 let failed = false;
 for (const host of hosts) {
   console.log(`\n=== host: ${host} ===`);
-  printReport({ ...byHost[host], reportPath: host === hosts.at(-1) ? report.reportPath : undefined }, { verbose: args.verbose });
+  printReport(
+    { ...byHost[host], reportPath: host === hosts.at(-1) ? report.reportPath : undefined },
+    { verbose: args.verbose }
+  );
   failed ||= runFailed(byHost[host].summary, { partial: only !== undefined });
 }
 process.exit(failed ? 1 : 0);

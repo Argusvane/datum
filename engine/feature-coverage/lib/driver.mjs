@@ -69,7 +69,8 @@ export class Scenario {
 
   locator(target) {
     if (typeof target === "string") return this.page.locator(target).first();
-    if (target && typeof target.path === "string") return this.page.locator(controlSelector(target.path)).nth(target.nth ?? 0);
+    if (target && typeof target.path === "string")
+      return this.page.locator(controlSelector(target.path)).nth(target.nth ?? 0);
     throw new Error(`Not a target: ${JSON.stringify(target)}`);
   }
 
@@ -157,7 +158,8 @@ export class Scenario {
       const { object } = await this.cdp.send("DOM.resolveNode", { backendNodeId: backendId });
       const { result } = await this.cdp.send("Runtime.callFunctionOn", {
         objectId: object.objectId,
-        functionDeclaration: "function () { const el = this.nodeType === 1 ? this : this.parentElement; return window.fc.describe(el); }",
+        functionDeclaration:
+          "function () { const el = this.nodeType === 1 ? this : this.parentElement; return window.fc.describe(el); }",
         returnByValue: true
       });
       await this.cdp.send("Runtime.releaseObject", { objectId: object.objectId }).catch(() => undefined);

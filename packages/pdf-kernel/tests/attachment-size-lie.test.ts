@@ -17,19 +17,41 @@ describe("a file envelope that understates its size", () => {
   });
 
   it("is refused by maxFileSizeMb on its decoded bytes", () => {
-    const root = { id: "f", type: "form", configuration: {}, children: { content: [{ id: "doc", type: "file", configuration: { maxFileSizeMb: 0.001 } }] } } as never;
+    const root = {
+      id: "f",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "doc", type: "file", configuration: { maxFileSizeMb: 0.001 } }] }
+    } as never;
     const data = Buffer.alloc(4096).toString("base64");
-    const lie = kernelRunFieldConstraints(root, { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 4000, data } }, "en");
+    const lie = kernelRunFieldConstraints(
+      root,
+      { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 4000, data } },
+      "en"
+    );
     expect(lie.map((e) => e.code)).toEqual(["maxFileSize"]);
   });
 
   // Bytes well past the declared size are refused, not just charged.
   it("is refused as file.sizeMismatch when the bytes exceed the declared size by more than 1% + 1 KiB", () => {
-    const root = { id: "f", type: "form", configuration: {}, children: { content: [{ id: "doc", type: "file", configuration: {} }] } } as never;
+    const root = {
+      id: "f",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "doc", type: "file", configuration: {} }] }
+    } as never;
     const data = Buffer.alloc(4096).toString("base64");
-    const lie = kernelRunFieldConstraints(root, { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 10, data } }, "en");
+    const lie = kernelRunFieldConstraints(
+      root,
+      { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 10, data } },
+      "en"
+    );
     expect(lie.map((e) => e.code)).toEqual(["file.sizeMismatch"]);
-    const honest = kernelRunFieldConstraints(root, { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 4000, data } }, "en");
+    const honest = kernelRunFieldConstraints(
+      root,
+      { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 4000, data } },
+      "en"
+    );
     expect(honest).toEqual([]);
   });
 
@@ -41,27 +63,50 @@ describe("a file envelope that understates its size", () => {
     collector.add(file, "doc");
     expect(collector.list()).toHaveLength(0);
     expect(warnings.map((w) => w.code)).toEqual(["file.sizeMismatch"]);
-    const strict = new PdfAttachmentCollector({ ...DEFAULT_PDF_ATTACHMENT_POLICY, onExceeded: "fail" }, () => undefined);
+    const strict = new PdfAttachmentCollector(
+      { ...DEFAULT_PDF_ATTACHMENT_POLICY, onExceeded: "fail" },
+      () => undefined
+    );
     expect(() => strict.add(file, "doc")).toThrow(/sizeMismatch/);
   });
 });
 
 // Wrapped base64 from an honest client is not a size lie.
 describe("a file envelope with line-wrapped base64", () => {
-  const wrap = (data: string, width: number, eol: string): string => (data.match(new RegExp(`.{1,${width}}`, "g")) ?? []).join(eol) + eol;
-  const root = { id: "f", type: "form", configuration: {}, children: { content: [{ id: "doc", type: "file", configuration: {} }] } } as never;
+  const wrap = (data: string, width: number, eol: string): string =>
+    (data.match(new RegExp(`.{1,${width}}`, "g")) ?? []).join(eol) + eol;
+  const root = {
+    id: "f",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "doc", type: "file", configuration: {} }] }
+  } as never;
   const bytes = 1024 * 1024;
   const plain = Buffer.alloc(bytes, 7).toString("base64");
 
-  for (const [name, eol, width] of [["LF at 76", "\n", 76], ["CRLF at 64", "\r\n", 64], ["CRLF at 76", "\r\n", 76]] as const) {
+  for (const [name, eol, width] of [
+    ["LF at 76", "\n", 76],
+    ["CRLF at 64", "\r\n", 64],
+    ["CRLF at 76", "\r\n", 76]
+  ] as const) {
     it(`is accepted by the kernel check (${name}) and the PDF collector`, () => {
       const data = wrap(plain, width, eol);
       expect(data.length).toBeGreaterThan(bytes * 1.33 * 1.01 + 1024);
-      const ok = kernelRunFieldConstraints(root, { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: bytes, data } }, "en");
+      const ok = kernelRunFieldConstraints(
+        root,
+        { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: bytes, data } },
+        "en"
+      );
       expect(ok).toEqual([]);
       const warnings: Array<{ code: string }> = [];
-      const collector = new PdfAttachmentCollector({ ...DEFAULT_PDF_ATTACHMENT_POLICY, budgetBytes: 8 * 1024 * 1024 }, (w) => warnings.push(w));
-      collector.add({ storage: "base64", name: "a.bin", type: "application/octet-stream", size: bytes, data } as never, "doc");
+      const collector = new PdfAttachmentCollector(
+        { ...DEFAULT_PDF_ATTACHMENT_POLICY, budgetBytes: 8 * 1024 * 1024 },
+        (w) => warnings.push(w)
+      );
+      collector.add(
+        { storage: "base64", name: "a.bin", type: "application/octet-stream", size: bytes, data } as never,
+        "doc"
+      );
       expect(warnings).toEqual([]);
       expect(collector.list()).toHaveLength(1);
     });
@@ -69,7 +114,11 @@ describe("a file envelope with line-wrapped base64", () => {
 
   it("still counts wrapped bytes against a lie", () => {
     const data = wrap(plain, 76, "\n");
-    const lie = kernelRunFieldConstraints(root, { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 1000, data } }, "en");
+    const lie = kernelRunFieldConstraints(
+      root,
+      { doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 1000, data } },
+      "en"
+    );
     expect(lie.map((e) => e.code)).toEqual(["file.sizeMismatch"]);
     expect(lie[0]!.parameters).toMatchObject({ actual: bytes });
   });

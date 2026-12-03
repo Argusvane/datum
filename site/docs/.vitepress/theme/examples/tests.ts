@@ -22,7 +22,12 @@ export const testsExample: ExampleSpec = {
   page(options) {
     const src = options.scenarios === "failing" ? FAILING : PASSING;
     return htmlDocument("Form builder, tests", bundleTags("builder"), [
-      openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="${src}"`]) + "</datum-form-builder>",
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="${src}"`
+      ]) + "</datum-form-builder>",
       ``,
       moduleScript([
         `const builder = document.getElementById("builder");`,

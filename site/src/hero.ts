@@ -18,7 +18,10 @@ export function wireHero(): void {
   const tabs = [...deck.querySelectorAll<HTMLButtonElement>("[data-hero-tab]")];
   if (slides.length < 2 || tabs.length !== slides.length) return;
 
-  let current = Math.max(0, slides.findIndex((slide) => slide.hasAttribute("data-active")));
+  let current = Math.max(
+    0,
+    slides.findIndex((slide) => slide.hasAttribute("data-active"))
+  );
   const holds = new Set<string>();
 
   function show(index: number): void {
@@ -58,11 +61,15 @@ export function wireHero(): void {
     });
     tab.addEventListener("keydown", (event) => {
       const to =
-        event.key === "ArrowRight" ? current + 1
-        : event.key === "ArrowLeft" ? current - 1
-        : event.key === "Home" ? 0
-        : event.key === "End" ? tabs.length - 1
-        : null;
+        event.key === "ArrowRight"
+          ? current + 1
+          : event.key === "ArrowLeft"
+            ? current - 1
+            : event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? tabs.length - 1
+                : null;
       if (to === null) return;
       event.preventDefault();
       rotate(false);

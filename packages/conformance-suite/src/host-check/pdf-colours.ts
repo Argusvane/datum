@@ -38,11 +38,17 @@ export function fillColours(pdf: Uint8Array): [number, number, number][] {
 export function hexComponents(hex: string): [number, number, number] {
   const value = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (value === null) throw new Error(`not a #rrggbb colour: ${hex}`);
-  return [parseInt(value[1] as string, 16) / 255, parseInt(value[2] as string, 16) / 255, parseInt(value[3] as string, 16) / 255];
+  return [
+    parseInt(value[1] as string, 16) / 255,
+    parseInt(value[2] as string, 16) / 255,
+    parseInt(value[3] as string, 16) / 255
+  ];
 }
 
 /** Whether the PDF sets the fill colour `hex` anywhere (each component within 0.002, a PDF writer's rounding). */
 export function setsFillColour(pdf: Uint8Array, hex: string): boolean {
   const wanted = hexComponents(hex);
-  return fillColours(pdf).some((colour) => colour.every((component, index) => Math.abs(component - (wanted[index] as number)) <= 0.002));
+  return fillColours(pdf).some((colour) =>
+    colour.every((component, index) => Math.abs(component - (wanted[index] as number)) <= 0.002)
+  );
 }

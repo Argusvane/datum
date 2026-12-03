@@ -30,14 +30,36 @@
 //   npm run datum:build && npm run jvm:assets [-- --allow-stale] [-- --omit-features=<tokens>] [-- --dry-run]
 //   a Maven build runs it itself:
 //   ./mvnw -N generate-resources (in integrations/jvm) writes the same directory.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isBundleLicenceFile, licenceFilesFor } from "../../../packages/datum/scripts/notices-lib.mjs";
 import { allocateDistFiles, isBuilderFile } from "./allocation.mjs";
-import { assertFreshDist, buildIdOf, createStaging, describeOmission, fail, gitSource, manifestFor, parseOmitFeatures, programAbis, readCatalog, repoRoot as repo, distDir as dist } from "../../shared/assets-lib.mjs";
+import {
+  assertFreshDist,
+  buildIdOf,
+  createStaging,
+  describeOmission,
+  fail,
+  gitSource,
+  manifestFor,
+  parseOmitFeatures,
+  programAbis,
+  readCatalog,
+  repoRoot as repo,
+  distDir as dist
+} from "../../shared/assets-lib.mjs";
 
 const LABEL = "jvm:assets";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -85,7 +107,8 @@ if (staleArg !== undefined && !["--allow-stale", "--allow-stale=true", "--allow-
 const allowStale = staleArg !== undefined && staleArg !== "--allow-stale=false";
 const dryRun = argv.includes("--dry-run");
 const outAt = argv.findIndex((arg) => arg === "--out" || arg.startsWith("--out="));
-const outArg = outAt < 0 ? undefined : argv[outAt].startsWith("--out=") ? argv[outAt].slice("--out=".length) : argv[outAt + 1];
+const outArg =
+  outAt < 0 ? undefined : argv[outAt].startsWith("--out=") ? argv[outAt].slice("--out=".length) : argv[outAt + 1];
 if (outAt >= 0 && !outArg) {
   fail(`${LABEL}: --out takes a directory.`);
 }
@@ -95,23 +118,34 @@ const moduleOut = (name) => join(out, name);
 const omission = parseOmitFeatures(argv, dist, { label: LABEL });
 const { omittedFeatures, omittedFiles } = omission;
 
-for (const file of ["datum-form.js", "datum-builder.js", "datum-wasm.js", "datum-sandbox-program.js", "datum-pdf-program.js", "feature-files.json"]) {
+for (const file of [
+  "datum-form.js",
+  "datum-builder.js",
+  "datum-wasm.js",
+  "datum-sandbox-program.js",
+  "datum-pdf-program.js",
+  "feature-files.json"
+]) {
   if (!existsSync(join(dist, file))) {
     fail(`${LABEL}: ${file} missing from packages/datum/dist — run \`npm run datum:build\` first.`);
   }
 }
 
 const featureFiles = JSON.parse(readFileSync(join(dist, "feature-files.json"), "utf8"));
-const featureList = (token) => featureFiles.features?.[token]?.files ?? fail(`${LABEL}: dist/feature-files.json has no feature ${token}.`);
+const featureList = (token) =>
+  featureFiles.features?.[token]?.files ?? fail(`${LABEL}: dist/feature-files.json has no feature ${token}.`);
 // The PDF feature, whole: the renderer's and the builder's chunks, the page module and
 // pdf.js's worker and cmaps. The fonts in its list are the programs', claimed first below.
 const pdfFeatureFiles = new Set([...featureList("pdf"), ...featureList("pdf-pages")]);
 
-
 /** Every dist file, as a forward-slash path relative to dist/. */
 const everyDistFile = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
-  .map((entry) => relative(dist, join(entry.parentPath ?? entry.path, entry.name)).split("\\").join("/"))
+  .map((entry) =>
+    relative(dist, join(entry.parentPath ?? entry.path, entry.name))
+      .split("\\")
+      .join("/")
+  )
   .sort();
 // A bundle's licence file (`<bundle>.LICENSE.txt`) is no module's file of its own: it is copied beside the bundle's main file, in the one module that ships it (licenceFilesFor).
 const licenceFiles = everyDistFile.filter(isBundleLicenceFile);
@@ -119,14 +153,18 @@ const distFiles = everyDistFile.filter((file) => !isBundleLicenceFile(file));
 
 const { buckets: allocation, unclaimed } = allocateDistFiles({ distFiles, pdfFeatureFiles, omittedFiles });
 if (unclaimed.length > 0) {
-  fail(`${LABEL}: no module claims ${unclaimed.slice(0, 10).join(", ")}${unclaimed.length > 10 ? ` and ${unclaimed.length - 10} more` : ""} — add them to allocateDistFiles() or the skip lists in integrations/jvm/scripts/allocation.mjs.`);
+  fail(
+    `${LABEL}: no module claims ${unclaimed.slice(0, 10).join(", ")}${unclaimed.length > 10 ? ` and ${unclaimed.length - 10} more` : ""} — add them to allocateDistFiles() or the skip lists in integrations/jvm/scripts/allocation.mjs.`
+  );
 }
 const catalog = readCatalog(undefined, repo, LABEL);
 // Each module's files with the licence files of the bundles whose main file it ships; one a shipped bundle lacks stops the build.
 const withLicences = (module) => {
   const { files, missing } = licenceFilesFor(allocation[module], licenceFiles);
   if (missing.length > 0) {
-    fail(`${LABEL}: ${module} ships a bundle whose licence file is missing from packages/datum/dist: ${missing.join(", ")} — run \`npm run datum:build\` first.`);
+    fail(
+      `${LABEL}: ${module} ships a bundle whose licence file is missing from packages/datum/dist: ${missing.join(", ")} — run \`npm run datum:build\` first.`
+    );
   }
   return [...allocation[module], ...files];
 };
@@ -145,7 +183,9 @@ for (const owner of ["datum-programs", "datum-ui", "datum-pdf"]) {
 }
 console.log(`${LABEL}: allocation of ${distFiles.length} dist file(s)`);
 for (const [owner, files] of Object.entries(allocation)) {
-  console.log(`  ${owner.padEnd(15)} ${String(files.length).padStart(4)} file(s) ${kib(sizeOf(files)).padStart(12)}${owner === "datum-ui" ? `  (${builderFiles.length} builder-only, both jars)` : ""}`);
+  console.log(
+    `  ${owner.padEnd(15)} ${String(files.length).padStart(4)} file(s) ${kib(sizeOf(files)).padStart(12)}${owner === "datum-ui" ? `  (${builderFiles.length} builder-only, both jars)` : ""}`
+  );
 }
 if (dryRun) {
   console.log(describeOmission(omission, LABEL));
@@ -160,10 +200,16 @@ if (dryRun) {
 // A dist/ older than its sources is a forgotten rebuild (the oldest shipped bundle must be newer
 // than the newest source). Only what this build ships counts.
 assertFreshDist({
-  shippedBundles: [...allocation["datum-programs"], ...allocation["datum-ui"], ...allocation["datum-pdf"]].filter((file) => file.endsWith(".js")),
+  shippedBundles: [...allocation["datum-programs"], ...allocation["datum-ui"], ...allocation["datum-pdf"]].filter(
+    (file) => file.endsWith(".js")
+  ),
   // integrations/shared/{glue,db} are copied inputs of this build, not sources of dist/ (assertFreshDist leaves them out
   // whatever a caller lists): an edit there needs this script to run again, never a packages/datum rebuild.
-  sourceDirs: [join(repo, "engine", "form-engine"), join(repo, "packages", "datum", "src"), join(repo, "packages", "pdf-kernel", "src")],
+  sourceDirs: [
+    join(repo, "engine", "form-engine"),
+    join(repo, "packages", "datum", "src"),
+    join(repo, "packages", "pdf-kernel", "src")
+  ],
   allowStale,
   label: LABEL
 });
@@ -171,7 +217,12 @@ assertFreshDist({
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const { stage, swap } = createStaging();
 mkdirSync(out, { recursive: true });
-const staged = Object.fromEntries(["datum-programs", "datum-ui", "datum-pdf"].map((name) => [name, stage(out, { stageName: `${name}.new`, finalName: name })]));
+const staged = Object.fromEntries(
+  ["datum-programs", "datum-ui", "datum-pdf"].map((name) => [
+    name,
+    stage(out, { stageName: `${name}.new`, finalName: name })
+  ])
+);
 
 const copyInto = (stagedDir, sub, files) => {
   for (const file of files) {
@@ -188,7 +239,9 @@ copyInto(staged["datum-programs"], "programs", withLicences("datum-programs"));
 writeFileSync(join(programsRoot, "freeze-intrinsics.js"), catalog.freezeIntrinsicsSnippet);
 const dejavuLicence = join(repo, "packages", "datum", "node_modules", "dejavu-fonts-ttf", "LICENSE");
 if (!existsSync(dejavuLicence)) {
-  fail(`${LABEL}: ${relative(repo, dejavuLicence)} is missing (the DejaVu licence ships with the fonts) — run npm install in packages/datum.`);
+  fail(
+    `${LABEL}: ${relative(repo, dejavuLicence)} is missing (the DejaVu licence ships with the fonts) — run npm install in packages/datum.`
+  );
 }
 mkdirSync(join(programsRoot, "fonts"), { recursive: true });
 copyFileSync(dejavuLicence, join(programsRoot, "fonts", "LICENSE-DejaVu.txt"));
@@ -211,16 +264,29 @@ const walk = (dir) => {
 };
 walk(programsRoot);
 const sortedFiles = Object.fromEntries(Object.entries(programFiles).sort(([a], [b]) => a.localeCompare(b)));
-writeFileSync(join(programsRoot, "programs.json"), `${JSON.stringify({ sandboxAbi, pdfAbi, files: sortedFiles }, null, 2)}\n`);
+writeFileSync(
+  join(programsRoot, "programs.json"),
+  `${JSON.stringify({ sandboxAbi, pdfAbi, files: sortedFiles }, null, 2)}\n`
+);
 
 // datum-ui and datum-pdf: browser files under assets/assets/ (the jar's META-INF/datum/assets/).
 copyInto(staged["datum-ui"], "assets", withLicences("datum-ui"));
 copyInto(staged["datum-pdf"], "assets", withLicences("datum-pdf"));
 // The builder-only files of datum-ui and datum-pdf, so the asset handler can withhold them when the builder is switched off.
-writeFileSync(join(staged["datum-ui"], "assets", "builder-files.json"), `${JSON.stringify({ files: builderFiles }, null, 2)}\n`);
+writeFileSync(
+  join(staged["datum-ui"], "assets", "builder-files.json"),
+  `${JSON.stringify({ files: builderFiles }, null, 2)}\n`
+);
 
 // One build id over the three modules' files; the manifest (inside assets/) comes after it.
-const buildId = createHash("sha256").update(Object.values(staged).map((dir) => buildIdOf(dir)).join("|")).digest("hex").slice(0, 12);
+const buildId = createHash("sha256")
+  .update(
+    Object.values(staged)
+      .map((dir) => buildIdOf(dir))
+      .join("|")
+  )
+  .digest("hex")
+  .slice(0, 12);
 const manifest = manifestFor({
   generatedBy: "integrations/jvm/scripts/build-assets.mjs",
   buildId,
@@ -243,10 +309,17 @@ for (const dir of Object.values(staged)) {
 const notices = JSON.parse(readFileSync(join(here, "notices.json"), "utf8"));
 const noticeDirs = { ...staged };
 // The *-test-support modules hold test helpers and are never published, so they get no NOTICE.
-const publishedModules = MODULE_GROUPS.filter((group) => existsSync(join(jvmRoot, group)))
-  .flatMap((group) => readdirSync(join(jvmRoot, group), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith("datum-") && !entry.name.endsWith("-test-support") && existsSync(join(jvmRoot, group, entry.name, "pom.xml")))
-    .map((entry) => entry.name));
+const publishedModules = MODULE_GROUPS.filter((group) => existsSync(join(jvmRoot, group))).flatMap((group) =>
+  readdirSync(join(jvmRoot, group), { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name.startsWith("datum-") &&
+        !entry.name.endsWith("-test-support") &&
+        existsSync(join(jvmRoot, group, entry.name, "pom.xml"))
+    )
+    .map((entry) => entry.name)
+);
 for (const name of publishedModules) {
   if (!(name in noticeDirs)) {
     noticeDirs[name] = moduleOut(name);
@@ -259,7 +332,10 @@ for (const name of Object.keys(notices.modules ?? {})) {
   }
 }
 // The copyright line is the repository LICENSE's own, so the notice never drifts from it and never carries a build date.
-const copyright = readFileSync(join(repo, "LICENSE"), "utf8").split(/\r?\n/).find((line) => line.startsWith("Copyright (c)")) ?? fail(`${LABEL}: LICENSE has no "Copyright (c)" line.`);
+const copyright =
+  readFileSync(join(repo, "LICENSE"), "utf8")
+    .split(/\r?\n/)
+    .find((line) => line.startsWith("Copyright (c)")) ?? fail(`${LABEL}: LICENSE has no "Copyright (c)" line.`);
 for (const [name, dir] of Object.entries(noticeDirs)) {
   const rows = notices.modules?.[name] ?? [];
   // A row of kind "dependency" is a Maven dependency the jar declares and does not repackage; every other row is a file the jar carries.
@@ -268,7 +344,13 @@ for (const [name, dir] of Object.entries(noticeDirs)) {
     `Datum for the JVM: ${name}`,
     `${copyright}. Licensed under the MIT License (see LICENSE).`,
     "",
-    rows.length === 0 ? "This artifact bundles no third-party components." : bundled.length === 0 ? "This artifact bundles no third-party files; the components below are Maven dependencies it declares, each under its own licence." : bundled.length === rows.length ? "This artifact bundles the third-party components below, each under its own licence." : "This artifact bundles the third-party components whose heading ends in \"— bundled\" inside its files; the others are Maven dependencies it declares and does not repackage, each under its own licence.",
+    rows.length === 0
+      ? "This artifact bundles no third-party components."
+      : bundled.length === 0
+        ? "This artifact bundles no third-party files; the components below are Maven dependencies it declares, each under its own licence."
+        : bundled.length === rows.length
+          ? "This artifact bundles the third-party components below, each under its own licence."
+          : 'This artifact bundles the third-party components whose heading ends in "— bundled" inside its files; the others are Maven dependencies it declares and does not repackage, each under its own licence.',
     ""
   ];
   for (const entry of rows) {
@@ -304,7 +386,10 @@ const documents = join(repo, "packages", "pdf-kernel", "tests", "fixtures", "doc
 const fixturePlan = {
   "datum-core": [
     [join(repo, "packages", "conformance-suite", "golden", "abi-1.0.json"), "abi-1.0.json"],
-    [join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"), "endpoint-fixture.definition.json"],
+    [
+      join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"),
+      "endpoint-fixture.definition.json"
+    ],
     [join(sharedFixtures, "canonical.json"), "canonical.json"],
     [engineJcsVectors, "jcs-vectors-engine.json"],
     [join(sharedFixtures, "jcs-vectors.json"), "jcs-vectors-rfc8785.json"],
@@ -312,7 +397,10 @@ const fixturePlan = {
   ],
   "datum-submissions": [
     [join(repo, "packages", "conformance-suite", "golden", "abi-1.0.json"), "abi-1.0.json"],
-    [join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"), "endpoint-fixture.definition.json"]
+    [
+      join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"),
+      "endpoint-fixture.definition.json"
+    ]
   ],
   "datum-pdf": [],
   "datum-webauthn": [
@@ -345,7 +433,9 @@ for (const module of Object.keys(fixturePlan)) {
 for (const [module, rows] of Object.entries(fixturePlan)) {
   for (const [from, name] of rows) {
     if (!existsSync(from)) {
-      fail(`${LABEL}: fixture ${relative(repo, from)} is missing (the shared ones come from npm run shared:canonical-fixtures).`);
+      fail(
+        `${LABEL}: fixture ${relative(repo, from)} is missing (the shared ones come from npm run shared:canonical-fixtures).`
+      );
     }
     const target = join(fixtureRoot(module), name);
     mkdirSync(dirname(target), { recursive: true });
@@ -370,8 +460,13 @@ for (const [from, name] of [
   fixtureCount += 1;
 }
 // The fixture form under a second key (datum-security-suite-b), for the per-route binding contract: two form routes on one host.
-const fixtureForm = JSON.parse(readFileSync(join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"), "utf8"));
-writeFileSync(join(tckAssets, "fixture-form-b.json"), `${JSON.stringify({ ...fixtureForm, id: "datum-security-suite-b" }, null, 2)}\n`);
+const fixtureForm = JSON.parse(
+  readFileSync(join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"), "utf8")
+);
+writeFileSync(
+  join(tckAssets, "fixture-form-b.json"),
+  `${JSON.stringify({ ...fixtureForm, id: "datum-security-suite-b" }, null, 2)}\n`
+);
 fixtureCount += 1;
 
 // The engine test kit's fixtures: the security suite's golden answers and endpoint fixture form, and the PDF
@@ -384,7 +479,9 @@ mkdirSync(join(engineKitAssets, "documents"), { recursive: true });
 for (const [from, name] of [
   [join(repo, "packages", "conformance-suite", "golden", "abi-1.0.json"), "golden.json"],
   [join(repo, "packages", "conformance-suite", "fixtures", "endpoint-fixture.definition.json"), "fixture-form.json"],
-  ...readdirSync(documents).filter((entry) => entry.endsWith(".json")).map((name) => [join(documents, name), join("documents", name)])
+  ...readdirSync(documents)
+    .filter((entry) => entry.endsWith(".json"))
+    .map((name) => [join(documents, name), join("documents", name)])
 ]) {
   if (!existsSync(from)) {
     fail(`${LABEL}: the engine kit's fixture ${relative(repo, from)} is missing.`);
@@ -420,7 +517,9 @@ for (const dialect of SQL_DIALECTS) {
   if (!existsSync(dir)) {
     fail(`${LABEL}: ${relative(repo, dir)} is missing.`);
   }
-  for (const name of readdirSync(dir).filter((entry) => entry.endsWith(".sql")).sort()) {
+  for (const name of readdirSync(dir)
+    .filter((entry) => entry.endsWith(".sql"))
+    .sort()) {
     const owner = /^V\d+__(datum_[a-z]+)\.sql$/.exec(name)?.[1]?.replace("_", "-");
     if (!owner) {
       fail(`${LABEL}: ${relative(repo, join(dir, name))} is not named V<n>__datum_<module>.sql.`);
@@ -433,7 +532,11 @@ for (const dialect of SQL_DIALECTS) {
 swap();
 writeFileSync(join(out, "assets.properties"), `${properties.join("\n")}\n`);
 
-console.log(`${LABEL}: wrote ${relative(process.cwd(), out) || "."}; sandbox ABI ${sandboxAbi}, PDF ABI ${pdfAbi}, build ${buildId}; ${allocation["datum-programs"].length + 2} programs files, ${allocation["datum-ui"].length + 1} ui files, ${allocation["datum-pdf"].length} pdf files, ${fixtureCount} fixtures, ${sharedCount} shared files`);
+console.log(
+  `${LABEL}: wrote ${relative(process.cwd(), out) || "."}; sandbox ABI ${sandboxAbi}, PDF ABI ${pdfAbi}, build ${buildId}; ${allocation["datum-programs"].length + 2} programs files, ${allocation["datum-ui"].length + 1} ui files, ${allocation["datum-pdf"].length} pdf files, ${fixtureCount} fixtures, ${sharedCount} shared files`
+);
 if (omittedFeatures.length > 0) {
-  console.log(`${LABEL}: left out ${allocation.omitted.length} file(s) for ${omittedFeatures.join(", ")} (--omit-features).`);
+  console.log(
+    `${LABEL}: left out ${allocation.omitted.length} file(s) for ${omittedFeatures.join(", ")} (--omit-features).`
+  );
 }

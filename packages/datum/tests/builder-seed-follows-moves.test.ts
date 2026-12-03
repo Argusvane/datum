@@ -72,7 +72,11 @@ function paths(element: DatumFormBuilderElement): string[] {
 /** The change as the inner builder announces it, for a controller that has not announced it yet. */
 function announce(element: DatumFormBuilderElement, detail: Record<string, unknown>): void {
   const inner = (element as unknown as { builderEl: HTMLElement }).builderEl;
-  inner.dispatchEvent(new CustomEvent("builder-change", { detail: { root: element.definition.root, selectedComponentId: undefined, reason: "edit", ...detail } }));
+  inner.dispatchEvent(
+    new CustomEvent("builder-change", {
+      detail: { root: element.definition.root, selectedComponentId: undefined, reason: "edit", ...detail }
+    })
+  );
 }
 
 describe("the PDF layouts in the seed follow the form", () => {
@@ -210,8 +214,15 @@ describe("a rename's own path move is told by the direction of the step", () => 
   it("is not replayed from an older rename of the same ids when the later one moved no path", async () => {
     const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     element.setAttribute("features", "-pdf");
-    const form = definition() as { root: { children: { content: Array<{ children: { content: unknown[] } }> } }; pdf: { layouts: Array<{ fields: unknown[] }> } };
-    form.root.children.content[0]!.children.content.push({ id: "contact", type: "text", configuration: { label: "Contact" } });
+    const form = definition() as {
+      root: { children: { content: Array<{ children: { content: unknown[] } }> } };
+      pdf: { layouts: Array<{ fields: unknown[] }> };
+    };
+    form.root.children.content[0]!.children.content.push({
+      id: "contact",
+      type: "text",
+      configuration: { label: "Contact" }
+    });
     form.pdf.layouts[0]!.fields.push({ pdfField: "Contact", source: { kind: "path", path: "applicant.contact" } });
     element.definition = form as never;
     document.body.append(element);
@@ -294,7 +305,8 @@ describe("a step the seed followed while a side had no mode", () => {
     document.body.append(element);
     await until(() => element.controller);
     const controller = element.controller!;
-    const pageOf = (id: string): unknown => element.journeyConfiguration?.journeys?.[0]?.pages.find((page) => page.id === id)?.components;
+    const pageOf = (id: string): unknown =>
+      element.journeyConfiguration?.journeys?.[0]?.pages.find((page) => page.id === id)?.components;
     controller.select("email");
     controller.setDraftId("email", "mail");
     expect(controller.commitDraft("email")).toBe(true);

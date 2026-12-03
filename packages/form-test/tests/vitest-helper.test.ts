@@ -35,13 +35,15 @@ let scratch = "";
 
 function fileOf(name: string): FileResult {
   const found = files.find((file) => file.name.endsWith(`/${name}`));
-  if (found === undefined) throw new Error(`The child run has no result for ${name}: ${files.map((file) => file.name).join(", ")}`);
+  if (found === undefined)
+    throw new Error(`The child run has no result for ${name}: ${files.map((file) => file.name).join(", ")}`);
   return found;
 }
 
 function testOf(file: FileResult, title: string): Assertion {
   const found = file.assertionResults.find((assertion) => assertion.title === title);
-  if (found === undefined) throw new Error(`No test "${title}" in ${file.name}: ${file.assertionResults.map((a) => a.title).join(" | ")}`);
+  if (found === undefined)
+    throw new Error(`No test "${title}" in ${file.name}: ${file.assertionResults.map((a) => a.title).join(" | ")}`);
   return found;
 }
 
@@ -51,13 +53,28 @@ describe("the vitest helper", () => {
     const outputFile = join(scratch, "report.json");
     // The parent is itself a vitest worker; its VITEST* variables would tell the child it is
     // nested. `CI` and everything else pass through.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST") && key !== "TEST"));
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST") && key !== "TEST")
+    );
     try {
-      await run("npx", ["vitest", "run", "--root", projectDir, "--config", join(projectDir, "vitest.config.ts"), "--reporter=json", `--outputFile=${outputFile}`], {
-        cwd: packageDir,
-        env,
-        maxBuffer: 32 * 1024 * 1024
-      });
+      await run(
+        "npx",
+        [
+          "vitest",
+          "run",
+          "--root",
+          projectDir,
+          "--config",
+          join(projectDir, "vitest.config.ts"),
+          "--reporter=json",
+          `--outputFile=${outputFile}`
+        ],
+        {
+          cwd: packageDir,
+          env,
+          maxBuffer: 32 * 1024 * 1024
+        }
+      );
       exitCode = 0;
     } catch (failure) {
       // A failing project is the point: the exit code is 1, the report still lands.
@@ -90,12 +107,9 @@ describe("the vitest helper", () => {
 
   it("passes the passing project's scenarios", () => {
     const passing = fileOf("form.check.ts");
-    expect(passing.assertionResults.filter((assertion) => assertion.status === "passed").map((assertion) => assertion.title)).toEqual([
-      "the name is required",
-      "the age has a floor",
-      "the nickname follows the box",
-      "the sidecar scenario"
-    ]);
+    expect(
+      passing.assertionResults.filter((assertion) => assertion.status === "passed").map((assertion) => assertion.title)
+    ).toEqual(["the name is required", "the age has a floor", "the nickname follows the box", "the sidecar scenario"]);
     for (const assertion of passing.assertionResults.filter((a) => a.status === "failed")) {
       throw new Error(assertion.failureMessages.join("\n"));
     }
@@ -154,14 +168,21 @@ describe("the vitest helper", () => {
     for (const assertion of clock.assertionResults) {
       expect(assertion.status, `${assertion.fullName}: ${assertion.failureMessages.join("\n")}`).toBe("passed");
     }
-    expect(clock.assertionResults.map((assertion) => assertion.fullName).filter((name) => name.includes("with a plugin function")).length).toBeGreaterThan(0);
+    expect(
+      clock.assertionResults
+        .map((assertion) => assertion.fullName)
+        .filter((name) => name.includes("with a plugin function")).length
+    ).toBeGreaterThan(0);
   });
 
   it("passes 'every rule is tested' when the file runs its tests concurrently", () => {
     const concurrent = fileOf("concurrent.check.ts");
     expect(testOf(concurrent, "every rule is tested").status).toBe("passed");
     for (const assertion of concurrent.assertionResults) {
-      expect(["passed", "pending", "skipped"], `${assertion.fullName}: ${assertion.failureMessages.join("\n")}`).toContain(assertion.status);
+      expect(
+        ["passed", "pending", "skipped"],
+        `${assertion.fullName}: ${assertion.failureMessages.join("\n")}`
+      ).toContain(assertion.status);
     }
   });
 
@@ -181,7 +202,9 @@ describe("the vitest helper", () => {
     expect(file.assertionResults.length).toBeGreaterThan(0);
     for (const assertion of file.assertionResults) {
       expect(assertion.status, assertion.fullName).toBe("failed");
-      expect(assertion.failureMessages.join("\n"), assertion.fullName).toMatch(/noop-program\.js is not a validation program/);
+      expect(assertion.failureMessages.join("\n"), assertion.fullName).toMatch(
+        /noop-program\.js is not a validation program/
+      );
     }
   });
 
@@ -220,6 +243,8 @@ describe("the vitest helper", () => {
   });
 
   it("registers no coverage test when coverage is off", () => {
-    expect(fileOf("form.check.ts").assertionResults.map((assertion) => assertion.title)).not.toContain("every rule is tested");
+    expect(fileOf("form.check.ts").assertionResults.map((assertion) => assertion.title)).not.toContain(
+      "every rule is tested"
+    );
   });
 });

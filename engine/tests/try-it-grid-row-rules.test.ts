@@ -47,13 +47,21 @@ describe("Try it holds a data grid to its row rules", () => {
     preview.setValue("people", 2);
     const canvas = new EventTarget() as unknown as HTMLElement;
     const seen: BuilderTrySubmitDetail[] = [];
-    canvas.addEventListener("builder-try-submit", (event) => seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+    canvas.addEventListener("builder-try-submit", (event) =>
+      seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+    );
     const tryIt = createTryIt({
       canvas,
       root: () => ({ querySelector: () => null }) as unknown as ShadowRoot,
       controller: () => controller,
       preview: () => preview,
-      renderer: () => ({ notice: undefined, focusFirstError: () => undefined, focusNotice: () => undefined, revealComponent: () => undefined }) as never,
+      renderer: () =>
+        ({
+          notice: undefined,
+          focusFirstError: () => undefined,
+          focusNotice: () => undefined,
+          revealComponent: () => undefined
+        }) as never,
       trySettings: () => controller,
       serverChecks: () => undefined,
       pdf: () => undefined,

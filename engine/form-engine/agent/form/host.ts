@@ -144,7 +144,9 @@ export interface FormAgentHost {
    * that uses a capability the binding does not draw. Absent, or `undefined` for a type nothing
    * draws: nothing is marked.
    */
-  capabilitiesOf?(type: string): { readonly answers: Readonly<Partial<Record<DrawingCapabilityId, DrawingSupport>>> } | undefined;
+  capabilitiesOf?(
+    type: string
+  ): { readonly answers: Readonly<Partial<Record<DrawingCapabilityId, DrawingSupport>>> } | undefined;
   /**
    * The journey render kit the catalogue reads a journey page through (its title, the components
    * it draws): the renderer's drawn kit on the element, which is `NoopJourneyRenderKit` unless
@@ -350,7 +352,9 @@ export function runtimeAgentHost(runtime: FormRuntime, options: RuntimeAgentHost
           layouts: () => [...(pdfOptions.layouts ?? [])],
           download(downloadOptions) {
             record("pdf.download", downloadOptions);
-            return pdfOptions.download !== undefined ? pdfOptions.download(downloadOptions) : Promise.reject(new Error("No PDF support"));
+            return pdfOptions.download !== undefined
+              ? pdfOptions.download(downloadOptions)
+              : Promise.reject(new Error("No PDF support"));
           }
         };
   const host: RuntimeAgentHost = {
@@ -373,7 +377,11 @@ export function runtimeAgentHost(runtime: FormRuntime, options: RuntimeAgentHost
       record("submit", submitOptions);
       const runtimeNow = live();
       // The provenance and nothing else: the options object is built here, key by key.
-      const result = await runtimeNow.submit(options.modeId ?? "embed", options.versionContext ?? versionContextOf(runtimeNow), provenance !== undefined ? { agent: provenance } : {});
+      const result = await runtimeNow.submit(
+        options.modeId ?? "embed",
+        options.versionContext ?? versionContextOf(runtimeNow),
+        provenance !== undefined ? { agent: provenance } : {}
+      );
       return { accepted: result.accepted, errors: result.errors, result };
     },
     setLocale(locale) {

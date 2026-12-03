@@ -1,4 +1,11 @@
-import { EagerJourneyEngine, createJourneyRenderKit, readJourneys, type FormDefinition, type JourneyEngine, type JourneyRenderKit } from "@argusvane/datum-engine";
+import {
+  EagerJourneyEngine,
+  createJourneyRenderKit,
+  readJourneys,
+  type FormDefinition,
+  type JourneyEngine,
+  type JourneyRenderKit
+} from "@argusvane/datum-engine";
 import { loadJourneyReview, type JourneyReviewBundle } from "./journey-review-loader.js";
 
 /**
@@ -33,7 +40,10 @@ export interface JourneyEngineBundle {
    * caller has loaded it already, else loaded here. Rejects as a ChunkLoadError naming the Check
    * answers page when that chunk does not arrive.
    */
-  forDefinition(definition: FormDefinition, review?: JourneyReviewBundle): Promise<{ engine: JourneyEngine; renderKit: JourneyRenderKit }>;
+  forDefinition(
+    definition: FormDefinition,
+    review?: JourneyReviewBundle
+  ): Promise<{ engine: JourneyEngine; renderKit: JourneyRenderKit }>;
   /** Names the chunk: `scripts/guards/12-journeys-lazy.mjs` finds the chunk by this string. */
   sentinel: typeof JOURNEY_ENGINE_SENTINEL;
 }
@@ -44,7 +54,10 @@ export const journeyEngineBundle: JourneyEngineBundle = {
   renderKit: createJourneyRenderKit(),
   forDefinition: (definition, review) =>
     readJourneys(definition).some((journey) => journey.pages.some((page) => page.kind === "review"))
-      ? Promise.resolve(review ?? loadJourneyReview()).then((check) => ({ engine: EagerJourneyEngine, renderKit: createJourneyRenderKit(check.review) }))
+      ? Promise.resolve(review ?? loadJourneyReview()).then((check) => ({
+          engine: EagerJourneyEngine,
+          renderKit: createJourneyRenderKit(check.review)
+        }))
       : Promise.resolve({ engine: EagerJourneyEngine, renderKit: createJourneyRenderKit() }),
   // Read back through the object so a minifier cannot drop the string: it is the guard's marker.
   sentinel: JOURNEY_ENGINE_SENTINEL

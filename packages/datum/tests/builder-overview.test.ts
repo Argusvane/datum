@@ -13,13 +13,21 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const overview = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-overview")!.shadowRoot!;
+const overview = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-overview")!.shadowRoot!;
 
 function withJourneys(): FormDefinition {
   const definition = sampleDefinition();
   definition.journey = {
     journeys: [
-      { id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["country", "subscribe", "email", "submit"] }] },
+      {
+        id: "apply",
+        name: "Apply online",
+        pages: [
+          { id: "p1", components: ["fullName"] },
+          { id: "p2", components: ["country", "subscribe", "email", "submit"] }
+        ]
+      },
       { id: "renew", name: "Renewal", pages: [{ id: "only", components: ["subscribe", "email"] }] }
     ]
   } as NonNullable<FormDefinition["journey"]>;
@@ -36,7 +44,10 @@ function layout(id: string, name: string, when?: unknown): PdfGeneratedLayout {
   } as unknown as PdfGeneratedLayout;
 }
 
-async function mountOn(workspace: "journeys" | "pdf", definition: FormDefinition = withJourneys()): Promise<DatumFormBuilderElement> {
+async function mountOn(
+  workspace: "journeys" | "pdf",
+  definition: FormDefinition = withJourneys()
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
@@ -44,12 +55,19 @@ async function mountOn(workspace: "journeys" | "pdf", definition: FormDefinition
   // The modes are chunks: the inner builder offers Journeys and PDF once they register.
   await modesReady(element);
   element.builder!.setWorkspace(workspace);
-  await until(() => shell(element).querySelector("datum-builder-overview")?.shadowRoot?.querySelector(`[data-overview-section="${workspace}"]`));
+  await until(() =>
+    shell(element)
+      .querySelector("datum-builder-overview")
+      ?.shadowRoot?.querySelector(`[data-overview-section="${workspace}"]`)
+  );
   return element;
 }
 
 const cards = (element: DatumFormBuilderElement): string[][] =>
-  [...overview(element).querySelectorAll(".out-card")].map((card) => [card.querySelector("strong")!.textContent!, card.querySelector(".muted")!.textContent!]);
+  [...overview(element).querySelectorAll(".out-card")].map((card) => [
+    card.querySelector("strong")!.textContent!,
+    card.querySelector(".muted")!.textContent!
+  ]);
 
 describe("the Journeys overview", () => {
   it("lists the journeys with what each asks, its status, and New; nothing of the PDF, the form or the old map", async () => {
@@ -60,7 +78,13 @@ describe("the Journeys overview", () => {
       ["Renewal", "1 page · asks 2 of 4 fields"]
     ]);
     expect(overview(element).querySelector('[data-overview-add="journeys"]')!.textContent).toBe("+ New journey");
-    for (const gone of ['[data-overview-open="pdf"]', '[data-overview-open="form"]', "[data-outputs-snippet]", '[aria-labelledby="out-changes"]', '[aria-labelledby="out-print"]']) {
+    for (const gone of [
+      '[data-overview-open="pdf"]',
+      '[data-overview-open="form"]',
+      "[data-outputs-snippet]",
+      '[aria-labelledby="out-changes"]',
+      '[aria-labelledby="out-print"]'
+    ]) {
       expect(overview(element).querySelector(gone), gone).toBeNull();
     }
     // The journeys' problems come from the diagnostics chunk; until then, "Not checked yet".
@@ -78,12 +102,17 @@ describe("the Journeys overview", () => {
     const definition = withJourneys();
     definition.journey = { ...definition.journey!, opensAs: "form" } as NonNullable<FormDefinition["journey"]>;
     const element = await mountOn("journeys", definition);
-    expect(cards(element).map((card) => card[1])).toEqual(["2 pages · asks 4 of 4 fields", "1 page · asks 2 of 4 fields"]);
+    expect(cards(element).map((card) => card[1])).toEqual([
+      "2 pages · asks 4 of 4 fields",
+      "1 page · asks 2 of 4 fields"
+    ]);
   });
 
   it("opens a journey's designer from its card, the workspace kept", async () => {
     const element = await mountOn("journeys");
-    overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!.click();
+    overview(element)
+      .querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!
+      .click();
     await until(() => element.builder!.mode === "journeys");
     expect(element.builder!.workspace).toBe("journeys");
     await until(() => shell(element).querySelector("[data-document-face]")?.textContent?.includes("Renewal"));
@@ -91,7 +120,8 @@ describe("the Journeys overview", () => {
 });
 
 describe("New from an overview", () => {
-  const popover = (element: DatumFormBuilderElement, selector: string): HTMLElement | null => shell(element).querySelector<HTMLElement>(selector);
+  const popover = (element: DatumFormBuilderElement, selector: string): HTMLElement | null =>
+    shell(element).querySelector<HTMLElement>(selector);
 
   it("opens the journey popover over the Journeys overview, the form still on the page, and Escape leaves it as it was", async () => {
     const element = await mountOn("journeys", sampleDefinition());
@@ -103,7 +133,9 @@ describe("New from an overview", () => {
     expect(builder.workspace).toBe("journeys");
     expect(shell(element).querySelector<HTMLElement>("[data-overview-host]")!.hidden).toBe(false);
     expect(popover(element, '[data-journey-add="copy"]')).toBeNull();
-    popover(element, "[data-journey-add-name]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    popover(element, "[data-journey-add-name]")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
     await until(() => !popover(element, "[data-journey-add-popover]"));
     expect(builder.mode).toBe("form");
     expect(shell(element).querySelector('style[data-mode-style="journeys-add"]')).toBeNull();
@@ -120,7 +152,9 @@ describe("New from an overview", () => {
     expect(builder.workspace).toBe("journeys");
     expect(element.journeyMode!.journeys.length).toBe(1);
     expect(shell(element).querySelector<HTMLElement>("[data-overview-host]")!.hidden).toBe(true);
-    expect(shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-journey-empty]")).toBeNull();
+    expect(
+      shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-journey-empty]")
+    ).toBeNull();
   });
 
   it("opens the layout popover over the PDF overview, and the new layout's designer once one is chosen", async () => {
@@ -128,7 +162,9 @@ describe("New from an overview", () => {
     const builder = element.builder!;
     overview(element).querySelector<HTMLButtonElement>('[data-overview-add="pdf"]')!.click();
     // The layout popover is the PDF designer chunk's: it opens once the chunk is in.
-    await until(() => popover(element, "[data-add-popover]")?.hidden === false && popover(element, '[data-add-custom="form"]'));
+    await until(
+      () => popover(element, "[data-add-popover]")?.hidden === false && popover(element, '[data-add-custom="form"]')
+    );
     expect(builder.mode).toBe("form");
     expect(popover(element, '[data-add-custom="copy"]')).toBeNull();
     popover(element, '[data-add-custom="form"]')!.click();
@@ -163,10 +199,7 @@ describe("the PDF overview", () => {
     const definition: FormDefinition = {
       ...sampleDefinition(),
       pdf: {
-        layouts: [
-          layout("standard", "Standard"),
-          layout("canada", "Canada copy", 'country = "CA"')
-        ],
+        layouts: [layout("standard", "Standard"), layout("canada", "Canada copy", 'country = "CA"')],
         defaultLayoutId: "standard"
       }
     };

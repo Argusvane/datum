@@ -73,8 +73,18 @@ describe("the submission key", () => {
   it("is handed to every submission handler, so a delivery sends the attempt's key", async () => {
     const seen: Array<{ handler: string; key: string; modeId: string; formId: string }> = [];
     const handlers = new SubmissionHandlerRegistry();
-    handlers.register({ id: "post", version: "1.0.0", handle: (_submission, context) => void seen.push({ handler: "post", key: context.submissionKey, modeId: context.modeId, formId: context.formId }) });
-    handlers.register({ id: "store", version: "1.0.0", handle: (_submission, context) => void seen.push({ handler: "store", key: context.submissionKey, modeId: context.modeId, formId: context.formId }) });
+    handlers.register({
+      id: "post",
+      version: "1.0.0",
+      handle: (_submission, context) =>
+        void seen.push({ handler: "post", key: context.submissionKey, modeId: context.modeId, formId: context.formId })
+    });
+    handlers.register({
+      id: "store",
+      version: "1.0.0",
+      handle: (_submission, context) =>
+        void seen.push({ handler: "store", key: context.submissionKey, modeId: context.modeId, formId: context.formId })
+    });
     const runtime = build({ submissionHandlerRegistry: handlers });
     runtime.setValue("name", "Ada");
 

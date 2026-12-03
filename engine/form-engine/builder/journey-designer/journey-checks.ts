@@ -33,7 +33,11 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { Journey } from "../../core/schema/journey.js";
 import { diagnoseJourney, type JourneyDiagnostic } from "../../core/journey/journey-diagnostics.js";
-import { kernelCompileJourney, kernelConditionWarnings, kernelRiskGuardParser } from "../../core/expressions/compile.js";
+import {
+  kernelCompileJourney,
+  kernelConditionWarnings,
+  kernelRiskGuardParser
+} from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaProblem } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
@@ -182,7 +186,12 @@ function slotChildren(node: ComponentNode, slotId: string, type: string): Compon
 
 /** Whether a node is one of the designer's own (the root, a page, a question, a route), not a node of the journey's own. */
 function isDesignerNode(node: ComponentNode): boolean {
-  return node.type === JOURNEY_ROOT_TYPE || node.type === JOURNEY_PAGE_TYPE || node.type === JOURNEY_FIELD_TYPE || node.type === JOURNEY_ROUTE_TYPE;
+  return (
+    node.type === JOURNEY_ROOT_TYPE ||
+    node.type === JOURNEY_PAGE_TYPE ||
+    node.type === JOURNEY_FIELD_TYPE ||
+    node.type === JOURNEY_ROUTE_TYPE
+  );
 }
 
 /** Every node in `node`'s slots, all the way down — a node of the journey's own nests — in document order, with a stack of its own. */
@@ -242,7 +251,10 @@ export function indexJourneyTree(root: ComponentNode): JourneyTreeIndex {
 
 /** A copy of the tree whose pages and routes carry their node ids, for {@link checkJourneyTree}. */
 function markedTree(root: ComponentNode): ComponentNode {
-  const mark = (node: ComponentNode): ComponentNode => ({ ...node, configuration: { ...configurationOf(node), [NODE_MARK]: node.id } });
+  const mark = (node: ComponentNode): ComponentNode => ({
+    ...node,
+    configuration: { ...configurationOf(node), [NODE_MARK]: node.id }
+  });
   return {
     ...root,
     children: {
@@ -254,7 +266,9 @@ function markedTree(root: ComponentNode): ComponentNode {
               ...mark(page),
               children: {
                 ...(page.children ?? {}),
-                [JOURNEY_ROUTES_SLOT]: (page.children?.[JOURNEY_ROUTES_SLOT] ?? []).map((route) => (route.type === JOURNEY_ROUTE_TYPE ? mark(route) : route))
+                [JOURNEY_ROUTES_SLOT]: (page.children?.[JOURNEY_ROUTES_SLOT] ?? []).map((route) =>
+                  route.type === JOURNEY_ROUTE_TYPE ? mark(route) : route
+                )
               }
             }
       )
@@ -300,7 +314,12 @@ export function journeyFromTreePlaced(
 }
 
 /** The codes about a page and one component on it that belong to that component's question. */
-const QUESTION_CODES: readonly string[] = ["page.unknown-component", "page.entry-field", "page.root-component", "page.review-form-field"];
+const QUESTION_CODES: readonly string[] = [
+  "page.unknown-component",
+  "page.entry-field",
+  "page.root-component",
+  "page.review-form-field"
+];
 
 /** The codes about a form component the tray draws, with their fix-its. */
 const TRAY_CODES: readonly string[] = ["component.unassigned", "component.hidden-required", "calc.input-left-out"];
@@ -309,7 +328,10 @@ const TRAY_CODES: readonly string[] = ["component.unassigned", "component.hidden
 type PlaceableDiagnostic = Omit<JourneyDiagnostic, "code"> & { code: string };
 
 /** Places `diagnostics` on the nodes they concern (see the module comment). */
-export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[], placement: JourneyNodePlacement): PlacedJourneyFindings {
+export function placeJourneyFindings(
+  diagnostics: readonly PlaceableDiagnostic[],
+  placement: JourneyNodePlacement
+): PlacedJourneyFindings {
   const placed: PlacedJourneyFindings = { root: [], byNode: new Map(), unassigned: new Map(), errors: 0, warnings: 0 };
   const treePages = new Map(journeyPageNodes(placement.tree).map((node) => [node.id, node]));
   const add = (list: Map<string, JourneyFinding[]>, key: string, finding: JourneyFinding): void => {
@@ -331,12 +353,18 @@ export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[]
       return undefined;
     }
     const placed = pageIndex !== undefined ? placement.pages[pageIndex] : undefined;
-    return placed !== undefined && placed.pageId === pageId ? placed : placement.pages.find((page) => page.pageId === pageId);
+    return placed !== undefined && placed.pageId === pageId
+      ? placed
+      : placement.pages.find((page) => page.pageId === pageId);
   };
   const questionsListing = (pageNodeId: string | undefined, componentId: string): string[] => {
     const pages = pageNodeId !== undefined ? [treePages.get(pageNodeId)] : [...treePages.values()];
     return pages.flatMap((page) =>
-      page ? questionsOf(page).filter((question) => configurationOf(question).componentId === componentId).map((question) => question.id) : []
+      page
+        ? questionsOf(page)
+            .filter((question) => configurationOf(question).componentId === componentId)
+            .map((question) => question.id)
+        : []
     );
   };
   /**
@@ -346,12 +374,21 @@ export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[]
    */
   const ownNodeFor = (diagnostic: PlaceableDiagnostic, pageNodeId: string | undefined): string | undefined => {
     const named = diagnostic.ownNodeId;
-    const nodeId = named !== undefined && named !== "" ? named : diagnostic.code === "presentation.entry-unusable" ? diagnostic.entryId : undefined;
+    const nodeId =
+      named !== undefined && named !== ""
+        ? named
+        : diagnostic.code === "presentation.entry-unusable"
+          ? diagnostic.entryId
+          : undefined;
     if (nodeId === undefined) {
       return undefined;
     }
     const pages = pageNodeId !== undefined ? [treePages.get(pageNodeId)] : [...treePages.values()];
-    return pages.some((page) => page !== undefined && nodesWithin(page).some((node) => node.id === nodeId && !isDesignerNode(node))) ? nodeId : undefined;
+    return pages.some(
+      (page) => page !== undefined && nodesWithin(page).some((node) => node.id === nodeId && !isDesignerNode(node))
+    )
+      ? nodeId
+      : undefined;
   };
 
   for (const diagnostic of diagnostics) {
@@ -397,7 +434,11 @@ export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[]
     // About a node of the journey's own: on that node, wherever it sits on the page.
     const own = ownNodeFor(diagnostic, page?.nodeId);
     if (own !== undefined) {
-      add(placed.byNode, own, diagnostic.ownNodeRepeat !== undefined ? { ...finding, repeat: diagnostic.ownNodeRepeat } : finding);
+      add(
+        placed.byNode,
+        own,
+        diagnostic.ownNodeRepeat !== undefined ? { ...finding, repeat: diagnostic.ownNodeRepeat } : finding
+      );
       continue;
     }
     if (page) {
@@ -429,14 +470,23 @@ export function placeJourneyFindings(diagnostics: readonly PlaceableDiagnostic[]
 }
 
 /** The root's findings about declared journeys the catalog keeps without listing. */
-function unlistedFindings(journeyId: string, unlisted: readonly UnlistedJourney[], text?: BuilderTextOptions): JourneyFinding[] {
+function unlistedFindings(
+  journeyId: string,
+  unlisted: readonly UnlistedJourney[],
+  text?: BuilderTextOptions
+): JourneyFinding[] {
   const out: JourneyFinding[] = [];
   const sameId = unlisted.filter((entry) => entry.reason === "duplicate-id" && entry.id === journeyId).length;
   if (sameId > 0) {
     out.push({
       severity: "error",
       code: "journey.duplicate-id",
-      message: builderPlural("journey.check.duplicate", sameId, { journeys: builderPlural("journey.check.laterJourneys", sameId, undefined, text), id: journeyId }, text)
+      message: builderPlural(
+        "journey.check.duplicate",
+        sameId,
+        { journeys: builderPlural("journey.check.laterJourneys", sameId, undefined, text), id: journeyId },
+        text
+      )
     });
   }
   const unreadable = unlisted.filter((entry) => entry.reason === "unreadable");
@@ -445,7 +495,12 @@ function unlistedFindings(journeyId: string, unlisted: readonly UnlistedJourney[
     out.push({
       severity: "warning",
       code: "journey.unreadable",
-      message: builderPlural("journey.check.unreadable", unreadable.length, { problem: first.problems.length > 0 ? ` (${first.problems[0]})` : "" }, text)
+      message: builderPlural(
+        "journey.check.unreadable",
+        unreadable.length,
+        { problem: first.problems.length > 0 ? ` (${first.problems[0]})` : "" },
+        text
+      )
     });
   }
   return out;
@@ -462,7 +517,11 @@ function unlistedFindings(journeyId: string, unlisted: readonly UnlistedJourney[
  * left to that finding, so the problem is said once. Each route is compiled on its own, so
  * a page id two pages share still finds its route.
  */
-function routeCompileFindings(journey: Journey, diagnostics: readonly JourneyDiagnostic[], text: BuilderTextOptions | undefined): PlaceableDiagnostic[] {
+function routeCompileFindings(
+  journey: Journey,
+  diagnostics: readonly JourneyDiagnostic[],
+  text: BuilderTextOptions | undefined
+): PlaceableDiagnostic[] {
   const out: PlaceableDiagnostic[] = [];
   const parse = kernelRiskGuardParser(kernelParseFormula, "refuse");
   const signatures = formulaFunctionSignatures();
@@ -472,13 +531,21 @@ function routeCompileFindings(journey: Journey, diagnostics: readonly JourneyDia
         return;
       }
       const invalid = diagnostics.some(
-        (diagnostic) => diagnostic.code === "condition.invalid" && diagnostic.pageIndex === pageIndex && diagnostic.routeIndex === routeIndex
+        (diagnostic) =>
+          diagnostic.code === "condition.invalid" &&
+          diagnostic.pageIndex === pageIndex &&
+          diagnostic.routeIndex === routeIndex
       );
       if (invalid) {
         return;
       }
       const problems: FormulaProblem[] = [];
-      const compiled = kernelCompileJourney({ journeys: [{ id: journey.id, pages: [{ id: page.id, routes: [route] }] }] }, parse, signatures, problems);
+      const compiled = kernelCompileJourney(
+        { journeys: [{ id: journey.id, pages: [{ id: page.id, routes: [route] }] }] },
+        parse,
+        signatures,
+        problems
+      );
       const place = { journeyId: journey.id, pageId: page.id, pageIndex, routeIndex };
       const [problem] = problems;
       if (problem !== undefined) {
@@ -486,12 +553,21 @@ function routeCompileFindings(journey: Journey, diagnostics: readonly JourneyDia
         const message =
           problem.code === "pattern.risky"
             ? builderText("journey.check.routeRisky", { pattern: String(params?.pattern ?? "") }, text)
-            : builderText("journey.check.routeRefused", { problem: formulaProblemText(problem.code, params, text) }, text);
+            : builderText(
+                "journey.check.routeRefused",
+                { problem: formulaProblemText(problem.code, params, text) },
+                text
+              );
         out.push({ ...place, severity: "error", code: "condition.refused", message });
         return;
       }
       if (kernelConditionWarnings(undefined, compiled, undefined).length > 0) {
-        out.push({ ...place, severity: "warning", code: "condition.not-boolean", message: builderText("journey.check.routeNotBoolean", undefined, text) });
+        out.push({
+          ...place,
+          severity: "warning",
+          code: "condition.not-boolean",
+          message: builderText("journey.check.routeNotBoolean", undefined, text)
+        });
       }
     });
   });
@@ -503,7 +579,12 @@ function routeCompileFindings(journey: Journey, diagnostics: readonly JourneyDia
  * places the findings. A tree that cannot be written (a route condition that is not an expression,
  * a value no select offers) gives no journey, and says why as a root finding.
  */
-export function checkJourneyTree(formRoot: ComponentNode, tree: ComponentNode, journeyId: string, options: CheckJourneyTreeOptions = {}): JourneyCheck {
+export function checkJourneyTree(
+  formRoot: ComponentNode,
+  tree: ComponentNode,
+  journeyId: string,
+  options: CheckJourneyTreeOptions = {}
+): JourneyCheck {
   let problems: string[] = [];
   // Copies of the memory: writing records the page ids it wrote and the routes it linked, and a check must not.
   const written = journeyFromTreePlaced(tree, journeyId, {
@@ -538,8 +619,13 @@ export function checkJourneyTree(formRoot: ComponentNode, tree: ComponentNode, j
   const { journey, placement } = written;
   const diagnostics = diagnoseJourney(formRoot, journey, { isValueless: options.isValueless });
   const { names } = options;
-  const worded: PlaceableDiagnostic[] = names ? diagnostics.map((diagnostic) => ({ ...diagnostic, message: wordDiagnostic(diagnostic, names) })) : diagnostics;
-  const findings = placeJourneyFindings([...worded, ...routeCompileFindings(journey, diagnostics, options.text)], placement);
+  const worded: PlaceableDiagnostic[] = names
+    ? diagnostics.map((diagnostic) => ({ ...diagnostic, message: wordDiagnostic(diagnostic, names) }))
+    : diagnostics;
+  const findings = placeJourneyFindings(
+    [...worded, ...routeCompileFindings(journey, diagnostics, options.text)],
+    placement
+  );
   findings.root.unshift(...extra);
   for (const finding of extra) {
     findings[finding.severity === "error" ? "errors" : "warnings"] += 1;
@@ -548,7 +634,10 @@ export function checkJourneyTree(formRoot: ComponentNode, tree: ComponentNode, j
 }
 
 /** "2 errors, 3 warnings", or `undefined` for none. */
-export function findingsSummary(findings: Pick<PlacedJourneyFindings, "errors" | "warnings">, text?: BuilderTextOptions): string | undefined {
+export function findingsSummary(
+  findings: Pick<PlacedJourneyFindings, "errors" | "warnings">,
+  text?: BuilderTextOptions
+): string | undefined {
   const parts: string[] = [];
   if (findings.errors > 0) {
     parts.push(builderPlural("journey.check.errors", findings.errors, undefined, text));

@@ -18,9 +18,7 @@ describe("data source registry runtime", () => {
 
     const providers = new DataSourceProviderRegistry();
     providers.register(
-      new StaticDataSourceProvider("static-countries", [
-        { value: "CA", label: "Canada", meta: { region: "americas" } }
-      ])
+      new StaticDataSourceProvider("static-countries", [{ value: "CA", label: "Canada", meta: { region: "americas" } }])
     );
 
     const runtime = new RegisteredClientDataSourceRuntime(defs, providers);

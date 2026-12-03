@@ -48,7 +48,13 @@ import { declaredDefaultLocale, supportedLocaleCodes } from "../../core/localiza
 import { readDraft } from "./draft-read.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
-import { SCALAR_ANSWER_TYPES, checkboxAnswer, checkboxesAnswer, isScalarAnswer, sameAnswer } from "../../core/state/answer-shape.js";
+import {
+  SCALAR_ANSWER_TYPES,
+  checkboxAnswer,
+  checkboxesAnswer,
+  isScalarAnswer,
+  sameAnswer
+} from "../../core/state/answer-shape.js";
 import { mintSubmissionKey } from "./submission-key.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { ComponentTree, assertAcyclicComponentTree } from "../../core/tree/component-tree.js";
@@ -57,17 +63,17 @@ import { CollectionRuntime } from "./collection-runtime.js";
 import type { JourneyActionOutcome, JourneyActionPage } from "./journey/journey-action.js";
 import { readTypedMonth } from "../../render/web-component/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
-import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
+import {
+  DATA_GRID_ROWS_CAP,
+  dataGridSettingsOf,
+  isDataGrid,
+  normalizeDataGrids,
+  rowOperationsOf
+} from "../../core/schema/data-grid.js";
 import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
-import {
-  RuntimeOrchestrator,
-  type SemanticStateResolver
-} from "./runtime-orchestrator.js";
+import { RuntimeOrchestrator, type SemanticStateResolver } from "./runtime-orchestrator.js";
 import { DraftError, type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
-import {
-  assertDraftCompatible,
-  type DraftCompatibilityPolicy
-} from "../../persistence/core/draft-compatibility.js";
+import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import {
   canonicalizeSubmission,
   serializeCanonicalSubmission,
@@ -123,12 +129,25 @@ import {
   type WasmLogLevel,
   type WasmUnknownFieldsMode
 } from "../../validation/wasm/wasm-validation-host.js";
-import { kernelOptionChoiceOf, kernelOptionQuestions, type KernelOptionSnapshot } from "../../validation/wasm/portable-options.js";
+import {
+  kernelOptionChoiceOf,
+  kernelOptionQuestions,
+  type KernelOptionSnapshot
+} from "../../validation/wasm/portable-options.js";
 import { ServerValidationRunner } from "../../validation/server/server-validation.js";
 import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../core/expressions/formula-types.js";
-import { kernelCompileDefinition, kernelComponentTooDeep, kernelComponentTreeFault, kernelMaxComponentDepth, kernelCompileJourney, kernelCompilePdf, kernelFormulaPolicy, kernelRiskGuardParser } from "../../core/expressions/compile.js";
+import {
+  kernelCompileDefinition,
+  kernelComponentTooDeep,
+  kernelComponentTreeFault,
+  kernelMaxComponentDepth,
+  kernelCompileJourney,
+  kernelCompilePdf,
+  kernelFormulaPolicy,
+  kernelRiskGuardParser
+} from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionRegistry } from "../../registry/formula-functions/formula-function-registry.js";
@@ -190,7 +209,9 @@ export class NonScalarAnswerError extends Error {
   public readonly componentType: string;
 
   constructor(formId: string, path: string, componentId: string, componentType: string) {
-    super(`Form "${formId}": "${path}" holds one value (a ${componentType} field); an object, a list or a function cannot be its answer.`);
+    super(
+      `Form "${formId}": "${path}" holds one value (a ${componentType} field); an object, a list or a function cannot be its answer.`
+    );
     this.name = "NonScalarAnswerError";
     this.formId = formId;
     this.path = path;
@@ -221,7 +242,9 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   }
   const keys = Object.keys(a).filter((key) => a[key] !== undefined);
   const otherKeys = Object.keys(b).filter((key) => b[key] !== undefined);
-  return keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]));
+  return (
+    keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]))
+  );
 }
 
 /**
@@ -268,7 +291,12 @@ function entryKeyOf(key: string, collectionPath: string): { index: number; field
   }
   const close = key.indexOf("]", start);
   const digits = close > start ? key.slice(start, close) : "";
-  if (!/^(?:0|[1-9][0-9]*)$/.test(digits) || key.charAt(close + 1) !== "." || close + 2 >= key.length || Number(digits) >= DATA_GRID_ROWS_CAP) {
+  if (
+    !/^(?:0|[1-9][0-9]*)$/.test(digits) ||
+    key.charAt(close + 1) !== "." ||
+    close + 2 >= key.length ||
+    Number(digits) >= DATA_GRID_ROWS_CAP
+  ) {
     return undefined;
   }
   return { index: Number(digits), field: key.slice(close + 2) };
@@ -287,7 +315,9 @@ function isWasmOutcomeShape(value: unknown): value is WasmSubmissionOutcome {
   if (!isRecord(value) || !Array.isArray(value.errors) || !value.errors.every(isRecord)) {
     return false;
   }
-  return (value.values === undefined || isRecord(value.values)) && (value.logs === undefined || Array.isArray(value.logs));
+  return (
+    (value.values === undefined || isRecord(value.values)) && (value.logs === undefined || Array.isArray(value.logs))
+  );
 }
 
 /** A list of plain objects: rows posted whole at a collection's path (`items: [{ sku: "A" }, {}]`). */
@@ -314,7 +344,10 @@ function frozenProvenance(agent: AgentProvenance): Readonly<AgentProvenance> {
  * TypeError in strict code) as a push onto `paths` does. The context's other keys stay as
  * writable as they always were (a hook may still replace `values`). No provenance, no key.
  */
-function withProvenance<T extends { agent?: Readonly<AgentProvenance> }>(context: T, agent: Readonly<AgentProvenance> | undefined): T {
+function withProvenance<T extends { agent?: Readonly<AgentProvenance> }>(
+  context: T,
+  agent: Readonly<AgentProvenance> | undefined
+): T {
   if (agent !== undefined) {
     Object.defineProperty(context, "agent", { value: agent, enumerable: true, writable: false, configurable: false });
   }
@@ -351,7 +384,9 @@ export function compileFormDefinition(
   // nodes are left to the sandbox and `check` (the browser may draw them deeper).
   const deep = kernelComponentTooDeep(root, undefined);
   if (deep !== undefined) {
-    throw new Error(`Components nest more than ${kernelMaxComponentDepth()} levels deep (at ${deep}): the validator reads at most ${kernelMaxComponentDepth()}.`);
+    throw new Error(
+      `Components nest more than ${kernelMaxComponentDepth()} levels deep (at ${deep}): the validator reads at most ${kernelMaxComponentDepth()}.`
+    );
   }
   // Then what no walk survives, refused as the sandbox refuses it: a node that is no component
   // record, a slot that is no list, or an id on its own ancestor chain (every walk up the
@@ -364,7 +399,14 @@ export function compileFormDefinition(
         : `A component or a children slot is not of the shape a form tree has (at ${fault.where}).`
     );
   }
-  const compiled = kernelCompileDefinition(root, definition.journey, definition.pdf, kernelParseFormula, signatures, functions.riskyPatterns);
+  const compiled = kernelCompileDefinition(
+    root,
+    definition.journey,
+    definition.pdf,
+    kernelParseFormula,
+    signatures,
+    functions.riskyPatterns
+  );
   // The compiled tree is the author's tree and nothing else: the browser and the sandbox kernel
   // validate the same stored definition. A keyboard (`inputmode: "email"`) is a device hint and
   // derives no pattern here; the inspector's Email preset writes one.
@@ -643,7 +685,10 @@ export interface SubmitResult {
 }
 
 /** What {@link FormRuntime.checkValues} is asked: a page to keep to, and the sandbox overrides `submit` takes. */
-export interface CheckValuesOptions extends Pick<SubmitOptions, "wasmUnknownFields" | "wasmLogLevel" | "formulaErrors"> {
+export interface CheckValuesOptions extends Pick<
+  SubmitOptions,
+  "wasmUnknownFields" | "wasmLogLevel" | "formulaErrors"
+> {
   /**
    * A page of the running journey: only the errors on its components are kept, as
    * `validate({ page })` keeps them, and of the sandbox's those on no component too, bar
@@ -752,7 +797,10 @@ const FORMULA_INVALID_CODE = "formula.invalid";
 
 /** Whether an error says the answers did not settle — the fold's rules, or a presentation's worked-out values — or that a rule could not run, which blocks every page. */
 function isFoldUnsettled(error: { code: string; componentId?: string | undefined }): boolean {
-  return (error.code === FOLD_UNSETTLED_CODE || error.code === MAP_UNSETTLED_CODE || error.code === FORMULA_INVALID_CODE) && error.componentId === undefined;
+  return (
+    (error.code === FOLD_UNSETTLED_CODE || error.code === MAP_UNSETTLED_CODE || error.code === FORMULA_INVALID_CODE) &&
+    error.componentId === undefined
+  );
 }
 
 /**
@@ -837,9 +885,7 @@ export class FormRuntime {
   private validationPipeline: ValidationPipeline;
   private readonly submissionModes: SubmissionModeRegistry;
   private readonly wasmValidationHost: WasmValidationHost | undefined;
-  private readonly wasmExternalDataProvider:
-    | FormRuntimeDependencies["wasmExternalDataProvider"]
-    | undefined;
+  private readonly wasmExternalDataProvider: FormRuntimeDependencies["wasmExternalDataProvider"] | undefined;
   private readonly wasmPolicy: WasmSandboxPolicy | undefined;
   private readonly wasmUnknownFields: WasmUnknownFieldsMode | undefined;
   private readonly wasmLogLevel: WasmLogLevel | undefined;
@@ -861,7 +907,8 @@ export class FormRuntime {
   private readonly pluginRegistryRef: PluginRegistry | undefined;
   private readonly pluginPlatformRef: PluginPlatform | undefined;
   /** The submission in flight and what it was asked, so a second call can join or be refused. */
-  private submitInFlight: { request: readonly [string, SubmissionVersionContext, SubmitOptions]; result?: Promise<SubmitResult> } | undefined;
+  private submitInFlight:
+    { request: readonly [string, SubmissionVersionContext, SubmitOptions]; result?: Promise<SubmitResult> } | undefined;
   /**
    * How many of the host's hooks a submission in flight is waiting on (a hook series or the
    * transforms). A submit asked meanwhile may come from one of them, and joining would have the
@@ -962,10 +1009,7 @@ export class FormRuntime {
   /** What `host.` reads, when the host supplied it (`deps.hostContext`, {@link setHostContext}); see {@link hostContext}. */
   private hostContextValue: Record<string, unknown> | undefined;
 
-  constructor(
-    definition: FormDefinition,
-    deps: FormRuntimeDependencies
-  ) {
+  constructor(definition: FormDefinition, deps: FormRuntimeDependencies) {
     this.authored = definition;
     // First of all: the recompute below asks for the active journey, which asks the engine.
     this.journeyEngine = deps.journeyEngine ?? defaultJourneyEngine();
@@ -989,7 +1033,9 @@ export class FormRuntime {
     this.serverServicesProvider = deps.serverServicesProvider;
     this.signingProvider = deps.signingProvider;
     this.signingProviders = deps.signingProviders ?? [];
-    this.signingFormat = deps.signing ? normalizeSigningFormat({ ...DEFAULT_SUBMISSION_SIGNING_FORMAT, ...deps.signing }) : DEFAULT_SUBMISSION_SIGNING_FORMAT;
+    this.signingFormat = deps.signing
+      ? normalizeSigningFormat({ ...DEFAULT_SUBMISSION_SIGNING_FORMAT, ...deps.signing })
+      : DEFAULT_SUBMISSION_SIGNING_FORMAT;
     this.signingStatement = signingStatementOf(deps.signing?.statement);
     this.defaultSignWith = deps.signWith !== undefined && deps.signWith !== "" ? deps.signWith : undefined;
     this.componentRegistry = deps.componentRegistry;
@@ -1001,12 +1047,15 @@ export class FormRuntime {
     this.journeyConfigurationSource = deps.journeyConfiguration;
     const sourceTimeout = deps.dataSourceTimeoutMs;
     this.dataSourceTimeoutMs =
-      typeof sourceTimeout === "number" && Number.isFinite(sourceTimeout) && sourceTimeout >= 0 ? sourceTimeout : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
+      typeof sourceTimeout === "number" && Number.isFinite(sourceTimeout) && sourceTimeout >= 0
+        ? sourceTimeout
+        : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
     if (deps.submissionHandlerRegistry) {
       this.submissionHandlers.push(...deps.submissionHandlerRegistry.listLatest());
     }
     const dayDep = deps.today;
-    this.todayOf = typeof dayDep === "function" ? dayDep : dayDep !== undefined ? () => dayDep : () => localCalendarDate(new Date());
+    this.todayOf =
+      typeof dayDep === "function" ? dayDep : dayDep !== undefined ? () => dayDep : () => localCalendarDate(new Date());
 
     // The plugins first: their formula functions must be known before the definition is
     // compiled, since the parser checks every call against the functions it knows.
@@ -1327,7 +1376,13 @@ export class FormRuntime {
     }
     if (this.pdfRead === undefined || this.pdfRead.configuration !== configuration) {
       const problems: FormulaProblem[] = [];
-      const compiled = kernelCompilePdf(configuration, kernelRiskGuardParser(kernelParseFormula, this.hostRiskyPatterns), this.signatures, problems, this.hostRiskyPatterns) as PdfConfiguration;
+      const compiled = kernelCompilePdf(
+        configuration,
+        kernelRiskGuardParser(kernelParseFormula, this.hostRiskyPatterns),
+        this.signatures,
+        problems,
+        this.hostRiskyPatterns
+      ) as PdfConfiguration;
       this.pdfRead = { configuration, compiled };
       if (problems.length > 0) {
         this.reportFormulaProblems(problems, "pdf");
@@ -1361,7 +1416,12 @@ export class FormRuntime {
       let read = configuration;
       if (this.journeyConfigurationSource !== undefined && configuration !== undefined) {
         const problems: FormulaProblem[] = [];
-        read = kernelCompileJourney(configuration, kernelRiskGuardParser(kernelParseFormula, this.hostRiskyPatterns), this.signatures, problems) as JourneyConfiguration;
+        read = kernelCompileJourney(
+          configuration,
+          kernelRiskGuardParser(kernelParseFormula, this.hostRiskyPatterns),
+          this.signatures,
+          problems
+        ) as JourneyConfiguration;
         if (problems.length > 0) {
           this.reportFormulaProblems(problems, "journeys");
         }
@@ -1383,7 +1443,10 @@ export class FormRuntime {
    * (`FormPlugin.pdfRenditions`). `renderFormPdf` builds its resolver from these when the
    * host hands it none.
    */
-  public pdfRenditionSources(): { components?: ComponentRegistry | undefined; renditions?: PdfRenditionRegistry | undefined } {
+  public pdfRenditionSources(): {
+    components?: ComponentRegistry | undefined;
+    renditions?: PdfRenditionRegistry | undefined;
+  } {
     return { components: this.componentRegistry, renditions: this.pluginPdfRenditions };
   }
 
@@ -1611,7 +1674,13 @@ export class FormRuntime {
   }
 
   /** {@link requiredMap}'s answer, kept while the fold's maps it was read from stand. */
-  private requiredView: { raw: ReadonlyMap<string, boolean>; states: ReadonlyMap<string, EffectiveNodeState>; map: ReadonlyMap<string, boolean> } | undefined;
+  private requiredView:
+    | {
+        raw: ReadonlyMap<string, boolean>;
+        states: ReadonlyMap<string, EffectiveNodeState>;
+        map: ReadonlyMap<string, boolean>;
+      }
+    | undefined;
 
   /**
    * The components whose Validate rule (`rules.validWhen`) does not hold over the
@@ -1675,7 +1744,8 @@ export class FormRuntime {
         // The one reader of row operations: a grid's from its configuration,
         // a repeating section's from its binding, add and remove but not reorder by default.
         const operations = rowOperationsOf(node);
-        const listed = Array.isArray(binding.itemFields) && binding.itemFields.length > 0 ? binding.itemFields : undefined;
+        const listed =
+          Array.isArray(binding.itemFields) && binding.itemFields.length > 0 ? binding.itemFields : undefined;
         const itemFields =
           listed ??
           Object.keys(rowFields)
@@ -1761,7 +1831,11 @@ export class FormRuntime {
         }
         (rows[entry.index] as Record<string, unknown>)[entry.field] = values[key];
       }
-      this.collectionRuntime.setRows(collectionPath, rows.map((row) => this.emptyRow(collectionPath, row)), { freshKeys: true });
+      this.collectionRuntime.setRows(
+        collectionPath,
+        rows.map((row) => this.emptyRow(collectionPath, row)),
+        { freshKeys: true }
+      );
       this.writeEntryKeys(collectionPath);
     }
     this.seedInitialRows();
@@ -1882,7 +1956,10 @@ export class FormRuntime {
    * and then as a list too. Flat entry keys are never posted; a form without a collection gets
    * `values` back as it is.
    */
-  private withRowsWhole(values: Record<string, unknown>, drawn: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  private withRowsWhole(
+    values: Record<string, unknown>,
+    drawn: Readonly<Record<string, unknown>>
+  ): Record<string, unknown> {
     let out: Record<string, unknown> | undefined;
     for (const [collectionPath, entry] of this.collections) {
       const state = this.orchestrator.effectiveStates().get(entry.componentId);
@@ -1957,10 +2034,7 @@ export class FormRuntime {
   }
 
   private syncCollectionValuesToState(collectionPath: string): void {
-    this.stateStore.replaceCollectionValues(
-      collectionPath,
-      this.collectionRuntime.list(collectionPath)
-    );
+    this.stateStore.replaceCollectionValues(collectionPath, this.collectionRuntime.list(collectionPath));
   }
 
   private publishCollectionChanged(collectionPath: string, action: string): void {
@@ -2007,7 +2081,9 @@ export class FormRuntime {
    * calculated values included.
    */
   public rows(collectionPath: string): Record<string, unknown>[] {
-    return this.collections.has(collectionPath) ? this.rowsFromState(collectionPath) : this.collectionRuntime.list(collectionPath);
+    return this.collections.has(collectionPath)
+      ? this.rowsFromState(collectionPath)
+      : this.collectionRuntime.list(collectionPath);
   }
 
   /**
@@ -2017,7 +2093,10 @@ export class FormRuntime {
    */
   private assertRowRoom(collectionPath: string, adding: number): void {
     const componentId = this.collections.get(collectionPath)?.componentId;
-    const limit = (componentId !== undefined ? kernelOwn(this.orchestrator.dataGridRowBounds(), componentId)?.maxRows : undefined) ?? DATA_GRID_ROWS_CAP;
+    const limit =
+      (componentId !== undefined
+        ? kernelOwn(this.orchestrator.dataGridRowBounds(), componentId)?.maxRows
+        : undefined) ?? DATA_GRID_ROWS_CAP;
     if (this.collectionRuntime.count(collectionPath) + adding > limit) {
       throw new Error(`Collection ${collectionPath} holds the most rows it may (${limit})`);
     }
@@ -2087,7 +2166,10 @@ export class FormRuntime {
     this.assertScalarCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
     const indices: number[] = [];
     for (const row of rows) {
-      this.collectionRuntime.addRow(collectionPath, this.emptyRow(collectionPath, this.storedCells(collectionPath, row)));
+      this.collectionRuntime.addRow(
+        collectionPath,
+        this.emptyRow(collectionPath, this.storedCells(collectionPath, row))
+      );
       indices.push(this.collectionRuntime.count(collectionPath) - 1);
     }
     this.syncCollectionValuesToState(collectionPath);
@@ -2129,9 +2211,7 @@ export class FormRuntime {
     this.publishCollectionValue(collectionPath);
   }
 
-  public async resolveDataSource(
-    request: DataSourceResolutionRequest
-  ): Promise<DataSourceResult | undefined> {
+  public async resolveDataSource(request: DataSourceResolutionRequest): Promise<DataSourceResult | undefined> {
     let component = this.findComponentById(request.componentId);
     if (!component) {
       // A node the running presentation owns names no data source of its own (its
@@ -2222,7 +2302,10 @@ export class FormRuntime {
     const answers = await Promise.all(
       sourceIds.map(async (sourceId): Promise<readonly [string, KernelOptionSnapshot[string]] | undefined> => {
         try {
-          const result = await this.withinDataSourceTimeout(Promise.resolve(sources.load(sourceId, undefined, context)), sourceId);
+          const result = await this.withinDataSourceTimeout(
+            Promise.resolve(sources.load(sourceId, undefined, context)),
+            sourceId
+          );
           // Plain strings only cross the sandbox: a localized label is read in the
           // submit locale here; the kernel compares values, never labels.
           return result && Array.isArray(result.items)
@@ -2264,7 +2347,10 @@ export class FormRuntime {
       return pending;
     }
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`The data source "${sourceId}" did not answer within ${ms} ms`)), ms);
+      const timer = setTimeout(
+        () => reject(new Error(`The data source "${sourceId}" did not answer within ${ms} ms`)),
+        ms
+      );
       Promise.resolve(pending).then(
         (value) => {
           clearTimeout(timer);
@@ -2523,7 +2609,12 @@ export class FormRuntime {
     // hold is refused before anything is written: one key would otherwise allocate every row up
     // to it. The same bound a draft's keys are read under (`entryKeyOf`); `maxRows` is left to
     // validation, since a prefill may still write past it.
-    if (collectionPath !== undefined && entry?.index !== undefined && entry.index >= DATA_GRID_ROWS_CAP && this.collections.has(collectionPath)) {
+    if (
+      collectionPath !== undefined &&
+      entry?.index !== undefined &&
+      entry.index >= DATA_GRID_ROWS_CAP &&
+      this.collections.has(collectionPath)
+    ) {
       throw new RangeError(`"${key}" is past the last entry a collection can hold (${DATA_GRID_ROWS_CAP} rows)`);
     }
     this.stateStore.setValue(parsed, value);
@@ -2589,7 +2680,10 @@ export class FormRuntime {
    */
   public setInputState(path: string, state: FieldInputState | undefined): void {
     const key = stringifyComponentPath(parseComponentPath(path));
-    if (state !== undefined && (state.badInput === true || state.shortYear === true || state.incomplete !== undefined)) {
+    if (
+      state !== undefined &&
+      (state.badInput === true || state.shortYear === true || state.incomplete !== undefined)
+    ) {
       this.inputStates.set(key, state);
     } else {
       this.inputStates.delete(key);
@@ -2620,23 +2714,37 @@ export class FormRuntime {
    */
   public setDateParts(
     path: string,
-    parts: { readonly year?: string | undefined; readonly month?: string | undefined; readonly day?: string | undefined },
+    parts: {
+      readonly year?: string | undefined;
+      readonly month?: string | undefined;
+      readonly day?: string | undefined;
+    },
     options?: SetValueOptions
   ): string {
     const year = (parts.year ?? "").trim();
     const typedMonth = (parts.month ?? "").trim();
     const day = (parts.day ?? "").trim();
-    const monthNumber = /^\d+$/.test(typedMonth) ? undefined : readTypedMonth(typedMonth, this.stateStore.snapshot().locale);
+    const monthNumber = /^\d+$/.test(typedMonth)
+      ? undefined
+      : readTypedMonth(typedMonth, this.stateStore.snapshot().locale);
     const month = monthNumber === undefined ? typedMonth : String(monthNumber);
     // Digits alone and fewer than four: a year no one can read without guessing its century.
     const shortYear = /^\d{1,3}$/.test(year);
-    const composed = year && month && day && !shortYear ? `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}` : "";
+    const composed =
+      year && month && day && !shortYear ? `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}` : "";
     const current = ownValue(this.stateStore.readView().values, stringifyComponentPath(parseComponentPath(path)));
     if ((current ?? "") !== composed) {
       this.setValue(path, composed, options);
     }
     const missing = (["day", "month", "year"] as const).filter((part) => (parts[part] ?? "").trim() === "");
-    this.setInputState(path, missing.length > 0 && missing.length < 3 ? { incomplete: { missing } } : missing.length === 0 && shortYear ? { shortYear: true } : undefined);
+    this.setInputState(
+      path,
+      missing.length > 0 && missing.length < 3
+        ? { incomplete: { missing } }
+        : missing.length === 0 && shortYear
+          ? { shortYear: true }
+          : undefined
+    );
     return composed;
   }
 
@@ -2683,15 +2791,17 @@ export class FormRuntime {
       return;
     }
     const run = this.revalidationRun;
-    this.runValidation({ keep: (componentId) => shown.has(componentId), within: shown, stale: () => run !== this.revalidationRun }).catch(
-      (error: unknown) => {
-        // A hook or validator that rejected: said the way the runtime says what it cannot act on,
-        // since nobody awaits this run to be told.
-        console.error(
-          `[FormRuntime] Form "${this.form.id}": validation after switching to "${this.stateStore.snapshot().locale}" failed: ${error instanceof Error ? error.message : String(error)}`
-        );
-      }
-    );
+    this.runValidation({
+      keep: (componentId) => shown.has(componentId),
+      within: shown,
+      stale: () => run !== this.revalidationRun
+    }).catch((error: unknown) => {
+      // A hook or validator that rejected: said the way the runtime says what it cannot act on,
+      // since nobody awaits this run to be told.
+      console.error(
+        `[FormRuntime] Form "${this.form.id}": validation after switching to "${this.stateStore.snapshot().locale}" failed: ${error instanceof Error ? error.message : String(error)}`
+      );
+    });
   }
 
   /**
@@ -2790,7 +2900,8 @@ export class FormRuntime {
       timestamp: Date.now(),
       source: "runtime",
       formId: this.form.id,
-      data: dropped.length > 0 ? { draftId: draft.id, dropped: dropped.map((entry) => entry.path) } : { draftId: draft.id }
+      data:
+        dropped.length > 0 ? { draftId: draft.id, dropped: dropped.map((entry) => entry.path) } : { draftId: draft.id }
     });
     return { dropped };
   }
@@ -2830,9 +2941,7 @@ export class FormRuntime {
       values: { ...state.values },
       state: {
         mode: state.navigation.mode,
-        ...(state.navigation.currentStepId !== undefined
-          ? { currentStep: state.navigation.currentStepId }
-          : {}),
+        ...(state.navigation.currentStepId !== undefined ? { currentStep: state.navigation.currentStepId } : {}),
         touched: [...state.touched],
         dirty: [...state.dirty],
         visitedSteps: [...state.navigation.visitedSteps],
@@ -2980,7 +3089,11 @@ export class FormRuntime {
     // A step a rule hides holds nothing to answer: the move passes over it.
     const states = this.effectiveStatesMap();
     let targetIndex = currentIndex === -1 && delta === 1 ? 0 : currentIndex + delta;
-    while (targetIndex >= 0 && targetIndex < steps.length && states.get(steps[targetIndex] as string)?.visible === false) {
+    while (
+      targetIndex >= 0 &&
+      targetIndex < steps.length &&
+      states.get(steps[targetIndex] as string)?.visible === false
+    ) {
       targetIndex += delta;
     }
 
@@ -3014,7 +3127,9 @@ export class FormRuntime {
    * stored errors there: what Continue in a steps container drawn in a data grid's row asks,
    * leaving the same step's errors in the other rows, and every other error, as they were.
    */
-  public async validate(options: { scope?: string; entry?: string; page?: string } = {}): Promise<ReturnType<ErrorStore["listAll"]>> {
+  public async validate(
+    options: { scope?: string; entry?: string; page?: string } = {}
+  ): Promise<ReturnType<ErrorStore["listAll"]>> {
     if (options.page !== undefined) {
       const within = this.pageComponentIds(options.page);
       // Continue on a journey page is the first submit attempt for the fields on that page.
@@ -3073,11 +3188,17 @@ export class FormRuntime {
       timestamp: Date.now(),
       source: "validation",
       formId: this.form.id,
-      data: { message: thrown instanceof Error ? thrown.message : String(thrown), ...(paths ? { paths } : {}) } satisfies ValidationFailedEventData
+      data: {
+        message: thrown instanceof Error ? thrown.message : String(thrown),
+        ...(paths ? { paths } : {})
+      } satisfies ValidationFailedEventData
     });
   }
 
-  private async runValidationOnce(options: RunValidationOptions, progress: { started: boolean }): Promise<ReturnType<ErrorStore["listAll"]>> {
+  private async runValidationOnce(
+    options: RunValidationOptions,
+    progress: { started: boolean }
+  ): Promise<ReturnType<ErrorStore["listAll"]>> {
     // Ensure effective state reflects the latest values before enforcing hidden policy.
     this.recompute();
     const state = this.stateStore.snapshot();
@@ -3110,7 +3231,9 @@ export class FormRuntime {
     const result: ValidationResult = { errors: filteredErrors };
 
     // Error ids are runtime-scoped; canonical comparison uses code/path/stage.
-    const stored = result.errors.map((error, index) => toFormError(error, `${error.stage}_${options.idPrefix ?? ""}${index}`));
+    const stored = result.errors.map((error, index) =>
+      toFormError(error, `${error.stage}_${options.idPrefix ?? ""}${index}`)
+    );
     const newer = [...this.pathRuns.takenSince(checkedMark)];
     const onNewer = (error: FormError): boolean => newer.some((key) => this.errorIsOnPath(error, key));
     const written = newer.length > 0 ? stored.filter((error) => !onNewer(error)) : stored;
@@ -3425,7 +3548,10 @@ export class FormRuntime {
         );
         const stored = found.map((error, index) => toFormError(error, `${error.stage}_${key}_${index}`));
         // In place: the field keeps its place in `errors()` and so in the summary (form order).
-        this.errorStore.replaceInPlace((error) => this.errorIsOnPath(error, key) && !this.serverErrorStands(error, state.values), stored);
+        this.errorStore.replaceInPlace(
+          (error) => this.errorIsOnPath(error, key) && !this.serverErrorStands(error, state.values),
+          stored
+        );
         this.eventBus.publish({
           id: "validation_completed",
           type: FormEventType.VALIDATION_COMPLETED,
@@ -3451,7 +3577,11 @@ export class FormRuntime {
     const owner = this.componentIdForValuePath(key);
     return (
       (owner !== undefined && (this.attemptedComponents.has(owner) || this.attemptedOnResume?.(owner) === true)) ||
-      this.attemptedEntries.some((attempt) => inEntry(key, attempt.entry) && (attempt.components === undefined || (owner !== undefined && attempt.components.has(owner)))) ||
+      this.attemptedEntries.some(
+        (attempt) =>
+          inEntry(key, attempt.entry) &&
+          (attempt.components === undefined || (owner !== undefined && attempt.components.has(owner)))
+      ) ||
       this.errorStore.listAll().some((error) => this.errorIsOnPath(error, key))
     );
   }
@@ -3513,7 +3643,9 @@ export class FormRuntime {
       (error) =>
         error.stage === PRESENTATION_STAGE_ID ||
         (error.code === MAP_UNSETTLED_CODE && error.componentId === undefined) ||
-        (left !== undefined && error.componentId !== undefined && kernelOwn(left.kindOf, error.componentId) !== undefined)
+        (left !== undefined &&
+          error.componentId !== undefined &&
+          kernelOwn(left.kindOf, error.componentId) !== undefined)
     );
     if (this.errorStore.listAll().length !== before) {
       this.publishStoredErrors();
@@ -3555,9 +3687,12 @@ export class FormRuntime {
     if (id === undefined) {
       return undefined;
     }
-    const configuration = this.journeyConfigurationSource !== undefined ? this.journeyConfiguration() : this.authored.journey;
+    const configuration =
+      this.journeyConfigurationSource !== undefined ? this.journeyConfiguration() : this.authored.journey;
     const journeys: unknown = configuration?.journeys;
-    return Array.isArray(journeys) ? (journeys as Journey[]).find((journey) => isRecord(journey) && journey.id === id) : undefined;
+    return Array.isArray(journeys)
+      ? (journeys as Journey[]).find((journey) => isRecord(journey) && journey.id === id)
+      : undefined;
   }
 
   /**
@@ -3681,7 +3816,10 @@ export class FormRuntime {
    * no direction and never makes it, and a host must not use `beforePageChange` or the frontier as
    * a gate against a script that holds the runtime. The gate is the server's fold of the answers.
    */
-  public goToPage(pageId: string, options: { direction?: "jump" | "error" | "change" } = {}): Promise<JourneyNavigationResult> {
+  public goToPage(
+    pageId: string,
+    options: { direction?: "jump" | "error" | "change" } = {}
+  ): Promise<JourneyNavigationResult> {
     return this.journeyNavigation.goToPage(pageId, options);
   }
 
@@ -3690,7 +3828,9 @@ export class FormRuntime {
    * `undefined`, at once, when no hook is set, so the move is made in the same turn;
    * else whether a hook vetoed it by throwing. The journey's moves re-check the target after it.
    */
-  private runBeforePageChange(context: Omit<BeforePageChangeHookContext, "values">): Promise<PageChangeHookOutcome> | undefined {
+  private runBeforePageChange(
+    context: Omit<BeforePageChangeHookContext, "values">
+  ): Promise<PageChangeHookOutcome> | undefined {
     const hooks = this.hooks.beforePageChange ?? [];
     if (hooks.length === 0) {
       return undefined;
@@ -3722,7 +3862,10 @@ export class FormRuntime {
       (error) =>
         error.componentId !== undefined &&
         !this.errorPassesHiddenPolicy(error) &&
-        !(this.serverErrorAnswers.has(error) && this.orchestrator.stateOf(error.componentId)?.effective.submitValue === true)
+        !(
+          this.serverErrorAnswers.has(error) &&
+          this.orchestrator.stateOf(error.componentId)?.effective.submitValue === true
+        )
     );
     if (this.errorStore.listAll().length !== before) {
       this.publishStoredErrors();
@@ -3773,7 +3916,7 @@ export class FormRuntime {
     if (this.orchestrator.isPresentationKey(path)) {
       // An own answer's key names the running presentation's field, or nothing.
       const presentation = this.activeJourney()?.presentation;
-      for (let key = path; presentation !== undefined && key.length > 0; ) {
+      for (let key = path; presentation !== undefined && key.length > 0;) {
         const owner = presentation.idOfKey(key);
         if (owner !== undefined) {
           return owner;
@@ -3790,7 +3933,7 @@ export class FormRuntime {
     while (at.length > 0) {
       const owner = this.orchestrator.componentIdForPath(at) ?? this.collections.get(at)?.componentId;
       if (owner !== undefined) {
-        return at === path ? owner : this.entryFieldOf(owner, path.slice(at.length)) ?? owner;
+        return at === path ? owner : (this.entryFieldOf(owner, path.slice(at.length)) ?? owner);
       }
       const cut = Math.max(at.lastIndexOf("."), at.lastIndexOf("["));
       if (cut <= 0) {
@@ -3991,7 +4134,11 @@ export class FormRuntime {
       this.errorStore
         .listAll()
         .filter(isBlocking)
-        .map((error) => error.componentId ?? (error.path !== undefined ? this.componentIdForValuePath(stringifyComponentPath(error.path)) : undefined))
+        .map(
+          (error) =>
+            error.componentId ??
+            (error.path !== undefined ? this.componentIdForValuePath(stringifyComponentPath(error.path)) : undefined)
+        )
     );
   }
 
@@ -4168,13 +4315,19 @@ export class FormRuntime {
       return { refused: false, errors };
     }
     // The values a submit with no transform sends: the form's own, the rows drawn read from the state.
-    const check = await this.runWasmCheck(this.wasmValidationHost, this.orchestrator.formValues(state.values), () => this.drawnRowsView(), options);
+    const check = await this.runWasmCheck(
+      this.wasmValidationHost,
+      this.orchestrator.formValues(state.values),
+      () => this.drawnRowsView(),
+      options
+    );
     const wasmErrors =
       within === undefined
         ? check.errors
         : check.errors.filter((error) => {
             const owner =
-              error.componentId ?? (error.path !== undefined ? this.componentIdForValuePath(stringifyComponentPath(error.path)) : undefined);
+              error.componentId ??
+              (error.path !== undefined ? this.componentIdForValuePath(stringifyComponentPath(error.path)) : undefined);
             return owner !== undefined ? within.has(owner) : error.code !== "journey.exit";
           });
     if (wasmErrors.some(isBlocking)) {
@@ -4347,7 +4500,10 @@ export class FormRuntime {
     }
     // Held before the submission starts: a call made while it is still starting (a hook that
     // submits) is refused rather than run beside it.
-    const entry: { request: readonly [string, SubmissionVersionContext, SubmitOptions]; result?: Promise<SubmitResult> } = {
+    const entry: {
+      request: readonly [string, SubmissionVersionContext, SubmitOptions];
+      result?: Promise<SubmitResult>;
+    } = {
       request: [modeId, versionContext, options]
     };
     this.submitInFlight = entry;
@@ -4481,7 +4637,9 @@ export class FormRuntime {
     // once wasm validation succeeds: the sandbox's sanitized values become the submission.
     let transformedValues: Record<string, unknown>;
     try {
-      await this.hostCallback(true, this.hooks.beforeSubmit, () => runHookSeries(this.hooks.beforeSubmit ?? [], beforeSubmitContext));
+      await this.hostCallback(true, this.hooks.beforeSubmit, () =>
+        runHookSeries(this.hooks.beforeSubmit ?? [], beforeSubmitContext)
+      );
       transformedValues = await this.hostCallback(true, this.hooks.transformValues, () =>
         runValueTransforms(this.hooks.transformValues ?? [], beforeSubmitContext.values)
       );
@@ -4618,9 +4776,7 @@ export class FormRuntime {
         environment: "server"
       });
 
-      const serverErrors = serverResult.errors.map((error, index) =>
-        toFormError(error, `server_${index}`)
-      );
+      const serverErrors = serverResult.errors.map((error, index) => toFormError(error, `server_${index}`));
 
       if (serverErrors.some(isBlocking)) {
         // Same contract-to-renderer handoff as the wasm stage: without this, server errors
@@ -4726,16 +4882,24 @@ export class FormRuntime {
     }
 
     // Canonicalization is required before signing or cross-runtime comparison.
-    let canonicalSubmission: CanonicalSubmission = this.submissionEnvelope(enrichedContext, this.stateStore.snapshot().locale, submissionValues, journeyId);
+    let canonicalSubmission: CanonicalSubmission = this.submissionEnvelope(
+      enrichedContext,
+      this.stateStore.snapshot().locale,
+      submissionValues,
+      journeyId
+    );
 
     // Signing (optional; required when the mode requests it, or when the call names a
     // provider — a button's `signature` option). The format says what the provider
     // sees and where its result lands.
     let signatures: SignatureResult[] | undefined;
     let signed: SignedSubmissionDocument | undefined;
-    const format = options.signing ? normalizeSigningFormat({ ...this.signingFormat, ...options.signing }) : this.signingFormat;
+    const format = options.signing
+      ? normalizeSigningFormat({ ...this.signingFormat, ...options.signing })
+      : this.signingFormat;
     // A call's statement replaces the host's; an empty one clears it.
-    const statement = options.signing?.statement !== undefined ? signingStatementOf(options.signing.statement) : this.signingStatement;
+    const statement =
+      options.signing?.statement !== undefined ? signingStatementOf(options.signing.statement) : this.signingStatement;
     // The call's provider, else the one the host requires for every submission.
     const signWith = options.signWith ?? this.defaultSignWith;
     const wantsSigning = signWith !== undefined || mode.sign;
@@ -4781,7 +4945,8 @@ export class FormRuntime {
         // A provider that could not sign — a dismissed passkey prompt, no token registered —
         // fails the submission the way a missing provider does: never delivered unsigned.
         const message = error instanceof Error ? error.message : String(error);
-        const errorCode = error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : undefined;
+        const errorCode =
+          error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : undefined;
         const failedErrors: FormError[] = [
           {
             id: "signing_1",
@@ -4799,11 +4964,21 @@ export class FormRuntime {
           timestamp: Date.now(),
           source: "runtime",
           formId: this.form.id,
-          data: { modeId, reason: "signing-failed", providerId: provider.id, message, ...(errorCode ? { errorCode } : {}) }
+          data: {
+            modeId,
+            reason: "signing-failed",
+            providerId: provider.id,
+            message,
+            ...(errorCode ? { errorCode } : {})
+          }
         });
         return { accepted: false, errors: failedErrors };
       }
-      signatures = results.map((result) => ({ ...result, format: result.format ?? format, ...(statement !== undefined && result.statement === undefined ? { statement } : {}) }));
+      signatures = results.map((result) => ({
+        ...result,
+        format: result.format ?? format,
+        ...(statement !== undefined && result.statement === undefined ? { statement } : {})
+      }));
       if (format.placement === "wrapper") {
         signed = { format, payload: canonicalSubmission, signatures };
       } else {
@@ -4904,7 +5079,12 @@ export class FormRuntime {
     const handlerErrors: Array<{ id: string; message: string }> = [];
     for (const handler of this.submissionHandlers) {
       try {
-        await handler.handle(submission, { modeId, formId: this.form.id, submissionKey, ...(signed ? { signed } : {}) });
+        await handler.handle(submission, {
+          modeId,
+          formId: this.form.id,
+          submissionKey,
+          ...(signed ? { signed } : {})
+        });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         handlerErrors.push({ id: handler.id, message });
@@ -4971,7 +5151,10 @@ export class FormRuntime {
     if (!context) {
       return undefined;
     }
-    const enriched = this.enrichVersionContext({ ...context, form: { id: context.form.id, version: request.formVersion } }, false);
+    const enriched = this.enrichVersionContext(
+      { ...context, form: { id: context.form.id, version: request.formVersion } },
+      false
+    );
     return this.submissionEnvelope(enriched, request.locale, request.values, request.journeyId);
   }
 
@@ -5071,7 +5254,10 @@ export class FormRuntime {
     if (!effective) {
       return true;
     }
-    if (!effective.visible && (error.code === "dateIncomplete" || error.code === "date.year" || error.parameters?.badInput === true)) {
+    if (
+      !effective.visible &&
+      (error.code === "dateIncomplete" || error.code === "date.year" || error.parameters?.badInput === true)
+    ) {
       return false;
     }
     if (!effective.runValidation) {

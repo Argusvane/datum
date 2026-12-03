@@ -275,7 +275,12 @@ export interface ValidationContext {
    * `requiredComponents`: never in a draft or the envelope, and `WasmSubmissionContext` leaves
    * it out (`JsonWasmAbi.serializeContext` drops it by name).
    */
-  inputStates?: Readonly<Record<string, { incomplete?: { missing: ReadonlyArray<"day" | "month" | "year"> }; shortYear?: true; badInput?: true }>>;
+  inputStates?: Readonly<
+    Record<
+      string,
+      { incomplete?: { missing: ReadonlyArray<"day" | "month" | "year"> }; shortYear?: true; badInput?: true }
+    >
+  >;
   /**
    * Aborted when the run this context belongs to goes stale: a newer check of the same value
    * path replaced it (`FormRuntime`'s per-path runs). An async stage doing I/O should pass it on

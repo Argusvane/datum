@@ -83,7 +83,9 @@ export class DependencyGraph {
   public findCalculationCycle(throughSections = false): string[] | undefined {
     // The same check the sandbox kernel names a non-settling recompute's cycle with.
     const ids = [...this.calcInputs.keys()];
-    const inputs = ids.map((id) => (throughSections ? [...this.withMembers(this.calcInputs.get(id))] : [...(this.calcInputs.get(id) ?? [])]));
+    const inputs = ids.map((id) =>
+      throughSections ? [...this.withMembers(this.calcInputs.get(id))] : [...(this.calcInputs.get(id) ?? [])]
+    );
     return kernelFindCalculationCycle(ids, inputs);
   }
 

@@ -17,7 +17,11 @@
  * - Measuring goes through one seam (`measure`), which reads the boxes the print document's own
  *   break rules name; a test environment with no layout hands its own.
  */
-import { waitForPrintAssets, writePrintDocument, type PrintDocumentPrepare } from "../../render/web-component/print-frame.js";
+import {
+  waitForPrintAssets,
+  writePrintDocument,
+  type PrintDocumentPrepare
+} from "../../render/web-component/print-frame.js";
 import type { PrintPageSize, PrintSlotPiece } from "../../render/print/index.js";
 import type { PreparedPrint } from "../../render/print/document.js";
 import type { PrintModel, PrintNode } from "../../render/print/model.js";
@@ -42,7 +46,8 @@ export interface PrintMeasure {
 export type PrintMeasurer = (doc: Document, margin: number) => PrintMeasure;
 
 /** The boxes the print document never splits, and the ones the author's breaks mark. */
-const BLOCK_SELECTOR = ".datum-print__field, .datum-print__content, .datum-print__notice, .datum-print__grid tr, .datum-print__keep-together, .datum-print__break-before";
+const BLOCK_SELECTOR =
+  ".datum-print__field, .datum-print__content, .datum-print__notice, .datum-print__grid tr, .datum-print__keep-together, .datum-print__break-before";
 
 /** A CSS length (`16mm`, `0.5in`, `40px`, `12pt`, `1cm`) in px; anything else is the default 16mm. */
 export function cssLengthPx(value: string | undefined): number {
@@ -85,7 +90,9 @@ export const measurePrintDocument: PrintMeasurer = (doc, margin) => {
       continue;
     }
     // The document's own rule: a break before the first thing of the form starts no blank sheet.
-    const first = element.parentElement?.classList.contains("datum-print") === true && element.parentElement.firstElementChild === element;
+    const first =
+      element.parentElement?.classList.contains("datum-print") === true &&
+      element.parentElement.firstElementChild === element;
     const componentId = element.getAttribute("data-component-id") ?? undefined;
     const block: PrintBlock = {
       top: rect.top - origin,
@@ -144,7 +151,9 @@ export interface PrintShown {
 
 /** The pieces of a slot as one line of text, the counters as page `page` (the first by default) of `pages`. */
 export function slotLine(pieces: readonly PrintSlotPiece[] | undefined, pages: number, page = 1): string {
-  return (pieces ?? []).map((piece) => ("counter" in piece ? String(piece.counter === "pages" ? pages : page) : piece.text)).join("");
+  return (pieces ?? [])
+    .map((piece) => ("counter" in piece ? String(piece.counter === "pages" ? pages : page) : piece.text))
+    .join("");
 }
 
 /**
@@ -390,7 +399,9 @@ export class PrintPreview {
     if (!doc?.body) {
       return undefined;
     }
-    const target = Array.from(doc.querySelectorAll<HTMLElement>("[data-component-id]")).find((element) => element.getAttribute("data-component-id") === componentId);
+    const target = Array.from(doc.querySelectorAll<HTMLElement>("[data-component-id]")).find(
+      (element) => element.getAttribute("data-component-id") === componentId
+    );
     return target ? target.getBoundingClientRect().top - doc.body.getBoundingClientRect().top : undefined;
   }
 
@@ -474,8 +485,13 @@ export class PrintPreview {
       line.style.top = `${this.margin + start.top}px`;
       const label = doc.createElement("span");
       label.className = "break-label";
-      const section = start.forced && start.componentId !== undefined && /[:#]/.test(start.componentId) ? this.sectionTitle(start.componentId) : undefined;
-      label.textContent = start.forced ? this.options.words.forced(start.page, section === undefined ? start.componentId : undefined, section) : this.options.words.estimated(start.page);
+      const section =
+        start.forced && start.componentId !== undefined && /[:#]/.test(start.componentId)
+          ? this.sectionTitle(start.componentId)
+          : undefined;
+      label.textContent = start.forced
+        ? this.options.words.forced(start.page, section === undefined ? start.componentId : undefined, section)
+        : this.options.words.estimated(start.page);
       line.append(label);
       this.overlay.append(line);
     }
@@ -484,7 +500,11 @@ export class PrintPreview {
     const dir = model?.dir ?? "ltr";
     const lang = model?.lang;
     // The footer strip sits at the foot of the whole sheet, which is the last page's.
-    const strip = (element: HTMLElement, band: { start?: readonly PrintSlotPiece[]; end?: readonly PrintSlotPiece[] } | undefined, page: number): void => {
+    const strip = (
+      element: HTMLElement,
+      band: { start?: readonly PrintSlotPiece[]; end?: readonly PrintSlotPiece[] } | undefined,
+      page: number
+    ): void => {
       const start = slotLine(band?.start, pages, page);
       const end = slotLine(band?.end, pages, page);
       element.replaceChildren();
@@ -496,7 +516,10 @@ export class PrintPreview {
         element.lang = lang;
       }
       element.hidden = start === "" && end === "";
-      for (const [slot, text] of [["start", start], ["end", end]] as const) {
+      for (const [slot, text] of [
+        ["start", start],
+        ["end", end]
+      ] as const) {
         const span = doc.createElement("span");
         span.setAttribute("data-slot", slot);
         span.textContent = text;

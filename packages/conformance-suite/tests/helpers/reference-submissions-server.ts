@@ -207,7 +207,9 @@ function isInput(value: unknown): boolean {
   }
   const record = value as Record<string, unknown>;
   const object = (inner: unknown): boolean => inner !== null && typeof inner === "object" && !Array.isArray(inner);
-  return "document" in record ? object(record["document"]) : typeof record["formId"] === "string" && typeof record["formVersion"] === "string" && object(record["values"]);
+  return "document" in record
+    ? object(record["document"])
+    : typeof record["formId"] === "string" && typeof record["formVersion"] === "string" && object(record["values"]);
 }
 
 function hasNonFiniteNumber(value: unknown): boolean {

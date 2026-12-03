@@ -14,14 +14,33 @@
  * - characterCount: drawn beside the component; the renderer's announcer reads it out.
  * - prefix, suffix: drawn by the second adapter; placeholder: none (GC Design System has none).
  */
-import type { FieldAdapter, NumberFieldState, TextFieldState } from "../../../engine/form-engine/render/live/contract.js";
-import { boxesIn, hintOf, keepDescription, languageOf, messageOf, noticesOf, readyOf, reflectDescription, valueOf, type Hydrating, type Lit } from "./shared.js";
+import type {
+  FieldAdapter,
+  NumberFieldState,
+  TextFieldState
+} from "../../../engine/form-engine/render/live/contract.js";
+import {
+  boxesIn,
+  hintOf,
+  keepDescription,
+  languageOf,
+  messageOf,
+  noticesOf,
+  readyOf,
+  reflectDescription,
+  valueOf,
+  type Hydrating,
+  type Lit
+} from "./shared.js";
 
 type TextAdapter = FieldAdapter<TextFieldState>;
 type NumberAdapter = FieldAdapter<NumberFieldState>;
 
 /** The box inside a field: the native one the binding drew, else the one inside gcds-input. */
-const boxOf = (field: HTMLElement): HTMLInputElement | null => field.querySelector<HTMLInputElement>(".datum-gcds-affix > input") ?? (boxesIn(field, "gcds-input")[0] as HTMLInputElement | undefined) ?? null;
+const boxOf = (field: HTMLElement): HTMLInputElement | null =>
+  field.querySelector<HTMLInputElement>(".datum-gcds-affix > input") ??
+  (boxesIn(field, "gcds-input")[0] as HTMLInputElement | undefined) ??
+  null;
 
 const CAPABILITIES = {
   notice: "degraded",
@@ -37,7 +56,10 @@ const CAPABILITIES = {
 } as const;
 
 /** What a number box reports: a number for what reads as one, the empty string for none, `badInput` for text the browser could not read. */
-const numberReport = (host: HTMLElement, box: HTMLInputElement | null | undefined): { value: number | string; badInput?: boolean } => {
+const numberReport = (
+  host: HTMLElement,
+  box: HTMLInputElement | null | undefined
+): { value: number | string; badInput?: boolean } => {
   const text = String((host as HTMLElement & { value?: unknown }).value ?? box?.value ?? "");
   if (text === "") {
     return box?.validity.badInput ? { value: "", badInput: true } : { value: "" };
@@ -47,7 +69,8 @@ const numberReport = (host: HTMLElement, box: HTMLInputElement | null | undefine
 };
 
 /** Whether the box's text already stands for the stored number ("0002" for 2): left as typed, so the caret keeps its place. */
-const standsFor = (typed: string, stored: string): boolean => (typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored));
+const standsFor = (typed: string, stored: string): boolean =>
+  typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored);
 
 export function createText(lit: Lit): { text: TextAdapter[]; number: NumberAdapter[] } {
   const { html, nothing, ifDefined, live } = lit;
@@ -78,13 +101,18 @@ export function createText(lit: Lit): { text: TextAdapter[]; number: NumberAdapt
   };
 
   /** Where a summary link lands: `<gcds-input>` delegates focus to its own box; the affixed field's box is the binding's. */
-  const focusTarget = (field: HTMLElement): HTMLElement | null => field.querySelector<HTMLElement>("gcds-input") ?? boxOf(field);
+  const focusTarget = (field: HTMLElement): HTMLElement | null =>
+    field.querySelector<HTMLElement>("gcds-input") ?? boxOf(field);
 
   const connect = (field: HTMLElement): (() => void) => keepDescription(field, () => boxOf(field));
 
   /** gcds-label, gcds-hint and gcds-error-message draw themselves: wait for this field's own, never the whole form. */
   const readyAffixed = async (field: HTMLElement): Promise<void> => {
-    await Promise.all(Array.from(field.querySelectorAll<Hydrating>("gcds-label, gcds-hint, gcds-error-message"), (element) => element.componentOnReady?.()));
+    await Promise.all(
+      Array.from(field.querySelectorAll<Hydrating>("gcds-label, gcds-hint, gcds-error-message"), (element) =>
+        element.componentOnReady?.()
+      )
+    );
   };
 
   /** The usual field: the real `<gcds-input>`. */
@@ -137,8 +165,15 @@ export function createText(lit: Lit): { text: TextAdapter[]; number: NumberAdapt
       const invalid = s.errors.length > 0;
       const hint = hintOf(s);
       // The component-written ids first, then the ones Datum names (the notices, the count's limit sentence).
-      const describedBy = [hint ? `hint-${s.id}` : "", invalid ? `error-message-${s.id}` : "", ...s.describedBy.filter((id) => id === s.noticeId || id === s.characterCount?.limitId)].filter((id) => id !== "").join(" ");
-      const affix = (text: string | undefined) => (text === undefined ? nothing : html`<span class="datum-gcds-affix__text" aria-hidden="true">${text}</span>`);
+      const describedBy = [
+        hint ? `hint-${s.id}` : "",
+        invalid ? `error-message-${s.id}` : "",
+        ...s.describedBy.filter((id) => id === s.noticeId || id === s.characterCount?.limitId)
+      ]
+        .filter((id) => id !== "")
+        .join(" ");
+      const affix = (text: string | undefined) =>
+        text === undefined ? nothing : html`<span class="datum-gcds-affix__text" aria-hidden="true">${text}</span>`;
       const number = s as NumberFieldState;
       return html`<div class="datum-gcds-field">
         <gcds-label label=${s.label} label-for=${s.id} ?required=${s.required} ?hide-label=${s.hideLabel} lang=${languageOf(s.locale)}></gcds-label>

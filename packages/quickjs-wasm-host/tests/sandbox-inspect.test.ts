@@ -14,8 +14,19 @@ import {
 } from "@argusvane/datum-engine";
 import { kernelStructureLimits } from "@argusvane/datum-engine/testing";
 
-import { QuickJsWasmHostAdapter, buildSandboxProgram, createQuickJsValidationHost, toSourcePlugin } from "../src/index.js";
-import { FORMULA_TYPO, formulaJourney, formulaPlugin, formulaRoot, formulaRootWithTypo } from "./fixtures/formula-form.js";
+import {
+  QuickJsWasmHostAdapter,
+  buildSandboxProgram,
+  createQuickJsValidationHost,
+  toSourcePlugin
+} from "../src/index.js";
+import {
+  FORMULA_TYPO,
+  formulaJourney,
+  formulaPlugin,
+  formulaRoot,
+  formulaRootWithTypo
+} from "./fixtures/formula-form.js";
 
 /**
  * The introspection entry point through the real sandbox (`__datum_inspect`) against the
@@ -88,8 +99,12 @@ describe("sandbox inspect: QuickJS and the in-process kernel answer the same byt
     const bigReason = content.find((node) => node.id === "big_reason");
     expect(bigReason).toBeDefined();
     expect(bigReason?.rules).toEqual({});
-    expect(content.find((node) => node.id === "size")?.rules).toEqual({ value: { formula: 'if amount > 100 then "large" else "small"', run: "server" } });
-    expect(content.find((node) => node.id === "local_note")?.rules).toEqual({ value: { formula: "upper(nickname)", run: "browser" } });
+    expect(content.find((node) => node.id === "size")?.rules).toEqual({
+      value: { formula: 'if amount > 100 then "large" else "small"', run: "server" }
+    });
+    expect(content.find((node) => node.id === "local_note")?.rules).toEqual({
+      value: { formula: "upper(nickname)", run: "browser" }
+    });
     expect(answer.definition.journey).toEqual(form.journey);
     expect(JSON.stringify(form)).toBe(before);
     // The same bytes whether or not the plugin is wired.
@@ -117,7 +132,9 @@ describe("sandbox inspect: QuickJS and the in-process kernel answer the same byt
     if (!bareClean.answer.ok || bareClean.answer.op !== "check") {
       throw new Error("not a check answer");
     }
-    expect(bareClean.answer.problems).toEqual([expect.objectContaining({ where: "rules:tax:value", code: "unknownFunction", params: { name: "regionTax" } })]);
+    expect(bareClean.answer.problems).toEqual([
+      expect.objectContaining({ where: "rules:tax:value", code: "unknownFunction", params: { name: "regionTax" } })
+    ]);
 
     // Under warn the unknown function on the server-run rule still refuses in the kernel, so check says fail.
     const bareWarned = await both(bare, request("check", { formulaErrors: "warn" }));
@@ -128,10 +145,15 @@ describe("sandbox inspect: QuickJS and the in-process kernel answer the same byt
     if (!typo.answer.ok || typo.answer.op !== "check") {
       throw new Error("not a check answer");
     }
-    expect(typo.answer.problems).toEqual([expect.objectContaining({ where: "rules:total:value", code: "unclosedParen", text: FORMULA_TYPO })]);
+    expect(typo.answer.problems).toEqual([
+      expect.objectContaining({ where: "rules:total:value", code: "unclosedParen", text: FORMULA_TYPO })
+    ]);
 
     // A word that is neither is no word: the default.
-    const unknownWord = await both(wired, request("check", { formulaErrors: "ignore" as never }, definition(formulaRootWithTypo())));
+    const unknownWord = await both(
+      wired,
+      request("check", { formulaErrors: "ignore" as never }, definition(formulaRootWithTypo()))
+    );
     expect(unknownWord.answer).toMatchObject({ policy: "fail", verdict: "fail" });
     const warned = await both(wired, request("check", { formulaErrors: "warn" }, definition(formulaRootWithTypo())));
     expect(warned.answer).toMatchObject({ policy: "warn", verdict: "warn" });
@@ -158,15 +180,37 @@ describe("sandbox inspect: QuickJS and the in-process kernel answer the same byt
     });
     expect(byId.get("size:value")).toMatchObject({ run: "server", reads: ["amount"], functions: [] });
     expect(byId.get("local_note:value")).toMatchObject({ run: "browser", reads: ["nickname"], functions: ["upper"] });
-    expect(byId.get("nickname_note:visibleWhen")).toMatchObject({ run: "browser", reads: ["nickname"], functions: ["empty"] });
-    expect(byId.get("adult_note:visibleWhen")).toMatchObject({ run: "both", reads: ["dob"], readsClock: true, functions: ["age"] });
-    expect(byId.get("tax:value")).toMatchObject({ run: "both", reads: ["amount", "region"], functions: ["regionTax", "roundTo"] });
-    expect(byId.get("month_start:value")).toMatchObject({ reads: [], readsClock: true, functions: ["startOfMonth", "today"] });
+    expect(byId.get("nickname_note:visibleWhen")).toMatchObject({
+      run: "browser",
+      reads: ["nickname"],
+      functions: ["empty"]
+    });
+    expect(byId.get("adult_note:visibleWhen")).toMatchObject({
+      run: "both",
+      reads: ["dob"],
+      readsClock: true,
+      functions: ["age"]
+    });
+    expect(byId.get("tax:value")).toMatchObject({
+      run: "both",
+      reads: ["amount", "region"],
+      functions: ["regionTax", "roundTo"]
+    });
+    expect(byId.get("month_start:value")).toMatchObject({
+      reads: [],
+      readsClock: true,
+      functions: ["startOfMonth", "today"]
+    });
     expect(byId.get("items_total:value")).toMatchObject({ reads: ["lines"], functions: ["pluck", "sum"] });
-    expect(byId.get("line_label:value")).toMatchObject({ reads: [], functions: ["concat", "rowCount", "rowIndex", "text"] });
+    expect(byId.get("line_label:value")).toMatchObject({
+      reads: [],
+      functions: ["concat", "rowCount", "rowIndex", "text"]
+    });
     // Document order: the inputs carry no rule, so the first rule is the first calculation's.
     expect(answer.rules[0]).toMatchObject({ componentId: "full_name", key: "value" });
-    expect(answer.rules.map((rule) => rule.componentId).indexOf("line_label")).toBeGreaterThan(answer.rules.map((rule) => rule.componentId).indexOf("adult_note"));
+    expect(answer.rules.map((rule) => rule.componentId).indexOf("line_label")).toBeGreaterThan(
+      answer.rules.map((rule) => rule.componentId).indexOf("adult_note")
+    );
 
     // Wired, the plugin still is no built-in: the same inventory, byte for byte.
     const viaWired = await both(wired, request("inspect"));
@@ -221,21 +265,49 @@ describe("sandbox inspect: the structure of a definition", () => {
     pair.quickJs.dispose?.();
   });
 
-  const form = (content: unknown[], extra: Record<string, unknown> = {}, rootExtra: Record<string, unknown> = {}): FormDefinition =>
-    ({ id: "f", version: "1", schemaVersion: "1", root: { id: "form", type: "form", configuration: {}, children: { content }, ...rootExtra }, ...extra }) as unknown as FormDefinition;
+  const form = (
+    content: unknown[],
+    extra: Record<string, unknown> = {},
+    rootExtra: Record<string, unknown> = {}
+  ): FormDefinition =>
+    ({
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: { id: "form", type: "form", configuration: {}, children: { content }, ...rootExtra },
+      ...extra
+    }) as unknown as FormDefinition;
   const text = (id: string, extra: Record<string, unknown> = {}) => ({ id, type: "text", configuration: {}, ...extra });
-  const tokens = (list: Array<{ code: string; where: string }> | undefined) => (list ?? []).map((problem) => `${problem.code}@${problem.where}`);
+  const tokens = (list: Array<{ code: string; where: string }> | undefined) =>
+    (list ?? []).map((problem) => `${problem.code}@${problem.where}`);
 
   it("answers the same bytes for a clean form, with the limits in force", async () => {
     const { answer } = await both(pair, request("check", {}, form([text("t")])));
-    expect(answer).toMatchObject({ ok: true, op: "check", structure: [], structureWarnings: [], verdict: "ok", limits: { components: 10000, depth: 32, problems: 200 } });
+    expect(answer).toMatchObject({
+      ok: true,
+      op: "check",
+      structure: [],
+      structureWarnings: [],
+      verdict: "ok",
+      limits: { components: 10000, depth: 32, problems: 200 }
+    });
   });
 
   it("refuses duplicate ids, a malformed journey and a shared stored place, and warns on the rest, identically", async () => {
-    const definition = form([text("dup"), text("dup"), text("k1", { configuration: { dataKey: "k" } }), text("k2", { configuration: { dataKey: "k" } })], {
-      journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["ghost"], routes: [{ to: "nowhere" }] }, { id: "p" }] }] },
-      extra: 1
-    });
+    const definition = form(
+      [
+        text("dup"),
+        text("dup"),
+        text("k1", { configuration: { dataKey: "k" } }),
+        text("k2", { configuration: { dataKey: "k" } })
+      ],
+      {
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["ghost"], routes: [{ to: "nowhere" }] }, { id: "p" }] }]
+        },
+        extra: 1
+      }
+    );
     const { answer } = await both(pair, request("check", { types: ["text"] }, definition));
     if (!answer.ok || answer.op !== "check") {
       throw new Error("not a check answer");
@@ -254,13 +326,22 @@ describe("sandbox inspect: the structure of a definition", () => {
   it("answers a definition past a size cap with the size problems alone, identically", async () => {
     const flat = form(Array.from({ length: 10001 }, (_, n) => text(`c${n}`)));
     const { answer } = await both(pair, request("check", {}, flat));
-    expect(answer).toMatchObject({ ok: true, verdict: "fail", problems: [], structure: [{ code: "definition.tooManyComponents", limit: 10000 }] });
+    expect(answer).toMatchObject({
+      ok: true,
+      verdict: "fail",
+      problems: [],
+      structure: [{ code: "definition.tooManyComponents", limit: 10000 }]
+    });
   }, 60_000);
 
   it("reads the types member: a type the host cannot draw warns; a malformed list is invalid_request", async () => {
     const definition = form([text("t"), { id: "x", type: "mystery", configuration: {} }]);
     const { answer } = await both(pair, request("check", { types: ["text"] }, definition));
-    expect(answer).toMatchObject({ ok: true, structureWarnings: [{ code: "component.type.unknown", where: "root > content > x" }], verdict: "ok" });
+    expect(answer).toMatchObject({
+      ok: true,
+      structureWarnings: [{ code: "component.type.unknown", where: "root > content > x" }],
+      verdict: "ok"
+    });
     const bad = await both(pair, request("check", { types: [5] }, definition));
     expect(bad.answer).toMatchObject({ ok: false, error: { code: "invalid_request" } });
   });
@@ -271,20 +352,43 @@ describe("sandbox inspect: the structure of a definition", () => {
       leaf = { id: `c${level}`, type: "container", configuration: {}, children: { content: [leaf] } };
     }
     const { answer } = await both(pair, request("check", {}, form([leaf])));
-    expect(answer).toMatchObject({ ok: false, error: { code: "definition.tooDeep", limit: 32, where: expect.stringContaining("root > content") } });
+    expect(answer).toMatchObject({
+      ok: false,
+      error: { code: "definition.tooDeep", limit: 32, where: expect.stringContaining("root > content") }
+    });
   });
 
   it("serves an own __proto__ key as a key and refuses it in check, identically", async () => {
-    const text2 = '{"abi":"1.0.0","op":"check","definition":{"id":"f","version":"1","schemaVersion":"1","__proto__":{"x":1},"root":{"id":"form","type":"form","configuration":{},"children":{"content":[]}}}}';
+    const text2 =
+      '{"abi":"1.0.0","op":"check","definition":{"id":"f","version":"1","schemaVersion":"1","__proto__":{"x":1},"root":{"id":"form","type":"form","configuration":{},"children":{"content":[]}}}}';
     const { answer } = await both(pair, text2);
-    expect(tokens((answer as { structure?: Array<{ code: string; where: string }> }).structure)).toEqual(["definition.key.prototype@definition"]);
+    expect(tokens((answer as { structure?: Array<{ code: string; where: string }> }).structure)).toEqual([
+      "definition.key.prototype@definition"
+    ]);
   });
 
   it.each([
-    ["a journey page when", form([text("t")], { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })],
-    ["a journey route when", form([text("t")], { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }] } })],
+    [
+      "a journey page when",
+      form([text("t")], { journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })
+    ],
+    [
+      "a journey route when",
+      form([text("t")], {
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }]
+        }
+      })
+    ],
     ["a PDF layout when", form([text("t")], { pdf: { layouts: [{ id: "l", kind: "generated", when: secret }] } })],
-    ["a children slot that is not a list", form([text("t")], {}, { children: { content: [text("t")], weird: text("w", { rules: { requiredWhen: secret } }) } })]
+    [
+      "a children slot that is not a list",
+      form(
+        [text("t")],
+        {},
+        { children: { content: [text("t")], weird: text("w", { rules: { requiredWhen: secret } }) } }
+      )
+    ]
   ])("the public copy does not serve %s, and check names where without the text", async (_name, definition) => {
     const publicCopy = await both(pair, request("public", {}, definition));
     expect(publicCopy.text).not.toContain(MARK);
@@ -294,8 +398,15 @@ describe("sandbox inspect: the structure of a definition", () => {
   });
 
   it("a request of the program's major is accepted and gets the full structure answer; another major is refused", async () => {
-    const own = await both(pair, stableStringify({ abi: "1.0.0", op: "check", definition: form([text("dup"), text("dup")]) }));
-    expect(own.answer).toMatchObject({ ok: true, verdict: "fail", structure: [{ code: "component.id.duplicate" }, { code: "component.dataPath.duplicate" }] });
+    const own = await both(
+      pair,
+      stableStringify({ abi: "1.0.0", op: "check", definition: form([text("dup"), text("dup")]) })
+    );
+    expect(own.answer).toMatchObject({
+      ok: true,
+      verdict: "fail",
+      structure: [{ code: "component.id.duplicate" }, { code: "component.dataPath.duplicate" }]
+    });
     const newer = await both(pair, stableStringify({ abi: "2.0.0", op: "check", definition: form([text("a")]) }));
     expect(newer.answer).toMatchObject({ ok: false, error: { code: "abi_mismatch" } });
   });

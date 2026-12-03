@@ -3,10 +3,19 @@ import { describe, expect, it } from "vitest";
 import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPdfFieldBindings, withoutPdfFieldBindingsIdAndPath, withoutPrintSlots } from "./fixed-kinds.js";
+import {
+  withoutJourneyConditionsDeleteReadsNow,
+  withoutPdfExpressions,
+  withoutPdfFieldBindings,
+  withoutPdfFieldBindingsIdAndPath,
+  withoutPrintSlots
+} from "./fixed-kinds.js";
 import { generatedDefinitions, idsOf, repositoryDefinitions } from "./fixtures.js";
 import { reportSeedOnFailure, seeded } from "../fuzz-seed.js";
-import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
+import {
+  dependentsOf as legacyDependentsOf,
+  withoutDependents as legacyWithoutDependents
+} from "./legacy/dependents-legacy.js";
 import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
 
 /**
@@ -53,7 +62,11 @@ describe(seeded("the readers on the reference index read as before"), () => {
       // answers labels and the print header and footer it now lists and clears, are out of the comparison (fixed-kinds.ts),
       // and so is a field binding that is one component's id and another's value path, which a delete now reads as the id alone.
       const pdf = withoutPdfFieldBindingsIdAndPath(withoutPdfExpressions(definition.pdf), definition.root);
-      const source = { root: withoutPrintSlots(definition.root), journey: withoutJourneyConditionsDeleteReadsNow(definition.journey), pdf };
+      const source = {
+        root: withoutPrintSlots(definition.root),
+        journey: withoutJourneyConditionsDeleteReadsNow(definition.journey),
+        pdf
+      };
       for (const id of idsOf(definition.root)) {
         operations += 1;
         expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));
@@ -71,14 +84,18 @@ describe(seeded("the readers on the reference index read as before"), () => {
     for (const { name, definition: whole } of all) {
       // A field's binding now resolves by value path too, as the renderer resolves it (fixed-kinds.ts): out of the comparison.
       const definition = { ...whole, pdf: withoutPdfFieldBindings(whole.pdf) };
-      expect(missingLayoutBindings(definition.root, definition.pdf), name).toEqual(legacyMissingLayoutBindings(definition.root, definition.pdf));
+      expect(missingLayoutBindings(definition.root, definition.pdf), name).toEqual(
+        legacyMissingLayoutBindings(definition.root, definition.pdf)
+      );
       checks += 1;
       if (!definition.pdf) {
         continue;
       }
       for (const id of idsOf(definition.root).slice(1)) {
         const root = without(definition.root, id);
-        expect(missingLayoutBindings(root, definition.pdf), `${name}: ${id}`).toEqual(legacyMissingLayoutBindings(root, definition.pdf));
+        expect(missingLayoutBindings(root, definition.pdf), `${name}: ${id}`).toEqual(
+          legacyMissingLayoutBindings(root, definition.pdf)
+        );
         checks += 1;
       }
     }

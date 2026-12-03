@@ -30,7 +30,10 @@ export function chromeFromEnvironment(who = "playwright-driver", env = process.e
   const chosen = env.CHROME;
   if (!chosen) return undefined;
   const found = chosen.includes("/") ? (existsSync(chosen) ? chosen : undefined) : whichBinary(chosen);
-  if (!found) throw new Error(`${who}: no Chrome found — $CHROME is set to "${chosen}", which names no binary; point it at a Chrome or Chromium binary, or unset it`);
+  if (!found)
+    throw new Error(
+      `${who}: no Chrome found — $CHROME is set to "${chosen}", which names no binary; point it at a Chrome or Chromium binary, or unset it`
+    );
   return found;
 }
 
@@ -46,7 +49,10 @@ export function freePort() {
   });
 }
 
-export async function waitFor(check, { timeoutMs = 20000, every = 100, what = "condition", who = "playwright-driver" } = {}) {
+export async function waitFor(
+  check,
+  { timeoutMs = 20000, every = 100, what = "condition", who = "playwright-driver" } = {}
+) {
   const started = Date.now();
   for (;;) {
     try {
@@ -65,7 +71,8 @@ export async function waitFor(check, { timeoutMs = 20000, every = 100, what = "c
  * reports a mouse by itself; the setting changes nothing there. Emulated media features do not reach
  * these queries, so it is a switch of the browser.
  */
-const MOUSE_POINTER_SETTINGS = "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4";
+const MOUSE_POINTER_SETTINGS =
+  "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4";
 
 /**
  * One open page. `pw` is Playwright's own Page for anything the tools drive directly (viewport,
@@ -83,7 +90,8 @@ export class Page {
     // A console API call has arguments; what the browser itself logs (a failed request, a blocked script) arrives
     // as a console message with none, and is read through the Log domain by the tools that want it (`logs`).
     page.on("console", (message) => {
-      if (message.type() === "error" && message.args().length > 0) this.console.push(`console.error: ${message.text()}`);
+      if (message.type() === "error" && message.args().length > 0)
+        this.console.push(`console.error: ${message.text()}`);
     });
   }
 
@@ -126,11 +134,19 @@ export async function launch({
   browserType = chromium
 }) {
   const executablePath = chromeFromEnvironment(who);
-  const server = serve ? spawn(process.execPath, [join(packageRoot, "scripts", "serve-demo.mjs")], { env: { ...process.env, PORT: String(serverPort) }, stdio: "ignore" }) : undefined;
+  const server = serve
+    ? spawn(process.execPath, [join(packageRoot, "scripts", "serve-demo.mjs")], {
+        env: { ...process.env, PORT: String(serverPort) },
+        stdio: "ignore"
+      })
+    : undefined;
   const origin = `http://127.0.0.1:${serverPort}`;
   let browser;
   try {
-    await waitFor(() => fetch(`${origin}${readyPath}`).then((response) => response.ok), { what: "the demo server", who });
+    await waitFor(() => fetch(`${origin}${readyPath}`).then((response) => response.ok), {
+      what: "the demo server",
+      who
+    });
     try {
       browser = await browserType.launch({
         headless,
@@ -140,7 +156,9 @@ export async function launch({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/Executable doesn't exist|playwright install/i.test(message)) {
-        throw new Error(`${who}: no Chromium found — run \`npx playwright install chromium\` in packages/datum, or set $CHROME to a Chrome or Chromium binary`);
+        throw new Error(
+          `${who}: no Chromium found — run \`npx playwright install chromium\` in packages/datum, or set $CHROME to a Chrome or Chromium binary`
+        );
       }
       throw error;
     }
@@ -185,8 +203,10 @@ export function diff(before, after, path = "") {
   if (Array.isArray(before) && Array.isArray(after)) {
     const beforeKeys = new Set(before.map((entry) => JSON.stringify(entry)));
     const afterKeys = new Set(after.map((entry) => JSON.stringify(entry)));
-    for (const entry of before) if (!afterKeys.has(JSON.stringify(entry))) lines.push(`  - ${path}: ${JSON.stringify(entry)}`);
-    for (const entry of after) if (!beforeKeys.has(JSON.stringify(entry))) lines.push(`  + ${path}: ${JSON.stringify(entry)}`);
+    for (const entry of before)
+      if (!afterKeys.has(JSON.stringify(entry))) lines.push(`  - ${path}: ${JSON.stringify(entry)}`);
+    for (const entry of after)
+      if (!beforeKeys.has(JSON.stringify(entry))) lines.push(`  + ${path}: ${JSON.stringify(entry)}`);
     return lines;
   }
   if (before && after && typeof before === "object" && typeof after === "object") {
@@ -195,6 +215,7 @@ export function diff(before, after, path = "") {
     }
     return lines;
   }
-  if (JSON.stringify(before) !== JSON.stringify(after)) lines.push(`  ~ ${path}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+  if (JSON.stringify(before) !== JSON.stringify(after))
+    lines.push(`  ~ ${path}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
   return lines;
 }

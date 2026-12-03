@@ -21,9 +21,25 @@ const definition = () =>
       configuration: {},
       children: {
         content: [
-          { id: "s1", type: "step", configuration: { label: "One" }, children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] } },
-          { id: "s2", type: "step", configuration: { label: "Two" }, rules: { visibleWhen: 'q = "yes"' }, children: { content: [{ id: "r", type: "text", configuration: { label: "R" } }] } },
-          { id: "s3", type: "step", configuration: { label: "Three" }, children: { content: [{ id: "t", type: "text", configuration: { label: "T" } }] } }
+          {
+            id: "s1",
+            type: "step",
+            configuration: { label: "One" },
+            children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] }
+          },
+          {
+            id: "s2",
+            type: "step",
+            configuration: { label: "Two" },
+            rules: { visibleWhen: 'q = "yes"' },
+            children: { content: [{ id: "r", type: "text", configuration: { label: "R" } }] }
+          },
+          {
+            id: "s3",
+            type: "step",
+            configuration: { label: "Three" },
+            children: { content: [{ id: "t", type: "text", configuration: { label: "T" } }] }
+          }
         ]
       }
     } as ComponentNode
@@ -39,7 +55,10 @@ describe("live steps: a hidden step is passed over", () => {
   it("goes from the step before it to the step after it on Continue, and back on Back", async () => {
     const runtime = runtimeOf(definition());
     const { root, form } = await mounted(definition(), { runtime, features: [stepsFeature()] });
-    const shown = (): string[] => Array.from(root.querySelectorAll<HTMLElement>("[data-step-panel]")).filter((panel) => !panel.hidden).map((panel) => panel.getAttribute("data-step-panel") ?? "");
+    const shown = (): string[] =>
+      Array.from(root.querySelectorAll<HTMLElement>("[data-step-panel]"))
+        .filter((panel) => !panel.hidden)
+        .map((panel) => panel.getAttribute("data-step-panel") ?? "");
     // Listed by the indicator all the same.
     expect(root.querySelectorAll("[data-step-select]")).toHaveLength(3);
     (root.querySelector("[data-step-next]") as HTMLElement).click();
@@ -95,9 +114,25 @@ describe("live steps: the step the form is on is hidden", () => {
         configuration: {},
         children: {
           content: [
-            { id: "s1", type: "step", configuration: { label: "One" }, rules: { visibleWhen: 'r = "yes"' }, children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] } },
-            { id: "s2", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "r", type: "text", configuration: { label: "R" } }] } },
-            { id: "s3", type: "step", configuration: { label: "Three" }, children: { content: [{ id: "t", type: "text", configuration: { label: "T" } }] } }
+            {
+              id: "s1",
+              type: "step",
+              configuration: { label: "One" },
+              rules: { visibleWhen: 'r = "yes"' },
+              children: { content: [{ id: "q", type: "text", configuration: { label: "Q" } }] }
+            },
+            {
+              id: "s2",
+              type: "step",
+              configuration: { label: "Two" },
+              children: { content: [{ id: "r", type: "text", configuration: { label: "R" } }] }
+            },
+            {
+              id: "s3",
+              type: "step",
+              configuration: { label: "Three" },
+              children: { content: [{ id: "t", type: "text", configuration: { label: "T" } }] }
+            }
           ]
         }
       } as ComponentNode

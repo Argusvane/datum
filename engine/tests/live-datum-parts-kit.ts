@@ -11,11 +11,27 @@ import { normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
 import type { FormTranslations } from "../form-engine/core/localization/translations.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
-import type { BindingErrorDetail, FieldAdapter, LiveBinding, TextFieldState } from "../form-engine/render/live/contract.js";
+import type {
+  BindingErrorDetail,
+  FieldAdapter,
+  LiveBinding,
+  TextFieldState
+} from "../form-engine/render/live/contract.js";
 import { createDatumChromeFiles, type DatumChromeFilesOptions } from "../form-engine/render/live/datum/chrome-files.js";
-import { createDatumBinding, createDatumFeatures, type DatumBindingOptions, type DatumFeatureOptions } from "../form-engine/render/live/datum/options.js";
+import {
+  createDatumBinding,
+  createDatumFeatures,
+  type DatumBindingOptions,
+  type DatumFeatureOptions
+} from "../form-engine/render/live/datum/options.js";
 import { lit } from "../form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature, type LiveForm, type LiveMountOptions } from "../form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions
+} from "../form-engine/render/live/mount.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
@@ -36,11 +52,27 @@ export const textStandIn: FieldAdapter<TextFieldState> = {
 /** The Datum parts as a binding (plus a text stand-in), the way the binding assembly spreads them. */
 export function partsBinding(options: DatumChromeFilesOptions = {}, extra: Partial<LiveBinding> = {}): LiveBinding {
   const parts = createDatumChromeFiles(options);
-  return { id: "datum-parts", label: "Datum parts", ...parts, components: { ...parts.components, text: textStandIn }, ...extra };
+  return {
+    id: "datum-parts",
+    label: "Datum parts",
+    ...parts,
+    components: { ...parts.components, text: textStandIn },
+    ...extra
+  };
 }
 
-export function definitionOf(children: ComponentNode[], extra: Partial<FormDefinition> = {}, rootConfiguration: Record<string, unknown> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: rootConfiguration, children: { content: children } }, ...extra };
+export function definitionOf(
+  children: ComponentNode[],
+  extra: Partial<FormDefinition> = {},
+  rootConfiguration: Record<string, unknown> = {}
+): FormDefinition {
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: rootConfiguration, children: { content: children } },
+    ...extra
+  };
 }
 
 export function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]): FormRuntime {
@@ -48,7 +80,9 @@ export function runtimeOf(definition: FormDefinition, stages?: ValidationStage[]
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline(stages ?? [createFieldConstraintsStage(normalizeDataGrids(definition.root))])
+    validationPipeline: new ValidationPipeline(
+      stages ?? [createFieldConstraintsStage(normalizeDataGrids(definition.root))]
+    )
   });
 }
 
@@ -92,7 +126,9 @@ export async function mounted(
   const root = host.attachShadow({ mode: "open" });
   const errors: BindingErrorDetail[] = [];
   const heard = new Map<string, CustomEvent[]>();
-  host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+  host.addEventListener("datum-binding-error", (event) =>
+    errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+  );
   for (const type of ["datum-form-action", "datum-locale-applied", "datum-locale-rejected"]) {
     host.addEventListener(type, (event) => heard.set(type, [...(heard.get(type) ?? []), event as CustomEvent]));
   }
@@ -126,7 +162,8 @@ export function unmountAll(): void {
   vi.unstubAllGlobals();
 }
 
-export const wrapper = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
+export const wrapper = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`) as HTMLElement;
 
 // ── The whole Datum binding ───────────────────────────────────────────────────────────────
 
@@ -134,11 +171,20 @@ export const wrapper = (root: ShadowRoot, id: string): HTMLElement => root.query
 export async function drawDatum(
   definition: FormDefinition,
   options: DatumBindingOptions = {},
-  mount: Omit<Partial<LiveMountOptions>, "features" | "runtime"> & { runtime?: FormRuntime; featureOptions?: DatumFeatureOptions; extraFeatures?: LiveFeature[] } = {}
+  mount: Omit<Partial<LiveMountOptions>, "features" | "runtime"> & {
+    runtime?: FormRuntime;
+    featureOptions?: DatumFeatureOptions;
+    extraFeatures?: LiveFeature[];
+  } = {}
 ): Promise<Mounted> {
   const { featureOptions, extraFeatures, ...rest } = mount;
   const binding = createDatumBinding(options);
-  const m = await mounted(definition, { binding, datum: binding, features: [...createDatumFeatures(options, featureOptions), ...(extraFeatures ?? [])], ...rest });
+  const m = await mounted(definition, {
+    binding,
+    datum: binding,
+    features: [...createDatumFeatures(options, featureOptions), ...(extraFeatures ?? [])],
+    ...rest
+  });
   await settled(m.form);
   return m;
 }
@@ -174,7 +220,15 @@ export async function markupOf(
     ...(Array.isArray(tree) ? {} : { root: tree }),
     ...(options.translations ? { translations: options.translations } : {}),
     ...(locale !== "en"
-      ? { localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: locale, label: locale }] } }
+      ? {
+          localization: {
+            defaultLocale: "en",
+            supportedLocales: [
+              { code: "en", label: "English" },
+              { code: locale, label: locale }
+            ]
+          }
+        }
       : {}),
     ...options.definition
   };
@@ -185,7 +239,11 @@ export async function markupOf(
   for (const [path, value] of Object.entries(options.values ?? {})) {
     runtime.setValue(path, value);
   }
-  const m = await drawDatum(definition, options.binding ?? {}, { runtime, ...options.mount, ...(options.mode !== undefined ? { mode: options.mode } : {}) });
+  const m = await drawDatum(definition, options.binding ?? {}, {
+    runtime,
+    ...options.mount,
+    ...(options.mode !== undefined ? { mode: options.mode } : {})
+  });
   return Object.assign(m, { html: bodyHtml(m), text: bodyText(m) });
 }
 
@@ -200,7 +258,14 @@ export function bodyHtml(m: Pick<Mounted, "root">): string {
 }
 
 /** Attributes the old string markup carried on controls that the wrapper or the renderer's modules own now. */
-export const OWNED_BY_RENDERER: readonly string[] = ["data-component-id", "data-value-path", "data-file-remove", "data-file-download", "data-focus-error", "data-focus-field"];
+export const OWNED_BY_RENDERER: readonly string[] = [
+  "data-component-id",
+  "data-value-path",
+  "data-file-remove",
+  "data-file-download",
+  "data-focus-error",
+  "data-focus-field"
+];
 
 /**
  * A node as a comparable string: tag, attributes (sorted, minus `ignore`), children, text with

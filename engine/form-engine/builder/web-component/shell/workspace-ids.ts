@@ -13,10 +13,20 @@
 export type BuilderWorkspace = "form" | "logic" | "data" | "languages" | "journeys" | "pdf" | "print";
 
 /** The workspaces in the bar's order. */
-export const BUILDER_WORKSPACES: readonly BuilderWorkspace[] = ["form", "logic", "data", "languages", "journeys", "pdf", "print"];
+export const BUILDER_WORKSPACES: readonly BuilderWorkspace[] = [
+  "form",
+  "logic",
+  "data",
+  "languages",
+  "journeys",
+  "pdf",
+  "print"
+];
 
 /** The workspaces of a designer: each one's mode, whose documents its overview lists. */
-export const DESIGNER_WORKSPACES = { journeys: "journeys", pdf: "pdf" } as const satisfies Partial<Record<BuilderWorkspace, string>>;
+export const DESIGNER_WORKSPACES = { journeys: "journeys", pdf: "pdf" } as const satisfies Partial<
+  Record<BuilderWorkspace, string>
+>;
 
 export type DesignerWorkspace = keyof typeof DESIGNER_WORKSPACES;
 

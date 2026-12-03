@@ -21,12 +21,32 @@ import type { ComponentDefinition } from "../form-engine/core/schema/contracts.j
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 
-const STANDARD = ["text", "textarea", "number", "checkbox", "select", "radio", "checkboxes", "date", "file", "container", "panel", "fieldset"];
+const STANDARD = [
+  "text",
+  "textarea",
+  "number",
+  "checkbox",
+  "select",
+  "radio",
+  "checkboxes",
+  "date",
+  "file",
+  "container",
+  "panel",
+  "fieldset"
+];
 const all = (type: string): boolean => STANDARD.includes(type);
 const withGrid = (type: string): boolean => type === "dataGrid" || STANDARD.includes(type);
-const only = (...types: string[]) => (type: string): boolean => types.includes(type);
+const only =
+  (...types: string[]) =>
+  (type: string): boolean =>
+    types.includes(type);
 
-const place = (node: Partial<DataModelNode> & Pick<DataModelNode, "kind">): DataModelNode => ({ key: "x", path: "x", ...node });
+const place = (node: Partial<DataModelNode> & Pick<DataModelNode, "kind">): DataModelNode => ({
+  key: "x",
+  path: "x",
+  ...node
+});
 
 describe("which component a place becomes", () => {
   it("follows the mapping table", () => {
@@ -41,16 +61,25 @@ describe("which component a place becomes", () => {
     expect(row({ kind: "string", format: "date-time" })).toEqual(["text", "approximate"]);
     expect(row({ kind: "string", format: "email" })).toEqual(["text", "exact"]);
     expect(row({ kind: "string", options: [{ value: "a" }, { value: "b" }] })).toEqual(["radio", "exact"]);
-    expect(row({ kind: "string", options: "abcdef".split("").map((value) => ({ value })) })).toEqual(["select", "exact"]);
+    expect(row({ kind: "string", options: "abcdef".split("").map((value) => ({ value })) })).toEqual([
+      "select",
+      "exact"
+    ]);
     expect(row({ kind: "integer", options: [{ value: "1" }] })).toEqual(["radio", "approximate"]);
     expect(row({ kind: "boolean" })).toEqual(["checkbox", "exact"]);
     expect(row({ kind: "number" })).toEqual(["number", "exact"]);
     expect(row({ kind: "integer" })).toEqual(["number", "approximate"]);
-    expect(row({ kind: "array", items: place({ kind: "string", options: [{ value: "a" }] }) })).toEqual(["checkboxes", "approximate"]);
+    expect(row({ kind: "array", items: place({ kind: "string", options: [{ value: "a" }] }) })).toEqual([
+      "checkboxes",
+      "approximate"
+    ]);
     expect(row({ kind: "array", items: place({ kind: "string" }) })).toEqual(["textarea", "approximate"]);
     expect(row({ kind: "object", children: [] })).toEqual(["container", "exact"]);
     expect(row({ kind: "array", items: place({ kind: "object", children: [] }) })).toEqual(["panel", "approximate"]);
-    expect(row({ kind: "array", items: place({ kind: "object", children: [] }) }, true)).toEqual([undefined, "unsupported"]);
+    expect(row({ kind: "array", items: place({ kind: "object", children: [] }) }, true)).toEqual([
+      undefined,
+      "unsupported"
+    ]);
     // A list of objects is a data grid where the form has the type, else the section it always was.
     const grid = mappingFor(place({ kind: "array", items: place({ kind: "object", children: [] }) }), withGrid);
     expect([grid.type, grid.fit, grid.notes]).toEqual(["dataGrid", "exact", []]);
@@ -67,7 +96,9 @@ describe("which component a place becomes", () => {
     expect(date).toMatchObject({ type: "text", fit: "approximate" });
     expect(date.notes[0]!.code).toBe("fallback");
     expect(mappingFor(place({ kind: "object", children: [] }), only("text"))).toMatchObject({ fit: "unsupported" });
-    expect(mappingFor(place({ kind: "array", items: place({ kind: "object" }) }), only("fieldset"))).toMatchObject({ type: "fieldset" });
+    expect(mappingFor(place({ kind: "array", items: place({ kind: "object" }) }), only("fieldset"))).toMatchObject({
+      type: "fieldset"
+    });
   });
 });
 
@@ -87,11 +118,15 @@ describe("building components from a model", () => {
     const [name, shipping, billing, items, firstName] = components.map((component) => component.node);
     expect(name).toMatchObject({ id: "name", type: "text", configuration: { label: "Name" } });
     expect(name!.configuration).not.toHaveProperty("dataKey");
-    expect(shipping!.children!.content!.map((node) => [node.id, (node.configuration as { dataKey?: string }).dataKey])).toEqual([
+    expect(
+      shipping!.children!.content!.map((node) => [node.id, (node.configuration as { dataKey?: string }).dataKey])
+    ).toEqual([
       ["street", undefined],
       ["city", undefined]
     ]);
-    expect(billing!.children!.content!.map((node) => [node.id, (node.configuration as { dataKey?: string }).dataKey])).toEqual([
+    expect(
+      billing!.children!.content!.map((node) => [node.id, (node.configuration as { dataKey?: string }).dataKey])
+    ).toEqual([
       ["billing_street", "street"],
       ["billing_city", "city"]
     ]);
@@ -100,13 +135,23 @@ describe("building components from a model", () => {
       type: "panel",
       configuration: { label: "Items" },
       collection: { itemFields: ["items_name", "qty"] },
-      children: { content: [{ id: "items_name", configuration: { dataKey: "name" } }, { id: "qty", type: "number" }] }
+      children: {
+        content: [
+          { id: "items_name", configuration: { dataKey: "name" } },
+          { id: "qty", type: "number" }
+        ]
+      }
     });
     expect(items!.collection).not.toHaveProperty("collectionPath");
     expect(firstName).toMatchObject({ id: "first_name", configuration: { label: "First name" } });
 
     // Built into one form, every answer lands exactly where the sample has it.
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: components.map((component) => component.node) } };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: components.map((component) => component.node) }
+    };
     const paths = buildValuePaths(root);
     expect(paths.get("billing_street")).toBe("billing.street");
     expect(paths.get("street")).toBe("shipping.street");
@@ -117,7 +162,9 @@ describe("building components from a model", () => {
     const model = dataModelFromSample({ host: "a", row: "b", component: "c", ancestor: "d" });
     const { components, skipped } = generateComponents(model.root.children!, options);
     expect(skipped).toEqual([]);
-    expect(components.map((component) => [component.node.id, (component.node.configuration as { dataKey?: string }).dataKey])).toEqual([
+    expect(
+      components.map((component) => [component.node.id, (component.node.configuration as { dataKey?: string }).dataKey])
+    ).toEqual([
       ["host_field", "host"],
       ["row_field", "row"],
       ["component_field", "component"],
@@ -140,21 +187,48 @@ describe("building components from a model", () => {
         orders: { type: "array", items: { type: "object", required: ["sku"], properties: { sku: { type: "string" } } } }
       }
     });
-    const nodes = Object.fromEntries(generateComponents(model.root.children!, options).components.map((component) => [component.node.id, component.node]));
+    const nodes = Object.fromEntries(
+      generateComponents(model.root.children!, options).components.map((component) => [
+        component.node.id,
+        component.node
+      ])
+    );
     expect(nodes.status).toMatchObject({
       type: "radio",
-      configuration: { label: "Status", required: true, options: [{ value: "in_progress", label: "In progress" }, { value: "done", label: "Done" }] },
-      rules: { defaultValue: "\"done\"" }
+      configuration: {
+        label: "Status",
+        required: true,
+        options: [
+          { value: "in_progress", label: "In progress" },
+          { value: "done", label: "Done" }
+        ]
+      },
+      rules: { defaultValue: '"done"' }
     });
-    expect(nodes.email).toMatchObject({ type: "text", configuration: { required: true, maxLength: 80, pattern: "\\S+@\\S+", autocomplete: "email", inputmode: "email" } });
-    expect(nodes.tags).toMatchObject({ type: "checkboxes", configuration: { required: true, options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } });
+    expect(nodes.email).toMatchObject({
+      type: "text",
+      configuration: { required: true, maxLength: 80, pattern: "\\S+@\\S+", autocomplete: "email", inputmode: "email" }
+    });
+    expect(nodes.tags).toMatchObject({
+      type: "checkboxes",
+      configuration: {
+        required: true,
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" }
+        ]
+      }
+    });
     // A required checkbox would have to be ticked; null is allowed, so nothing is required.
     expect(nodes.agree!.configuration).not.toHaveProperty("required");
     expect(nodes.nick!.configuration).not.toHaveProperty("required");
     expect(nodes.age).toMatchObject({ type: "number", configuration: { min: 0, max: 130 } });
     // A container holds no answer of its own to require.
     expect(nodes.profile!.configuration).not.toHaveProperty("required");
-    expect(nodes.profile!.children!.content![0]).toMatchObject({ id: "bio", configuration: { description: "About you" } });
+    expect(nodes.profile!.children!.content![0]).toMatchObject({
+      id: "bio",
+      configuration: { description: "About you" }
+    });
     // A field inside an entry is required at each entry, which the form checks.
     expect(nodes.orders!.children!.content![0]).toMatchObject({ id: "sku", configuration: { required: true } });
   });
@@ -167,14 +241,25 @@ describe("building components from a model", () => {
           type: "array",
           minItems: 1,
           maxItems: 5,
-          items: { type: "object", required: ["sku"], properties: { sku: { type: "string" }, qty: { type: "integer" } } }
+          items: {
+            type: "object",
+            required: ["sku"],
+            properties: { sku: { type: "string" }, qty: { type: "integer" } }
+          }
         },
         many: { type: "array", maxItems: 10_000, items: { type: "object", properties: { a: { type: "string" } } } }
       }
     });
-    const [lines, many] = generateComponents(model.root.children!, { hasType: withGrid }).components.map((component) => component.node);
+    const [lines, many] = generateComponents(model.root.children!, { hasType: withGrid }).components.map(
+      (component) => component.node
+    );
     expect(lines).toMatchObject({ type: "dataGrid", configuration: { minRows: 1, maxRows: 5 } });
-    expect(lines!.children!.content!.map((row) => [row.id, (row.configuration as { required?: boolean } | undefined)?.required])).toEqual([
+    expect(
+      lines!.children!.content!.map((row) => [
+        row.id,
+        (row.configuration as { required?: boolean } | undefined)?.required
+      ])
+    ).toEqual([
       ["sku", true],
       ["qty", undefined]
     ]);
@@ -195,9 +280,17 @@ describe("building components from a model", () => {
   it("keeps an entry's requirements on a repeating section built where there is no data grid", () => {
     const model = dataModelFromJsonSchema({
       type: "object",
-      properties: { lines: { type: "array", minItems: 1, items: { type: "object", required: ["sku"], properties: { sku: { type: "string" } } } } }
+      properties: {
+        lines: {
+          type: "array",
+          minItems: 1,
+          items: { type: "object", required: ["sku"], properties: { sku: { type: "string" } } }
+        }
+      }
     });
-    const [lines] = generateComponents(model.root.children!, { hasType: all }).components.map((component) => component.node);
+    const [lines] = generateComponents(model.root.children!, { hasType: all }).components.map(
+      (component) => component.node
+    );
     expect(lines).toMatchObject({ type: "panel", collection: { itemFields: ["sku"] } });
     // A panel has no row bounds of its own.
     expect(lines!.configuration).not.toHaveProperty("minRows");
@@ -223,20 +316,32 @@ describe("building components from a model", () => {
       type: "dataGrid",
       configuration: { label: "Items" },
       collection: { collectionPath: "order.items" },
-      children: { content: [{ id: "name", type: "text" }, { id: "qty", type: "number" }] }
+      children: {
+        content: [
+          { id: "name", type: "text" },
+          { id: "qty", type: "number" }
+        ]
+      }
     });
     expect(items.collection).not.toHaveProperty("itemFields");
     expect(people).toMatchObject({ id: "people", type: "dataGrid", collection: { collectionPath: "people" } });
     expect(people!.collection).not.toHaveProperty("itemFields");
     // The components then read back as the same collection, so the form describes the sample.
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: components.map((component) => component.node) } };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: components.map((component) => component.node) }
+    };
     expect(dataModelFromForm(root).root.children!.map((child) => child.path)).toEqual(["order", "people"]);
     expect(findDataKeyProblems(root)).toEqual([]);
   });
 
   it("starts each component from its type's default when there is one", () => {
     const template = (type: string): ComponentNode | undefined =>
-      type === "file" ? { id: "file", type: "file", configuration: { label: "File upload", storage: "base64" } } : undefined;
+      type === "file"
+        ? { id: "file", type: "file", configuration: { label: "File upload", storage: "base64" } }
+        : undefined;
     const model = dataModelFromSample({ scan: { storage: "base64", name: "a.pdf", type: "application/pdf", size: 1 } });
     const [scan] = generateComponents(model.root.children!, { hasType: all, template }).components;
     expect(scan!.node).toEqual({ id: "scan", type: "file", configuration: { label: "Scan", storage: "base64" } });
@@ -251,8 +356,19 @@ describe("planning Add missing and Replace", () => {
     children: {
       content: [
         { id: "name", type: "text", configuration: {} },
-        { id: "address", type: "container", configuration: {}, children: { content: [{ id: "street", type: "text", configuration: {} }] } },
-        { id: "items", type: "panel", configuration: {}, collection: {}, children: { content: [{ id: "sku", type: "text", configuration: {} }] } },
+        {
+          id: "address",
+          type: "container",
+          configuration: {},
+          children: { content: [{ id: "street", type: "text", configuration: {} }] }
+        },
+        {
+          id: "items",
+          type: "panel",
+          configuration: {},
+          collection: {},
+          children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+        },
         { id: "note", type: "text", configuration: {} },
         { id: "reset", type: "button", configuration: {} },
         { id: "send", type: "button", configuration: {} }
@@ -271,7 +387,9 @@ describe("planning Add missing and Replace", () => {
   it("puts each new place under what holds its parent, before the closing buttons", () => {
     const formModel = dataModelFromForm(formRoot());
     const comparison = compareDataModels(formModel, incoming, { hasType: all });
-    expect(comparison.entries.filter((entry) => entry.status === "kind-differs").map((entry) => entry.path)).toEqual(["note"]);
+    expect(comparison.entries.filter((entry) => entry.status === "kind-differs").map((entry) => entry.path)).toEqual([
+      "note"
+    ]);
     const plan = planAddMissing(formRoot(), formModel, comparison, { hasType: all });
     expect(plan.entries.map((entry) => [entry.node.id, entry.parentId, entry.slotId, entry.index])).toEqual([
       ["email", "root", "content", 4],
@@ -291,14 +409,24 @@ describe("planning Add missing and Replace", () => {
       configuration: {},
       children: {
         content: [
-          { id: "items", type: "dataGrid", configuration: {}, collection: { collectionPath: "items" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } }
+          {
+            id: "items",
+            type: "dataGrid",
+            configuration: {},
+            collection: { collectionPath: "items" },
+            children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+          }
         ]
       }
     };
     const formModel = dataModelFromForm(formWithGrid);
     const model = dataModelFromSample({ items: [{ sku: "A", qty: 2 }] });
-    const plan = planAddMissing(formWithGrid, formModel, compareDataModels(formModel, model, { hasType: withGrid }), { hasType: withGrid });
-    expect(plan.entries.map((entry) => [entry.node.id, entry.parentId, entry.slotId])).toEqual([["qty", "items", "content"]]);
+    const plan = planAddMissing(formWithGrid, formModel, compareDataModels(formModel, model, { hasType: withGrid }), {
+      hasType: withGrid
+    });
+    expect(plan.entries.map((entry) => [entry.node.id, entry.parentId, entry.slotId])).toEqual([
+      ["qty", "items", "content"]
+    ]);
     expect(plan.skipped).toEqual([]);
   });
 
@@ -320,18 +448,31 @@ describe("planning Add missing and Replace", () => {
               ]
             }
           },
-          { id: "lines", type: "panel", configuration: {}, collection: { collectionPath: "shipment.lines" }, children: { content: [] } }
+          {
+            id: "lines",
+            type: "panel",
+            configuration: {},
+            collection: { collectionPath: "shipment.lines" },
+            children: { content: [] }
+          }
         ]
       }
     };
     const formModel = dataModelFromForm(stepped);
     const model = dataModelFromSample({ name: "Ada", shipment: { carrier: "UPS", lines: [{ code: "X" }] } });
-    const plan = planAddMissing(stepped, formModel, compareDataModels(formModel, model, { hasType: all }), { hasType: all });
+    const plan = planAddMissing(stepped, formModel, compareDataModels(formModel, model, { hasType: all }), {
+      hasType: all
+    });
     expect(plan.entries.map((entry) => [entry.node.id, entry.parentId])).toEqual([
       ["name", "step_2"],
       ["code", "lines"]
     ]);
-    expect(plan.skipped).toEqual([{ path: "shipment.carrier", reason: "No container on the form stands for shipment, so there is nowhere to put it." }]);
+    expect(plan.skipped).toEqual([
+      {
+        path: "shipment.carrier",
+        reason: "No container on the form stands for shipment, so there is nowhere to put it."
+      }
+    ]);
   });
 
   it("words a skipped place's reason in the builder's catalog", () => {
@@ -341,8 +482,19 @@ describe("planning Add missing and Replace", () => {
       configuration: {},
       children: {
         content: [
-          { id: "steps", type: "steps", configuration: {}, children: { content: [{ id: "step_1", type: "step", configuration: {}, children: { content: [] } }] } },
-          { id: "lines", type: "panel", configuration: {}, collection: { collectionPath: "shipment.lines" }, children: { content: [] } }
+          {
+            id: "steps",
+            type: "steps",
+            configuration: {},
+            children: { content: [{ id: "step_1", type: "step", configuration: {}, children: { content: [] } }] }
+          },
+          {
+            id: "lines",
+            type: "panel",
+            configuration: {},
+            collection: { collectionPath: "shipment.lines" },
+            children: { content: [] }
+          }
         ]
       }
     };
@@ -351,7 +503,10 @@ describe("planning Add missing and Replace", () => {
     const words = new BuilderWords();
     words.locale = "fr";
     words.catalog = { fr: { "dataModel.gen.noContainer": "Aucun conteneur ne représente {path}." } };
-    const plan = planAddMissing(stepped, formModel, compareDataModels(formModel, model, { hasType: all }), { hasType: all, text: words.options() });
+    const plan = planAddMissing(stepped, formModel, compareDataModels(formModel, model, { hasType: all }), {
+      hasType: all,
+      text: words.options()
+    });
     expect(plan.skipped).toEqual([{ path: "shipment.carrier", reason: "Aucun conteneur ne représente shipment." }]);
   });
 
@@ -381,7 +536,9 @@ describe("from a sample to a built form", () => {
   const definitions: ComponentDefinition[] = [
     box("form"),
     ...["text", "textarea", "number", "checkbox", "select", "radio", "checkboxes", "date"].map((type) => leaf(type)),
-    leaf("file", { createDefault: () => ({ id: "file", type: "file", configuration: { label: "File upload", storage: "base64" } }) }),
+    leaf("file", {
+      createDefault: () => ({ id: "file", type: "file", configuration: { label: "File upload", storage: "base64" } })
+    }),
     box("container"),
     box("panel"),
     box("fieldset"),
@@ -390,7 +547,12 @@ describe("from a sample to a built form", () => {
 
   it("builds the form in one undo step, and the form then describes the sample", () => {
     const controller = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "send", type: "button", configuration: { label: "Send" } }] } },
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "send", type: "button", configuration: { label: "Send" } }] }
+      },
       componentDefinitions: definitions
     });
     const sample = dataModelFromSample({
@@ -408,13 +570,30 @@ describe("from a sample to a built form", () => {
     const hasType = (type: string) => controller.hasComponentType(type);
     const options: GenerateOptions = { hasType, template: (type) => controller.componentTemplate(type) };
     const formModel = dataModelFromForm(controller.snapshot());
-    const plan = planAddMissing(controller.snapshot(), formModel, compareDataModels(formModel, sample, { hasType }), options);
+    const plan = planAddMissing(
+      controller.snapshot(),
+      formModel,
+      compareDataModels(formModel, sample, { hasType }),
+      options
+    );
     expect(plan.skipped).toEqual([]);
 
     const result = controller.insertComponents(plan.entries);
     expect(result.ok).toBe(true);
     const built = controller.snapshot();
-    expect(built.children!.content!.map((node) => node.id)).toEqual(["name", "email", "born", "bio", "active", "shipping", "billing", "order", "tags", "scan", "send"]);
+    expect(built.children!.content!.map((node) => node.id)).toEqual([
+      "name",
+      "email",
+      "born",
+      "bio",
+      "active",
+      "shipping",
+      "billing",
+      "order",
+      "tags",
+      "scan",
+      "send"
+    ]);
     expect(findDataKeyProblems(built)).toEqual([]);
 
     // The built form describes the sample: every place present.
@@ -432,9 +611,16 @@ describe("from a sample to a built form", () => {
 describe("a list's row bounds that a data grid cannot hold as they are", () => {
   const rows = { type: "object", properties: { a: { type: "string" } } };
   const grid = (list: Record<string, unknown>) => {
-    const model = dataModelFromJsonSchema({ type: "object", properties: { lines: { type: "array", items: rows, ...list } } });
+    const model = dataModelFromJsonSchema({
+      type: "object",
+      properties: { lines: { type: "array", items: rows, ...list } }
+    });
     const [built] = generateComponents(model.root.children!, { hasType: withGrid }).components;
-    return { node: model.root.children![0]!, configuration: built!.node.configuration as Record<string, unknown>, notes: built!.notes.map((note) => note.code) };
+    return {
+      node: model.root.children![0]!,
+      configuration: built!.node.configuration as Record<string, unknown>,
+      notes: built!.notes.map((note) => note.code)
+    };
   };
 
   it("keeps the fewest rows and drops the most, with a note, when the most is below the fewest", () => {
@@ -465,12 +651,16 @@ describe("a list's row bounds that a data grid cannot hold as they are", () => {
 
 describe("folded bounds that leave no value", () => {
   const read = (schema: Record<string, unknown>) =>
-    dataModelFromJsonSchema({ type: "object", properties: { a: schema } }).root.children![0]!.notes?.map((note) => note.code) ?? [];
+    dataModelFromJsonSchema({ type: "object", properties: { a: schema } }).root.children![0]!.notes?.map(
+      (note) => note.code
+    ) ?? [];
 
   it("are noted for numbers, lengths and lists alike", () => {
     expect(read({ type: "number", allOf: [{ minimum: 10 }, { maximum: 5 }] })).toContain("bounds-disagree");
     expect(read({ type: "string", allOf: [{ minLength: 4 }, { maxLength: 2 }] })).toContain("bounds-disagree");
-    expect(read({ type: "array", items: { type: "string" }, allOf: [{ minItems: 3 }, { maxItems: 1 }] })).toContain("bounds-disagree");
+    expect(read({ type: "array", items: { type: "string" }, allOf: [{ minItems: 3 }, { maxItems: 1 }] })).toContain(
+      "bounds-disagree"
+    );
   });
 
   it("are not noted when a value meets them", () => {

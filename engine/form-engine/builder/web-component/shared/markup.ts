@@ -5,7 +5,14 @@
  */
 import type { InspectorField } from "../../property-editor/inspector-model.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
-import { BUILTIN_ICONS, ICON_FALLBACK_CLASS, defaultIconSet, renderIcon, svgIconMarkup, type IconSet } from "../../../render/icons/icon-set.js";
+import {
+  BUILTIN_ICONS,
+  ICON_FALLBACK_CLASS,
+  defaultIconSet,
+  renderIcon,
+  svgIconMarkup,
+  type IconSet
+} from "../../../render/icons/icon-set.js";
 import { BUILTIN_ICON_ATTRS } from "../../../render/icons/builtin-icons.js";
 import { PALETTE_GLYPH_BODIES, PALETTE_GLYPH_VIEWBOX } from "../palette-glyphs.js";
 import type { DatumIconName } from "../../../render/icons/icon-names.js";
@@ -77,13 +84,13 @@ export function deleteConfirmHtml(pending: DeleteConfirmation | undefined, words
         .map((line) => `<li>${esc(line)}</li>`)
         .join("")}</ul>
 ${
-        dependents.clears === false
-          ? ""
-          : `<label class="db-confirm-also"><input type="checkbox" data-confirm-also-remove aria-describedby="db-confirm-keep" />${esc(
-              builderText("confirm.delete.alsoRemove", undefined, words)
-            )}</label>
+  dependents.clears === false
+    ? ""
+    : `<label class="db-confirm-also"><input type="checkbox" data-confirm-also-remove aria-describedby="db-confirm-keep" />${esc(
+        builderText("confirm.delete.alsoRemove", undefined, words)
+      )}</label>
       <p class="db-confirm-keep" id="db-confirm-keep">${esc(builderText("confirm.delete.dependents.keep", undefined, words))}</p>`
-      }${
+}${
         dependents.tests
           ? `<p class="db-confirm-keep" data-confirm-tests>${esc(builderText(dependents.clears === false ? "confirm.delete.dependents.testsOnly" : "confirm.delete.dependents.testsKept", undefined, words))}</p>`
           : ""
@@ -129,7 +136,10 @@ function heldActionPhrase(action: UnsavedChangesPromptView["action"], words?: Bu
  * `<dialog>` as the delete confirmation (see `CONFIRM_STYLES`). Returns `""` when nothing is
  * pending.
  */
-export function unsavedChangesPromptHtml(prompt: UnsavedChangesPromptView | undefined, words?: BuilderTextOptions): string {
+export function unsavedChangesPromptHtml(
+  prompt: UnsavedChangesPromptView | undefined,
+  words?: BuilderTextOptions
+): string {
   if (!prompt) {
     return "";
   }
@@ -246,8 +256,7 @@ export interface OptionsEditorView {
 
 // --- chrome parts editor -----------------------------------------------
 
-
-  /** The property the parts are written to (`chrome.header`, `chrome.footer`). */
+/** The property the parts are written to (`chrome.header`, `chrome.footer`). */
 /** The part types as the editor names them, in the order its add-part picker offers them. */
 export const CHROME_PART_TYPE_LABELS: ReadonlyArray<{ value: FormChromePartType; label: string }> = [
   { value: "form-title", label: "Form title" },
@@ -316,7 +325,10 @@ export function createChromePart(type: FormChromePartType, taken: Iterable<strin
  * A row key names a part by its indices: `"0"` the first top-level part, `"0.2"` the third
  * part of the first group. The list holding the keyed part, and its index in that list.
  */
-export function chromeListAt(parts: FormChromePart[], key: string): { list: FormChromePart[]; index: number } | undefined {
+export function chromeListAt(
+  parts: FormChromePart[],
+  key: string
+): { list: FormChromePart[]; index: number } | undefined {
   const indices = key.split(".").map((segment) => Number(segment));
   if (indices.length === 0 || indices.some((index) => !Number.isInteger(index) || index < 0)) {
     return undefined;
@@ -354,10 +366,21 @@ export function chromeFieldHtml(field: InspectorField, words?: BuilderTextOption
   const label = (part: FormChromePart): string => chromePartLabel(part, words);
   const names = parts.map((part) =>
     part.type === "group"
-      ? builderText("chromeSummary.groupOf", { parts: part.parts.map(label).join(builderText("common.sep", undefined, words)) || builderText("chromeSummary.empty", undefined, words) }, words)
+      ? builderText(
+          "chromeSummary.groupOf",
+          {
+            parts:
+              part.parts.map(label).join(builderText("common.sep", undefined, words)) ||
+              builderText("chromeSummary.empty", undefined, words)
+          },
+          words
+        )
       : label(part)
   );
-  const summary = names.length === 0 ? builderText("chromeSummary.none", undefined, words) : names.join(builderText("common.sep", undefined, words));
+  const summary =
+    names.length === 0
+      ? builderText("chromeSummary.none", undefined, words)
+      : names.join(builderText("common.sep", undefined, words));
   return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
     <span class="options-summary"><span data-chrome-count>${esc(summary)}</span>
       <button type="button" class="btn" data-chrome-open="${region}" title="${esc(builderText("chromeSummary.open", undefined, words))}">${esc(builderText("chromeSummary.edit", { label: field.label.toLowerCase() }, words))}</button></span></div>${
@@ -400,8 +423,20 @@ interface OptionsEditorCaptions {
 }
 
 function optionsCaptions(kind: OptionsEditorKind, words: BuilderTextOptions | undefined): OptionsEditorCaptions {
-  const t = (part: "noun" | "keyHeader" | "textHeader" | "hint" | "empty" | "newKeyPlaceholder" | "newTextPlaceholder" | "addLabel" | "exportTitle" | "importTitle" | "close"): string =>
-    builderText(`optionsEditor.${kind}.${part}`, undefined, words);
+  const t = (
+    part:
+      | "noun"
+      | "keyHeader"
+      | "textHeader"
+      | "hint"
+      | "empty"
+      | "newKeyPlaceholder"
+      | "newTextPlaceholder"
+      | "addLabel"
+      | "exportTitle"
+      | "importTitle"
+      | "close"
+  ): string => builderText(`optionsEditor.${kind}.${part}`, undefined, words);
   return {
     noun: t("noun"),
     keyHeader: t("keyHeader"),
@@ -431,7 +466,11 @@ function suggestionGroupsHtml(view: OptionsEditorView): string {
   const present = new Set(view.rows.map((row) => row.value.trim()));
   const chip = (entry: OptionsEditorSuggestion): string => {
     const details = entry.parameters?.length
-      ? builderText("optionsEditor.chip.details", { names: entry.parameters.map((name) => `{${name}}`).join(builderText("common.sep", undefined, view.words)) }, view.words)
+      ? builderText(
+          "optionsEditor.chip.details",
+          { names: entry.parameters.map((name) => `{${name}}`).join(builderText("common.sep", undefined, view.words)) },
+          view.words
+        )
       : "";
     const taken = present.has(entry.value);
     // A host's label may already end its sentence; one full stop either way.
@@ -483,7 +522,11 @@ function optionsEditorRowHtml(
   // The help under the option — only once asked for.
   const descriptionCells =
     !messages && view.showDescriptions
-      ? cell("description", builderText("optionsEditor.descriptionOf", { noun, n: index + 1 }, words), row.description ?? "")
+      ? cell(
+          "description",
+          builderText("optionsEditor.descriptionOf", { noun, n: index + 1 }, words),
+          row.description ?? ""
+        )
       : "";
   // A blank option label shows its key on the form, so the key is the placeholder; a blank
   // message shows the page's wording (when the page words the code), which the code is not.
@@ -543,14 +586,17 @@ export function optionsEditorHtml(view: OptionsEditorView): string {
   const kind: OptionsEditorKind = view.kind ?? "options";
   const words = view.words;
   const captions = optionsCaptions(kind, words);
-  const meaningHeader = kind === "messages" ? `<th scope="col">${esc(builderText("optionsEditor.meaning", undefined, words))}</th>` : "";
+  const meaningHeader =
+    kind === "messages" ? `<th scope="col">${esc(builderText("optionsEditor.meaning", undefined, words))}</th>` : "";
   const descriptions = kind === "options" && view.showDescriptions === true;
   const columns = 3 + (kind === "messages" ? 1 : 0) + (descriptions ? 1 : 0);
   const body =
     view.rows.length === 0
       ? `<tr><td colspan="${columns}" class="db-options-empty">${esc(captions.emptyText)}</td></tr>`
       : view.rows.map((row, index) => optionsEditorRowHtml(row, index, view, captions)).join("");
-  const descriptionHeaders = descriptions ? `<th scope="col">${esc(builderText("optionsEditor.description", undefined, words))}</th>` : "";
+  const descriptionHeaders = descriptions
+    ? `<th scope="col">${esc(builderText("optionsEditor.description", undefined, words))}</th>`
+    : "";
   // A line of help under each option is the exception, so its columns come and go on demand.
   const descriptionsToggle =
     kind === "options"
@@ -685,7 +731,10 @@ const PALETTE_GLYPHS: Record<string, DatumIconName> = {
  * `acme-rating`) lands on the glyph its tail names rather than on the generic one.
  */
 export function paletteGlyphName(type: string): DatumIconName {
-  const segments = type.toLowerCase().split(/[\s_-]+/).filter(Boolean);
+  const segments = type
+    .toLowerCase()
+    .split(/[\s_-]+/)
+    .filter(Boolean);
   for (let start = 0; start < segments.length; start++) {
     const match = PALETTE_GLYPHS[segments.slice(start).join("")];
     if (match) {
@@ -706,13 +755,18 @@ export function paletteIconHtml(
   const name = paletteGlyphName(entry.type);
   // The page's set first; for a name it leaves out, the builder's own drawing of that kind of
   // component, and only then the built-in set's one drawing per palette kind.
-  const own = icons === BUILTIN_ICONS ? undefined : icons.icon(name, { size: PALETTE_ICON_SIZE, className: "palette-icon" });
+  const own =
+    icons === BUILTIN_ICONS ? undefined : icons.icon(name, { size: PALETTE_ICON_SIZE, className: "palette-icon" });
   if (own !== undefined) {
     return own;
   }
   const body = (PALETTE_GLYPH_BODIES as Partial<Record<DatumIconName, string>>)[name];
   if (body !== undefined) {
-    return svgIconMarkup({ viewBox: PALETTE_GLYPH_VIEWBOX, body }, { size: PALETTE_ICON_SIZE, className: `palette-icon ${ICON_FALLBACK_CLASS}` }, BUILTIN_ICON_ATTRS);
+    return svgIconMarkup(
+      { viewBox: PALETTE_GLYPH_VIEWBOX, body },
+      { size: PALETTE_ICON_SIZE, className: `palette-icon ${ICON_FALLBACK_CLASS}` },
+      BUILTIN_ICON_ATTRS
+    );
   }
   return renderIcon(icons, name, { size: PALETTE_ICON_SIZE, className: "palette-icon" });
 }
@@ -726,7 +780,11 @@ export interface PaletteEntry {
   group?: string | undefined;
 }
 
-export function paletteHtml(componentTypes: PaletteEntry[], icons: IconSet = defaultIconSet(), words?: BuilderTextOptions): string {
+export function paletteHtml(
+  componentTypes: PaletteEntry[],
+  icons: IconSet = defaultIconSet(),
+  words?: BuilderTextOptions
+): string {
   return componentTypes
     .map(
       (entry) => `
@@ -750,8 +808,21 @@ const PALETTE_GROUPS: ReadonlyArray<{ label: string; types: ReadonlySet<string> 
   {
     label: "Fields",
     types: new Set([
-      "text", "textarea", "email", "password", "phone", "tel", "url", "number", "currency",
-      "date", "time", "datetime", "slider", "file", "signature"
+      "text",
+      "textarea",
+      "email",
+      "password",
+      "phone",
+      "tel",
+      "url",
+      "number",
+      "currency",
+      "date",
+      "time",
+      "datetime",
+      "slider",
+      "file",
+      "signature"
     ])
   },
   {
@@ -763,9 +834,22 @@ const PALETTE_GROUPS: ReadonlyArray<{ label: string; types: ReadonlySet<string> 
   {
     label: "Layout",
     types: new Set([
-      "form", "fieldset", "section", "group", "panel", "container", "tabs", "grid",
+      "form",
+      "fieldset",
+      "section",
+      "group",
+      "panel",
+      "container",
+      "tabs",
+      "grid",
       // `datagrid` is the data grid's type key, `dataGrid`, as the lookup normalizes it.
-      "column", "datagrid", "repeater", "collection", "steps", "step", "wizard",
+      "column",
+      "datagrid",
+      "repeater",
+      "collection",
+      "steps",
+      "step",
+      "wizard",
       "buttongroup"
     ])
   },
@@ -810,9 +894,7 @@ export function paletteGroupForEntry(entry: Pick<PaletteEntry, "type" | "group">
  * order, then host-declared groups in first-appearance order, with "Other" always last —
  * a catch-all reads as an afterthought anywhere else. Within a group, host order is kept.
  */
-export function groupPaletteEntries(
-  componentTypes: PaletteEntry[]
-): Array<{ label: string; entries: PaletteEntry[] }> {
+export function groupPaletteEntries(componentTypes: PaletteEntry[]): Array<{ label: string; entries: PaletteEntry[] }> {
   const byLabel = new Map<string, PaletteEntry[]>();
   for (const entry of componentTypes) {
     const label = paletteGroupForEntry(entry);

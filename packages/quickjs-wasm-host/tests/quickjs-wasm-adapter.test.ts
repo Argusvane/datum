@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  JsonWasmAbi,
-  WasmValidationHost,
-  WASM_ABI_VERSION,
-  type ComponentNode
-} from "@argusvane/datum-engine";
+import { JsonWasmAbi, WasmValidationHost, WASM_ABI_VERSION, type ComponentNode } from "@argusvane/datum-engine";
 
 import {
   certifyWasmPlugin,
@@ -124,25 +119,15 @@ describe("QuickJsWasmHostAdapter", () => {
 
     await expect(
       adapter.instantiate([{ id: "syntax", version: "1.0.0", source: "({ validators: [" }], abi)
-    ).rejects.toSatisfy(
-      (error: unknown) =>
-        error instanceof QuickJsExecutionError && error.code === "compile_error"
-    );
+    ).rejects.toSatisfy((error: unknown) => error instanceof QuickJsExecutionError && error.code === "compile_error");
 
-    await expect(
-      adapter.instantiate([{ id: "scalar", version: "1.0.0", source: "42" }], abi)
-    ).rejects.toSatisfy(
+    await expect(adapter.instantiate([{ id: "scalar", version: "1.0.0", source: "42" }], abi)).rejects.toSatisfy(
       (error: unknown) => error instanceof QuickJsExecutionError && error.code === "not_a_module"
     );
 
     await expect(
-      adapter.instantiate(
-        [{ id: "bad-shape", version: "1.0.0", source: "({ validators: [1, 2] })" }],
-        abi
-      )
-    ).rejects.toSatisfy(
-      (error: unknown) => error instanceof QuickJsExecutionError && error.code === "not_a_module"
-    );
+      adapter.instantiate([{ id: "bad-shape", version: "1.0.0", source: "({ validators: [1, 2] })" }], abi)
+    ).rejects.toSatisfy((error: unknown) => error instanceof QuickJsExecutionError && error.code === "not_a_module");
   });
 
   it("certifies plugin modules", async () => {
@@ -169,7 +154,10 @@ describe("QuickJsWasmHostAdapter", () => {
       children: {
         content: [
           ...ids.map((id) => ({ id, type: "number", configuration: {} }) as ComponentNode),
-          ...Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, type: "number", configuration: {}, rules: { value: sumOf } }) as ComponentNode)
+          ...Array.from(
+            { length: 50 },
+            (_, i) => ({ id: `t${i}`, type: "number", configuration: {}, rules: { value: sumOf } }) as ComponentNode
+          )
         ]
       }
     };
@@ -182,7 +170,10 @@ describe("QuickJsWasmHostAdapter", () => {
     for (let i = 0; i < 50; i += 1) {
       values[`f${i}`] = 1;
     }
-    const payload = abi.serializeContext({ formId: "f1", values, locale: "en", form: bigForm() }, WasmValidationHost.STRICT_POLICY);
+    const payload = abi.serializeContext(
+      { formId: "f1", values, locale: "en", form: bigForm() },
+      WasmValidationHost.STRICT_POLICY
+    );
     const outcome = abi.deserializeOutcome(await instance.run(payload));
     expect(outcome.errors).toEqual([]);
     expect((outcome.values as Record<string, number>).t49).toBe(50);
@@ -195,10 +186,19 @@ describe("QuickJsWasmHostAdapter", () => {
     const abi = new JsonWasmAbi();
     const adapter = new QuickJsWasmHostAdapter();
     const sandbox = await adapter.instantiateSandbox([]);
-    const small = abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
+    const small = abi.serializeContext(
+      { formId: "f1", values: {}, locale: "en", form: root },
+      WasmValidationHost.STRICT_POLICY
+    );
     adapter.runSandbox(sandbox, small);
     expect(sandbox.host.limits.maxEvalMs).toBe(250);
-    adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: bigForm() }, WasmValidationHost.STRICT_POLICY));
+    adapter.runSandbox(
+      sandbox,
+      abi.serializeContext(
+        { formId: "f1", values: {}, locale: "en", form: bigForm() },
+        WasmValidationHost.STRICT_POLICY
+      )
+    );
     expect(sandbox.host.limits.maxEvalMs).toBe(5000);
     sandbox.host.dispose();
 
@@ -206,7 +206,13 @@ describe("QuickJsWasmHostAdapter", () => {
     // finish on a busy machine, where 300 ms could interrupt it.
     const fixed = new QuickJsWasmHostAdapter({ maxEvalMs: 3000 });
     const own = await fixed.instantiateSandbox([]);
-    fixed.runSandbox(own, abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: bigForm() }, WasmValidationHost.STRICT_POLICY));
+    fixed.runSandbox(
+      own,
+      abi.serializeContext(
+        { formId: "f1", values: {}, locale: "en", form: bigForm() },
+        WasmValidationHost.STRICT_POLICY
+      )
+    );
     expect(own.host.limits.maxEvalMs).toBe(3000);
     own.host.dispose();
   }, 60_000);
@@ -227,7 +233,16 @@ describe("QuickJsWasmHostAdapter", () => {
       return seen[0] as number;
     };
     const ask = (padding: number): string =>
-      JSON.stringify({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: { ...root, configuration: { pad: "x".repeat(padding) } } } });
+      JSON.stringify({
+        abi: WASM_ABI_VERSION,
+        op: "check",
+        definition: {
+          id: "f",
+          version: "1",
+          schemaVersion: "1",
+          root: { ...root, configuration: { pad: "x".repeat(padding) } }
+        }
+      });
     const defaults = new QuickJsWasmHostAdapter();
     expect(await budgetAt(defaults, ask(0))).toBe(250);
     const mid = ask(400 * 1024);
@@ -240,21 +255,36 @@ describe("QuickJsWasmHostAdapter", () => {
     const abi = new JsonWasmAbi();
     const adapter = new QuickJsWasmHostAdapter();
     const sandbox = await adapter.instantiateSandbox([]);
-    const small = abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
-    const big = abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: bigForm() }, WasmValidationHost.STRICT_POLICY);
+    const small = abi.serializeContext(
+      { formId: "f1", values: {}, locale: "en", form: root },
+      WasmValidationHost.STRICT_POLICY
+    );
+    const big = abi.serializeContext(
+      { formId: "f1", values: {}, locale: "en", form: bigForm() },
+      WasmValidationHost.STRICT_POLICY
+    );
     adapter.runSandbox(sandbox, small);
     expect(sandbox.host.limits.maxEvalMs).toBe(250);
     adapter.runSandbox(sandbox, big);
     expect(sandbox.host.limits.maxEvalMs).toBe(5000);
     const bigKey = [...(sandbox.budgets?.keys() ?? [])].pop() ?? "";
     // A different value set over the same form hits the same entry.
-    adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f1", values: { f0: 1 }, locale: "en", form: bigForm() }, WasmValidationHost.STRICT_POLICY));
+    adapter.runSandbox(
+      sandbox,
+      abi.serializeContext(
+        { formId: "f1", values: { f0: 1 }, locale: "en", form: bigForm() },
+        WasmValidationHost.STRICT_POLICY
+      )
+    );
     expect(sandbox.host.limits.maxEvalMs).toBe(5000);
     expect(sandbox.budgets?.size).toBe(2);
     // More definitions than the cache holds: the oldest goes, never the whole cache.
     for (let i = 0; i < 20; i += 1) {
       const form: ComponentNode = { id: "form", type: "form", configuration: { n: i }, children: { content: [] } };
-      adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f1", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY));
+      adapter.runSandbox(
+        sandbox,
+        abi.serializeContext({ formId: "f1", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY)
+      );
       adapter.runSandbox(sandbox, big);
     }
     expect(sandbox.budgets?.size).toBe(16);
@@ -267,8 +297,16 @@ describe("QuickJsWasmHostAdapter", () => {
     const abi = new JsonWasmAbi();
     const adapter = new QuickJsWasmHostAdapter();
     const sandbox = await adapter.instantiateSandbox([]);
-    const form: ComponentNode = { id: "form", type: "form", configuration: { label: "L".repeat(2 * 1024 * 1024) }, children: { content: [] } };
-    adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f1", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY));
+    const form: ComponentNode = {
+      id: "form",
+      type: "form",
+      configuration: { label: "L".repeat(2 * 1024 * 1024) },
+      children: { content: [] }
+    };
+    adapter.runSandbox(
+      sandbox,
+      abi.serializeContext({ formId: "f1", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY)
+    );
     const keys = [...(sandbox.budgets?.keys() ?? [])];
     expect(keys).toHaveLength(1);
     expect(keys.every((key) => key.length < 64)).toBe(true);
@@ -284,9 +322,17 @@ describe("QuickJsWasmHostAdapter", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: Array.from({ length: count }, (_, j) => ({ id: `y${j}`, type: "text", configuration: { label: "L".repeat(50) } }) as ComponentNode) }
+      children: {
+        content: Array.from(
+          { length: count },
+          (_, j) => ({ id: `y${j}`, type: "text", configuration: { label: "L".repeat(50) } }) as ComponentNode
+        )
+      }
     });
-    const text = abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: wide(4000) }, WasmValidationHost.STRICT_POLICY);
+    const text = abi.serializeContext(
+      { formId: "f1", values: {}, locale: "en", form: wide(4000) },
+      WasmValidationHost.STRICT_POLICY
+    );
     try {
       // The budget is set before the run; a slow runner may interrupt it, which is not the point here.
       adapter.runSandbox(sandbox, text);
@@ -297,7 +343,23 @@ describe("QuickJsWasmHostAdapter", () => {
     expect(sandbox.host.limits.maxEvalMs).toBeLessThanOrEqual(5000);
     try {
       // A definition this large may not run in the sandbox at all; the budget is set before it does.
-      adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: { id: "form", type: "form", configuration: { label: "L".repeat(6 * 1024 * 1024) }, children: { content: [] } } }, WasmValidationHost.STRICT_POLICY));
+      adapter.runSandbox(
+        sandbox,
+        abi.serializeContext(
+          {
+            formId: "f1",
+            values: {},
+            locale: "en",
+            form: {
+              id: "form",
+              type: "form",
+              configuration: { label: "L".repeat(6 * 1024 * 1024) },
+              children: { content: [] }
+            }
+          },
+          WasmValidationHost.STRICT_POLICY
+        )
+      );
     } catch {
       // not the point
     }
@@ -308,10 +370,14 @@ describe("QuickJsWasmHostAdapter", () => {
     const abi = new JsonWasmAbi();
     // A stand-in program: the host evaluates exactly the text it is handed.
     const adapter = new QuickJsWasmHostAdapter({
-      program: 'globalThis.__datum_run = function () { return \'{"stand":"in"}\'; }; globalThis.__datum_inspect = function () { return "{}"; };'
+      program:
+        'globalThis.__datum_run = function () { return \'{"stand":"in"}\'; }; globalThis.__datum_inspect = function () { return "{}"; };'
     });
     const sandbox = await adapter.instantiateSandbox([]);
-    const text = abi.serializeContext({ formId: "f1", values: {}, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY);
+    const text = abi.serializeContext(
+      { formId: "f1", values: {}, locale: "en", form: root },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(adapter.runSandbox(sandbox, text)).toBe('{"stand":"in"}');
     sandbox.host.dispose();
   }, 60_000);
@@ -330,8 +396,14 @@ describe("QuickJsWasmHostAdapter", () => {
     );
     try {
       const run = (huge: boolean) =>
-        host.run({ context: { formId: "f", values: { email: "a@b.co", notes: huge ? "huge" : "" }, locale: "en", form: root }, policy: WasmValidationHost.STRICT_POLICY });
-      await expect(run(true)).rejects.toMatchObject({ code: "outcome_too_large", message: expect.stringContaining("outcome.tooLarge") });
+        host.run({
+          context: { formId: "f", values: { email: "a@b.co", notes: huge ? "huge" : "" }, locale: "en", form: root },
+          policy: WasmValidationHost.STRICT_POLICY
+        });
+      await expect(run(true)).rejects.toMatchObject({
+        code: "outcome_too_large",
+        message: expect.stringContaining("outcome.tooLarge")
+      });
       expect((await run(false)).errors).toEqual([]);
     } finally {
       host.dispose();

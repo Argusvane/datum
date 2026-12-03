@@ -27,7 +27,10 @@ export interface DatumSummaryOptions {
 /** A summary hook drawn with `options`. */
 export function createDatumSummary(options: DatumSummaryOptions = {}): NonNullable<LiveBinding["summary"]> {
   return (entries: readonly SummaryEntry[], state: SummaryState): TemplateResult => {
-    const level = typeof options.headingLevel === "function" ? options.headingLevel() : (options.headingLevel ?? state.headingLevel);
+    const level =
+      typeof options.headingLevel === "function"
+        ? options.headingLevel()
+        : (options.headingLevel ?? state.headingLevel);
     const items = html`${state.formEntries.map((entry) => html`<li class="datum-form__summary-form-error">${entry.text}</li>`)}${entries.map(
       (entry) =>
         html`<li><a

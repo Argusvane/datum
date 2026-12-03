@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { COVERABLE_KINDS, coverageOf, coversRule, type CoveredScenario, type CoverageScenarioStatus } from "../../form-engine/builder/logic/coverage.js";
+import {
+  COVERABLE_KINDS,
+  coverageOf,
+  coversRule,
+  type CoveredScenario,
+  type CoverageScenarioStatus
+} from "../../form-engine/builder/logic/coverage.js";
 import { buildLogicModel } from "../../form-engine/builder/logic/logic-model.js";
 import type { LogicRule } from "../../form-engine/builder/logic/logic-types.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
@@ -13,7 +19,12 @@ import { SLOW_FACTOR } from "../slow-machine.js";
 
 // One rule of every coverable kind, plus a default, a filter and a gate that the report must
 // leave out (the language has no expectation for them).
-const LAYOUT_ROOT = { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } };
+const LAYOUT_ROOT = {
+  id: "document",
+  type: "pdf-document",
+  configuration: {},
+  children: { body: [], header: [], footer: [] }
+};
 
 const FORM = {
   id: "coverage-form",
@@ -42,14 +53,28 @@ const FORM = {
         },
         { id: "total", type: "number", configuration: { label: "Total" }, rules: { value: "count + 1" } },
         { id: "count", type: "number", configuration: { label: "Count" } },
-        { id: "region", type: "select", configuration: { label: "Region" }, rules: { filter: 'row.region != "north"' } },
+        {
+          id: "region",
+          type: "select",
+          configuration: { label: "Region" },
+          rules: { filter: 'row.region != "north"' }
+        },
         {
           id: "kids",
           type: "dataGrid",
           configuration: { label: "Kids" },
           collection: { collectionPath: "kids" },
           rules: { minRows: "1", maxRows: "3" },
-          children: { content: [{ id: "kid_name", type: "text", configuration: { label: "Kid name" }, rules: { visibleWhen: "flag = true" } }] }
+          children: {
+            content: [
+              {
+                id: "kid_name",
+                type: "text",
+                configuration: { label: "Kid name" },
+                rules: { visibleWhen: "flag = true" }
+              }
+            ]
+          }
         },
         {
           id: "wizard",
@@ -58,7 +83,13 @@ const FORM = {
           children: {
             content: [
               { id: "one", type: "step", configuration: { label: "One" }, children: { content: [] } },
-              { id: "two", type: "step", configuration: { label: "Two" }, rules: { visibleWhen: "flag = true" }, children: { content: [] } },
+              {
+                id: "two",
+                type: "step",
+                configuration: { label: "Two" },
+                rules: { visibleWhen: "flag = true" },
+                children: { content: [] }
+              },
               {
                 id: "three",
                 type: "step",
@@ -70,7 +101,12 @@ const FORM = {
           }
         },
         // A stored segment that is not the id: the scenario names the data key.
-        { id: "reference_id", type: "text", configuration: { label: "Reference", dataKey: "ref" }, rules: { visibleWhen: "flag = true" } }
+        {
+          id: "reference_id",
+          type: "text",
+          configuration: { label: "Reference", dataKey: "ref" },
+          rules: { visibleWhen: "flag = true" }
+        }
       ]
     }
   },
@@ -153,7 +189,10 @@ function scenariosOf(source: string): FormTestScenario[] {
 const ALL = scenariosOf(SOURCE);
 
 function covered(status: CoverageScenarioStatus = "passed", only?: readonly string[]): CoveredScenario[] {
-  return ALL.filter((scenario) => only === undefined || only.includes(scenario.name)).map((scenario) => ({ scenario, status }));
+  return ALL.filter((scenario) => only === undefined || only.includes(scenario.name)).map((scenario) => ({
+    scenario,
+    status
+  }));
 }
 
 function ruleOf(report: ReturnType<typeof coverageOf>, id: string) {
@@ -171,7 +210,9 @@ describe("coverageOf", () => {
     const model = buildLogicModel(FORM.root, { definition: FORM });
     const expected = model.rules.filter((rule) => COVERABLE_KINDS.includes(rule.kind)).map((rule) => rule.id);
     expect(report.rules.map((rule) => rule.id)).toEqual(expected);
-    expect(report.rules.map((rule) => rule.kind)).toEqual(model.rules.filter((rule) => COVERABLE_KINDS.includes(rule.kind)).map((rule) => rule.kind));
+    expect(report.rules.map((rule) => rule.kind)).toEqual(
+      model.rules.filter((rule) => COVERABLE_KINDS.includes(rule.kind)).map((rule) => rule.kind)
+    );
   });
 
   it("covers every kind the table names, journeys and layouts included", () => {
@@ -183,7 +224,9 @@ describe("coverageOf", () => {
     expect(ids).not.toContain("form:needed:defaultValue");
     expect(ids).not.toContain("form:region:filter");
     expect(ids).not.toContain("form:three:navigationGating");
-    expect(buildLogicModel(FORM.root, { definition: FORM }).rules.map((rule) => rule.kind)).toEqual(expect.arrayContaining(["default", "filter", "gate"]));
+    expect(buildLogicModel(FORM.root, { definition: FORM }).rules.map((rule) => rule.kind)).toEqual(
+      expect.arrayContaining(["default", "filter", "gate"])
+    );
   });
 
   it("names, per rule, the scenarios that reach it by the expectation the table names", () => {
@@ -209,7 +252,12 @@ describe("coverageOf", () => {
 
   it("carries the model's target, formula and a flattened sentence", () => {
     const shown = ruleOf(report, "form:shown:visibleWhen");
-    expect(shown).toMatchObject({ kind: "show", ruleKey: "visibleWhen", formula: "flag = true", target: { id: "shown", label: "Shown", type: "text" } });
+    expect(shown).toMatchObject({
+      kind: "show",
+      ruleKey: "visibleWhen",
+      formula: "flag = true",
+      target: { id: "shown", label: "Shown", type: "text" }
+    });
     expect(typeof shown.sentence).toBe("string");
     expect(shown.sentence).toContain("Shown");
     expect(shown.sentence).toContain("Flag");
@@ -245,7 +293,10 @@ describe("coverageOf", () => {
 
   it("lists scenarios in the order given", () => {
     const reversed = [...covered("passed", ["calculates by value", "calculates by formula"])].reverse();
-    expect(ruleOf(coverageOf(FORM, reversed), "form:total:value").scenarios).toEqual(["calculates by formula", "calculates by value"]);
+    expect(ruleOf(coverageOf(FORM, reversed), "form:total:value").scenarios).toEqual([
+      "calculates by formula",
+      "calculates by value"
+    ]);
   });
 });
 
@@ -275,11 +326,14 @@ describe("coverageOf text", () => {
     const text = { locale: "fr", catalog: { fr: { "rule.show.when": "Afficher {target} quand {condition}" } } };
     const french = coverageOf(FORM, covered("passed"), { text });
     const english = coverageOf(FORM, covered("passed"));
-    const shown = (report: ReturnType<typeof coverageOf>): string => report.rules.find((rule) => rule.id === "form:shown:visibleWhen")!.sentence;
+    const shown = (report: ReturnType<typeof coverageOf>): string =>
+      report.rules.find((rule) => rule.id === "form:shown:visibleWhen")!.sentence;
     expect(shown(french)).toMatch(/^Afficher Shown quand /);
     expect(shown(english)).toMatch(/^Show Shown when /);
     // Only the words change: the same rules, pins and counts.
-    expect(french.rules.map((rule) => [rule.id, rule.scenarios])).toEqual(english.rules.map((rule) => [rule.id, rule.scenarios]));
+    expect(french.rules.map((rule) => [rule.id, rule.scenarios])).toEqual(
+      english.rules.map((rule) => [rule.id, rule.scenarios])
+    );
     expect([french.tested, french.untested]).toEqual([english.tested, english.untested]);
   });
 });
@@ -299,7 +353,8 @@ describe("coverageOf signatures", () => {
     };
     const definition = { id: "plugin", version: "1.0.0", schemaVersion: "1.0.0", root } as unknown as FormDefinition;
     const signatures = [...formulaFunctionSignatures(), { name: "isPrime", min: 1, max: 1 }];
-    const sentence = (report: ReturnType<typeof coverageOf>): string => report.rules.find((rule) => rule.id === "form:odd:visibleWhen")!.sentence;
+    const sentence = (report: ReturnType<typeof coverageOf>): string =>
+      report.rules.find((rule) => rule.id === "form:odd:visibleWhen")!.sentence;
     expect(sentence(coverageOf(definition, [], { signatures }))).toBe("Show Odd when isPrime(Count)");
     // Without them the call does not parse, and the rule reads as its text.
     expect(sentence(coverageOf(definition, []))).toBe("Show Odd when isPrime(count)");
@@ -315,7 +370,13 @@ describe("coversRule, by kind", () => {
     }
     return found;
   };
-  const one = (lines: string): FormTestScenario => scenariosOf(`test "t"\n${lines.split("\n").map((line) => `  ${line}`).join("\n")}`)[0]!;
+  const one = (lines: string): FormTestScenario =>
+    scenariosOf(
+      `test "t"\n${lines
+        .split("\n")
+        .map((line) => `  ${line}`)
+        .join("\n")}`
+    )[0]!;
 
   it("reads the visible and hidden states for show, hide and step visibility, either way round", () => {
     expect(coversRule(rule("form:shown:visibleWhen"), one("expect shown hidden"))).toBe(true);
@@ -376,7 +437,14 @@ describe("coversRule, by kind", () => {
           {
             id: "j1",
             pages: [
-              { id: "p1", components: ["flag"], routes: [{ when: "flag = true", to: "p3" }, { when: "flag = false", to: "$end" }] },
+              {
+                id: "p1",
+                components: ["flag"],
+                routes: [
+                  { when: "flag = true", to: "p3" },
+                  { when: "flag = false", to: "$end" }
+                ]
+              },
               { id: "p2", components: ["shown"] },
               { id: "p3", components: ["total"] }
             ]
@@ -395,12 +463,22 @@ describe("coversRule, by kind", () => {
     const twoModel = buildLogicModel(TWO.root, { definition: TWO });
     const ruleIn = (id: string): LogicRule => twoModel.rules.find((candidate) => candidate.id === id) as LogicRule;
     const names = (source: string, rule: string, status: CoverageScenarioStatus = "passed"): string[] =>
-      ruleOf(coverageOf(TWO, scenariosOf(source).map((scenario) => ({ scenario, status }))), rule).scenarios;
+      ruleOf(
+        coverageOf(
+          TWO,
+          scenariosOf(source).map((scenario) => ({ scenario, status }))
+        ),
+        rule
+      ).scenarios;
 
     it("credits a route rule only to a scenario that ran its journey", () => {
-      expect(names('test "a"\n  given journey = j1\n  expect path = (p1, p3)', "journeys:j1:p1:route:0")).toEqual(["a"]);
+      expect(names('test "a"\n  given journey = j1\n  expect path = (p1, p3)', "journeys:j1:p1:route:0")).toEqual([
+        "a"
+      ]);
       expect(names('test "a"\n  given journey = j1\n  expect path = (p1, p3)', "journeys:j2:p1:route:0")).toEqual([]);
-      expect(names('test "b"\n  given journey = j2\n  expect path = (p1, p3)', "journeys:j2:p1:route:0")).toEqual(["b"]);
+      expect(names('test "b"\n  given journey = j2\n  expect path = (p1, p3)', "journeys:j2:p1:route:0")).toEqual([
+        "b"
+      ]);
       expect(names('test "b"\n  given journey = j2\n  expect path = (p1, p3)', "journeys:j1:p1:route:0")).toEqual([]);
     });
 
@@ -435,23 +513,41 @@ describe("coversRule, by kind", () => {
   it("covers nothing of the kinds the language cannot reach", () => {
     const rules = ["form:needed:defaultValue", "form:region:filter", "form:three:navigationGating"];
     for (const id of rules) {
-      expect(coversRule(rule(id), one("expect needed empty\nexpect region visible\nexpect three visible")), id).toBe(false);
+      expect(coversRule(rule(id), one("expect needed empty\nexpect region visible\nexpect three visible")), id).toBe(
+        false
+      );
     }
   });
 
   it("ignores actions: only an expectation reaches a rule", () => {
-    expect(coversRule(rule("form:shown:visibleWhen"), one("set shown = \"x\""))).toBe(false);
+    expect(coversRule(rule("form:shown:visibleWhen"), one('set shown = "x"'))).toBe(false);
   });
 });
 
 describe("coverage of a large form", () => {
   it("reads each scenario once, not once per rule: 1,500 rules by 300 scenarios of 40 lines in a bounded time", () => {
-    const fields = Array.from({ length: 1500 }, (_, index) => ({ id: `f${index}`, type: "text", configuration: { label: `F${index}` }, rules: { visibleWhen: `f${(index + 1) % 1500} = "x"` } }));
-    const definition: FormDefinition = { id: "big", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: fields } } };
+    const fields = Array.from({ length: 1500 }, (_, index) => ({
+      id: `f${index}`,
+      type: "text",
+      configuration: { label: `F${index}` },
+      rules: { visibleWhen: `f${(index + 1) % 1500} = "x"` }
+    }));
+    const definition: FormDefinition = {
+      id: "big",
+      version: "1",
+      schemaVersion: "1",
+      root: { id: "root", type: "form", configuration: {}, children: { content: fields } }
+    };
     const sources = Array.from({ length: 300 }, (_, s) =>
-      ['test "s' + s + '"', ...Array.from({ length: 40 }, (_, line) => `  expect f${(s * 40 + line) % 1500} visible`)].join("\n")
+      [
+        'test "s' + s + '"',
+        ...Array.from({ length: 40 }, (_, line) => `  expect f${(s * 40 + line) % 1500} visible`)
+      ].join("\n")
     );
-    const scenarios: CoveredScenario[] = sources.map((source) => ({ scenario: kernelParseFormTests(source, []).scenarios[0]!, status: "passed" }));
+    const scenarios: CoveredScenario[] = sources.map((source) => ({
+      scenario: kernelParseFormTests(source, []).scenarios[0]!,
+      status: "passed"
+    }));
     expect(scenarios).toHaveLength(300);
     const started = Date.now();
     const report = coverageOf(definition, scenarios);

@@ -8,7 +8,13 @@
  * kernel's answer, given fonts and measurements; the engine deliberately does not know.
  */
 import type { TextDirection } from "../../core/accessibility/accessibility-semantics.js";
-import type { PdfAClaim, PdfAssetSource, PdfAttachmentPolicy, PdfBoxAnchor, ResolvedPdfPageSetup } from "../../core/schema/pdf-layout.js";
+import type {
+  PdfAClaim,
+  PdfAssetSource,
+  PdfAttachmentPolicy,
+  PdfBoxAnchor,
+  ResolvedPdfPageSetup
+} from "../../core/schema/pdf-layout.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
 import type {
   PdfBoxSettings,
@@ -149,14 +155,7 @@ export interface PdfLabelValueBlock extends PdfBlockBase {
   width?: number;
 }
 
-export type PdfFormFieldKind =
-  | "text"
-  | "multiline"
-  | "checkbox"
-  | "radio"
-  | "dropdown"
-  | "listbox"
-  | "signature";
+export type PdfFormFieldKind = "text" | "multiline" | "checkbox" | "radio" | "dropdown" | "listbox" | "signature";
 
 export interface PdfFormFieldOption {
   value: string;
@@ -270,9 +269,7 @@ export interface PdfTableBlock extends PdfBlockBase {
 }
 
 /** Image bytes the kernel embeds, or a URL the host resolves into bytes before the request. */
-export type PdfImageResource =
-  | { type: "image/png" | "image/jpeg"; data: string }
-  | { url: string };
+export type PdfImageResource = { type: "image/png" | "image/jpeg"; data: string } | { url: string };
 
 export interface PdfImageBlock extends PdfBlockBase {
   kind: "image";
@@ -409,9 +406,12 @@ export interface PdfPendingAttachment extends Omit<PdfAttachment, "data"> {
  * bytes a host storage returned keeps its envelope's `size` as `declaredSize`, so the kernel can
  * refuse bytes that disagree with it (`file.sizeMismatch`).
  */
-export type PdfDocumentAttachment = (PdfAttachment & { componentId?: string; declaredSize?: number }) | PdfPendingAttachment;
+export type PdfDocumentAttachment =
+  (PdfAttachment & { componentId?: string; declaredSize?: number }) | PdfPendingAttachment;
 
-export function isResolvedPdfAttachment(attachment: PdfDocumentAttachment): attachment is PdfAttachment & { componentId?: string; declaredSize?: number } {
+export function isResolvedPdfAttachment(
+  attachment: PdfDocumentAttachment
+): attachment is PdfAttachment & { componentId?: string; declaredSize?: number } {
   return "data" in attachment && typeof attachment.data === "string";
 }
 
@@ -458,7 +458,8 @@ function validLimit(value: unknown): number | undefined {
 /** The limits in force: each of the layout's whole numbers of 1 or more, at most {@link PDF_RENDER_LIMIT_CEILING}, else the default. */
 export function resolvePdfRenderLimits(setting: unknown): PdfRenderLimits {
   const record = typeof setting === "object" && setting !== null ? (setting as Record<string, unknown>) : {};
-  const pick = (value: unknown, fallback: number, ceiling: number): number => Math.min(validLimit(value) ?? fallback, ceiling);
+  const pick = (value: unknown, fallback: number, ceiling: number): number =>
+    Math.min(validLimit(value) ?? fallback, ceiling);
   return {
     pages: pick(record.pages, DEFAULT_PDF_RENDER_LIMITS.pages, PDF_RENDER_LIMIT_CEILING.pages),
     answerChars: pick(record.answerChars, DEFAULT_PDF_RENDER_LIMITS.answerChars, PDF_RENDER_LIMIT_CEILING.answerChars)
@@ -468,7 +469,9 @@ export function resolvePdfRenderLimits(setting: unknown): PdfRenderLimits {
 /** The `limits` keys a layout asked for past the ceiling. */
 export function pdfRenderLimitsOverCeiling(setting: unknown): Array<keyof PdfRenderLimits> {
   const record = typeof setting === "object" && setting !== null ? (setting as Record<string, unknown>) : {};
-  return (["pages", "answerChars"] as const).filter((key) => (validLimit(record[key]) ?? 0) > PDF_RENDER_LIMIT_CEILING[key]);
+  return (["pages", "answerChars"] as const).filter(
+    (key) => (validLimit(record[key]) ?? 0) > PDF_RENDER_LIMIT_CEILING[key]
+  );
 }
 
 export interface PdfDocument {

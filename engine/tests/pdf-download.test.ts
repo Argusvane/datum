@@ -26,11 +26,21 @@ const service = vi.hoisted(() => ({ renderOptions: [] as Array<Record<string, un
 vi.mock("../form-engine/render/pdf/pdf-service.js", () => ({
   renderFormPdf: async (_runtime: unknown, _context: unknown, options: Record<string, unknown>) => {
     service.renderOptions.push(options);
-    return { bytes: new Uint8Array([37, 80, 68, 70]), warnings: [], fileName: "f-summary.pdf", layoutId: "summary", layoutChoice: "id", pageCount: 1 };
+    return {
+      bytes: new Uint8Array([37, 80, 68, 70]),
+      warnings: [],
+      fileName: "f-summary.pdf",
+      layoutId: "summary",
+      layoutChoice: "id",
+      pageCount: 1
+    };
   }
 }));
 
-const urlStatics = URL as unknown as { createObjectURL: ((blob: Blob) => string) | undefined; revokeObjectURL?: (url: string) => void };
+const urlStatics = URL as unknown as {
+  createObjectURL: ((blob: Blob) => string) | undefined;
+  revokeObjectURL?: (url: string) => void;
+};
 const hadOwnCreateObjectURL = Object.prototype.hasOwnProperty.call(URL, "createObjectURL");
 const ownCreateObjectURL = hadOwnCreateObjectURL ? urlStatics.createObjectURL : undefined;
 urlStatics.createObjectURL = undefined;
@@ -164,10 +174,18 @@ describe("the renderer element's downloadPdf", () => {
     const definition = {
       id: "f",
       version: "1",
-      root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+      root: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+      }
     };
     const renderer = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
-    renderer.runtime = new FormRuntime(definition as never, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+    renderer.runtime = new FormRuntime(definition as never, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([])
+    });
     renderer.pdfProvider = {} as never;
     document.body.append(renderer);
     return renderer;
@@ -181,7 +199,12 @@ describe("the renderer element's downloadPdf", () => {
       event.preventDefault();
     });
 
-    const result = await renderer.downloadPdf({ layoutId: "summary", locale: "en", trigger: "agent", agent: provenance });
+    const result = await renderer.downloadPdf({
+      layoutId: "summary",
+      locale: "en",
+      trigger: "agent",
+      agent: provenance
+    });
 
     expect(service.renderOptions).toHaveLength(1);
     const rendered = service.renderOptions[0]!;

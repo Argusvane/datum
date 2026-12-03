@@ -50,7 +50,12 @@ export function renderMenu(shell: ShellInternals): void {
     return;
   }
   title.textContent = modeTabLabel(shell, shell.modeMap.get(PRIMARY_BUILDER_MODE)!);
-  const saved = shell.saveStateValue === "unsaved" ? shell.words.text("shell.menu.unsaved") : shell.saveStateValue === "saved" ? shell.words.text("shell.menu.saved") : "";
+  const saved =
+    shell.saveStateValue === "unsaved"
+      ? shell.words.text("shell.menu.unsaved")
+      : shell.saveStateValue === "saved"
+        ? shell.words.text("shell.menu.saved")
+        : "";
   state.textContent = saved;
   state.hidden = saved === "";
   sections.innerHTML = phoneMenuSectionsHtml(phoneMenuSections(shell), shell.words);
@@ -89,22 +94,62 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
       attributes: { "data-menu-mode": mode!.id, "data-menu-document": document.id }
     }));
     if (shell.activeMode !== shell.modeMap.get(PRIMARY_BUILDER_MODE)) {
-      rows.push({ go: "overview", label: shell.words.text(workspace === "pdf" ? "shell.menu.allLayouts" : "shell.menu.allJourneys"), icon: PHONE_MENU_ICONS.overview });
+      rows.push({
+        go: "overview",
+        label: shell.words.text(workspace === "pdf" ? "shell.menu.allLayouts" : "shell.menu.allJourneys"),
+        icon: PHONE_MENU_ICONS.overview
+      });
     }
-    sections.push({ id: "documents", heading: shell.words.text(workspace === "pdf" ? "shell.menu.layouts" : "shell.menu.journeys"), rows });
+    sections.push({
+      id: "documents",
+      heading: shell.words.text(workspace === "pdf" ? "shell.menu.layouts" : "shell.menu.journeys"),
+      rows
+    });
     const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
     if (mode && shell.activeMode === mode && active?.document && documents) {
       const list = documents.list();
       const place = list.findIndex((document) => document.id === active.document!.id);
       const actions: PhoneMenuRow[] = [];
-      if (documents.rename) actions.push({ go: "docaction:rename", label: shell.words.text("shell.doc.rename"), icon: PHONE_MENU_ICONS.rename });
-      if (documents.duplicate) actions.push({ go: "docaction:duplicate", label: shell.words.text("shell.doc.duplicate"), icon: PHONE_MENU_ICONS.duplicate });
+      if (documents.rename)
+        actions.push({
+          go: "docaction:rename",
+          label: shell.words.text("shell.doc.rename"),
+          icon: PHONE_MENU_ICONS.rename
+        });
+      if (documents.duplicate)
+        actions.push({
+          go: "docaction:duplicate",
+          label: shell.words.text("shell.doc.duplicate"),
+          icon: PHONE_MENU_ICONS.duplicate
+        });
       if (documents.move) {
-        actions.push({ go: "docaction:move-up", label: shell.words.text("shell.doc.moveUp"), icon: PHONE_MENU_ICONS.up, disabled: place <= 0 });
-        actions.push({ go: "docaction:move-down", label: shell.words.text("shell.doc.moveDown"), icon: PHONE_MENU_ICONS.down, disabled: place < 0 || place >= list.length - 1 });
+        actions.push({
+          go: "docaction:move-up",
+          label: shell.words.text("shell.doc.moveUp"),
+          icon: PHONE_MENU_ICONS.up,
+          disabled: place <= 0
+        });
+        actions.push({
+          go: "docaction:move-down",
+          label: shell.words.text("shell.doc.moveDown"),
+          icon: PHONE_MENU_ICONS.down,
+          disabled: place < 0 || place >= list.length - 1
+        });
       }
-      if (documents.setDefault) actions.push({ go: "docaction:default", label: shell.words.text("shell.doc.setDefault"), icon: PHONE_MENU_ICONS.star, disabled: active.document.isDefault === true });
-      if (documents.remove) actions.push({ go: "docaction:remove", label: shell.words.text("shell.doc.delete"), icon: PHONE_MENU_ICONS.delete, danger: true });
+      if (documents.setDefault)
+        actions.push({
+          go: "docaction:default",
+          label: shell.words.text("shell.doc.setDefault"),
+          icon: PHONE_MENU_ICONS.star,
+          disabled: active.document.isDefault === true
+        });
+      if (documents.remove)
+        actions.push({
+          go: "docaction:remove",
+          label: shell.words.text("shell.doc.delete"),
+          icon: PHONE_MENU_ICONS.delete,
+          danger: true
+        });
       sections.push({ id: "document", heading: shell.words.text("shell.menu.thisDocument", { noun }), rows: actions });
     }
   }
@@ -114,13 +159,26 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
   // A designer's document is tried too; its zoom rows follow.
   if (canvasTryable(shell)) {
     const trying = shell.canvasEl.previewing;
-    canvasRows.push({ go: "try", label: shell.words.text(trying ? "shell.menu.backToEditing" : textKey(shell, "shell.menu.tryIt")), icon: PHONE_MENU_ICONS.try });
+    canvasRows.push({
+      go: "try",
+      label: shell.words.text(trying ? "shell.menu.backToEditing" : textKey(shell, "shell.menu.tryIt")),
+      icon: PHONE_MENU_ICONS.try
+    });
     if (trying && shell.featureEnabled("try-it")) {
-      canvasRows.push({ go: "panel:settings", label: shell.words.text("shell.menu.trySettings"), icon: PHONE_MENU_ICONS.settings });
+      canvasRows.push({
+        go: "panel:settings",
+        label: shell.words.text("shell.menu.trySettings"),
+        icon: PHONE_MENU_ICONS.settings
+      });
     }
   }
   if (formCanvas || designer) {
-    canvasRows.push({ go: "show-hidden", label: shell.words.text("shell.menu.showHidden"), icon: PHONE_MENU_ICONS.hidden, checked: controller.showHiddenComponents() });
+    canvasRows.push({
+      go: "show-hidden",
+      label: shell.words.text("shell.menu.showHidden"),
+      icon: PHONE_MENU_ICONS.hidden,
+      checked: controller.showHiddenComponents()
+    });
   }
   if (designer && controller.sheetWidth() !== undefined) {
     canvasRows.push({ go: "zoom:in", label: shell.words.text("shell.menu.zoomIn"), icon: PHONE_MENU_ICONS.zoomIn });
@@ -134,10 +192,25 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
     id: "file",
     heading: shell.words.text("shell.menu.file"),
     rows: [
-      ...(supplied.save ? [{ go: "file:save", label: shell.words.text("shell.file.save"), icon: PHONE_MENU_ICONS.save, ...(shell.coarsePointer ? {} : { shortcut: apple ? "⌘S" : "Ctrl+S" }) }] : []),
-      ...(supplied.new ? [{ go: "file:new", label: shell.words.text("shell.file.new"), icon: PHONE_MENU_ICONS.new }] : []),
-      ...(supplied.open ? [{ go: "file:open", label: shell.words.text("shell.file.open"), icon: PHONE_MENU_ICONS.open }] : []),
-      ...(supplied.download ? [{ go: "file:download", label: shell.words.text("shell.file.download"), icon: PHONE_MENU_ICONS.download }] : [])
+      ...(supplied.save
+        ? [
+            {
+              go: "file:save",
+              label: shell.words.text("shell.file.save"),
+              icon: PHONE_MENU_ICONS.save,
+              ...(shell.coarsePointer ? {} : { shortcut: apple ? "⌘S" : "Ctrl+S" })
+            }
+          ]
+        : []),
+      ...(supplied.new
+        ? [{ go: "file:new", label: shell.words.text("shell.file.new"), icon: PHONE_MENU_ICONS.new }]
+        : []),
+      ...(supplied.open
+        ? [{ go: "file:open", label: shell.words.text("shell.file.open"), icon: PHONE_MENU_ICONS.open }]
+        : []),
+      ...(supplied.download
+        ? [{ go: "file:download", label: shell.words.text("shell.file.download"), icon: PHONE_MENU_ICONS.download }]
+        : [])
     ]
   });
   const fullWindowOffered = shell.fullWindow || !shell.hasAttribute("no-full-window");
@@ -146,13 +219,32 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
     heading: shell.words.text("shell.menu.tools"),
     rows: [
       ...(shell.featureEnabled("palette")
-        ? [{ go: "search", label: shell.words.text("shell.menu.search"), icon: PHONE_MENU_ICONS.search, ...(shell.coarsePointer ? {} : { shortcut: apple ? "⌘K" : "Ctrl+K" }) }]
+        ? [
+            {
+              go: "search",
+              label: shell.words.text("shell.menu.search"),
+              icon: PHONE_MENU_ICONS.search,
+              ...(shell.coarsePointer ? {} : { shortcut: apple ? "⌘K" : "Ctrl+K" })
+            }
+          ]
         : []),
       ...(fullWindowOffered
-        ? [{ go: "full-window", label: shell.words.text(shell.fullWindow ? "shell.bar.leaveFullWindow" : "shell.bar.fullWindow"), icon: shell.fullWindow ? PHONE_MENU_ICONS.leaveFullWindow : PHONE_MENU_ICONS.fullWindow }]
+        ? [
+            {
+              go: "full-window",
+              label: shell.words.text(shell.fullWindow ? "shell.bar.leaveFullWindow" : "shell.bar.fullWindow"),
+              icon: shell.fullWindow ? PHONE_MENU_ICONS.leaveFullWindow : PHONE_MENU_ICONS.fullWindow
+            }
+          ]
         : []),
       ...(schemeToggleOffered(shell)
-        ? [{ go: "scheme", label: shell.words.text(shell.scheme === "dark" ? "shell.menu.lightMode" : "shell.menu.darkMode"), icon: shell.scheme === "dark" ? PHONE_MENU_ICONS.lightMode : PHONE_MENU_ICONS.darkMode }]
+        ? [
+            {
+              go: "scheme",
+              label: shell.words.text(shell.scheme === "dark" ? "shell.menu.lightMode" : "shell.menu.darkMode"),
+              icon: shell.scheme === "dark" ? PHONE_MENU_ICONS.lightMode : PHONE_MENU_ICONS.darkMode
+            }
+          ]
         : [])
     ]
   });
@@ -176,7 +268,10 @@ export function onMenuGo(shell: ShellInternals, row: HTMLElement): void {
     // Asked in place, under the row (see removeNoteHtml); the drawer stays up meanwhile.
     const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
     if (active?.document && !row.nextElementSibling?.hasAttribute("data-remove-note")) {
-      row.insertAdjacentHTML("afterend", removeNoteHtml(shell, active.mode, active.document, "data-menu-go=\"docaction:remove\"", "data-menu-remove-keep"));
+      row.insertAdjacentHTML(
+        "afterend",
+        removeNoteHtml(shell, active.mode, active.document, 'data-menu-go="docaction:remove"', "data-menu-remove-keep")
+      );
     }
     row.nextElementSibling?.querySelector<HTMLElement>("[data-menu-remove-keep]")?.focus();
     return;

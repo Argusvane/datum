@@ -10,10 +10,18 @@ const FORM: FormDefinition = {
   id: "f",
   version: "1",
   schemaVersion: "1",
-  root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { required: true } }] } }
+  root: {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "name", type: "text", configuration: { required: true } }] }
+  }
 };
 const env = (values: Record<string, unknown>) => ({
-  versionContext: { form: { id: "f", version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "f", version: "1" },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale: "en", values }
 });
 
@@ -29,7 +37,10 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
         const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
         await service.register(FORM);
         const bad = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "" }) as never });
-        const good = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "Ada" }) as never });
+        const good = await service.receive({
+          submissionKey: crypto.randomUUID(),
+          document: env({ name: "Ada" }) as never
+        });
         verdicts.push([bad.record.status, ...bad.errors.map((error) => error.code), good.record.status]);
       }
       expect(verdicts[0]).toEqual(["rejected", "required", "accepted"]);
@@ -44,7 +55,9 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
   it.each(["killSlackMs", "bootTimeoutMs", "maxWasmHeapBytes", "maxOldGenerationSizeMb"] as const)(
     "refuses %s with worker false, naming it, since only the worker has it",
     async (name) => {
-      await expect(createQuickJsValidator({ worker: false, [name]: 1000 })).rejects.toThrow(new RegExp(`"${name}".*only on the worker`));
+      await expect(createQuickJsValidator({ worker: false, [name]: 1000 })).rejects.toThrow(
+        new RegExp(`"${name}".*only on the worker`)
+      );
     }
   );
 
@@ -64,7 +77,10 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
         await service.register(FORM);
         const statuses: string[] = [];
         for (const name of ["Ada", "Grace", "Edsger"]) {
-          const received = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name }) as never });
+          const received = await service.receive({
+            submissionKey: crypto.randomUUID(),
+            document: env({ name }) as never
+          });
           statuses.push([received.record.status, ...received.errors.map((error) => error.code)].join(" "));
         }
         expect(statuses, `worker ${String(worker)}`).toEqual(["accepted", "accepted", "accepted"]);
@@ -78,14 +94,25 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
     const validator = await createQuickJsValidator({
       maxEvalMs: 200,
       killSlackMs: 200,
-      plugins: [{ id: "spin", version: "1", source: `({ validators: [ (c) => { const s='x'.repeat(1e6); let n=0; for(let i=0;i<150&&c.values.name==='spin';i++){ n+=s.split('').length; } return {errors:[]}; } ] })` }]
+      plugins: [
+        {
+          id: "spin",
+          version: "1",
+          source: `({ validators: [ (c) => { const s='x'.repeat(1e6); let n=0; for(let i=0;i<150&&c.values.name==='spin';i++){ n+=s.split('').length; } return {errors:[]}; } ] })`
+        }
+      ]
     });
     try {
       const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
       await service.register(FORM);
-      await expect(service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "spin" }) as never })).rejects.toMatchObject({ code: "validator_unavailable" });
+      await expect(
+        service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "spin" }) as never })
+      ).rejects.toMatchObject({ code: "validator_unavailable" });
       expect(validator.worker?.kills).toBe(1);
-      expect((await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "Ada" }) as never })).record.status).toBe("accepted");
+      expect(
+        (await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "Ada" }) as never })).record
+          .status
+      ).toBe("accepted");
     } finally {
       await validator.dispose();
     }

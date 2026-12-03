@@ -53,7 +53,11 @@ export interface CreatePdfPageRasterizerOptions {
  * (`useWorkerFetch: false`): its `BinaryDataFactory` kinds, each with the folder its files have in
  * `dist`, which is their path in the manifest.
  */
-const PINNED_FOLDERS = { cMapUrl: "pdfjs/cmaps/", standardFontDataUrl: "pdfjs/standard_fonts/", wasmUrl: "pdfjs/wasm/" } as const;
+const PINNED_FOLDERS = {
+  cMapUrl: "pdfjs/cmaps/",
+  standardFontDataUrl: "pdfjs/standard_fonts/",
+  wasmUrl: "pdfjs/wasm/"
+} as const;
 const PINNED_WORKER = "pdfjs/pdf.worker.min.mjs";
 
 /**
@@ -85,7 +89,11 @@ function startWorker(blob: Blob): Promise<Worker> {
     const failed = (): void => {
       settle();
       worker.terminate();
-      reject(new Error("The pdf.js worker did not start from the bytes checked (a Content Security Policy must list blob: in worker-src)"));
+      reject(
+        new Error(
+          "The pdf.js worker did not start from the bytes checked (a Content Security Policy must list blob: in worker-src)"
+        )
+      );
     };
     worker.addEventListener("message", ready);
     worker.addEventListener("error", failed);
@@ -104,7 +112,8 @@ export const MAX_RASTER_SIDE = 8192;
 export function createPdfPageRasterizer(options: CreatePdfPageRasterizerOptions = {}): PdfPageRasterizer {
   const base = options.baseUrl ?? import.meta.url;
   const beside = (path: string): string => new URL(/* @vite-ignore */ path, base).href;
-  const assetUrl = (value: string | null | undefined, fallback: string): string | undefined => (value === null ? undefined : (value ?? beside(fallback)));
+  const assetUrl = (value: string | null | undefined, fallback: string): string | undefined =>
+    value === null ? undefined : (value ?? beside(fallback));
   const workerUrl = options.workerUrl ?? beside("./pdfjs/pdf.worker.min.mjs");
   const standardFontDataUrl = assetUrl(options.standardFontsUrl, "./pdfjs/standard_fonts/");
   const cMapUrl = assetUrl(options.cmapsUrl, "./pdfjs/cmaps/");
@@ -116,7 +125,9 @@ export function createPdfPageRasterizer(options: CreatePdfPageRasterizerOptions 
   /** The worker and the data factory of the manifest mode, the worker's bytes fetched and checked once. */
   async function pinnedWorker(held: IntegrityManifest): Promise<{ port: Worker; BinaryDataFactory: object }> {
     const { fetchListed } = await import("./integrity.js");
-    const load = (workerBytes ??= fetchListed(held, PINNED_WORKER, workerUrl).then((bytes) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "text/javascript" })));
+    const load = (workerBytes ??= fetchListed(held, PINNED_WORKER, workerUrl).then(
+      (bytes) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "text/javascript" })
+    ));
     load.catch(() => {
       if (workerBytes === load) {
         workerBytes = undefined;
@@ -126,7 +137,9 @@ export function createPdfPageRasterizer(options: CreatePdfPageRasterizerOptions 
     const served: Record<keyof typeof PINNED_FOLDERS, string | undefined> = { cMapUrl, standardFontDataUrl, wasmUrl };
     class PinnedBinaryDataFactory {
       fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
-        const folder = Object.prototype.hasOwnProperty.call(PINNED_FOLDERS, kind) ? PINNED_FOLDERS[kind as keyof typeof PINNED_FOLDERS] : undefined;
+        const folder = Object.prototype.hasOwnProperty.call(PINNED_FOLDERS, kind)
+          ? PINNED_FOLDERS[kind as keyof typeof PINNED_FOLDERS]
+          : undefined;
         const url = folder === undefined ? undefined : served[kind as keyof typeof PINNED_FOLDERS];
         if (folder === undefined || url === undefined) {
           return Promise.reject(new Error(`pdf.js asked for ${kind} data, which this page does not serve`));

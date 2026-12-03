@@ -17,14 +17,17 @@ describe("datum-binding-check: the design system's files under a binding's pinne
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  put("package.json", JSON.stringify({
-    name: "@argusvane/datum-binding-x",
-    devDependencies: {
-      "abgov-web-components-3.2.0": "npm:@abgov/web-components@3.2.0",
-      "global-styles-9.2.2": "npm:@ongov/ontario-design-system-global-styles@9.2.2",
-      "govuk-frontend-6.6.0": "npm:govuk-frontend@6.6.0"
-    }
-  }));
+  put(
+    "package.json",
+    JSON.stringify({
+      name: "@argusvane/datum-binding-x",
+      devDependencies: {
+        "abgov-web-components-3.2.0": "npm:@abgov/web-components@3.2.0",
+        "global-styles-9.2.2": "npm:@ongov/ontario-design-system-global-styles@9.2.2",
+        "govuk-frontend-6.6.0": "npm:govuk-frontend@6.6.0"
+      }
+    })
+  );
   put("node_modules/abgov-web-components-3.2.0/index.css", "alias 3.2.0");
   put("node_modules/global-styles-9.2.2/theme.css", "alias 9.2.2");
   put("node_modules/@ongov/ontario-design-system-global-styles/theme.css", "transitive copy");
@@ -35,7 +38,9 @@ describe("datum-binding-check: the design system's files under a binding's pinne
   const at = (path: string) => join(root, path);
 
   it("serves an address carrying the pinned release from that alias", () => {
-    expect(resolve([root], "/node_modules/@abgov/web-components@3.2.0/index.css")).toBe(at("node_modules/abgov-web-components-3.2.0/index.css"));
+    expect(resolve([root], "/node_modules/@abgov/web-components@3.2.0/index.css")).toBe(
+      at("node_modules/abgov-web-components-3.2.0/index.css")
+    );
   });
 
   it("answers 404 for an address carrying a release no alias pins", () => {
@@ -45,13 +50,19 @@ describe("datum-binding-check: the design system's files under a binding's pinne
   });
 
   it("prefers the pinned alias over an unaliased transitive copy, with or without the release", () => {
-    expect(resolve([root], "/node_modules/@ongov/ontario-design-system-global-styles/theme.css")).toBe(at("node_modules/global-styles-9.2.2/theme.css"));
-    expect(resolve([root], "/node_modules/@ongov/ontario-design-system-global-styles@9.2.2/theme.css")).toBe(at("node_modules/global-styles-9.2.2/theme.css"));
+    expect(resolve([root], "/node_modules/@ongov/ontario-design-system-global-styles/theme.css")).toBe(
+      at("node_modules/global-styles-9.2.2/theme.css")
+    );
+    expect(resolve([root], "/node_modules/@ongov/ontario-design-system-global-styles@9.2.2/theme.css")).toBe(
+      at("node_modules/global-styles-9.2.2/theme.css")
+    );
   });
 
   it("serves an unscoped package by name, the alias path itself and a vendored file as written", () => {
     expect(resolve([root], "/node_modules/govuk-frontend/all.js")).toBe(at("node_modules/govuk-frontend-6.6.0/all.js"));
-    expect(resolve([root], "/node_modules/govuk-frontend-6.6.0/all.js")).toBe(at("node_modules/govuk-frontend-6.6.0/all.js"));
+    expect(resolve([root], "/node_modules/govuk-frontend-6.6.0/all.js")).toBe(
+      at("node_modules/govuk-frontend-6.6.0/all.js")
+    );
     expect(resolve([root], "/vendor/saltire.css")).toBe(at("vendor/saltire.css"));
     expect(resolve([root], "/node_modules/govuk-frontend/missing.js")).toBeUndefined();
     expect(resolve([root], "/../package.json")).toBeUndefined();

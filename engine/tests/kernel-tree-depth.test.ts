@@ -10,7 +10,10 @@ import { EagerJourneyEngine } from "../form-engine/runtime/browser/journey-engin
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../form-engine/validation/wasm/in-process-host.js";
 import { runInspect } from "../form-engine/validation/wasm/portable-kernel.js";
 import { JsonWasmAbi, WASM_ABI_VERSION } from "../form-engine/validation/wasm/wasm-validation-host.js";
 
@@ -80,17 +83,28 @@ function steppedFormula(levels: number): string {
 }
 
 function check(root: ComponentNode): { verdict: string; problems: FormulaProblem[] } {
-  return runInspect({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root } }, signatures, [...signatures.map((s) => s.name)]) as never;
+  return runInspect(
+    { abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root } },
+    signatures,
+    [...signatures.map((s) => s.name)]
+  ) as never;
 }
 
-function run(root: ComponentNode, values: Record<string, unknown> = { a: "x" }): { errors: Array<{ code: string; path?: string }> } {
+function run(
+  root: ComponentNode,
+  values: Record<string, unknown> = { a: "x" }
+): { errors: Array<{ code: string; path?: string }> } {
   const instance = new InProcessWasmHostAdapter().instantiate([], new JsonWasmAbi());
   return JSON.parse(instance.run(JSON.stringify({ formId: "f", locale: "en", form: root, values })) as string);
 }
 
 describe("a deep tree written as JSON", () => {
   it("fails check as invalidRule and the run refuses, in-process", () => {
-    for (const tree of [leftChain(400), leftChain(3000), nested(150, (inner) => ({ kind: "call", name: "abs", args: [inner] }))]) {
+    for (const tree of [
+      leftChain(400),
+      leftChain(3000),
+      nested(150, (inner) => ({ kind: "call", name: "abs", args: [inner] }))
+    ]) {
       const root = form(tree);
       expect(check(root).problems.map((problem) => problem.code)).toEqual(["invalidRule"]);
       expect(run(root).errors.map((error) => error.code)).toEqual(["formula.invalid"]);
@@ -115,7 +129,9 @@ describe("a deep tree the parser built", () => {
     const long = Array.from({ length: 20000 }, () => 'a = "x"').join(" and ");
     const longTree = kernelParseFormula(long, signatures);
     expect(longTree.ok).toBe(true);
-    expect(kernelRuleExpression(longTree.ok ? longTree.expression : undefined, kernelParseFormula, signatures)).toBeDefined();
+    expect(
+      kernelRuleExpression(longTree.ok ? longTree.expression : undefined, kernelParseFormula, signatures)
+    ).toBeDefined();
   });
 
   it("the browser requires what the server requires for a requiredWhen built from such a formula", async () => {
@@ -123,17 +139,25 @@ describe("a deep tree the parser built", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(10) } }] }
+      children: {
+        content: [
+          { id: "a", type: "text", configuration: {} },
+          { id: "b", type: "text", configuration: {}, rules: { requiredWhen: steppedFormula(10) } }
+        ]
+      }
     } as unknown as ComponentNode;
     expect(run(root).errors.map((error) => error.code + "@" + (error.path ?? ""))).toEqual(["required@b"]);
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime({ id: "f", version: "1", schemaVersion: "1", root } as never, {
-      submissionModes: modes,
-      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)]),
-      journeyEngine: EagerJourneyEngine,
-      wasmValidationHost: createInProcessWasmValidationHost([])
-    } as never);
+    const runtime = new FormRuntime(
+      { id: "f", version: "1", schemaVersion: "1", root } as never,
+      {
+        submissionModes: modes,
+        validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)]),
+        journeyEngine: EagerJourneyEngine,
+        wasmValidationHost: createInProcessWasmValidationHost([])
+      } as never
+    );
     runtime.setValue("a", "x");
     expect(runtime.isRequired("b")).toBe(true);
   });

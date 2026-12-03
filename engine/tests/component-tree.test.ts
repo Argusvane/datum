@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { ComponentTree, assertAcyclicComponentTree, duplicateComponentIds } from "../form-engine/core/tree/component-tree.js";
+import {
+  ComponentTree,
+  assertAcyclicComponentTree,
+  duplicateComponentIds
+} from "../form-engine/core/tree/component-tree.js";
 import { assertValidComponentId, isValidComponentId } from "../form-engine/core/tree/component-id.js";
 
 function fixture(): ComponentNode {
@@ -33,20 +37,13 @@ describe("component tree", () => {
 
     expect(tree.find("firstName")?.type).toBe("text");
     expect(tree.parentOf("firstName")?.id).toBe("personalSection");
-    expect(tree.ancestorsOf("firstName").map((n) => n.id)).toEqual([
-      "personalSection",
-      "rootForm"
-    ]);
+    expect(tree.ancestorsOf("firstName").map((n) => n.id)).toEqual(["personalSection", "rootForm"]);
   });
 
   it("inserts and removes nodes", () => {
     const tree = new ComponentTree(fixture());
 
-    tree.insert(
-      { id: "email", type: "text", configuration: {} },
-      "personalSection",
-      "content"
-    );
+    tree.insert({ id: "email", type: "text", configuration: {} }, "personalSection", "content");
     expect(tree.find("email")).toBeDefined();
 
     tree.remove("email");
@@ -70,15 +67,18 @@ describe("component tree", () => {
     tree.move("lastName", "addressSection", "content", 0);
 
     expect(tree.parentOf("lastName")?.id).toBe("addressSection");
-    expect(tree.childrenOf("personalSection", "content").map((n) => n.id)).toEqual([
-      "firstName"
-    ]);
+    expect(tree.childrenOf("personalSection", "content").map((n) => n.id)).toEqual(["firstName"]);
   });
 });
 
 describe("ComponentTree ids and cycles", () => {
   const leaf = (id: string): ComponentNode => ({ id, type: "text", configuration: {} });
-  const box = (id: string, kids: ComponentNode[]): ComponentNode => ({ id, type: "container", configuration: {}, children: { content: kids } });
+  const box = (id: string, kids: ComponentNode[]): ComponentNode => ({
+    id,
+    type: "container",
+    configuration: {},
+    children: { content: kids }
+  });
 
   it("insert refuses a subtree whose nested id is one the tree already has", () => {
     const tree = new ComponentTree(box("root", [leaf("a")]));
@@ -88,7 +88,9 @@ describe("ComponentTree ids and cycles", () => {
 
   it("insert refuses a subtree that repeats an id of its own", () => {
     const tree = new ComponentTree(box("root", []));
-    expect(() => tree.insert(box("bx", [leaf("q"), leaf("q")]), "root", "content")).toThrow(/Duplicate component id: q/);
+    expect(() => tree.insert(box("bx", [leaf("q"), leaf("q")]), "root", "content")).toThrow(
+      /Duplicate component id: q/
+    );
     expect(tree.descendantsOf("root")).toEqual([]);
   });
 
@@ -127,7 +129,9 @@ describe("ComponentTree ids and cycles", () => {
   });
 
   it("duplicateComponentIds lists each repeated id once", () => {
-    expect(duplicateComponentIds(box("root", [leaf("x"), box("g", [leaf("x"), leaf("y")]), leaf("y"), leaf("x")]))).toEqual(["x", "y"]);
+    expect(
+      duplicateComponentIds(box("root", [leaf("x"), box("g", [leaf("x"), leaf("y")]), leaf("y"), leaf("x")]))
+    ).toEqual(["x", "y"]);
     expect(duplicateComponentIds(box("root", [leaf("a"), leaf("b")]))).toEqual([]);
     expect(duplicateComponentIds(cyclic())).toEqual([]);
   });

@@ -150,7 +150,8 @@ export const DATUM_DARK_TOKENS: DatumTokens = {
  * through `--target-min-size`). A native control, not a drawn mark: the inspector paints its
  * boxes through `accent-color`, and `color-choice-mark` does the same here.
  */
-export const DATUM_CHOICE_CSS = ".datum-form__control--checkbox, .datum-form__control--radio { inline-size: 20px; block-size: 20px; flex: none; }";
+export const DATUM_CHOICE_CSS =
+  ".datum-form__control--checkbox, .datum-form__control--radio { inline-size: 20px; block-size: 20px; flex: none; }";
 
 /**
  * Rules the dark palette adds: an affix sits on color-light, a light well in this palette, where

@@ -51,7 +51,11 @@ function watchSizes(): { flush(): void } {
       watches.push({ target, box, seen: measure(target, box), observer: this });
     }
     public unobserve(target: Element): void {
-      watches.splice(0, watches.length, ...watches.filter((watch) => watch.observer !== this || watch.target !== target));
+      watches.splice(
+        0,
+        watches.length,
+        ...watches.filter((watch) => watch.observer !== this || watch.target !== target)
+      );
     }
     public disconnect(): void {
       watches.splice(0, watches.length, ...watches.filter((watch) => watch.observer !== this));
@@ -65,7 +69,10 @@ function watchSizes(): { flush(): void } {
         const now = measure(watch.target, watch.box);
         if (now !== watch.seen) {
           watch.seen = now;
-          moved.set(watch.observer, [...(moved.get(watch.observer) ?? []), { target: watch.target } as ResizeObserverEntry]);
+          moved.set(watch.observer, [
+            ...(moved.get(watch.observer) ?? []),
+            { target: watch.target } as ResizeObserverEntry
+          ]);
         }
       }
       for (const [observer, entries] of moved) {
@@ -95,7 +102,12 @@ function mapJourney(): JourneyConfiguration {
         id: "map",
         name: "Map",
         pages: [
-          { id: "start", title: "Start", components: ["fullName", "subscribe"], routes: [{ when: subscribed, to: "news" }, { to: "plain" }] },
+          {
+            id: "start",
+            title: "Start",
+            components: ["fullName", "subscribe"],
+            routes: [{ when: subscribed, to: "news" }, { to: "plain" }]
+          },
           { id: "plain", title: "Plain", components: ["country"] },
           { id: "news", title: "News", components: ["email"] }
         ]
@@ -126,7 +138,8 @@ function canvasRoot(element: DatumFormBuilderElement): ShadowRoot {
 }
 
 function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
+  const canvas = shell(element).querySelector("datum-builder-canvas") as
+    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
   return canvas?.previewRoot();
 }
 
@@ -138,7 +151,9 @@ async function openJourneys(element: DatumFormBuilderElement): Promise<void> {
 }
 
 function viewButton(element: DatumFormBuilderElement, view: "map" | "step"): HTMLElement {
-  return shell(element).querySelector<HTMLElement>(`[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`)!;
+  return shell(element).querySelector<HTMLElement>(
+    `[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`
+  )!;
 }
 
 /** The map's surface, where the canvas shows it in the sheet's place. */
@@ -182,7 +197,9 @@ function nodes(element: DatumFormBuilderElement): { pages: ComponentNode[]; rout
 
 /** The one item Tab lands on. */
 function tabStop(element: DatumFormBuilderElement): string[] {
-  return [...surface(element)!.querySelectorAll('[data-map-item][tabindex="0"]')].map((entry) => entry.getAttribute("data-map-item")!);
+  return [...surface(element)!.querySelectorAll('[data-map-item][tabindex="0"]')].map((entry) =>
+    entry.getAttribute("data-map-item")!
+  );
 }
 
 /** The drawn size over the picture's own: the zoom. */
@@ -199,7 +216,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     onTestFinished(hideConstructedSheets());
     const element = mount();
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const failed = (): number => errors.filter((message) => message === "The journey map could not be loaded").length;
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
 
@@ -217,7 +236,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
       // Map again: busy while it loads (the ARIA state written as "true"), a note in the sheet's place.
       viewButton(element, "map").click();
       expect(viewButton(element, "map").parentElement!.getAttribute("aria-busy")).toBe("true");
-      expect(canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map-note]")?.textContent).toBe("Drawing the map…");
+      expect(canvasRoot(element).querySelector("[data-canvas-surface] [data-journey-map-note]")?.textContent).toBe(
+        "Drawing the map…"
+      );
       // The author moves to the Step view before the load fails: the Step view stays shown.
       viewButton(element, "step").click();
       await until(() => failed() === 2);
@@ -241,14 +262,18 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     // Not remembered broken: the next Map loads it and draws the journey, its stylesheet beside it.
     await openMap(element);
     expect(element.journeyMode!.view).toBe("map");
-    expect(canvasRoot(element).querySelector("[data-canvas-surface] style[data-surface-styles]")!.textContent).toContain(".datum-journey-map");
+    expect(
+      canvasRoot(element).querySelector("[data-canvas-surface] style[data-surface-styles]")!.textContent
+    ).toContain(".datum-journey-map");
     expect(canvasRoot(element).querySelector(".canvas-page")!.hasAttribute("data-surface")).toBe(true);
   });
 
   it("is the first of Map | Step on the bar, and draws a card per step, no diamond, one line where a step the walk may pass over goes on, and routes numbered as written", async () => {
     const element = mount();
     await openJourneys(element);
-    expect(shell(element).querySelector("[data-mode-actions] [data-journey-views]")?.hasAttribute("data-segmented")).toBe(true);
+    expect(
+      shell(element).querySelector("[data-mode-actions] [data-journey-views]")?.hasAttribute("data-segmented")
+    ).toBe(true);
     const views = [...shell(element).querySelectorAll<HTMLElement>("[data-journey-views] [data-journey-view]")];
     // The map is the default; no third view stands on the bar (the pages as cards are gone).
     expect(views.map((button) => [button.textContent, button.getAttribute("aria-pressed"), button.hidden])).toEqual([
@@ -261,7 +286,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const { pages, routes } = nodes(element);
     const map = surface(element)!;
     expect(map.querySelectorAll("[data-map-stage] .jm-page")).toHaveLength(3);
-    expect([...map.querySelectorAll(".jm-node[data-map-item]")].map((card) => card.getAttribute("data-map-item"))).toEqual(pages.map((page) => page.id));
+    expect(
+      [...map.querySelectorAll(".jm-node[data-map-item]")].map((card) => card.getAttribute("data-map-item"))
+    ).toEqual(pages.map((page) => page.id));
     expect(item(element, "$start")).not.toBeNull();
     expect(item(element, "$end")?.textContent).toContain("End · submits");
     // No diamond: every way leaves a step's card, and no step is passed over: News goes on
@@ -271,16 +298,22 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const fall = map.querySelector(`.jm-edge[data-edge="next:${pages[2]!.id}"]`)!;
     expect([fall.getAttribute("data-from"), fall.getAttribute("data-to")]).toEqual([`page:${pages[2]!.id}`, "$end"]);
     // Start's routes leave Start's card.
-    expect(map.querySelector(`.jm-edge[data-edge="route:${pages[0]!.id}:0"]`)!.getAttribute("data-from")).toBe(`page:${pages[0]!.id}`);
+    expect(map.querySelector(`.jm-edge[data-edge="route:${pages[0]!.id}:0"]`)!.getAttribute("data-from")).toBe(
+      `page:${pages[0]!.id}`
+    );
     // Start's two routes, each a chip selecting its route, numbered as the findings number them.
     const first = item(element, routes[0]!.id)!;
     const second = item(element, routes[1]!.id)!;
     expect(first.getAttribute("data-select")).toBe(routes[0]!.id);
     expect(first.querySelector("title")!.textContent).toMatch(/^1 · If Subscribe/);
     expect(second.querySelector("title")!.textContent).toBe("2 · Otherwise");
-    expect(first.getAttribute("aria-label")).toMatch(/^1 · If .*\. Route 1 of Step 1 · Start: if .*, goes to Step 3 · News\./);
+    expect(first.getAttribute("aria-label")).toMatch(
+      /^1 · If .*\. Route 1 of Step 1 · Start: if .*, goes to Step 3 · News\./
+    );
     // A page's label says it all, after the words its card draws (Label in Name); the status line counts.
-    expect(item(element, pages[0]!.id)!.getAttribute("aria-label")).toMatch(/^1 Start start · 2 questions\. Step 1 of 3, Start, id start, 2 questions\./);
+    expect(item(element, pages[0]!.id)!.getAttribute("aria-label")).toMatch(
+      /^1 Start start · 2 questions\. Step 1 of 3, Start, id start, 2 questions\./
+    );
     // The bar says plain counts; the announcement says the longer line. No list of the journey in words stands
     // under the map: the items' names (each step's whole sentence) are its text alternative.
     expect(map.querySelector("[data-map-status]")!.textContent).toBe("3 steps");
@@ -306,7 +339,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     controller.select(routes[0]!.id);
     expect(controller.selectedComponentId()).toBe(routes[0]!.id);
     expect(item(element, routes[0]!.id)!.classList.contains("is-selected")).toBe(true);
-    expect(surface(element)!.querySelector(`.jm-page[data-map-node="page:${pages[0]!.id}"]`)!.classList.contains("is-within")).toBe(true);
+    expect(
+      surface(element)!.querySelector(`.jm-page[data-map-node="page:${pages[0]!.id}"]`)!.classList.contains("is-within")
+    ).toBe(true);
     expect(surface(element)!.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
     // A line selects the step it leaves.
     click(surface(element)!.querySelector(`.jm-edge[data-edge="next:${pages[2]!.id}"] path`)!);
@@ -320,11 +355,15 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     expect(controller.selectedComponentId()).toBe(pages[0]!.id);
     expect(item(element, pages[0]!.id)!.classList.contains("is-selected")).toBe(true);
     expect(item(element, pages[2]!.id)!.classList.contains("is-selected")).toBe(false);
-    expect(outline.shadowRoot!.querySelector(".tree-select.active")?.getAttribute("data-tree-select")).toBe(pages[0]!.id);
+    expect(outline.shadowRoot!.querySelector(".tree-select.active")?.getAttribute("data-tree-select")).toBe(
+      pages[0]!.id
+    );
     // A question lights the page it is on.
     const question = pages[1]!.children!.content![0]!;
     controller.select(question.id);
-    expect(surface(element)!.querySelector(`.jm-page[data-map-node="page:${pages[1]!.id}"]`)!.classList.contains("is-within")).toBe(true);
+    expect(
+      surface(element)!.querySelector(`.jm-page[data-map-node="page:${pages[1]!.id}"]`)!.classList.contains("is-within")
+    ).toBe(true);
     // The root: Start alone is current, though End selects it too.
     click(item(element, "$end")!);
     expect(controller.selectedComponentId()).toBe(controller.rootId());
@@ -503,7 +542,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
   it("shows a route with no target yet as a row on its card, and a tree that cannot be written as the last map that could", async () => {
     const element = mount();
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     await openJourneys(element);
     await openMap(element);
     const controller = element.journeyMode!.controller;
@@ -536,7 +577,11 @@ describe("<datum-form-builder> journeys: the Map view", () => {
 
     // Open Try it, set an answer, note the runtime.
     canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
-    await until(() => element.journeyMode!.previewRuntime && canvasRoot(element).querySelector("[data-try-panel] .try-card[data-try-journey]"));
+    await until(
+      () =>
+        element.journeyMode!.previewRuntime &&
+        canvasRoot(element).querySelector("[data-try-panel] .try-card[data-try-journey]")
+    );
     const runtime = element.journeyMode!.previewRuntime;
     expect(runtime).toBeDefined();
     if (!runtime) throw new Error("previewRuntime is undefined");
@@ -548,7 +593,11 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     await openMap(element);
     // Try it again: a runtime is there, and the answers typed before are not (leaving Try it clears them).
     canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
-    await until(() => element.journeyMode!.previewRuntime && canvasRoot(element).querySelector("[data-try-panel] .try-card[data-try-journey]"));
+    await until(
+      () =>
+        element.journeyMode!.previewRuntime &&
+        canvasRoot(element).querySelector("[data-try-panel] .try-card[data-try-journey]")
+    );
     expect(element.journeyMode!.previewRuntime).toBeDefined();
     expect(element.journeyMode!.previewRuntime!.state().values.fullName).toBeUndefined();
     canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
@@ -579,10 +628,14 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     await openMap(element);
     const reached = vi.fn();
     canvasRoot(element).addEventListener("dragover", reached);
-    surface(element)!.querySelector(".jm-svg")!.dispatchEvent(new Event("dragover", { bubbles: true, composed: true }));
+    surface(element)!
+      .querySelector(".jm-svg")!
+      .dispatchEvent(new Event("dragover", { bubbles: true, composed: true }));
     expect(reached).not.toHaveBeenCalled();
     // The picture's items say the journey: a sentence per step, in reading order.
-    expect(surface(element)!.querySelectorAll('.jm-svg [data-map-item][role="button"]').length).toBeGreaterThanOrEqual(5);
+    expect(surface(element)!.querySelectorAll('.jm-svg [data-map-item][role="button"]').length).toBeGreaterThanOrEqual(
+      5
+    );
     expect(item(element, nodes(element).pages[1]!.id)!.getAttribute("aria-label")).toContain("Step 2 of 3, Plain");
   });
 
@@ -621,7 +674,12 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     writes.push(...watcher.takeRecords());
     watcher.disconnect();
-    expect(writes.map((record) => `${record.type} ${record.attributeName ?? ""} ${(record.target as Element).getAttribute?.("data-map-item") ?? ""}`)).toEqual([]);
+    expect(
+      writes.map(
+        (record) =>
+          `${record.type} ${record.attributeName ?? ""} ${(record.target as Element).getAttribute?.("data-map-item") ?? ""}`
+      )
+    ).toEqual([]);
     expect(item(element, pages[1]!.id)!.classList.contains("is-selected")).toBe(true);
   });
 
@@ -725,7 +783,8 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const [, , width] = svg(element).getAttribute("viewBox")!.split(" ").map(Number);
     const scroller = map.closest(".canvas-page")!;
     const scrollerStyle = window.getComputedStyle(scroller);
-    const padding = (Number.parseFloat(scrollerStyle.paddingLeft) || 0) + (Number.parseFloat(scrollerStyle.paddingRight) || 0);
+    const padding =
+      (Number.parseFloat(scrollerStyle.paddingLeft) || 0) + (Number.parseFloat(scrollerStyle.paddingRight) || 0);
     Object.defineProperty(scroller, "clientWidth", { configurable: true, value: width! + padding });
     // The press on the canvas shuts the side drawer the shell opened, and the fit follows the
     // room that leaves it: fitted at its own size while nothing covers it.
@@ -736,7 +795,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     // The stage starts the picture past the drawer (the drawer is shut here: read as the browser would with it open).
     const computed = window.getComputedStyle;
     window.getComputedStyle = ((target: Element, pseudo?: string | null) =>
-      target === stage ? ({ paddingLeft: "100px" } as CSSStyleDeclaration) : computed(target, pseudo)) as typeof window.getComputedStyle;
+      target === stage
+        ? ({ paddingLeft: "100px" } as CSSStyleDeclaration)
+        : computed(target, pseudo)) as typeof window.getComputedStyle;
     try {
       fit.click();
       expect(zoomOf(element)).toBeCloseTo(Math.max(0.6, (width! - 100) / width!), 2);
@@ -759,11 +820,13 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const [, , width] = svg(element).getAttribute("viewBox")!.split(" ").map(Number);
     const scroller = map.closest(".canvas-page")!;
     const scrollerStyle = window.getComputedStyle(scroller);
-    const padding = (Number.parseFloat(scrollerStyle.paddingLeft) || 0) + (Number.parseFloat(scrollerStyle.paddingRight) || 0);
+    const padding =
+      (Number.parseFloat(scrollerStyle.paddingLeft) || 0) + (Number.parseFloat(scrollerStyle.paddingRight) || 0);
     Object.defineProperty(scroller, "clientWidth", { configurable: true, value: width! + padding });
     const cover = (): number => Number.parseFloat(window.getComputedStyle(stage).paddingLeft) || 0;
     const beside = (covered: number): number => Math.min(1, Math.max(0.6, (width! - covered) / width!));
-    const strip = (): HTMLElement => shell(element).querySelector<HTMLElement>('[data-strip] [role=tab][data-panel="components"]')!;
+    const strip = (): HTMLElement =>
+      shell(element).querySelector<HTMLElement>('[data-strip] [role=tab][data-panel="components"]')!;
 
     // The shell's palette is open over the page: the scroller's new size refits beside it.
     expect(drawerOpen(element)).toBe(true);
@@ -841,14 +904,22 @@ describe("<datum-form-builder> journeys: the Map view", () => {
           id: "own",
           name: "Own",
           pages: [
-            { id: "contact", title: "Contact", components: [{ id: "work_email", type: "text", configuration: { label: "Work email", fills: "email" } }] },
+            {
+              id: "contact",
+              title: "Contact",
+              components: [{ id: "work_email", type: "text", configuration: { label: "Work email", fills: "email" } }]
+            },
             {
               id: "names",
               title: "Names",
               components: [
                 { id: "first", type: "text", configuration: { label: "First name" } },
                 { id: "last", type: "text", configuration: { label: "Last name" } },
-                { id: "whole", type: "journey-value", configuration: { to: "fullName", value: 'concat(first, " ", last)' } }
+                {
+                  id: "whole",
+                  type: "journey-value",
+                  configuration: { to: "fullName", value: 'concat(first, " ", last)' }
+                }
               ]
             },
             {
@@ -859,7 +930,12 @@ describe("<datum-form-builder> journeys: the Map view", () => {
                   id: "both",
                   type: "grid",
                   configuration: { columns: 2 },
-                  children: { content: [{ type: "journey-field", configuration: { componentId: "country" } }, { type: "journey-field", configuration: { componentId: "subscribe" } }] }
+                  children: {
+                    content: [
+                      { type: "journey-field", configuration: { componentId: "country" } },
+                      { type: "journey-field", configuration: { componentId: "subscribe" } }
+                    ]
+                  }
                 }
               ]
             }
@@ -879,11 +955,17 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     expect(cards).toHaveLength(3);
     // The labels are the designer's to lend (JourneyMapWords.field); without them the map says the ids.
     // Email is shown only when subscribing; the page asking it differently is shown either way.
-    expect(cards[0]!.getAttribute("aria-label")).toMatch(/^1 Contact contact · 1 question Fills (Email|email)\. Step 1 of 3, Contact, id contact, 1 question\. It fills (Email|email)\. Then to Step 2 · Names\./);
+    expect(cards[0]!.getAttribute("aria-label")).toMatch(
+      /^1 Contact contact · 1 question Fills (Email|email)\. Step 1 of 3, Contact, id contact, 1 question\. It fills (Email|email)\. Then to Step 2 · Names\./
+    );
     expect(cards[0]!.querySelector(".jm-node__note")?.textContent).toMatch(/^Fills (Email|email)$/);
-    expect(cards[1]!.getAttribute("aria-label")).toMatch(/^2 Names names · 2 questions Works out (Full name|fullName)\. Step 2 of 3, Names, id names, 2 questions\. It works out (Full name|fullName)\. /);
+    expect(cards[1]!.getAttribute("aria-label")).toMatch(
+      /^2 Names names · 2 questions Works out (Full name|fullName)\. Step 2 of 3, Names, id names, 2 questions\. It works out (Full name|fullName)\. /
+    );
     expect(cards[1]!.querySelector(".jm-node__note")?.textContent).toMatch(/^Works out (Full name|fullName)$/);
-    expect(cards[2]!.getAttribute("aria-label")).toMatch(/^3 Rest rest · 2 questions\. Step 3 of 3, Rest, id rest, 2 questions\. Then to the end, which submits\./);
+    expect(cards[2]!.getAttribute("aria-label")).toMatch(
+      /^3 Rest rest · 2 questions\. Step 3 of 3, Rest, id rest, 2 questions\. Then to the end, which submits\./
+    );
     expect(cards[2]!.querySelector(".jm-node__note")).toBeNull();
     expect(map.querySelector<HTMLElement>("[data-map-problem]")!.hidden).toBe(true);
     expect(errors).toEqual([]);
@@ -895,7 +977,9 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const stage = surface(element)!.querySelector<HTMLElement>("[data-map-stage]")!;
     let rebuilds = 0;
     const observer = new MutationObserver((records) => {
-      rebuilds += records.filter((record) => [...record.addedNodes].some((node) => node.nodeName.toLowerCase() === "svg")).length;
+      rebuilds += records.filter((record) =>
+        [...record.addedNodes].some((node) => node.nodeName.toLowerCase() === "svg")
+      ).length;
     });
     observer.observe(stage, { childList: true });
     const controller = element.journeyMode!.controller;
@@ -926,9 +1010,12 @@ describe("<datum-form-builder> journeys: the Map view", () => {
  */
 describe("<datum-form-builder> journeys: editing on the map", () => {
   const order = (element: DatumFormBuilderElement): string[] => nodes(element).pages.map((page) => page.id);
-  const selbar = (element: DatumFormBuilderElement): HTMLElement => surface(element)!.querySelector<HTMLElement>("[data-map-selbar]")!;
-  const sel = (element: DatumFormBuilderElement, action: string): HTMLButtonElement => selbar(element).querySelector<HTMLButtonElement>(`[data-map-sel="${action}"]`)!;
-  const cards = (element: DatumFormBuilderElement): number => surface(element)!.querySelectorAll("[data-map-stage] .jm-page").length;
+  const selbar = (element: DatumFormBuilderElement): HTMLElement =>
+    surface(element)!.querySelector<HTMLElement>("[data-map-selbar]")!;
+  const sel = (element: DatumFormBuilderElement, action: string): HTMLButtonElement =>
+    selbar(element).querySelector<HTMLButtonElement>(`[data-map-sel="${action}"]`)!;
+  const cards = (element: DatumFormBuilderElement): number =>
+    surface(element)!.querySelectorAll("[data-map-stage] .jm-page").length;
   const addStep = (element: DatumFormBuilderElement): HTMLButtonElement => barButton(element, "[data-map-add]");
   const newRule = (element: DatumFormBuilderElement): HTMLButtonElement => barButton(element, "[data-map-rule]");
 
@@ -1051,7 +1138,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
       expect(button.getAttribute("aria-label") || button.textContent).toBeTruthy();
     }
     expect(["Open", "Move up", "Move down", "Duplicate", "Delete"]).toEqual(
-      [...selbar(element).querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      [...selbar(element).querySelectorAll("button")].map(
+        (button) => button.getAttribute("aria-label") ?? button.textContent
+      )
     );
     expect(selbar(element).getAttribute("role")).toBe("toolbar");
   });
@@ -1072,7 +1161,10 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(controller.selectedComponentId()).toBe(third);
     await until(() => !selbar(element).parentElement!.hidden);
     // The bar is one tab stop; the arrows walk its buttons that are on (Move down is off on the last step).
-    const stop = (): string[] => [...selbar(element).querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.tabIndex === 0).map((button) => button.dataset.mapSel!);
+    const stop = (): string[] =>
+      [...selbar(element).querySelectorAll<HTMLButtonElement>("button")]
+        .filter((button) => button.tabIndex === 0)
+        .map((button) => button.dataset.mapSel!);
     expect(stop()).toHaveLength(1);
     key(sel(element, "open"), "ArrowRight");
     expect(stop()).toEqual(["up"]);
@@ -1119,7 +1211,11 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(element.journeyMode!.view).toBe("step");
     expect(controller.selectedComponentId()).toBe(pages[1]!.id);
     expect(controller.canvasRootId()).toBe(pages[1]!.id);
-    await until(() => canvasRoot(element).querySelector<HTMLElement>("[data-canvas-stepper]")!.hidden === false && stepper().startsWith("Step 2 of 3 · "));
+    await until(
+      () =>
+        canvasRoot(element).querySelector<HTMLElement>("[data-canvas-stepper]")!.hidden === false &&
+        stepper().startsWith("Step 2 of 3 · ")
+    );
     expect(surface(element)).toBeNull();
     // The bar says Step is the view, with the focus on it.
     expect(viewButton(element, "step").getAttribute("aria-pressed")).toBe("true");
@@ -1144,14 +1240,18 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     await until(() => stepper().startsWith("Step 3 of 3 · "));
   }, 30_000);
 
-  const logicRoot = (element: DatumFormBuilderElement): ShadowRoot | undefined => shell(element).querySelector("datum-builder-logic")?.shadowRoot ?? undefined;
-  const logicEditor = (element: DatumFormBuilderElement): Element | null | undefined => logicRoot(element)?.querySelector("[data-logic-editor]");
+  const logicRoot = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
+    shell(element).querySelector("datum-builder-logic")?.shadowRoot ?? undefined;
+  const logicEditor = (element: DatumFormBuilderElement): Element | null | undefined =>
+    logicRoot(element)?.querySelector("[data-logic-editor]");
   const offline = (): Promise<never> => Promise.reject(new Error("offline"));
 
   /** Waits for the Logic surface and its Go to rules to be editable, and for the editor to be open. */
   async function inLogicEditor(element: DatumFormBuilderElement): Promise<void> {
     await until(() => element.builder!.workspace === "logic" && logicEditor(element));
-    (shell(element).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<unknown> }).formulaEditorLoader = offline;
+    (
+      shell(element).querySelector("datum-builder-logic") as unknown as { formulaEditorLoader: () => Promise<unknown> }
+    ).formulaEditorLoader = offline;
   }
 
   it("opens a new rule in the Logic editor from the selected step to the next one, written when applied, and is off on the last step and with none selected", async () => {
@@ -1210,7 +1310,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(root.querySelector("[data-logic-editor]")!.getAttribute("data-logic-kind")).toBe("route");
     expect(root.querySelector("[data-logic-from-fixed]")!.textContent!.trim()).toBe("Start");
     expect(root.querySelector<HTMLSelectElement>("[data-logic-to]")!.value).toBe("news");
-    expect([...root.querySelector("[data-logic-reads]")!.children].map((token) => token.textContent).join(" ")).toBe("Go to News when Subscribe is ticked");
+    expect([...root.querySelector("[data-logic-reads]")!.children].map((token) => token.textContent).join(" ")).toBe(
+      "Go to News when Subscribe is ticked"
+    );
     // The journey's selection is the rule's route, so the map marks the label being edited when it is shown again.
     expect(controller.selectedComponentId()).toBe(routeNode!.id);
   });
@@ -1220,13 +1322,18 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     const controller = element.journeyMode!.controller;
     const [first, second, third] = order(element) as [string, string, string];
     const inspector = (): ShadowRoot => shell(element).querySelector(".body > datum-builder-properties")!.shadowRoot!;
-    const tabs = (): string[] => [...inspector().querySelectorAll<HTMLElement>('[role="tab"][data-inspector-tab]')].map((tab) => tab.textContent!.replace(/\s+/g, " ").trim());
+    const tabs = (): string[] =>
+      [...inspector().querySelectorAll<HTMLElement>('[role="tab"][data-inspector-tab]')].map((tab) =>
+        tab.textContent!.replace(/\s+/g, " ").trim()
+      );
     const rows = (): string[][] =>
-      [...inspector().querySelectorAll<HTMLElement>('.inspector-body details.rule[data-rule-section^="way:"]')].map((row) => [
-        row.querySelector("summary")!.textContent!.trim(),
-        row.querySelector(".rule-reads > span:last-child")?.textContent ?? "",
-        row.querySelector("[data-rule-way]")?.textContent ?? ""
-      ]);
+      [...inspector().querySelectorAll<HTMLElement>('.inspector-body details.rule[data-rule-section^="way:"]')].map(
+        (row) => [
+          row.querySelector("summary")!.textContent!.trim(),
+          row.querySelector(".rule-reads > span:last-child")?.textContent ?? "",
+          row.querySelector("[data-rule-way]")?.textContent ?? ""
+        ]
+      );
     // "Reads as" heads each row, as on a form field's Logic tab.
     const showLogic = async (step: string): Promise<void> => {
       // Back from Logic, as the author would go: the Journeys workspace.
@@ -1240,7 +1347,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     // Start: two rules, the second always holds, so nothing falls through. The tab counts the rules.
     await showLogic(first);
     expect(tabs()).toEqual(["Step", "Logic 2"]);
-    expect(inspector().querySelector(".rules-note")!.textContent).toBe("Tried in order: the first rule that holds is taken. Each opens in the Logic editor.");
+    expect(inspector().querySelector(".rules-note")!.textContent).toBe(
+      "Tried in order: the first rule that holds is taken. Each opens in the Logic editor."
+    );
     expect(rows()).toEqual([
       ["1 · Go to News", "Go to News when Subscribe is checked / true", "Open in Logic"],
       ["2 · Go to Plain", "Go to Plain always", "Open in Logic"]
@@ -1250,7 +1359,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     inspector().querySelector<HTMLElement>('[data-rule-way="1"]')!.click();
     await inLogicEditor(element);
     expect(logicRoot(element)!.querySelector("[data-logic-editor]")!.getAttribute("data-logic-kind")).toBe("route");
-    expect(logicRoot(element)!.querySelector("[data-logic-order]")!.textContent).toContain("Tried 2nd of 2 from this step");
+    expect(logicRoot(element)!.querySelector("[data-logic-order]")!.textContent).toContain(
+      "Tried 2nd of 2 from this step"
+    );
     expect(logicRoot(element)!.querySelector<HTMLSelectElement>("[data-logic-to]")!.value).toBe("plain");
 
     // Plain: no rule of its own, so Otherwise alone; New rule goes to the next step, written when applied.
@@ -1297,7 +1408,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     key(stub, "Enter");
     await inLogicEditor(element);
     // The second rule: tried 2nd of 2.
-    expect(logicRoot(element)!.querySelector("[data-logic-order]")!.textContent).toContain("Tried 2nd of 2 from this step");
+    expect(logicRoot(element)!.querySelector("[data-logic-order]")!.textContent).toContain(
+      "Tried 2nd of 2 from this step"
+    );
     expect(always!.id).not.toBe(shadowed!.id);
   });
 
@@ -1341,7 +1454,8 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     const element = await mapped();
     const controller = element.journeyMode!.controller;
     const { pages, routes } = nodes(element);
-    const confirm = (): HTMLElement | null => canvasRoot(element).querySelector<HTMLElement>("[data-canvas-prompt] [data-confirm-delete]");
+    const confirm = (): HTMLElement | null =>
+      canvasRoot(element).querySelector<HTMLElement>("[data-canvas-prompt] [data-confirm-delete]");
     // A route's chip is not a step: Delete there does nothing.
     key(item(element, routes[0]!.id)!, "Delete");
     expect(canvasRoot(element).querySelector("[data-canvas-prompt] dialog")).toBeNull();
@@ -1361,7 +1475,15 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(order(element)).toEqual([pages[0]!.id, pages[1]!.id]);
 
     // The only step: Delete is off in the bar and does nothing on the key.
-    const only: JourneyConfiguration = { journeys: [{ id: "map", name: "Map", pages: [{ id: "solo", title: "Solo", components: ["fullName"], routes: [{ to: "$end" }] }] }] };
+    const only: JourneyConfiguration = {
+      journeys: [
+        {
+          id: "map",
+          name: "Map",
+          pages: [{ id: "solo", title: "Solo", components: ["fullName"], routes: [{ to: "$end" }] }]
+        }
+      ]
+    };
     document.body.innerHTML = "";
     const alone = await mapped(only);
     const [solo] = order(alone) as [string];
@@ -1376,7 +1498,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(order(alone)).toEqual([solo]);
     // New rule needs a step after the selected one.
     expect(newRule(alone).getAttribute("aria-disabled")).toBe("true");
-    expect(surface(alone)!.querySelector("[data-status], [data-map-status]")!.textContent).toMatch(/^1 step( · \d+ warnings?)?$/);
+    expect(surface(alone)!.querySelector("[data-status], [data-map-status]")!.textContent).toMatch(
+      /^1 step( · \d+ warnings?)?$/
+    );
   });
 
   it("counts steps, errors and warnings plainly, with the right singular and none at zero", async () => {
@@ -1398,7 +1522,9 @@ describe("<datum-form-builder> journeys: editing on the map", () => {
     expect(status()).toMatch(/^2 steps · 1 error( · \d+ warnings?)?$/);
     // Fixed, the error is gone from the count.
     const controller = element.journeyMode!.controller;
-    const ghost = nodes(element).pages[0]!.children!.content!.find((node) => (node.configuration as { componentId?: string }).componentId === "ghost")!;
+    const ghost = nodes(element).pages[0]!.children!.content!.find(
+      (node) => (node.configuration as { componentId?: string }).componentId === "ghost"
+    )!;
     controller.requestRemoveComponents([ghost.id]);
     await until(() => !/error/.test(status()));
     expect(status()).toMatch(/^2 steps( · \d+ warnings?)?$/);

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -20,7 +23,12 @@ afterEach(() => {
 });
 
 const text = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-const form = (title: string, ids: string[]): ComponentNode => ({ id: "root", type: "form", configuration: { title }, children: { content: ids.map(text) } });
+const form = (title: string, ids: string[]): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: { title },
+  children: { content: ids.map(text) }
+});
 
 async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   const started = Date.now();
@@ -32,9 +40,12 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasRoot = (element: DatumBuilderElement): ShadowRoot => (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
-const dialog = (element: DatumBuilderElement): HTMLElement | null => canvasRoot(element).querySelector<HTMLElement>("[data-move-prompt]");
-const ids = (controller: BuilderController): string[] => (controller.snapshot().children?.content ?? []).map((node) => node.id);
+const canvasRoot = (element: DatumBuilderElement): ShadowRoot =>
+  (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
+const dialog = (element: DatumBuilderElement): HTMLElement | null =>
+  canvasRoot(element).querySelector<HTMLElement>("[data-move-prompt]");
+const ids = (controller: BuilderController): string[] =>
+  (controller.snapshot().children?.content ?? []).map((node) => node.id);
 
 /** The builder on a form of a, b, c with Move to... open on "a", its position set to last. */
 async function dialogOpen(): Promise<DatumBuilderElement> {
@@ -51,12 +62,16 @@ async function dialogOpen(): Promise<DatumBuilderElement> {
   return element;
 }
 
-const move = (element: DatumBuilderElement): void => canvasRoot(element).querySelector<HTMLElement>("[data-move-confirm]")?.click();
+const move = (element: DatumBuilderElement): void =>
+  canvasRoot(element).querySelector<HTMLElement>("[data-move-confirm]")?.click();
 
 describe("Move to... when the form under it changes", () => {
   it("closes when the host loads another form, and moves nothing in it", async () => {
     const element = await dialogOpen();
-    element.options = { initialRoot: form("B", ["a", "x", "y", "z"]), componentTypes: [{ type: "text", label: "Text" }] };
+    element.options = {
+      initialRoot: form("B", ["a", "x", "y", "z"]),
+      componentTypes: [{ type: "text", label: "Text" }]
+    };
     expect(dialog(element)).toBeNull();
     move(element);
     expect(ids(element.controller)).toEqual(["a", "x", "y", "z"]);

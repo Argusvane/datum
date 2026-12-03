@@ -123,16 +123,72 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   };
   walk(controller.treeView());
   commands.push(
-    { id: "edit:undo", label: shell.words.text("shell.bar.undo"), group: "edit", shortcut: "Ctrl+Z", enabled: () => shell.canHistoryStep("undo"), run: () => shell.historyStep("undo") },
-    { id: "edit:redo", label: shell.words.text("shell.bar.redo"), group: "edit", shortcut: "Ctrl+Shift+Z", enabled: () => shell.canHistoryStep("redo"), run: () => shell.historyStep("redo") },
-    { id: "edit:duplicate", label: shell.words.text("shell.command.duplicate"), group: "edit", enabled: hasSelection, run: () => shell.canvasEl.runAction("duplicate") },
-    { id: "edit:move", label: shell.words.text("canvas.action.move"), group: "edit", shortcut: "M", enabled: hasSelection, run: () => shell.canvasEl.runAction("move") },
-    { id: "edit:up", label: shell.words.text("shell.command.up"), group: "edit", shortcut: "Alt+↑", enabled: hasSelection, run: () => shell.canvasEl.runAction("up") },
-    { id: "edit:down", label: shell.words.text("shell.command.down"), group: "edit", shortcut: "Alt+↓", enabled: hasSelection, run: () => shell.canvasEl.runAction("down") },
+    {
+      id: "edit:undo",
+      label: shell.words.text("shell.bar.undo"),
+      group: "edit",
+      shortcut: "Ctrl+Z",
+      enabled: () => shell.canHistoryStep("undo"),
+      run: () => shell.historyStep("undo")
+    },
+    {
+      id: "edit:redo",
+      label: shell.words.text("shell.bar.redo"),
+      group: "edit",
+      shortcut: "Ctrl+Shift+Z",
+      enabled: () => shell.canHistoryStep("redo"),
+      run: () => shell.historyStep("redo")
+    },
+    {
+      id: "edit:duplicate",
+      label: shell.words.text("shell.command.duplicate"),
+      group: "edit",
+      enabled: hasSelection,
+      run: () => shell.canvasEl.runAction("duplicate")
+    },
+    {
+      id: "edit:move",
+      label: shell.words.text("canvas.action.move"),
+      group: "edit",
+      shortcut: "M",
+      enabled: hasSelection,
+      run: () => shell.canvasEl.runAction("move")
+    },
+    {
+      id: "edit:up",
+      label: shell.words.text("shell.command.up"),
+      group: "edit",
+      shortcut: "Alt+↑",
+      enabled: hasSelection,
+      run: () => shell.canvasEl.runAction("up")
+    },
+    {
+      id: "edit:down",
+      label: shell.words.text("shell.command.down"),
+      group: "edit",
+      shortcut: "Alt+↓",
+      enabled: hasSelection,
+      run: () => shell.canvasEl.runAction("down")
+    },
     ...(shell.featureEnabled("logic")
-      ? [{ id: "edit:logic", label: shell.words.text("shell.command.logic"), group: "edit" as const, enabled: hasSelection, run: () => shell.canvasEl.runAction("logic") }]
+      ? [
+          {
+            id: "edit:logic",
+            label: shell.words.text("shell.command.logic"),
+            group: "edit" as const,
+            enabled: hasSelection,
+            run: () => shell.canvasEl.runAction("logic")
+          }
+        ]
       : []),
-    { id: "edit:delete", label: shell.words.text("shell.command.delete"), group: "edit", shortcut: "Delete", enabled: hasSelection, run: () => shell.canvasEl.runAction("delete") }
+    {
+      id: "edit:delete",
+      label: shell.words.text("shell.command.delete"),
+      group: "edit",
+      shortcut: "Delete",
+      enabled: hasSelection,
+      run: () => shell.canvasEl.runAction("delete")
+    }
   );
   for (const mode of shell.modeMap.values()) {
     const documents = mode.documents;
@@ -197,7 +253,9 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   });
   commands.push({
     id: "view:show-hidden",
-    label: shell.words.text(controller.showHiddenComponents() ? "shell.command.stopHidden" : "shell.command.showHidden"),
+    label: shell.words.text(
+      controller.showHiddenComponents() ? "shell.command.stopHidden" : "shell.command.showHidden"
+    ),
     group: "view",
     run: () => {
       const current = shell.activeMode.controller;
@@ -208,14 +266,26 @@ export function paletteCommands(shell: ShellInternals): BuilderCommand[] {
   if (canvasTryable(shell)) {
     commands.push({
       id: "view:try-it",
-      label: shell.words.text(shell.canvasEl.previewing ? "shell.command.backToEditing" : textKey(shell, "shell.command.tryIt")),
+      label: shell.words.text(
+        shell.canvasEl.previewing ? "shell.command.backToEditing" : textKey(shell, "shell.command.tryIt")
+      ),
       group: "view",
       run: () => toggleTryIt(shell)
     });
   }
   if (shell.workspaceValue === "form") {
-    for (const [width, name] of [[1280, "desktop"], [768, "tablet"], [390, "phone"]] as const) {
-      commands.push({ id: `view:width-${name}`, label: shell.words.text(`shell.command.width.${name}`), group: "view", keywords: [String(width)], run: () => shell.activeMode.controller.setPreviewWidth(width) });
+    for (const [width, name] of [
+      [1280, "desktop"],
+      [768, "tablet"],
+      [390, "phone"]
+    ] as const) {
+      commands.push({
+        id: `view:width-${name}`,
+        label: shell.words.text(`shell.command.width.${name}`),
+        group: "view",
+        keywords: [String(width)],
+        run: () => shell.activeMode.controller.setPreviewWidth(width)
+      });
     }
   }
   for (const source of shell.commandSources) {

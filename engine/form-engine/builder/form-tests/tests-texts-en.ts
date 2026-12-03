@@ -99,7 +99,8 @@ export const TESTS_EN = {
   "tests.word.rows.other": "{count} rows",
 
   // --- journeys and layouts -------------------------------------------------------------------------
-  "tests.word.noJourney": "This test expects a page or path, but the form is not running a journey. Add a `given journey` line.",
+  "tests.word.noJourney":
+    "This test expects a page or path, but the form is not running a journey. Add a `given journey` line.",
   "tests.word.page.what": "page {page}",
   "tests.word.page.found": "the form is on {actual}",
   "tests.word.path.what": "the path {pages}",
@@ -156,7 +157,8 @@ export const TESTS_EN = {
   "tests.reason.unknownJourney": "The form has no journey {journey}.",
   "tests.reason.badGiven.locale": "The form does not offer the language {locale}.",
   "tests.reason.badGiven.options.unknownField": "Given options names {path}, which the form does not have.",
-  "tests.reason.badGiven.options.noSource": "The choices of {field} do not come from a data source, so options cannot be given for it.",
+  "tests.reason.badGiven.options.noSource":
+    "The choices of {field} do not come from a data source, so options cannot be given for it.",
   "tests.reason.badGiven.path": "The given {given} for {path} could not be applied.",
   "tests.reason.badGiven.named": "The given {given} could not be applied.",
   "tests.reason.badGiven.plain": "A given could not be applied.",
@@ -190,30 +192,33 @@ export const TESTS_EN = {
 
   // --- parse problems (the engine's codes; the line comes in front) ----------------------------------------------
   "tests.problem.line": "Line {line}: {sentence}",
-  "tests.problem.unknownStatement": "Unknown statement \"{word}\".",
+  "tests.problem.unknownStatement": 'Unknown statement "{word}".',
   "tests.problem.unknownStatement.plain": "This line is not a statement.",
-  "tests.problem.expectedName": "A test needs a name in quotes: test \"name\".",
-  "tests.problem.duplicateName": "Another test is already called \"{name}\"; give each test its own name.",
+  "tests.problem.expectedName": 'A test needs a name in quotes: test "name".',
+  "tests.problem.duplicateName": 'Another test is already called "{name}"; give each test its own name.',
   "tests.problem.expectedPath": "Expected a field name{token} (for example total or items[0].qty).",
-  "tests.problem.expectedValue": "Expected a value{token} (text in quotes, a number, true, false, null or a date like @\"2026-01-31\").",
+  "tests.problem.expectedValue":
+    'Expected a value{token} (text in quotes, a number, true, false, null or a date like @"2026-01-31").',
   "tests.problem.expectedValue.list": "Expected a list in brackets, like (1, 2).",
   "tests.problem.expectedPage": "Expected a page{token}.",
   "tests.problem.expectedNumber": "Expected a whole number{token}.",
-  "tests.problem.expectedEquals": "Expected \"=\" here.",
-  "tests.problem.expectedKeyword": "Expected the word \"{expected}\".",
-  "tests.problem.expectedKeyword.found": "Expected the word \"{expected}\" but found \"{token}\".",
-  "tests.problem.badState": "Unknown state \"{word}\"; use visible, hidden, required, optional, enabled, disabled, readonly, editable, empty or not empty.",
+  "tests.problem.expectedEquals": 'Expected "=" here.',
+  "tests.problem.expectedKeyword": 'Expected the word "{expected}".',
+  "tests.problem.expectedKeyword.found": 'Expected the word "{expected}" but found "{token}".',
+  "tests.problem.badState":
+    'Unknown state "{word}"; use visible, hidden, required, optional, enabled, disabled, readonly, editable, empty or not empty.',
   "tests.problem.badCode": "An error code is letters, digits, dots, underscores and hyphens.",
-  "tests.problem.badCode.found": "An error code is letters, digits, dots, underscores and hyphens, not \"{code}\".",
+  "tests.problem.badCode.found": 'An error code is letters, digits, dots, underscores and hyphens, not "{code}".',
   "tests.problem.badGiven": "A given sets today, locale, journey, host.<name> or options for <field>.",
-  "tests.problem.badGiven.key": "A given sets today, locale, journey, host.<name> or options for <field>; the value for {key} is not usable.",
+  "tests.problem.badGiven.key":
+    "A given sets today, locale, journey, host.<name> or options for <field>; the value for {key} is not usable.",
   "tests.problem.givenAfterStep": "A given belongs at the top of the test, before any action or expectation.",
   "tests.problem.duplicateGiven": "This test already sets {key}.",
   "tests.problem.skipAfterStep": "skip belongs directly under the test name, before any given or step.",
-  "tests.problem.stepOutsideTest": "This statement is outside a test; start with test \"name\".",
+  "tests.problem.stepOutsideTest": 'This statement is outside a test; start with test "name".',
   "tests.problem.unterminatedString": "A quoted text has no closing quote.",
   "tests.problem.unterminatedString.curly": "A curly quote is not a quote here; use straight quotes.",
-  "tests.problem.unclosedList": "A list is not closed with \")\".",
+  "tests.problem.unclosedList": 'A list is not closed with ")".',
   "tests.problem.unclosedList.tooDeep": "The list nests too deeply.",
   "tests.problem.badFormula": "This is not a formula the language reads.",
   "tests.problem.badFormula.why": "This is not a formula the language reads: {why}",
@@ -221,12 +226,15 @@ export const TESTS_EN = {
   "tests.problem.tooLong": "The tests are longer than {max} characters.",
 
   // --- lints: advice beside a scenario that still runs (the line comes in front, as for a problem) -----------
-  "tests.lint.unknownPath": "No field stores an answer at {path}, so the form keeps nothing there; the step still runs.",
-  "tests.lint.changeUnknownPath": "No field stores an answer at {path}, so no Check answers step lists it; the step is refused.",
+  "tests.lint.unknownPath":
+    "No field stores an answer at {path}, so the form keeps nothing there; the step still runs.",
+  "tests.lint.changeUnknownPath":
+    "No field stores an answer at {path}, so no Check answers step lists it; the step is refused.",
 
   // --- Accept new behaviour: why no rewrite is offered ------------------------------------------------------------
   "tests.accept.refused.formula": "A formula expectation cannot be rewritten for you; change the line yourself.",
-  "tests.accept.refused.noActual": "What the form does now cannot be written as a value here; change the line yourself.",
+  "tests.accept.refused.noActual":
+    "What the form does now cannot be written as a value here; change the line yourself.",
   "tests.accept.refused.notExpectation": "Only a failed expectation can be accepted.",
   "tests.accept.refused.action": "A step that could not run cannot be accepted; fix the step first.",
 
@@ -253,14 +261,17 @@ export const TESTS_EN = {
   "tests.scaffold.name.route": "{from} goes on to {target} when {condition}",
   "tests.scaffold.name.pdfLayout": "{target} is printed when {condition}",
   // The comment on a `set` line whose value the formula could not give: the author picks it.
-  "tests.scaffold.pick.true": "pick a value that makes \"{formula}\" true",
-  "tests.scaffold.pick.false": "pick a value that makes \"{formula}\" false",
+  "tests.scaffold.pick.true": 'pick a value that makes "{formula}" true',
+  "tests.scaffold.pick.false": 'pick a value that makes "{formula}" false',
   "tests.scaffold.note.pick": "Some values could not be chosen from the rule; fill in the lines marked with a comment.",
   "tests.scaffold.note.unsupported": "This rule has nothing a test can read yet; no test was written.",
-  "tests.scaffold.note.route": "Continue only leaves a page whose answers are valid; add the answers of the pages before this one above the Continue.",
+  "tests.scaffold.note.route":
+    "Continue only leaves a page whose answers are valid; add the answers of the pages before this one above the Continue.",
   "tests.scaffold.note.rows": "The row limit is too large to write out row by row, so only the other case is here.",
-  "tests.scaffold.note.maxRows": "The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written.",
-  "tests.scaffold.pick.rows": "pick answers that make \"{formula}\" a limit above 0"
+  "tests.scaffold.note.maxRows":
+    "The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written.",
+  "tests.scaffold.pick.rows": 'pick answers that make "{formula}" a limit above 0'
 } as const satisfies Record<string, string>;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(TESTS_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(TESTS_EN);

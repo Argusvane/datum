@@ -1,11 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DATUM_DARK_BUILDER_THEME, DEFAULT_PDF_THEME, PLAIN_PDF_THEME, type BuilderThemeDefinition, type FormPlugin, type PdfThemeDefinition } from "@argusvane/datum-engine";
+import {
+  DATUM_DARK_BUILDER_THEME,
+  DEFAULT_PDF_THEME,
+  PLAIN_PDF_THEME,
+  type BuilderThemeDefinition,
+  type FormPlugin,
+  type PdfThemeDefinition
+} from "@argusvane/datum-engine";
 import { builderThemes, createThemeRegistry, pdfThemes, themes } from "../src/themes.js";
 import { createPluginPlatform, plugins } from "../src/plugins.js";
 
-const SHELL: BuilderThemeDefinition = { id: "split-shell", version: "1.0.0", target: "builder", label: "Split shell", tokens: { "db-accent": "#6750a4" } };
-const PAPER: PdfThemeDefinition = { id: "split-paper", version: "1.0.0", target: "pdf", label: "Split paper", pdf: { colors: { accent: "#0b3d91" } } };
+const SHELL: BuilderThemeDefinition = {
+  id: "split-shell",
+  version: "1.0.0",
+  target: "builder",
+  label: "Split shell",
+  tokens: { "db-accent": "#6750a4" }
+};
+const PAPER: PdfThemeDefinition = {
+  id: "split-paper",
+  version: "1.0.0",
+  target: "pdf",
+  label: "Split paper",
+  pdf: { colors: { accent: "#0b3d91" } }
+};
 
 describe("builderThemes and pdfThemes, the page's two theme registries", () => {
   it("start with the engine's own builder and PDF themes, each in its own registry", () => {
@@ -25,12 +44,17 @@ describe("builderThemes and pdfThemes, the page's two theme registries", () => {
     expect(seen).toEqual([2, 3]);
     expect(registry.builderThemes().map((theme) => theme.id)).toEqual(["datum-dark", "split-shell", "split-shell-2"]);
     expect(registry.resolveBuilder("split-shell")).toBe(SHELL);
-    expect(() => registry.builder.register({ ...SHELL, id: "wrong", target: "pdf" } as unknown as BuilderThemeDefinition)).toThrow(/"builder" themes only/);
+    expect(() =>
+      registry.builder.register({ ...SHELL, id: "wrong", target: "pdf" } as unknown as BuilderThemeDefinition)
+    ).toThrow(/"builder" themes only/);
   });
 
   it("pdf.register: a theme, a plugin's pdfThemes, or a list; resolvePdf, pdfOptions and pdfLookup see it", () => {
     const registry = createThemeRegistry();
-    registry.pdf.register({ pdfThemes: [PAPER] }, { aliases: { paper: "split-paper" }, assetsBase: "https://cdn.example/paper/" });
+    registry.pdf.register(
+      { pdfThemes: [PAPER] },
+      { aliases: { paper: "split-paper" }, assetsBase: "https://cdn.example/paper/" }
+    );
     registry.pdf.register(PAPER);
     expect(registry.pdfThemes().map((theme) => theme.id)).toEqual(["datum-pdf", "datum-plain", "split-paper"]);
     expect(registry.pdfOptions().map((option) => option.id)).toEqual(["default", "datum-plain", "split-paper"]);
@@ -59,8 +83,24 @@ describe("builderThemes and pdfThemes, the page's two theme registries", () => {
     const plugin: FormPlugin = {
       id: "split-extends-plugin",
       version: "1.0.0",
-      builderThemes: [{ id: "split-dark-plus", version: "1.0.0", target: "builder", extends: "datum-dark", tokens: { "db-accent": "#ff0000" } }],
-      pdfThemes: [{ id: "split-pdf-plus", version: "1.0.0", target: "pdf", extends: "datum-pdf", pdf: { colors: { accent: "#ff0000" } } }]
+      builderThemes: [
+        {
+          id: "split-dark-plus",
+          version: "1.0.0",
+          target: "builder",
+          extends: "datum-dark",
+          tokens: { "db-accent": "#ff0000" }
+        }
+      ],
+      pdfThemes: [
+        {
+          id: "split-pdf-plus",
+          version: "1.0.0",
+          target: "pdf",
+          extends: "datum-pdf",
+          pdf: { colors: { accent: "#ff0000" } }
+        }
+      ]
     };
     const result = createPluginPlatform([plugin]).installAndInitialize({ environment: "browser" });
     expect(result.failedPluginIds).toEqual([]);
@@ -75,13 +115,33 @@ describe("builderThemes and pdfThemes, the page's two theme registries", () => {
 
   it("refuses a plugin whose builder or PDF theme has the wrong target, by name, and takes the plugins after it", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    plugins.register({ id: "split-bad-target", version: "1.0.0", builderThemes: [{ ...SHELL, id: "split-bad-shell", target: "pdf" } as never] });
-    plugins.register({ id: "split-bad-target-pdf", version: "1.0.0", pdfThemes: [{ ...PAPER, id: "split-bad-paper", target: "builder" } as never] });
-    plugins.register({ id: "split-after-bad", version: "1.0.0", builderThemes: [{ ...SHELL, id: "split-good-shell" }] });
+    plugins.register({
+      id: "split-bad-target",
+      version: "1.0.0",
+      builderThemes: [{ ...SHELL, id: "split-bad-shell", target: "pdf" } as never]
+    });
+    plugins.register({
+      id: "split-bad-target-pdf",
+      version: "1.0.0",
+      pdfThemes: [{ ...PAPER, id: "split-bad-paper", target: "builder" } as never]
+    });
+    plugins.register({
+      id: "split-after-bad",
+      version: "1.0.0",
+      builderThemes: [{ ...SHELL, id: "split-good-shell" }]
+    });
     const messages = error.mock.calls.map((call) => String(call[0]));
     error.mockRestore();
-    expect(messages.some((line) => line.includes('"split-bad-target"') && line.includes('builderThemes[0].target must be "builder"'))).toBe(true);
-    expect(messages.some((line) => line.includes('"split-bad-target-pdf"') && line.includes('pdfThemes[0].target must be "pdf"'))).toBe(true);
+    expect(
+      messages.some(
+        (line) => line.includes('"split-bad-target"') && line.includes('builderThemes[0].target must be "builder"')
+      )
+    ).toBe(true);
+    expect(
+      messages.some(
+        (line) => line.includes('"split-bad-target-pdf"') && line.includes('pdfThemes[0].target must be "pdf"')
+      )
+    ).toBe(true);
     expect(builderThemes.list().some((theme) => theme.id === "split-bad-shell")).toBe(false);
     expect(builderThemes.list().some((theme) => theme.id === "split-good-shell")).toBe(true);
   });
@@ -89,9 +149,17 @@ describe("builderThemes and pdfThemes, the page's two theme registries", () => {
   it("reports a plugin theme with a missing base once and still forwards the plugins after it", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() =>
-      plugins.register({ id: "split-orphan", version: "1.0.0", builderThemes: [{ ...SHELL, id: "split-orphan-shell", extends: "split-missing-base" }] })
+      plugins.register({
+        id: "split-orphan",
+        version: "1.0.0",
+        builderThemes: [{ ...SHELL, id: "split-orphan-shell", extends: "split-missing-base" }]
+      })
     ).not.toThrow();
-    plugins.register({ id: "split-after-orphan", version: "1.0.0", builderThemes: [{ ...SHELL, id: "split-after-orphan-shell" }] });
+    plugins.register({
+      id: "split-after-orphan",
+      version: "1.0.0",
+      builderThemes: [{ ...SHELL, id: "split-after-orphan-shell" }]
+    });
     const messages = error.mock.calls.map((call) => String(call[0]));
     error.mockRestore();
     expect(messages.filter((line) => line.includes('"split-orphan"'))).toHaveLength(1);
@@ -100,12 +168,21 @@ describe("builderThemes and pdfThemes, the page's two theme registries", () => {
 
   it("recognises a theme by id, version and target, tokens or not, and refuses input that is neither a theme nor a plugin with the slot", () => {
     const registry = createThemeRegistry();
-    const tokenless = { id: "split-tokenless", version: "1.0.0", target: "pdf" as const, pdf: { colors: { accent: "#123456" } } } as unknown as PdfThemeDefinition;
+    const tokenless = {
+      id: "split-tokenless",
+      version: "1.0.0",
+      target: "pdf" as const,
+      pdf: { colors: { accent: "#123456" } }
+    } as unknown as PdfThemeDefinition;
     registry.pdf.register(tokenless);
     expect(registry.pdfThemes().map((theme) => theme.id)).toEqual(["datum-pdf", "datum-plain", "split-tokenless"]);
     // A plugin that names no PDF themes is said, not skipped.
-    expect(() => registry.pdf.register({ themes: [], id: "x", version: "1.0.0" } as never)).toThrow(/pdfThemes\.register takes a theme/);
-    expect(() => registry.builder.register({ nonsense: true } as never)).toThrow(/builderThemes\.register takes a theme/);
+    expect(() => registry.pdf.register({ themes: [], id: "x", version: "1.0.0" } as never)).toThrow(
+      /pdfThemes\.register takes a theme/
+    );
+    expect(() => registry.builder.register({ nonsense: true } as never)).toThrow(
+      /builderThemes\.register takes a theme/
+    );
     // Refused before any of a list is taken up.
     expect(() => registry.builder.register([{ ...SHELL, id: "split-half" }, { nonsense: true }] as never)).toThrow();
     expect(registry.builder.engine.has("split-half")).toBe(false);

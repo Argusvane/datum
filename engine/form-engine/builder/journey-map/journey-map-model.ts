@@ -65,8 +65,18 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { PRESENTATION_VALUE_TYPE, type Journey } from "../../core/schema/journey.js";
 import type { JourneyFlow, JourneyFlowEdge, JourneyFlowIgnoreReason } from "../../core/journey/journey-flow.js";
 import { journeyHoldsOwnAnswer, journeyOwn } from "../../core/journey/journey-shared.js";
-import type { JourneyCheck, JourneyFinding, JourneyPageEntry, JourneyTreeIndex } from "../journey-designer/journey-checks.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_FIELD_TYPE, JOURNEY_ROUTE_TYPE, JOURNEY_ROUTES_SLOT } from "../journey-designer/journey-mode-model.js";
+import type {
+  JourneyCheck,
+  JourneyFinding,
+  JourneyPageEntry,
+  JourneyTreeIndex
+} from "../journey-designer/journey-checks.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_FIELD_TYPE,
+  JOURNEY_ROUTE_TYPE,
+  JOURNEY_ROUTES_SLOT
+} from "../journey-designer/journey-mode-model.js";
 import { estimateTextWidth, wrapText, type FlowLayoutInput } from "./journey-map-layout.js";
 import type { JourneyMapLayout } from "./journey-map-preferences.js";
 import type { BuilderPluralKey, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
@@ -273,7 +283,8 @@ export interface JourneyMapGraph {
 }
 
 /** A way on the map, as {@link journeyMapEdgeId} names it: `from` is a step's key (its node id). */
-export type JourneyMapWay = { kind: "start" } | { kind: "next"; from: string } | { kind: "route"; from: string; routeIndex: number };
+export type JourneyMapWay =
+  { kind: "start" } | { kind: "next"; from: string } | { kind: "route"; from: string; routeIndex: number };
 
 /**
  * The id of a way on the map, its edge's `key` (see "Edge ids" in the module comment): `start`,
@@ -374,7 +385,12 @@ function chip(
   const reserve = badge !== undefined ? m.badgeGap + estimateTextWidth(badge, m.px) : 0;
   const lines = wrapText(fitted, m.maxWidth - 2 * m.padX - reserve, m.px, maxLines);
   const widest = lines.reduce((most, line) => Math.max(most, estimateTextWidth(line, m.px)), 0);
-  return { text, lines, width: Math.ceil(widest + reserve + 2 * m.padX), height: 2 * m.padY + m.line * Math.max(1, lines.length) };
+  return {
+    text,
+    lines,
+    width: Math.ceil(widest + reserve + 2 * m.padX),
+    height: 2 * m.padY + m.line * Math.max(1, lines.length)
+  };
 }
 
 /**
@@ -387,7 +403,11 @@ function handleChip(text: string): Pick<JourneyMapLabel, "text" | "lines" | "wid
 }
 
 /** A condition said whole, or with each question's label cut to `subjectWidth`; a custom one as such. */
-function conditionText(condition: JourneyMapCondition | undefined, subjectWidth = Infinity, text?: BuilderTextOptions): string {
+function conditionText(
+  condition: JourneyMapCondition | undefined,
+  subjectWidth = Infinity,
+  text?: BuilderTextOptions
+): string {
   if (condition === undefined) {
     return builderText("journey.map.condition.custom", undefined, text);
   }
@@ -407,7 +427,13 @@ function conditionText(condition: JourneyMapCondition | undefined, subjectWidth 
  * take the way — and the trail are always whole; where cutting the labels to nothing is not
  * enough (two tests and a trail), the chip takes a line more; only past that is the end cut.
  */
-function conditionChip(lead: string, condition: JourneyMapCondition | undefined, trail: string, badge?: string, words?: BuilderTextOptions): Pick<JourneyMapLabel, "text" | "lines" | "width" | "height"> {
+function conditionChip(
+  lead: string,
+  condition: JourneyMapCondition | undefined,
+  trail: string,
+  badge?: string,
+  words?: BuilderTextOptions
+): Pick<JourneyMapLabel, "text" | "lines" | "width" | "height"> {
   const m = JOURNEY_MAP_METRICS.chip;
   const text = `${lead}${conditionText(condition, Infinity, words)}${trail}`;
   const room = m.maxWidth - 2 * m.padX - (badge !== undefined ? m.badgeGap + estimateTextWidth(badge, m.px) : 0);
@@ -446,7 +472,12 @@ function metaLinesOf(meta: string, reserve: number): string[] {
 }
 
 /** The rows of a card and its height. */
-function cardRows(titleLines: number, metaLines: number, notes: number, stubRows: number): { rows: JourneyMapCardRows; height: number } {
+function cardRows(
+  titleLines: number,
+  metaLines: number,
+  notes: number,
+  stubRows: number
+): { rows: JourneyMapCardRows; height: number } {
   const m = JOURNEY_MAP_METRICS.card;
   let y = m.top;
   const title: number[] = [];
@@ -530,9 +561,16 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
   const members = own && (journeyOwn(own.membersOf, entry?.pageId ?? "") ?? []);
   const used = new Set<string>();
   const inUse = (node: ComponentNode): boolean =>
-    node.type === JOURNEY_FIELD_TYPE || !members || (!used.has(node.id) && members.includes(node.id) && !!journeyOwn(own?.ownNodes ?? {}, node.id) && !!used.add(node.id));
+    node.type === JOURNEY_FIELD_TYPE ||
+    !members ||
+    (!used.has(node.id) &&
+      members.includes(node.id) &&
+      !!journeyOwn(own?.ownNodes ?? {}, node.id) &&
+      !!used.add(node.id));
   // In document order, so what it fills and works out is said in the order the page asks it.
-  const stack = (entry?.node.children?.[JOURNEY_CONTENT_SLOT] ?? []).map((node): [ComponentNode, boolean] => [node, inUse(node)]).reverse();
+  const stack = (entry?.node.children?.[JOURNEY_CONTENT_SLOT] ?? [])
+    .map((node): [ComponentNode, boolean] => [node, inUse(node)])
+    .reverse();
   const any = stack.length > 0;
   // Each node's findings once: nodes sharing an id share them.
   const keys = new Set([entry?.nodeId]);
@@ -548,7 +586,12 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
   while (stack.length > 0) {
     const [node, live] = stack.pop() as [ComponentNode, boolean];
     keys.add(node.id);
-    stack.push(...Object.values(node.children ?? {}).flat().reverse().map((child): [ComponentNode, boolean] => [child, live]));
+    stack.push(
+      ...Object.values(node.children ?? {})
+        .flat()
+        .reverse()
+        .map((child): [ComponentNode, boolean] => [child, live])
+    );
     if (!live) {
       continue;
     }
@@ -560,7 +603,10 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
     }
   }
   const notes: string[] = [];
-  for (const [verb, names] of [["journey.map.fills", fills], ["journey.map.worksOut", works]] as const) {
+  for (const [verb, names] of [
+    ["journey.map.fills", fills],
+    ["journey.map.worksOut", works]
+  ] as const) {
     const all = [...names];
     const last = all.pop();
     if (last !== undefined) {
@@ -572,7 +618,10 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
     any,
     questions,
     notes: notes.map((note) => cut(note, JOURNEY_MAP_METRICS.card.titleWidth, JOURNEY_MAP_METRICS.card.metaPx)),
-    said: notes.length > 0 ? ` ${tx(words, "journey.map.said", { notes: notes.map((note) => note[0]!.toLowerCase() + note.slice(1)).join(`; ${tx(words, "journey.map.said.next")} `) })}` : "",
+    said:
+      notes.length > 0
+        ? ` ${tx(words, "journey.map.said", { notes: notes.map((note) => note[0]!.toLowerCase() + note.slice(1)).join(`; ${tx(words, "journey.map.said.next")} `) })}`
+        : "",
     findings: countFindings([...keys].map((key) => view.check.findings.byNode.get(key as string)))
   };
 }
@@ -582,13 +631,20 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
  * (`check.journey` is undefined): `previous`, marked stale and stripped of nodes the tree no
  * longer has, else the pages alone. See the module comment.
  */
-export function journeyMapGraph(view: JourneyMapSource, flow: JourneyFlow | undefined, words: JourneyMapWords, previous?: JourneyMapGraph): JourneyMapGraph {
+export function journeyMapGraph(
+  view: JourneyMapSource,
+  flow: JourneyFlow | undefined,
+  words: JourneyMapWords,
+  previous?: JourneyMapGraph
+): JourneyMapGraph {
   const journey = view.check.journey;
   if (journey === undefined) {
     const problem =
       view.check.findings.root.find((finding) => finding.code === "journey.unwritable")?.message ??
       (view.check.problems.length > 0 ? view.check.problems.join("; ") : undefined);
-    return previous !== undefined ? staleJourneyMapGraph(previous, view, problem) : pagesOnlyGraph(view, words, true, problem);
+    return previous !== undefined
+      ? staleJourneyMapGraph(previous, view, problem)
+      : pagesOnlyGraph(view, words, true, problem);
   }
   if (flow === undefined || flow.pages.length !== journey.pages.length) {
     return pagesOnlyGraph(view, words, false, undefined);
@@ -600,11 +656,20 @@ export function journeyMapGraph(view: JourneyMapSource, flow: JourneyFlow | unde
  * A page's stubs: its written routes the walk never takes, then its routes with no target yet
  * (which are not written, so have no number), in the order of the tree's routes slot.
  */
-function pageStubs(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, pages: readonly PageFacts[], index: number, words: JourneyMapWords): JourneyMapStub[] {
+function pageStubs(
+  view: JourneyMapSource,
+  journey: Journey,
+  flow: JourneyFlow,
+  pages: readonly PageFacts[],
+  index: number,
+  words: JourneyMapWords
+): JourneyMapStub[] {
   const page = pages[index] as PageFacts;
   const written = journey.pages[index]!;
   const placed = view.check.placement.pages[index]?.routes ?? [];
-  const treeRoutes = (page.entry?.node.children?.[JOURNEY_ROUTES_SLOT] ?? []).filter((child) => child.type === JOURNEY_ROUTE_TYPE);
+  const treeRoutes = (page.entry?.node.children?.[JOURNEY_ROUTES_SLOT] ?? []).filter(
+    (child) => child.type === JOURNEY_ROUTE_TYPE
+  );
   const treeOrder = new Map(treeRoutes.map((route, at) => [route.id, at]));
   const writtenRoutes = new Set(placed);
   const stubs: Array<{ at: number; stub: JourneyMapStub }> = [];
@@ -630,7 +695,9 @@ function pageStubs(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
         break;
       case "backward":
         short = tx(words, "journey.map.stub.backward", { number: targetPage?.number ?? "?" });
-        why = tx(words, "journey.map.stub.backward.why", { page: targetPage !== undefined ? reference(targetPage) : tx(words, "journey.map.earlier") });
+        why = tx(words, "journey.map.stub.backward.why", {
+          page: targetPage !== undefined ? reference(targetPage) : tx(words, "journey.map.earlier")
+        });
         break;
       case "exit":
         short = tx(words, "journey.map.stub.exit");
@@ -655,9 +722,18 @@ function pageStubs(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
         // As the findings about it: route.unknown-target and route.backward are errors,
         // route.shadowed a warning; nothing is said of a route only on an exit page, or on a
         // Check answers page, which leaves only for the end.
-        severity: ignored.reason !== "exit" && ignored.reason !== "review" && ignored.reason !== "shadowed" ? "error" : ignored.reasons.includes("shadowed") ? "warning" : "note",
+        severity:
+          ignored.reason !== "exit" && ignored.reason !== "review" && ignored.reason !== "shadowed"
+            ? "error"
+            : ignored.reasons.includes("shadowed")
+              ? "warning"
+              : "note",
         number,
-        text: cut(fullText, JOURNEY_MAP_METRICS.card.width - 2 * JOURNEY_MAP_METRICS.card.padX, JOURNEY_MAP_METRICS.card.stubPx),
+        text: cut(
+          fullText,
+          JOURNEY_MAP_METRICS.card.width - 2 * JOURNEY_MAP_METRICS.card.padX,
+          JOURNEY_MAP_METRICS.card.stubPx
+        ),
         fullText,
         ariaLabel: tx(words, "journey.map.stub.aria", { number, page: reference(page), why })
       }
@@ -681,17 +757,24 @@ function pageStubs(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
   return stubs.sort((a, b) => a.at - b.at).map((entry) => entry.stub);
 }
 
-function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, words: JourneyMapWords): JourneyMapGraph {
+function fullGraph(
+  view: JourneyMapSource,
+  journey: Journey,
+  flow: JourneyFlow,
+  words: JourneyMapWords
+): JourneyMapGraph {
   const count = journey.pages.length;
   const rootId = view.tree.id;
   const pages = journey.pages.map((page, index) => pageFacts(view, index, page.id, words));
   const arrival = (index: number): string => (index >= count ? END : (pages[index] as PageFacts).key);
-  const target = (index: number): string => (index >= count ? tx(words, "journey.map.target.end") : reference(pages[index] as PageFacts));
+  const target = (index: number): string =>
+    index >= count ? tx(words, "journey.map.target.end") : reference(pages[index] as PageFacts);
   const routeNodeOf = (index: number, routeIndex: number): string | undefined => {
     const id = view.check.placement.pages[index]?.routes[routeIndex];
     return id !== undefined && id !== "" ? id : undefined;
   };
-  const conditionWords = (expression: unknown): string => conditionText(words.condition(expression), Infinity, words.text);
+  const conditionWords = (expression: unknown): string =>
+    conditionText(words.condition(expression), Infinity, words.text);
   // The last page written under each id: a page sharing its id shows that page's questions
   // (the runtime keys a page's questions by its id).
   const lastWithId = new Map<string, number>();
@@ -713,7 +796,8 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
     select: rootId,
     text: tx(words, "journey.map.start"),
     failing: false,
-    ariaLabel: count === 0 ? tx(words, "journey.map.start.empty") : tx(words, "journey.map.start.aria", { target: target(0) })
+    ariaLabel:
+      count === 0 ? tx(words, "journey.map.start.empty") : tx(words, "journey.map.start.aria", { target: target(0) })
   });
   edges.push({
     key: journeyMapEdgeId({ kind: "start" }),
@@ -754,7 +838,8 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
     const chips: string[] = [];
     const leaves: string[] = [];
     let lone = "";
-    const spineEdge = own.find((edge) => edge.kind === "next") ?? own.find((edge) => edge.kind === "route" && !edge.conditional);
+    const spineEdge =
+      own.find((edge) => edge.kind === "next") ?? own.find((edge) => edge.kind === "route" && !edge.conditional);
     own.forEach((edge, at) => {
       const spine = edge === spineEdge;
       if (edge.kind === "next") {
@@ -772,8 +857,14 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
           ...select,
           ...(edge.otherwise ? { label: chip(tx(words, "journey.map.chip.otherwise"), undefined) } : {})
         });
-        leaves.push(tx(words, edge.otherwise ? "journey.map.leaves.otherwise" : "journey.map.leaves.then", { target: target(edge.to) }));
-        lone = tx(words, edge.otherwise ? "journey.map.leaves.otherwise" : "journey.map.leaves.thenFirst", { target: target(edge.to) });
+        leaves.push(
+          tx(words, edge.otherwise ? "journey.map.leaves.otherwise" : "journey.map.leaves.then", {
+            target: target(edge.to)
+          })
+        );
+        lone = tx(words, edge.otherwise ? "journey.map.leaves.otherwise" : "journey.map.leaves.thenFirst", {
+          target: target(edge.to)
+        });
         return;
       }
       const routeIndex = edge.routeIndex as number;
@@ -781,7 +872,10 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
       const route = written.routes?.[routeIndex];
       const routeNode = routeNodeOf(index, routeIndex);
       const prefix = numbered ? `${number} · ` : "";
-      const findings = routeNode !== undefined ? countFindings([view.check.findings.byNode.get(routeNode)]) : { errors: 0, warnings: 0 };
+      const findings =
+        routeNode !== undefined
+          ? countFindings([view.check.findings.byNode.get(routeNode)])
+          : { errors: 0, warnings: 0 };
       const badge = badgeOf(findings);
       const summary = words.summary(findings);
       const how = edge.conditional
@@ -792,13 +886,31 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
       const bare = !numbered && !edge.conditional && !edge.otherwise && badge.badge === undefined;
       const label: JourneyMapLabel = {
         ...(edge.conditional
-          ? conditionChip(`${prefix}${tx(words, "journey.map.if")} `, words.condition(route?.when), "", badge.badge, words.text)
+          ? conditionChip(
+              `${prefix}${tx(words, "journey.map.if")} `,
+              words.condition(route?.when),
+              "",
+              badge.badge,
+              words.text
+            )
           : bare
             ? handleChip(tx(words, "journey.map.chip.always"))
-            : chip(`${prefix}${tx(words, edge.otherwise ? "journey.map.chip.otherwise" : "journey.map.chip.always")}`, badge.badge)),
+            : chip(
+                `${prefix}${tx(words, edge.otherwise ? "journey.map.chip.otherwise" : "journey.map.chip.always")}`,
+                badge.badge
+              )),
         ...badge,
         ...(routeNode !== undefined
-          ? { item: routeNode, ariaLabel: tx(words, "journey.map.route.aria", { number, page: reference(page), how, target: target(edge.to), summary: summary ? ` ${summary}.` : "" }) }
+          ? {
+              item: routeNode,
+              ariaLabel: tx(words, "journey.map.route.aria", {
+                number,
+                page: reference(page),
+                how,
+                target: target(edge.to),
+                summary: summary ? ` ${summary}.` : ""
+              })
+            }
           : {})
       };
       if (routeNode !== undefined) {
@@ -857,13 +969,24 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
     const titleLines = wrapText(page.name, m.titleWidth, m.titlePx, 2);
     const reserve = badge.badge !== undefined ? estimateTextWidth(badge.badge, m.metaPx) + 6 : 0;
     const review = facts.review === true ? reviewWhat(view, words) : undefined;
-    const what = facts.exit ? tx(words, "journey.map.exitPage") : review ? review.card : countOf(words, "journey.map.questions", content.questions);
+    const what = facts.exit
+      ? tx(words, "journey.map.exitPage")
+      : review
+        ? review.card
+        : countOf(words, "journey.map.questions", content.questions);
     const meta = `${written.id} · ${what}`;
     const metaLines = metaLinesOf(meta, reserve);
     const { rows, height } = cardRows(titleLines.length, metaLines.length, notes.length, shown + (hidden > 0 ? 1 : 0));
 
     const sentences: string[] = [
-      tx(words, "journey.map.sentence.page", { number: page.number, count, name: page.name, id: written.id, what: facts.exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what, said: content.said })
+      tx(words, "journey.map.sentence.page", {
+        number: page.number,
+        count,
+        name: page.name,
+        id: written.id,
+        what: facts.exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what,
+        said: content.said
+      })
     ];
     if (sharedWith !== undefined) {
       sentences.push(tx(words, "journey.map.sentence.shares", { page: reference(sharedWith) }));
@@ -882,7 +1005,9 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
       sentences.push(tx(words, "journey.map.sentence.leaves", { leaves: leaves.join("; ") }));
     }
     if (stubs.length > 0) {
-      sentences.push(tx(words, "journey.map.sentence.ignored", { routes: countOf(words, "journey.map.routes", stubs.length) }));
+      sentences.push(
+        tx(words, "journey.map.sentence.ignored", { routes: countOf(words, "journey.map.routes", stubs.length) })
+      );
     }
     const summary = words.summary(findings);
     if (summary !== undefined) {
@@ -916,7 +1041,11 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
       card.more = {
         ...(page.nodeId !== undefined ? { item: `more:${page.nodeId}` } : {}),
         text: tx(words, "journey.map.more", { count: hidden }),
-        ariaLabel: tx(words, words.readOnly === true ? "journey.map.more.aria.readOnly" : "journey.map.more.aria", { routes: countOf(words, "journey.map.moreIgnored", hidden), page: reference(page), pronoun: tx(words, hidden === 1 ? "journey.map.it" : "journey.map.them") })
+        ariaLabel: tx(words, words.readOnly === true ? "journey.map.more.aria.readOnly" : "journey.map.more.aria", {
+          routes: countOf(words, "journey.map.moreIgnored", hidden),
+          page: reference(page),
+          pronoun: tx(words, hidden === 1 ? "journey.map.it" : "journey.map.them")
+        })
       };
     }
     nodes.push(card);
@@ -954,8 +1083,24 @@ function fullGraph(view: JourneyMapSource, journey: Journey, flow: JourneyFlow, 
   });
   readingOrder.push(END);
 
-  const counts = { pages: count, exits, branchPoints, errors: view.check.findings.errors, warnings: view.check.findings.warnings };
-  return { stale: false, status: statusOf(counts, words), bar: barOf(counts, words), label: labelOf(counts, words), ...readOnlyOf(words), counts, nodes, edges, readingOrder };
+  const counts = {
+    pages: count,
+    exits,
+    branchPoints,
+    errors: view.check.findings.errors,
+    warnings: view.check.findings.warnings
+  };
+  return {
+    stale: false,
+    status: statusOf(counts, words),
+    bar: barOf(counts, words),
+    label: labelOf(counts, words),
+    ...readOnlyOf(words),
+    counts,
+    nodes,
+    edges,
+    readingOrder
+  };
 }
 
 function statusOf(counts: JourneyMapGraph["counts"], words: JourneyMapWords): string {
@@ -986,8 +1131,15 @@ function barOf(counts: JourneyMapGraph["counts"], words: JourneyMapWords): strin
 }
 
 function labelOf(counts: JourneyMapGraph["counts"], words: JourneyMapWords): string {
-  const exits = counts.exits > 0 ? tx(words, "journey.map.label.exits", { exits: countOf(words, "journey.map.exits", counts.exits) }) : "";
-  return tx(words, words.readOnly === true ? "journey.map.label.readOnly" : "journey.map.label", { name: words.journeyName, pages: countOf(words, "journey.map.pages", counts.pages), exits });
+  const exits =
+    counts.exits > 0
+      ? tx(words, "journey.map.label.exits", { exits: countOf(words, "journey.map.exits", counts.exits) })
+      : "";
+  return tx(words, words.readOnly === true ? "journey.map.label.readOnly" : "journey.map.label", {
+    name: words.journeyName,
+    pages: countOf(words, "journey.map.pages", counts.pages),
+    exits
+  });
 }
 
 function readOnlyOf(words: JourneyMapWords): { readOnly?: true } {
@@ -995,7 +1147,12 @@ function readOnlyOf(words: JourneyMapWords): { readOnly?: true } {
 }
 
 /** The pages of the tree with no edges: before any journey could be written, or with no graph facts. */
-function pagesOnlyGraph(view: JourneyMapSource, words: JourneyMapWords, stale: boolean, problem: string | undefined): JourneyMapGraph {
+function pagesOnlyGraph(
+  view: JourneyMapSource,
+  words: JourneyMapWords,
+  stale: boolean,
+  problem: string | undefined
+): JourneyMapGraph {
   const rootId = view.tree.id;
   const m = JOURNEY_MAP_METRICS.card;
   const total = view.index.pages.length;
@@ -1027,8 +1184,16 @@ function pagesOnlyGraph(view: JourneyMapSource, words: JourneyMapWords, stale: b
     const titleLines = wrapText(name, m.titleWidth, m.titlePx, 2);
     const review = configurationOf(entry.node).kind === "review" ? reviewWhat(view, words) : undefined;
     const noFields = !content.any && !exit && review === undefined;
-    const notes = [...(noFields ? [tx(words, "journey.map.note.nothing")] : []), ...content.notes, ...(exit ? [tx(words, "journey.map.note.exit")] : [])];
-    const what = exit ? tx(words, "journey.map.exitPage") : review ? review.card : countOf(words, "journey.map.questions", content.questions);
+    const notes = [
+      ...(noFields ? [tx(words, "journey.map.note.nothing")] : []),
+      ...content.notes,
+      ...(exit ? [tx(words, "journey.map.note.exit")] : [])
+    ];
+    const what = exit
+      ? tx(words, "journey.map.exitPage")
+      : review
+        ? review.card
+        : countOf(words, "journey.map.questions", content.questions);
     const reserve = badge.badge !== undefined ? estimateTextWidth(badge.badge, m.metaPx) + 6 : 0;
     const meta = `${entry.pageId} · ${what}`;
     const metaLines = metaLinesOf(meta, reserve);
@@ -1056,7 +1221,14 @@ function pagesOnlyGraph(view: JourneyMapSource, words: JourneyMapWords, stale: b
       stubs: [],
       rows,
       description: [
-        tx(words, "journey.map.sentence.page", { number: entry.number, count: total, name, id: entry.pageId, what: exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what, said: content.said }),
+        tx(words, "journey.map.sentence.page", {
+          number: entry.number,
+          count: total,
+          name,
+          id: entry.pageId,
+          what: exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what,
+          said: content.said
+        }),
         ...(noFields ? [tx(words, "journey.map.sentence.nothing")] : [])
       ].join(" ")
     });
@@ -1075,8 +1247,24 @@ function pagesOnlyGraph(view: JourneyMapSource, words: JourneyMapWords, stale: b
     ariaLabel: tx(words, "journey.map.end.of")
   });
   readingOrder.push(END);
-  const counts = { pages: total, exits, branchPoints: 0, errors: view.check.findings.errors, warnings: view.check.findings.warnings };
-  const graph: JourneyMapGraph = { stale, status: statusOf(counts, words), bar: barOf(counts, words), label: labelOf(counts, words), ...readOnlyOf(words), counts, nodes, edges: [], readingOrder };
+  const counts = {
+    pages: total,
+    exits,
+    branchPoints: 0,
+    errors: view.check.findings.errors,
+    warnings: view.check.findings.warnings
+  };
+  const graph: JourneyMapGraph = {
+    stale,
+    status: statusOf(counts, words),
+    bar: barOf(counts, words),
+    label: labelOf(counts, words),
+    ...readOnlyOf(words),
+    counts,
+    nodes,
+    edges: [],
+    readingOrder
+  };
   if (problem !== undefined) {
     graph.problem = problem;
   }
@@ -1088,7 +1276,11 @@ function pagesOnlyGraph(view: JourneyMapSource, words: JourneyMapWords, stale: b
  * select and item naming a node the tree no longer has taken away — edits go on while the tree
  * is unwritable, and a click must not select a node that is gone.
  */
-export function staleJourneyMapGraph(previous: JourneyMapGraph, view: JourneyMapSource, problem: string | undefined): JourneyMapGraph {
+export function staleJourneyMapGraph(
+  previous: JourneyMapGraph,
+  view: JourneyMapSource,
+  problem: string | undefined
+): JourneyMapGraph {
   const known = new Set<string>(view.index.pageOf.keys());
   known.add(view.tree.id);
   const keep = <T extends { select?: string; item?: string }>(value: T, itemIsNode: boolean): T => {
@@ -1173,7 +1365,9 @@ export function journeyMapLitEdges(graph: JourneyMapGraph, key: string): Set<str
   }
   const out = new Set<string>();
   const node = graph.nodes.find(
-    (candidate) => candidate.item === key || (candidate.kind === "page" && (candidate.stubs.some((stub) => stub.item === key) || candidate.more?.item === key))
+    (candidate) =>
+      candidate.item === key ||
+      (candidate.kind === "page" && (candidate.stubs.some((stub) => stub.item === key) || candidate.more?.item === key))
   );
   if (node !== undefined) {
     for (const edge of graph.edges) {

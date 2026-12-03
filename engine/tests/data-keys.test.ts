@@ -58,7 +58,9 @@ function keyedForm(): ComponentNode {
                 id: "shipping_geo",
                 type: "container",
                 configuration: { label: "Where", dataKey: "geo" },
-                children: { content: [{ id: "shipping_city", type: "text", configuration: { label: "City", dataKey: "city" } }] }
+                children: {
+                  content: [{ id: "shipping_city", type: "text", configuration: { label: "City", dataKey: "city" } }]
+                }
               }
             ]
           }
@@ -69,12 +71,18 @@ function keyedForm(): ComponentNode {
           configuration: { label: "Billing", dataKey: "billing" },
           children: {
             content: [
-              { id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street", required: true, minLength: 3 } },
+              {
+                id: "billing_street",
+                type: "text",
+                configuration: { label: "Street", dataKey: "street", required: true, minLength: 3 }
+              },
               {
                 id: "billing_geo",
                 type: "container",
                 configuration: { label: "Where", dataKey: "geo" },
-                children: { content: [{ id: "billing_city", type: "text", configuration: { label: "City", dataKey: "city" } }] }
+                children: {
+                  content: [{ id: "billing_city", type: "text", configuration: { label: "City", dataKey: "city" } }]
+                }
               }
             ]
           }
@@ -146,8 +154,12 @@ describe("data keys: the grammar", () => {
   it("finds a section's entries at its collection path as written, else its id", () => {
     expect(collectionPathOf({ id: "a", type: "panel", configuration: {} })).toBeUndefined();
     expect(collectionPathOf({ id: "a", type: "panel", configuration: {}, collection: {} })).toBe("a");
-    expect(collectionPathOf({ id: "a", type: "panel", configuration: {}, collection: { collectionPath: "" } })).toBe("a");
-    expect(collectionPathOf({ id: "a", type: "panel", configuration: {}, collection: { collectionPath: "order.items" } })).toBe("order.items");
+    expect(collectionPathOf({ id: "a", type: "panel", configuration: {}, collection: { collectionPath: "" } })).toBe(
+      "a"
+    );
+    expect(
+      collectionPathOf({ id: "a", type: "panel", configuration: {}, collection: { collectionPath: "order.items" } })
+    ).toBe("order.items");
   });
 });
 
@@ -224,7 +236,12 @@ describe("data keys: problems", () => {
         { id: "b", type: "text", configuration: { dataKey: "shared" } },
         { id: "c", type: "number", configuration: { dataKey: "shared" } },
         { id: "d", type: "text", configuration: { dataKey: "addr" } },
-        { id: "addr_box", type: "container", configuration: { dataKey: "addr" }, children: { content: [{ id: "city", type: "text", configuration: {} }] } }
+        {
+          id: "addr_box",
+          type: "container",
+          configuration: { dataKey: "addr" },
+          children: { content: [{ id: "city", type: "text", configuration: {} }] }
+        }
       ])
     );
     // The object's field is not reported again: the duplicate at addr already says it.
@@ -238,7 +255,12 @@ describe("data keys: problems", () => {
     const nestedUnderField = findDataKeyProblems(
       withChildren([
         { id: "addr", type: "text", configuration: {} },
-        { id: "addr_box", type: "container", configuration: { dataKey: "place" }, children: { content: [{ id: "city", type: "text", configuration: {} }] } },
+        {
+          id: "addr_box",
+          type: "container",
+          configuration: { dataKey: "place" },
+          children: { content: [{ id: "city", type: "text", configuration: {} }] }
+        },
         { id: "note", type: "text", configuration: { dataKey: "addr" } }
       ])
     );
@@ -251,7 +273,9 @@ describe("data keys: problems", () => {
           id: "wrapper",
           type: "fieldset",
           configuration: {},
-          children: { content: [{ id: "deep", type: "container", configuration: { dataKey: "inner" }, children: { content: [] } }] }
+          children: {
+            content: [{ id: "deep", type: "container", configuration: { dataKey: "inner" }, children: { content: [] } }]
+          }
         }
       ])
     );
@@ -268,32 +292,73 @@ describe("data keys: problems", () => {
     const conflict = findDataKeyProblems(
       withChildren([
         { id: "place", type: "text", configuration: {} },
-        { id: "rows", type: "panel", configuration: {}, collection: { collectionPath: "place.rows" }, children: { content: [] } }
+        {
+          id: "rows",
+          type: "panel",
+          configuration: {},
+          collection: { collectionPath: "place.rows" },
+          children: { content: [] }
+        }
       ])
     );
-    expect(conflict.map((problem) => [problem.code, problem.path, problem.componentIds])).toEqual([["path-conflict", "place.rows", ["place", "rows"]]]);
+    expect(conflict.map((problem) => [problem.code, problem.path, problem.componentIds])).toEqual([
+      ["path-conflict", "place.rows", ["place", "rows"]]
+    ]);
     expect(conflict[0]!.message).toBe("rows cannot be stored at place.rows: place stores a single answer at place.");
   });
 
   it("lets two data-scoping containers share an object, and flags only their clashing fields", () => {
     const split = withChildren([
-      { id: "tab1", type: "container", configuration: { dataKey: "applicant" }, children: { content: [{ id: "given", type: "text", configuration: {} }] } },
-      { id: "tab2", type: "container", configuration: { dataKey: "applicant" }, children: { content: [{ id: "family", type: "text", configuration: {} }] } }
+      {
+        id: "tab1",
+        type: "container",
+        configuration: { dataKey: "applicant" },
+        children: { content: [{ id: "given", type: "text", configuration: {} }] }
+      },
+      {
+        id: "tab2",
+        type: "container",
+        configuration: { dataKey: "applicant" },
+        children: { content: [{ id: "family", type: "text", configuration: {} }] }
+      }
     ]);
     expect(findDataKeyProblems(split)).toEqual([]);
 
     const clashing = withChildren([
-      { id: "tab1", type: "container", configuration: { dataKey: "applicant" }, children: { content: [{ id: "given", type: "text", configuration: {} }] } },
-      { id: "tab2", type: "container", configuration: { dataKey: "applicant" }, children: { content: [{ id: "given2", type: "text", configuration: { dataKey: "given" } }] } }
+      {
+        id: "tab1",
+        type: "container",
+        configuration: { dataKey: "applicant" },
+        children: { content: [{ id: "given", type: "text", configuration: {} }] }
+      },
+      {
+        id: "tab2",
+        type: "container",
+        configuration: { dataKey: "applicant" },
+        children: { content: [{ id: "given2", type: "text", configuration: { dataKey: "given" } }] }
+      }
     ]);
-    expect(findDataKeyProblems(clashing).map((problem) => [problem.code, problem.path])).toEqual([["duplicate-path", "applicant.given"]]);
+    expect(findDataKeyProblems(clashing).map((problem) => [problem.code, problem.path])).toEqual([
+      ["duplicate-path", "applicant.given"]
+    ]);
   });
 
   it("treats a list and an object at one place as a conflict, and a section's own entries as its", () => {
     const problems = findDataKeyProblems(
       withChildren([
-        { id: "items", type: "panel", configuration: {}, collection: {}, children: { content: [{ id: "sku", type: "text", configuration: {} }] } },
-        { id: "items_obj", type: "container", configuration: { dataKey: "items" }, children: { content: [{ id: "x", type: "text", configuration: {} }] } }
+        {
+          id: "items",
+          type: "panel",
+          configuration: {},
+          collection: {},
+          children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+        },
+        {
+          id: "items_obj",
+          type: "container",
+          configuration: { dataKey: "items" },
+          children: { content: [{ id: "x", type: "text", configuration: {} }] }
+        }
       ])
     );
     // One report: the fields under the shared place follow from it.
@@ -355,8 +420,17 @@ describe("data keys: the runtime", () => {
   it("mirrors a write under a dotted collection path into the section's entries", () => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "m", validate: false, sign: false, serverValidation: false });
-    const definition: FormDefinition = { id: "f", version: "1", schemaVersion: "1", root: keyedForm(), localization: { defaultLocale: "en" } };
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+    const definition: FormDefinition = {
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: keyedForm(),
+      localization: { defaultLocale: "en" }
+    };
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([])
+    });
     runtime.addRow("order.items", {});
     runtime.setValue("order.items[0].name", "Widget");
     runtime.setValue("order.items[0].size.width", 3);
@@ -394,7 +468,17 @@ describe("data keys: the sandbox kernel", () => {
 
   it("knows keyed paths and a section's entries where they live, whatever container sits above it", () => {
     const known = kernelKnownValuePaths(keyedForm());
-    for (const path of ["name", "shipping.street", "shipping.geo.city", "billing.street", "billing.geo.city", "order.items", "order.items.name", "order.items.qty", "order.items.size.width"]) {
+    for (const path of [
+      "name",
+      "shipping.street",
+      "shipping.geo.city",
+      "billing.street",
+      "billing.geo.city",
+      "order.items",
+      "order.items.name",
+      "order.items.qty",
+      "order.items.size.width"
+    ]) {
       expect(known[path], path).toBe(true);
     }
     // Not under the id-built paths any longer.
@@ -427,8 +511,20 @@ describe("data keys: the sandbox kernel", () => {
         configuration: {},
         children: {
           content: [
-            { id: "items", type: "panel", configuration: {}, collection: {}, children: { content: [{ id: "sku", type: "text", configuration: {} }] } },
-            { id: "lines", type: "panel", configuration: {}, collection: { collectionPath: "all_lines" }, children: { content: [{ id: "code", type: "text", configuration: {} }] } }
+            {
+              id: "items",
+              type: "panel",
+              configuration: {},
+              collection: {},
+              children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+            },
+            {
+              id: "lines",
+              type: "panel",
+              configuration: {},
+              collection: { collectionPath: "all_lines" },
+              children: { content: [{ id: "code", type: "text", configuration: {} }] }
+            }
           ]
         }
       }
@@ -450,9 +546,13 @@ describe("data keys: the sandbox kernel", () => {
 
   it("checks constraints at the keyed path", () => {
     const errors = kernelRunFieldConstraints(keyedForm(), { name: "Ada", "billing.street": "ab" }, "en");
-    expect(errors).toEqual([expect.objectContaining({ code: "minLength", componentId: "billing_street", path: "billing.street" })]);
+    expect(errors).toEqual([
+      expect.objectContaining({ code: "minLength", componentId: "billing_street", path: "billing.street" })
+    ]);
     const missing = kernelRunFieldConstraints(keyedForm(), { name: "Ada" }, "en");
-    expect(missing).toEqual([expect.objectContaining({ code: "required", componentId: "billing_street", path: "billing.street" })]);
+    expect(missing).toEqual([
+      expect.objectContaining({ code: "required", componentId: "billing_street", path: "billing.street" })
+    ]);
   });
 });
 
@@ -487,7 +587,9 @@ describe("data keys: the PDF", () => {
 
   it("fills a section's table from entries keyed by each field's key", async () => {
     const model = await buildPdfRenderModel(keyedForm(), pdfState(values), noSources);
-    const table = blocksOf(model.document!.blocks).find((block) => block.kind === "table" && block.componentId === "order_items");
+    const table = blocksOf(model.document!.blocks).find(
+      (block) => block.kind === "table" && block.componentId === "order_items"
+    );
     expect(table?.kind).toBe("table");
     if (table?.kind !== "table") {
       return;
@@ -530,7 +632,9 @@ describe("data keys: the PDF", () => {
     };
     const model = await buildPdfRenderModel(keyedForm(), pdfState(values), noSources, {}, { layout });
     const all = blocksOf(model.document!.blocks);
-    const texts = all.filter((block) => block.kind === "paragraph").map((block) => (block.kind === "paragraph" ? runsText(block.runs) : ""));
+    const texts = all
+      .filter((block) => block.kind === "paragraph")
+      .map((block) => (block.kind === "paragraph" ? runsText(block.runs) : ""));
     expect(texts).toContain("1. Widget x 2");
     expect(texts).toContain("2. Gadget x 5");
     expect(texts).toContain("For Ada at Main");

@@ -7,7 +7,11 @@ import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { readDataModelInput } from "../form-engine/builder/data-model/read-input.js";
-import { BUILDER_DRAG_MIME_TYPE, MAX_DRAG_PAYLOAD_LENGTH, deserializeDragPayload } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
+import {
+  BUILDER_DRAG_MIME_TYPE,
+  MAX_DRAG_PAYLOAD_LENGTH,
+  deserializeDragPayload
+} from "../form-engine/builder/drag-drop/html5-drag-drop.js";
 import { BuilderWords } from "../form-engine/builder/logic/builder-texts.js";
 import { parseSimulatedOptions } from "../form-engine/builder/controller/simulated-options.js";
 import { parseValidationMessageCatalog } from "../form-engine/core/localization/validation-messages.js";
@@ -30,7 +34,9 @@ describe("a data-model sample is held to the schema reader's place cap", () => {
 
 describe("a __proto__ code is an entry, not a prototype", () => {
   it("parseValidationMessageCatalog keeps it as an own key and does not change the prototype", () => {
-    const catalog = parseValidationMessageCatalog(JSON.parse(`{"required":"Req","__proto__":{"default":"phantom"}}`)) as Record<string, unknown>;
+    const catalog = parseValidationMessageCatalog(
+      JSON.parse(`{"required":"Req","__proto__":{"default":"phantom"}}`)
+    ) as Record<string, unknown>;
     expect(Object.keys(catalog).sort()).toEqual(["__proto__", "required"]);
     expect((catalog as { default?: unknown }).default).toBeUndefined();
   });
@@ -76,17 +82,25 @@ const controller = (): BuilderController =>
     initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
     componentDefinitions: [def("form", { children: { slots: [{ id: "content", multiple: true }] } }), def("text")]
   });
-const transfer = (raw: string) => ({ setData: () => undefined, getData: (key: string) => (key === BUILDER_DRAG_MIME_TYPE ? raw : "") });
+const transfer = (raw: string) => ({
+  setData: () => undefined,
+  getData: (key: string) => (key === BUILDER_DRAG_MIME_TYPE ? raw : "")
+});
 
 describe("a drag payload from another page is shaped", () => {
   it("is refused above the payload cap", () => {
-    const huge = JSON.stringify({ kind: "template-component", component: { type: "text", configuration: { label: "A".repeat(MAX_DRAG_PAYLOAD_LENGTH) } } });
+    const huge = JSON.stringify({
+      kind: "template-component",
+      component: { type: "text", configuration: { label: "A".repeat(MAX_DRAG_PAYLOAD_LENGTH) } }
+    });
     expect(deserializeDragPayload(huge)).toBeUndefined();
   });
   it("keeps only the configuration keys the type's own template declares", () => {
     const c = controller();
     c.applyDrop(
-      transfer(`{"kind":"template-component","component":{"type":"text","configuration":{"label":"Mine","extra":"x","__proto__":{"polluted":1}}}}`),
+      transfer(
+        `{"kind":"template-component","component":{"type":"text","configuration":{"label":"Mine","extra":"x","__proto__":{"polluted":1}}}}`
+      ),
       "root",
       "content",
       0

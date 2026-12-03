@@ -19,8 +19,18 @@
 import type { FormDefinition, ComponentNode } from "../../../core/schema/types.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../../core/expressions/formula-types.js";
 import type { Journey } from "../../../core/schema/journey.js";
-import { kernelOwn, kernelRecord, kernelJsonAnswers, kernelSectionEntries } from "../../../core/state/submittable-fold.js";
-import { kernelIsPlainRecord, kernelRuleExpression, kernelFormulaPolicy, kernelCompileDefinition } from "../../../core/expressions/compile.js";
+import {
+  kernelOwn,
+  kernelRecord,
+  kernelJsonAnswers,
+  kernelSectionEntries
+} from "../../../core/state/submittable-fold.js";
+import {
+  kernelIsPlainRecord,
+  kernelRuleExpression,
+  kernelFormulaPolicy,
+  kernelCompileDefinition
+} from "../../../core/expressions/compile.js";
 import type {
   FormTestProblem,
   FormTestScenario,
@@ -43,14 +53,23 @@ import type {
 import { kernelParseFormTests } from "../../../core/form-tests/form-test-parse.js";
 import { kernelParseFormula } from "../../../core/expressions/formula.js";
 import { kernelEvaluateExpression, type RuleEvaluationContext } from "../../../rules/evaluator/evaluator.js";
-import { kernelRulesInventory, kernelInspectError, type DefinitionInspectResponse } from "../../../core/expressions/inspect.js";
+import {
+  kernelRulesInventory,
+  kernelInspectError,
+  type DefinitionInspectResponse
+} from "../../../core/expressions/inspect.js";
 import type { JourneyTrace } from "../../../core/journey/journey-types.js";
 import { journeyReachable } from "../../../core/journey/journey-path.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import { kernelFormTestJudge } from "../../../core/form-tests/form-test-run.js";
 import { kernelOptionSourceId, type KernelOptionSnapshot } from "../portable-options.js";
 import type { WasmValidationError, WasmSubmissionOutcome } from "../wasm-validation-host.js";
-import { kernelPrepareDefinition, kernelCreatePreparedCache, type KernelPreparedCache, type KernelPrepared } from "./prepared.js";
+import {
+  kernelPrepareDefinition,
+  kernelCreatePreparedCache,
+  type KernelPreparedCache,
+  type KernelPrepared
+} from "./prepared.js";
 import {
   kernelFormTestServerPut,
   kernelFormTestServerIndex,
@@ -101,7 +120,12 @@ import {
   type FormTestServerNavigation
 } from "./form-test-server.js";
 import { kernelResolveText, kernelRowKeyParts, type KernelTextAddress } from "./field-constraints.js";
-import { kernelPartitionValues, kernelComponentIdsByPath, kernelTreeIndex, kernelNormalizeDataGrids } from "./data-scope.js";
+import {
+  kernelPartitionValues,
+  kernelComponentIdsByPath,
+  kernelTreeIndex,
+  kernelNormalizeDataGrids
+} from "./data-scope.js";
 import { kernelCollectionOwners } from "./rules.js";
 import { kernelStableStringify } from "./serialization.js";
 import { kernelFoldSubmission, kernelIsJourney, type KernelSubmissionFold } from "./fold.js";
@@ -159,7 +183,10 @@ export interface FormTestOpShared {
    * The message catalogs by locale ({@link kernelFormTestOpCatalogsFor}), filled as snapshots ask:
    * a form's messages are worded through its `translations` for the locale they are shown in.
    */
-  catalogs: Record<string, { catalogs: Record<string, Record<string, string> | undefined>; root: Record<string, string> | undefined }>;
+  catalogs: Record<
+    string,
+    { catalogs: Record<string, Record<string, string> | undefined>; root: Record<string, string> | undefined }
+  >;
   layouts: Record<string, unknown>[];
 }
 
@@ -212,7 +239,13 @@ export function kernelFormTestOpUtf8Bytes(text: string): number {
       bytes += 1;
     } else if (unit < 0x800) {
       bytes += 2;
-    } else if (unit >= 0xd800 && unit <= 0xdbff && at + 1 < text.length && text.charCodeAt(at + 1) >= 0xdc00 && text.charCodeAt(at + 1) <= 0xdfff) {
+    } else if (
+      unit >= 0xd800 &&
+      unit <= 0xdbff &&
+      at + 1 < text.length &&
+      text.charCodeAt(at + 1) >= 0xdc00 &&
+      text.charCodeAt(at + 1) <= 0xdfff
+    ) {
       bytes += 4;
       at += 1;
     } else {
@@ -237,7 +270,12 @@ export function kernelFormTestOpEntries(definition: FormDefinition): FormTestOpS
   const listed: unknown[] = configuration.scenarios;
   for (let at = 0; at < listed.length; at += 1) {
     const entry = listed[at];
-    if (!kernelIsPlainRecord(entry) || typeof entry.id !== "string" || entry.id === "" || typeof entry.source !== "string") {
+    if (
+      !kernelIsPlainRecord(entry) ||
+      typeof entry.id !== "string" ||
+      entry.id === "" ||
+      typeof entry.source !== "string"
+    ) {
       continue;
     }
     if (kernelOwn(seen, entry.id) === true) {
@@ -312,7 +350,13 @@ export function kernelFormTestOpParse(
     if (kernelOwn(taken, scenario.name) === true) {
       problems.push(
         kernelFormTestOpProblem(
-          { code: "duplicateName", line: scenario.nameSpan.line, start: scenario.nameSpan.start, end: scenario.nameSpan.end, params: { name: scenario.name } },
+          {
+            code: "duplicateName",
+            line: scenario.nameSpan.line,
+            start: scenario.nameSpan.start,
+            end: scenario.nameSpan.end,
+            params: { name: scenario.name }
+          },
           source.id
         )
       );
@@ -351,8 +395,10 @@ export function kernelFormTestOpMessagesEn(): Record<string, string> {
     "journey.exit": "You cannot send this form with these answers.",
     "journey.unknown": "This version of the form cannot be sent. Reload the page and try again.",
     "wasm.values-missing": "Your answers could not be checked. Try again.",
-    "fold.unsettled": "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
-    "map.unsettled": "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
+    "fold.unsettled":
+      "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
+    "map.unsettled":
+      "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
     "validator.failed": "This answer could not be checked. Try again later.",
     rule: "Check this answer",
     "rows.min": "Too few rows: add at least {min}.",
@@ -363,8 +409,27 @@ export function kernelFormTestOpMessagesEn(): Record<string, string> {
 /** The codes the engine raises itself (`ENGINE_VALIDATION_CODES`), which it words over a raiser's message. */
 export function kernelFormTestOpEngineCodes(): string[] {
   return [
-    "required", "minLength", "maxLength", "pattern", "fileType", "maxFileSize", "fileSize", "file.sizeMismatch", "file", "fileCount",
-    "text", "number", "number.min", "number.max", "date", "date.min", "date.max", "dateIncomplete", "date.year", "rule", "rows.min",
+    "required",
+    "minLength",
+    "maxLength",
+    "pattern",
+    "fileType",
+    "maxFileSize",
+    "fileSize",
+    "file.sizeMismatch",
+    "file",
+    "fileCount",
+    "text",
+    "number",
+    "number.min",
+    "number.max",
+    "date",
+    "date.min",
+    "date.max",
+    "dateIncomplete",
+    "date.year",
+    "rule",
+    "rows.min",
     "rows.max"
   ];
 }
@@ -380,12 +445,21 @@ export function kernelFormTestOpHostWordedCodes(): string[] {
  * (`texts › messages › <code>`, through {@link kernelResolveText}), else the English; `undefined`
  * for a code the engine does not word.
  */
-export function kernelFormTestOpDefaultMessage(code: string, locale: string, translations?: unknown): string | undefined {
+export function kernelFormTestOpDefaultMessage(
+  code: string,
+  locale: string,
+  translations?: unknown
+): string | undefined {
   const english = kernelFormTestOpMessagesEn();
   if (!Object.prototype.hasOwnProperty.call(english, code)) {
     return undefined;
   }
-  return kernelResolveText(english[code] as string, { kind: "texts", owner: "messages", path: [code] }, locale, translations);
+  return kernelResolveText(
+    english[code] as string,
+    { kind: "texts", owner: "messages", path: [code] },
+    locale,
+    translations
+  );
 }
 
 /** What a limit's code says with no parameters to fill its template (`PARAMETERLESS_WORDING`). */
@@ -438,7 +512,9 @@ export function kernelFormTestOpOwnMessages(
       const text = (messages as Record<string, unknown>)[code];
       if (code.trim().length > 0 && typeof text === "string") {
         const address: KernelTextAddress =
-          ownerId === undefined ? { kind: "form", path: ["messages", code] } : { kind: "components", owner: ownerId, path: ["messages", code] };
+          ownerId === undefined
+            ? { kind: "form", path: ["messages", code] }
+            : { kind: "components", owner: ownerId, path: ["messages", code] };
         catalog[code] = kernelResolveText(text, address, locale, translations);
       }
     }
@@ -446,7 +522,12 @@ export function kernelFormTestOpOwnMessages(
   if (kernelOwn(catalog, "pattern") === undefined && typeof read.patternMessage === "string") {
     catalog.pattern =
       ownerId !== undefined
-        ? kernelResolveText(read.patternMessage, { kind: "components", owner: ownerId, path: ["patternMessage"] }, locale, translations)
+        ? kernelResolveText(
+            read.patternMessage,
+            { kind: "components", owner: ownerId, path: ["patternMessage"] },
+            locale,
+            translations
+          )
         : read.patternMessage;
   }
   return Object.keys(catalog).length > 0 ? catalog : undefined;
@@ -458,12 +539,23 @@ export function kernelFormTestOpOwnMessages(
  * explicit stack. The root's messages are the form's own (no owner id), every other node's its
  * component's. A repeated id keeps the last one walked, as a map set in that order does.
  */
-export function kernelFormTestOpCatalogs(root: ComponentNode, locale: string, translations: unknown): Record<string, Record<string, string> | undefined> {
+export function kernelFormTestOpCatalogs(
+  root: ComponentNode,
+  locale: string,
+  translations: unknown
+): Record<string, Record<string, string> | undefined> {
   const catalogs = kernelRecord() as Record<string, Record<string, string> | undefined>;
-  const stack: Array<{ node: ComponentNode; inherited: Record<string, string> | undefined }> = [{ node: root, inherited: undefined }];
+  const stack: Array<{ node: ComponentNode; inherited: Record<string, string> | undefined }> = [
+    { node: root, inherited: undefined }
+  ];
   while (stack.length > 0) {
     const item = stack.pop() as { node: ComponentNode; inherited: Record<string, string> | undefined };
-    const own = kernelFormTestOpOwnMessages(item.node.configuration, item.node === root ? undefined : item.node.id, locale, translations);
+    const own = kernelFormTestOpOwnMessages(
+      item.node.configuration,
+      item.node === root ? undefined : item.node.id,
+      locale,
+      translations
+    );
     let layered: Record<string, string> | undefined;
     if (own !== undefined || item.inherited !== undefined) {
       layered = kernelRecord() as Record<string, string>;
@@ -484,9 +576,15 @@ export function kernelFormTestOpCatalogs(root: ComponentNode, locale: string, tr
         layered = undefined;
       }
     }
-    Object.defineProperty(catalogs, item.node.id, { value: layered, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(catalogs, item.node.id, {
+      value: layered,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
     const pending: Array<{ node: ComponentNode; inherited: Record<string, string> | undefined }> = [];
-    const slots = item.node.children !== undefined && item.node.children !== null ? Object.keys(item.node.children) : [];
+    const slots =
+      item.node.children !== undefined && item.node.children !== null ? Object.keys(item.node.children) : [];
     for (let s = 0; s < slots.length; s += 1) {
       const list = (item.node.children as Record<string, ComponentNode[]>)[slots[s] as string];
       if (!Array.isArray(list)) {
@@ -521,7 +619,12 @@ export function kernelFormTestOpCatalogsFor(
     catalogs: kernelFormTestOpCatalogs(shared.definition.root, locale, translations),
     root: kernelFormTestOpOwnMessages(shared.definition.root.configuration, undefined, locale, translations)
   };
-  Object.defineProperty(shared.catalogs, locale, { value: worded, writable: true, enumerable: true, configurable: true });
+  Object.defineProperty(shared.catalogs, locale, {
+    value: worded,
+    writable: true,
+    enumerable: true,
+    configurable: true
+  });
   return worded;
 }
 
@@ -543,7 +646,8 @@ export function kernelFormTestOpMessage(
   const entry: unknown = catalog !== undefined ? kernelOwn(catalog, code) : undefined;
   const resolved = typeof entry === "string" ? entry : undefined;
   const engine = kernelFormTestOpDefaultMessage(code, locale, translations);
-  const engineFits = engine !== undefined && !/\{[A-Za-z_][A-Za-z0-9_]*\}/.test(kernelFormTestOpInterpolate(engine, parameters));
+  const engineFits =
+    engine !== undefined && !/\{[A-Za-z_][A-Za-z0-9_]*\}/.test(kernelFormTestOpInterpolate(engine, parameters));
   let text: string;
   if (kernelFormTestOpHostWordedCodes().indexOf(code) >= 0) {
     text = resolved ?? raised ?? (engineFits ? engine : kernelFormTestOpParameterless(code)) ?? code;
@@ -589,7 +693,12 @@ export function kernelFormTestOpLayoutUsable(layout: unknown): boolean {
   }
   if (layout.kind === "generated") {
     const root = layout.root;
-    if (!kernelIsPlainRecord(root) || typeof root.id !== "string" || typeof root.type !== "string" || root.type !== "pdf-document") {
+    if (
+      !kernelIsPlainRecord(root) ||
+      typeof root.id !== "string" ||
+      typeof root.type !== "string" ||
+      root.type !== "pdf-document"
+    ) {
       return false;
     }
     return layout.renditionDefaults === undefined || kernelIsPlainRecord(layout.renditionDefaults);
@@ -625,7 +734,12 @@ export function kernelFormTestOpLayoutUsable(layout: unknown): boolean {
   const ids = kernelRecord() as Record<string, true>;
   for (let a = 0; a < layout.areas.length; a += 1) {
     const area: unknown = layout.areas[a];
-    if (!kernelIsPlainRecord(area) || typeof area.id !== "string" || area.id.trim() === "" || kernelOwn(ids, area.id) === true) {
+    if (
+      !kernelIsPlainRecord(area) ||
+      typeof area.id !== "string" ||
+      area.id.trim() === "" ||
+      kernelOwn(ids, area.id) === true
+    ) {
       return false;
     }
     ids[area.id] = true;
@@ -674,7 +788,12 @@ export function kernelFormTestOpEvaluable(expression: unknown, builtins: string[
     }
     switch (node.kind) {
       case "literal":
-        if (!(node.value === null || typeof node.value === "string" || typeof node.value === "number" || typeof node.value === "boolean")) {
+        if (!(
+          node.value === null ||
+          typeof node.value === "string" ||
+          typeof node.value === "number" ||
+          typeof node.value === "boolean"
+        )) {
           return false;
         }
         break;
@@ -693,7 +812,11 @@ export function kernelFormTestOpEvaluable(expression: unknown, builtins: string[
       case "logical":
       case "arithmetic": {
         const operators =
-          node.kind === "binary" ? ["eq", "neq", "gt", "gte", "lt", "lte"] : node.kind === "logical" ? ["and", "or"] : ["add", "subtract", "multiply", "divide"];
+          node.kind === "binary"
+            ? ["eq", "neq", "gt", "gte", "lt", "lte"]
+            : node.kind === "logical"
+              ? ["and", "or"]
+              : ["add", "subtract", "multiply", "divide"];
         if (typeof node.operator !== "string" || operators.indexOf(node.operator) < 0) {
           return false;
         }
@@ -701,7 +824,11 @@ export function kernelFormTestOpEvaluable(expression: unknown, builtins: string[
         break;
       }
       case "call":
-        if (typeof node.name !== "string" || (builtins.indexOf(node.name) < 0 && pluginNames.indexOf(node.name) < 0) || !Array.isArray(node.args)) {
+        if (
+          typeof node.name !== "string" ||
+          (builtins.indexOf(node.name) < 0 && pluginNames.indexOf(node.name) < 0) ||
+          !Array.isArray(node.args)
+        ) {
           return false;
         }
         for (let a = 0; a < node.args.length; a += 1) {
@@ -797,7 +924,10 @@ export function kernelFormTestOpLayout(
     }
   }
   const pdf = kernelOwn(shared.definition as unknown as Record<string, unknown>, "pdf");
-  const named = kernelIsPlainRecord(pdf) && typeof pdf.defaultLayoutId === "string" && pdf.defaultLayoutId !== "" ? pdf.defaultLayoutId : undefined;
+  const named =
+    kernelIsPlainRecord(pdf) && typeof pdf.defaultLayoutId === "string" && pdf.defaultLayoutId !== ""
+      ? pdf.defaultLayoutId
+      : undefined;
   if (named !== undefined) {
     for (let l = 0; l < shared.layouts.length; l += 1) {
       if ((shared.layouts[l] as Record<string, unknown>).id === named) {
@@ -856,7 +986,14 @@ export function kernelFormTestOpShare(
     index: kernelFormTestServerIndex(base.root),
     readsClock: used.indexOf("today") >= 0 || used.indexOf("age") >= 0,
     locales: kernelFormTestOpLocales(definition.localization),
-    problems: kernelCompileDefinition(authored, definition.journey, definition.pdf, kernelParseFormula, signatures, undefined).problems,
+    problems: kernelCompileDefinition(
+      authored,
+      definition.journey,
+      definition.pdf,
+      kernelParseFormula,
+      signatures,
+      undefined
+    ).problems,
     catalogs: kernelRecord(),
     layouts
   };
@@ -865,7 +1002,10 @@ export function kernelFormTestOpShare(
 /** A fresh walk for one scenario, as a new kernel driver starts. */
 export function kernelFormTestOpState(shared: FormTestOpShared): FormTestOpState {
   const localization = shared.definition.localization;
-  const locale = kernelIsPlainRecord(localization) && typeof localization.defaultLocale === "string" ? localization.defaultLocale : "en";
+  const locale =
+    kernelIsPlainRecord(localization) && typeof localization.defaultLocale === "string"
+      ? localization.defaultLocale
+      : "en";
   return {
     shared,
     prepared: shared.base,
@@ -890,10 +1030,18 @@ export function kernelFormTestOpState(shared: FormTestOpShared): FormTestOpState
 }
 
 /** A kernel run over the current answers, the context and the outcome crossing JSON as they cross the ABI; `page` asks for a page's scope. */
-export function kernelFormTestOpRun(state: FormTestOpState, page: string | undefined): { outcome: WasmSubmissionOutcome; values: Record<string, unknown> } {
+export function kernelFormTestOpRun(
+  state: FormTestOpState,
+  page: string | undefined
+): { outcome: WasmSubmissionOutcome; values: Record<string, unknown> } {
   const shared = state.shared;
   const values = kernelFormTestServerValues(state.answers);
-  const context: Record<string, unknown> = { form: shared.wireForm, values: kernelFormTestOpWire(values), locale: state.locale, reportFold: true };
+  const context: Record<string, unknown> = {
+    form: shared.wireForm,
+    values: kernelFormTestOpWire(values),
+    locale: state.locale,
+    reportFold: true
+  };
   if (shared.definition.id !== undefined) {
     context.formId = shared.definition.id;
   }
@@ -921,14 +1069,23 @@ export function kernelFormTestOpRun(state: FormTestOpState, page: string | undef
   if (state.optionSnapshot !== undefined) {
     context.optionSnapshot = state.wireOptions;
   }
-  const ran = runKernel(context as unknown as Parameters<typeof runKernel>[0], shared.validators, shared.functions, shared.signatures, shared.cache);
+  const ran = runKernel(
+    context as unknown as Parameters<typeof runKernel>[0],
+    shared.validators,
+    shared.functions,
+    shared.signatures,
+    shared.cache
+  );
   const outcome = kernelFormTestOpWire(ran) as WasmSubmissionOutcome;
   state.last = { outcome, values };
   return state.last;
 }
 
 /** The last run, made again when the answers moved since. */
-export function kernelFormTestOpCurrent(state: FormTestOpState): { outcome: WasmSubmissionOutcome; values: Record<string, unknown> } {
+export function kernelFormTestOpCurrent(state: FormTestOpState): {
+  outcome: WasmSubmissionOutcome;
+  values: Record<string, unknown>;
+} {
   return state.last !== undefined ? state.last : kernelFormTestOpRun(state, undefined);
 }
 
@@ -942,7 +1099,10 @@ export function kernelFormTestOpAnswersChanged(state: FormTestOpState): void {
 }
 
 /** A page's check: the run, the errors it keeps to the page, and the errors on show replaced within the page. */
-export function kernelFormTestOpCheckPage(state: FormTestOpState, page: string): { blocks: boolean; trace: JourneyTrace | undefined; withheld: string[] | undefined } {
+export function kernelFormTestOpCheckPage(
+  state: FormTestOpState,
+  page: string
+): { blocks: boolean; trace: JourneyTrace | undefined; withheld: string[] | undefined } {
   const checked = kernelFormTestOpRun(state, page);
   const scope = checked.outcome.pageComponentIds;
   const found = kernelFormTestServerPageErrors(checked.outcome.errors, scope);
@@ -966,12 +1126,20 @@ export function kernelFormTestOpFold(state: FormTestOpState, values: Record<stri
 }
 
 /** What a data grid's bound formulas come to over the answers as they stand, when the grid at `collection` has one. */
-export function kernelFormTestOpRowBounds(state: FormTestOpState, collection: string): Record<string, { min?: unknown; max?: unknown }> | undefined {
+export function kernelFormTestOpRowBounds(
+  state: FormTestOpState,
+  collection: string
+): Record<string, { min?: unknown; max?: unknown }> | undefined {
   const index = state.shared.index;
   const id = kernelOwn(index.collections, collection);
   const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
-  const rules = node !== undefined && node.type === "dataGrid" ? (node.rules as Record<string, unknown> | undefined) : undefined;
-  if (rules === undefined || rules === null || (kernelOwn(rules, "minRows") === undefined && kernelOwn(rules, "maxRows") === undefined)) {
+  const rules =
+    node !== undefined && node.type === "dataGrid" ? (node.rules as Record<string, unknown> | undefined) : undefined;
+  if (
+    rules === undefined ||
+    rules === null ||
+    (kernelOwn(rules, "minRows") === undefined && kernelOwn(rules, "maxRows") === undefined)
+  ) {
     return undefined;
   }
   return kernelFormTestOpFold(state, kernelFormTestServerValues(state.answers)).rowBounds;
@@ -1014,7 +1182,10 @@ export function kernelFormTestOpStart(
       const node = id !== undefined ? kernelOwn(shared.index.nodeById, id) : undefined;
       const sourceId = node !== undefined ? kernelOptionSourceId(node.configuration) : undefined;
       if (sourceId === undefined) {
-        return { error: "scenario.badGiven", params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" } };
+        return {
+          error: "scenario.badGiven",
+          params: { given: "options", path: given.path, reason: id === undefined ? "unknownField" : "noSource" }
+        };
       }
       const items: Array<{ value: string }> = [];
       for (let v = 0; v < given.values.length; v += 1) {
@@ -1045,7 +1216,14 @@ export function kernelFormTestOpStart(
   state.pageOrder = kernelFormTestServerPageOrder(state.journey);
   kernelFormTestServerSeedRows(state.answers, shared.index);
   if (state.journey !== undefined) {
-    state.prepared = kernelPrepareDefinition(shared.authored, state.journey, undefined, shared.policy, undefined, shared.signatures);
+    state.prepared = kernelPrepareDefinition(
+      shared.authored,
+      state.journey,
+      undefined,
+      shared.policy,
+      undefined,
+      shared.signatures
+    );
     state.foldJourney = kernelIsJourney(state.prepared.journey) ? state.prepared.journey : undefined;
     const opened = kernelFormTestOpRun(state, undefined);
     kernelFormTestServerReconcile(state.navigation, opened.outcome.trace, state.pageOrder);
@@ -1063,7 +1241,14 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
       // person could add (the grid's maximum, else the cap every collection is drawn to), which
       // an add row is held to: the write refuses it, worded as the add's `rows.max`.
       const rowParts = kernelRowKeyParts(action.path, index.lists);
-      const limit = rowParts !== undefined ? kernelFormTestServerRowLimit(index, rowParts.collection, kernelFormTestOpRowBounds(state, rowParts.collection)) : undefined;
+      const limit =
+        rowParts !== undefined
+          ? kernelFormTestServerRowLimit(
+              index,
+              rowParts.collection,
+              kernelFormTestOpRowBounds(state, rowParts.collection)
+            )
+          : undefined;
       const id = kernelFormTestServerComponentIdOf(index, action.path);
       const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
       if (kernelFormTestServerNotScalar(node !== undefined ? node.type : undefined, action.value)) {
@@ -1072,7 +1257,15 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
         return { refused: "value.notScalar", params };
       }
       const offered = kernelFormTestServerOffered(node, state.optionSnapshot);
-      if (!kernelFormTestServerWrite(state.answers, index.lists, action.path, kernelFormTestServerAnswerFor(node !== undefined ? node.type : undefined, action.value, offered), limit)) {
+      if (
+        !kernelFormTestServerWrite(
+          state.answers,
+          index.lists,
+          action.path,
+          kernelFormTestServerAnswerFor(node !== undefined ? node.type : undefined, action.value, offered),
+          limit
+        )
+      ) {
         const params = kernelRecord() as Record<string, unknown>;
         params.path = rowParts !== undefined ? rowParts.collection : action.path;
         params.max = limit;
@@ -1088,25 +1281,46 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
     case "addRow": {
       // A list in a cell that holds one value is refused as the `set` of it is, before the row is made.
       const held = kernelOwn(state.answers.rows, action.path);
-      const notScalar = kernelFormTestServerRowNotScalar(action.path, held !== undefined ? held.length : 0, action.values, function (path: string): string | undefined {
-        const id = kernelFormTestServerComponentIdOf(index, path);
-        const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
-        return node !== undefined ? node.type : undefined;
-      });
+      const notScalar = kernelFormTestServerRowNotScalar(
+        action.path,
+        held !== undefined ? held.length : 0,
+        action.values,
+        function (path: string): string | undefined {
+          const id = kernelFormTestServerComponentIdOf(index, path);
+          const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
+          return node !== undefined ? node.type : undefined;
+        }
+      );
       if (notScalar !== undefined) {
         const params = kernelRecord() as Record<string, unknown>;
         params.path = notScalar;
         return { refused: "value.notScalar", params };
       }
-      const refusal = kernelFormTestServerRowRefusal(state.answers, index, action.path, "add", -1, kernelFormTestOpRowBounds(state, action.path));
+      const refusal = kernelFormTestServerRowRefusal(
+        state.answers,
+        index,
+        action.path,
+        "add",
+        -1,
+        kernelFormTestOpRowBounds(state, action.path)
+      );
       if (refusal !== undefined) {
         return { refused: refusal.refused, params: Object.assign({}, refusal.params) };
       }
-      const cells = kernelFormTestServerRowAnswers(action.path, held !== undefined ? held.length : 0, action.values, function (path: string, value: FormTestValue): unknown {
-        const id = kernelFormTestServerComponentIdOf(index, path);
-        const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
-        return kernelFormTestServerAnswerFor(node !== undefined ? node.type : undefined, value, kernelFormTestServerOffered(node, state.optionSnapshot));
-      });
+      const cells = kernelFormTestServerRowAnswers(
+        action.path,
+        held !== undefined ? held.length : 0,
+        action.values,
+        function (path: string, value: FormTestValue): unknown {
+          const id = kernelFormTestServerComponentIdOf(index, path);
+          const node = id !== undefined ? kernelOwn(index.nodeById, id) : undefined;
+          return kernelFormTestServerAnswerFor(
+            node !== undefined ? node.type : undefined,
+            value,
+            kernelFormTestServerOffered(node, state.optionSnapshot)
+          );
+        }
+      );
       kernelFormTestServerAddRow(state.answers, index.lists, action.path, cells);
       kernelFormTestOpAnswersChanged(state);
       return undefined;
@@ -1163,7 +1377,9 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
       const trace = kernelFormTestOpCurrent(state).outcome.trace;
       const returning = kernelFormTestServerReturning(state.journey, trace, state.navigation);
       const target =
-        returning !== undefined && state.navigation.page !== undefined && state.navigation.completed.indexOf(state.navigation.page) >= 0
+        returning !== undefined &&
+        state.navigation.page !== undefined &&
+        state.navigation.completed.indexOf(state.navigation.page) >= 0
           ? returning
           : kernelFormTestServerBackPage(trace, state.navigation.page);
       if (target !== undefined) {
@@ -1218,7 +1434,12 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
       const onReview = kernelFormTestServerOnReview(state.journey, state.navigation.page, outcome.trace);
       if (state.verdict === "refused" && state.journey !== undefined && !onReview) {
         const ownership = kernelFormTestOpFold(state, judged.values).ownership;
-        const revealed = kernelFormTestServerRevealPage(outcome.errors, index, ownership !== undefined ? ownership.pagesOf : undefined, outcome.trace);
+        const revealed = kernelFormTestServerRevealPage(
+          outcome.errors,
+          index,
+          ownership !== undefined ? ownership.pagesOf : undefined,
+          outcome.trace
+        );
         if (revealed !== undefined) {
           kernelFormTestServerMove(state.navigation, revealed, false);
         }
@@ -1238,7 +1459,8 @@ export function kernelFormTestOpSnapshot(state: FormTestOpState, builtins: strin
   const outcome = judged.outcome;
   const folded = kernelFormTestOpFold(state, judged.values);
   const effective = kernelFormTestServerEffective(folded, outcome.effectiveState);
-  const byPath = outcome.values !== undefined ? outcome.values : outcome.submittable !== undefined ? outcome.submittable : {};
+  const byPath =
+    outcome.values !== undefined ? outcome.values : outcome.submittable !== undefined ? outcome.submittable : {};
   const reasons = kernelFormTestServerUnreplayable(index, outcome, state.today, state.hostContext !== undefined);
   const errors: FormTestSnapshotError[] = [];
   for (let e = 0; e < state.shown.length; e += 1) {
@@ -1246,7 +1468,12 @@ export function kernelFormTestOpSnapshot(state: FormTestOpState, builtins: strin
     const worded = kernelFormTestOpCatalogsFor(shared, state.locale);
     const owned = error.componentId !== undefined ? kernelOwn(worded.catalogs, error.componentId) : undefined;
     const translations = kernelOwn(shared.definition as unknown as Record<string, unknown>, "translations");
-    errors.push(kernelFormTestServerSnapshotError(error, kernelFormTestOpMessage(error, owned !== undefined ? owned : worded.root, state.locale, translations)));
+    errors.push(
+      kernelFormTestServerSnapshotError(
+        error,
+        kernelFormTestOpMessage(error, owned !== undefined ? owned : worded.root, state.locale, translations)
+      )
+    );
   }
   const snapshot: FormTestSnapshot = {
     effective,
@@ -1258,7 +1485,10 @@ export function kernelFormTestOpSnapshot(state: FormTestOpState, builtins: strin
     unreplayable: reasons,
     pages: state.journey !== undefined ? state.pageOrder.slice() : []
   };
-  const traceReason = state.journey !== undefined ? kernelFormTestServerMarkTrace(state.foldJourney, index, folded.ownership, reasons) : undefined;
+  const traceReason =
+    state.journey !== undefined
+      ? kernelFormTestServerMarkTrace(state.foldJourney, index, folded.ownership, reasons)
+      : undefined;
   if (traceReason !== undefined) {
     kernelFormTestServerCloseReads(index, reasons);
     snapshot.traceUnreplayable = traceReason;
@@ -1296,7 +1526,10 @@ export function kernelFormTestOpSnapshot(state: FormTestOpState, builtins: strin
  * else any error makes it an error, else one whose every expectation skipped is skipped with the
  * first skip's code, else it passed.
  */
-export function kernelFormTestOpOutcome(steps: FormTestStepResult[]): { status: FormTestScenarioStatus; reason?: string } {
+export function kernelFormTestOpOutcome(steps: FormTestStepResult[]): {
+  status: FormTestScenarioStatus;
+  reason?: string;
+} {
   let error = false;
   let expectations = 0;
   let skipped = 0;
@@ -1339,7 +1572,11 @@ export function kernelFormTestOpThrown(error: unknown): string {
  * taken again after the next action. A row action the form refuses ends the walk as
  * `action.refused`; anything that throws ends it as `action.failed` or `snapshot.failed`.
  */
-export function kernelFormTestOpScenario(scenario: FormTestScenario, shared: FormTestOpShared, builtins: string[]): FormTestScenarioResult {
+export function kernelFormTestOpScenario(
+  scenario: FormTestScenario,
+  shared: FormTestOpShared,
+  builtins: string[]
+): FormTestScenarioResult {
   if (scenario.skip !== undefined) {
     return { name: scenario.name, status: "skipped", reason: scenario.skip, steps: [] };
   }
@@ -1415,7 +1652,12 @@ export function kernelFormTestOpScenario(scenario: FormTestScenario, shared: For
       }
       steps.push(kernelFormTestJudge(statement as FormTestExpectation, snapshot, context));
     } catch (error) {
-      steps.push({ line: statement.line, status: "error", code: acting ? "action.failed" : "snapshot.failed", params: { message: kernelFormTestOpThrown(error) } });
+      steps.push({
+        line: statement.line,
+        status: "error",
+        code: acting ? "action.failed" : "snapshot.failed",
+        params: { message: kernelFormTestOpThrown(error) }
+      });
       break;
     }
   }
@@ -1478,20 +1720,41 @@ export function kernelFormTestOp(
     if (scenario.steps.length > kernelFormTestOpMaxSteps()) {
       return kernelInspectError(
         "invalid_request",
-        "A scenario holds more than " + kernelFormTestOpMaxSteps() + " statements (" + scenario.steps.length + ", line " + scenario.line + ")",
+        "A scenario holds more than " +
+          kernelFormTestOpMaxSteps() +
+          " statements (" +
+          scenario.steps.length +
+          ", line " +
+          scenario.line +
+          ")",
         "steps",
         kernelFormTestOpMaxSteps()
       );
     }
   }
   const names = Array.isArray(builtins) ? builtins : [];
-  const report: FormTestOpReport = { scenarios: [], summary: { total: 0, passed: 0, failed: 0, skipped: 0, error: 0 }, problems: parsed.problems as unknown as FormTestOpReport["problems"] };
+  const report: FormTestOpReport = {
+    scenarios: [],
+    summary: { total: 0, passed: 0, failed: 0, skipped: 0, error: 0 },
+    problems: parsed.problems as unknown as FormTestOpReport["problems"]
+  };
   if (parsed.scenarios.length > 0) {
-    const shared = kernelFormTestOpShare(definition, request.formulaErrors, signatures, functions, Array.isArray(validators) ? validators : []);
+    const shared = kernelFormTestOpShare(
+      definition,
+      request.formulaErrors,
+      signatures,
+      functions,
+      Array.isArray(validators) ? validators : []
+    );
     for (let c = 0; c < parsed.scenarios.length; c += 1) {
       const item = parsed.scenarios[c] as { id?: string; scenario: FormTestScenario };
       const result = kernelFormTestOpScenario(item.scenario, shared, names);
-      const entry: FormTestOpScenarioReport = { name: result.name, line: item.scenario.line, status: result.status, steps: result.steps };
+      const entry: FormTestOpScenarioReport = {
+        name: result.name,
+        line: item.scenario.line,
+        status: result.status,
+        steps: result.steps
+      };
       if (item.id !== undefined) {
         entry.id = item.id;
       }

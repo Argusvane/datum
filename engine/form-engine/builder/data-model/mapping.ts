@@ -23,7 +23,6 @@ export interface DataModelMapping {
 /** Up to this many choices a radio group; more, a select. */
 export const RADIO_MAX_OPTIONS = 5;
 
-
 const NOTE_KEYS = {
   "no-type": "dataModel.map.noType",
   fallback: "dataModel.map.fallback",
@@ -54,12 +53,21 @@ export function mappingFor(
   radioMax = RADIO_MAX_OPTIONS,
   text?: BuilderTextOptions
 ): DataModelMapping {
-  const note = (code: keyof typeof NOTE_KEYS, params?: Record<string, string | number>, level: DataModelNote["level"] = "warning"): DataModelNote => ({
+  const note = (
+    code: keyof typeof NOTE_KEYS,
+    params?: Record<string, string | number>,
+    level: DataModelNote["level"] = "warning"
+  ): DataModelNote => ({
     code,
     level,
     message: builderText(NOTE_KEYS[code], params, text)
   });
-  const pick = (wanted: readonly string[], fit: DataModelFit, notes: DataModelNote[] = [], configuration?: Record<string, unknown>): DataModelMapping => {
+  const pick = (
+    wanted: readonly string[],
+    fit: DataModelFit,
+    notes: DataModelNote[] = [],
+    configuration?: Record<string, unknown>
+  ): DataModelMapping => {
     const type = wanted.find(hasType);
     if (type === undefined) {
       return { fit: "unsupported", notes: [note("no-type", { type: wanted[0] ?? "" })] };
@@ -78,13 +86,24 @@ export function mappingFor(
   switch (node.kind) {
     case "string": {
       if (node.options && node.options.length > 0) {
-        return pick(node.options.length <= radioMax ? ["radio", "select", "text"] : ["select", "radio", "text"], "exact");
+        return pick(
+          node.options.length <= radioMax ? ["radio", "select", "text"] : ["select", "radio", "text"],
+          "exact"
+        );
       }
       if (node.format === "date") {
         return pick(["date", "text"], "exact");
       }
       if (node.format === "date-time" || node.format === "time") {
-        return pick(["text"], "approximate", [note("as-text", { kind: builderText(node.format === "time" ? "dataModel.map.kindTime" : "dataModel.map.kindDateTime", undefined, text) })]);
+        return pick(["text"], "approximate", [
+          note("as-text", {
+            kind: builderText(
+              node.format === "time" ? "dataModel.map.kindTime" : "dataModel.map.kindDateTime",
+              undefined,
+              text
+            )
+          })
+        ]);
       }
       if (node.format === "email") {
         return pick(["text"], "exact", [], { autocomplete: "email", inputmode: "email" });
@@ -100,9 +119,11 @@ export function mappingFor(
     case "number":
     case "integer": {
       if (node.options && node.options.length > 0) {
-        return pick(node.options.length <= radioMax ? ["radio", "select", "text"] : ["select", "radio", "text"], "approximate", [
-          note("options-as-text")
-        ]);
+        return pick(
+          node.options.length <= radioMax ? ["radio", "select", "text"] : ["select", "radio", "text"],
+          "approximate",
+          [note("options-as-text")]
+        );
       }
       const notes: DataModelNote[] = [];
       if (node.minimum !== undefined || node.maximum !== undefined) {
@@ -115,9 +136,7 @@ export function mappingFor(
       return pick(["number", "text"], "exact", notes);
     }
     case "boolean": {
-      const notes = node.required
-        ? [note("required-checkbox", undefined, "info")]
-        : [];
+      const notes = node.required ? [note("required-checkbox", undefined, "info")] : [];
       return pick(["checkbox", "text"], "exact", notes);
     }
     case "object": {
@@ -146,9 +165,7 @@ export function mappingFor(
         return pick(["file"], "exact", [], { multiple: true });
       }
       if (items.options && items.options.length > 0) {
-        return pick(["checkboxes", "textarea", "text"], "approximate", [
-          note("flags")
-        ]);
+        return pick(["checkboxes", "textarea", "text"], "approximate", [note("flags")]);
       }
       if (items.kind === "unknown") {
         return { fit: "unsupported", notes: [note("mixed-list")] };

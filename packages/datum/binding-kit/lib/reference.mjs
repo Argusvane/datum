@@ -35,21 +35,34 @@ export function formOf(components, id = "kit") {
     id: `kit-${id}`,
     version: "1.0.0",
     schemaVersion: "1",
-    localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français" }] },
+    localization: {
+      defaultLocale: "en",
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr-CA", label: "Français" }
+      ]
+    },
     root: { id: "root", type: "form", configuration: {}, children: { content: components } }
   };
 }
 
 function check(meta, where, { tier }) {
   const problems = [];
-  if (tier === 1 && (typeof meta.source !== "string" || meta.source.trim() === "")) problems.push(`${where}: "source" is required: name the DS template or documentation page the markup comes from`);
-  if (!meta.components && !meta.definition) problems.push(`${where}: give "components" (a list) or "definition" (a full form)`);
+  if (tier === 1 && (typeof meta.source !== "string" || meta.source.trim() === ""))
+    problems.push(`${where}: "source" is required: name the DS template or documentation page the markup comes from`);
+  if (!meta.components && !meta.definition)
+    problems.push(`${where}: give "components" (a list) or "definition" (a full form)`);
   if (meta.components && !Array.isArray(meta.components)) problems.push(`${where}: "components" must be a list`);
   for (const key of ["ignoreText", "ignoreBoxes"]) {
     for (const item of meta[key] ?? []) {
-      if (typeof item?.match !== "string" || typeof item?.reason !== "string" || item.reason.trim() === "") problems.push(`${where}: each ${key} entry needs "match" (a regular expression) and a "reason"`);
+      if (typeof item?.match !== "string" || typeof item?.reason !== "string" || item.reason.trim() === "")
+        problems.push(`${where}: each ${key} entry needs "match" (a regular expression) and a "reason"`);
       else {
-        try { new RegExp(item.match); } catch { problems.push(`${where}: ${key} "${item.match}" is not a regular expression`); }
+        try {
+          new RegExp(item.match);
+        } catch {
+          problems.push(`${where}: ${key} "${item.match}" is not a regular expression`);
+        }
       }
     }
   }
@@ -60,12 +73,18 @@ function check(meta, where, { tier }) {
 export function parseReference(text, id) {
   const start = text.indexOf(OPEN);
   const end = start >= 0 ? text.indexOf("-->", start) : -1;
-  if (start < 0 || end < 0) return { id, meta: {}, html: text, problems: [`${id}: no leading "<!-- datum-reference { json } -->" comment`] };
+  if (start < 0 || end < 0)
+    return { id, meta: {}, html: text, problems: [`${id}: no leading "<!-- datum-reference { json } -->" comment`] };
   let meta;
   try {
     meta = JSON.parse(text.slice(start + OPEN.length, end));
   } catch (error) {
-    return { id, meta: {}, html: text.slice(end + 3), problems: [`${id}: the datum-reference comment is not JSON (${error.message})`] };
+    return {
+      id,
+      meta: {},
+      html: text.slice(end + 3),
+      problems: [`${id}: the datum-reference comment is not JSON (${error.message})`]
+    };
   }
   return { id, meta, html: text.slice(end + 3).trim(), problems: check(meta, id, { tier: 1 }) };
 }

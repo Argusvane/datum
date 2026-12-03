@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Journey, JourneyConfiguration } from "../form-engine/core/schema/journey.js";
-import { addJourney, removeJourney, replaceJourney, setDefaultJourney, setOpensAs } from "../form-engine/builder/journey-designer/journey-catalog.js";
+import {
+  addJourney,
+  removeJourney,
+  replaceJourney,
+  setDefaultJourney,
+  setOpensAs
+} from "../form-engine/builder/journey-designer/journey-catalog.js";
 import {
   JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
@@ -63,7 +69,9 @@ describe("JourneyModeModel", () => {
     expect(renamed).toMatchObject({ rebuild: false, renamed: true });
     expect(renamed.after?.name).toBe("Renamed");
 
-    const restructured = model.apply(replaceJourney(model.configuration, "intake", journey("intake", "Renamed", ["name", "email"])));
+    const restructured = model.apply(
+      replaceJourney(model.configuration, "intake", journey("intake", "Renamed", ["name", "email"]))
+    );
     expect(restructured).toMatchObject({ rebuild: true, renamed: false });
 
     const moved = model.apply(setDefaultJourney(model.configuration, "short"), "short");
@@ -130,11 +138,18 @@ describe("journeyHasOnePage: the shape the Map button and Add unassigned read", 
         id: `page_${at + 1}`,
         type: JOURNEY_PAGE_TYPE,
         configuration: {},
-        children: { content: [{ id: `q_${at + 1}`, type: JOURNEY_FIELD_TYPE, configuration: { componentId: "name" } }], routes: at === 0 ? routes : [] }
+        children: {
+          content: [{ id: `q_${at + 1}`, type: JOURNEY_FIELD_TYPE, configuration: { componentId: "name" } }],
+          routes: at === 0 ? routes : []
+        }
       }))
     }
   });
-  const route = (to?: string): ComponentNode => ({ id: "route_1", type: JOURNEY_ROUTE_TYPE, configuration: to !== undefined ? { to } : {} });
+  const route = (to?: string): ComponentNode => ({
+    id: "route_1",
+    type: JOURNEY_ROUTE_TYPE,
+    configuration: to !== undefined ? { to } : {}
+  });
 
   it("reads the written shape alone when no tree is given: one questions page, no routes", () => {
     expect(journeyHasOnePage(journey("v"))).toBe(true);

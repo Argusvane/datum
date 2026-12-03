@@ -75,7 +75,13 @@ export {
   type TargetKind,
   type UnregisterReason
 } from "./registrar.js";
-export { bindTools, detectModelContext, type BindingFailure, type BindingState, type BoundRun } from "./model-context-binding.js";
+export {
+  bindTools,
+  detectModelContext,
+  type BindingFailure,
+  type BindingState,
+  type BoundRun
+} from "./model-context-binding.js";
 export {
   runtimeAgentHost,
   type AgentSessionUi,

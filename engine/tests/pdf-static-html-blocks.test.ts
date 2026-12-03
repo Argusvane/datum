@@ -6,7 +6,10 @@ import type { PdfRenditionContext } from "../form-engine/render/pdf/pdf-renditio
 
 function blocks(html: string): PdfBlock[] {
   let counter = 0;
-  const context = { model: { id: "c" }, nextId: (suffix?: string) => `${suffix ?? "b"}-${(counter += 1)}` } as unknown as PdfRenditionContext;
+  const context = {
+    model: { id: "c" },
+    nextId: (suffix?: string) => `${suffix ?? "b"}-${(counter += 1)}`
+  } as unknown as PdfRenditionContext;
   return htmlToPdfBlocks(html, context);
 }
 

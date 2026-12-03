@@ -49,7 +49,10 @@ export function serveFiles({ roots, port, generated = {}, index = "/demo/index.h
       pathname = index;
     }
     if (Object.prototype.hasOwnProperty.call(generated, pathname)) {
-      response.writeHead(200, { "content-type": TYPES[extname(pathname)] ?? "application/octet-stream", "cache-control": "no-store" });
+      response.writeHead(200, {
+        "content-type": TYPES[extname(pathname)] ?? "application/octet-stream",
+        "cache-control": "no-store"
+      });
       response.end(generated[pathname]);
       return;
     }
@@ -70,5 +73,9 @@ export function serveFiles({ roots, port, generated = {}, index = "/demo/index.h
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  serveFiles({ roots: [root], port: Number(process.env.PORT ?? 4173), banner: (port) => `Datum web-components demo: http://localhost:${port}/` });
+  serveFiles({
+    roots: [root],
+    port: Number(process.env.PORT ?? 4173),
+    banner: (port) => `Datum web-components demo: http://localhost:${port}/`
+  });
 }

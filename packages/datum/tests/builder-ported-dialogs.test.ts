@@ -4,7 +4,18 @@ import type { DatumBuilderOptions } from "@argusvane/datum-engine";
 
 import { standardComponentDefinitions, standardComponentTypes } from "../src/standard-components.js";
 import { until } from "./helpers.js";
-import { formOf, idsOf, keystroke, mountBuilder, previewOf, propsEl, propsOf, shellOf, textNode, toolbarOf } from "./builder-ported-fixture.js";
+import {
+  formOf,
+  idsOf,
+  keystroke,
+  mountBuilder,
+  previewOf,
+  propsEl,
+  propsOf,
+  shellOf,
+  textNode,
+  toolbarOf
+} from "./builder-ported-fixture.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 /*
@@ -28,12 +39,25 @@ type Bare = HTMLElement & {
 async function mountBare(options: DatumBuilderOptions): Promise<Bare> {
   const element = document.createElement("datum-builder") as Bare;
   document.body.append(element);
-  element.options = { componentDefinitions: standardComponentDefinitions(), componentTypes: standardComponentTypes(), ...options };
-  await until(() => (element.shadowRoot!.querySelector("datum-builder-canvas") as { previewRoot?(): ShadowRoot | undefined } | null)?.previewRoot?.()?.querySelector("form"));
+  element.options = {
+    componentDefinitions: standardComponentDefinitions(),
+    componentTypes: standardComponentTypes(),
+    ...options
+  };
+  await until(() =>
+    (element.shadowRoot!.querySelector("datum-builder-canvas") as { previewRoot?(): ShadowRoot | undefined } | null)
+      ?.previewRoot?.()
+      ?.querySelector("form")
+  );
   return element;
 }
 
-const emptyRoot = (configuration: Record<string, unknown> = {}) => ({ id: "root", type: "form", configuration, children: { content: [] } });
+const emptyRoot = (configuration: Record<string, unknown> = {}) => ({
+  id: "root",
+  type: "form",
+  configuration,
+  children: { content: [] }
+});
 
 describe("leaving a component with unsaved edits", () => {
   /** Two fields, the first selected with a label typed into the panel but not saved. */
@@ -53,7 +77,9 @@ describe("leaving a component with unsaved edits", () => {
   }
 
   const labelsOf = (element: Awaited<ReturnType<typeof mountBuilder>>): string[] =>
-    (element.builder!.controller.snapshot().children!.content as Array<{ configuration: { label?: string } }>).map((node) => node.configuration.label ?? "");
+    (element.builder!.controller.snapshot().children!.content as Array<{ configuration: { label?: string } }>).map(
+      (node) => node.configuration.label ?? ""
+    );
 
   it("asks before the palette adds a component on top of unsaved edits, and Save adds it after the selection", async () => {
     const { element, controller, props } = await editedFirstField();
@@ -80,11 +106,15 @@ describe("leaving a component with unsaved edits", () => {
 
     // Enter belongs to the dialog's buttons while it is up: it must not save the draft behind
     // the prompt's back the way the panel's Enter-saves shortcut otherwise would.
-    props.querySelector("[data-confirm-cancel]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    props
+      .querySelector("[data-confirm-cancel]")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(controller.hasPendingChanges("first")).toBe(true);
     expect(props.querySelector("dialog[data-delete-prompt]")).toBeTruthy();
 
-    props.querySelector("[data-confirm-cancel]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    props
+      .querySelector("[data-confirm-cancel]")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(props.querySelector("dialog[data-delete-prompt]")).toBeNull();
     expect(idsOf(element)).toHaveLength(2);
     expect(controller.hasPendingChanges("first")).toBe(true);
@@ -108,7 +138,8 @@ describe("the bar's undo and redo", () => {
     const shell = element.shadowRoot!;
     const undo = (): HTMLButtonElement => shell.querySelector<HTMLButtonElement>("[data-undo]")!;
     const redo = (): HTMLButtonElement => shell.querySelector<HTMLButtonElement>("[data-redo]")!;
-    const count = (): number => ((element.value as { children?: { content?: unknown[] } }).children?.content ?? []).length;
+    const count = (): number =>
+      ((element.value as { children?: { content?: unknown[] } }).children?.content ?? []).length;
 
     // The palette panel is a palette and nothing else; its title stays as a visually hidden heading.
     const toolbar = shell.querySelector("datum-builder-toolbar")!.shadowRoot!;
@@ -126,7 +157,9 @@ describe("the bar's undo and redo", () => {
     expect(redo().disabled).toBe(true);
 
     // The click lands on the glyph, as a pointer's would.
-    undo().querySelector("svg")!.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    undo()
+      .querySelector("svg")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
     expect(count()).toBe(0);
     expect(undo().disabled).toBe(true);
     expect(redo().disabled).toBe(false);
@@ -143,7 +176,10 @@ describe("the selection and the panels", () => {
     // Queried afresh each time: a repaint of the wrapper rebuilds the shell's markup.
     const props = (): ShadowRoot => element.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot!;
     const wrap = (): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>(".wrap")!;
-    const preview = (): ShadowRoot => (element.shadowRoot!.querySelector("datum-builder-canvas") as unknown as { previewRoot(): ShadowRoot }).previewRoot();
+    const preview = (): ShadowRoot =>
+      (
+        element.shadowRoot!.querySelector("datum-builder-canvas") as unknown as { previewRoot(): ShadowRoot }
+      ).previewRoot();
 
     // A fresh builder has no selection, so the inspector draws nothing: form-level properties
     // are the strip's Form panel, which is always on the root.
@@ -158,7 +194,9 @@ describe("the selection and the panels", () => {
 
     // The background belongs to no component: clicking it puts the selection down, and the
     // inspector's column goes with it.
-    preview().querySelector("[data-db-root]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    preview()
+      .querySelector("[data-db-root]")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
     expect(element.controller.selectedComponentId()).toBeUndefined();
     expect(props().innerHTML).toBe("");
     expect(wrap().hasAttribute("data-no-selection")).toBe(true);
@@ -217,7 +255,10 @@ describe("the selection and the panels", () => {
 });
 
 describe("the preview width", () => {
-  const surface = (element: Bare): HTMLElement => element.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLElement>(".canvas-surface")!;
+  const surface = (element: Bare): HTMLElement =>
+    element
+      .shadowRoot!.querySelector("datum-builder-canvas")!
+      .shadowRoot!.querySelector<HTMLElement>(".canvas-surface")!;
 
   it("previews the form at a chosen width without touching the form itself, and reads a width no device has as Custom", async () => {
     const element = await mountBare({ initialRoot: emptyRoot() as never });
@@ -265,7 +306,9 @@ describe("the preview width", () => {
     expect(surface(element).style.maxWidth).toBe("none");
     // The width is the form's, with the sheet's padding around it: content-box, by the attribute.
     expect(surface(element).hasAttribute("data-sheet-fixed")).toBe(true);
-    expect(panel.querySelector("style")!.textContent).toContain(".canvas-surface[data-sheet-fixed] { box-sizing: content-box; }");
+    expect(panel.querySelector("style")!.textContent).toContain(
+      ".canvas-surface[data-sheet-fixed] { box-sizing: content-box; }"
+    );
     expect(widthField().hidden).toBe(true);
     expect(element.shadowRoot!.querySelector<HTMLElement>("[data-width-readout]")!.hidden).toBe(true);
     const grips = panel.querySelectorAll<HTMLElement>("[data-sheet-grip]");

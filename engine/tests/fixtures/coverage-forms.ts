@@ -18,13 +18,23 @@
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 
-function form(id: string, children: ComponentNode[], extra: Partial<FormDefinition> = {}, configuration: Record<string, unknown> = {}): FormDefinition {
+function form(
+  id: string,
+  children: ComponentNode[],
+  extra: Partial<FormDefinition> = {},
+  configuration: Record<string, unknown> = {}
+): FormDefinition {
   return {
     id,
     version: "1.0.0",
     schemaVersion: "1.0.0",
     localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] },
-    root: { id: "form", type: "form", configuration: { label: `Coverage ${id}`, ...configuration }, children: { content: children } },
+    root: {
+      id: "form",
+      type: "form",
+      configuration: { label: `Coverage ${id}`, ...configuration },
+      children: { content: children }
+    },
     ...extra
   } as FormDefinition;
 }
@@ -79,7 +89,14 @@ export function coverageTabsForm(): FormDefinition {
       {
         id: "sections",
         type: "tabs",
-        configuration: { label: "Sections", tabs: [{ id: "general", label: "General" }, { id: "contact", label: "Contact" }, { id: "extra", label: "Extra" }] },
+        configuration: {
+          label: "Sections",
+          tabs: [
+            { id: "general", label: "General" },
+            { id: "contact", label: "Contact" },
+            { id: "extra", label: "Extra" }
+          ]
+        },
         children: {
           general: [{ id: "nickname", type: "text", configuration: { label: "Nickname" } }],
           contact: [{ id: "email", type: "text", configuration: { label: "Email", required: true } }],
@@ -135,7 +152,11 @@ export function coverageChromeForm(): FormDefinition {
   return form(
     "chrome",
     [
-      { id: "given", type: "text", configuration: { label: "Given name", description: "As on your passport", required: true } },
+      {
+        id: "given",
+        type: "text",
+        configuration: { label: "Given name", description: "As on your passport", required: true }
+      },
       {
         id: "colour",
         type: "select",
@@ -153,8 +174,14 @@ export function coverageChromeForm(): FormDefinition {
       translations: {
         fr: {
           components: {
-            given: { label: tr("Given name", "Prénom"), description: tr("As on your passport", "Comme sur votre passeport") },
-            colour: { label: tr("Colour", "Couleur"), options: { red: { label: tr("Red", "Rouge") }, blue: { label: tr("Blue", "Bleu") } } },
+            given: {
+              label: tr("Given name", "Prénom"),
+              description: tr("As on your passport", "Comme sur votre passeport")
+            },
+            colour: {
+              label: tr("Colour", "Couleur"),
+              options: { red: { label: tr("Red", "Rouge") }, blue: { label: tr("Blue", "Bleu") } }
+            },
             born: { label: tr("Born", "Né le") }
           },
           chrome: {
@@ -163,7 +190,13 @@ export function coverageChromeForm(): FormDefinition {
             thanks: { text: tr("Thank you for your time.", "Merci de votre temps.") }
           },
           texts: {
-            form: { "summaryHeading.one": tr("{{count}} error", "{{count}} erreur"), selectEmpty: tr("Select…", "Choisir…"), dateDay: tr("Day", "Jour"), dateMonth: tr("Month", "Mois"), dateYear: tr("Year", "Année") },
+            form: {
+              "summaryHeading.one": tr("{{count}} error", "{{count}} erreur"),
+              selectEmpty: tr("Select…", "Choisir…"),
+              dateDay: tr("Day", "Jour"),
+              dateMonth: tr("Month", "Mois"),
+              dateYear: tr("Year", "Année")
+            },
             messages: { required: tr("This field is required", "Ce champ est obligatoire") }
           }
         }

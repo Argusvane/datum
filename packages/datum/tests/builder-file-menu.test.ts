@@ -56,9 +56,9 @@ const focused = (element: DatumBuilderElement): Element | null => shadow(element
 /** The menu's items on show, by their text, in order. */
 function shownItems(element: DatumBuilderElement): string[] {
   // The file items: Dark mode sits in the same menu but is the shell's, not a file action.
-  return [...menuOf(element).querySelectorAll<HTMLElement>("[role=menuitem]:not([hidden]):not([data-file-scheme])")].map(
-    (item) => item.querySelector(".file-item-label")?.textContent ?? ""
-  );
+  return [
+    ...menuOf(element).querySelectorAll<HTMLElement>("[role=menuitem]:not([hidden]):not([data-file-scheme])")
+  ].map((item) => item.querySelector(".file-item-label")?.textContent ?? "");
 }
 
 /** A key pressed on `target`, as a browser sends it: bubbling and composed out of the shadow root. */
@@ -71,7 +71,9 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}): Keyb
 /** Records the `builder-file-action` events heard on the document (the event bubbles and is composed). */
 function fileActionEvents(): BuilderFileActionDetail[] {
   const heard: BuilderFileActionDetail[] = [];
-  document.addEventListener("builder-file-action", (event) => heard.push((event as CustomEvent<BuilderFileActionDetail>).detail));
+  document.addEventListener("builder-file-action", (event) =>
+    heard.push((event as CustomEvent<BuilderFileActionDetail>).detail)
+  );
   return heard;
 }
 
@@ -229,7 +231,11 @@ describe("the bar's File menu: opening it and its keys", () => {
 
 describe("the File menu's Save", () => {
   it("shows only when the host supplies a save, first in the menu, ruled off from the rest, named by saveLabel", async () => {
-    const element = await mount({ new: () => undefined, open: () => () => undefined, download: () => ({ name: "f.json", text: "{}" }) });
+    const element = await mount({
+      new: () => undefined,
+      open: () => () => undefined,
+      download: () => ({ name: "f.json", text: "{}" })
+    });
     const save = q(element, "[data-file-save]");
     expect(save.hidden).toBe(true);
     expect(shownItems(element)).toEqual(["New form", "Open form file…", "Download form"]);
@@ -286,7 +292,10 @@ describe("the File menu's Save", () => {
     toggleOf(element).click();
     q<HTMLButtonElement>(element, "[data-file-save]").click();
     expect(received).toEqual([{ removed: [], renamed: [{ from: "fr", to: "fr-CA" }] }]);
-    expect(heard.at(-1)).toEqual({ action: "save", localeChanges: { removed: [], renamed: [{ from: "fr", to: "fr-CA" }] } });
+    expect(heard.at(-1)).toEqual({
+      action: "save",
+      localeChanges: { removed: [], renamed: [{ from: "fr", to: "fr-CA" }] }
+    });
     // Saved: the rename is the baseline now, and an Undo is a rename back the next save must carry.
     expect(element.localeChangesSinceSave()).toEqual({ removed: [], renamed: [] });
     element.controller.renameLocale("fr-CA", "fr-QC");
@@ -322,7 +331,8 @@ describe("the File menu's Save", () => {
     q<HTMLButtonElement>(element, "[data-file-save]").click();
     let labelWhenSaved: unknown;
     saved.mockImplementation(() => {
-      labelWhenSaved = (element.value.children?.content?.[0]?.configuration as Record<string, unknown> | undefined)?.label;
+      labelWhenSaved = (element.value.children?.content?.[0]?.configuration as Record<string, unknown> | undefined)
+        ?.label;
     });
     controller.answerUnsavedChangesPrompt("save");
     expect(saved).toHaveBeenCalledTimes(1);
@@ -408,7 +418,11 @@ describe("the File menu's Save", () => {
     expect(saved).toHaveBeenCalledTimes(2);
 
     // Not with Shift or Alt (those are other keys), and not on a bare S.
-    for (const init of [{ ctrlKey: true, shiftKey: true }, { metaKey: true, altKey: true }, {}] as KeyboardEventInit[]) {
+    for (const init of [
+      { ctrlKey: true, shiftKey: true },
+      { metaKey: true, altKey: true },
+      {}
+    ] as KeyboardEventInit[]) {
       expect(press(inside, "s", init).defaultPrevented).toBe(false);
     }
     expect(saved).toHaveBeenCalledTimes(2);
@@ -444,10 +458,16 @@ describe("<datum-form-builder> passes the page's Save through", () => {
       el.fileActions = { save: saved, saveLabel: "Save draft" };
     });
     const heard: DatumFormBuilderFileActionDetail[] = [];
-    element.addEventListener("datum-builder-file-action", (event) => heard.push((event as CustomEvent<DatumFormBuilderFileActionDetail>).detail));
+    element.addEventListener("datum-builder-file-action", (event) =>
+      heard.push((event as CustomEvent<DatumFormBuilderFileActionDetail>).detail)
+    );
     expect(element.fileActions).toEqual({ save: saved, saveLabel: "Save draft" });
     const root = element.builder!.shadowRoot!;
-    const items = [...root.querySelectorAll<HTMLElement>("[data-file-menu-list] [role=menuitem]:not([hidden]):not([data-file-scheme])")];
+    const items = [
+      ...root.querySelectorAll<HTMLElement>(
+        "[data-file-menu-list] [role=menuitem]:not([hidden]):not([data-file-scheme])"
+      )
+    ];
     expect(items.map((item) => item.querySelector(".file-item-label")!.textContent)).toEqual(["Save draft"]);
 
     items[0]!.click();
@@ -471,7 +491,13 @@ describe("the language switcher in Settings", () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = {
       initialRoot: formRoot(),
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] }
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr", label: "Français" }
+        ]
+      }
     };
     document.body.append(element);
     await until(() => element.shadowRoot?.querySelector('[data-shell="bar"]'));
@@ -489,7 +515,9 @@ describe("the language switcher in Settings", () => {
 
     // The same element and event as on the bar: a pick moves the canvas's locale.
     const changes: string[] = [];
-    switcher.addEventListener("locale-change", (event) => changes.push((event as CustomEvent<{ locale: string }>).detail.locale));
+    switcher.addEventListener("locale-change", (event) =>
+      changes.push((event as CustomEvent<{ locale: string }>).detail.locale)
+    );
     select.value = "fr";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     expect(changes).toEqual(["fr"]);
@@ -498,7 +526,10 @@ describe("the language switcher in Settings", () => {
 
   it("lists the form's own language first when only another is declared, so the select is never blank", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
-    element.options = { initialRoot: formRoot(), localization: { supportedLocales: [{ code: "fr", label: "Français" }] } };
+    element.options = {
+      initialRoot: formRoot(),
+      localization: { supportedLocales: [{ code: "fr", label: "Français" }] }
+    };
     document.body.append(element);
     await until(() => element.shadowRoot?.querySelector('[data-shell="bar"]'));
     const switcher = shadow(element).querySelector<HTMLElement>("[data-settings-panel] [data-locale-select]")!;

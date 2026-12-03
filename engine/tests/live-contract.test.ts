@@ -21,14 +21,25 @@ import {
  * as data, and `extendBinding`'s wrap/patch overrides. No DOM: templates are never called.
  */
 
-const field = (name: string, extra: Partial<FieldAdapter> = {}): FieldAdapter => ({ kind: "field", name, template: () => undefined as never, ...extra });
+const field = (name: string, extra: Partial<FieldAdapter> = {}): FieldAdapter => ({
+  kind: "field",
+  name,
+  template: () => undefined as never,
+  ...extra
+});
 const group = (name: string): GroupAdapter => ({ kind: "group", name, template: () => undefined as never });
 const tabs = (name: string): TabsAdapter => ({ kind: "tabs", name, template: () => undefined as never });
 
 const DATUM: LiveBinding = {
   id: "datum",
   label: "Datum",
-  components: { text: field("datum-text"), date: field("datum-date"), radio: field("datum-radio"), fieldset: group("datum-fieldset"), tabs: tabs("datum-tabs") }
+  components: {
+    text: field("datum-text"),
+    date: field("datum-date"),
+    radio: field("datum-radio"),
+    fieldset: group("datum-fieldset"),
+    tabs: tabs("datum-tabs")
+  }
 };
 
 const DS: LiveBinding = {
@@ -37,7 +48,8 @@ const DS: LiveBinding = {
   components: { text: field("ds-text"), "ds-date": field("ds-date"), radio: group("not-a-field") }
 };
 
-const nameOf = (resolved: ReturnType<typeof resolveAdapter> | undefined) => (resolved ? `${resolved.from}:${resolved.via}:${resolved.adapter.name}` : undefined);
+const nameOf = (resolved: ReturnType<typeof resolveAdapter> | undefined) =>
+  resolved ? `${resolved.from}:${resolved.via}:${resolved.adapter.name}` : undefined;
 
 describe("the adapter lookup chain", () => {
   it("goes binding[type], binding[base], datum[type], datum[base]", () => {
@@ -46,7 +58,10 @@ describe("the adapter lookup chain", () => {
     // A tier-2 type the binding draws through its base.
     expect(nameOf(resolveAdapter(DS, DATUM, "field", "acme-text", "text"))).toBe("binding-base:text:ds-text");
     // Datum's own adapter for the type, then for its base.
-    const withOwn: LiveBinding = { ...DATUM, components: { ...DATUM.components, "acme-date": field("datum-acme-date") } };
+    const withOwn: LiveBinding = {
+      ...DATUM,
+      components: { ...DATUM.components, "acme-date": field("datum-acme-date") }
+    };
     expect(nameOf(resolveAdapter(DS, withOwn, "field", "acme-date", "date"))).toBe("datum:acme-date:datum-acme-date");
     expect(nameOf(resolveAdapter(DS, DATUM, "field", "acme-date", "date"))).toBe("datum-base:date:datum-date");
     expect(resolveAdapter(DS, DATUM, "field", "mystery", "mystery")).toBeUndefined();
@@ -64,17 +79,27 @@ describe("the adapter lookup chain", () => {
     expect(lookupBaseOf("field", "gcds-tabs", kinds)).toBe("gcds-tabs");
     expect(lookupBaseOf("field", "gcds-date", kinds)).toBe("date");
     const gcds: LiveBinding = { id: "gcds", label: "GCDS", components: { "gcds-tabs": tabs("gcds-tabs") } };
-    expect(nameOf(resolveAdapter(gcds, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe("binding:gcds-tabs:gcds-tabs");
+    expect(nameOf(resolveAdapter(gcds, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe(
+      "binding:gcds-tabs:gcds-tabs"
+    );
     // Under another binding the tier-2 type draws its base, Datum's tabs.
-    expect(nameOf(resolveAdapter(DS, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe("datum-base:tabs:datum-tabs");
+    expect(nameOf(resolveAdapter(DS, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe(
+      "datum-base:tabs:datum-tabs"
+    );
   });
 
   it("picks the first adapter whose `when` holds, else the one without `when`, else the next step", () => {
     const short = field("short", { when: (state) => (state as { value: string }).value.length < 3 });
     const fallback = field("default");
-    const picky: LiveBinding = { id: "picky", label: "Picky", components: { text: [short, fallback], date: [field("only-when", { when: () => false })] } };
+    const picky: LiveBinding = {
+      id: "picky",
+      label: "Picky",
+      components: { text: [short, fallback], date: [field("only-when", { when: () => false })] }
+    };
     expect(nameOf(resolveAdapter(picky, DATUM, "field", "text", "text", { value: "ab" }))).toBe("binding:text:short");
-    expect(nameOf(resolveAdapter(picky, DATUM, "field", "text", "text", { value: "abcd" }))).toBe("binding:text:default");
+    expect(nameOf(resolveAdapter(picky, DATUM, "field", "text", "text", { value: "abcd" }))).toBe(
+      "binding:text:default"
+    );
     // No state (the inspector's question): the default.
     expect(nameOf(resolveAdapter(picky, DATUM, "field", "text", "text"))).toBe("binding:text:default");
     // Every adapter has a `when` and none holds: on to Datum's.
@@ -90,14 +115,23 @@ describe("the adapter lookup chain", () => {
 });
 
 describe("capabilities as data", () => {
-  const adapter = field("x", { capabilities: { tooltip: "degraded", notice: "drawn", prefix: "none" }, behaviour: { countsCharacters: "component" } });
+  const adapter = field("x", {
+    capabilities: { tooltip: "degraded", notice: "drawn", prefix: "none" },
+    behaviour: { countsCharacters: "component" }
+  });
 
   it("answers every capability the registry asks of a kind, `none` where the adapter says nothing", () => {
     expect(capabilityOf(adapter, "tooltip")).toBe("degraded");
     expect(capabilityOf(adapter, "pending")).toBe("none");
     expect(capabilityOf(undefined, "notice")).toBe("none");
     const text = capabilityAnswers(adapter, "text");
-    expect(text).toMatchObject({ notice: "drawn", tooltip: "degraded", prefix: "none", pending: "none", characterCount: "none" });
+    expect(text).toMatchObject({
+      notice: "drawn",
+      tooltip: "degraded",
+      prefix: "none",
+      pending: "none",
+      characterCount: "none"
+    });
     // rowNumbers is a collection's, never asked of a text field; characterCount is a text field's alone.
     expect("rowNumbers" in text).toBe(false);
     expect("characterCount" in capabilityAnswers(adapter, "date")).toBe(false);
@@ -109,8 +143,16 @@ describe("capabilities as data", () => {
   });
 
   it("tells the inspector what a binding answers for a type, through the lookup chain", () => {
-    const binding: LiveBinding = { id: "b", label: "B", components: { date: field("b-date", { capabilities: { notice: "degraded" } }) } };
-    expect(fieldCapabilitiesOf(binding, DATUM, "gcds-date", { "gcds-date": "date" })).toMatchObject({ kind: "date", from: "binding-base", answers: { notice: "degraded", tooltip: "none" } });
+    const binding: LiveBinding = {
+      id: "b",
+      label: "B",
+      components: { date: field("b-date", { capabilities: { notice: "degraded" } }) }
+    };
+    expect(fieldCapabilitiesOf(binding, DATUM, "gcds-date", { "gcds-date": "date" })).toMatchObject({
+      kind: "date",
+      from: "binding-base",
+      answers: { notice: "degraded", tooltip: "none" }
+    });
     expect(fieldCapabilitiesOf(binding, DATUM, "text")).toMatchObject({ kind: "text", from: "datum" });
     // A type that holds no answer, or that nothing knows, has no field capabilities.
     expect(fieldCapabilitiesOf(binding, DATUM, "html")).toBeUndefined();

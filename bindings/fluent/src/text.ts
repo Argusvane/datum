@@ -30,8 +30,23 @@
  * words, the renderer counts and announces); placeholder drawn (Fluent's `placeholder`); prefix and
  * suffix drawn (text and number); hideLabel drawn (the label visually hidden).
  */
-import type { FieldAdapter, NumberFieldState, TextareaFieldState, TextFieldState } from "../../../engine/form-engine/render/live/contract.js";
-import { boxOf, describe, leaving, messagesOf, readyOf, setAttr, valueOf, VISUALLY_HIDDEN, type Lit } from "./shared.js";
+import type {
+  FieldAdapter,
+  NumberFieldState,
+  TextareaFieldState,
+  TextFieldState
+} from "../../../engine/form-engine/render/live/contract.js";
+import {
+  boxOf,
+  describe,
+  leaving,
+  messagesOf,
+  readyOf,
+  setAttr,
+  valueOf,
+  VISUALLY_HIDDEN,
+  type Lit
+} from "./shared.js";
 
 type TextAdapter = FieldAdapter<TextFieldState>;
 type NumberAdapter = FieldAdapter<NumberFieldState>;
@@ -50,10 +65,19 @@ const CAPABILITIES = {
 } as const;
 
 /** fluent-textarea has no start or end slot. */
-const TEXTAREA_CAPABILITIES = { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", characterCount: "drawn", placeholder: "drawn", hideLabel: "drawn" } as const;
+const TEXTAREA_CAPABILITIES = {
+  notice: "drawn",
+  pending: "degraded",
+  tooltip: "degraded",
+  workedOut: "degraded",
+  characterCount: "drawn",
+  placeholder: "drawn",
+  hideLabel: "drawn"
+} as const;
 
 /** The keyboard a number asks for: digits alone for a whole-number step, a decimal keyboard otherwise. */
-const numberKeyboard = (s: NumberFieldState): string => s.inputMode ?? (typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0 ? "numeric" : "decimal");
+const numberKeyboard = (s: NumberFieldState): string =>
+  s.inputMode ?? (typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0 ? "numeric" : "decimal");
 
 type Host = HTMLElement & { value?: string };
 
@@ -63,7 +87,8 @@ export function createText(lit: Lit): { text: TextAdapter; number: NumberAdapter
   const label = (s: TextFieldState) =>
     html`<label slot="label" id=${s.labelId} for=${s.id} class=${s.hideLabel ? VISUALLY_HIDDEN : nothing}>${s.label}</label>`;
 
-  const affix = (slot: "start" | "end", text: string | undefined) => (text === undefined || text === "" ? nothing : html`<span slot=${slot}>${text}</span>`);
+  const affix = (slot: "start" | "end", text: string | undefined) =>
+    text === undefined || text === "" ? nothing : html`<span slot=${slot}>${text}</span>`;
 
   const hostOf = (field: HTMLElement): Host | null => field.querySelector<Host>("fluent-text-input, fluent-textarea");
 
@@ -95,9 +120,11 @@ export function createText(lit: Lit): { text: TextAdapter; number: NumberAdapter
         ?required=${s.required}
         ?disabled=${s.disabled}
         ?readonly=${s.readOnly}
-        @input=${kind === "text"
-          ? (event: Event) => on.input(valueOf(event), { interim: true })
-          : (event: Event) => on.input(valueOf(event), { interim: true, typed: "number" })}
+        @input=${
+          kind === "text"
+            ? (event: Event) => on.input(valueOf(event), { interim: true })
+            : (event: Event) => on.input(valueOf(event), { interim: true, typed: "number" })
+        }
         @change=${leave.change}
         @blur=${leave.blur}
         @focus=${leave.focus}
@@ -173,7 +200,10 @@ export function createText(lit: Lit): { text: TextAdapter; number: NumberAdapter
         if (s.rows === undefined) {
           host.style.removeProperty("--min-block-size");
         } else {
-          host.style.setProperty("--min-block-size", `calc(${s.rows} * var(--line-height) + 2 * var(--padding-block) + 2 * var(--border-width))`);
+          host.style.setProperty(
+            "--min-block-size",
+            `calc(${s.rows} * var(--line-height) + 2 * var(--padding-block) + 2 * var(--border-width))`
+          );
         }
       }
       // fluent-textarea binds `?spellcheck` (present or absent), and an absent one leaves the browser's default:

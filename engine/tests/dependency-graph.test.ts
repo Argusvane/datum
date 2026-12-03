@@ -77,7 +77,11 @@ describe("DependencyGraph", () => {
     graph.registerRule("c", path("a"), true);
     expect(graph.findCalculationCycle()).toEqual(["a", "b", "c", "a"]);
     const self = new DependencyGraph();
-    self.registerRule("s", { kind: "arithmetic", operator: "add", left: path("s"), right: { kind: "literal", value: 1 } }, true);
+    self.registerRule(
+      "s",
+      { kind: "arithmetic", operator: "add", left: path("s"), right: { kind: "literal", value: 1 } },
+      true
+    );
     expect(self.findCalculationCycle()).toEqual(["s", "s"]);
   });
 

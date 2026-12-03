@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { BuilderController, dependentsOf, withoutDependents } from "../form-engine/builder/controller/builder-controller.js";
+import {
+  BuilderController,
+  dependentsOf,
+  withoutDependents
+} from "../form-engine/builder/controller/builder-controller.js";
 import { missingLayoutBindings } from "../form-engine/builder/pdf-designer/layout-bindings.js";
-import { followRenameInLayoutTree, renamePdfLayoutConditions } from "../form-engine/builder/pdf-designer/layout-conditions.js";
-import { createPdfTemplateDesigner, followRenameInTemplateTree } from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
-import { PDF_DOCUMENT_COMPONENT_TYPE, PDF_REPEAT_COMPONENT_TYPE, type PdfConfiguration, type PdfGeneratedLayout, type PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  followRenameInLayoutTree,
+  renamePdfLayoutConditions
+} from "../form-engine/builder/pdf-designer/layout-conditions.js";
+import {
+  createPdfTemplateDesigner,
+  followRenameInTemplateTree
+} from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
+import {
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  PDF_REPEAT_COMPONENT_TYPE,
+  type PdfConfiguration,
+  type PdfGeneratedLayout,
+  type PdfTemplateLayout
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
 
@@ -22,8 +38,19 @@ const FORM: ComponentNode = {
     content: [
       { id: "firstName", type: "text", configuration: { label: "First name" } },
       { id: "lastName", type: "text", configuration: { label: "Last name" } },
-      { id: "applicant", type: "container", configuration: { label: "Applicant" }, children: { content: [{ id: "email", type: "text", configuration: {} }] } },
-      { id: "items", type: "repeating-section", configuration: {}, collection: { collectionPath: "items" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } }
+      {
+        id: "applicant",
+        type: "container",
+        configuration: { label: "Applicant" },
+        children: { content: [{ id: "email", type: "text", configuration: {} }] }
+      },
+      {
+        id: "items",
+        type: "repeating-section",
+        configuration: {},
+        collection: { collectionPath: "items" },
+        children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+      }
     ]
   }
 };
@@ -38,9 +65,20 @@ const generated = (): PdfGeneratedLayout => ({
     configuration: {},
     children: {
       body: [
-        { id: "hello", type: "pdf-text", configuration: { text: "Dear {{ firstName }}, {{lastName}} (page {{page}})" } },
+        {
+          id: "hello",
+          type: "pdf-text",
+          configuration: { text: "Dear {{ firstName }}, {{lastName}} (page {{page}})" }
+        },
         { id: "sig", type: "pdf-signature", configuration: { label: "Signed by {{firstName}}" } },
-        { id: "rep", type: PDF_REPEAT_COMPONENT_TYPE, configuration: { collectionPath: "items" }, children: { body: [{ id: "row", type: "pdf-text", configuration: { text: "{{row.firstName}} #{{rowNumber}}" } }] } }
+        {
+          id: "rep",
+          type: PDF_REPEAT_COMPONENT_TYPE,
+          configuration: { collectionPath: "items" },
+          children: {
+            body: [{ id: "row", type: "pdf-text", configuration: { text: "{{row.firstName}} #{{rowNumber}}" } }]
+          }
+        }
       ],
       header: [],
       footer: []
@@ -58,14 +96,27 @@ const template = (): PdfTemplateLayout =>
       { pdfField: "Greeting", source: { kind: "template", text: "Hello {{firstName}} {{lastName}}" } },
       { pdfField: "Last", source: { kind: "component", componentId: "lastName" } }
     ],
-    areas: [{ id: "a1", label: "Stamp", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "template", text: "{{firstName}}" } }]
+    areas: [
+      {
+        id: "a1",
+        label: "Stamp",
+        page: 1,
+        rect: { x: 0, y: 0, width: 10, height: 10 },
+        source: { kind: "template", text: "{{firstName}}" }
+      }
+    ]
   }) as unknown as PdfTemplateLayout;
 
 const configuration = (): PdfConfiguration => ({ layouts: [generated(), template()] });
 
 const textOf = (layout: PdfGeneratedLayout, id: string): unknown => {
   const find = (node: ComponentNode): ComponentNode | undefined =>
-    node.id === id ? node : Object.values(node.children ?? {}).flat().map(find).find((found) => found !== undefined);
+    node.id === id
+      ? node
+      : Object.values(node.children ?? {})
+          .flat()
+          .map(find)
+          .find((found) => found !== undefined);
   const node = find(layout.root)!;
   const config = node.configuration as Record<string, unknown>;
   return node.type === "pdf-signature" ? config.label : config.text;
@@ -92,7 +143,10 @@ describe("a rename follows into PDF placeholders", () => {
   it("follows the move of the data for a placeholder that reads by value path", () => {
     const layout = generated();
     (layout.root.children!.body![0]!.configuration as Record<string, unknown>).text = "Mail {{applicant.email}}";
-    const followed = renamePdfLayoutConditions({ layouts: [layout] }, "email", "mail", { from: "applicant.email", to: "applicant.mail" });
+    const followed = renamePdfLayoutConditions({ layouts: [layout] }, "email", "mail", {
+      from: "applicant.email",
+      to: "applicant.mail"
+    });
     expect(textOf(followed.configuration.layouts![0] as PdfGeneratedLayout, "hello")).toBe("Mail {{applicant.mail}}");
   });
 
@@ -113,8 +167,22 @@ describe("a rename follows into PDF placeholders", () => {
       pageCount: 1,
       pages: [{ index: 1, width: 612, height: 792 }],
       fields: [
-        { name: "Greeting", kind: "text", page: 1, rect: { x: 1, y: 1, width: 100, height: 20 }, readOnly: false, required: false },
-        { name: "Last", kind: "text", page: 1, rect: { x: 1, y: 30, width: 100, height: 20 }, readOnly: false, required: false }
+        {
+          name: "Greeting",
+          kind: "text",
+          page: 1,
+          rect: { x: 1, y: 1, width: 100, height: 20 },
+          readOnly: false,
+          required: false
+        },
+        {
+          name: "Last",
+          kind: "text",
+          page: 1,
+          rect: { x: 1, y: 30, width: 100, height: 20 },
+          readOnly: false,
+          required: false
+        }
       ],
       hasXfa: false,
       encrypted: false
@@ -136,13 +204,17 @@ describe("a rename follows into PDF placeholders", () => {
 describe("a placeholder naming no field is a missing binding", () => {
   it("lists the names a text, caption or template fill reads that the form lacks, and nothing for the PDF's own names", () => {
     expect(missingLayoutBindings(FORM, configuration())).toEqual([]);
-    const without: ComponentNode = { ...FORM, children: { content: FORM.children!.content!.filter((node) => node.id !== "firstName") } };
+    const without: ComponentNode = {
+      ...FORM,
+      children: { content: FORM.children!.content!.filter((node) => node.id !== "firstName") }
+    };
     expect(missingLayoutBindings(without, configuration())).toEqual([
       { layoutId: "letter", name: "firstName" },
       { layoutId: "paper", name: "firstName" }
     ]);
     const layout = generated();
-    (layout.root.children!.body![0]!.configuration as Record<string, unknown>).text = "{{applicant.email}} {{nobody.x}} {{host.role}} {{pages}}";
+    (layout.root.children!.body![0]!.configuration as Record<string, unknown>).text =
+      "{{applicant.email}} {{nobody.x}} {{host.role}} {{pages}}";
     expect(missingLayoutBindings(FORM, { layouts: [layout] })).toEqual([{ layoutId: "letter", name: "nobody" }]);
   });
 });
@@ -150,12 +222,14 @@ describe("a placeholder naming no field is a missing binding", () => {
 describe("removing a field read by a placeholder", () => {
   it("lists a template fill that reads it as a use", () => {
     const pdf: PdfConfiguration = { layouts: [template()] };
-    const found = dependentsOf({ root: FORM, pdf }, "firstName").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail ?? ""}`);
+    const found = dependentsOf({ root: FORM, pdf }, "firstName").map(
+      (entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail ?? ""}`
+    );
     expect(found).toEqual(["field:Greeting", "area:Stamp"]);
     expect(dependentsOf({ root: FORM, pdf }, "applicant")).toEqual([]);
   });
 
-  it("takes the placeholder out of the text with \"Also remove references\", keeping the rest of the words", () => {
+  it('takes the placeholder out of the text with "Also remove references", keeping the rest of the words', () => {
     const cleared = withoutDependents({ root: FORM, pdf: configuration() }, "firstName");
     const [letter, paper] = cleared.pdf!.layouts! as [PdfGeneratedLayout, PdfTemplateLayout];
     expect(textOf(letter, "hello")).toBe("Dear , {{lastName}} (page {{page}})");

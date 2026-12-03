@@ -15,17 +15,35 @@ import type {
   TextFieldState,
   View
 } from "../form-engine/render/live/contract.js";
-import { drawingKindsOf, fieldCapabilitiesOf, gridLayoutFor, needsKindsEntry } from "../form-engine/render/live/contract.js";
+import {
+  drawingKindsOf,
+  fieldCapabilitiesOf,
+  gridLayoutFor,
+  needsKindsEntry
+} from "../form-engine/render/live/contract.js";
 import { createDataGridFeature } from "../form-engine/render/live/data-grid.js";
 import { datePartsFocusTarget } from "../form-engine/render/live/datum/date.js";
-import { createDatumBinding, createDatumFeatures, datumFieldStateBuilders } from "../form-engine/render/live/datum/options.js";
+import {
+  createDatumBinding,
+  createDatumFeatures,
+  datumFieldStateBuilders
+} from "../form-engine/render/live/datum/options.js";
 import { createFieldsFeature } from "../form-engine/render/live/fields.js";
 import { markReadOnly } from "../form-engine/render/live/guards.js";
 import { lit, type Lit } from "../form-engine/render/live/lit.js";
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
 import { createSummaryFeature } from "../form-engine/render/live/summary.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
-import { createBinding, definitionOf, mounted, quiet, runtimeOf, settled, unmountAll, wrapper } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  mounted,
+  quiet,
+  runtimeOf,
+  settled,
+  unmountAll,
+  wrapper
+} from "./live-chrome-harness.js";
 
 /*
  * The contract changes needed to port GC Design System and GOV.UK onto the contract: the binding's date order, a grid adapter that draws no table, a binding's own tier-2
@@ -45,14 +63,21 @@ const factory: BindingFactory = (l: Lit, datum: LiveBinding) => {
   const { html, nothing } = l;
   const maybe = (text: string | undefined): View => (text === undefined ? nothing : html`<p>${text}</p>`);
   const datumDate = datum.components.date as FieldAdapter<DateFieldState>;
-  const date: FieldAdapter<DateFieldState> = { ...datumDate, name: "wrapped-date", template: (s, on) => html`<div class="ds-date">${datumDate.template(s, on)}${maybe(s.hint)}</div>` };
+  const date: FieldAdapter<DateFieldState> = {
+    ...datumDate,
+    name: "wrapped-date",
+    template: (s, on) => html`<div class="ds-date">${datumDate.template(s, on)}${maybe(s.hint)}</div>`
+  };
   return { id: "ds", label: "DS", components: { date } };
 };
 
 describe("createBinding(lit, datum)", () => {
   it("hands a binding Datum's adapters to wrap, and a destructured nothing is a View", async () => {
     const binding = factory(lit, DATUM);
-    const m = await mounted(definitionOf([{ id: "born", type: "date", configuration: { label: "Born", description: "Day first" } }]), { binding, datum: DATUM, features: createDatumFeatures() });
+    const m = await mounted(
+      definitionOf([{ id: "born", type: "date", configuration: { label: "Born", description: "Day first" } }]),
+      { binding, datum: DATUM, features: createDatumFeatures() }
+    );
     expect(m.root.querySelector(".ds-date [data-value-part]")).not.toBeNull();
     expect(m.form.adapterOf("born")).toMatchObject({ from: "binding", name: "wrapped-date" });
     expect(m.form.unsupported()).toEqual([]);
@@ -82,8 +107,15 @@ describe("date part order: the drawing binding's dateOrder", () => {
   async function missingAfterYear(extra: Partial<LiveBinding>) {
     const seen: DateFieldState[] = [];
     const handed: FieldEvents[] = [];
-    const binding = createBinding(lit, { ...extra, components: { ...createBinding(lit).components, date: recordingDate(seen, handed) } });
-    const m = await mounted(dateForm(), { binding, datum: DATUM, features: [createFieldsFeature(datumFieldStateBuilders())] });
+    const binding = createBinding(lit, {
+      ...extra,
+      components: { ...createBinding(lit).components, date: recordingDate(seen, handed) }
+    });
+    const m = await mounted(dateForm(), {
+      binding,
+      datum: DATUM,
+      features: [createFieldsFeature(datumFieldStateBuilders())]
+    });
     handed.at(-1)?.parts({ year: "2026", month: "", day: "" }, { interim: true });
     // A date typed in part stores nothing yet: the next draw (here asked for) hands the parts typed.
     m.live().redraw();
@@ -92,7 +124,11 @@ describe("date part order: the drawing binding's dateOrder", () => {
   }
 
   it("follows the binding's order for a date its adapter draws", async () => {
-    expect(await missingAfterYear({ dateOrder: (locale) => (locale.startsWith("en") ? ["month", "day", "year"] : ["day", "month", "year"]) })).toEqual(["month", "day"]);
+    expect(
+      await missingAfterYear({
+        dateOrder: (locale) => (locale.startsWith("en") ? ["month", "day", "year"] : ["day", "month", "year"])
+      })
+    ).toEqual(["month", "day"]);
   });
 
   it("keeps Datum's order for a binding that declares none, and for a date Datum's adapter draws", async () => {
@@ -100,7 +136,10 @@ describe("date part order: the drawing binding's dateOrder", () => {
     // The binding declares month first but has no date adapter: Datum's draws it, in Datum's order.
     const seen: DateFieldState[] = [];
     const datumDate = DATUM.components.date as FieldAdapter<DateFieldState>;
-    const recorded: FieldAdapter<DateFieldState> = { ...datumDate, template: (s, on) => (seen.push(s), datumDate.template(s, on)) };
+    const recorded: FieldAdapter<DateFieldState> = {
+      ...datumDate,
+      template: (s, on) => (seen.push(s), datumDate.template(s, on))
+    };
     const datum: LiveBinding = { ...DATUM, components: { ...DATUM.components, date: recorded } };
     const ds: LiveBinding = { ...createBinding(lit), dateOrder: () => ["month", "day", "year"] };
     const m = await mounted(dateForm(), { binding: ds, datum, features: createDatumFeatures() });
@@ -116,7 +155,9 @@ describe("date part order: the drawing binding's dateOrder", () => {
     const datum = createDatumBinding({ fieldOrder: { date: ["year", "month", "day"] } });
     expect(datum.dateOrder?.("en")).toEqual(["year", "month", "day"]);
     const m = await mounted(dateForm(), { binding: datum, datum, features: createDatumFeatures() });
-    const order = Array.from(m.root.querySelectorAll<HTMLElement>("[data-value-part]")).map((box) => box.dataset.valuePart);
+    const order = Array.from(m.root.querySelectorAll<HTMLElement>("[data-value-part]")).map(
+      (box) => box.dataset.valuePart
+    );
     expect(order).toEqual(["year", "month", "day"]);
     const day = m.root.querySelector<HTMLInputElement>('[data-value-part="day"]') as HTMLInputElement;
     day.value = "14";
@@ -161,13 +202,16 @@ describe("data grid: an adapter's layouts", () => {
         seen.push(s);
         return true;
       },
-      template: (s) => lit.html`<div class="ds-grid" data-layout=${s.layout}>${s.eachRow((row) => lit.html`<fieldset>${row.cells.map((cell) => cell.content)}</fieldset>`)}</div>`
+      template: (s) =>
+        lit.html`<div class="ds-grid" data-layout=${s.layout}>${s.eachRow((row) => lit.html`<fieldset>${row.cells.map((cell) => cell.content)}</fieldset>`)}</div>`
     };
   }
 
   it("hands an adapter that draws no table the stacked layout, and keeps the cells' labels", async () => {
     const seen: GridState[] = [];
-    const binding = createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: stackedGrid(seen, ["stacked"]) } });
+    const binding = createBinding(lit, {
+      components: { ...createBinding(lit).components, dataGrid: stackedGrid(seen, ["stacked"]) }
+    });
     const m = await mounted(gridForm("table"), { binding, features: [createDataGridFeature()] });
     expect(m.root.querySelector(".ds-grid")?.getAttribute("data-layout")).toBe("stacked");
     expect(wrapper(m.root, "sku").querySelector("label")?.hasAttribute("data-hidden")).toBe(false);
@@ -181,7 +225,9 @@ describe("data grid: an adapter's layouts", () => {
 
   it("keeps the table, and hides the cells' labels under it, for an adapter that draws one", async () => {
     const seen: GridState[] = [];
-    const binding = createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: stackedGrid(seen) } });
+    const binding = createBinding(lit, {
+      components: { ...createBinding(lit).components, dataGrid: stackedGrid(seen) }
+    });
     const m = await mounted(gridForm("table"), { binding, features: [createDataGridFeature()] });
     expect(m.root.querySelector(".ds-grid")?.getAttribute("data-layout")).toBe("table");
     expect(wrapper(m.root, "sku").querySelector("label")?.getAttribute("data-hidden")).toBe("true");
@@ -194,17 +240,33 @@ describe("data grid: an adapter's layouts", () => {
 // ── A binding's own tier-2 types ───────────────────────────────────────────────────────────
 
 describe("a binding's own kinds", () => {
-  const dsDate = (name: string): FieldAdapter<DateFieldState> => ({ kind: "field", name, template: (s) => lit.html`<input id=${s.id} />` });
+  const dsDate = (name: string): FieldAdapter<DateFieldState> => ({
+    kind: "field",
+    name,
+    template: (s) => lit.html`<input id=${s.id} />`
+  });
 
   it("draws its type as the base under the definition's map, and reports a form that leaves the entry out", async () => {
     quiet();
-    const binding = createBinding(lit, { kinds: { "ds-date": "date" }, components: { ...createBinding(lit).components, "ds-date": dsDate("ds-date-adapter") } });
-    const without = await mounted(definitionOf([{ id: "start", type: "ds-date", configuration: { label: "Start" } }]), { binding, datum: DATUM, features: createDatumFeatures() });
+    const binding = createBinding(lit, {
+      kinds: { "ds-date": "date" },
+      components: { ...createBinding(lit).components, "ds-date": dsDate("ds-date-adapter") }
+    });
+    const without = await mounted(definitionOf([{ id: "start", type: "ds-date", configuration: { label: "Start" } }]), {
+      binding,
+      datum: DATUM,
+      features: createDatumFeatures()
+    });
     expect(wrapper(without.root, "start").getAttribute("data-kind")).toBe("date");
     expect(without.form.adapterOf("start")).toMatchObject({ from: "binding", name: "ds-date-adapter" });
     expect(without.form.unsupported()).toEqual(['start: component "ds-date" has no kinds entry']);
 
-    const withEntry = await mounted(definitionOf([{ id: "start", type: "ds-date", configuration: { label: "Start" } }], { kinds: { "ds-date": "date" } }), { binding, datum: DATUM, features: createDatumFeatures() });
+    const withEntry = await mounted(
+      definitionOf([{ id: "start", type: "ds-date", configuration: { label: "Start" } }], {
+        kinds: { "ds-date": "date" }
+      }),
+      { binding, datum: DATUM, features: createDatumFeatures() }
+    );
     expect(withEntry.form.unsupported()).toEqual([]);
   });
 
@@ -222,15 +284,33 @@ describe("a binding's own kinds", () => {
 // ── Containers' capability answers ─────────────────────────────────────────────────────────
 
 describe("container capabilities", () => {
-  const group = (capabilities: GroupAdapter["capabilities"]): GroupAdapter => ({ kind: "group", name: "ds-group", ...(capabilities !== undefined ? { capabilities } : {}), template: (s, children) => lit.html`<fieldset><legend>${s.legend}</legend>${children}</fieldset>` });
+  const group = (capabilities: GroupAdapter["capabilities"]): GroupAdapter => ({
+    kind: "group",
+    name: "ds-group",
+    ...(capabilities !== undefined ? { capabilities } : {}),
+    template: (s, children) => lit.html`<fieldset><legend>${s.legend}</legend>${children}</fieldset>`
+  });
   const hiddenGroup = () =>
-    definitionOf([{ id: "g", type: "fieldset", configuration: { label: "About you", hideLabel: true }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }]);
+    definitionOf([
+      {
+        id: "g",
+        type: "fieldset",
+        configuration: { label: "About you", hideLabel: true },
+        children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+      }
+    ]);
 
   it("records a hidden legend under an adapter that answers hideLabel none", async () => {
     quiet();
-    const none = await mounted(hiddenGroup(), { binding: createBinding(lit, { components: { ...createBinding(lit).components, fieldset: group({}) } }) });
+    const none = await mounted(hiddenGroup(), {
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, fieldset: group({}) } })
+    });
     expect(none.form.unsupported()).toEqual(["g: hideLabel"]);
-    const drawn = await mounted(hiddenGroup(), { binding: createBinding(lit, { components: { ...createBinding(lit).components, fieldset: group({ hideLabel: "drawn" }) } }) });
+    const drawn = await mounted(hiddenGroup(), {
+      binding: createBinding(lit, {
+        components: { ...createBinding(lit).components, fieldset: group({ hideLabel: "drawn" }) }
+      })
+    });
     expect(drawn.form.unsupported()).toEqual([]);
   });
 
@@ -244,8 +324,15 @@ describe("container capabilities", () => {
         children: { a: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
       }
     ]);
-    const tabs: TabsAdapter = { kind: "tabs", name: "ds-tabs", template: (s) => lit.html`${s.tabs.map((tab) => tab.content)}` };
-    const ds = await mounted(tabsForm, { binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs } }), features: [createTabsFeature()] });
+    const tabs: TabsAdapter = {
+      kind: "tabs",
+      name: "ds-tabs",
+      template: (s) => lit.html`${s.tabs.map((tab) => tab.content)}`
+    };
+    const ds = await mounted(tabsForm, {
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs } }),
+      features: [createTabsFeature()]
+    });
     expect(ds.form.unsupported()).toEqual(["t: hideLabel"]);
     const datum = await mounted(hiddenGroup(), { binding: DATUM, datum: DATUM, features: createDatumFeatures() });
     expect(datum.form.unsupported()).toEqual([]);
@@ -265,7 +352,8 @@ describe("read-only marks through shadow roots", () => {
     inner.attachShadow({ mode: "open" }).append(select);
     const radios = document.createElement("ds-radios");
     field.append(radios);
-    radios.attachShadow({ mode: "open" }).innerHTML = `<fieldset><legend>Way</legend><input type="radio" name="w" value="a"><input type="radio" name="w" value="b"></fieldset>`;
+    radios.attachShadow({ mode: "open" }).innerHTML =
+      `<fieldset><legend>Way</legend><input type="radio" name="w" value="a"><input type="radio" name="w" value="b"></fieldset>`;
     const fieldset = radios.shadowRoot?.querySelector("fieldset") as HTMLFieldSetElement;
     // A fieldset of its own that holds no radios is left alone.
     const plain = document.createElement("fieldset");
@@ -306,9 +394,18 @@ describe("read-only marks through shadow roots", () => {
         host.attachShadow({ mode: "open" }).innerHTML = `<select><option>A</option></select>`;
       }
     };
-    const m = await mounted(definitionOf([{ id: "pick", type: "select", configuration: { label: "Pick", readOnly: true, options: [{ value: "a", label: "A" }] } }]), {
-      binding: createBinding(lit, { components: { ...createBinding(lit).components, select: late } })
-    });
+    const m = await mounted(
+      definitionOf([
+        {
+          id: "pick",
+          type: "select",
+          configuration: { label: "Pick", readOnly: true, options: [{ value: "a", label: "A" }] }
+        }
+      ]),
+      {
+        binding: createBinding(lit, { components: { ...createBinding(lit).components, select: late } })
+      }
+    );
     const select = wrapper(m.root, "pick").querySelector("ds-select")?.shadowRoot?.querySelector("select");
     expect(select?.getAttribute("aria-readonly")).toBe("true");
   });
@@ -322,19 +419,25 @@ describe("idsWrittenBy", () => {
     name: "ds-forgetful",
     ...(idsWrittenBy !== undefined ? { idsWrittenBy } : {}),
     // Draws the control described by the hint, and no hint.
-    template: (s) => lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} aria-describedby=${s.describedBy.join(" ")} />`
+    template: (s) =>
+      lit.html`<label for=${s.id}>${s.label}</label><input id=${s.id} aria-describedby=${s.describedBy.join(" ")} />`
   });
-  const described = () => definitionOf([{ id: "name", type: "text", configuration: { label: "Name", description: "As on your passport" } }]);
+  const described = () =>
+    definitionOf([{ id: "name", type: "text", configuration: { label: "Name", description: "As on your passport" } }]);
 
   it("reports an id the state names that nothing in the form carries, once, for a binding-written field", async () => {
     quiet();
     const m = await mounted(described(), { binding: createBinding(lit, { components: { text: forgetful() } }) });
     m.live().redraw();
-    expect(m.errors.filter((e) => e.hook === "ids")).toEqual([expect.objectContaining({ hook: "ids", id: "name", message: expect.stringContaining('"name__description"') })]);
+    expect(m.errors.filter((e) => e.hook === "ids")).toEqual([
+      expect.objectContaining({ hook: "ids", id: "name", message: expect.stringContaining('"name__description"') })
+    ]);
   });
 
   it("asks nothing of a component that writes its own ids", async () => {
-    const m = await mounted(described(), { binding: createBinding(lit, { components: { text: forgetful("component") } }) });
+    const m = await mounted(described(), {
+      binding: createBinding(lit, { components: { text: forgetful("component") } })
+    });
     expect(m.errors.filter((e) => e.hook === "ids")).toEqual([]);
   });
 });
@@ -347,14 +450,23 @@ describe("adopted sheets on unmount", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     let sheets: CSSStyleSheet[] = [];
-    Object.defineProperty(root, "adoptedStyleSheets", { configurable: true, get: () => sheets, set: (value: CSSStyleSheet[]) => (sheets = [...value]) });
+    Object.defineProperty(root, "adoptedStyleSheets", {
+      configurable: true,
+      get: () => sheets,
+      set: (value: CSSStyleSheet[]) => (sheets = [...value])
+    });
     const hosts = new CSSStyleSheet();
     root.adoptedStyleSheets = [hosts];
     // A design system that adopts its shared sheet into the nearest shadow root and never takes it away.
     const library = new CSSStyleSheet();
-    const binding = createBinding(lit, { connect: (shadow) => void (shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, library]) });
+    const binding = createBinding(lit, {
+      connect: (shadow) => void (shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, library])
+    });
     const { mountLive } = await import("../form-engine/render/live/mount.js");
-    const form = mountLive(root, { runtime: runtimeOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }])), binding });
+    const form = mountLive(root, {
+      runtime: runtimeOf(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }])),
+      binding
+    });
     await form.ready;
     expect(root.adoptedStyleSheets).toContain(library);
     expect(root.adoptedStyleSheets.length).toBeGreaterThan(2);
@@ -366,13 +478,29 @@ describe("adopted sheets on unmount", () => {
 // ── Datum's tint on what Datum draws ───────────────────────────────────────────────────────
 
 describe("fallbackTokens reach what Datum draws", () => {
-  const fieldsetForm = () => definitionOf([{ id: "g", type: "fieldset", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } }]);
+  const fieldsetForm = () =>
+    definitionOf([
+      {
+        id: "g",
+        type: "fieldset",
+        configuration: { label: "About you" },
+        children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] }
+      }
+    ]);
 
   it("marks a container and a region Datum draws inside another binding, and nothing under Datum's own", async () => {
     quiet();
     const ds = createBinding(lit, { fallbackTokens: { "--color-text": "#123456" } });
-    const region: LiveFeature = { id: "probe-region", region: (where, draw) => (where === "header" ? draw.fallback(lit.html`<p class="probe">Datum's words</p>`) : undefined) };
-    const m = await mounted(fieldsetForm(), { binding: ds, datum: DATUM, features: [...createDatumFeatures(), region] });
+    const region: LiveFeature = {
+      id: "probe-region",
+      region: (where, draw) =>
+        where === "header" ? draw.fallback(lit.html`<p class="probe">Datum's words</p>`) : undefined
+    };
+    const m = await mounted(fieldsetForm(), {
+      binding: ds,
+      datum: DATUM,
+      features: [...createDatumFeatures(), region]
+    });
     expect(m.root.querySelector('[data-container-id="g"]')?.hasAttribute("data-fallback")).toBe(true);
     expect(m.root.querySelector(".probe")?.parentElement?.hasAttribute("data-fallback")).toBe(true);
     await m.runtime.validate();
@@ -380,7 +508,11 @@ describe("fallbackTokens reach what Datum draws", () => {
     // The summary is Datum's: the binding draws none.
     expect(m.root.querySelector("[data-datum-summary]")?.hasAttribute("data-fallback")).toBe(true);
 
-    const own = await mounted(fieldsetForm(), { binding: DATUM, datum: DATUM, features: [...createDatumFeatures(), region] });
+    const own = await mounted(fieldsetForm(), {
+      binding: DATUM,
+      datum: DATUM,
+      features: [...createDatumFeatures(), region]
+    });
     expect(own.root.querySelector('[data-container-id="g"]')?.hasAttribute("data-fallback")).toBe(false);
     expect(own.root.querySelector(".probe")?.parentElement?.hasAttribute("data-fallback")).toBe(false);
     expect(own.root.querySelector("[data-fallback]")).toBeNull();
@@ -388,8 +520,12 @@ describe("fallbackTokens reach what Datum draws", () => {
 
   it("leaves a container and a summary the binding draws untinted", async () => {
     const ds = createBinding(lit, {
-      components: { ...createBinding(lit).components, fieldset: { kind: "group", name: "ds-group", template: (_s, children) => lit.html`<div>${children}</div>` } },
-      summary: (entries) => lit.html`<ul>${entries.map((entry) => lit.html`<li>${entry.authored ? entry.message : entry.text}</li>`)}</ul>`
+      components: {
+        ...createBinding(lit).components,
+        fieldset: { kind: "group", name: "ds-group", template: (_s, children) => lit.html`<div>${children}</div>` }
+      },
+      summary: (entries) =>
+        lit.html`<ul>${entries.map((entry) => lit.html`<li>${entry.authored ? entry.message : entry.text}</li>`)}</ul>`
     });
     const m = await mounted(fieldsetForm(), { binding: ds, datum: DATUM, features: [createSummaryFeature()] });
     expect(m.root.querySelector('[data-container-id="g"]')?.hasAttribute("data-fallback")).toBe(false);

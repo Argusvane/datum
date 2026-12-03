@@ -143,7 +143,12 @@ export function kernelPreparedKey(
     const journeyText: unknown = journey === undefined ? "" : JSON.stringify(journey);
     const pdfText: unknown = pdf === undefined ? "" : JSON.stringify(pdf);
     const riskyText: unknown = riskyWord === undefined ? "" : JSON.stringify(riskyWord);
-    if (typeof formText !== "string" || typeof journeyText !== "string" || typeof pdfText !== "string" || typeof riskyText !== "string") {
+    if (
+      typeof formText !== "string" ||
+      typeof journeyText !== "string" ||
+      typeof pdfText !== "string" ||
+      typeof riskyText !== "string"
+    ) {
       return undefined;
     }
     // A definition longer than the whole bound is never kept: no key is built for it.
@@ -160,7 +165,19 @@ export function kernelPreparedKey(
       cache.signatureList = signatures;
       cache.signatureCount = signatures.length;
     }
-    return policyWord + "\u0000" + riskyText + "\u0000" + cache.signatureKey + "\u0000" + journeyText + "\u0000" + pdfText + "\u0000" + formText;
+    return (
+      policyWord +
+      "\u0000" +
+      riskyText +
+      "\u0000" +
+      cache.signatureKey +
+      "\u0000" +
+      journeyText +
+      "\u0000" +
+      pdfText +
+      "\u0000" +
+      formText
+    );
   } catch {
     return undefined;
   }
@@ -240,7 +257,12 @@ export function kernelPreparedIsolate(prepared: KernelPrepared): void {
  * `riskyPatterns` slot is a memo of verdicts that fills as patterns are met, and is the one
  * exception).
  */
-export function kernelPreparedGet<T>(prepared: KernelPrepared | undefined, root: ComponentNode, slot: string, build: () => T): T {
+export function kernelPreparedGet<T>(
+  prepared: KernelPrepared | undefined,
+  root: ComponentNode,
+  slot: string,
+  build: () => T
+): T {
   if (prepared === undefined || prepared.root !== root) {
     return build();
   }

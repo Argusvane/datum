@@ -5,7 +5,14 @@ import type { BuilderController } from "../form-engine/builder/controller/builde
 import type { JourneyDiagnostic } from "../form-engine/core/journey/journey-diagnostics.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
-import { agentBuilder, contactRequestController, contactRequestRoot, okOf, refusalOf, uiStub } from "./fixtures/agent-builder.js";
+import {
+  agentBuilder,
+  contactRequestController,
+  contactRequestRoot,
+  okOf,
+  refusalOf,
+  uiStub
+} from "./fixtures/agent-builder.js";
 
 /**
  * `check_form`: every area answers
@@ -16,7 +23,13 @@ import { agentBuilder, contactRequestController, contactRequestRoot, okOf, refus
  * hid; and get_form / describe_builder count the same cached findings.
  */
 
-type Finding = Record<string, unknown> & { area: string; code: string; severity: string; fix?: string; componentId?: string };
+type Finding = Record<string, unknown> & {
+  area: string;
+  code: string;
+  severity: string;
+  fix?: string;
+  componentId?: string;
+};
 
 /** A tree with a problem in every area a bare controller can hold. */
 function problemRoot(): ComponentNode {
@@ -70,18 +83,23 @@ function codes(result: Record<string, unknown>, area: string): string[] {
 
 /** A definition with one journey, for the journey area. */
 function withJourney(controller: BuilderController): () => FormDefinition {
-  return () => ({
-    id: "contact-request",
-    version: "1.0.0",
-    schemaVersion: "1",
-    root: controller.snapshot(),
-    journey: { journeys: [{ id: "intake", pages: [{ id: "start", components: ["full_name"] }] }] }
-  }) as unknown as FormDefinition;
+  return () =>
+    ({
+      id: "contact-request",
+      version: "1.0.0",
+      schemaVersion: "1",
+      root: controller.snapshot(),
+      journey: { journeys: [{ id: "intake", pages: [{ id: "start", components: ["full_name"] }] }] }
+    }) as unknown as FormDefinition;
 }
 
 describe("check_form areas", () => {
   it("reports every area's findings, each with a fix, errors first", async () => {
-    const builder = agentBuilder({ root: problemRoot(), tests: PROBLEM_TESTS, host: { formulaEditorLoaded: lintModule } });
+    const builder = agentBuilder({
+      root: problemRoot(),
+      tests: PROBLEM_TESTS,
+      host: { formulaEditorLoaded: lintModule }
+    });
     const result = okOf(await builder.execute("check_form", {}));
     expect(codes(result, "dataKey")).toEqual(["duplicate-path", "duplicate-path"]);
     expect(codes(result, "formula")).toEqual(["unknownFunction", "unknownField"]);
@@ -103,9 +121,17 @@ describe("check_form areas", () => {
       span: { start: 0, end: 4, text: "summ" },
       fix: 'set_properties { componentId: "total", propertyPath: "rules.value" }'
     });
-    expect(findingsOf(result).find((finding) => finding.code === "no-submit-button")?.fix).toBe('add_components with a button { action: "submit" }');
-    expect(findingsOf(result).find((finding) => finding.code === "expectedEquals")).toMatchObject({ testId: "test-1", fix: 'write_test { id: "test-1" }' });
-    expect(result).toMatchObject({ clean: false, ran: ["id", "dataKey", "formula", "lint", "structure", "content", "rows", "tests"] });
+    expect(findingsOf(result).find((finding) => finding.code === "no-submit-button")?.fix).toBe(
+      'add_components with a button { action: "submit" }'
+    );
+    expect(findingsOf(result).find((finding) => finding.code === "expectedEquals")).toMatchObject({
+      testId: "test-1",
+      fix: 'write_test { id: "test-1" }'
+    });
+    expect(result).toMatchObject({
+      clean: false,
+      ran: ["id", "dataKey", "formula", "lint", "structure", "content", "rows", "tests"]
+    });
     expect((result.counts as { errors: number }).errors).toBe(5);
   });
 
@@ -113,7 +139,10 @@ describe("check_form areas", () => {
     const controller = contactRequestController();
     const bad = contactRequestRoot();
     const content = bad.children?.content as ComponentNode[];
-    content.push({ id: "9lives", type: "text", configuration: { label: "Lives" } }, { id: "email", type: "text", configuration: { label: "Email again" } });
+    content.push(
+      { id: "9lives", type: "text", configuration: { label: "Lives" } },
+      { id: "email", type: "text", configuration: { label: "Email again" } }
+    );
     const proxy = new Proxy(controller, {
       get(target, key) {
         if (key === "snapshot") {
@@ -126,8 +155,16 @@ describe("check_form areas", () => {
     const builder = agentBuilder({ controller: proxy });
     const result = okOf(await builder.execute("check_form", {}));
     expect(findingsOf(result).filter((finding) => finding.area === "id")).toEqual([
-      expect.objectContaining({ code: "duplicate-id", componentId: "email", fix: 'rename_component { componentId: "email", newId: "<an unused id>" }' }),
-      expect.objectContaining({ code: "invalid-id", componentId: "9lives", fix: 'rename_component { componentId: "9lives", newId: "<a valid id>" }' })
+      expect.objectContaining({
+        code: "duplicate-id",
+        componentId: "email",
+        fix: 'rename_component { componentId: "email", newId: "<an unused id>" }'
+      }),
+      expect.objectContaining({
+        code: "invalid-id",
+        componentId: "9lives",
+        fix: 'rename_component { componentId: "9lives", newId: "<a valid id>" }'
+      })
     ]);
   });
 
@@ -175,7 +212,11 @@ describe("check_form: limits that contradict each other", () => {
     };
     const builder = agentBuilder({ root, tests: null });
     const result = okOf(await builder.execute("check_form", {}));
-    const found = findingsOf(result).filter((finding) => String(finding.message).endsWith("The minimum is above the maximum, so the form ignores both; swap them or remove one."));
+    const found = findingsOf(result).filter((finding) =>
+      String(finding.message).endsWith(
+        "The minimum is above the maximum, so the form ignores both; swap them or remove one."
+      )
+    );
     expect(found.map((finding) => [finding.area, finding.code])).toEqual([["structure", "component.limits.inverted"]]);
     expect(builder.controller.notesOf("age")).toHaveLength(1);
   });
@@ -192,7 +233,11 @@ describe("check_form: what the page holds", () => {
     expect(after.revision).toBe(before.revision);
     expect(after.ran).toContain("lint");
     expect(codes(after, "lint")).toEqual(["lint"]);
-    expect(findingsOf(after).find((finding) => finding.area === "lint")).toMatchObject({ componentId: "message", propertyPath: "rules.requiredWhen", severity: "warning" });
+    expect(findingsOf(after).find((finding) => finding.area === "lint")).toMatchObject({
+      componentId: "message",
+      propertyPath: "rules.requiredWhen",
+      severity: "warning"
+    });
   });
 
   it("reports the host's whole-definition check and its load gate, and skips the former bare", async () => {
@@ -204,8 +249,16 @@ describe("check_form: what the page holds", () => {
     });
     const result = okOf(await builder.execute("check_form", {}));
     expect(findingsOf(result).filter((finding) => finding.area === "structure")).toEqual([
-      expect.objectContaining({ severity: "error", code: "structure-limit", message: "Components nest more than 32 levels deep." }),
-      expect.objectContaining({ severity: "error", code: "definition", message: "The root component must have type form." })
+      expect.objectContaining({
+        severity: "error",
+        code: "structure-limit",
+        message: "Components nest more than 32 levels deep."
+      }),
+      expect.objectContaining({
+        severity: "error",
+        code: "definition",
+        message: "The root component must have type form."
+      })
     ]);
     expect(result.definitionProblem).toBe("Components nest more than 32 levels deep.");
     expect(result.skipped).not.toContainEqual(expect.objectContaining({ check: "formDefinitionProblem" }));
@@ -213,11 +266,17 @@ describe("check_form: what the page holds", () => {
   });
 
   it("reads the PDF findings from the page as warnings, once per revision, and skips them with the feature off", async () => {
-    const pdfFindings = vi.fn(() => [{ code: "pdf-layout.no-default" as const, message: "No layout prints when no condition holds." }]);
+    const pdfFindings = vi.fn(() => [
+      { code: "pdf-layout.no-default" as const, message: "No layout prints when no condition holds." }
+    ]);
     const builder = agentBuilder({ ui: { ...uiStub().ui, pdfFindings } as never });
     const result = okOf(await builder.execute("check_form", {}));
     expect(findingsOf(result).filter((finding) => finding.area === "pdf")).toEqual([
-      expect.objectContaining({ severity: "warning", code: "pdf-layout.no-default", message: "No layout prints when no condition holds." })
+      expect.objectContaining({
+        severity: "warning",
+        code: "pdf-layout.no-default",
+        message: "No layout prints when no condition holds."
+      })
     ]);
     expect(result.ran).toContain("pdf");
     okOf(await builder.execute("check_form", { severity: "error" }));
@@ -239,14 +298,29 @@ describe("check_form: what the page holds", () => {
     const waiting = okOf(await builder.execute("check_form", {}));
     expect(waiting.skipped).toContainEqual({ area: "journey", reason: "chunk-unavailable" });
     expect((waiting.counts as { byArea: Record<string, number> }).byArea.journey).toBe(2);
-    diagnostics = [{ severity: "error", code: "journey.no-end", journeyId: "intake", message: "This journey never ends." } as JourneyDiagnostic];
+    diagnostics = [
+      {
+        severity: "error",
+        code: "journey.no-end",
+        journeyId: "intake",
+        message: "This journey never ends."
+      } as JourneyDiagnostic
+    ];
     const loaded = okOf(await builder.execute("check_form", {}));
     expect(loaded.ran).toContain("journey");
     expect(findingsOf(loaded).filter((finding) => finding.area === "journey")).toEqual([
-      expect.objectContaining({ severity: "error", code: "journey.no-end", journeyId: "intake", message: "This journey never ends." })
+      expect.objectContaining({
+        severity: "error",
+        code: "journey.no-end",
+        journeyId: "intake",
+        message: "This journey never ends."
+      })
     ]);
     const bare = agentBuilder({ featureOn: { journeys: false } });
-    expect(okOf(await bare.execute("check_form", {})).skipped).toContainEqual({ area: "journey", reason: "feature-off" });
+    expect(okOf(await bare.execute("check_form", {})).skipped).toContainEqual({
+      area: "journey",
+      reason: "feature-off"
+    });
   });
 });
 
@@ -256,7 +330,9 @@ describe("check_form: filters and what reads it", () => {
     builder.controller.setDraftProperty("email", "label", "");
     const result = okOf(await builder.execute("check_form", {}));
     expect(result.draftsExcluded).toEqual(["email"]);
-    expect(result.warnings).toEqual(["drafts-excluded: the person's unsaved edits on email were not part of this check."]);
+    expect(result.warnings).toEqual([
+      "drafts-excluded: the person's unsaved edits on email were not part of this check."
+    ]);
     // Checked as committed: the draft's empty label is not a finding.
     expect(result.clean).toBe(true);
     expect(result.total).toBe(0);
@@ -278,14 +354,21 @@ describe("check_form: filters and what reads it", () => {
     const root = contactRequestRoot();
     const details = (root.children?.content as ComponentNode[]).find((node) => node.id === "details") as ComponentNode;
     ((details.children?.content as ComponentNode[])[0] as ComponentNode).rules = { requiredWhen: "topic ==" };
-    (root.children?.content as ComponentNode[]).push({ id: "lonely", type: "select", configuration: { label: "Lonely" } });
+    (root.children?.content as ComponentNode[]).push({
+      id: "lonely",
+      type: "select",
+      configuration: { label: "Lonely" }
+    });
     const builder = agentBuilder({ root });
     const subtree = okOf(await builder.execute("check_form", { componentId: "details" }));
     expect(findingsOf(subtree).map((finding) => finding.componentId)).toEqual(["message"]);
     const whole = okOf(await builder.execute("check_form", {}));
     expect(findingsOf(whole).map((finding) => finding.componentId)).toEqual(["message", "lonely"]);
     const unknown = refusalOf(await builder.execute("check_form", { componentId: "detials" }));
-    expect(unknown).toMatchObject({ code: "unknown-component", details: { componentId: "detials", closest: "details" } });
+    expect(unknown).toMatchObject({
+      code: "unknown-component",
+      details: { componentId: "detials", closest: "details" }
+    });
   });
 
   it("pages its findings", async () => {
@@ -320,7 +403,11 @@ describe("check_form: filters and what reads it", () => {
     });
     const result = okOf(await builder.execute("check_form", {}));
     expect(result.ran).toContain("structure");
-    expect(result.skipped).toContainEqual({ area: "structure", check: "formDefinitionProblem", reason: "not-applicable" });
+    expect(result.skipped).toContainEqual({
+      area: "structure",
+      check: "formDefinitionProblem",
+      reason: "not-applicable"
+    });
     expect(result.skipped).not.toContainEqual({ area: "structure", reason: "not-applicable" });
     expect(codes(result, "structure")).toEqual(["structure-limit"]);
     expect(result.definitionProblem).toBe("Too deep.");
@@ -333,7 +420,12 @@ describe("check_form: filters and what reads it", () => {
     const controller = contactRequestController();
     // The gate answers, then the kernel's pass reads every key and meets one that throws.
     const definition = (): FormDefinition => {
-      const whole = { id: "contact-request", version: "1.0.0", schemaVersion: "1", root: controller.snapshot() } as Record<string, unknown>;
+      const whole = {
+        id: "contact-request",
+        version: "1.0.0",
+        schemaVersion: "1",
+        root: controller.snapshot()
+      } as Record<string, unknown>;
       Object.defineProperty(whole, "pdf", {
         enumerable: true,
         get() {
@@ -395,7 +487,11 @@ describe("check_form: filters and what reads it", () => {
       }
       return formulaFunctionSignatures();
     };
-    const builder = agentBuilder({ root, tests: { scenarios: [] }, host: { formulaEditorLoaded: () => module, signatures } });
+    const builder = agentBuilder({
+      root,
+      tests: { scenarios: [] },
+      host: { formulaEditorLoaded: () => module, signatures }
+    });
     armed = true;
     const result = okOf(await builder.execute("check_form", {}));
     expect(lintFormula).toHaveBeenCalledTimes(1);
@@ -407,14 +503,21 @@ describe("check_form: filters and what reads it", () => {
   });
 
   it("reports one structure-limit finding when the whole-definition check says what the gate said", async () => {
-    const builder = agentBuilder({ host: { definitionProblem: () => "Too deep.", formDefinitionProblem: () => "Too deep." } });
+    const builder = agentBuilder({
+      host: { definitionProblem: () => "Too deep.", formDefinitionProblem: () => "Too deep." }
+    });
     const result = okOf(await builder.execute("check_form", {}));
-    expect(findingsOf(result).filter((finding) => finding.area === "structure")).toEqual([expect.objectContaining({ code: "structure-limit", message: "Too deep." })]);
+    expect(findingsOf(result).filter((finding) => finding.area === "structure")).toEqual([
+      expect.objectContaining({ code: "structure-limit", message: "Too deep." })
+    ]);
   });
 
   it("cuts a finding's message at 500 characters, the lint's too", async () => {
     const long = "x".repeat(600);
-    const module = { lintFormula: () => [{ message: long, start: 0, end: 1 }], scanFormula: () => [] } as unknown as FormulaEditorModule;
+    const module = {
+      lintFormula: () => [{ message: long, start: 0, end: 1 }],
+      scanFormula: () => []
+    } as unknown as FormulaEditorModule;
     const builder = agentBuilder({ host: { formDefinitionProblem: () => long, formulaEditorLoaded: () => module } });
     const result = okOf(await builder.execute("check_form", {}));
     const definition = findingsOf(result).find((finding) => finding.code === "definition");
@@ -433,7 +536,10 @@ describe("check_form: filters and what reads it", () => {
     });
     const module = { lintFormula, scanFormula: () => [] } as unknown as FormulaEditorModule;
     const pdfFindings = vi.fn(() => []);
-    const builder = agentBuilder({ ui: { ...uiStub().ui, pdfFindings } as never, host: { formulaEditorLoaded: () => module } });
+    const builder = agentBuilder({
+      ui: { ...uiStub().ui, pdfFindings } as never,
+      host: { formulaEditorLoaded: () => module }
+    });
     const first = okOf(await builder.execute("check_form", {}));
     expect(first.skipped).toContainEqual({ area: "lint", reason: "not-applicable" });
     expect(lintFormula).toHaveBeenCalledTimes(1);
@@ -481,15 +587,27 @@ describe("check_form: filters and what reads it", () => {
 
 describe("check_form: the fix sentences name documents", () => {
   it("sends a PDF layout finding to documents { action: 'open', kind: 'pdf_layout' }", async () => {
-    const pdfFindings = vi.fn(() => [{ code: "pdf-layout.no-default" as const, layoutId: "main", message: "No layout prints when no condition holds." }]);
+    const pdfFindings = vi.fn(() => [
+      { code: "pdf-layout.no-default" as const, layoutId: "main", message: "No layout prints when no condition holds." }
+    ]);
     const builder = agentBuilder({ ui: { ...uiStub().ui, pdfFindings } as never });
     const finding = findingsOf(okOf(await builder.execute("check_form", {}))).find((entry) => entry.area === "pdf");
-    expect(finding).toMatchObject({ layoutId: "main", fix: "Open the layout with documents { action: 'open', kind: 'pdf_layout', id } and fix its condition in the PDF designer, or tell the person." });
+    expect(finding).toMatchObject({
+      layoutId: "main",
+      fix: "Open the layout with documents { action: 'open', kind: 'pdf_layout', id } and fix its condition in the PDF designer, or tell the person."
+    });
   });
 
   it("sends a journey finding to documents { action: 'open', kind: 'journey' }", async () => {
     const controller = contactRequestController();
-    const diagnostics = [{ severity: "error", code: "journey.no-end", journeyId: "intake", message: "This journey never ends." } as JourneyDiagnostic];
+    const diagnostics = [
+      {
+        severity: "error",
+        code: "journey.no-end",
+        journeyId: "intake",
+        message: "This journey never ends."
+      } as JourneyDiagnostic
+    ];
     const ui = { ...uiStub().ui, journeyDiagnostics: () => diagnostics };
     const builder = agentBuilder({ controller, ui, host: { definition: withJourney(controller) } });
     const finding = findingsOf(okOf(await builder.execute("check_form", {}))).find((entry) => entry.area === "journey");
@@ -503,7 +621,11 @@ describe("check_form: the fix sentences name documents", () => {
     const controller = contactRequestController();
     const loadTests = vi.fn(() => Promise.reject(new Error("no")));
     const loadDataModelKit = vi.fn(() => Promise.reject(new Error("no")));
-    const builder = agentBuilder({ controller, ui: { ...uiStub().ui, journeyDiagnostics: () => undefined } as never, host: { definition: withJourney(controller), loadTests, loadDataModelKit } });
+    const builder = agentBuilder({
+      controller,
+      ui: { ...uiStub().ui, journeyDiagnostics: () => undefined } as never,
+      host: { definition: withJourney(controller), loadTests, loadDataModelKit }
+    });
     okOf(await builder.execute("check_form", {}));
     expect(loadTests).not.toHaveBeenCalled();
     expect(loadDataModelKit).not.toHaveBeenCalled();

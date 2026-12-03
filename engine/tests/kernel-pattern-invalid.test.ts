@@ -15,18 +15,41 @@ import { WASM_ABI_VERSION } from "../form-engine/validation/wasm/wasm-validation
  */
 
 function form(pattern: string, configuration: Record<string, unknown> = {}): ComponentNode {
-  return { id: "form", type: "form", configuration, children: { content: [{ id: "code", type: "text", configuration: { pattern } }] } } as unknown as ComponentNode;
+  return {
+    id: "form",
+    type: "form",
+    configuration,
+    children: { content: [{ id: "code", type: "text", configuration: { pattern } }] }
+  } as unknown as ComponentNode;
 }
 
 type Seen = Array<{ code: string; parameters: Record<string, unknown> | undefined }>;
 
-function browser(root: ComponentNode, value: string, options: Parameters<typeof createFieldConstraintsStage>[1] = {}): Seen {
-  const result = createFieldConstraintsStage(root, options).validate({ formId: "f", values: { code: value }, locale: "en" } as never);
-  return (result as { errors: Array<{ code: string; parameters?: Record<string, unknown> }> }).errors.map((error) => (error.parameters === undefined ? { code: error.code } : { code: error.code, parameters: error.parameters }) as Seen[number]);
+function browser(
+  root: ComponentNode,
+  value: string,
+  options: Parameters<typeof createFieldConstraintsStage>[1] = {}
+): Seen {
+  const result = createFieldConstraintsStage(root, options).validate({
+    formId: "f",
+    values: { code: value },
+    locale: "en"
+  } as never);
+  return (result as { errors: Array<{ code: string; parameters?: Record<string, unknown> }> }).errors.map(
+    (error) =>
+      (error.parameters === undefined
+        ? { code: error.code }
+        : { code: error.code, parameters: error.parameters }) as Seen[number]
+  );
 }
 
 function server(root: ComponentNode, value: string): Seen {
-  return runKernel({ formId: "f", values: { code: value }, locale: "en", form: root }, [], undefined, formulaFunctionSignatures()).errors.map((error) => ({
+  return runKernel(
+    { formId: "f", values: { code: value }, locale: "en", form: root },
+    [],
+    undefined,
+    formulaFunctionSignatures()
+  ).errors.map((error) => ({
     code: error.code,
     parameters: error.parameters
   }));
@@ -34,14 +57,28 @@ function server(root: ComponentNode, value: string): Seen {
 
 describe("an uncompilable pattern", () => {
   it("check reports it as a structure problem: the verdict fails", () => {
-    const answer = runInspect({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: form("(?i)abc") } }, formulaFunctionSignatures(), [
-      ...FORMULA_FUNCTION_NAMES
-    ]) as { verdict: string; structure: Array<{ code: string; where: string }> };
-    expect(answer.structure.map((problem) => `${problem.code}@${problem.where}`)).toEqual(["component.pattern.invalid@root > content > code"]);
+    const answer = runInspect(
+      {
+        abi: WASM_ABI_VERSION,
+        op: "check",
+        definition: { id: "f", version: "1", schemaVersion: "1", root: form("(?i)abc") }
+      },
+      formulaFunctionSignatures(),
+      [...FORMULA_FUNCTION_NAMES]
+    ) as { verdict: string; structure: Array<{ code: string; where: string }> };
+    expect(answer.structure.map((problem) => `${problem.code}@${problem.where}`)).toEqual([
+      "component.pattern.invalid@root > content > code"
+    ]);
     expect(answer.verdict).toBe("fail");
-    const fine = runInspect({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: form("[A-Z]{3}") } }, formulaFunctionSignatures(), [
-      ...FORMULA_FUNCTION_NAMES
-    ]) as { verdict: string };
+    const fine = runInspect(
+      {
+        abi: WASM_ABI_VERSION,
+        op: "check",
+        definition: { id: "f", version: "1", schemaVersion: "1", root: form("[A-Z]{3}") }
+      },
+      formulaFunctionSignatures(),
+      [...FORMULA_FUNCTION_NAMES]
+    ) as { verdict: string };
     expect(fine.verdict).toBe("ok");
   });
 
@@ -54,8 +91,12 @@ describe("an uncompilable pattern", () => {
 
   it("a refused risky pattern is that same definition problem, marked risky", () => {
     const root = form("(a+)+$");
-    expect(browser(root, "aaa")).toEqual([{ code: "pattern", parameters: { pattern: "(a+)+$", invalid: true, risky: true } }]);
-    expect(server(root, "aaa").map((error) => [error.code, error.parameters?.invalid, error.parameters?.risky])).toEqual([["pattern", true, true]]);
+    expect(browser(root, "aaa")).toEqual([
+      { code: "pattern", parameters: { pattern: "(a+)+$", invalid: true, risky: true } }
+    ]);
+    expect(
+      server(root, "aaa").map((error) => [error.code, error.parameters?.invalid, error.parameters?.risky])
+    ).toEqual([["pattern", true, true]]);
   });
 
   it("under warn, from the form or the stage's option, both sides skip the check", () => {

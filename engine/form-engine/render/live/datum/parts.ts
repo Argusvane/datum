@@ -180,7 +180,11 @@ const reported = new Set<string>();
  * The drawing of one part: the host's template when it has one and it returns something, else
  * Datum's (`part.default`). A template that throws draws Datum's, said once per part.
  */
-export function drawPart<N extends DatumPartName>(parts: Readonly<DatumParts> | undefined, name: N, part: PartOf<N>): View {
+export function drawPart<N extends DatumPartName>(
+  parts: Readonly<DatumParts> | undefined,
+  name: N,
+  part: PartOf<N>
+): View {
   const template = parts?.[name] as ((part: PartOf<N>) => View | undefined) | undefined;
   if (typeof template !== "function") {
     return part.default;

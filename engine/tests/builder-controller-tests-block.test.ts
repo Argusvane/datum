@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { BuilderController, normalizeTestsConfiguration } from "../form-engine/builder/controller/builder-controller.js";
+import {
+  BuilderController,
+  normalizeTestsConfiguration
+} from "../form-engine/builder/controller/builder-controller.js";
 import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
 
 /**
@@ -107,7 +110,12 @@ describe("the tests block on the controller", () => {
   it("lets a second editor read the leave guard in force, to chain over it", () => {
     const ctrl = controller();
     expect(ctrl.leaveGuardInForce()).toBeUndefined();
-    const guard = { pending: () => true, subject: () => ({ kind: "rule" }), save: () => true, discard: () => undefined } as unknown as Parameters<BuilderController["setLeaveGuard"]>[0];
+    const guard = {
+      pending: () => true,
+      subject: () => ({ kind: "rule" }),
+      save: () => true,
+      discard: () => undefined
+    } as unknown as Parameters<BuilderController["setLeaveGuard"]>[0];
     ctrl.setLeaveGuard(guard);
     expect(ctrl.leaveGuardInForce()).toBe(guard);
     expect(ctrl.hasPendingLeaveGuard()).toBe(true);

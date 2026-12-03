@@ -4,7 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BindingErrorDetail, FieldAdapter, TextFieldState } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import { mountLive, type LiveFeature, type LiveForm, type LiveMountOptions } from "../form-engine/render/live/mount.js";
-import { bindingOf, cleanUp, definitionOf, input, mounted, pause, quiet, runtimeOf, textAdapter, textState } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  input,
+  mounted,
+  pause,
+  quiet,
+  runtimeOf,
+  textAdapter,
+  textState
+} from "./live-extras-kit.js";
 
 /*
  * The mount's life before `ready`: a request while the features prepare, a first build overtaken by
@@ -20,14 +31,21 @@ afterEach(() => {
   cleanUp();
 });
 
-const text = (id: string, configuration: Record<string, unknown> = {}) => ({ id, type: "text", configuration: { label: id, ...configuration } }) as never;
+const text = (id: string, configuration: Record<string, unknown> = {}) =>
+  ({ id, type: "text", configuration: { label: id, ...configuration } }) as never;
 
-function mount(options: Partial<LiveMountOptions> & Pick<LiveMountOptions, "runtime">): { root: ShadowRoot; form: LiveForm; errors: BindingErrorDetail[] } {
+function mount(options: Partial<LiveMountOptions> & Pick<LiveMountOptions, "runtime">): {
+  root: ShadowRoot;
+  form: LiveForm;
+  errors: BindingErrorDetail[];
+} {
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   const errors: BindingErrorDetail[] = [];
-  host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+  host.addEventListener("datum-binding-error", (event) =>
+    errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+  );
   const form = mountLive(root, { binding: bindingOf(lit), ...options });
   forms.push(form);
   return { root, form, errors };
@@ -54,7 +72,11 @@ describe("a request while the features prepare", () => {
         log.push("ready");
       }
     };
-    const { root, form } = mount({ runtime: runtimeOf(definitionOf([text("a")])), binding: bindingOf(lit, adapter), features: [slow] });
+    const { root, form } = mount({
+      runtime: runtimeOf(definitionOf([text("a")])),
+      binding: bindingOf(lit, adapter),
+      features: [slow]
+    });
     form.request();
     await pause(20);
     expect(root.querySelector("form")).toBeNull();
@@ -88,7 +110,9 @@ describe("a first build overtaken by one that fails", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     const errors: BindingErrorDetail[] = [];
-    host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<BindingErrorDetail>).detail));
+    host.addEventListener("datum-binding-error", (event) =>
+      errors.push((event as CustomEvent<BindingErrorDetail>).detail)
+    );
     const form = mountLive(root, options);
     forms.push(form);
     // A setting changed in the same task as the mount: its build overtakes the first.
@@ -105,12 +129,18 @@ describe("a field's ready hook", () => {
     quiet();
     const seen: boolean[] = [];
     let form: LiveForm | undefined;
-    const adapter = { ...textAdapter(lit), ready: async (w: HTMLElement) => {
+    const adapter = {
+      ...textAdapter(lit),
+      ready: async (w: HTMLElement) => {
         seen.push(w.isConnected);
       }
     } as FieldAdapter;
     const killer: LiveFeature = { id: "kit-killer", afterDraw: () => form?.unmount() };
-    form = mount({ runtime: runtimeOf(definitionOf([text("a")])), binding: bindingOf(lit, adapter as never), features: [killer] }).form;
+    form = mount({
+      runtime: runtimeOf(definitionOf([text("a")])),
+      binding: bindingOf(lit, adapter as never),
+      features: [killer]
+    }).form;
     await form.ready.catch(() => undefined);
     await pause(10);
     expect(seen).toEqual([]);
@@ -121,7 +151,11 @@ describe("a field's ready hook", () => {
     let form: LiveForm | undefined;
     const killer: LiveFeature = { id: "kit-killer", afterDraw: () => form?.unmount() };
     const bindingReady = vi.fn();
-    form = mount({ runtime: runtimeOf(definitionOf([text("a")])), binding: bindingOf(lit, textAdapter(lit), { ready: bindingReady }), features: [killer] }).form;
+    form = mount({
+      runtime: runtimeOf(definitionOf([text("a")])),
+      binding: bindingOf(lit, textAdapter(lit), { ready: bindingReady }),
+      features: [killer]
+    }).form;
     await form.ready.catch(() => undefined);
     await pause(10);
     expect(bindingReady).not.toHaveBeenCalled();
@@ -134,7 +168,11 @@ describe("the ready budget", () => {
   for (const budget of [Number.POSITIVE_INFINITY, 2 ** 31, 2 ** 40]) {
     it(`of ${budget} ms reports no field as late`, async () => {
       quiet();
-      const { root, form, errors } = mount({ runtime: runtimeOf(definitionOf([text("a")])), binding: bindingOf(lit, slowAdapter() as never), readyBudgetMs: budget });
+      const { root, form, errors } = mount({
+        runtime: runtimeOf(definitionOf([text("a")])),
+        binding: bindingOf(lit, slowAdapter() as never),
+        readyBudgetMs: budget
+      });
       await form.ready;
       await pause(20);
       expect(errors).toEqual([]);
@@ -145,10 +183,16 @@ describe("the ready budget", () => {
   for (const budget of [-1, Number.NaN]) {
     it(`of ${String(budget)} is warned about and the default budget used`, async () => {
       quiet();
-      const { form, errors } = mount({ runtime: runtimeOf(definitionOf([text("a")])), binding: bindingOf(lit, slowAdapter() as never), readyBudgetMs: budget });
+      const { form, errors } = mount({
+        runtime: runtimeOf(definitionOf([text("a")])),
+        binding: bindingOf(lit, slowAdapter() as never),
+        readyBudgetMs: budget
+      });
       await form.ready;
       expect(errors).toEqual([]);
-      expect(vi.mocked(console.warn).mock.calls.some(([message]) => String(message).includes("readyBudgetMs"))).toBe(true);
+      expect(vi.mocked(console.warn).mock.calls.some(([message]) => String(message).includes("readyBudgetMs"))).toBe(
+        true
+      );
     });
   }
 });
@@ -158,7 +202,10 @@ describe("describedBy with a hint made by folding", () => {
     quiet();
     const pending: LiveFeature = { id: "kit-pending", fieldState: (s) => ({ ...s, pending: true }) };
     const adapter = textAdapter(lit, { capabilities: { pending: "degraded", tooltip: "drawn" } });
-    const m = await mounted(definitionOf([text("a", { tooltip: "Tip" })]), { binding: bindingOf(lit, adapter), features: [textState, pending] });
+    const m = await mounted(definitionOf([text("a", { tooltip: "Tip" })]), {
+      binding: bindingOf(lit, adapter),
+      features: [textState, pending]
+    });
     expect(input(m.root, "a").getAttribute("aria-describedby")).toBe("a__description a__tooltip");
   });
 });

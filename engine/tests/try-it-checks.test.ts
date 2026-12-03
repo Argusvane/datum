@@ -27,7 +27,12 @@ const tree: ComponentNode = {
         rules: { validWhen: "number_3 < number_1" }
       },
       { id: "show", type: "checkbox", configuration: { label: "Show" } },
-      { id: "extra", type: "number", configuration: { label: "Extra" }, rules: { visibleWhen: "show = true", validWhen: "extra < 5" } }
+      {
+        id: "extra",
+        type: "number",
+        configuration: { label: "Extra" },
+        rules: { visibleWhen: "show = true", validWhen: "extra < 5" }
+      }
     ]
   }
 };
@@ -52,7 +57,9 @@ describe("Try it's checks read the Validate rule", () => {
   it("list a field whose validWhen fails, with the field's own rule message", () => {
     const { errors, problems } = check({ number_1: 4, number_3: 9 });
     expect(errors).toEqual([expect.objectContaining({ code: "rule", componentId: "number_3" })]);
-    expect(problems).toEqual([{ componentId: "number_3", label: "Part", message: "The part cannot exceed the total." }]);
+    expect(problems).toEqual([
+      { componentId: "number_3", label: "Part", message: "The part cannot exceed the total." }
+    ]);
   });
 
   it("pass at valid answers", () => {
@@ -66,14 +73,23 @@ describe("Try it's checks read the Validate rule", () => {
     };
     const runtime = new BuilderPreviewRuntime(plain, { locale: "en" });
     runtime.setValue("a", 7);
-    const options = { locale: "en", required: runtime.requiredMap(), hidden: () => false, invalid: runtime.invalidMap() };
-    expect(checkAnswers(plain, { a: 7 }, options)).toEqual([{ componentId: "a", label: "A", message: "Check this answer" }]);
+    const options = {
+      locale: "en",
+      required: runtime.requiredMap(),
+      hidden: () => false,
+      invalid: runtime.invalidMap()
+    };
+    expect(checkAnswers(plain, { a: 7 }, options)).toEqual([
+      { componentId: "a", label: "A", message: "Check this answer" }
+    ]);
   });
 
   it("name a field by its label in the preview language when the sources hold one", () => {
     const plain: ComponentNode = {
       ...tree,
-      children: { content: [{ id: "a", type: "number", configuration: { label: "Amount" }, rules: { validWhen: "a < 3" } }] }
+      children: {
+        content: [{ id: "a", type: "number", configuration: { label: "Amount" }, rules: { validWhen: "a < 3" } }]
+      }
     };
     const runtime = new BuilderPreviewRuntime(plain, { locale: "fr-CA" });
     runtime.setValue("a", 7);
@@ -87,18 +103,27 @@ describe("Try it's checks read the Validate rule", () => {
     };
     expect(checkAnswers(plain, { a: 7 }, options).map((problem) => problem.label)).toEqual(["Montant"]);
     // Without the sources the authored (default-language) label shows.
-    expect(checkAnswers(plain, { a: 7 }, { ...options, sources: {} }).map((problem) => problem.label)).toEqual(["Amount"]);
+    expect(checkAnswers(plain, { a: 7 }, { ...options, sources: {} }).map((problem) => problem.label)).toEqual([
+      "Amount"
+    ]);
   });
 
   it("leave out a hidden field", () => {
     // "extra" fails its rule but "show" is off, so it is hidden.
     expect(check({ extra: 9 }).errors).toEqual([]);
-    expect(check({ show: true, extra: 9 }).errors).toEqual([expect.objectContaining({ code: "rule", componentId: "extra" })]);
+    expect(check({ show: true, extra: 9 }).errors).toEqual([
+      expect.objectContaining({ code: "rule", componentId: "extra" })
+    ]);
   });
 
   it("read no rule when the map is not handed over, and a form with none is unchanged", () => {
     expect(check({ number_1: 4, number_3: 9 }, false).errors).toEqual([]);
-    const bare: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "n", type: "number", configuration: { required: true } }] } };
+    const bare: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "n", type: "number", configuration: { required: true } }] }
+    };
     const options = { locale: "en", required: new Map([["n", true]]), hidden: () => false };
     expect(checkAnswerErrors(bare, {}, options)).toEqual(checkAnswerErrors(bare, {}, { ...options, invalid: {} }));
   });
@@ -114,7 +139,9 @@ describe("Submit in Try it stops at a failing Validate rule", () => {
     }
     const canvas = new EventTarget() as unknown as HTMLElement;
     const seen: BuilderTrySubmitDetail[] = [];
-    canvas.addEventListener("builder-try-submit", (event) => seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+    canvas.addEventListener("builder-try-submit", (event) =>
+      seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+    );
     const renderer = { notice: undefined, focusFirstError: () => undefined, revealComponent: () => undefined } as never;
     const tryIt = createTryIt({
       canvas,
@@ -140,19 +167,36 @@ describe("Submit in Try it stops at a failing Validate rule", () => {
 describe("Try it flags a failing Validate rule in a mode session too", () => {
   /** A mode's session over a FormRuntime with no `check`: Check now falls back to the browser's field checks. */
   async function checkedInSession(answers: Record<string, unknown>): Promise<string> {
-    const runtime = new FormRuntime({ id: "f", version: "1", schemaVersion: "1", root: tree, localization: { defaultLocale: "en" } }, {} as never);
+    const runtime = new FormRuntime(
+      { id: "f", version: "1", schemaVersion: "1", root: tree, localization: { defaultLocale: "en" } },
+      {} as never
+    );
     for (const [id, value] of Object.entries(answers)) {
       runtime.setValue(id, value);
     }
     expect(runtime.invalidMap().number_3 === true).toBe(answers.number_3 === 9);
     const controller = new BuilderController({ initialRoot: tree });
-    const panel = { hidden: false, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [], getRootNode: () => ({}) };
+    const panel = {
+      hidden: false,
+      innerHTML: "",
+      contains: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getRootNode: () => ({})
+    };
     const tryIt = createTryIt({
       canvas: new EventTarget() as unknown as HTMLElement,
       root: () => ({ querySelector: () => panel }) as unknown as ShadowRoot,
       controller: () => controller,
       preview: () => new BuilderPreviewRuntime(tree, { locale: "en" }),
-      session: () => ({ runtime: runtime as never, answers: () => answers, submit: async () => ({ problems: [] }), refresh: () => undefined, restart: () => undefined, dispose: () => undefined }),
+      session: () => ({
+        runtime: runtime as never,
+        answers: () => answers,
+        submit: async () => ({ problems: [] }),
+        refresh: () => undefined,
+        restart: () => undefined,
+        dispose: () => undefined
+      }),
       renderer: () => ({}) as never,
       trySettings: () => controller,
       serverChecks: () => undefined,

@@ -20,11 +20,23 @@ function longDocument(rows: number) {
     id: `r${index}`,
     cells: [
       { id: `r${index}a`, blocks: [paragraph(`r${index}a-p`, `Row ${index + 1}`)] },
-      { id: `r${index}b`, blocks: [paragraph(`r${index}b-p`, "Some longer text that wraps within the cell and takes a little room. ".repeat(2))] }
+      {
+        id: `r${index}b`,
+        blocks: [
+          paragraph(`r${index}b-p`, "Some longer text that wraps within the cell and takes a little room. ".repeat(2))
+        ]
+      }
     ]
   }));
   return document([
-    { id: "t", kind: "table", columns: [{ width: { fraction: 0.25 } }, {}], rows: body, repeatHeader: false, borders: "horizontal" }
+    {
+      id: "t",
+      kind: "table",
+      columns: [{ width: { fraction: 0.25 } }, {}],
+      rows: body,
+      repeatHeader: false,
+      borders: "horizontal"
+    }
   ]);
 }
 
@@ -34,7 +46,9 @@ describe("QuickJS resource profiles", () => {
     try {
       const started = Date.now();
       const rendered = await provider.render(buildPdfRenderRequest(longDocument(150), await fonts(), ENV));
-      console.log(`long document: ${rendered.pageCount} pages, ${rendered.bytes.length} bytes, QuickJS ${Date.now() - started} ms`);
+      console.log(
+        `long document: ${rendered.pageCount} pages, ${rendered.bytes.length} bytes, QuickJS ${Date.now() - started} ms`
+      );
       expect(rendered.pageCount).toBeGreaterThan(8);
     } finally {
       provider.dispose();
@@ -66,7 +80,13 @@ describe("QuickJS resource profiles", () => {
         componentId: index === 0 ? "log" : `scan-${index}`
       }));
       const started = Date.now();
-      const rendered = await provider.render(buildPdfRenderRequest({ ...document([paragraph("p", "With attachments")]), attachments: files }, await fonts(), ENV));
+      const rendered = await provider.render(
+        buildPdfRenderRequest(
+          { ...document([paragraph("p", "With attachments")]), attachments: files },
+          await fonts(),
+          ENV
+        )
+      );
       const elapsed = Date.now() - started;
       console.log(`attachments: ${rendered.bytes.length} bytes, QuickJS ${elapsed} ms`);
       expect(rendered.attachments).toEqual(files.map((file) => file.name));

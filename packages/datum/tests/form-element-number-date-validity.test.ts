@@ -29,7 +29,10 @@ function definitionOf(content: ComponentNode[]): FormDefinition {
   };
 }
 
-async function mount(content: ComponentNode[], binding?: LiveBinding): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
+async function mount(
+  content: ComponentNode[],
+  binding?: LiveBinding
+): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
   const element = document.createElement("datum-form") as DatumFormElement;
   if (binding !== undefined) {
     element.binding = binding;
@@ -89,7 +92,10 @@ describe("<datum-form> a native number box", () => {
   });
 
   it("forgets what the box said once the host writes the answer, the empty one included", async () => {
-    const { element, root } = await mount([{ id: "age", type: "number", configuration: { label: "Age" } }], NATIVE_NUMBERS);
+    const { element, root } = await mount(
+      [{ id: "age", type: "number", configuration: { label: "Age" } }],
+      NATIVE_NUMBERS
+    );
     const native = control(root, "age");
     Object.defineProperty(native, "validity", { configurable: true, get: () => ({ badInput: true }) });
     type(native, "");
@@ -121,7 +127,8 @@ describe("<datum-form> a text box drawn for a number", () => {
 });
 
 describe("<datum-form> a date drawn as parts", () => {
-  const part = (root: ShadowRoot, name: string): HTMLInputElement => box(root, "dob").querySelector<HTMLInputElement>(`[data-value-part="${name}"]`)!;
+  const part = (root: ShadowRoot, name: string): HTMLInputElement =>
+    box(root, "dob").querySelector<HTMLInputElement>(`[data-value-part="${name}"]`)!;
 
   it("says date for a day the month does not have", async () => {
     const { element, root } = await mount([DOB]);
@@ -169,9 +176,9 @@ describe("<datum-form> a date drawn as parts", () => {
     expect(element.runtime?.inputState("dob")).toEqual({ incomplete: { missing: ["year"] } });
     type(part(root, "month"), "");
     await until(() => (element.values.dob ?? "") === "");
-    expect(on(await element.validate({ focus: false }), "dob").map((error) => [error.code, error.parameters?.missingKey])).toEqual([
-      ["dateIncomplete", "month-year"]
-    ]);
+    expect(
+      on(await element.validate({ focus: false }), "dob").map((error) => [error.code, error.parameters?.missingKey])
+    ).toEqual([["dateIncomplete", "month-year"]]);
     type(part(root, "day"), "");
     expect(element.runtime?.inputState("dob")).toBeUndefined();
     expect(on(await element.validate({ focus: false }), "dob").map((error) => error.code)).toEqual(["required"]);
@@ -182,9 +189,9 @@ describe("<datum-form> a date drawn as parts", () => {
     const { element, root } = await mount([optional, NAME]);
     type(part(root, "day"), "12");
     expect(element.runtime?.inputState("dob")).toEqual({ incomplete: { missing: ["month", "year"] } });
-    expect(on(await element.validate({ focus: false }), "dob").map((error) => [error.code, error.parameters?.missingKey])).toEqual([
-      ["dateIncomplete", "month-year"]
-    ]);
+    expect(
+      on(await element.validate({ focus: false }), "dob").map((error) => [error.code, error.parameters?.missingKey])
+    ).toEqual([["dateIncomplete", "month-year"]]);
 
     // The host writes the empty answer: the boxes blank on the next paint, and nothing is said.
     element.runtime!.setValue("dob", "");

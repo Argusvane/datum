@@ -13,7 +13,11 @@ import type { TranslatableText } from "../../form-engine/builder/controller/buil
 import type { OutsideDocument } from "../../form-engine/core/localization/locale-documents.js";
 import { addressOf } from "../../form-engine/core/localization/translations.js";
 import type { LocalizationConfiguration } from "../../form-engine/core/schema/types.js";
-import { documentsBuilder, type DocumentsBuilder, type DocumentsBuilderOptions } from "./agent-builder-documents-fakes.js";
+import {
+  documentsBuilder,
+  type DocumentsBuilder,
+  type DocumentsBuilderOptions
+} from "./agent-builder-documents-fakes.js";
 import { languagesController } from "./builder-languages.js";
 
 export interface LanguagesBuilderOptions extends Omit<DocumentsBuilderOptions, "controller" | "root"> {
@@ -66,7 +70,14 @@ export function withOutsideJourney(set: LanguagesBuilder): OutsideJourney {
     }
   };
   set.controller.setOutsideDocuments(() => [document]);
-  const text: TranslatableText = { componentId: "journey.intake", componentLabel: "Intake", propertyPath: "name", label: "Journey name", default: "Intake", address: addressOf.journey("intake", "name") };
+  const text: TranslatableText = {
+    componentId: "journey.intake",
+    componentLabel: "Intake",
+    propertyPath: "name",
+    label: "Journey name",
+    default: "Intake",
+    address: addressOf.journey("intake", "name")
+  };
   set.stub.state.languageInputs = { ...set.stub.state.languageInputs, extraTexts: [text] };
   return held;
 }
@@ -107,7 +118,14 @@ export function withOutsidePdfName(set: LanguagesBuilder, layout: BuilderControl
   set.controller.setOutsideDocuments(() => [document]);
   set.page.pdf.designer.openId = "summary";
   set.page.pdf.designer.controllers.set("summary", layout);
-  const text: TranslatableText = { componentId: "summary", componentLabel: "Summary", propertyPath: "name", label: "Layout name", default: "Summary", address: addressOf.pdf("summary", ["name"]) };
+  const text: TranslatableText = {
+    componentId: "summary",
+    componentLabel: "Summary",
+    propertyPath: "name",
+    label: "Layout name",
+    default: "Summary",
+    address: addressOf.pdf("summary", ["name"])
+  };
   set.stub.state.languageInputs = { ...set.stub.state.languageInputs, pdfTexts: [text] };
   return held;
 }

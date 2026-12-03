@@ -22,7 +22,10 @@ function definitionOf(content: ComponentNode[]): FormDefinition {
   };
 }
 
-async function mount(content: ComponentNode[], binding?: LiveBinding): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
+async function mount(
+  content: ComponentNode[],
+  binding?: LiveBinding
+): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
   const element = document.createElement("datum-form") as DatumFormElement;
   if (binding !== undefined) {
     element.binding = binding;
@@ -48,8 +51,22 @@ const STEPS: ComponentNode[] = [
     configuration: {},
     children: {
       content: [
-        { id: "step_1", type: "step", configuration: { label: "Where do you live?" }, children: { content: [{ id: "postcode", type: "text", configuration: { label: "Postcode", required: true } }] } },
-        { id: "step_2", type: "step", configuration: { label: "How can we contact you?" }, children: { content: [{ id: "phone", type: "text", configuration: { label: "Phone number", required: true } }] } }
+        {
+          id: "step_1",
+          type: "step",
+          configuration: { label: "Where do you live?" },
+          children: {
+            content: [{ id: "postcode", type: "text", configuration: { label: "Postcode", required: true } }]
+          }
+        },
+        {
+          id: "step_2",
+          type: "step",
+          configuration: { label: "How can we contact you?" },
+          children: {
+            content: [{ id: "phone", type: "text", configuration: { label: "Phone number", required: true } }]
+          }
+        }
       ]
     }
   }
@@ -59,7 +76,12 @@ const TABS: ComponentNode[] = [
   {
     id: "period",
     type: "tabs",
-    configuration: { tabs: [{ id: "day", label: "Past day" }, { id: "week", label: "Past week" }] },
+    configuration: {
+      tabs: [
+        { id: "day", label: "Past day" },
+        { id: "week", label: "Past week" }
+      ]
+    },
     children: {
       day: [{ id: "dayNote", type: "text", configuration: { label: "Day note" } }],
       week: [{ id: "weekNote", type: "text", configuration: { label: "Week note", required: true } }]
@@ -98,7 +120,9 @@ describe("<datum-form> focus on a field the form is not showing", () => {
 });
 
 describe("<datum-form> a file upload", () => {
-  const FILE: ComponentNode[] = [{ id: "upload", type: "file", configuration: { label: "Upload a file", storage: "base64" } }];
+  const FILE: ComponentNode[] = [
+    { id: "upload", type: "file", configuration: { label: "Upload a file", storage: "base64" } }
+  ];
 
   // The drag and press hooks (data-file-drop-status, data-file-button) are the renderer's behaviour for any
   // adapter that draws them; live-files.test.ts in the engine covers them with an adapter that does.
@@ -118,12 +142,10 @@ describe("<datum-form> a file upload", () => {
 describe("<datum-form> a date typed in part", () => {
   {
     it("keeps the parts typed so far when another field repaints the form", async () => {
-      const { element, root } = await mount(
-        [
-          { id: "dob", type: "date", configuration: { label: "Date of birth" } },
-          { id: "name", type: "text", configuration: { label: "Full name" } }
-        ]
-      );
+      const { element, root } = await mount([
+        { id: "dob", type: "date", configuration: { label: "Date of birth" } },
+        { id: "name", type: "text", configuration: { label: "Full name" } }
+      ]);
       const part = (name: string) => box(root, "dob").querySelector<HTMLInputElement>(`[data-value-part="${name}"]`);
       type(part("day")!, "12");
       type(part("month")!, "10");
@@ -160,7 +182,9 @@ describe("<datum-form> a date typed in part", () => {
         year.value = typed;
         year.setSelectionRange(typed.length, typed.length);
         year.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-        await until(() => ((element.values as Record<string, unknown>).dob ?? "") === (typed.length < 4 ? "" : `${typed}-03-27`));
+        await until(
+          () => ((element.values as Record<string, unknown>).dob ?? "") === (typed.length < 4 ? "" : `${typed}-03-27`)
+        );
         await drawn(element);
         expect(part("year").value).toBe(typed);
         expect(part("year")).toBe(year);
@@ -169,12 +193,10 @@ describe("<datum-form> a date typed in part", () => {
     });
 
     it("keeps a text month it cannot read through a repaint, beside its error", async () => {
-      const { element, root } = await mount(
-        [
-          { id: "dob", type: "date", configuration: { label: "Date of birth" } },
-          { id: "name", type: "text", configuration: { label: "Full name" } }
-        ]
-      );
+      const { element, root } = await mount([
+        { id: "dob", type: "date", configuration: { label: "Date of birth" } },
+        { id: "name", type: "text", configuration: { label: "Full name" } }
+      ]);
       const part = (name: string) => box(root, "dob").querySelector<HTMLInputElement>(`[data-value-part="${name}"]`);
       type(part("day")!, "12");
       type(part("month")!, "Fbz");
@@ -198,12 +220,10 @@ describe("<datum-form> a date typed in part", () => {
     });
 
     it("stores a month typed as its name as its number, and a grouped number as a number", async () => {
-      const { element, root } = await mount(
-        [
-          { id: "dob", type: "date", configuration: { label: "Date of birth" } },
-          { id: "income", type: "number", configuration: { label: "Income" } }
-        ]
-      );
+      const { element, root } = await mount([
+        { id: "dob", type: "date", configuration: { label: "Date of birth" } },
+        { id: "income", type: "number", configuration: { label: "Income" } }
+      ]);
       const part = (name: string) => box(root, "dob").querySelector<HTMLInputElement>(`[data-value-part="${name}"]`);
       type(part("day")!, "12");
       type(part("month")!, "Feb");

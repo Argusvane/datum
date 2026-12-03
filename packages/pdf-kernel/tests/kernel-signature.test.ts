@@ -1,29 +1,69 @@
 import { PDFDict, PDFHexString, PDFName } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { base64ToBytes, bytesToBase64, type PdfKernelResponse, type PdfSignatureReport, type PdfSignatureSpec } from "@argusvane/datum-engine/render";
+import {
+  base64ToBytes,
+  bytesToBase64,
+  type PdfKernelResponse,
+  type PdfSignatureReport,
+  type PdfSignatureSpec
+} from "@argusvane/datum-engine/render";
 import { renderDocument } from "../src/kernel/render.js";
-import { OID, compareEncodings, integer, oid, read, readOid, readTime, setOf, time, tlv } from "../src/kernel/signature/der.js";
+import {
+  OID,
+  compareEncodings,
+  integer,
+  oid,
+  read,
+  readOid,
+  readTime,
+  setOf,
+  time,
+  tlv
+} from "../src/kernel/signature/der.js";
 import { parseSignedData } from "../src/kernel/signature/cms.js";
 import { completeSignature, prepareSignature } from "../src/kernel/signature/sign.js";
 import { verifySignatures } from "../src/kernel/signature/verify.js";
 import { parseCertificate, signatureAlgorithmFor } from "../src/kernel/signature/x509.js";
 import { handlePdfRequest } from "../src/program/entry.js";
 import { ENV, document, fonts, paragraph, reload, widgetsShown } from "./helpers.js";
-import { certificateBase64, hasOpenssl, hostSign, hostVerify, identity, opensslTimestamp, opensslVerifies, type FixtureName } from "./signing-fixtures.js";
+import {
+  certificateBase64,
+  hasOpenssl,
+  hostSign,
+  hostVerify,
+  identity,
+  opensslTimestamp,
+  opensslVerifies,
+  type FixtureName
+} from "./signing-fixtures.js";
 
 const openssl = hasOpenssl();
 
 async function unsignedRecord(): Promise<Uint8Array> {
-  const rendered = await renderDocument(document([paragraph("p1", "An application, as submitted."), paragraph("p2", "Second paragraph.")]), await fonts(), ENV);
+  const rendered = await renderDocument(
+    document([paragraph("p1", "An application, as submitted."), paragraph("p2", "Second paragraph.")]),
+    await fonts(),
+    ENV
+  );
   return rendered.bytes;
 }
 
-async function signWith(name: FixtureName, input: Uint8Array, spec: Partial<PdfSignatureSpec> = {}, encoding: "der" | "ieee-p1363" = "der") {
+async function signWith(
+  name: FixtureName,
+  input: Uint8Array,
+  spec: Partial<PdfSignatureSpec> = {},
+  encoding: "der" | "ieee-p1363" = "der"
+) {
   const who = identity(name);
   const prepared = await prepareSignature(input, { certificates: who.certificates, ...spec }, await fonts(), ENV);
   const value = hostSign(who, prepared.signing.toBeSigned, encoding);
   const { timestamp: _reserve, ...completionSpec } = spec;
-  const completed = await completeSignature(prepared.bytes, { certificates: who.certificates, ...completionSpec, value, toBeSignedDigest: prepared.signing.toBeSignedDigest });
+  const completed = await completeSignature(prepared.bytes, {
+    certificates: who.certificates,
+    ...completionSpec,
+    value,
+    toBeSignedDigest: prepared.signing.toBeSignedDigest
+  });
   return { who, prepared, completed };
 }
 
@@ -88,51 +128,59 @@ describe("X.509", () => {
   it("refuses a key it cannot describe", () => {
     const certificate = parseCertificate(base64ToBytes(certificateBase64("rsa2048.cert.pem")));
     expect(() => signatureAlgorithmFor({ ...certificate, keyAlgorithm: OID.rsassaPss })).toThrow(/RSASSA-PSS/);
-    expect(() => signatureAlgorithmFor({ ...certificate, keyAlgorithm: OID.ecPublicKey, curve: "1.2.3" })).toThrow(/curve/);
+    expect(() => signatureAlgorithmFor({ ...certificate, keyAlgorithm: OID.ecPublicKey, curve: "1.2.3" })).toThrow(
+      /curve/
+    );
   });
 });
 
 describe("signing a rendered record", () => {
-  it.each(["rsa2048", "p256", "p384", "chain-leaf"] as const)("prepares, completes and verifies with %s", async (name) => {
-    const input = await unsignedRecord();
-    const { who, prepared, completed } = await signWith(name, input, { reason: "Submitted through the web form", location: "Ottawa" });
-    expect(prepared.signing.signatureAlgorithm).toBe(who.algorithm);
-    expect(prepared.signing.field).toBe("Signature1");
-    expect(prepared.signing.subFilter).toBe("ETSI.CAdES.detached");
-    // The original bytes are untouched; the update is appended.
-    expect(latin1(prepared.bytes.subarray(0, input.length))).toBe(latin1(input));
-    expect(prepared.bytes.length).toBeGreaterThan(input.length);
-    expect(completed.field).toBe("Signature1");
-    expect(completed.bytes.length).toBe(prepared.bytes.length);
+  it.each(["rsa2048", "p256", "p384", "chain-leaf"] as const)(
+    "prepares, completes and verifies with %s",
+    async (name) => {
+      const input = await unsignedRecord();
+      const { who, prepared, completed } = await signWith(name, input, {
+        reason: "Submitted through the web form",
+        location: "Ottawa"
+      });
+      expect(prepared.signing.signatureAlgorithm).toBe(who.algorithm);
+      expect(prepared.signing.field).toBe("Signature1");
+      expect(prepared.signing.subFilter).toBe("ETSI.CAdES.detached");
+      // The original bytes are untouched; the update is appended.
+      expect(latin1(prepared.bytes.subarray(0, input.length))).toBe(latin1(input));
+      expect(prepared.bytes.length).toBeGreaterThan(input.length);
+      expect(completed.field).toBe("Signature1");
+      expect(completed.bytes.length).toBe(prepared.bytes.length);
 
-    const verified = await verifySignatures(completed.bytes);
-    expect(verified.warnings.filter((warning) => warning.code !== "signature.certificate")).toEqual([]);
-    expect(verified.signatures).toHaveLength(1);
-    const report = verified.signatures[0]!;
-    expect(report).toMatchObject({
-      field: "Signature1",
-      subFilter: "ETSI.CAdES.detached",
-      coversDocument: true,
-      digestMatches: true,
-      certificateMatches: true,
-      reason: "Submitted through the web form",
-      location: "Ottawa",
-      signingTime: "2026-09-05T10:11:12Z",
-      certification: null
-    });
-    expect(report.signer?.certificate).toBe(who.certificates[0]);
-    expect(report.certificates).toHaveLength(who.certificates.length);
-    expect(report.signingTimeAttribute).toBeUndefined();
-    expect(hostVerify(report)).toBe(true);
-    if (openssl) {
-      const independent = opensslVerifies(completed.bytes, report, bytesToBase64(completed.cms));
-      expect(independent.output).toContain("Verification successful");
-      expect(independent.ok).toBe(true);
+      const verified = await verifySignatures(completed.bytes);
+      expect(verified.warnings.filter((warning) => warning.code !== "signature.certificate")).toEqual([]);
+      expect(verified.signatures).toHaveLength(1);
+      const report = verified.signatures[0]!;
+      expect(report).toMatchObject({
+        field: "Signature1",
+        subFilter: "ETSI.CAdES.detached",
+        coversDocument: true,
+        digestMatches: true,
+        certificateMatches: true,
+        reason: "Submitted through the web form",
+        location: "Ottawa",
+        signingTime: "2026-09-05T10:11:12Z",
+        certification: null
+      });
+      expect(report.signer?.certificate).toBe(who.certificates[0]);
+      expect(report.certificates).toHaveLength(who.certificates.length);
+      expect(report.signingTimeAttribute).toBeUndefined();
+      expect(hostVerify(report)).toBe(true);
+      if (openssl) {
+        const independent = opensslVerifies(completed.bytes, report, bytesToBase64(completed.cms));
+        expect(independent.output).toContain("Verification successful");
+        expect(independent.ok).toBe(true);
+      }
+      // pdf.js opens it and shows the widget.
+      const shown = await widgetsShown(completed.bytes);
+      expect(shown.map((widget) => widget.name)).toContain("Signature1");
     }
-    // pdf.js opens it and shows the widget.
-    const shown = await widgetsShown(completed.bytes);
-    expect(shown.map((widget) => widget.name)).toContain("Signature1");
-  });
+  );
 
   it("signs a commitment type and the signer's statement as attributes the key covers", async () => {
     const input = await unsignedRecord();
@@ -153,11 +201,23 @@ describe("signing a rendered record", () => {
     // Without a statement only the type rides along; an unknown type is refused.
     const bare = await signWith("p256", input, { commitment: { type: "receipt" } });
     expect((await verifySignatures(bare.completed.bytes)).signatures[0]?.commitment).toEqual({ type: "receipt" });
-    await expect(prepareSignature(input, { certificates: who.certificates, commitment: { type: "telepathy" as never } }, await fonts(), ENV)).rejects.toThrow(/commitment type/);
+    await expect(
+      prepareSignature(
+        input,
+        { certificates: who.certificates, commitment: { type: "telepathy" as never } },
+        await fonts(),
+        ENV
+      )
+    ).rejects.toThrow(/commitment type/);
     // A statement changed between sign and complete is caught by the attribute digest.
     const stale = await prepareSignature(input, { certificates: who.certificates, commitment }, await fonts(), ENV);
     await expect(
-      completeSignature(stale.bytes, { certificates: who.certificates, commitment: { type: "approval", statement: "Something else" }, value: hostSign(who, stale.signing.toBeSigned, "der"), toBeSignedDigest: stale.signing.toBeSignedDigest })
+      completeSignature(stale.bytes, {
+        certificates: who.certificates,
+        commitment: { type: "approval", statement: "Something else" },
+        value: hostSign(who, stale.signing.toBeSigned, "der"),
+        toBeSignedDigest: stale.signing.toBeSignedDigest
+      })
     ).rejects.toThrow(/commitment changed/);
     // A signature without one reports none.
     const plain = await signWith("rsa2048", input);
@@ -203,8 +263,12 @@ describe("signing a rendered record", () => {
     expect(perms?.has(PDFName.of("DocMDP"))).toBe(true);
     // ISO 32000-1 readers learn the PAdES subfilter through the ESIC extension.
     const extensions = pdf.catalog.lookupMaybe(PDFName.of("Extensions"), PDFDict);
-    expect(extensions?.lookupMaybe(PDFName.of("ESIC"), PDFDict)?.lookup(PDFName.of("ExtensionLevel"))?.toString()).toBe("2");
-    await expect(prepareSignature(completed.bytes, { certificates: identity("p256").certificates }, await fonts(), ENV)).rejects.toThrow(/no changes allowed/);
+    expect(extensions?.lookupMaybe(PDFName.of("ESIC"), PDFDict)?.lookup(PDFName.of("ExtensionLevel"))?.toString()).toBe(
+      "2"
+    );
+    await expect(
+      prepareSignature(completed.bytes, { certificates: identity("p256").certificates }, await fonts(), ENV)
+    ).rejects.toThrow(/no changes allowed/);
   });
 
   it("adds a second approval signature under P=2 and keeps the first valid", async () => {
@@ -221,28 +285,57 @@ describe("signing a rendered record", () => {
     expect(verified.signatures[0]!.name).toBe("Forms office");
     expect(hostVerify(verified.signatures[0]!)).toBe(true);
     expect(hostVerify(verified.signatures[1]!)).toBe(true);
-    await expect(prepareSignature(second.completed.bytes, { certificates: identity("rsa2048").certificates, certify: "noChanges" }, await fonts(), ENV)).rejects.toThrow(/first signature/);
+    await expect(
+      prepareSignature(
+        second.completed.bytes,
+        { certificates: identity("rsa2048").certificates, certify: "noChanges" },
+        await fonts(),
+        ENV
+      )
+    ).rejects.toThrow(/first signature/);
   });
 
   it("signs into a layout's own signature widget and draws the appearance there", async () => {
     const rendered = await renderDocument(
-      document([paragraph("p1", "Please sign below."), { id: "w1", kind: "widget", label: "Authorised by", field: { name: "server-signature", kind: "signature" } }]),
+      document([
+        paragraph("p1", "Please sign below."),
+        { id: "w1", kind: "widget", label: "Authorised by", field: { name: "server-signature", kind: "signature" } }
+      ]),
       await fonts(),
       ENV
     );
-    const { completed, prepared } = await signWith("rsa2048", rendered.bytes, { field: "server-signature", reason: "Approved" });
+    const { completed, prepared } = await signWith("rsa2048", rendered.bytes, {
+      field: "server-signature",
+      reason: "Approved"
+    });
     expect(prepared.signing.field).toBe("server-signature");
     const pdf = await reload(completed.bytes);
     const widget = pdf.getForm().getField("server-signature").acroField.getWidgets()[0]!;
     const normal = widget.getAppearances()?.normal;
     expect(normal).toBeDefined();
     expect(latin1(completed.bytes)).toContain("/DatumSignatureFont");
-    expect((widget.dict.get(PDFName.of("TU")) as PDFHexString).decodeText()).toContain("Digitally signed by Datum demo signer");
+    expect((widget.dict.get(PDFName.of("TU")) as PDFHexString).decodeText()).toContain(
+      "Digitally signed by Datum demo signer"
+    );
     const report = (await verifySignatures(completed.bytes)).signatures[0]!;
     expect(report.field).toBe("server-signature");
     expect(report.digestMatches).toBe(true);
-    await expect(prepareSignature(completed.bytes, { certificates: identity("rsa2048").certificates, field: "server-signature" }, await fonts(), ENV)).rejects.toThrow(/already signed/);
-    await expect(prepareSignature(rendered.bytes, { certificates: identity("rsa2048").certificates, field: "nowhere" }, await fonts(), ENV)).rejects.toThrow(/no signature field named/);
+    await expect(
+      prepareSignature(
+        completed.bytes,
+        { certificates: identity("rsa2048").certificates, field: "server-signature" },
+        await fonts(),
+        ENV
+      )
+    ).rejects.toThrow(/already signed/);
+    await expect(
+      prepareSignature(
+        rendered.bytes,
+        { certificates: identity("rsa2048").certificates, field: "nowhere" },
+        await fonts(),
+        ENV
+      )
+    ).rejects.toThrow(/no signature field named/);
   });
 
   it("makes an invisible signature when the appearance is off, and places a visible one where asked", async () => {
@@ -252,7 +345,14 @@ describe("signing a rendered record", () => {
     let widget = pdf.getForm().getField("Signature1").acroField.getWidgets()[0]!;
     expect(widget.getRectangle()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
     expect(widget.getAppearances()?.normal).toBeDefined();
-    const placed = await signWith("rsa2048", input, { appearance: { page: 1, rect: [72, 72, 200, 60], lines: ["Sealed by the forms office", "Reference 42"], fontSize: 9 } });
+    const placed = await signWith("rsa2048", input, {
+      appearance: {
+        page: 1,
+        rect: [72, 72, 200, 60],
+        lines: ["Sealed by the forms office", "Reference 42"],
+        fontSize: 9
+      }
+    });
     pdf = await reload(placed.completed.bytes);
     widget = pdf.getForm().getField("Signature1").acroField.getWidgets()[0]!;
     const rectangle = widget.getRectangle();
@@ -260,7 +360,9 @@ describe("signing a rendered record", () => {
     expect(rectangle.height).toBe(60);
     expect(rectangle.x).toBe(72);
     expect(rectangle.y).toBeCloseTo(pdf.getPage(0).getHeight() - 72 - 60, 5);
-    expect((widget.dict.get(PDFName.of("TU")) as PDFHexString).decodeText()).toBe("Sealed by the forms office, Reference 42");
+    expect((widget.dict.get(PDFName.of("TU")) as PDFHexString).decodeText()).toBe(
+      "Sealed by the forms office, Reference 42"
+    );
   });
 
   it("carries a timestamp token the host fetched, and reports it", async () => {
@@ -269,12 +371,21 @@ describe("signing a rendered record", () => {
     }
     const input = await unsignedRecord();
     const who = identity("rsa2048");
-    const prepared = await prepareSignature(input, { certificates: who.certificates, timestamp: true }, await fonts(), ENV);
+    const prepared = await prepareSignature(
+      input,
+      { certificates: who.certificates, timestamp: true },
+      await fonts(),
+      ENV
+    );
     const value = hostSign(who, prepared.signing.toBeSigned);
     const request = await handlePdfRequest({ abi: "1.0.0", op: "timestampRequest", signature: value });
     expect(request).toMatchObject({ ok: true, op: "timestampRequest" });
     const token = opensslTimestamp((request as { request: string }).request);
-    const completed = await completeSignature(prepared.bytes, { certificates: who.certificates, value, timestamp: { token } });
+    const completed = await completeSignature(prepared.bytes, {
+      certificates: who.certificates,
+      value,
+      timestamp: { token }
+    });
     expect(completed.timestamped).toBe(true);
     const report = (await verifySignatures(completed.bytes)).signatures[0]!;
     expect(report.digestMatches).toBe(true);
@@ -284,9 +395,21 @@ describe("signing a rendered record", () => {
     const cms = parseSignedData(completed.cms);
     expect(cms.timestampToken).toBeDefined();
     // A token over a different value is refused.
-    const other = await prepareSignature(input, { certificates: who.certificates, timestamp: true, reason: "other" }, await fonts(), ENV);
+    const other = await prepareSignature(
+      input,
+      { certificates: who.certificates, timestamp: true, reason: "other" },
+      await fonts(),
+      ENV
+    );
     const otherValue = hostSign(who, other.signing.toBeSigned);
-    await expect(completeSignature(other.bytes, { certificates: who.certificates, reason: "other", value: otherValue, timestamp: { token } })).rejects.toThrow(/different signature value/);
+    await expect(
+      completeSignature(other.bytes, {
+        certificates: who.certificates,
+        reason: "other",
+        value: otherValue,
+        timestamp: { token }
+      })
+    ).rejects.toThrow(/different signature value/);
   });
 });
 
@@ -296,16 +419,43 @@ describe("what sign and complete refuse", () => {
     const who = identity("rsa2048");
     const prepared = await prepareSignature(input, { certificates: who.certificates }, await fonts(), ENV);
     const value = hostSign(who, prepared.signing.toBeSigned);
-    await expect(completeSignature(prepared.bytes, { certificates: identity("p256").certificates, value, toBeSignedDigest: prepared.signing.toBeSignedDigest })).rejects.toThrow(/differ/);
-    await expect(completeSignature(prepared.bytes, { certificates: identity("p256").certificates, value })).rejects.toThrow(/ECDSA signature value/);
-    await expect(completeSignature(prepared.bytes, { certificates: who.certificates, value: bytesToBase64(new Uint8Array(16)) })).rejects.toThrow(/at least 128 bytes/);
-    await expect(prepareSignature(input, { certificates: who.certificates, placeholderBytes: 512 }, await fonts(), ENV)).rejects.toThrow(/no room/);
-    await expect(prepareSignature(input, { certificates: who.certificates, placeholderBytes: 1 << 20 }, await fonts(), ENV)).rejects.toThrow(/up to 65536/);
-    await expect(prepareSignature(input, { certificates: [] }, await fonts(), ENV)).rejects.toThrow(/at least the signer/);
-    await expect(prepareSignature(input, { certificates: who.certificates, subFilter: "adbe.x509.rsa_sha1" as never }, await fonts(), ENV)).rejects.toThrow(/subFilter/);
+    await expect(
+      completeSignature(prepared.bytes, {
+        certificates: identity("p256").certificates,
+        value,
+        toBeSignedDigest: prepared.signing.toBeSignedDigest
+      })
+    ).rejects.toThrow(/differ/);
+    await expect(
+      completeSignature(prepared.bytes, { certificates: identity("p256").certificates, value })
+    ).rejects.toThrow(/ECDSA signature value/);
+    await expect(
+      completeSignature(prepared.bytes, { certificates: who.certificates, value: bytesToBase64(new Uint8Array(16)) })
+    ).rejects.toThrow(/at least 128 bytes/);
+    await expect(
+      prepareSignature(input, { certificates: who.certificates, placeholderBytes: 512 }, await fonts(), ENV)
+    ).rejects.toThrow(/no room/);
+    await expect(
+      prepareSignature(input, { certificates: who.certificates, placeholderBytes: 1 << 20 }, await fonts(), ENV)
+    ).rejects.toThrow(/up to 65536/);
+    await expect(prepareSignature(input, { certificates: [] }, await fonts(), ENV)).rejects.toThrow(
+      /at least the signer/
+    );
+    await expect(
+      prepareSignature(
+        input,
+        { certificates: who.certificates, subFilter: "adbe.x509.rsa_sha1" as never },
+        await fonts(),
+        ENV
+      )
+    ).rejects.toThrow(/subFilter/);
     // A prepared file is not signed again before it is completed.
-    await expect(prepareSignature(prepared.bytes, { certificates: who.certificates }, await fonts(), ENV)).rejects.toThrow(/complete it/);
-    await expect(completeSignature(input, { certificates: who.certificates, value })).rejects.toThrow(/no prepared signature/);
+    await expect(
+      prepareSignature(prepared.bytes, { certificates: who.certificates }, await fonts(), ENV)
+    ).rejects.toThrow(/complete it/);
+    await expect(completeSignature(input, { certificates: who.certificates, value })).rejects.toThrow(
+      /no prepared signature/
+    );
   });
 
   it("finds tampering after the fact", async () => {
@@ -334,7 +484,12 @@ describe("what sign and complete refuse", () => {
     const expired = [certificateBase64("expired.cert.pem")];
     const prepared = await prepareSignature(input, { certificates: expired }, await fonts(), ENV);
     expect(prepared.warnings.map((warning) => warning.code)).toEqual(["signature.certificateExpired"]);
-    const orphan = await prepareSignature(input, { certificates: [certificateBase64("chain-leaf.cert.pem")] }, await fonts(), ENV);
+    const orphan = await prepareSignature(
+      input,
+      { certificates: [certificateBase64("chain-leaf.cert.pem")] },
+      await fonts(),
+      ENV
+    );
     expect(orphan.warnings.map((warning) => warning.code)).toEqual(["signature.chainIncomplete"]);
   });
 });
@@ -343,24 +498,56 @@ describe("through the program", () => {
   it("prepares on document, completes and verifies through the ops, and inspect reports the field", async () => {
     const who = identity("rsa2048");
     const rendered = await renderDocument(document([paragraph("p1", "Hello")]), await fonts(), ENV);
-    const sign = (await handlePdfRequest({ abi: "1.0.0", op: "sign", pdf: { data: bytesToBase64(rendered.bytes) }, signature: { certificates: who.certificates, certify: "noChanges" }, env: ENV })) as Extract<PdfKernelResponse, { op: "sign" }>;
+    const sign = (await handlePdfRequest({
+      abi: "1.0.0",
+      op: "sign",
+      pdf: { data: bytesToBase64(rendered.bytes) },
+      signature: { certificates: who.certificates, certify: "noChanges" },
+      env: ENV
+    })) as Extract<PdfKernelResponse, { op: "sign" }>;
     expect(sign.ok).toBe(true);
     const value = hostSign(who, sign.signing.toBeSigned);
-    const complete = (await handlePdfRequest({ abi: "1.0.0", op: "complete", pdf: { data: sign.bytes }, signing: { certificates: who.certificates, certify: "noChanges", value } })) as Extract<PdfKernelResponse, { op: "complete" }>;
+    const complete = (await handlePdfRequest({
+      abi: "1.0.0",
+      op: "complete",
+      pdf: { data: sign.bytes },
+      signing: { certificates: who.certificates, certify: "noChanges", value }
+    })) as Extract<PdfKernelResponse, { op: "complete" }>;
     expect(complete).toMatchObject({ ok: true, field: "Signature1", timestamped: false });
-    const verify = (await handlePdfRequest({ abi: "1.0.0", op: "verify", pdf: { data: complete.bytes } })) as Extract<PdfKernelResponse, { op: "verify" }>;
+    const verify = (await handlePdfRequest({ abi: "1.0.0", op: "verify", pdf: { data: complete.bytes } })) as Extract<
+      PdfKernelResponse,
+      { op: "verify" }
+    >;
     expect(verify.signatures).toHaveLength(1);
     expect(verify.signatures[0]).toMatchObject({ digestMatches: true, certification: { permissions: "noChanges" } });
     expect(hostVerify(verify.signatures[0] as PdfSignatureReport)).toBe(true);
-    const inspect = (await handlePdfRequest({ abi: "1.0.0", op: "inspect", template: { data: complete.bytes } })) as Extract<PdfKernelResponse, { op: "inspect" }>;
+    const inspect = (await handlePdfRequest({
+      abi: "1.0.0",
+      op: "inspect",
+      template: { data: complete.bytes }
+    })) as Extract<PdfKernelResponse, { op: "inspect" }>;
     expect(inspect.info.signatures).toBe(1);
-    expect(inspect.info.fields.find((field) => field.name === "Signature1")).toMatchObject({ kind: "signature", signed: true });
+    expect(inspect.info.fields.find((field) => field.name === "Signature1")).toMatchObject({
+      kind: "signature",
+      signed: true
+    });
   });
 
   it("answers invalid requests with codes", async () => {
-    expect(await handlePdfRequest({ abi: "1.0.0", op: "sign", pdf: {}, signature: {}, env: ENV })).toMatchObject({ ok: false, error: { code: "invalid_request" } });
-    expect(await handlePdfRequest({ abi: "1.0.0", op: "complete", pdf: { data: "AA==" } })).toMatchObject({ ok: false, error: { code: "invalid_request" } });
-    expect(await handlePdfRequest({ abi: "1.0.0", op: "timestampRequest", signature: "" })).toMatchObject({ ok: false, error: { code: "invalid_request" } });
-    expect(await handlePdfRequest({ abi: "1.0.0", op: "verify", pdf: { data: bytesToBase64(new Uint8Array([1, 2, 3])) } })).toMatchObject({ ok: false });
+    expect(await handlePdfRequest({ abi: "1.0.0", op: "sign", pdf: {}, signature: {}, env: ENV })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
+    expect(await handlePdfRequest({ abi: "1.0.0", op: "complete", pdf: { data: "AA==" } })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
+    expect(await handlePdfRequest({ abi: "1.0.0", op: "timestampRequest", signature: "" })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
+    expect(
+      await handlePdfRequest({ abi: "1.0.0", op: "verify", pdf: { data: bytesToBase64(new Uint8Array([1, 2, 3])) } })
+    ).toMatchObject({ ok: false });
   });
 });

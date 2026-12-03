@@ -85,7 +85,11 @@ function generated(id: string, name: string, when?: unknown): PdfGeneratedLayout
       id: "document",
       type: PDF_DOCUMENT_COMPONENT_TYPE,
       configuration: {},
-      children: { body: [{ id: "f", type: "pdf-field", configuration: { componentId: "province" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "f", type: "pdf-field", configuration: { componentId: "province" } }],
+        header: [],
+        footer: []
+      }
     },
     ...(when !== undefined ? { when: when as RuleSource } : {})
   };
@@ -96,7 +100,10 @@ function template(id: string, name: string, storage: string, when?: RuleSource):
     id,
     kind: "template",
     name,
-    template: storage === "base64" ? { storage, name: `${id}.pdf`, type: "application/pdf", size: 4, data: "JVBERg==" } : { storage, name: `${id}.pdf`, type: "application/pdf", size: 4, ref: `/${id}.pdf` },
+    template:
+      storage === "base64"
+        ? { storage, name: `${id}.pdf`, type: "application/pdf", size: 4, data: "JVBERg==" }
+        : { storage, name: `${id}.pdf`, type: "application/pdf", size: 4, ref: `/${id}.pdf` },
     fields: [{ pdfField: "Province", source: { kind: "component", componentId: "province" } }],
     ...(when !== undefined ? { when } : {})
   };
@@ -111,10 +118,24 @@ describe("the Rules tab on a layout", () => {
     expect(pdfLayoutRuleDescriptors("pdf-document")).toBe(PDF_LAYOUT_CONDITION_RULES);
     expect(pdfLayoutRuleDescriptors("pdf-template")).toBe(PDF_LAYOUT_CONDITION_RULES);
     expect(PDF_LAYOUT_CONDITION_RULES).toEqual([
-      expect.objectContaining({ key: "when", label: "Print this layout when", kind: "condition", target: { propertyPath: "when" } })
+      expect.objectContaining({
+        key: "when",
+        label: "Print this layout when",
+        kind: "condition",
+        target: { propertyPath: "when" }
+      })
     ]);
     expect(PDF_LAYOUT_CONDITION_RULES[0]!.description).toContain("whose condition holds; otherwise the default prints");
-    for (const type of ["pdf-field", "pdf-text", "pdf-section", "pdf-table", "pdf-widget", "pdf-area", "form", "text"]) {
+    for (const type of [
+      "pdf-field",
+      "pdf-text",
+      "pdf-section",
+      "pdf-table",
+      "pdf-widget",
+      "pdf-area",
+      "form",
+      "text"
+    ]) {
       expect(pdfLayoutRuleDescriptors(type)).toEqual([]);
     }
   });
@@ -130,16 +151,24 @@ describe("the Rules tab on a layout", () => {
       { value: "city", label: "City (city)" }
     ]);
     // The label in the builder's locale; no static text, button, group, repeating section or entry field.
-    const translations = { fr: { components: { province: { label: { text: "Province (fr)", source: sourceHash("Province") } } } } };
-    expect(pdfConditionFieldOptions({ ...CONTEXT, locale: "fr", translations })[0]).toEqual({ value: "province", label: "Province (fr) (province)" });
-    expect(pdfConditionFieldOptions({ ...CONTEXT, locale: "en", translations })[0]).toEqual({ value: "province", label: "Province (province)" });
+    const translations = {
+      fr: { components: { province: { label: { text: "Province (fr)", source: sourceHash("Province") } } } }
+    };
+    expect(pdfConditionFieldOptions({ ...CONTEXT, locale: "fr", translations })[0]).toEqual({
+      value: "province",
+      label: "Province (fr) (province)"
+    });
+    expect(pdfConditionFieldOptions({ ...CONTEXT, locale: "en", translations })[0]).toEqual({
+      value: "province",
+      label: "Province (province)"
+    });
     // A host's own valueless leaves stay out too.
-    expect(pdfConditionFieldOptions({ ...CONTEXT, isValueless: (node) => node.id === "notes" || node.type === "button" || node.type === "html" }).map((choice) => choice.value)).toEqual([
-      "province",
-      "largePrint",
-      "email",
-      "city"
-    ]);
+    expect(
+      pdfConditionFieldOptions({
+        ...CONTEXT,
+        isValueless: (node) => node.id === "notes" || node.type === "button" || node.type === "html"
+      }).map((choice) => choice.value)
+    ).toEqual(["province", "largePrint", "email", "city"]);
   });
 });
 
@@ -170,52 +199,104 @@ describe("advisory findings on the layouts' conditions", () => {
     expect(codes).toEqual(all);
     const byCode = new Map(findings.map((finding) => [finding.code, finding]));
     expect(byCode.get("pdf-layout.condition.invalid")).toMatchObject({ layoutId: "broken" });
-    expect(byCode.get("pdf-layout.condition.invalid")!.message).toContain('"Broken" is not one the engine can evaluate, so it never holds');
+    expect(byCode.get("pdf-layout.condition.invalid")!.message).toContain(
+      '"Broken" is not one the engine can evaluate, so it never holds'
+    );
     expect(byCode.get("pdf-layout.condition.scope")).toMatchObject({ layoutId: "quebec" });
     expect(byCode.get("pdf-layout.condition.scope")!.message).toContain("reads host.role");
-    expect(byCode.get("pdf-layout.condition.entry-field")!.message).toContain("applicantName, which is part of each entry of applicants");
+    expect(byCode.get("pdf-layout.condition.entry-field")!.message).toContain(
+      "applicantName, which is part of each entry of applicants"
+    );
     // The advice is the section: it reads as the list of its entries in a layout's condition too.
     expect(byCode.get("pdf-layout.condition.entry-field")!.message).toContain(
       "so it always reads as unanswered. Read them through the section, which is the list of its entries: count(applicants), or a column with pluck."
     );
-    expect(byCode.get("pdf-layout.condition.unknown-field")!.message).toContain("reads missing, which is not a component of the form");
+    expect(byCode.get("pdf-layout.condition.unknown-field")!.message).toContain(
+      "reads missing, which is not a component of the form"
+    );
     expect(byCode.get("pdf-layout.condition.shadowed")).toMatchObject({ layoutId: "standard" });
-    expect(byCode.get("pdf-layout.condition.shadowed")!.message).toContain('"Standard" is tried after "Paper form", whose condition is the same, so "Standard" never prints by its own condition.');
+    expect(byCode.get("pdf-layout.condition.shadowed")!.message).toContain(
+      '"Standard" is tried after "Paper form", whose condition is the same, so "Standard" never prints by its own condition.'
+    );
     expect(byCode.get("pdf-layout.condition.template-source")).toMatchObject({ layoutId: "paper" });
     expect(byCode.get("pdf-layout.condition.template-source")!.message).toContain("url: paper.pdf");
     expect(byCode.get("pdf-layout.default-conditional")).toMatchObject({ layoutId: "standard" });
 
     // No declared default: the eighth code, about the form as a whole.
-    const undeclared = pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")] });
-    expect(undeclared).toEqual([expect.objectContaining({ code: "pdf-layout.no-default", message: expect.stringContaining('the first layout, "Quebec copy", prints') })]);
+    const undeclared = pdfLayoutConditionFindings(CONTEXT, {
+      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")]
+    });
+    expect(undeclared).toEqual([
+      expect.objectContaining({
+        code: "pdf-layout.no-default",
+        message: expect.stringContaining('the first layout, "Quebec copy", prints')
+      })
+    ]);
     expect(undeclared[0]!.layoutId).toBeUndefined();
 
     // A condition that always holds pre-empts every one after it.
     const always = pdfLayoutConditionFindings(CONTEXT, {
-      layouts: [generated("always", "Always", "true"), generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")],
+      layouts: [
+        generated("always", "Always", "true"),
+        generated("quebec", "Quebec copy", QUEBEC),
+        generated("standard", "Standard")
+      ],
       defaultLayoutId: "standard"
     });
-    expect(always).toEqual([expect.objectContaining({ code: "pdf-layout.condition.shadowed", layoutId: "quebec", message: expect.stringContaining('after "Always", whose condition always holds') })]);
+    expect(always).toEqual([
+      expect.objectContaining({
+        code: "pdf-layout.condition.shadowed",
+        layoutId: "quebec",
+        message: expect.stringContaining('after "Always", whose condition always holds')
+      })
+    ]);
 
     // A copy (Duplicate keeps the condition) is shadowed by its original until edited.
     const copied = pdfLayoutConditionFindings(CONTEXT, {
-      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("quebec-copy", "Quebec copy (copy)", QUEBEC), generated("standard", "Standard")],
+      layouts: [
+        generated("quebec", "Quebec copy", QUEBEC),
+        generated("quebec-copy", "Quebec copy (copy)", QUEBEC),
+        generated("standard", "Standard")
+      ],
       defaultLayoutId: "standard"
     });
-    expect(copied).toEqual([expect.objectContaining({ code: "pdf-layout.condition.shadowed", layoutId: "quebec-copy", message: expect.stringContaining("is the same") })]);
+    expect(copied).toEqual([
+      expect.objectContaining({
+        code: "pdf-layout.condition.shadowed",
+        layoutId: "quebec-copy",
+        message: expect.stringContaining("is the same")
+      })
+    ]);
 
     // Counting the entries reads the section as the list of its entries: nothing to say.
     const many = 'len(applicants) > 1 and contains(pluck(applicants, "applicantName"), "Ada")';
-    expect(pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("many", "Many", many), generated("standard", "Standard")], defaultLayoutId: "standard" })).toEqual([]);
+    expect(
+      pdfLayoutConditionFindings(CONTEXT, {
+        layouts: [generated("many", "Many", many), generated("standard", "Standard")],
+        defaultLayoutId: "standard"
+      })
+    ).toEqual([]);
     // One entry's answer by its instance path is a key of its own: nothing to say.
     const first = "`applicants[0].applicantName`";
-    expect(pdfLayoutConditionFindings(CONTEXT, { layouts: [generated("first", "First", first), generated("standard", "Standard")], defaultLayoutId: "standard" })).toEqual([]);
+    expect(
+      pdfLayoutConditionFindings(CONTEXT, {
+        layouts: [generated("first", "First", first), generated("standard", "Standard")],
+        defaultLayoutId: "standard"
+      })
+    ).toEqual([]);
 
     // Inline template bytes, conditions over plain answers and a plain default: nothing to say.
-    const clean: PdfConfiguration = { layouts: [template("paper", "Paper", "base64", QUEBEC), generated("standard", "Standard")], defaultLayoutId: "standard" };
+    const clean: PdfConfiguration = {
+      layouts: [template("paper", "Paper", "base64", QUEBEC), generated("standard", "Standard")],
+      defaultLayoutId: "standard"
+    };
     expect(pdfLayoutConditionFindings(CONTEXT, clean)).toEqual([]);
     // Nothing is said about a form with no condition, whatever its templates.
-    expect(pdfLayoutConditionFindings(CONTEXT, { layouts: [template("paper", "Paper", "url"), generated("standard", "Standard")] })).toEqual([]);
+    expect(
+      pdfLayoutConditionFindings(CONTEXT, {
+        layouts: [template("paper", "Paper", "url"), generated("standard", "Standard")]
+      })
+    ).toEqual([]);
   });
 });
 
@@ -223,11 +304,18 @@ describe("the conditions in words", () => {
   it("says a simple condition the way the Rules tab's editor reads it", () => {
     const labels = (path: string): string | undefined => ({ province: "Province", largePrint: "Large print" })[path];
     expect(conditionInWords(QUEBEC, labels)).toBe("Province equals “QC”");
-    expect(conditionInWords(`${QUEBEC} or ${LARGE}`, labels)).toBe("Province equals “QC” or Large print is checked / true");
+    expect(conditionInWords(`${QUEBEC} or ${LARGE}`, labels)).toBe(
+      "Province equals “QC” or Large print is checked / true"
+    );
     expect(conditionInWords("not(other)", labels)).toBe("other is unchecked / false");
     // A shape the sentence cannot word is the printed formula with labels.
     expect(conditionInWords("len(applicants)", labels)).toBe("len(applicants)");
-    expect(conditionInWords('province = "QC" and len(applicants) > 1', labels)).toBe('len(applicants) > 1 and Province equals “QC”'.replace("len(applicants) > 1 and Province equals “QC”", 'Province = "QC" and len(applicants) > 1'));
+    expect(conditionInWords('province = "QC" and len(applicants) > 1', labels)).toBe(
+      "len(applicants) > 1 and Province equals “QC”".replace(
+        "len(applicants) > 1 and Province equals “QC”",
+        'Province = "QC" and len(applicants) > 1'
+      )
+    );
     expect(conditionInWords('province = "QC"', labels)).toBe("Province equals “QC”");
     // One that does not parse, or cannot be evaluated, has no words.
     expect(conditionInWords("x +", labels)).toBeUndefined();
@@ -248,32 +336,49 @@ describe("the conditions in words", () => {
     expect(pdfLayoutOrderInWords(CONTEXT, configuration)).toBe(
       "Chosen by the answers: 1. Quebec copy, when Province equals “QC”. 2. Large print, when len(Applicants). 3. Broken, a condition that never holds. Otherwise: Standard."
     );
-    expect(pdfLayoutOrderInWords(CONTEXT, { layouts: [generated("a", "A"), generated("b", "B")], defaultLayoutId: "b" })).toBe(
-      "No layout has a condition: a download that names none prints B, the default."
-    );
+    expect(
+      pdfLayoutOrderInWords(CONTEXT, { layouts: [generated("a", "A"), generated("b", "B")], defaultLayoutId: "b" })
+    ).toBe("No layout has a condition: a download that names none prints B, the default.");
   });
 
   it("says on the Rules tab where the layout stands: its turn, the default, or asked for by id", () => {
     const configuration: PdfConfiguration = {
-      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard"), generated("large", "Large print", LARGE), generated("office", "Office")],
+      layouts: [
+        generated("quebec", "Quebec copy", QUEBEC),
+        generated("standard", "Standard"),
+        generated("large", "Large print", LARGE),
+        generated("office", "Office")
+      ],
       defaultLayoutId: "standard"
     };
     const note = (id: string, pdf: PdfConfiguration = configuration): string => pdfLayoutRulesNote(CONTEXT, pdf, id);
     expect(note("quebec")).toContain("by component id — not which journey was taken");
     expect(note("large")).toMatch(/Its condition is tried 2nd of 2; when none holds, Standard prints\.$/);
     expect(note("quebec")).toMatch(/tried 1st of 2;/);
-    expect(note("standard")).toMatch(/It has no condition and is the default: it prints when no layout's condition holds\.$/);
-    expect(note("office")).toMatch(/With no condition, it prints only when a host asks for it by id; when no condition holds, Standard prints\.$/);
+    expect(note("standard")).toMatch(
+      /It has no condition and is the default: it prints when no layout's condition holds\.$/
+    );
+    expect(note("office")).toMatch(
+      /With no condition, it prints only when a host asks for it by id; when no condition holds, Standard prints\.$/
+    );
     // A default with a condition of its own still prints when none holds.
-    expect(note("quebec", { ...configuration, defaultLayoutId: "quebec" })).toMatch(/tried 1st of 2; when none holds, this layout prints anyway: it is the default\.$/);
-    expect(note("office", { layouts: [generated("office", "Office")] })).toMatch(/It is the default: a download that names no layout prints it\.$/);
+    expect(note("quebec", { ...configuration, defaultLayoutId: "quebec" })).toMatch(
+      /tried 1st of 2; when none holds, this layout prints anyway: it is the default\.$/
+    );
+    expect(note("office", { layouts: [generated("office", "Office")] })).toMatch(
+      /It is the default: a download that names no layout prints it\.$/
+    );
   });
 });
 
 describe("following a form rename, and a draft laid over the catalog", () => {
   it("rewrites every layout's when that names the old id, and nothing else", () => {
     const configuration: PdfConfiguration = {
-      layouts: [generated("quebec", "Quebec copy", QUEBEC), template("paper", "Paper", "base64", "province.code"), generated("large", "Large print", LARGE)],
+      layouts: [
+        generated("quebec", "Quebec copy", QUEBEC),
+        template("paper", "Paper", "base64", "province.code"),
+        generated("large", "Large print", LARGE)
+      ],
       defaultLayoutId: "large"
     };
     const followed = renamePdfLayoutConditions(configuration, "province", "region");
@@ -293,7 +398,12 @@ describe("following a form rename, and a draft laid over the catalog", () => {
 
   it("follows a rename into an open layout's tree: the committed condition in one undo step, an unsaved one renamed rather than overwritten", () => {
     const controller = new BuilderController({
-      initialRoot: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: { name: "Quebec copy", when: QUEBEC }, children: { body: [], header: [], footer: [] } }
+      initialRoot: {
+        id: "document",
+        type: PDF_DOCUMENT_COMPONENT_TYPE,
+        configuration: { name: "Quebec copy", when: QUEBEC },
+        children: { body: [], header: [], footer: [] }
+      }
     });
     const when = (): unknown => (controller.snapshot().configuration as Record<string, unknown>).when;
 
@@ -334,7 +444,10 @@ describe("following a form rename, and a draft laid over the catalog", () => {
   });
 
   it("lays a draft's condition over the catalog, and takes one away", () => {
-    const configuration: PdfConfiguration = { layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")], defaultLayoutId: "standard" };
+    const configuration: PdfConfiguration = {
+      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")],
+      defaultLayoutId: "standard"
+    };
     expect(withPdfLayoutCondition(configuration, "quebec", QUEBEC)).toBe(configuration);
     expect(withPdfLayoutCondition(configuration, "missing", LARGE)).toBe(configuration);
     expect(withPdfLayoutCondition(configuration, "standard", LARGE).layouts![1]!.when).toEqual(LARGE);
@@ -346,15 +459,26 @@ describe("following a form rename, and a draft laid over the catalog", () => {
 });
 
 describe("a layout's when as a formula", () => {
-  const QC: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "province" }, right: { kind: "literal", value: "QC" } };
+  const QC: Expression = {
+    kind: "binary",
+    operator: "eq",
+    left: { kind: "path", path: "province" },
+    right: { kind: "literal", value: "QC" }
+  };
 
   it("reads a string, the object form and a compiled copy's tree alike, and keeps what the author wrote when it cannot be read", () => {
     expect(readPdfLayoutCondition({ when: 'province = "QC"' })).toEqual({ evaluable: true, expression: QC });
-    expect(readPdfLayoutCondition({ when: { formula: 'province = "QC"', run: "both" } })).toEqual({ evaluable: true, expression: QC });
+    expect(readPdfLayoutCondition({ when: { formula: 'province = "QC"', run: "both" } })).toEqual({
+      evaluable: true,
+      expression: QC
+    });
     expect(readPdfLayoutCondition({ when: { expression: QC } })).toEqual({ evaluable: true, expression: QC });
     expect(readPdfLayoutCondition({ when: QC })).toEqual({ evaluable: true, expression: QC });
     expect(readPdfLayoutCondition({ when: "province = " })).toEqual({ evaluable: false, written: "province = " });
-    expect(readPdfLayoutCondition({ when: { formula: "province = " } })).toEqual({ evaluable: false, written: { formula: "province = " } });
+    expect(readPdfLayoutCondition({ when: { formula: "province = " } })).toEqual({
+      evaluable: false,
+      written: { formula: "province = " }
+    });
     expect(readPdfLayoutCondition({ when: "" })).toEqual({ evaluable: false, written: "" });
     expect(readPdfLayoutCondition({})).toBeUndefined();
     expect(readPdfLayoutCondition({ when: null })).toBeUndefined();
@@ -367,7 +491,14 @@ describe("a layout's when as a formula", () => {
       when,
       root: { id: "d", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [] } }
     });
-    for (const when of ['province = "QC"', "not a formula (((", { formula: "x" }, { formula: "x", run: "server" }, undefined, 5]) {
+    for (const when of [
+      'province = "QC"',
+      "not a formula (((",
+      { formula: "x" },
+      { formula: "x", run: "server" },
+      undefined,
+      5
+    ]) {
       expect(validatePdfLayout(layout(when))).toEqual([]);
     }
     const template = (expression: unknown): unknown => ({
@@ -375,7 +506,9 @@ describe("a layout's when as a formula", () => {
       kind: "template",
       template: { storage: "base64", data: "" },
       fields: [{ pdfField: "Name", source: { kind: "expression", expression } }],
-      areas: [{ id: "a", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "expression", expression } }]
+      areas: [
+        { id: "a", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, source: { kind: "expression", expression } }
+      ]
     });
     for (const expression of ["firstName", { formula: "firstName" }, "firstName +"]) {
       expect(validatePdfLayout(template(expression))).toEqual([]);
@@ -394,7 +527,16 @@ describe("a form rename followed into a template layout's expression sources", (
         { pdfField: "Other", source: { kind: "expression", expression: "upper(notes)" } }
       ],
       areas: [
-        { name: "Stamp", page: 1, x: 1, y: 1, width: 10, height: 10, kind: "text", source: { kind: "expression", expression: { formula: "`province` = \"QC\"", run: "server" } } }
+        {
+          name: "Stamp",
+          page: 1,
+          x: 1,
+          y: 1,
+          width: 10,
+          height: 10,
+          kind: "text",
+          source: { kind: "expression", expression: { formula: '`province` = "QC"', run: "server" } }
+        }
       ] as unknown as NonNullable<PdfTemplateLayout["areas"]>
     };
     const configuration: PdfConfiguration = { layouts: [paper, generated("large", "Large print", LARGE)] };
@@ -409,7 +551,10 @@ describe("a form rename followed into a template layout's expression sources", (
       { kind: "expression", expression: "upper(notes)" }
     ]);
     expect(renamed.fields[3]).toBe(paper.fields[3]);
-    expect(renamed.areas?.[0]?.source).toEqual({ kind: "expression", expression: { formula: 'region = "QC"', run: "server" } });
+    expect(renamed.areas?.[0]?.source).toEqual({
+      kind: "expression",
+      expression: { formula: 'region = "QC"', run: "server" }
+    });
     expect(renamed.template).toBe(paper.template);
     // The generated layout's field binds the renamed component too.
     expect(large.root.children!.body![0]!.configuration).toEqual({ componentId: "region" });
@@ -440,12 +585,18 @@ describe("a form rename follows without substring traps", () => {
 
   it("renames only the exact path in a formula string, quoted strings untouched", () => {
     const out = renamePdfLayoutConditions(cfg, "name", "label2");
-    expect((out.configuration.layouts![0] as PdfGeneratedLayout).when).toBe('label2 = "name" and username = "x" and a2 = 1 and a = 2');
+    expect((out.configuration.layouts![0] as PdfGeneratedLayout).when).toBe(
+      'label2 = "name" and username = "x" and a2 = 1 and a = 2'
+    );
     expect((out.configuration.layouts![1] as PdfGeneratedLayout).when).toBe("label2 and username");
   });
 
   it("renaming a leaves a2 and a quoted a alone", () => {
-    const out = renamePdfLayoutConditions({ layouts: [generated("g", "G", 'a = "a" and a2 = 1 and a.b = 3')] }, "a", "z");
+    const out = renamePdfLayoutConditions(
+      { layouts: [generated("g", "G", 'a = "a" and a2 = 1 and a.b = 3')] },
+      "a",
+      "z"
+    );
     expect((out.configuration.layouts![0] as PdfGeneratedLayout).when).toBe('z = "a" and a2 = 1 and z.b = 3');
   });
 
@@ -455,7 +606,12 @@ describe("a form rename follows without substring traps", () => {
   });
 
   it("ruleTargets [when] holds a Save back on an unparseable condition and survives a later setOptions", () => {
-    const root: ComponentNode = { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [], header: [], footer: [] } };
+    const root: ComponentNode = {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body: [], header: [], footer: [] }
+    };
     const c = new BuilderController();
     c.setOptions({ initialRoot: root, ruleTargets: ["when"] });
     c.setOptions({ localization: undefined, notes: () => [] });
@@ -467,19 +623,33 @@ describe("a form rename follows without substring traps", () => {
 });
 
 describe("a form rename follows into the PDF bindings", () => {
-  const field = (id: string, componentId: string): ComponentNode => ({ id, type: "pdf-field", configuration: { componentId } });
+  const field = (id: string, componentId: string): ComponentNode => ({
+    id,
+    type: "pdf-field",
+    configuration: { componentId }
+  });
   const layoutWith = (body: ComponentNode[]): PdfGeneratedLayout => ({
     id: "g",
     kind: "generated",
     name: "G",
-    root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body, header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body, header: [], footer: [] }
+    }
   });
 
   it("rewrites pdf-field componentId and the collectionPath of a repeat and a table, exact names only", () => {
     const layout = layoutWith([
       field("f1", "name"),
       field("f2", "name2"),
-      { id: "r", type: "pdf-repeat", configuration: { collectionPath: "name" }, children: { row: [field("f3", "name")] } },
+      {
+        id: "r",
+        type: "pdf-repeat",
+        configuration: { collectionPath: "name" },
+        children: { row: [field("f3", "name")] }
+      },
       { id: "t", type: "pdf-table", configuration: { rows: 1, columns: 1, collectionPath: "name" } }
     ]);
     const out = renamePdfLayoutConditions({ layouts: [layout] }, "name", "label");
@@ -545,10 +715,25 @@ describe("a 20,000-term layout condition", () => {
   it("a built tree of 20,000 terms with a plugin call at its foot is evaluable; a non-evaluable plugin argument still is not", () => {
     let tree: Expression = { kind: "call", name: "isMember", args: [{ kind: "path", path: "province" }] };
     for (let at = 0; at < 20_000; at += 1) {
-      tree = { kind: "logical", operator: "and", left: tree, right: { kind: "binary", operator: "eq", left: { kind: "path", path: "province" }, right: { kind: "literal", value: "ON" } } };
+      tree = {
+        kind: "logical",
+        operator: "and",
+        left: tree,
+        right: {
+          kind: "binary",
+          operator: "eq",
+          left: { kind: "path", path: "province" },
+          right: { kind: "literal", value: "ON" }
+        }
+      };
     }
     expect(readPdfLayoutCondition({ when: tree }, ["isMember"])?.evaluable).toBe(true);
-    const bad = { kind: "logical", operator: "and", left: { kind: "call", name: "isMember", args: [{ kind: "call", name: "noSuchBuiltin", args: [] }] }, right: { kind: "literal", value: true } } as unknown as Expression;
+    const bad = {
+      kind: "logical",
+      operator: "and",
+      left: { kind: "call", name: "isMember", args: [{ kind: "call", name: "noSuchBuiltin", args: [] }] },
+      right: { kind: "literal", value: true }
+    } as unknown as Expression;
     expect(readPdfLayoutCondition({ when: bad }, ["isMember"])?.evaluable).toBe(false);
   });
 });

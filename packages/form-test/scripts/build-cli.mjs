@@ -15,7 +15,13 @@ import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CLI_ENTRY, INDEX_BUDGET_BYTES, VITEST_BUDGET_BYTES, indexBuildOptions, vitestBuildOptions } from "./bundle-options.mjs";
+import {
+  CLI_ENTRY,
+  INDEX_BUDGET_BYTES,
+  VITEST_BUDGET_BYTES,
+  indexBuildOptions,
+  vitestBuildOptions
+} from "./bundle-options.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -44,11 +50,18 @@ for (const path of files) {
 const sizeOf = (name) => statSync(join(dist, name)).size;
 const indexBytes = sizeOf("index.mjs");
 const vitestBytes = sizeOf("vitest.mjs");
-if (indexBytes > INDEX_BUDGET_BYTES) problems.push(`dist/index.mjs is ${indexBytes} bytes, over its ${INDEX_BUDGET_BYTES} budget`);
-if (vitestBytes > VITEST_BUDGET_BYTES) problems.push(`dist/vitest.mjs is ${vitestBytes} bytes, over its ${VITEST_BUDGET_BYTES} budget`);
-writeFileSync(join(dist, "bundle-size.txt"), `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\n`);
+if (indexBytes > INDEX_BUDGET_BYTES)
+  problems.push(`dist/index.mjs is ${indexBytes} bytes, over its ${INDEX_BUDGET_BYTES} budget`);
+if (vitestBytes > VITEST_BUDGET_BYTES)
+  problems.push(`dist/vitest.mjs is ${vitestBytes} bytes, over its ${VITEST_BUDGET_BYTES} budget`);
+writeFileSync(
+  join(dist, "bundle-size.txt"),
+  `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\n`
+);
 if (problems.length > 0) {
   console.error(`build-cli: ${problems.join("; ")}`);
   process.exit(1);
 }
-console.log(`build-cli: index.mjs ${indexBytes} bytes (budget ${INDEX_BUDGET_BYTES}); vitest.mjs ${vitestBytes} bytes (budget ${VITEST_BUDGET_BYTES}); cli.mjs ${sizeOf("cli.mjs")} bytes`);
+console.log(
+  `build-cli: index.mjs ${indexBytes} bytes (budget ${INDEX_BUDGET_BYTES}); vitest.mjs ${vitestBytes} bytes (budget ${VITEST_BUDGET_BYTES}); cli.mjs ${sizeOf("cli.mjs")} bytes`
+);

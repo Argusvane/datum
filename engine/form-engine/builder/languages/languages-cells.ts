@@ -64,7 +64,11 @@ const NO_TEXT = "\u0000";
  * What the catalog says for the address under the exact tag of `locale`: that always wins
  * over the map, so the cell is the page's and read-only.
  */
-export function catalogExact(catalog: TranslationCatalog | undefined, locale: string, address: TextAddress): string | undefined {
+export function catalogExact(
+  catalog: TranslationCatalog | undefined,
+  locale: string,
+  address: TextAddress
+): string | undefined {
   return catalog ? readCatalogText(catalog, locale, address) : undefined;
 }
 
@@ -72,7 +76,11 @@ export function catalogExact(catalog: TranslationCatalog | undefined, locale: st
  * What the catalog says under the primary subtag (`fr` for `fr-CA`), when the exact tag has
  * nothing. The map's own text for the exact tag beats it, so it never locks the cell.
  */
-export function catalogPrimary(catalog: TranslationCatalog | undefined, locale: string, address: TextAddress): string | undefined {
+export function catalogPrimary(
+  catalog: TranslationCatalog | undefined,
+  locale: string,
+  address: TextAddress
+): string | undefined {
   if (!catalog || readCatalogText(catalog, locale, address) !== undefined) {
     return undefined;
   }
@@ -178,7 +186,11 @@ export interface CountedText {
  * some wording (a default, or a stored translation in any cell language); the rest is counted,
  * not listed, by the model. What the pointer line and the model both start from.
  */
-export function wordedTexts<T extends CountedText>(texts: readonly T[], localization: LocalizationConfiguration | undefined, sources: CellSources): T[] {
+export function wordedTexts<T extends CountedText>(
+  texts: readonly T[],
+  localization: LocalizationConfiguration | undefined,
+  sources: CellSources
+): T[] {
   const locales = cellLocales(localization);
   const seen = new Set<string>();
   const out: T[] = [];
@@ -188,7 +200,9 @@ export function wordedTexts<T extends CountedText>(texts: readonly T[], localiza
       continue;
     }
     seen.add(key);
-    const worded = text.default.trim() !== "" || locales.some((locale) => cellOf(sources, locale, text.address, text.default).text !== undefined);
+    const worded =
+      text.default.trim() !== "" ||
+      locales.some((locale) => cellOf(sources, locale, text.address, text.default).text !== undefined);
     if (worded) {
       out.push(text);
     }

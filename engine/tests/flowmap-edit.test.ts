@@ -2,7 +2,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { checkJourneyTree, indexJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
-import { createJourneyMap, type JourneyMap, type JourneyMapContext, type JourneyMapEdit, type JourneyMapSubject } from "../form-engine/builder/journey-map/journey-map.js";
+import {
+  createJourneyMap,
+  type JourneyMap,
+  type JourneyMapContext,
+  type JourneyMapEdit,
+  type JourneyMapSubject
+} from "../form-engine/builder/journey-map/journey-map.js";
 import { journeyMapGraph } from "../form-engine/builder/journey-map/journey-map-model.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -38,13 +44,21 @@ const FOUR: Journey = {
   id: "four",
   pages: [
     { id: "about", title: "About you", components: ["name"] },
-    { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }] },
+    {
+      id: "contact",
+      title: "Contact",
+      components: ["method"],
+      routes: [{ when: eq("method", "phone"), to: "details" }]
+    },
     { id: "updates", title: "Updates", components: ["email"] },
     { id: "details", title: "Details", components: ["age"] }
   ]
 };
 
-const ONE: Journey = { id: "one", pages: [{ id: "solo", title: "Solo", components: ["name"], routes: [{ to: "$end" }] }] };
+const ONE: Journey = {
+  id: "one",
+  pages: [{ id: "solo", title: "Solo", components: ["name"], routes: [{ to: "$end" }] }]
+};
 
 interface Calls {
   edits: string[];
@@ -64,12 +78,22 @@ function edits(calls: Calls): JourneyMapEdit {
 }
 
 /** A map on the page over `journey`, selection held by the test, with every hook recorded. */
-function setup(journey: Journey, context: Partial<JourneyMapContext> = {}, findings?: { errors: number; warnings: number }) {
+function setup(
+  journey: Journey,
+  context: Partial<JourneyMapContext> = {},
+  findings?: { errors: number; warnings: number }
+) {
   const calls: Calls = { edits: [], opened: [], selected: [], errors: [] };
   let selection: string | undefined;
   let { view } = mapSource(FORM, journey);
-  const shown = (): typeof view => (findings ? { ...view, check: { ...view.check, findings: { ...view.check.findings, ...findings } } } : view);
-  const subject: JourneyMapSubject = { journeyId: journey.id, name: () => journey.id, view: shown, selected: () => selection };
+  const shown = (): typeof view =>
+    findings ? { ...view, check: { ...view.check, findings: { ...view.check.findings, ...findings } } } : view;
+  const subject: JourneyMapSubject = {
+    journeyId: journey.id,
+    name: () => journey.id,
+    view: shown,
+    selected: () => selection
+  };
   const scroller = document.createElement("div");
   document.body.append(scroller);
   const map: JourneyMap = createJourneyMap({
@@ -106,10 +130,14 @@ function setup(journey: Journey, context: Partial<JourneyMapContext> = {}, findi
 
 const el = (map: JourneyMap, selector: string): HTMLElement | null => map.element.querySelector<HTMLElement>(selector);
 const card = (map: JourneyMap, id: string): Element => map.element.querySelector(`[data-map-item="${id}"]`)!;
-const sel = (map: JourneyMap, action: string): HTMLButtonElement => map.element.querySelector<HTMLButtonElement>(`[data-map-sel="${action}"]`)!;
+const sel = (map: JourneyMap, action: string): HTMLButtonElement =>
+  map.element.querySelector<HTMLButtonElement>(`[data-map-sel="${action}"]`)!;
 const zone = (map: JourneyMap): HTMLElement => el(map, "[data-map-selzone]")!;
 const status = (map: JourneyMap): string => el(map, "[data-map-status]")!.textContent!;
-const tabStop = (map: JourneyMap): string[] => [...map.element.querySelectorAll('[data-map-stage] [data-map-item][tabindex="0"]')].map((each) => each.getAttribute("data-map-item")!);
+const tabStop = (map: JourneyMap): string[] =>
+  [...map.element.querySelectorAll('[data-map-stage] [data-map-item][tabindex="0"]')].map((each) =>
+    each.getAttribute("data-map-item")!
+  );
 
 function click(target: Element): void {
   target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
@@ -205,17 +233,29 @@ describe("the map's bar when it can edit", () => {
   it("turns Move up off on the first step, Move down on the last, Delete and New rule on the last step or the only step", () => {
     const { map, steps, select } = setup(FOUR);
     select(steps[0]);
-    expect([sel(map, "up").disabled, sel(map, "down").disabled, sel(map, "delete").disabled]).toEqual([true, false, false]);
+    expect([sel(map, "up").disabled, sel(map, "down").disabled, sel(map, "delete").disabled]).toEqual([
+      true,
+      false,
+      false
+    ]);
     expect(el(map, "[data-map-rule]")!.getAttribute("aria-disabled")).toBe("false");
     select(steps[3]);
-    expect([sel(map, "up").disabled, sel(map, "down").disabled, sel(map, "delete").disabled]).toEqual([false, true, false]);
+    expect([sel(map, "up").disabled, sel(map, "down").disabled, sel(map, "delete").disabled]).toEqual([
+      false,
+      true,
+      false
+    ]);
     // The last step has nothing after it to go to.
     expect(el(map, "[data-map-rule]")!.getAttribute("aria-disabled")).toBe("true");
     expect(el(map, "[data-map-rule]")!.title).toBe("Select a step that is not the last to add a rule from it");
 
     const only = setup(ONE);
     only.select(only.steps[0]);
-    expect([sel(only.map, "up").disabled, sel(only.map, "down").disabled, sel(only.map, "delete").disabled]).toEqual([true, true, true]);
+    expect([sel(only.map, "up").disabled, sel(only.map, "down").disabled, sel(only.map, "delete").disabled]).toEqual([
+      true,
+      true,
+      true
+    ]);
     expect(sel(only.map, "delete").getAttribute("data-tip")).toBe("A journey keeps at least one step");
     click(sel(only.map, "delete"));
     click(sel(only.map, "up"));
@@ -230,12 +270,19 @@ describe("the map's bar when it can edit", () => {
     const { map, steps, select } = setup(FOUR);
     select(steps[0]);
     const buttons = [...map.element.querySelectorAll<HTMLButtonElement>("[data-map-sel]")];
-    expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Open", "Move up", "Move down", "Duplicate", "Delete"]);
+    expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Open",
+      "Move up",
+      "Move down",
+      "Duplicate",
+      "Delete"
+    ]);
     for (const button of map.element.querySelectorAll("[data-map-bar] button, [data-map-sel]")) {
       expect((button.getAttribute("aria-label") ?? button.textContent ?? "").trim()).not.toBe("");
     }
     expect(el(map, "[data-map-selbar]")!.getAttribute("role")).toBe("toolbar");
-    const stops = (): string[] => buttons.filter((button) => button.tabIndex === 0).map((button) => button.dataset.mapSel!);
+    const stops = (): string[] =>
+      buttons.filter((button) => button.tabIndex === 0).map((button) => button.dataset.mapSel!);
     expect(stops()).toHaveLength(1);
     // Move up is off on the first step: the arrows skip it.
     key(sel(map, "open"), "ArrowRight");
@@ -272,7 +319,11 @@ describe("counts on the bar", () => {
 
   it("come from the journey's own findings, in the graph, and the announcement keeps the longer line", () => {
     const { view, flow } = mapSource(FORM, FOUR);
-    const graph = journeyMapGraph({ ...view, check: { ...view.check, findings: { ...view.check.findings, errors: 2, warnings: 0 } } }, flow, mapWords(FORM, "four"));
+    const graph = journeyMapGraph(
+      { ...view, check: { ...view.check, findings: { ...view.check.findings, errors: 2, warnings: 0 } } },
+      flow,
+      mapWords(FORM, "four")
+    );
     expect(graph.bar).toBe("4 steps · 2 errors");
     expect(graph.status).toMatch(/^4 steps · 1 branch point · /);
     // The read-only map reads the same counts.
@@ -356,7 +407,8 @@ describe("focus after a delete", () => {
 });
 
 describe("opening a rule from the map", () => {
-  const routeItem = (map: JourneyMap): Element => map.element.querySelector("[data-map-item^='journey-route'][data-edge]")!;
+  const routeItem = (map: JourneyMap): Element =>
+    map.element.querySelector("[data-map-item^='journey-route'][data-edge]")!;
   const opened = (): { rules: string[]; hook: Pick<JourneyMapContext, "onOpenRule"> } => {
     const rules: string[] = [];
     return { rules, hook: { onOpenRule: (id) => rules.push(id) } };
@@ -388,14 +440,20 @@ describe("opening a rule from the map", () => {
     expect(calls.selected).toEqual([id, id]);
     expect(rules).toEqual([id]);
     // A step still opens as a step, and asks nothing of the rule hook.
-    key(card(map, map.element.querySelector("[data-map-item^='journey-page']")!.getAttribute("data-map-item")!), "Enter");
+    key(
+      card(map, map.element.querySelector("[data-map-item^='journey-page']")!.getAttribute("data-map-item")!),
+      "Enter"
+    );
     expect(rules).toEqual([id]);
     expect(calls.opened).toHaveLength(1);
   });
 
   it("opens a rule the step never tries, from its stub", () => {
     const { rules, hook } = opened();
-    const { map } = setup({ id: "two", pages: [{ id: "a", components: ["name"], routes: [{ to: "$end" }, { to: "$end" }] }] }, hook);
+    const { map } = setup(
+      { id: "two", pages: [{ id: "a", components: ["name"], routes: [{ to: "$end" }, { to: "$end" }] }] },
+      hook
+    );
     const stub = map.element.querySelector("[data-stub]")!;
     expect(stub).not.toBeNull();
     click(stub);
@@ -458,7 +516,14 @@ describe("a map that cannot edit", () => {
   it("shows no Add step, New rule or selection bar when read-only, even with the means", () => {
     const { map, calls, steps } = setup(FOUR, { readOnly: true });
     expect(map.element.hasAttribute("data-editable")).toBe(false);
-    for (const selector of ["[data-map-add]", "[data-map-rule]", "[data-map-selzone]", "[data-map-selbar]", "[data-map-sel]", "[data-map-show]"]) {
+    for (const selector of [
+      "[data-map-add]",
+      "[data-map-rule]",
+      "[data-map-selzone]",
+      "[data-map-selbar]",
+      "[data-map-sel]",
+      "[data-map-show]"
+    ]) {
       expect(el(map, selector)).toBeNull();
     }
     // Keys do nothing either.
@@ -472,7 +537,12 @@ describe("a map that cannot edit", () => {
     const scroller = document.createElement("div");
     document.body.append(scroller);
     const { view } = mapSource(FORM, FOUR);
-    const map = createJourneyMap({ layout: { direction: "down" }, words: (name) => mapWords(FORM, name), onSelect: (id) => calls.selected.push(id), onOpen: (id) => calls.opened.push(id) });
+    const map = createJourneyMap({
+      layout: { direction: "down" },
+      words: (name) => mapWords(FORM, name),
+      onSelect: (id) => calls.selected.push(id),
+      onOpen: (id) => calls.opened.push(id)
+    });
     scroller.append(map.element);
     map.show({ journeyId: "four", name: () => "four", view: () => view, selected: () => undefined });
     expect(map.element.hasAttribute("data-editable")).toBe(false);

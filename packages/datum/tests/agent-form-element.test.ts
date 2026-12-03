@@ -121,7 +121,11 @@ interface Mounted {
   execute(name: string, input?: unknown): Promise<AgentToolResult>;
 }
 
-async function mount(attributes: Record<string, string> = {}, setup?: (element: DatumFormElement) => void, definition: FormDefinition = plainDefinition()): Promise<Mounted> {
+async function mount(
+  attributes: Record<string, string> = {},
+  setup?: (element: DatumFormElement) => void,
+  definition: FormDefinition = plainDefinition()
+): Promise<Mounted> {
   const element = document.createElement("datum-form") as DatumFormElement;
   const errors: Mounted["errors"] = [];
   const actions: Row[] = [];
@@ -137,7 +141,8 @@ async function mount(attributes: Record<string, string> = {}, setup?: (element: 
   document.body.append(element);
   await element.ready;
   await until(() => element.renderer?.shadowRoot?.querySelector("form"));
-  const execute = (name: string, input: unknown = {}): Promise<AgentToolResult> => element.executeAgentTool(name, input);
+  const execute = (name: string, input: unknown = {}): Promise<AgentToolResult> =>
+    element.executeAgentTool(name, input);
   return {
     element,
     errors,
@@ -161,14 +166,24 @@ async function mount(attributes: Record<string, string> = {}, setup?: (element: 
   };
 }
 
-const live = (element: DatumFormElement): HTMLElement | null => element.shadowRoot!.querySelector<HTMLElement>("[data-agent-live]");
-const banner = (element: DatumFormElement): HTMLElement | null => element.shadowRoot!.querySelector<HTMLElement>("[data-agent-banner]");
-const bannerText = (element: DatumFormElement): string | undefined => banner(element)?.querySelector("[data-agent-banner-text]")?.textContent ?? undefined;
+const live = (element: DatumFormElement): HTMLElement | null =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-agent-live]");
+const banner = (element: DatumFormElement): HTMLElement | null =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-agent-banner]");
+const bannerText = (element: DatumFormElement): string | undefined =>
+  banner(element)?.querySelector("[data-agent-banner-text]")?.textContent ?? undefined;
 /** The box the DOM contract puts on a field (`data-component-id`), which carries the agent's highlight. */
-const fullNameBox = (mounted: Mounted): HTMLElement => mounted.shadow().querySelector<HTMLElement>('[data-component-id="fullName"]')!;
-const fullNameInput = (mounted: Mounted): HTMLInputElement => mounted.shadow().querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
-const refusedPaths = (result: Row): Array<{ path: string; code: string }> => ((result.refused as Row[] | undefined) ?? []).map((entry) => ({ path: entry.path as string, code: entry.code as string }));
-const writtenPaths = (result: Row): string[] => ((result.written as Row[] | undefined) ?? []).map((entry) => entry.path as string);
+const fullNameBox = (mounted: Mounted): HTMLElement =>
+  mounted.shadow().querySelector<HTMLElement>('[data-component-id="fullName"]')!;
+const fullNameInput = (mounted: Mounted): HTMLInputElement =>
+  mounted.shadow().querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
+const refusedPaths = (result: Row): Array<{ path: string; code: string }> =>
+  ((result.refused as Row[] | undefined) ?? []).map((entry) => ({
+    path: entry.path as string,
+    code: entry.code as string
+  }));
+const writtenPaths = (result: Row): string[] =>
+  ((result.written as Row[] | undefined) ?? []).map((entry) => entry.path as string);
 
 describe("announcements and the highlight", () => {
   it("puts the empty live region in place when the tools attach, before any announcement", async () => {
@@ -185,7 +200,9 @@ describe("announcements and the highlight", () => {
     await until(() => fullNameBox(mounted).hasAttribute("data-agent-touched"));
     vi.advanceTimersByTime(1_000);
     await mounted.ok("set_answers", { answers: { fullName: "Grace" } });
-    await until(() => fullNameInput(mounted).value === "Grace" && fullNameBox(mounted).hasAttribute("data-agent-touched"));
+    await until(
+      () => fullNameInput(mounted).value === "Grace" && fullNameBox(mounted).hasAttribute("data-agent-touched")
+    );
     // Past the first write's window: the second write's outline is still up.
     vi.advanceTimersByTime(600);
     expect(fullNameBox(mounted).hasAttribute("data-agent-touched")).toBe(true);
@@ -195,7 +212,16 @@ describe("announcements and the highlight", () => {
 
   it("says what was filled in the polite live region, in English and then in French after set_locale", async () => {
     // The French is the form's `texts` translation (the engine words only English).
-    const mounted = await mount({}, undefined, withEngineWords(plainDefinition(), "fr", { texts: { "agentFilled.other": "Un assistant a rempli {{count}} champs", "agentFilled.one": "Un assistant a rempli {{count}} champ" } }));
+    const mounted = await mount(
+      {},
+      undefined,
+      withEngineWords(plainDefinition(), "fr", {
+        texts: {
+          "agentFilled.other": "Un assistant a rempli {{count}} champs",
+          "agentFilled.one": "Un assistant a rempli {{count}} champ"
+        }
+      })
+    );
     await mounted.ok("set_answers", { answers: { fullName: "Ada" } });
     expect(live(mounted.element)?.getAttribute("role")).toBe("status");
     expect(live(mounted.element)?.getAttribute("aria-live")).toBe("polite");
@@ -281,7 +307,9 @@ describe("the focused-field rule", () => {
     expect(refusedPaths(result)).toEqual([{ path: "items[1].sku", code: "field-in-use" }]);
     expect(writtenPaths(result)).toEqual(["items[0].sku"]);
     await mounted.element.renderer!.painted();
-    const drawn = [...mounted.shadow().querySelectorAll<HTMLInputElement>('[data-component-id="sku"] input')].map((input) => input.value);
+    const drawn = [...mounted.shadow().querySelectorAll<HTMLInputElement>('[data-component-id="sku"] input')].map(
+      (input) => input.value
+    );
     expect(drawn).toEqual(["first", "b"]);
     expect(mounted.shadow().activeElement).toBe(second);
   });
@@ -297,7 +325,9 @@ describe("the focused-field rule", () => {
     outerRoot.append(element);
     await element.ready;
     await until(() => element.renderer?.shadowRoot?.querySelector('[data-component-id="fullName"] input'));
-    const input = element.renderer!.shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
+    const input = element.renderer!.shadowRoot!.querySelector<HTMLInputElement>(
+      '[data-component-id="fullName"] input'
+    )!;
     input.focus();
     expect(document.activeElement).toBe(outer);
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
@@ -341,7 +371,9 @@ describe("sessions on the element", () => {
     const stop = region.querySelector<HTMLButtonElement>("[data-agent-stop]")!;
     expect(stop.textContent).toBe("Stop");
     expect(mounted.element.shadowRoot!.activeElement).toBe(stop);
-    expect(live(mounted.element)?.textContent).toBe("An assistant started working on this form: Filling your claim. Press Stop to take over.");
+    expect(live(mounted.element)?.textContent).toBe(
+      "An assistant started working on this form: Filling your claim. Press Stop to take over."
+    );
     // Inside the session the focused field is written.
     const written = await mounted.ok("set_answers", { answers: { fullName: "Ada" } });
     expect(writtenPaths(written)).toEqual(["fullName"]);
@@ -470,7 +502,14 @@ describe("readiness and the memo's data sources", () => {
     expect(before.formId).toBe("sample-form");
 
     gate.hold = true;
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(journeyDefinition()), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(JSON.stringify(journeyDefinition()), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        })
+    );
     // One source at a time: the page clears the assigned form before it points src elsewhere.
     mounted.element.definition = undefined;
     mounted.element.src = "/forms/flow.json";
@@ -503,9 +542,13 @@ describe("readiness and the memo's data sources", () => {
   });
 
   it("builds the memo over the renderer's timed data sources: a source that never answers fails at data-source-timeout instead of hanging", async () => {
-    const mounted = await mount({ "data-source-timeout": "80" }, (element) => {
-      element.dataSources = { countries: () => new Promise(() => undefined) } as never;
-    }, sampleDefinition());
+    const mounted = await mount(
+      { "data-source-timeout": "80" },
+      (element) => {
+        element.dataSources = { countries: () => new Promise(() => undefined) } as never;
+      },
+      sampleDefinition()
+    );
     const started = Date.now();
     const options = await mounted.ok("get_options", { field: "country" });
     expect(options.status).toBe("error");
@@ -523,7 +566,9 @@ describe("submit through the element", () => {
     const runtime = mounted.element.runtime!;
     const spy = vi.spyOn(runtime, "submit");
     const submits: DatumFormSubmitDetail[] = [];
-    mounted.element.addEventListener("datum-submit", (event) => submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
+    mounted.element.addEventListener("datum-submit", (event) =>
+      submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+    );
     mounted.actions.length = 0;
 
     const result = await mounted.ok("submit", {});
@@ -543,7 +588,10 @@ describe("submit through the element", () => {
     expect(options).not.toHaveProperty("trigger");
 
     const submitActions = mounted.actions.filter((detail) => detail.tool === "submit");
-    expect(submitActions.map((detail) => (detail.outcome as Row).code ?? (detail.outcome as Row).ok)).toEqual(["started", true]);
+    expect(submitActions.map((detail) => (detail.outcome as Row).code ?? (detail.outcome as Row).ok)).toEqual([
+      "started",
+      true
+    ]);
     expect(submitActions[0]).toMatchObject({ trigger: "agent", target: "form", readOnly: false });
     expect(submitActions[1]).toMatchObject({ trigger: "agent", target: "form", handle: result.form, changed: true });
     expect(live(mounted.element)?.textContent).toBe("An assistant submitted the form");
@@ -555,7 +603,9 @@ describe("submit through the element", () => {
     const firstError = vi.spyOn(renderer, "focusFirstError");
     const focusNotice = vi.spyOn(renderer, "focusNotice");
     const refusedSubmit = await mounted.execute("submit", {});
-    expect((refusedSubmit as unknown as Row).ok === false || (refusedSubmit as unknown as Row).status !== "accepted").toBe(true);
+    expect(
+      (refusedSubmit as unknown as Row).ok === false || (refusedSubmit as unknown as Row).status !== "accepted"
+    ).toBe(true);
     expect(firstError).not.toHaveBeenCalled();
 
     await mounted.ok("set_answers", { answers: { fullName: "Ada" } });
@@ -577,7 +627,9 @@ describe("submit through the element", () => {
   // quietNextPageFocus() first, so the page paints and focus stays put.
   it("on a journey, an agent's refused submit with the error on an earlier page leaves focus in the person's chat box", async () => {
     const definition = journeyDefinition();
-    const first = (definition.root.children!.content as Array<{ id: string; configuration: Row }>).find((node) => node.id === "first")!;
+    const first = (definition.root.children!.content as Array<{ id: string; configuration: Row }>).find(
+      (node) => node.id === "first"
+    )!;
     first.configuration = { ...first.configuration, required: true };
     const mounted = await mount({}, undefined, definition);
     await mounted.ok("set_answers", { answers: { first: "A" } });
@@ -622,7 +674,9 @@ describe("submit through the element", () => {
 
   it("on a journey, an agent's refused navigate leaves no quiet behind: the host's own nextPage() then focuses the heading", async () => {
     const definition = journeyDefinition();
-    const first = (definition.root.children!.content as Array<{ id: string; configuration: Row }>).find((node) => node.id === "first")!;
+    const first = (definition.root.children!.content as Array<{ id: string; configuration: Row }>).find(
+      (node) => node.id === "first"
+    )!;
     first.configuration = { ...first.configuration, required: true };
     const mounted = await mount({}, undefined, definition);
     const chat = document.createElement("input");
@@ -679,7 +733,9 @@ function stubDraftService(): { calls: DraftCall[]; drafts: Map<string, FormDraft
         return new Response(null, { status: 204 });
       }
       const found = drafts.get(id);
-      return found ? new Response(JSON.stringify(found), { status: 200 }) : new Response("missing", { status: 404, statusText: "Not Found" });
+      return found
+        ? new Response(JSON.stringify(found), { status: 200 })
+        : new Response("missing", { status: 404, statusText: "Not Found" });
     })
   );
   return { calls, drafts };
@@ -693,7 +749,13 @@ function fakePdfSupport(seen: unknown[]): import("../src/pdf.js").DatumPdfSuppor
       abiVersion: "1.0.0",
       render: async (request: unknown) => {
         seen.push(request);
-        return { bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+        return {
+          bytes: new TextEncoder().encode("%PDF-fake"),
+          pageCount: 1,
+          pages: [],
+          warnings: [],
+          providerId: "fake"
+        };
       }
     }
   } as unknown as import("../src/pdf.js").DatumPdfSupport;
@@ -816,7 +878,13 @@ describe("drafts on the element", () => {
     const quiet = vi.spyOn(second.element.renderer!, "quietNextPageFocus");
     const restored = await second.ok("drafts", { action: "restore" });
     expect(quiet).toHaveBeenCalledTimes(1);
-    expect(restored).toMatchObject({ action: "restore", store: "server", savedAt: stored.updatedAt, locale: "en", page: { id: "two" } });
+    expect(restored).toMatchObject({
+      action: "restore",
+      store: "server",
+      savedAt: stored.updatedAt,
+      locale: "en",
+      page: { id: "two" }
+    });
     await settle();
     expect(document.activeElement).toBe(chat);
     expect(second.element.values.first).toBe("Kept");
@@ -849,7 +917,9 @@ describe("drafts on the element", () => {
     const region = banner(mounted.element)!;
     expect(region.hidden).toBe(false);
     expect(bannerText(mounted.element)).toBe("The assistant finished: Your draft is back.");
-    expect(region.querySelector("[data-agent-banner-note]")?.textContent).toBe("A saved draft replaced the answers; earlier changes cannot be undone.");
+    expect(region.querySelector("[data-agent-banner-note]")?.textContent).toBe(
+      "A saved draft replaced the answers; earlier changes cannot be undone."
+    );
     // Nothing after the restore to undo: Dismiss alone.
     expect(region.querySelector("[data-agent-undo-all]")).toBeNull();
     const dismiss = region.querySelector<HTMLButtonElement>("[data-agent-dismiss]")!;
@@ -875,10 +945,16 @@ describe("the PDF on the element", () => {
     expect(result).toMatchObject({ delivered: "page", changed: true, undoable: false, pageCount: 1 });
     expect(pdfs).toHaveLength(1);
     expect(pdfs[0]!.trigger).toBe("agent");
-    expect(pdfs[0]!.agent).toMatchObject({ version: 1, involved: true, paths: ["fullName"], submittedBy: "agent", complete: true });
+    expect(pdfs[0]!.agent).toMatchObject({
+      version: 1,
+      involved: true,
+      paths: ["fullName"],
+      submittedBy: "agent",
+      complete: true
+    });
     // The kernel's request knows nothing of who asked.
     expect(JSON.stringify(seen[0])).not.toContain("submittedBy");
-    expect(JSON.stringify(seen[0])).not.toContain("\"trigger\"");
+    expect(JSON.stringify(seen[0])).not.toContain('"trigger"');
 
     // The person's own download: the account, no trigger.
     await mounted.element.downloadPdf();
@@ -951,7 +1027,9 @@ describe("provenance on datum-submit", () => {
 
   function submits(element: DatumFormElement): DatumFormSubmitDetail[] {
     const details: DatumFormSubmitDetail[] = [];
-    element.addEventListener("datum-submit", (event) => details.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
+    element.addEventListener("datum-submit", (event) =>
+      details.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+    );
     return details;
   }
 
@@ -968,7 +1046,15 @@ describe("provenance on datum-submit", () => {
     await mounted.ok("set_answers", { answers: { fullName: "Ada Lovelace" } });
     await mounted.ok("submit", {});
     expect(details[0]!.trigger).toBe("agent");
-    expect(details[0]!.agent).toMatchObject({ version: 1, involved: true, paths: ["fullName"], tables: [], complete: true, submittedBy: "agent", sessionOpen: false });
+    expect(details[0]!.agent).toMatchObject({
+      version: 1,
+      involved: true,
+      paths: ["fullName"],
+      tables: [],
+      complete: true,
+      submittedBy: "agent",
+      sessionOpen: false
+    });
     expect(spy.seen[0]).toEqual(details[0]!.agent);
 
     // The person's own submit(): the agent still wrote the name last.
@@ -1027,13 +1113,29 @@ describe("provenance on datum-submit", () => {
     const detail = await mounted.element.submit();
     expect(detail.accepted).toBe(true);
     // The last write's time is kept with the rest (absent only when the agent never wrote).
-    expect(detail.agent).toEqual({ version: 1, involved: true, paths: [], tables: [], complete: false, submittedBy: "page", sessions: 1, sessionOpen: false, lastWriteAt: written });
+    expect(detail.agent).toEqual({
+      version: 1,
+      involved: true,
+      paths: [],
+      tables: [],
+      complete: false,
+      submittedBy: "page",
+      sessions: 1,
+      sessionOpen: false,
+      lastWriteAt: written
+    });
 
     // Back on: a fresh registration knows nothing of the earlier writes, and the account says so.
     mounted.element.setAttribute("features", "all agent");
     await mounted.element.agentTools();
     const again = await mounted.element.submit();
-    expect(again.agent).toMatchObject({ involved: true, complete: false, submittedBy: "page", sessions: 1, lastWriteAt: written });
+    expect(again.agent).toMatchObject({
+      involved: true,
+      complete: false,
+      submittedBy: "page",
+      sessions: 1,
+      lastWriteAt: written
+    });
     // Its own writes are traced again, and the earlier registration's still are not.
     await mounted.ok("set_answers", { answers: { fullName: "Grace Hopper" } });
     const third = await mounted.element.submit();
@@ -1047,6 +1149,15 @@ describe("provenance on datum-submit", () => {
     await until(() => mounted.element.features?.includes("agent") === false);
     mounted.element.runtime!.setValues({ fullName: "Ada Lovelace" });
     const detail = await mounted.element.submit();
-    expect(detail.agent).toEqual({ version: 1, involved: false, paths: [], tables: [], complete: true, submittedBy: "page", sessions: 0, sessionOpen: false });
+    expect(detail.agent).toEqual({
+      version: 1,
+      involved: false,
+      paths: [],
+      tables: [],
+      complete: true,
+      submittedBy: "page",
+      sessions: 0,
+      sessionOpen: false
+    });
   });
 });

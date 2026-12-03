@@ -27,7 +27,8 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 
 describe("a missing Logic model chunk under the Reads as line", () => {
   it("is asked for once, reported once, left alone while the author types, and asked again for another selection", async () => {
@@ -35,15 +36,20 @@ describe("a missing Logic model chunk under the Reads as line", () => {
     const element = document.createElement("datum-form-builder");
     element.definition = sampleDefinition();
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     document.body.append(element);
     await until(() => shell(element).querySelector("datum-builder-properties"));
     element.builder!.controller.select("fullName");
     await until(() => inspector(element).querySelector("[data-inspector-title]"));
     inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     await until(() => inspector(element).querySelector('[data-rule="defaultValue"][data-rule-mode="formula"]'));
-    inspector(element).querySelector<HTMLButtonElement>('[data-rule="defaultValue"][data-rule-mode="formula"]')!.click();
-    const formulaBox = (): HTMLTextAreaElement => inspector(element).querySelector<HTMLTextAreaElement>('[data-rule="defaultValue"][data-rule-formula]')!;
+    inspector(element)
+      .querySelector<HTMLButtonElement>('[data-rule="defaultValue"][data-rule-mode="formula"]')!
+      .click();
+    const formulaBox = (): HTMLTextAreaElement =>
+      inspector(element).querySelector<HTMLTextAreaElement>('[data-rule="defaultValue"][data-rule-formula]')!;
     await until(() => inspector(element).querySelector('[data-rule="defaultValue"][data-rule-formula]'));
     const box = formulaBox();
     for (const formula of ["1", "12", "123", "1234"]) {
@@ -60,7 +66,9 @@ describe("a missing Logic model chunk under the Reads as line", () => {
     await until(() => inspector(element).querySelector("[data-inspector-title]")?.textContent?.length);
     inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     await until(() => inspector(element).querySelector('[data-rule="defaultValue"][data-rule-mode="formula"]'));
-    inspector(element).querySelector<HTMLButtonElement>('[data-rule="defaultValue"][data-rule-mode="formula"]')!.click();
+    inspector(element)
+      .querySelector<HTMLButtonElement>('[data-rule="defaultValue"][data-rule-mode="formula"]')!
+      .click();
     await until(() => inspector(element).querySelector('[data-rule="defaultValue"][data-rule-formula]'));
     const second = formulaBox();
     second.value = "5";

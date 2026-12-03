@@ -61,7 +61,8 @@ describe("docs/conformance-suite.md", () => {
       if (manifestAt !== -1) args.splice(manifestAt, 2);
       // One cheap vector per example: this checks that the example works, not the whole suite (the other tests do).
       const runsVectors = args.includes("--program");
-      if (runsVectors) args.push("--only", args.includes("--parity") || args.includes("--all") ? "CTL-01,PAR-04" : "CTL-01,ABI-01");
+      if (runsVectors)
+        args.push("--only", args.includes("--parity") || args.includes("--all") ? "CTL-01,PAR-04" : "CTL-01,ABI-01");
       let out = "";
       let err = "";
       const code = await runCli(args, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
@@ -71,8 +72,10 @@ describe("docs/conformance-suite.md", () => {
   }, 180_000);
 
   it("names the exit codes, statuses and host contract the code uses", () => {
-    for (const word of ["PASS", "FAIL", "WARN", "SKIP", "XFAIL", "XPASS", "ERROR", "INCONCLUSIVE"]) expect(doc).toContain(word);
-    for (const rule of ["Run `check` before persisting", "Serve only `public`", "Refuse on any problem", "Never 500"]) expect(doc).toContain(rule);
+    for (const word of ["PASS", "FAIL", "WARN", "SKIP", "XFAIL", "XPASS", "ERROR", "INCONCLUSIVE"])
+      expect(doc).toContain(word);
+    for (const rule of ["Run `check` before persisting", "Serve only `public`", "Refuse on any problem", "Never 500"])
+      expect(doc).toContain(rule);
     expect(doc).toContain("ADR 0151");
   });
 
@@ -89,22 +92,32 @@ describe("docs/conformance-suite.md", () => {
 
   it("uses root scripts that exist", () => {
     const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
-    for (const name of ["conformance-suite:build", "conformance-suite:typecheck", "conformance-suite:test", "conformance-suite:check"]) {
+    for (const name of [
+      "conformance-suite:build",
+      "conformance-suite:typecheck",
+      "conformance-suite:test",
+      "conformance-suite:check"
+    ]) {
       expect(scripts[name], name).toBeTypeOf("string");
       expect(doc).toContain(name);
     }
-    expect(scripts["ci"]).toContain("npm run submissions:test && npm run conformance-suite:typecheck && npm run conformance-suite:test");
+    expect(scripts["ci"]).toContain(
+      "npm run submissions:test && npm run conformance-suite:typecheck && npm run conformance-suite:test"
+    );
   });
 });
 
 describe(".github/workflows/ci.yml", () => {
   const text = read(".github/workflows/ci.yml");
-  const workflow = parseYaml(text) as { jobs: Record<string, { steps: Array<Record<string, unknown>>; "runs-on": string; needs?: unknown }> };
+  const workflow = parseYaml(text) as {
+    jobs: Record<string, { steps: Array<Record<string, unknown>>; "runs-on": string; needs?: unknown }>;
+  };
 
   it("is valid YAML whose jobs each have a runner and named steps", () => {
     for (const [name, job] of Object.entries(workflow.jobs)) {
       expect(job["runs-on"], name).toBeTruthy();
-      for (const step of job.steps) expect(step["uses"] ?? step["run"], `${name}: ${String(step["name"])}`).toBeTruthy();
+      for (const step of job.steps)
+        expect(step["uses"] ?? step["run"], `${name}: ${String(step["name"])}`).toBeTruthy();
     }
   });
 
@@ -124,7 +137,9 @@ describe(".github/workflows/ci.yml", () => {
     const gate = workflow.jobs["ci-ok"] as { needs?: unknown; if?: string } | undefined;
     expect(gate).toBeDefined();
     expect(gate!.if).toBe("always()");
-    const others = Object.keys(workflow.jobs).filter((name) => name !== "ci-ok").sort();
+    const others = Object.keys(workflow.jobs)
+      .filter((name) => name !== "ci-ok")
+      .sort();
     expect([...(gate!.needs as string[])].sort()).toEqual(others);
   });
 
@@ -138,7 +153,10 @@ describe(".github/workflows/ci.yml", () => {
 
 describe(".github/workflows/jvm.yml", () => {
   it("starts only by hand, and ci.yml holds no JVM job", () => {
-    const jvm = parseYaml(read(".github/workflows/jvm.yml")) as { on: Record<string, unknown>; jobs: Record<string, unknown> };
+    const jvm = parseYaml(read(".github/workflows/jvm.yml")) as {
+      on: Record<string, unknown>;
+      jobs: Record<string, unknown>;
+    };
     expect(Object.keys(jvm.on)).toEqual(["workflow_dispatch"]);
     expect(Object.keys(jvm.jobs).sort()).toEqual(["jvm", "jvm-runtime"]);
     const ci = parseYaml(read(".github/workflows/ci.yml")) as { jobs: Record<string, unknown> };
@@ -146,7 +164,14 @@ describe(".github/workflows/jvm.yml", () => {
   });
 });
 
-type Job = { concurrency?: { group?: string; "cancel-in-progress"?: boolean }; if?: string; needs?: unknown; permissions?: Record<string, string>; steps?: Array<Record<string, unknown>>; "timeout-minutes"?: number };
+type Job = {
+  concurrency?: { group?: string; "cancel-in-progress"?: boolean };
+  if?: string;
+  needs?: unknown;
+  permissions?: Record<string, string>;
+  steps?: Array<Record<string, unknown>>;
+  "timeout-minutes"?: number;
+};
 type Workflow = { on: Record<string, unknown>; jobs: Record<string, Job> };
 const workflowFile = (file: string): Workflow => parseYaml(read(`.github/workflows/${file}`)) as Workflow;
 const runsOf = (job: Job): string => (job.steps ?? []).map((step) => String(step["run"] ?? "")).join("\n");
@@ -235,7 +260,11 @@ describe("the release workflows", () => {
           const inputs = (step["with"] ?? {}) as Record<string, unknown>;
           const where = `${file}: ${name}: ${String(step["name"] ?? uses)}`;
           expect(uses, where).not.toMatch(/^actions\/cache/);
-          if (uses.startsWith("actions/setup-node@") || uses.startsWith("actions/setup-python@") || uses.startsWith("actions/setup-java@")) {
+          if (
+            uses.startsWith("actions/setup-node@") ||
+            uses.startsWith("actions/setup-python@") ||
+            uses.startsWith("actions/setup-java@")
+          ) {
             expect(inputs["cache"], where).toBeUndefined();
           }
           if (uses.startsWith("actions/setup-node@")) {
@@ -255,11 +284,18 @@ describe("the release workflows", () => {
     expect(publish.permissions?.["id-token"]).toBe("write");
     expect(read(".github/workflows/release-npm.yml")).not.toMatch(/secrets\.|NODE_AUTH_TOKEN/);
     const steps = publish.steps ?? [];
-    const install = steps.findIndex((step) => /npm install --global npm@(\d+)\.(\d+)\.(\d+)\b/.test(String(step["run"] ?? "")));
+    const install = steps.findIndex((step) =>
+      /npm install --global npm@(\d+)\.(\d+)\.(\d+)\b/.test(String(step["run"] ?? ""))
+    );
     const publishing = steps.findIndex((step) => String(step["run"] ?? "").includes("npm publish "));
     expect(install, "a step installs a pinned npm").toBeGreaterThan(-1);
     expect(install).toBeLessThan(publishing);
-    const [, major, minor, patch] = /npm@(\d+)\.(\d+)\.(\d+)/.exec(String(steps[install]!["run"]))!.map(Number) as [number, number, number, number];
+    const [, major, minor, patch] = /npm@(\d+)\.(\d+)\.(\d+)/.exec(String(steps[install]!["run"]))!.map(Number) as [
+      number,
+      number,
+      number,
+      number
+    ];
     // Trusted publishing needs npm 11.5.1 or later.
     expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(11_005_001);
   });
@@ -302,7 +338,9 @@ describe("the workflows' runners", () => {
   it("name a pinned image, never a moving -latest label", () => {
     const dir = join(REPO_ROOT, ".github/workflows");
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".yml"))) {
-      const workflow = parseYaml(read(`.github/workflows/${file}`)) as { jobs: Record<string, { "runs-on"?: unknown }> };
+      const workflow = parseYaml(read(`.github/workflows/${file}`)) as {
+        jobs: Record<string, { "runs-on"?: unknown }>;
+      };
       for (const [name, job] of Object.entries(workflow.jobs)) {
         expect(String(job["runs-on"]), `${file}: ${name}`).not.toMatch(/-latest\b/);
       }

@@ -15,8 +15,7 @@
  */
 const NoopElementBase = class {} as unknown as typeof HTMLElement;
 
-export const HTMLElementBase: typeof HTMLElement =
-  typeof HTMLElement === "undefined" ? NoopElementBase : HTMLElement;
+export const HTMLElementBase: typeof HTMLElement = typeof HTMLElement === "undefined" ? NoopElementBase : HTMLElement;
 
 /** Whether this environment has a custom-element registry to define elements against. */
 export function canDefineCustomElements(): boolean {
@@ -33,7 +32,11 @@ export function canDefineCustomElements(): boolean {
 export function adoptPreUpgradeProperties(element: HTMLElement): void {
   const target = element as unknown as Record<string, unknown>;
   const seen = new Set<string>();
-  for (let proto = Object.getPrototypeOf(element) as object | null; proto && proto !== HTMLElementBase.prototype; proto = Object.getPrototypeOf(proto) as object | null) {
+  for (
+    let proto = Object.getPrototypeOf(element) as object | null;
+    proto && proto !== HTMLElementBase.prototype;
+    proto = Object.getPrototypeOf(proto) as object | null
+  ) {
     for (const name of Object.getOwnPropertyNames(proto)) {
       if (seen.has(name)) {
         continue;

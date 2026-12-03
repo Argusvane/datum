@@ -41,12 +41,15 @@ const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!
 const inspectorEl = (element: DatumFormBuilderElement) =>
   shell(element).querySelector("datum-builder-properties")! as HTMLElement & { inspectorTab: string };
 const inspector = (element: DatumFormBuilderElement): ShadowRoot => inspectorEl(element).shadowRoot!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
 const box = (element: DatumFormBuilderElement, path: string): HTMLInputElement =>
   inspector(element).querySelector<HTMLInputElement>(`input[data-prop="${path}"]`)!;
-const apply = (element: DatumFormBuilderElement): HTMLButtonElement => inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!;
+const apply = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!;
 const configOf = (element: DatumFormBuilderElement, id: string): Record<string, unknown> =>
-  (element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === id)!.configuration ?? {}) as Record<string, unknown>;
+  (element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === id)!
+    .configuration ?? {}) as Record<string, unknown>;
 
 async function select(element: DatumFormBuilderElement, id: string): Promise<void> {
   element.builder!.controller.select(id);
@@ -66,7 +69,9 @@ function press(target: HTMLElement, key: string): void {
 /** Counts the paints of every builder panel but the inspector, by their prototypes' `render`. */
 function countOtherPaints(element: DatumFormBuilderElement): { count: () => number; restore: () => void } {
   const panels = [...shell(element).querySelectorAll("*")].filter(
-    (node) => node.tagName.toLowerCase().startsWith("datum-builder-") && node.tagName.toLowerCase() !== "datum-builder-properties"
+    (node) =>
+      node.tagName.toLowerCase().startsWith("datum-builder-") &&
+      node.tagName.toLowerCase() !== "datum-builder-properties"
   );
   const protos = [...new Set(panels.map((panel) => Object.getPrototypeOf(panel) as { render?: () => void }))].filter(
     (proto) => typeof proto.render === "function"
@@ -310,7 +315,9 @@ describe("the delete confirmation's references", () => {
     await select(element, "subscribe");
     inspector(element).querySelector<HTMLButtonElement>("[data-inspector-delete]")!.click();
     const dialog = inspector(element).querySelector<HTMLElement>("[data-delete-prompt]")!;
-    const lines = [...dialog.querySelectorAll<HTMLElement>("[data-confirm-dependents] li")].map((line) => line.textContent);
+    const lines = [...dialog.querySelectorAll<HTMLElement>("[data-confirm-dependents] li")].map(
+      (line) => line.textContent
+    );
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("Email");
     expect(dialog.textContent).toContain("1 other place uses it");
@@ -376,7 +383,11 @@ describe("Enter in Label", () => {
     expect(active!.classList.contains("property-help-toggle")).toBe(false);
     expect(active!.matches("input, select, textarea, button")).toBe(true);
     // The control right after Label in the panel, as drawn.
-    const controls = [...inspector(element).querySelectorAll<HTMLElement>(".inspector-body input, .inspector-body select, .inspector-body textarea, .inspector-body button")].filter(
+    const controls = [
+      ...inspector(element).querySelectorAll<HTMLElement>(
+        ".inspector-body input, .inspector-body select, .inspector-body textarea, .inspector-body button"
+      )
+    ].filter(
       (control) => !control.classList.contains("property-help-toggle") && !(control as HTMLButtonElement).disabled
     );
     expect(controls[controls.indexOf(box(element, "label")) + 1]).toBe(active);

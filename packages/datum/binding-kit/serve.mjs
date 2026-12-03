@@ -36,21 +36,59 @@ iframe{width:100%;height:80vh;border:1px solid #ccc;background:#fff}</style></he
 export async function serve(binding, { port } = {}) {
   const pkg = typeof binding === "string" ? resolveBinding(binding) : binding;
   if (!pkg.entry) throw new Error(`bindings/${pkg.id} has no binding module yet`);
-  const built = await buildRun({ binding: pkg.entry, name: pkg.id, extraEntries: { kit: join(here, "host", "entry.ts") }, esbuild: loadEsbuild(), shared: true });
+  const built = await buildRun({
+    binding: pkg.entry,
+    name: pkg.id,
+    extraEntries: { kit: join(here, "host", "entry.ts") },
+    esbuild: loadEsbuild(),
+    shared: true
+  });
   const files = built.files;
-  files.set("kit/kit-page.js", { contents: readFileSync(join(here, "page", "kit-page.js")), type: "text/javascript; charset=utf-8" });
-  files.set("kit/view.js", { contents: readFileSync(join(here, "page", "view.js")), type: "text/javascript; charset=utf-8" });
+  files.set("kit/kit-page.js", {
+    contents: readFileSync(join(here, "page", "kit-page.js")),
+    type: "text/javascript; charset=utf-8"
+  });
+  files.set("kit/view.js", {
+    contents: readFileSync(join(here, "page", "view.js")),
+    type: "text/javascript; charset=utf-8"
+  });
   files.set("kit/view.html", html(VIEW));
-  files.set("kit/config.json", json({ id: pkg.id, assets: assetsOf(pkg), bodyClass: pkg.assets.bodyClass, lang: pkg.assets.lang, urls: { kitUrl: built.urlOf("kit"), hostUrl: built.hostUrl, bindingUrl: built.bindingUrl } }));
-  const cases = [...loadReferences(pkg).map((c) => ({ ...c, tier: 1 })), ...loadTier2(pkg).map((c) => ({ ...c, tier: 2, html: "" }))];
+  files.set(
+    "kit/config.json",
+    json({
+      id: pkg.id,
+      assets: assetsOf(pkg),
+      bodyClass: pkg.assets.bodyClass,
+      lang: pkg.assets.lang,
+      urls: { kitUrl: built.urlOf("kit"), hostUrl: built.hostUrl, bindingUrl: built.bindingUrl }
+    })
+  );
+  const cases = [
+    ...loadReferences(pkg).map((c) => ({ ...c, tier: 1 })),
+    ...loadTier2(pkg).map((c) => ({ ...c, tier: 2, html: "" }))
+  ];
   for (const entry of cases) {
-    files.set(`kit/cases/${entry.id}.json`, json({ meta: entry.meta, html: entry.html, definition: entry.meta.components || entry.meta.definition ? definitionOf(entry.meta, entry.id) : undefined }));
+    files.set(
+      `kit/cases/${entry.id}.json`,
+      json({
+        meta: entry.meta,
+        html: entry.html,
+        definition: entry.meta.components || entry.meta.definition ? definitionOf(entry.meta, entry.id) : undefined
+      })
+    );
     files.set(`kit/${entry.id}.html`, html(compare(entry.id)));
   }
   const index = `<!doctype html><meta charset="utf-8"><title>${pkg.id} reference cases</title><body style="font:14px system-ui;padding:16px"><h1>${pkg.id}: ${cases.length} case(s)</h1><ul>${cases.map((c) => `<li><a href="${RUN_PREFIX}kit/${c.id}.html">${c.tier === 2 ? "tier 2: " : ""}${c.id}</a> <small>${c.meta.note ?? c.meta.source ?? ""}</small></li>`).join("")}</ul></body>`;
   files.set("kit/index.html", html(index));
   const server = await startServer({ port: port ?? (await pickPort()), roots: pkg.isDatum ? [] : [pkg.dir], files });
-  return { port: server.port, url: `http://127.0.0.1:${server.port}${RUN_PREFIX}kit/index.html`, close: async () => { await server.close(); built.dispose(); } };
+  return {
+    port: server.port,
+    url: `http://127.0.0.1:${server.port}${RUN_PREFIX}kit/index.html`,
+    close: async () => {
+      await server.close();
+      built.dispose();
+    }
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -61,8 +99,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 2;
   } else {
     serve(at("--binding"), { port: at("--port") ? Number(at("--port")) : undefined }).then(
-      (server) => { console.log(`serving ${at("--binding")} at ${server.url}\n(Ctrl-C stops it)`); process.once("SIGINT", () => server.close().finally(() => process.exit(0))); },
-      (error) => { console.error(`serve: ${error?.stack ?? error}`); process.exitCode = 4; }
+      (server) => {
+        console.log(`serving ${at("--binding")} at ${server.url}\n(Ctrl-C stops it)`);
+        process.once("SIGINT", () => server.close().finally(() => process.exit(0)));
+      },
+      (error) => {
+        console.error(`serve: ${error?.stack ?? error}`);
+        process.exitCode = 4;
+      }
     );
   }
 }

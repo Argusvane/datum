@@ -41,14 +41,29 @@ function reportOf(id) {
   const knownBehaviour = count(behaviour, "known");
   const knownConformance = total.known ?? 0;
   const facts = {
-    behaviour: { pass: count(behaviour, "pass"), fail: count(behaviour, "fail"), skip: count(behaviour, "skip"), ...(knownBehaviour > 0 ? { known: knownBehaviour } : {}) },
-    conformance: { pass: total.pass, fail: total.fail, skip: total.skip, pending: total.pending, ...(knownConformance > 0 ? { known: knownConformance } : {}) },
+    behaviour: {
+      pass: count(behaviour, "pass"),
+      fail: count(behaviour, "fail"),
+      skip: count(behaviour, "skip"),
+      ...(knownBehaviour > 0 ? { known: knownBehaviour } : {})
+    },
+    conformance: {
+      pass: total.pass,
+      fail: total.fail,
+      skip: total.skip,
+      pending: total.pending,
+      ...(knownConformance > 0 ? { known: knownConformance } : {})
+    },
     browser: String(conformance.browser).split(" ")[0],
     measuredOn: String(conformance.startedAt).slice(0, 10)
   };
   const knownDefects = [
-    ...behaviour.filter((entry) => entry.status === "known").map((entry) => ({ suite: "behaviour", case: entry.id, reason: entry.known })),
-    ...conformance.cases.filter((entry) => entry.status === "known").map((entry) => ({ suite: "conformance", case: entry.id, reason: entry.known }))
+    ...behaviour
+      .filter((entry) => entry.status === "known")
+      .map((entry) => ({ suite: "behaviour", case: entry.id, reason: entry.known })),
+    ...conformance.cases
+      .filter((entry) => entry.status === "known")
+      .map((entry) => ({ suite: "conformance", case: entry.id, reason: entry.known }))
   ];
   if (knownDefects.length > 0) facts.knownDefects = knownDefects;
   if (id !== "datum") {
@@ -71,7 +86,12 @@ for (const id of ["datum", ...REFERENCE_BINDINGS]) {
     const meta = JSON.parse(readFileSync(join(root, "bindings", id, "package.json"), "utf8")).datumBinding;
     const sizes = JSON.parse(readFileSync(join(root, "bindings", id, "dist", "sizes.json"), "utf8"));
     const esm = sizes.find((entry) => entry.file === meta.bundle.replace(/^.*\//, ""));
-    out[id] = { release: meta.release, budgetKb: meta.budgetKb, gzipKb: Math.round((esm.gzip / 1024) * 10) / 10, ...facts };
+    out[id] = {
+      release: meta.release,
+      budgetKb: meta.budgetKb,
+      gzipKb: Math.round((esm.gzip / 1024) * 10) / 10,
+      ...facts
+    };
   } else out[id] = facts;
 }
 writeFileSync(join(site, "src", "binding-facts.json"), `${JSON.stringify(out, null, 2)}\n`);

@@ -45,12 +45,19 @@ function designedLayout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
 
-async function mount(definition: FormDefinition = withScopes(), setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
+async function mount(
+  definition: FormDefinition = withScopes(),
+  setup?: (element: DatumFormBuilderElement) => void
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   setup?.(element);
@@ -64,7 +71,8 @@ type VariablesPanel = HTMLElement & { syntax: "rules" | "placeholders" | undefin
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 const stripItem = (element: DatumFormBuilderElement, panel: string): HTMLButtonElement =>
   shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
-const panel = (element: DatumFormBuilderElement): VariablesPanel => shell(element).querySelector("datum-builder-variables-panel") as VariablesPanel;
+const panel = (element: DatumFormBuilderElement): VariablesPanel =>
+  shell(element).querySelector("datum-builder-variables-panel") as VariablesPanel;
 const panelRoot = (element: DatumFormBuilderElement): ShadowRoot => panel(element).shadowRoot!;
 const refs = (element: DatumFormBuilderElement): string[] =>
   [...panelRoot(element).querySelectorAll<HTMLElement>("[data-variable]")].map((row) => row.dataset.variable!);

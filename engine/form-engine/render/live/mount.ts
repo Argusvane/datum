@@ -123,7 +123,9 @@ export * from "./mount-types.js";
 /** The parts of a stored ISO `YYYY-MM-DD` date; empty strings for anything else. */
 function isoDateParts(value: unknown): DateParts {
   const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  return match ? { year: match[1] as string, month: match[2] as string, day: match[3] as string } : { year: "", month: "", day: "" };
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
 }
 
 /** The runtime changes that change what is drawn. */
@@ -177,7 +179,9 @@ function readyBudgetOf(asked: unknown, bindingId: string): number | undefined {
     return undefined;
   }
   if (typeof asked !== "number" || Number.isNaN(asked) || asked < 0) {
-    console.warn(`[binding ${bindingId}] readyBudgetMs must be a duration in ms of 0 or more, or Infinity for none; ${String(asked)} is not, so ${READY_BUDGET_MS} ms is used.`);
+    console.warn(
+      `[binding ${bindingId}] readyBudgetMs must be a duration in ms of 0 or more, or Infinity for none; ${String(asked)} is not, so ${READY_BUDGET_MS} ms is used.`
+    );
     return READY_BUDGET_MS;
   }
   return Math.min(asked, LONGEST_TIMER_MS);
@@ -202,7 +206,11 @@ function adapterIdOf(adapter: object): number {
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return value !== null && (typeof value === "object" || typeof value === "function") && typeof (value as { then?: unknown }).then === "function";
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
 }
 
 /** A source's state as a field's hook: loading, failed, or cut to the cap; nothing when it answered plainly. */
@@ -223,7 +231,11 @@ function defaultFocusTarget(root: ShadowRoot, wrapper: HTMLElement, state: Field
   if (byId instanceof HTMLElement && wrapper.contains(byId)) {
     return byId;
   }
-  return wrapper.querySelector<HTMLElement>("input:not([type='hidden']), select, textarea, button, [tabindex]:not([tabindex='-1'])") ?? undefined;
+  return (
+    wrapper.querySelector<HTMLElement>(
+      "input:not([type='hidden']), select, textarea, button, [tabindex]:not([tabindex='-1'])"
+    ) ?? undefined
+  );
 }
 
 // ── mountLive ──────────────────────────────────────────────────────────────────────────────
@@ -236,7 +248,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   const host: EventTarget = options.host ?? root.host;
   /** How long a field's `ready` may take; `undefined` when it may take as long as it takes. */
   const budgetMs = readyBudgetOf(options.readyBudgetMs, binding.id);
-  const pack: LanguagePack | undefined = binding.texts !== undefined || binding.messages !== undefined ? { texts: binding.texts, messages: binding.messages } : undefined;
+  const pack: LanguagePack | undefined =
+    binding.texts !== undefined || binding.messages !== undefined
+      ? { texts: binding.texts, messages: binding.messages }
+      : undefined;
   const litOptions = options.creationScope !== undefined ? { creationScope: options.creationScope } : undefined;
 
   // ── State the draws share ──
@@ -349,7 +364,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   };
 
   const error = (detail: BindingErrorDetail): void => {
-    console.error(`[binding ${binding.id}] ${detail.hook}${detail.id !== undefined ? ` on "${detail.id}"` : ""}: ${detail.message}`);
+    console.error(
+      `[binding ${binding.id}] ${detail.hook}${detail.id !== undefined ? ` on "${detail.id}"` : ""}: ${detail.message}`
+    );
     emit(BINDING_ERROR_EVENT, detail);
   };
 
@@ -364,7 +381,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     unsupported.add(entry);
   };
 
-  const reportCapabilities = (id: string, adapter: Pick<Adapter, "capabilities"> | undefined, used: readonly DrawingCapabilityId[]): void => {
+  const reportCapabilities = (
+    id: string,
+    adapter: Pick<Adapter, "capabilities"> | undefined,
+    used: readonly DrawingCapabilityId[]
+  ): void => {
     for (const capability of used) {
       if (capabilityOf(adapter, capability) !== "none") {
         continue;
@@ -404,12 +425,20 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     return call("when", typeof key === "string" ? key : undefined, () => adapter.when(state)) === true;
   };
 
-  const resolve = <A extends Adapter>(kind: A["kind"], type: string, base: string, state?: unknown): ResolvedAdapter<A> | undefined =>
-    resolveAdapter<A>(binding, datum, kind, type, base, state, whenHolds);
+  const resolve = <A extends Adapter>(
+    kind: A["kind"],
+    type: string,
+    base: string,
+    state?: unknown
+  ): ResolvedAdapter<A> | undefined => resolveAdapter<A>(binding, datum, kind, type, base, state, whenHolds);
 
   const words = (): Words => {
     const locale = runtime.state().locale;
-    return createFormTextResolver(locale, options.texts, undefined, { translations: runtime.translations?.(), catalog: runtime.translationCatalog?.(), pack });
+    return createFormTextResolver(locale, options.texts, undefined, {
+      translations: runtime.translations?.(),
+      catalog: runtime.translationCatalog?.(),
+      pack
+    });
   };
 
   const formElement = (): HTMLFormElement | null => {
@@ -442,7 +471,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       return false;
     }
     for (const feature of features) {
-      if (feature.focusErrors && call(`${feature.id}.focusErrors`, undefined, () => feature.focusErrors?.(context)) === true) {
+      if (
+        feature.focusErrors &&
+        call(`${feature.id}.focusErrors`, undefined, () => feature.focusErrors?.(context)) === true
+      ) {
         return true;
       }
     }
@@ -457,7 +489,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }
     const owner = target.targetComponentId ?? target.componentId;
     for (const feature of features) {
-      if (feature.focusOwner && call(`${feature.id}.focusOwner`, owner, () => feature.focusOwner?.(owner, context)) === true) {
+      if (
+        feature.focusOwner &&
+        call(`${feature.id}.focusOwner`, owner, () => feature.focusOwner?.(owner, context)) === true
+      ) {
         return true;
       }
     }
@@ -485,7 +520,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (field.state.reveal.length > 0) {
       let changed = false;
       for (const feature of features) {
-        if (feature.reveal && call(`${feature.id}.reveal`, key, () => feature.reveal?.(field.state.reveal, context)) === true) {
+        if (
+          feature.reveal &&
+          call(`${feature.id}.reveal`, key, () => feature.reveal?.(field.state.reveal, context)) === true
+        ) {
           changed = true;
         }
       }
@@ -574,7 +612,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (steps.length > 0) {
       let changed = false;
       for (const feature of features) {
-        if (feature.reveal && call(`${feature.id}.reveal`, componentId, () => feature.reveal?.(steps, context)) === true) {
+        if (
+          feature.reveal &&
+          call(`${feature.id}.reveal`, componentId, () => feature.reveal?.(steps, context)) === true
+        ) {
           changed = true;
         }
       }
@@ -627,13 +668,20 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       return;
     }
     // A newer build carries this one's change; nothing after unmount or a failure.
-    const ticket = hold(newest(builds, "build"), holds(() => mounted && !failed));
+    const ticket = hold(
+      newest(builds, "build"),
+      holds(() => mounted && !failed)
+    );
     const renderMode = mode === "readonly" ? "readonly" : "interactive";
     let answered = false;
     /** The runtime's output; a runtime that throws before the build has a promise (its `errors()` broken) rejects it the same way. */
     const outputOf = (provisional: boolean): Promise<RenderOutput> => {
       try {
-        return buildRuntimeRenderOutput(runtime, renderMode, { ...renderOptions(), answerMemo, ...(provisional ? { provisional: true } : {}) });
+        return buildRuntimeRenderOutput(runtime, renderMode, {
+          ...renderOptions(),
+          answerMemo,
+          ...(provisional ? { provisional: true } : {})
+        });
       } catch (thrown) {
         return Promise.reject(thrown);
       }
@@ -749,7 +797,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }
     let shared: Promise<unknown> | undefined;
     // The hooks run a microtask later: none once the form is unmounted (or the field's wrapper replaced) meanwhile.
-    const bindingReady = (): Promise<unknown> => (shared ??= Promise.resolve().then(() => (mounted ? binding.ready?.(root) : undefined)));
+    const bindingReady = (): Promise<unknown> =>
+      (shared ??= Promise.resolve().then(() => (mounted ? binding.ready?.(root) : undefined)));
     const waits = added.map((field) => {
       const instance = instances.get(field.key);
       if (!instance) {
@@ -757,7 +806,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       }
       trace("ready", field.key);
       const ready = field.adapter?.ready
-        ? Promise.resolve().then(() => (mounted && instances.get(field.key) === instance ? field.adapter?.ready?.(instance.wrapper) : undefined))
+        ? Promise.resolve().then(() =>
+            mounted && instances.get(field.key) === instance ? field.adapter?.ready?.(instance.wrapper) : undefined
+          )
         : field.adapter
           ? bindingReady()
           : Promise.resolve();
@@ -848,14 +899,23 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     const a11y = model.accessibility;
     const showErrors = d.output.meta.presentation.showInlineErrors;
     const errors = showErrors ? [...(model.errorMessages ?? [])] : [];
-    const notices = (model.notices ?? []).map((notice) => ({ code: notice.code, severity: notice.severity, message: notice.message }));
-    const description = typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
+    const notices = (model.notices ?? []).map((notice) => ({
+      code: notice.code,
+      severity: notice.severity,
+      message: notice.message
+    }));
+    const description =
+      typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
     const hintId = description !== undefined ? (a11y.descriptionId ?? `${a11y.fieldId}__description`) : undefined;
     const errorId = errors.length > 0 ? (a11y.errorId ?? `${a11y.fieldId}__error`) : undefined;
     // The worked-out line is its own element under the engine's id (the adapter's, else the renderer's).
     const workedOutText = model.workedOut === true ? d.words("workedOut") : "";
     const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
-    const describedBy = a11y.ariaDescribedBy.filter((id) => (id !== a11y.errorId || errorId !== undefined) && (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined));
+    const describedBy = a11y.ariaDescribedBy.filter(
+      (id) =>
+        (id !== a11y.errorId || errorId !== undefined) &&
+        (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
+    );
     if (hintId !== undefined && !describedBy.includes(hintId)) {
       describedBy.unshift(hintId);
     }
@@ -898,7 +958,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       pending: model.pending === true,
       ...(source !== undefined ? { source } : {}),
       busy: d.form.busy,
-      overLimit: model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
+      overLimit:
+        model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
       locale: d.form.locale,
       dir: d.form.dir,
       classNames: model.classNames,
@@ -1008,15 +1069,23 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
    */
   function onSubmit(event: Event): void {
     event.preventDefault();
-    if (!mounted || failed || mode !== "interactive" || busy() === "submitting" || lastOutput?.meta.journey !== undefined) {
+    if (
+      !mounted ||
+      failed ||
+      mode !== "interactive" ||
+      busy() === "submitting" ||
+      lastOutput?.meta.journey !== undefined
+    ) {
       return;
     }
     const check = runtime.validate?.();
     if (check) {
-      check.then(
-        () => updated().then(() => (mounted ? focusErrors() : false)),
-        (thrown: unknown) => error({ hook: "validate", message: messageOf(thrown) })
-      ).catch(() => undefined);
+      check
+        .then(
+          () => updated().then(() => (mounted ? focusErrors() : false)),
+          (thrown: unknown) => error({ hook: "validate", message: messageOf(thrown) })
+        )
+        .catch(() => undefined);
     }
   }
 
@@ -1052,7 +1121,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }
     const drawnParts = (drawn as Partial<DateFieldState>).parts ?? isoDateParts(drawn.value);
     const current = isoDateParts(stored);
-    const pick = (part: keyof DateParts): string => (reported[part] !== drawnParts[part] ? reported[part] : current[part]);
+    const pick = (part: keyof DateParts): string =>
+      reported[part] !== drawnParts[part] ? reported[part] : current[part];
     return { year: pick("year"), month: pick("month"), day: pick("day") };
   }
 
@@ -1094,7 +1164,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
             : (() => {
                 // A year typed in fewer than four digits is no year yet, as the runtime's own reading has it.
                 const whole = parts.year.trim().length >= 4 && parts.month.trim() !== "" && parts.day.trim() !== "";
-                const answer = whole ? `${parts.year.trim()}-${parts.month.trim().padStart(2, "0")}-${parts.day.trim().padStart(2, "0")}` : "";
+                const answer = whole
+                  ? `${parts.year.trim()}-${parts.month.trim().padStart(2, "0")}-${parts.day.trim().padStart(2, "0")}`
+                  : "";
                 runtime.setValue(path, answer, isInterim ? { interim: true } : undefined);
                 return answer;
               })();
@@ -1102,7 +1174,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           writingParts = false;
         }
         if (parts.year.trim() !== "" || parts.month.trim() !== "" || parts.day.trim() !== "") {
-          typed.set(key, { parts: { year: parts.year.trim(), month: parts.month.trim(), day: parts.day.trim() }, composed, path });
+          typed.set(key, {
+            parts: { year: parts.year.trim(), month: parts.month.trim(), day: parts.day.trim() },
+            composed,
+            path
+          });
         } else {
           typed.delete(key);
         }
@@ -1126,7 +1202,13 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       }
       const current = fieldsByKey.get(key)?.state;
       // A submission in flight takes no answer: the fields are inert, and a browser without `inert` is refused here.
-      return mode === "interactive" && busy() !== "submitting" && current !== undefined && !current.readOnly && !current.disabled;
+      return (
+        mode === "interactive" &&
+        busy() !== "submitting" &&
+        current !== undefined &&
+        !current.readOnly &&
+        !current.disabled
+      );
     };
     const refuse = (drawBack: boolean): boolean => {
       if (takes()) {
@@ -1190,7 +1272,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   }
 
   function list(items: readonly Item[]): TemplateResult {
-    return html`${repeat(items, (item) => item.key, (item) => item.template)}`;
+    return html`${repeat(
+      items,
+      (item) => item.key,
+      (item) => item.template
+    )}`;
   }
 
   /** A drawn node as one keyed item of its container. */
@@ -1200,7 +1286,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   /** The items drawn keyed by the renderer, for an adapter that draws one element per child. */
   function eachItemOf(items: readonly GroupItem[]): GroupState["eachItem"] {
-    return (draw) => html`${repeat(items, (item) => item.key, (item) => draw(item))}`;
+    return (draw) =>
+      html`${repeat(
+        items,
+        (item) => item.key,
+        (item) => draw(item)
+      )}`;
   }
 
   /** The renderer's note in place of a component nothing draws. */
@@ -1240,7 +1331,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       for (const feature of features) {
         if (feature.fieldEvents) {
           const current = on;
-          on = call(`${feature.id}.fieldEvents`, node.key, () => feature.fieldEvents?.(current, adapted, node, d)) ?? current;
+          on =
+            call(`${feature.id}.fieldEvents`, node.key, () => feature.fieldEvents?.(current, adapted, node, d)) ??
+            current;
         }
       }
       const events = guarded(on, node.key);
@@ -1251,8 +1344,14 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         break;
       }
       // The binding's template threw: Datum's draws the field, if it has another for it.
-      const fallback = datum !== binding ? resolveAdapter<FieldAdapter>(datum, undefined, "field", node.type, node.base, state, whenHolds) : undefined;
-      resolved = fallback && fallback.adapter !== adapter ? { ...fallback, from: fallback.from === "binding" ? "datum" : "datum-base" } : undefined;
+      const fallback =
+        datum !== binding
+          ? resolveAdapter<FieldAdapter>(datum, undefined, "field", node.type, node.base, state, whenHolds)
+          : undefined;
+      resolved =
+        fallback && fallback.adapter !== adapter
+          ? { ...fallback, from: fallback.from === "binding" ? "datum" : "datum-base" }
+          : undefined;
     }
     const fallbackDrawn = resolved !== undefined && (resolved.from === "datum" || resolved.from === "datum-base");
     if (resolved === undefined || content === undefined) {
@@ -1273,7 +1372,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       via: adapter && resolved ? resolved.via : node.type
     };
     drawn.push(record);
-    drawnBy.set(node.key, { from: record.from, via: record.via, ...(adapter?.name !== undefined ? { name: adapter.name } : {}) });
+    drawnBy.set(node.key, {
+      from: record.from,
+      via: record.via,
+      ...(adapter?.name !== undefined ? { name: adapter.name } : {})
+    });
     const known = adapter !== undefined && content !== undefined;
     let inner: TemplateResult = known ? (content as TemplateResult) : unknownNote(node.type, d);
     const canvas = options.canvasHooks?.decorateField;
@@ -1283,7 +1386,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     // What the renderer itself draws in the wrapper, after the adapter's drawing: the worked-out
     // line an adapter does not draw (it keeps the id `describedBy` names), then the features'.
     const extras: View[] = [];
-    if (used.workedOut !== undefined && used.workedOutId !== undefined && (!known || capabilityOf(adapter, "workedOut") !== "drawn")) {
+    if (
+      used.workedOut !== undefined &&
+      used.workedOutId !== undefined &&
+      (!known || capabilityOf(adapter, "workedOut") !== "drawn")
+    ) {
       extras.push(html`<p class="datum-live-worked-out" id=${used.workedOutId} data-worked-out>${used.workedOut}</p>`);
     }
     for (const feature of features) {
@@ -1314,7 +1421,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     return { key: `${node.key}@${adapter ? adapterIdOf(adapter) : "unknown"}`, template };
   }
 
-  function groupStateOf(node: PresentationGroup, slots: GroupState["slots"], d: DrawContext, given?: readonly GroupItem[]): GroupState {
+  function groupStateOf(
+    node: PresentationGroup,
+    slots: GroupState["slots"],
+    d: DrawContext,
+    given?: readonly GroupItem[]
+  ): GroupState {
     // Without the children drawn one by one, a slot is an item.
     const items = given ?? slots.map((slot) => ({ key: slot.slotId, content: slot.content }));
     const hintId = node.hint !== undefined ? `${node.model.accessibility.fieldId}__description` : undefined;
@@ -1345,13 +1457,21 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     };
   }
 
-  function containerWrapper(node: ContainerNode, base: string, content: View, onKeydown?: (event: KeyboardEvent) => void, fallback = false): TemplateResult {
+  function containerWrapper(
+    node: ContainerNode,
+    base: string,
+    content: View,
+    onKeydown?: (event: KeyboardEvent) => void,
+    fallback = false
+  ): TemplateResult {
     return html`<div class="datum-live-container" data-container-id=${node.id} data-kind=${base} ?data-fallback=${fallback && datum !== binding} @keydown=${onKeydown ?? nothing}>${content}</div>`;
   }
 
   /** A region Datum's hook drew inside another binding, tinted by the binding's `fallbackTokens`. */
   function fallbackRegion(view: View): View {
-    return datum === binding || view === nothing ? view : html`<div class="datum-live-fallback" data-fallback>${view}</div>`;
+    return datum === binding || view === nothing
+      ? view
+      : html`<div class="datum-live-fallback" data-fallback>${view}</div>`;
   }
 
   function drawGroup(node: PresentationGroup, d: DrawContext): Item {
@@ -1359,12 +1479,21 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     // Every child is drawn once, on its own: a slot is its children keyed, a list's items are the same drawings.
     const slotItems = node.slots.map((slot) =>
       slot.children.length === 0 && empty
-        ? [{ key: `${slot.slotId}@empty`, content: html`${call("emptySlot", node.key, () => empty({ containerId: node.id, slotId: slot.slotId })) ?? nothing}` }]
+        ? [
+            {
+              key: `${slot.slotId}@empty`,
+              content: html`${call("emptySlot", node.key, () => empty({ containerId: node.id, slotId: slot.slotId })) ?? nothing}`
+            }
+          ]
         : d.items(slot.children)
     );
     const slots = node.slots.map((slot, index) => ({
       slotId: slot.slotId,
-      content: html`${repeat(slotItems[index] ?? [], (item) => item.key, (item) => item.content)}`
+      content: html`${repeat(
+        slotItems[index] ?? [],
+        (item) => item.key,
+        (item) => item.content
+      )}`
     }));
     const children = html`${slots.map((slot) => slot.content)}`;
     const state = groupStateOf(node, slots, d, slotItems.flat());
@@ -1373,7 +1502,15 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (!resolved) {
       // A container no adapter draws is drawn by Datum's container adapter, never flattened.
       reportUnbound(node.id, node.type, "datum");
-      resolved = resolveAdapter<GroupAdapter>(datum, undefined, "group", FALLBACK_GROUP_TYPE, FALLBACK_GROUP_TYPE, state, whenHolds);
+      resolved = resolveAdapter<GroupAdapter>(
+        datum,
+        undefined,
+        "group",
+        FALLBACK_GROUP_TYPE,
+        FALLBACK_GROUP_TYPE,
+        state,
+        whenHolds
+      );
       fromFallback = true;
     } else if (resolved.from === "datum" || resolved.from === "datum-base") {
       reportUnbound(node.id, node.type, "datum");
@@ -1383,15 +1520,31 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       const adapter = resolved.adapter;
       drawn = call("template", node.key, () => adapter.template(state, children));
       if (drawn === undefined && datum !== binding && !fromFallback) {
-        const fallback = resolveAdapter<GroupAdapter>(datum, undefined, "group", node.type, node.base, state, whenHolds) ?? resolveAdapter<GroupAdapter>(datum, undefined, "group", FALLBACK_GROUP_TYPE, FALLBACK_GROUP_TYPE, state, whenHolds);
+        const fallback =
+          resolveAdapter<GroupAdapter>(datum, undefined, "group", node.type, node.base, state, whenHolds) ??
+          resolveAdapter<GroupAdapter>(
+            datum,
+            undefined,
+            "group",
+            FALLBACK_GROUP_TYPE,
+            FALLBACK_GROUP_TYPE,
+            state,
+            whenHolds
+          );
         if (fallback && fallback.adapter !== adapter) {
           drawn = call("template", node.key, () => fallback.adapter.template(state, children));
           resolved = { ...fallback, from: "datum" };
         }
       }
     }
-    const from: AdapterSource | "renderer" = resolved && drawn !== undefined ? (fromFallback ? "datum" : resolved.from) : "renderer";
-    drawnBy.set(node.key, resolved && drawn !== undefined ? { from, via: resolved.via, ...(resolved.adapter.name !== undefined ? { name: resolved.adapter.name } : {}) } : { from: "renderer", via: node.type });
+    const from: AdapterSource | "renderer" =
+      resolved && drawn !== undefined ? (fromFallback ? "datum" : resolved.from) : "renderer";
+    drawnBy.set(
+      node.key,
+      resolved && drawn !== undefined
+        ? { from, via: resolved.via, ...(resolved.adapter.name !== undefined ? { name: resolved.adapter.name } : {}) }
+        : { from: "renderer", via: node.type }
+    );
     if (resolved && drawn !== undefined) {
       reportCapabilities(node.id, resolved.adapter, usedContainerCapabilities("group", state));
     }
@@ -1400,25 +1553,48 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (canvas) {
       inner =
         call("renderContainer", node.key, () =>
-          canvas({ model: node.model, kind: "group", label: node.legend, slots: new Map(slots.map((slot) => [slot.slotId, slot.content])), paperOnly: node.paperOnly === true }, inner)
+          canvas(
+            {
+              model: node.model,
+              kind: "group",
+              label: node.legend,
+              slots: new Map(slots.map((slot) => [slot.slotId, slot.content])),
+              paperOnly: node.paperOnly === true
+            },
+            inner
+          )
         ) ?? inner;
     }
-    return { key: `${node.key}@group`, template: containerWrapper(node, node.base, inner, undefined, from === "datum" || from === "datum-base") };
+    return {
+      key: `${node.key}@group`,
+      template: containerWrapper(node, node.base, inner, undefined, from === "datum" || from === "datum-base")
+    };
   }
 
   /** A container kind no feature draws: its content plainly, in its wrapper, so nothing is lost. */
   function drawPlain(node: ContainerNode, d: DrawContext): View {
     // A journey page is its components: its heading and buttons are regions (the journey page module).
     if (node.kind !== "page") {
-      warnOnce(`plain:${node.kind}`, `No renderer module draws "${node.kind}" containers: their content is drawn plainly.`);
+      warnOnce(
+        `plain:${node.kind}`,
+        `No renderer module draws "${node.kind}" containers: their content is drawn plainly.`
+      );
     }
     switch (node.kind) {
       case "tabs":
         return containerWrapper(node, node.base, html`${node.tabs.map((tab) => d.nodes(tab.children))}`);
       case "steps":
-        return containerWrapper(node, "steps", html`${node.steps.filter((step) => step.shown).map((step) => d.nodes(step.children))}${d.nodes(node.others)}`);
+        return containerWrapper(
+          node,
+          "steps",
+          html`${node.steps.filter((step) => step.shown).map((step) => d.nodes(step.children))}${d.nodes(node.others)}`
+        );
       case "grid":
-        return containerWrapper(node, node.base, html`${node.rows.map((row) => html`${row.cells.map((cell) => d.nodes(cell.children))}`)}`);
+        return containerWrapper(
+          node,
+          node.base,
+          html`${node.rows.map((row) => html`${row.cells.map((cell) => d.nodes(cell.children))}`)}`
+        );
       case "page":
         return d.nodes(node.children);
       case "group":
@@ -1446,8 +1622,15 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   function formClassOf(d: DrawContext, decor: FormDecor): string {
     const own = binding.formClass;
-    const extra = typeof own === "function" ? call("formClass", undefined, () => own({ colorScheme: d.form.colorScheme, locale: d.form.locale })) : own;
-    const classes = ["datum-live", ...(typeof extra === "string" && extra.trim() !== "" ? [extra.trim()] : []), ...(decor.classes ?? [])];
+    const extra =
+      typeof own === "function"
+        ? call("formClass", undefined, () => own({ colorScheme: d.form.colorScheme, locale: d.form.locale }))
+        : own;
+    const classes = [
+      "datum-live",
+      ...(typeof extra === "string" && extra.trim() !== "" ? [extra.trim()] : []),
+      ...(decor.classes ?? [])
+    ];
     return classes.join(" ");
   }
 
@@ -1485,7 +1668,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   function regionOf(region: FormRegion, d: DrawContext): View {
     const views: Array<{ key: string; view: View }> = [];
     if (region === "alerts" && partlyShown) {
-      views.push({ key: "\u0000renderer:partly-shown", view: html`<p class="datum-live-alert" role="alert">${d.words("formPartlyShown")}</p>` });
+      views.push({
+        key: "\u0000renderer:partly-shown",
+        view: html`<p class="datum-live-alert" role="alert">${d.words("formPartlyShown")}</p>`
+      });
     }
     const seen = new Map<string, number>();
     for (const feature of features) {
@@ -1502,7 +1688,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (views.length === 0) {
       return nothing;
     }
-    const view = html`${repeat(views, (entry) => entry.key, (entry) => entry.view)}`;
+    const view = html`${repeat(
+      views,
+      (entry) => entry.key,
+      (entry) => entry.view
+    )}`;
     const decorate = options.canvasHooks?.decorateRegion;
     return decorate ? (call("decorateRegion", region, () => decorate(region, view)) ?? view) : view;
   }
@@ -1531,12 +1721,19 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         continue;
       }
       missingIds.add(seen);
-      error({ hook: "ids", id: field.key, message: `the field names "${id}" in describedBy, and nothing in the form carries that id: draw it, or answer the capability it belongs to "none"` });
+      error({
+        hook: "ids",
+        id: field.key,
+        message: `the field names "${id}" in describedBy, and nothing in the form carries that id: draw it, or answer the capability it belongs to "none"`
+      });
     }
   }
 
   /** Records each component of one of the binding's own types the definition's `kinds` map does not name, once. */
-  function reportMissingKinds(output: RenderOutput, definitionKinds: Readonly<Record<string, string>> | undefined): void {
+  function reportMissingKinds(
+    output: RenderOutput,
+    definitionKinds: Readonly<Record<string, string>> | undefined
+  ): void {
     if (binding.kinds === undefined) {
       return;
     }
@@ -1699,7 +1896,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (formState.busy === "submitting" && !locked) {
       // Before the draw takes the control out of reach: it is what the person gets back when the lock lifts.
       const active = root.activeElement;
-      lockedFocus = active instanceof HTMLElement ? { element: active, key: active.closest("[data-instance]")?.getAttribute("data-instance") ?? null } : undefined;
+      lockedFocus =
+        active instanceof HTMLElement
+          ? { element: active, key: active.closest("[data-instance]")?.getAttribute("data-instance") ?? null }
+          : undefined;
     }
     const drawn: DrawnField[] = [];
     const d: DrawContext = {
@@ -1727,7 +1927,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     for (const field of drawn) {
       fieldsByKey.set(field.key, field);
     }
-    const staying = new Map(drawn.flatMap((field) => (field.adapter ? [[field.key, adapterIdOf(field.adapter)] as const] : [[field.key, 0] as const])));
+    const staying = new Map(
+      drawn.flatMap((field) =>
+        field.adapter ? [[field.key, adapterIdOf(field.adapter)] as const] : [[field.key, 0] as const]
+      )
+    );
     const removed = releaseLeaving(staying);
     trace("render");
     const decor = decorOf(d);
@@ -1792,7 +1996,13 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           const current = fieldsByKey.get(key)?.state;
           return mounted && current !== undefined && current.readOnly && !current.disabled;
         });
-        instance = { adapterId: field.adapter ? adapterIdOf(field.adapter) : 0, wrapper, cleanups: [guard], connected: false, readOnlyMarked: false };
+        instance = {
+          adapterId: field.adapter ? adapterIdOf(field.adapter) : 0,
+          wrapper,
+          cleanups: [guard],
+          connected: false,
+          readOnlyMarked: false
+        };
         instances.set(field.key, instance);
         added.push(field);
       }
@@ -1993,7 +2203,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         events.subscribe(type, (event) => {
           // The end of one field's check (`paths`) leaves a whole-form check running.
           const paths = (event.data as { paths?: unknown } | undefined)?.paths;
-          const scoped = (type === FormEventType.VALIDATION_COMPLETED || type === FormEventType.VALIDATION_FAILED) && Array.isArray(paths);
+          const scoped =
+            (type === FormEventType.VALIDATION_COMPLETED || type === FormEventType.VALIDATION_FAILED) &&
+            Array.isArray(paths);
           if (!scoped) {
             validating = false;
           }
@@ -2090,9 +2302,17 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   // The root's sheets before the form: what unmount leaves. A sheet a design system adopts while
   // the form is mounted (a Stencil library's shared sheet, adopted into the nearest shadow root
   // and never taken away) goes with the renderer's own, whichever binding drew.
-  const sheetsBefore: ReadonlySet<CSSStyleSheet> | undefined = Array.isArray((root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets) ? new Set(root.adoptedStyleSheets) : undefined;
+  const sheetsBefore: ReadonlySet<CSSStyleSheet> | undefined = Array.isArray(
+    (root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets
+  )
+    ? new Set(root.adoptedStyleSheets)
+    : undefined;
   stops.push(() => {
-    if (sheetsBefore !== undefined && Array.isArray((root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets) && root.adoptedStyleSheets.some((sheet) => !sheetsBefore.has(sheet))) {
+    if (
+      sheetsBefore !== undefined &&
+      Array.isArray((root as { adoptedStyleSheets?: unknown }).adoptedStyleSheets) &&
+      root.adoptedStyleSheets.some((sheet) => !sheetsBefore.has(sheet))
+    ) {
       root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => sheetsBefore.has(sheet));
     }
   });
@@ -2183,12 +2403,18 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     adapterOf: (key) => drawnBy.get(key),
     selfCheck: () => {
       const check = binding.designSystem?.selfCheck;
-      const problems = mounted && !failed && check ? (call("self-check", undefined, () => check.call(binding.designSystem, root)) ?? []) : [];
+      const problems =
+        mounted && !failed && check
+          ? (call("self-check", undefined, () => check.call(binding.designSystem, root)) ?? [])
+          : [];
       return {
         problems: [...problems],
         unsupported: [...unsupported],
         adapters: [...drawnBy].map(([key, entry]) => ({ key, ...entry })),
-        sideEffects: (binding.designSystem?.sideEffects ?? []).map((entry) => ({ target: entry.target, effect: entry.effect }))
+        sideEffects: (binding.designSystem?.sideEffects ?? []).map((entry) => ({
+          target: entry.target,
+          effect: entry.effect
+        }))
       };
     },
     focusField,

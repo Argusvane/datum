@@ -21,7 +21,10 @@ const INTEGRITY = /^\s*(?:sha(?:256|384|512)-[A-Za-z0-9+/_-]+={0,2}(?:\?\S*)?\s*
 
 export function checkedIntegrity(integrity: string | undefined, what: string, address: string): string | undefined {
   if (integrity !== undefined && !INTEGRITY.test(integrity)) {
-    throw new AssetLoadError(`${what} ${address} names integrity "${integrity}", which is not a sha256, sha384 or sha512 digest.`, address);
+    throw new AssetLoadError(
+      `${what} ${address} names integrity "${integrity}", which is not a sha256, sha384 or sha512 digest.`,
+      address
+    );
   }
   return integrity;
 }

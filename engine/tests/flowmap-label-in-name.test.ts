@@ -5,7 +5,11 @@ import { checkJourneyTree, indexJourneyTree } from "../form-engine/builder/journ
 import { indexJourneyForm, pageName } from "../form-engine/builder/journey-designer/journey-components.js";
 import { treeFromJourney } from "../form-engine/builder/journey-designer/journey-tree.js";
 import { layoutFlow, type FlowDirection } from "../form-engine/builder/journey-map/journey-map-layout.js";
-import { journeyMapGraph, journeyMapLayoutInput, type JourneyMapWords } from "../form-engine/builder/journey-map/journey-map-model.js";
+import {
+  journeyMapGraph,
+  journeyMapLayoutInput,
+  type JourneyMapWords
+} from "../form-engine/builder/journey-map/journey-map-model.js";
 import { itemName, journeyMapSvg } from "../form-engine/builder/journey-map/journey-map-svg.js";
 import { journeyFlow } from "../form-engine/core/journey/journey-flow.js";
 import { findingsSummary } from "../form-engine/builder/journey-designer/journey-checks.js";
@@ -51,20 +55,31 @@ const WORDS: JourneyMapWords = {
 const APPLY: Journey = {
   id: "apply",
   pages: [
-    { id: "start", title: "Eligibility <script>alert(1)</script>", components: ["age"], routes: [{ when: 'age != "child"', to: "about" }] },
+    {
+      id: "start",
+      title: "Eligibility <script>alert(1)</script>",
+      components: ["age"],
+      routes: [{ when: 'age != "child"', to: "about" }]
+    },
     { id: "too-young", kind: "exit", title: "Too young", components: ["bye"] },
     {
       id: "about",
       title: "About you",
       components: ["name", "method"],
-      routes: [{ when: eq("method", "post"), to: "address" }, { to: "contact" }, { to: "start" }, { to: "gone" }, { to: "$end" }, { to: "about" }]
+      routes: [
+        { when: eq("method", "post"), to: "address" },
+        { to: "contact" },
+        { to: "start" },
+        { to: "gone" },
+        { to: "$end" },
+        { to: "about" }
+      ]
     },
     { id: "contact", title: "Email", components: ["email"] },
     { id: "address", title: "Address", components: ["post"] },
     { id: "more", title: "Anything else", components: ["extra"] }
   ]
 };
-
 
 function svgOf(journey: Journey, direction: FlowDirection): string {
   const tree = treeFromJourney(journey);
@@ -119,7 +134,9 @@ describe("the flow map's item names", () => {
 
 describe("itemName", () => {
   it("leads with the drawn words, and leaves a sentence that already holds them", () => {
-    expect(itemName(["End · submits"], "End: the journey submits here.")).toBe("End · submits. End: the journey submits here.");
+    expect(itemName(["End · submits"], "End: the journey submits here.")).toBe(
+      "End · submits. End: the journey submits here."
+    );
     expect(itemName(["Start"], "Start: the journey begins at Page 1.")).toBe("Start: the journey begins at Page 1.");
     expect(itemName(["+2 more"], "2 more ignored routes on Page 1.")).toBe("2 more ignored routes on Page 1.");
     expect(itemName([], "A sentence.")).toBe("A sentence.");

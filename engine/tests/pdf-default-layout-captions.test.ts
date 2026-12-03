@@ -39,14 +39,27 @@ describe("the derived layout's headings", () => {
       configuration: {},
       children: {
         content: [
-          { id: "box", type: "fieldset", configuration: { label: "Hidden fieldset", hideLabel: true }, children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] } },
+          {
+            id: "box",
+            type: "fieldset",
+            configuration: { label: "Hidden fieldset", hideLabel: true },
+            children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] }
+          },
           {
             id: "cols",
             type: "grid",
             configuration: { label: "Hidden grid", hideLabel: true },
-            children: { "col-1": [{ id: "b", type: "text", configuration: { label: "B" } }], "col-2": [{ id: "c", type: "text", configuration: { label: "C" } }] }
+            children: {
+              "col-1": [{ id: "b", type: "text", configuration: { label: "B" } }],
+              "col-2": [{ id: "c", type: "text", configuration: { label: "C" } }]
+            }
           },
-          { id: "shown", type: "fieldset", configuration: { label: "Shown fieldset" }, children: { content: [{ id: "d", type: "text", configuration: { label: "D" } }] } }
+          {
+            id: "shown",
+            type: "fieldset",
+            configuration: { label: "Shown fieldset" },
+            children: { content: [{ id: "d", type: "text", configuration: { label: "D" } }] }
+          }
         ]
       }
     };
@@ -70,7 +83,14 @@ describe("the derived layout's headings", () => {
             children: {
               "slot-a": [{ id: "a", type: "text", configuration: { label: "A" } }],
               "slot-b": [{ id: "b", type: "text", configuration: { label: "B" } }],
-              "slot-c": [{ id: "inner", type: "tab", configuration: { label: "From the tab" }, children: { content: [{ id: "c", type: "text", configuration: { label: "C" } }] } }]
+              "slot-c": [
+                {
+                  id: "inner",
+                  type: "tab",
+                  configuration: { label: "From the tab" },
+                  children: { content: [{ id: "c", type: "text", configuration: { label: "C" } }] }
+                }
+              ]
             }
           }
         ]
@@ -105,7 +125,12 @@ describe("the derived layout's title", () => {
   });
 
   it("keeps a title with no placeholder as plain text", () => {
-    const layout = deriveDefaultPdfLayout({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } });
+    const layout = deriveDefaultPdfLayout({
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [] }
+    });
     expect(layout.root.children!.body![0]!.configuration).toEqual({ text: "Intake", variant: "h1" });
   });
 });

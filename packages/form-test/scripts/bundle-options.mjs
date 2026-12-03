@@ -14,7 +14,8 @@ export const INDEX_BUDGET_BYTES = 4_000_000;
 /** dist/vitest.mjs: the helper alone; everything else it reads comes from ./index.mjs. */
 export const VITEST_BUDGET_BYTES = 100_000;
 
-const BANNER = "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);";
+const BANNER =
+  "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);";
 
 const common = {
   bundle: true,

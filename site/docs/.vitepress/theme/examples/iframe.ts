@@ -47,7 +47,15 @@ function framedPage(): string {
 export const iframeExample: ExampleSpec = {
   title: "A page that frames a form",
   options: [
-    { key: "reply", label: "Server reply", default: "accepted", choices: [{ value: "accepted", label: "Accepted (200)" }, { value: "refused", label: "Refused (500)" }] }
+    {
+      key: "reply",
+      label: "Server reply",
+      default: "accepted",
+      choices: [
+        { value: "accepted", label: "Accepted (200)" },
+        { value: "refused", label: "Refused (500)" }
+      ]
+    }
   ],
   page() {
     return htmlDocument(
@@ -80,6 +88,11 @@ export const iframeExample: ExampleSpec = {
   },
   serve(request, options) {
     if (request.method !== "POST" || request.path !== "/api/submissions") return undefined;
-    return options.reply === "refused" ? { status: 500, body: { errors: [{ code: "internal" }] } } : { status: 200, body: { id: "sub_7f3a", reference: "GC-48213", status: "accepted", digest: "sha256:9c1e4b", handled: false } };
+    return options.reply === "refused"
+      ? { status: 500, body: { errors: [{ code: "internal" }] } }
+      : {
+          status: 200,
+          body: { id: "sub_7f3a", reference: "GC-48213", status: "accepted", digest: "sha256:9c1e4b", handled: false }
+        };
   }
 };

@@ -50,7 +50,8 @@ export const LANGUAGES_EN = {
   "languages.remove.detail": "{parts}, plus any translations the page keeps for it.",
   "languages.remove.keep": "Keep it",
   "languages.remove.confirm": "Remove and delete translations",
-  "languages.blocked": "The form's settings have changes not applied. Apply or discard them before changing its languages.",
+  "languages.blocked":
+    "The form's settings have changes not applied. Apply or discard them before changing its languages.",
   "languages.blocked.discard": "Discard them",
   "languages.blocked.apply": "Apply them",
   // The switcher row
@@ -73,8 +74,10 @@ export const LANGUAGES_EN = {
   "languages.texts.count.one": "{count} text",
   "languages.texts.count.other": "{count} texts",
   "languages.texts.addFirst": "Add a language to translate these texts.",
-  "languages.texts.onlyDefault": "Only the default language so far: the texts are listed as they are written. Add a language to translate them.",
-  "languages.texts.catalogNote": "The page lends a catalog: a text it words is read-only here and shown as the page words it.",
+  "languages.texts.onlyDefault":
+    "Only the default language so far: the texts are listed as they are written. Add a language to translate them.",
+  "languages.texts.catalogNote":
+    "The page lends a catalog: a text it words is read-only here and shown as the page words it.",
   "languages.export": "Export",
   "languages.import": "Import",
   "languages.texts.group.all": "All texts",
@@ -107,7 +110,8 @@ export const LANGUAGES_EN = {
   "languages.component.clear": "Show all texts",
   "languages.unlisted.one": "{count} text has no wording yet and is not listed: word it in Form first.",
   "languages.unlisted.other": "{count} texts have no wording yet and are not listed: word them in Form first.",
-  "languages.table.none": "No texts yet: the form's fields, options and messages are listed here once they say something.",
+  "languages.table.none":
+    "No texts yet: the form's fields, options and messages are listed here once they say something.",
   "languages.table.noMatch": "No text matches.",
   "languages.table.caption": "Every text of the form and its translations",
   "languages.table.more.one": "Show more: {left} more text in {group}",
@@ -155,8 +159,10 @@ export const LANGUAGES_EN = {
   "languages.say.confirmed.other": "Confirmed {count} translations.",
   // The leave guard, only while a translation was typed and not applied.
   "languages.leave.title": "Translations not applied",
-  "languages.leave.body.one": "You typed {count} translation that is not applied yet. Apply or discard it before {action}.",
-  "languages.leave.body.other": "You typed {count} translations that are not applied yet. Apply or discard them before {action}.",
+  "languages.leave.body.one":
+    "You typed {count} translation that is not applied yet. Apply or discard it before {action}.",
+  "languages.leave.body.other":
+    "You typed {count} translations that are not applied yet. Apply or discard them before {action}.",
   "languages.leave.save": "Apply",
   "languages.leave.action.import": "importing translations",
   "languages.say.failed": "The translations could not be applied: {message}",
@@ -171,25 +177,35 @@ export const LANGUAGES_EN = {
   "languages.rename.buttonLabel": "Rename the code of {name} ({code})",
   "languages.rename.title": "Rename the code {code}",
   "languages.rename.code": "New code",
-  "languages.rename.detail": "Every translation written in {code} moves to the new code, in the form, its journeys and its PDF layouts; the name stays. The page's own catalog is told, so it can move its entries too.",
+  "languages.rename.detail":
+    "Every translation written in {code} moves to the new code, in the form, its journeys and its PDF layouts; the name stays. The page's own catalog is told, so it can move its entries too.",
   "languages.rename.confirm": "Rename",
   "languages.rename.cancel": "Cancel",
   "languages.rename.problem.same": "That is the code it already has.",
   "languages.say.renamed": "Renamed {from} to {to}.",
   "languages.default.title": "Make {name} ({code}) the default?",
-  "languages.default.detail.some.one": "{count} text has its own wording in it: that wording becomes the form's default text, and what the default text said moves to {old}'s translations.",
-  "languages.default.detail.some.other": "{count} texts have their own wording in it: that wording becomes the form's default text, and what the default text said moves to {old}'s translations.",
-  "languages.default.typed.one": "{count} cell you typed in {name} is not applied yet: it is applied first, so it becomes the form's default text.",
-  "languages.default.typed.other": "{count} cells you typed in {name} are not applied yet: they are applied first, so they become the form's default text.",
+  "languages.default.detail.some.one":
+    "{count} text has its own wording in it: that wording becomes the form's default text, and what the default text said moves to {old}'s translations.",
+  "languages.default.detail.some.other":
+    "{count} texts have their own wording in it: that wording becomes the form's default text, and what the default text said moves to {old}'s translations.",
+  "languages.default.typed.one":
+    "{count} cell you typed in {name} is not applied yet: it is applied first, so it becomes the form's default text.",
+  "languages.default.typed.other":
+    "{count} cells you typed in {name} are not applied yet: they are applied first, so they become the form's default text.",
   "languages.remove.default.typed.one": "{count} cell typed in {next} is applied first, so it becomes the default text",
-  "languages.remove.default.typed.other": "{count} cells typed in {next} are applied first, so they become the default text",
+  "languages.remove.default.typed.other":
+    "{count} cells typed in {next} are applied first, so they become the default text",
   "languages.default.detail.none": "No text has its own wording in it, so every text keeps its default text as it is.",
   "languages.default.detail.rest": "A text with none keeps its default text as it is.",
   "languages.default.confirm": "Make default",
   "languages.default.keep": "Keep {name} as the default",
-  "languages.remove.default.some.one": "It is the default language: {count} text has wording in {next}, which becomes its default text.",
-  "languages.remove.default.some.other": "It is the default language: {count} texts have wording in {next}, which becomes their default text.",
-  "languages.remove.default.none": "It is the default language: {next} becomes the default, and every text keeps its default text as it is."
+  "languages.remove.default.some.one":
+    "It is the default language: {count} text has wording in {next}, which becomes its default text.",
+  "languages.remove.default.some.other":
+    "It is the default language: {count} texts have wording in {next}, which becomes their default text.",
+  "languages.remove.default.none":
+    "It is the default language: {next} becomes the default, and every text keeps its default text as it is."
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(LANGUAGES_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(LANGUAGES_EN);

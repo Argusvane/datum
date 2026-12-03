@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_PRINT_TAG, defineBuilderPrint, type DatumBuilderPrintElement } from "../form-engine/builder/print/print-surface.js";
+import {
+  DATUM_BUILDER_PRINT_TAG,
+  defineBuilderPrint,
+  type DatumBuilderPrintElement
+} from "../form-engine/builder/print/print-surface.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /** The Header & footer card says under a slot which answers it reads that no field of the form holds. */
@@ -27,7 +31,8 @@ describe("the Header & footer card", () => {
     surface.controller = controller;
     document.body.append(surface);
     await surface.previewSettled();
-    const note = (id: string): HTMLElement => surface.shadowRoot!.querySelector<HTMLElement>(`[data-print-slot-missing="${id}"]`)!;
+    const note = (id: string): HTMLElement =>
+      surface.shadowRoot!.querySelector<HTMLElement>(`[data-print-slot-missing="${id}"]`)!;
     expect(note("header.start").hidden).toBe(true);
     expect(note("footer.end").hidden).toBe(false);
     expect(note("footer.end").textContent).toBe("Reads {{gone}}, which no field of the form holds: it prints blank.");

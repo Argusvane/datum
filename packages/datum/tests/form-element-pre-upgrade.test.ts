@@ -38,7 +38,12 @@ describe("properties set before the element upgrades", () => {
     const form = document.createElement("datum-form") as DatumFormElement;
     plant(form, {
       definition,
-      dataSources: { countries: [{ value: "CA", label: "Canada" }, { value: "US", label: "United States" }] },
+      dataSources: {
+        countries: [
+          { value: "CA", label: "Canada" },
+          { value: "US", label: "United States" }
+        ]
+      },
       values: { name: "Ada" }
     });
     const errors: string[] = [];

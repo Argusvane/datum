@@ -131,7 +131,12 @@ export function journeyFlow(journey: Journey): JourneyFlow {
         shadowedBy = routeIndex;
       }
       if (reasons.length > 0) {
-        const entry: JourneyFlowIgnoredRoute = { from: at, routeIndex, reason: reasons[0] as JourneyFlowIgnoreReason, reasons };
+        const entry: JourneyFlowIgnoredRoute = {
+          from: at,
+          routeIndex,
+          reason: reasons[0] as JourneyFlowIgnoreReason,
+          reasons
+        };
         if (target !== undefined) {
           entry.to = target;
         }
@@ -142,7 +147,15 @@ export function journeyFlow(journey: Journey): JourneyFlow {
         return;
       }
       const conditional = route.when !== undefined;
-      own.push({ from: at, to: target as number, kind: "route", routeIndex, conditional, otherwise: !conditional && conditionalDrawn, live: false });
+      own.push({
+        from: at,
+        to: target as number,
+        kind: "route",
+        routeIndex,
+        conditional,
+        otherwise: !conditional && conditionalDrawn,
+        live: false
+      });
       if (conditional) {
         conditionalDrawn = true;
       }

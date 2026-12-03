@@ -34,7 +34,12 @@ const root: ComponentNode = {
 };
 
 function layout(body: ComponentNode[], settings: Partial<PdfGeneratedLayout> = {}): PdfGeneratedLayout {
-  return { id: "g", kind: "generated", ...settings, root: { id: "document", type: "pdf-document", configuration: {}, children: { body } } };
+  return {
+    id: "g",
+    kind: "generated",
+    ...settings,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body } }
+  };
 }
 
 describe("the layout's signature field", () => {
@@ -44,13 +49,27 @@ describe("the layout's signature field", () => {
       state({}),
       resolver,
       {},
-      { layout: layout([{ id: "b", type: "pdf-field", configuration: { componentId: "signed", rendition: "field" } }], { signature: { field: "signed" } }) }
+      {
+        layout: layout([{ id: "b", type: "pdf-field", configuration: { componentId: "signed", rendition: "field" } }], {
+          signature: { field: "signed" }
+        })
+      }
     );
     expect(model.warnings.map((warning) => warning.code)).not.toContain("signature.fieldMissing");
   });
 
   it("is still missing when nothing makes it", async () => {
-    const model = await buildPdfRenderModel(root, state({}), resolver, {}, { layout: layout([{ id: "b", type: "pdf-field", configuration: { componentId: "name" } }], { signature: { field: "signed" } }) });
+    const model = await buildPdfRenderModel(
+      root,
+      state({}),
+      resolver,
+      {},
+      {
+        layout: layout([{ id: "b", type: "pdf-field", configuration: { componentId: "name" } }], {
+          signature: { field: "signed" }
+        })
+      }
+    );
     expect(model.warnings.map((warning) => warning.code)).toContain("signature.fieldMissing");
   });
 });
@@ -66,7 +85,11 @@ describe("two owners of one AcroForm field name", () => {
         layout: layout([
           { id: "b-name", type: "pdf-field", configuration: { componentId: "name", rendition: "field" } },
           { id: "sig", type: "pdf-signature", configuration: { fieldName: "name" } },
-          { id: "b-email", type: "pdf-field", configuration: { componentId: "email", rendition: "field", widgetName: "name" } }
+          {
+            id: "b-email",
+            type: "pdf-field",
+            configuration: { componentId: "email", rendition: "field", widgetName: "name" }
+          }
         ])
       }
     );

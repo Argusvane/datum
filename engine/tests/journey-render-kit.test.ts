@@ -12,7 +12,10 @@ import { NoopJourneyRenderKit } from "../form-engine/render/core/journey-render-
 import { EagerJourneyRenderKit } from "../form-engine/render/core/journey-render-kit-eager.js";
 import { createJourneyRenderKit } from "../form-engine/render/core/journey-render-kit-factory.js";
 import { EagerJourneyReviewKit } from "../form-engine/render/core/journey-review-kit-eager.js";
-import { defaultJourneyRenderKit, setDefaultJourneyRenderKit } from "../form-engine/render/core/journey-render-kit-default.js";
+import {
+  defaultJourneyRenderKit,
+  setDefaultJourneyRenderKit
+} from "../form-engine/render/core/journey-render-kit-default.js";
 import {
   buildJourneyMeta,
   journeyPageComponentIds,

@@ -18,7 +18,8 @@ import { QuickJsWasmHostAdapter } from "../src/index.js";
  * kernel.
  */
 
-const formOf = (...children: unknown[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } }) as unknown as ComponentNode;
+const formOf = (...children: unknown[]): ComponentNode =>
+  ({ id: "form", type: "form", configuration: {}, children: { content: children } }) as unknown as ComponentNode;
 
 /** A grid in the container shape, with row bounds, a required text and a select in each row. */
 const container = formOf(
@@ -31,7 +32,16 @@ const container = formOf(
     children: {
       content: [
         { id: "sku", type: "text", configuration: { required: true, maxLength: 4 } },
-        { id: "size", type: "select", configuration: { options: [{ value: "s", label: "S" }, { value: "m", label: "M" }] } }
+        {
+          id: "size",
+          type: "select",
+          configuration: {
+            options: [
+              { value: "s", label: "S" },
+              { value: "m", label: "M" }
+            ]
+          }
+        }
       ]
     },
     rules: { visibleWhen: 'kind = "order"' }
@@ -96,19 +106,50 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
 
   it("answers check and inspect alike: the grid listed as a collection, an unusable bound warned about", async () => {
     for (const op of ["check", "inspect"]) {
-      const request = stableStringify({ abi: WASM_ABI_VERSION, op, definition: { id: "f", version: "1", schemaVersion: "1", root: container } });
+      const request = stableStringify({
+        abi: WASM_ABI_VERSION,
+        op,
+        definition: { id: "f", version: "1", schemaVersion: "1", root: container }
+      });
       const fromKernel = await inProcess.inspect!(request);
       expect(await quickJs.inspect!(request), op).toBe(fromKernel);
     }
-    const paths = JSON.parse(await quickJs.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "inspect", definition: { id: "f", version: "1", schemaVersion: "1", root: container } }))) as {
+    const paths = JSON.parse(
+      await quickJs.inspect!(
+        stableStringify({
+          abi: WASM_ABI_VERSION,
+          op: "inspect",
+          definition: { id: "f", version: "1", schemaVersion: "1", root: container }
+        })
+      )
+    ) as {
       paths: Array<{ path: string; componentId: string; collection?: unknown }>;
     };
-    expect(paths.paths.map((entry) => `${entry.path}:${entry.componentId}`)).toEqual(["kind:kind", "items:lines", "items.sku:sku", "items.size:size"]);
-    const bounded = formOf({ id: "g", type: "dataGrid", configuration: { minRows: 4, maxRows: 2 }, collection: { collectionPath: "g" }, children: { content: [] } });
-    const request = stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: bounded } });
+    expect(paths.paths.map((entry) => `${entry.path}:${entry.componentId}`)).toEqual([
+      "kind:kind",
+      "items:lines",
+      "items.sku:sku",
+      "items.size:size"
+    ]);
+    const bounded = formOf({
+      id: "g",
+      type: "dataGrid",
+      configuration: { minRows: 4, maxRows: 2 },
+      collection: { collectionPath: "g" },
+      children: { content: [] }
+    });
+    const request = stableStringify({
+      abi: WASM_ABI_VERSION,
+      op: "check",
+      definition: { id: "f", version: "1", schemaVersion: "1", root: bounded }
+    });
     const answer = await quickJs.inspect!(request);
     expect(answer).toBe(await inProcess.inspect!(request));
-    expect((JSON.parse(answer) as { structureWarnings: Array<{ code: string }> }).structureWarnings.map((warning) => warning.code)).toEqual(["component.dataGrid.bounds"]);
+    expect(
+      (JSON.parse(answer) as { structureWarnings: Array<{ code: string }> }).structureWarnings.map(
+        (warning) => warning.code
+      )
+    ).toEqual(["component.dataGrid.bounds"]);
   });
 
   /** Bounds as formulas: over another answer, a server-only one, one that reads a row. */
@@ -149,7 +190,10 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
     }
     expect(seen).toEqual([
       [["rows.min", "guests", { min: 3, count: 2 }]],
-      [["rows.max", "guests", { max: 3, count: 4 }], ["rows.min", "rooms", { min: 1, count: 0 }]],
+      [
+        ["rows.max", "guests", { max: 3, count: 4 }],
+        ["rows.min", "rooms", { min: 1, count: 0 }]
+      ],
       [["rows.min", "guests", { min: 1, count: 0 }]],
       // The maximum's formula comes to 0, a whole number: it wins, and reads as the fixed minimum of 1.
       [["rows.max", "guests", { max: 1, count: 7 }]],
@@ -162,19 +206,42 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
 
   it("answers check and inspect alike over bound formulas: the row read and the bound off a grid warned about", async () => {
     for (const op of ["check", "inspect"]) {
-      const request = stableStringify({ abi: WASM_ABI_VERSION, op, definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds } });
+      const request = stableStringify({
+        abi: WASM_ABI_VERSION,
+        op,
+        definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds }
+      });
       expect(await quickJs.inspect!(request), op).toBe(await inProcess.inspect!(request));
     }
     const check = JSON.parse(
-      await quickJs.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds } }))
+      await quickJs.inspect!(
+        stableStringify({
+          abi: WASM_ABI_VERSION,
+          op: "check",
+          definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds }
+        })
+      )
     ) as { warnings: Array<{ where: string; code: string }>; structureWarnings: Array<{ code: string }> };
-    expect(check.warnings.map((warning) => `${warning.where} ${warning.code}`)).toEqual(["rules:rooms:minRows rule.unsupportedScope"]);
+    expect(check.warnings.map((warning) => `${warning.where} ${warning.code}`)).toEqual([
+      "rules:rooms:minRows rule.unsupportedScope"
+    ]);
     expect(check.structureWarnings.map((warning) => warning.code)).toEqual(["component.dataGrid.boundsRule"]);
     const inspect = JSON.parse(
-      await quickJs.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "inspect", definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds } }))
+      await quickJs.inspect!(
+        stableStringify({
+          abi: WASM_ABI_VERSION,
+          op: "inspect",
+          definition: { id: "f", version: "1", schemaVersion: "1", root: formulaBounds }
+        })
+      )
     ) as { rules: Array<{ componentId: string; key: string; run: string }> };
     // The request is canonical JSON, so a node's rules arrive with their keys sorted.
-    expect(inspect.rules.map((rule) => `${rule.componentId}:${rule.key}:${rule.run}`)).toEqual(["guests:maxRows:server", "guests:minRows:both", "rooms:minRows:both", "note:maxRows:both"]);
+    expect(inspect.rules.map((rule) => `${rule.componentId}:${rule.key}:${rule.run}`)).toEqual([
+      "guests:maxRows:server",
+      "guests:minRows:both",
+      "rooms:minRows:both",
+      "note:maxRows:both"
+    ]);
   });
 
   // Further kernel edge cases, each answered alike.
@@ -187,14 +254,28 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
       children: {
         content: [
           { id: "sku", type: "text", configuration: { required: true } },
-          { id: "address", type: "container", configuration: {}, children: { content: [{ id: "city", type: "text", configuration: {} }] } }
+          {
+            id: "address",
+            type: "container",
+            configuration: {},
+            children: { content: [{ id: "city", type: "text", configuration: {} }] }
+          }
         ]
       }
     });
     const counted: unknown[] = [];
-    for (const values of [{ items: [{ junk: 1 }, {}] }, { items: [{ address: {} }, { junk: 1 }, { sku: "A" }] }, { items: [{ address: { zone: 1 } }] }]) {
+    for (const values of [
+      { items: [{ junk: 1 }, {}] },
+      { items: [{ address: {} }, { junk: 1 }, { sku: "A" }] },
+      { items: [{ address: { zone: 1 } }] }
+    ]) {
       const outcome = abi.deserializeOutcome(await runBoth(withAddress, values));
-      counted.push(outcome.errors.map((error) => `${error.code}@${error.path ?? ""}${error.code === "rows.min" ? JSON.stringify(error.parameters) : ""}`));
+      counted.push(
+        outcome.errors.map(
+          (error) =>
+            `${error.code}@${error.path ?? ""}${error.code === "rows.min" ? JSON.stringify(error.parameters) : ""}`
+        )
+      );
     }
     expect(counted).toEqual([
       ['rows.min@items{"count":2,"min":3}', "required@items[0].sku", "required@items[1].sku"],
@@ -211,7 +292,12 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
         configuration: {},
         children: {
           content: [
-            { id: "a", type: "dataGrid", configuration: { minRows: 2 }, children: { content: [{ id: "x", type: "text", configuration: { required: true } }] } },
+            {
+              id: "a",
+              type: "dataGrid",
+              configuration: { minRows: 2 },
+              children: { content: [{ id: "x", type: "text", configuration: { required: true } }] }
+            },
             { id: "b", type: "dataGrid", configuration: {}, children: null },
             { id: "c", type: "dataGrid", configuration: { minRows: 1 }, children: { content: "bad" } },
             { id: 7, type: "dataGrid", configuration: { minRows: 3 } }
@@ -222,7 +308,11 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
     for (const values of [{}, { a: [{}], b: [{ y: "1" }] }, { "a[0].x": "1", "a[1].x": "", c: [{}] }]) {
       await runBoth(odd, values);
     }
-    const request = stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: odd } });
+    const request = stableStringify({
+      abi: WASM_ABI_VERSION,
+      op: "check",
+      definition: { id: "f", version: "1", schemaVersion: "1", root: odd }
+    });
     expect(await quickJs.inspect!(request)).toBe(await inProcess.inspect!(request));
   });
 
@@ -232,18 +322,26 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
       type: "dataGrid",
       configuration: { minRows: 1 },
       collection: { collectionPath: "g" },
-      rules: { minRows: { formula: "if rowIndex() = null then 4 else 4", run: "server" }, maxRows: "if ancestor.kind = null then 0 else 0" },
+      rules: {
+        minRows: { formula: "if rowIndex() = null then 4 else 4", run: "server" },
+        maxRows: "if ancestor.kind = null then 0 else 0"
+      },
       children: { content: [{ id: "v", type: "text", configuration: {} }] }
     });
     const outcome = abi.deserializeOutcome(await runBoth(rowReads, { g: [{}, {}] }));
     expect(outcome.errors).toEqual([]);
     expect(outcome.serverRules ?? []).toEqual([]);
-    const request = stableStringify({ abi: WASM_ABI_VERSION, op: "check", definition: { id: "f", version: "1", schemaVersion: "1", root: rowReads } });
+    const request = stableStringify({
+      abi: WASM_ABI_VERSION,
+      op: "check",
+      definition: { id: "f", version: "1", schemaVersion: "1", root: rowReads }
+    });
     const answer = await quickJs.inspect!(request);
     expect(answer).toBe(await inProcess.inspect!(request));
-    expect((JSON.parse(answer) as { warnings: Array<{ where: string; code: string }> }).warnings.map((warning) => `${warning.where} ${warning.code}`)).toEqual([
-      "rules:g:minRows rule.unsupportedScope",
-      "rules:g:maxRows rule.unsupportedScope"
-    ]);
+    expect(
+      (JSON.parse(answer) as { warnings: Array<{ where: string; code: string }> }).warnings.map(
+        (warning) => `${warning.where} ${warning.code}`
+      )
+    ).toEqual(["rules:g:minRows rule.unsupportedScope", "rules:g:maxRows rule.unsupportedScope"]);
   });
 });

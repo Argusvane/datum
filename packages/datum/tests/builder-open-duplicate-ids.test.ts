@@ -28,7 +28,12 @@ const twins = () => ({
     children: {
       content: [
         { id: "city", type: "text", configuration: { label: "City" } },
-        { id: "box", type: "section", configuration: {}, children: { content: [{ id: "city", type: "text", configuration: { label: "Town" } }] } }
+        {
+          id: "box",
+          type: "section",
+          configuration: {},
+          children: { content: [{ id: "city", type: "text", configuration: { label: "Town" } }] }
+        }
       ]
     }
   }
@@ -43,7 +48,9 @@ describe("twin component ids at the door", () => {
   it("open from a file, and the twins are listed as a problem rather than refused", async () => {
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     const errors: string[] = [];
-    el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     document.body.append(el);
     await until(() => el.controller);
     const apply = el.fileActions.open!({ name: "twins.json", text: JSON.stringify(twins()) }) as () => void;
@@ -53,14 +60,18 @@ describe("twin component ids at the door", () => {
     expect(content.map((child) => child.id)).toEqual(["city", "box"]);
     expect(content[1]!.children?.content?.map((child) => child.id)).toEqual(["city"]);
     expect(errors).toEqual([]);
-    const problems = (el.controller as unknown as { problemsOf?: (id: string) => Array<{ message: string }> }).problemsOf?.("city") ?? [];
+    const problems =
+      (el.controller as unknown as { problemsOf?: (id: string) => Array<{ message: string }> }).problemsOf?.("city") ??
+      [];
     expect(problems.map((problem) => problem.message).join(" ")).toMatch(/2 components have the id "city"/);
   });
 
   it("load from the definition property", async () => {
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     const errors: string[] = [];
-    el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     el.definition = twins() as never;
     document.body.append(el);
     await until(() => el.controller?.snapshot().children?.content?.length === 2);

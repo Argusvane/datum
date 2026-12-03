@@ -25,7 +25,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const frames = (): HTMLIFrameElement[] => [...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)];
+const frames = (): HTMLIFrameElement[] => [
+  ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
+];
 
 /** A textarea, a file, two tabs and a button: everything the print rendition treats specially. */
 function printForm(locale = "en"): FormDefinition {
@@ -35,7 +37,12 @@ function printForm(locale = "en"): FormDefinition {
     {
       id: "sections",
       type: "tabs",
-      configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] },
+      configuration: {
+        tabs: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" }
+        ]
+      },
       children: {
         a: [{ id: "email", type: "text", configuration: { label: "Email" } }],
         b: [{ id: "phone", type: "text", configuration: { label: "Phone" } }]
@@ -58,7 +65,10 @@ function runtimeOf(form: FormDefinition): FormRuntime {
   return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
 }
 
-async function mounted(runtime = runtimeOf(printForm()), setup?: (element: DatumFormRendererElement) => void): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
+async function mounted(
+  runtime = runtimeOf(printForm()),
+  setup?: (element: DatumFormRendererElement) => void
+): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
   defineDatumFormRendererElement();
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
   setup?.(element);
@@ -133,7 +143,10 @@ describe("the print frame's life", () => {
     expect(doc.title).toBe("Intake");
     // An answer is text that wraps, never a control that clips it; a button never prints.
     expect(doc.querySelector("textarea")).toBeNull();
-    expect(doc.querySelector('[data-component-id="notes"] .datum-print__answer, [data-component-id="notes"] .dp-answer')?.textContent).toBe("line one\nline two");
+    expect(
+      doc.querySelector('[data-component-id="notes"] .datum-print__answer, [data-component-id="notes"] .dp-answer')
+        ?.textContent
+    ).toBe("line one\nline two");
     expect(doc.querySelector('[data-component-id="send"]')).toBeNull();
 
     // Safari and Firefox fire afterprint after print() has returned: the frame is still there until then.

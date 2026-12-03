@@ -42,17 +42,35 @@ export function toWebAuthnError(error: unknown, ceremony: "registration" | "asse
   const message = error instanceof Error ? error.message : String(error);
   switch (name) {
     case "NotAllowedError":
-      return new WebAuthnError("cancelled", ceremony === "registration" ? "The registration prompt was dismissed, timed out, or could not open." : "The signing prompt was dismissed, timed out, or could not open.", error);
+      return new WebAuthnError(
+        "cancelled",
+        ceremony === "registration"
+          ? "The registration prompt was dismissed, timed out, or could not open."
+          : "The signing prompt was dismissed, timed out, or could not open.",
+        error
+      );
     case "InvalidStateError":
       return new WebAuthnError("in_use", "This authenticator already holds a credential for this user.", error);
     case "NotSupportedError":
-      return new WebAuthnError("unsupported", "This browser or authenticator does not support what was asked for.", error);
+      return new WebAuthnError(
+        "unsupported",
+        "This browser or authenticator does not support what was asked for.",
+        error
+      );
     case "SecurityError":
-      return new WebAuthnError("security", "The relying party id does not match this page's origin, or the page is not a secure context.", error);
+      return new WebAuthnError(
+        "security",
+        "The relying party id does not match this page's origin, or the page is not a secure context.",
+        error
+      );
     case "AbortError":
       return new WebAuthnError("aborted", "The ceremony was aborted.", error);
     case "ConstraintError":
-      return new WebAuthnError("unsupported", "The authenticator cannot meet the user-verification or resident-key requirement asked for.", error);
+      return new WebAuthnError(
+        "unsupported",
+        "The authenticator cannot meet the user-verification or resident-key requirement asked for.",
+        error
+      );
     default:
       return new WebAuthnError("protocol", message || "WebAuthn failed.", error);
   }

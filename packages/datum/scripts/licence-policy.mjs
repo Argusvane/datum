@@ -37,7 +37,8 @@ export const EXCEPTIONS = [
   {
     name: /^pdf\.js standard fonts \(Liberation Sans, four unmodified TrueType faces\), bundled data of pdf\.js \d+\.\d+\.\d+$/,
     license: /^GPL-2\.0-only with the Liberation font exception \(Red Hat's licence text\)$/,
-    reason: "four unmodified Liberation Sans faces, data files that pdf.js loads and Datum links no code against; the font exception lets them travel with any document or program"
+    reason:
+      "four unmodified Liberation Sans faces, data files that pdf.js loads and Datum links no code against; the font exception lets them travel with any document or program"
   },
   {
     name: /^DejaVu Fonts$/,
@@ -47,22 +48,26 @@ export const EXCEPTIONS = [
   {
     name: /^pdf\.js (CMaps|standard fonts \(Foxit\)|JBIG2 decoder)/,
     license: /^BSD-style( \((Adobe|Foxit)\))?$/,
-    reason: "pdf.js data files whose texts are BSD-style permissive notices, shipped beside their licence texts in notices/pdfjs/"
+    reason:
+      "pdf.js data files whose texts are BSD-style permissive notices, shipped beside their licence texts in notices/pdfjs/"
   },
   {
     name: /^Bouncy Castle/,
     license: /^MIT \(Bouncy Castle Licence\)$/,
-    reason: "the Bouncy Castle Licence is the MIT licence under its authors' own heading; a Maven dependency of the jars, not repackaged"
+    reason:
+      "the Bouncy Castle Licence is the MIT licence under its authors' own heading; a Maven dependency of the jars, not repackaged"
   },
   {
     name: /^(certifi|hypothesis)$/,
     license: /^MPL-2\.0$/,
-    reason: "MPL-2.0 is file-level copyleft; both are optional extras (the PDF/timestamp and testing extras) that Datum never modifies or bundles"
+    reason:
+      "MPL-2.0 is file-level copyleft; both are optional extras (the PDF/timestamp and testing extras) that Datum never modifies or bundles"
   },
   {
     name: /^@fortawesome\/free-solid-svg-icons$/,
     license: /^\(CC-BY-4\.0 AND MIT\)$/,
-    reason: "the opt-in Font Awesome icon plugin: the icons are CC-BY-4.0 and ship with their attribution, the code is MIT"
+    reason:
+      "the opt-in Font Awesome icon plugin: the icons are CC-BY-4.0 and ship with their attribution, the code is MIT"
   }
 ];
 

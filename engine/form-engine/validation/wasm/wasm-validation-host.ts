@@ -51,7 +51,10 @@ export interface WasmSandboxPolicy {
  * is the browser's alone, and a server's verdict never turns on it. So do the browser's resolved
  * `dataGridRowBounds`: the kernel evaluates a grid's bound formulas itself.
  */
-export interface WasmSubmissionContext extends Omit<ValidationContext, "requiredComponents" | "invalidComponents" | "inputStates" | "signal"> {
+export interface WasmSubmissionContext extends Omit<
+  ValidationContext,
+  "requiredComponents" | "invalidComponents" | "inputStates" | "signal"
+> {
   /** The form schema root. */
   form: ComponentNode;
   /**
@@ -260,7 +263,18 @@ export interface WasmSubmissionOutcome {
    * so a host filters a validation hook's errors with it as `kernelErrorPassesFold` does with
    * the full fold. Present only when there is one and the fold ran.
    */
-  effectiveState?: Record<string, { visible: boolean; disabled: boolean; readonly: boolean; runValidation: boolean; requiredApplies: boolean; submitValue: boolean; clearValue: boolean }>;
+  effectiveState?: Record<
+    string,
+    {
+      visible: boolean;
+      disabled: boolean;
+      readonly: boolean;
+      runValidation: boolean;
+      requiredApplies: boolean;
+      submitValue: boolean;
+      clearValue: boolean;
+    }
+  >;
   /** The judged values of a run that blocked and so carries no `values`. */
   submittable?: Record<string, unknown>;
   /** The journey's path through the answers; present when the context carried a usable journey and the fold ran. */
@@ -412,7 +426,10 @@ function assertSerializableExternalData(
       const prototype = Object.getPrototypeOf(value) as unknown;
       if (prototype !== Object.prototype && prototype !== null) {
         const name = (value as { constructor?: { name?: unknown } }).constructor?.name;
-        refuse(path, `an object that is not a plain object (${typeof name === "string" && name !== "" ? name : "unknown prototype"})`);
+        refuse(
+          path,
+          `an object that is not a plain object (${typeof name === "string" && name !== "" ? name : "unknown prototype"})`
+        );
       }
       for (const key of Object.keys(value as Record<string, unknown>)) {
         walk((value as Record<string, unknown>)[key], `${path}.${key}`, depth + 1);
@@ -559,11 +576,7 @@ function assertAbiMatches(adapter: WasmHostAdapter, abi: WasmAbi): void {
 }
 
 function isThenable(value: unknown): value is Promise<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
+  return typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function";
 }
 
 export class WasmValidationHost {
@@ -585,7 +598,9 @@ export class WasmValidationHost {
     // running its verdicts could be a silent loosening.
     if (options.instance) {
       if (options.instance.abiVersion !== this.abi.version) {
-        throw new Error(`WASM ABI version mismatch: instance ${options.instance.abiVersion} != abi ${this.abi.version}`);
+        throw new Error(
+          `WASM ABI version mismatch: instance ${options.instance.abiVersion} != abi ${this.abi.version}`
+        );
       }
       this.instance = options.instance;
       return;
@@ -600,9 +615,7 @@ export class WasmValidationHost {
     assertAbiMatches(adapter, this.abi);
     const instance = adapter.instantiate(normalizePlugins(input), this.abi);
     if (isThenable(instance)) {
-      throw new Error(
-        `Adapter "${adapter.id}" instantiates asynchronously; use WasmValidationHost.create().`
-      );
+      throw new Error(`Adapter "${adapter.id}" instantiates asynchronously; use WasmValidationHost.create().`);
     }
     this.instance = instance;
   }
@@ -612,10 +625,7 @@ export class WasmValidationHost {
    * loading). The startup wiring point: core kernel + plugin modules compose here, once;
    * runs are per-submission.
    */
-  public static async create(
-    input: WasmHostInput,
-    options: WasmValidationHostOptions
-  ): Promise<WasmValidationHost> {
+  public static async create(input: WasmHostInput, options: WasmValidationHostOptions): Promise<WasmValidationHost> {
     const abi = options.abi ?? new JsonWasmAbi();
     if (options.instance) {
       return new WasmValidationHost(input, { ...options, abi, instance: options.instance });
@@ -663,12 +673,7 @@ export class WasmValidationHost {
   }
 
   private assertStrictPolicy(policy: WasmSandboxPolicy): void {
-    if (
-      policy.allowNetwork ||
-      policy.allowFilesystem ||
-      policy.allowProcess ||
-      policy.allowEnvironment
-    ) {
+    if (policy.allowNetwork || policy.allowFilesystem || policy.allowProcess || policy.allowEnvironment) {
       throw new Error("WASM validation policy must remain fully restricted.");
     }
   }

@@ -18,7 +18,10 @@ import { InMemoryTelemetrySink } from "../form-engine/verification/telemetry-sin
  * the telemetry bridge's view of the events.
  */
 
-const VERSION = { form: { id: "f", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+const VERSION = {
+  form: { id: "f", version: "1" },
+  client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+};
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;
@@ -37,7 +40,13 @@ function field(id: string, configuration: Record<string, unknown> = {}): Compone
 }
 
 function definition(content: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content } }, ...extra };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content } },
+    ...extra
+  };
 }
 
 function build(shape: FormDefinition, stages: ValidationStage[]): FormRuntime {
@@ -74,12 +83,27 @@ const clean: ValidationResult = { errors: [] };
 const codes = (runtime: FormRuntime): string[] =>
   runtime
     .errors()
-    .map((error) => `${error.code}@${error.path ? error.path.segments.map((s) => `${s.key}${s.index !== undefined ? `[${s.index}]` : ""}`).join(".") : "-"}`)
+    .map(
+      (error) =>
+        `${error.code}@${error.path ? error.path.segments.map((s) => `${s.key}${s.index !== undefined ? `[${s.index}]` : ""}`).join(".") : "-"}`
+    )
     .sort();
 
 const journeyShape = (): FormDefinition =>
   definition([field("a"), field("email"), field("c")], {
-    journey: { journeys: [{ id: "apply", validation: { continue: "page" }, pages: [{ id: "one", components: ["a"] }, { id: "two", components: ["email"] }, { id: "three", components: ["c"] }] }] }
+    journey: {
+      journeys: [
+        {
+          id: "apply",
+          validation: { continue: "page" },
+          pages: [
+            { id: "one", components: ["a"] },
+            { id: "two", components: ["email"] },
+            { id: "three", components: ["c"] }
+          ]
+        }
+      ]
+    }
   } as Partial<FormDefinition>);
 
 describe("a submit reads the answers after the field checks it waited for", () => {
@@ -158,7 +182,13 @@ describe("a check whose answer was replaced some other way writes nothing", () =
   it("a row removed during a check of items[1].sku: no verdict on the entry that moved up", async () => {
     const check = asyncStage(["items[1].sku"]);
     const shape = definition([
-      { id: "items", type: "dataGrid", configuration: { label: "Items" }, collection: { collectionPath: "items" }, children: { content: [field("sku")] } } as ComponentNode
+      {
+        id: "items",
+        type: "dataGrid",
+        configuration: { label: "Items" },
+        collection: { collectionPath: "items" },
+        children: { content: [field("sku")] }
+      } as ComponentNode
     ]);
     const runtime = build(shape, [check.stage]);
     runtime.addRow("items", {});
@@ -181,7 +211,13 @@ describe("a check whose answer was replaced some other way writes nothing", () =
   it("a row moved during the check, the same answer in both rows: the entry key tells them apart", async () => {
     const check = asyncStage(["items[1].sku"]);
     const shape = definition([
-      { id: "items", type: "dataGrid", configuration: { label: "Items" }, collection: { collectionPath: "items" }, children: { content: [field("sku")] } } as ComponentNode
+      {
+        id: "items",
+        type: "dataGrid",
+        configuration: { label: "Items" },
+        collection: { collectionPath: "items" },
+        children: { content: [field("sku")] }
+      } as ComponentNode
     ]);
     (shape.root.children!.content![0]!.configuration as Record<string, unknown>).canReorder = true;
     const runtime = build(shape, [check.stage]);
@@ -327,7 +363,14 @@ describe("the telemetry bridge leaves checks of single paths out of the form-wid
     const bus = new EventBus();
     const sink = new InMemoryTelemetrySink();
     attachTelemetry(bus, sink, { dimensions: { form_id: "f" } });
-    const event = (type: string, data?: unknown) => ({ id: type, type, timestamp: Date.now(), source: "validation" as const, formId: "f", data });
+    const event = (type: string, data?: unknown) => ({
+      id: type,
+      type,
+      timestamp: Date.now(),
+      source: "validation" as const,
+      formId: "f",
+      data
+    });
     bus.publish(event(FormEventType.VALIDATION_STARTED, { paths: ["email"] }));
     bus.publish(event(FormEventType.VALIDATION_COMPLETED, { errorCount: 3, paths: ["email"] }));
     expect(sink.metricValues("validation.error.count.by_stage")).toEqual([]);
@@ -342,7 +385,13 @@ describe("the telemetry bridge leaves checks of single paths out of the form-wid
 describe("go-on attempts belong to the answers they were made on", () => {
   it("a draft load forgets the previous session's submit attempt", async () => {
     let calls = 0;
-    const counting: ValidationStage = { id: "count", version: "1", kind: "async", paths: () => ["email"], validate: async () => ((calls += 1), clean) };
+    const counting: ValidationStage = {
+      id: "count",
+      version: "1",
+      kind: "async",
+      paths: () => ["email"],
+      validate: async () => ((calls += 1), clean)
+    };
     const runtime = build(definition([field("name", { required: true }), field("email")]), [counting]);
     expect((await runtime.submit("submit", VERSION)).accepted).toBe(false);
     await runtime.hydrateFromDraft({
@@ -380,7 +429,14 @@ describe("go-on attempts belong to the answers they were made on", () => {
       runtime: { schemaVersion: "1", rendererVersion: "0.1.0" },
       locale: "en",
       values: { a: "1" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [], journey: { id: "apply", page: "two", completed: ["one"] } },
+      state: {
+        mode: "normal",
+        touched: [],
+        dirty: [],
+        visitedSteps: [],
+        completedSteps: [],
+        journey: { id: "apply", page: "two", completed: ["one"] }
+      },
       updatedAt: 0
     });
     expect(runtime.journeyView()?.pageId).toBe("two");

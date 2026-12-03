@@ -17,7 +17,12 @@ import {
   type InspectorNotice
 } from "../../property-editor/inspector-model.js";
 import { inspectorFooterHtml } from "../builder-shared.js";
-import { FIELD_FORMULA_PREFIX, fieldFormulaDescriptors, ruleDescriptorsFor, ruleParseProblems } from "./inspector-rules.js";
+import {
+  FIELD_FORMULA_PREFIX,
+  fieldFormulaDescriptors,
+  ruleDescriptorsFor,
+  ruleParseProblems
+} from "./inspector-rules.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { jsonProblem } from "./inspector-json.js";
 import { modeActionReplacesDelete } from "./inspector-mode-parts.js";
@@ -41,8 +46,12 @@ export function panelProblems(
       order.set(field.propertyPath, order.size);
     }
   }
-  const own = controller.problemsOf(nodeId).map((problem) => ({ target: problem.target as string, message: problem.message }));
-  const local = localProblems(panel, nodeId, model).filter((problem) => !own.some((entry) => entry.target === problem.target));
+  const own = controller
+    .problemsOf(nodeId)
+    .map((problem) => ({ target: problem.target as string, message: problem.message }));
+  const local = localProblems(panel, nodeId, model).filter(
+    (problem) => !own.some((entry) => entry.target === problem.target)
+  );
   const rank = (target: string): number =>
     target === "id" ? -1 : target === "json" ? 2e6 : target.startsWith("rules:") ? 1e6 : (order.get(target) ?? 1e5);
   return [...own, ...local]
@@ -69,7 +78,11 @@ export function riskyPatternOf(panel: InspectorInternals, nodeId: string): strin
 }
 
 /** What this panel could not read for `nodeId`: expression boxes and rule JSON that do not parse. */
-export function localProblems(panel: InspectorInternals, nodeId: string, model: InspectorModel | undefined): Array<{ target: string; message: string }> {
+export function localProblems(
+  panel: InspectorInternals,
+  nodeId: string,
+  model: InspectorModel | undefined
+): Array<{ target: string; message: string }> {
   const out: Array<{ target: string; message: string }> = [];
   for (const [path, message] of panel.expressions(nodeId).errors) {
     out.push({ target: path, message });
@@ -79,7 +92,10 @@ export function localProblems(panel: InspectorInternals, nodeId: string, model: 
     // the host wired; the controller reports the same for `rules[key]`, and wins on a shared target.
     for (const [key, message] of ruleParseProblems(panel, nodeId)) {
       // A Field tab formula is addressed by its property, as the tree owner's problems about it are.
-      out.push({ target: key.startsWith(FIELD_FORMULA_PREFIX) ? key.slice(FIELD_FORMULA_PREFIX.length) : `rules:${key}`, message });
+      out.push({
+        target: key.startsWith(FIELD_FORMULA_PREFIX) ? key.slice(FIELD_FORMULA_PREFIX.length) : `rules:${key}`,
+        message
+      });
     }
   }
   // What Apply cannot take: a Pattern that is no regular expression, a minimum above
@@ -91,14 +107,26 @@ export function localProblems(panel: InspectorInternals, nodeId: string, model: 
   // A Pattern box whose text repeats a repeat (or a back-reference) can take very long on some answers; the
   // runtime and the sandbox do not run it unless the host allows risky patterns (`kernelRegexRisky`).
   // A Pattern that does not compile at all says that alone.
-  const risky = model !== undefined && !blockers.some((blocker) => blocker.fieldId === "pattern") ? riskyPatternOf(panel, nodeId) : undefined;
+  const risky =
+    model !== undefined && !blockers.some((blocker) => blocker.fieldId === "pattern")
+      ? riskyPatternOf(panel, nodeId)
+      : undefined;
   if (risky !== undefined) {
-    out.push({ target: "pattern", message: builderText("field.pattern.risky", { pattern: risky }, panel.wordsFor(undefined)) });
+    out.push({
+      target: "pattern",
+      message: builderText("field.pattern.risky", { pattern: risky }, panel.wordsFor(undefined))
+    });
   }
   // JSON typed in the JSON view that does not apply: the draft holds the last that did.
   const json = jsonProblem(panel, nodeId);
   if (json) {
-    out.push({ target: "json", message: json.line !== undefined ? panel.words.text("panel.json.problem", { line: json.line, column: json.column ?? 0, message: json.message }) : json.message });
+    out.push({
+      target: "json",
+      message:
+        json.line !== undefined
+          ? panel.words.text("panel.json.problem", { line: json.line, column: json.column ?? 0, message: json.message })
+          : json.message
+    });
   }
   return out;
 }
@@ -121,7 +149,9 @@ function problemLabel(panel: InspectorInternals, target: string, model: Inspecto
     const key = target.slice("rules:".length);
     if (key.startsWith(FIELD_FORMULA_PREFIX)) {
       const path = key.slice(FIELD_FORMULA_PREFIX.length);
-      return model?.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === path)?.label ?? path;
+      return (
+        model?.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === path)?.label ?? path
+      );
     }
     const descriptor = model ? ruleDescriptorsFor(panel, model.nodeType).find((entry) => entry.key === key) : undefined;
     return panel.words.text("panel.problem.rules", { label: descriptor?.label ?? key });
@@ -159,11 +189,17 @@ export function problemElement(panel: InspectorInternals, target: string): HTMLE
   }
   const path = quote(target);
   // A formula drawn in the Field tab is addressed by its property: the editor over it, else its textarea.
-  const formula = panel.formulaEditors.get(`${FIELD_FORMULA_PREFIX}${target}`)?.editor.contentDom ?? panel.root.querySelector<HTMLElement>(`textarea[data-rule-formula][data-rule="${quote(`${FIELD_FORMULA_PREFIX}${target}`)}"]`);
+  const formula =
+    panel.formulaEditors.get(`${FIELD_FORMULA_PREFIX}${target}`)?.editor.contentDom ??
+    panel.root.querySelector<HTMLElement>(
+      `textarea[data-rule-formula][data-rule="${quote(`${FIELD_FORMULA_PREFIX}${target}`)}"]`
+    );
   if (formula) {
     return formula;
   }
-  return panel.root.querySelector<HTMLElement>(`input[data-prop="${path}"]:not([type="file"]), select[data-prop="${path}"], textarea[data-prop="${path}"]`);
+  return panel.root.querySelector<HTMLElement>(
+    `input[data-prop="${path}"]:not([type="file"]), select[data-prop="${path}"], textarea[data-prop="${path}"]`
+  );
 }
 
 /** Redraws the footer alone (Apply, Discard, Not applied, the problem summary) after a live write. */
@@ -200,7 +236,8 @@ export function footerHtml(
     dirty,
     // A mode's button that stands in for Delete ("Take it off this step") is the
     // selection's Delete: the footer offers none beside it.
-    deletable: !!controller && !isRoot && !!node && !controller.isFixedNode(node.id) && !modeActionReplacesDelete(panel),
+    deletable:
+      !!controller && !isRoot && !!node && !controller.isFixedNode(node.id) && !modeActionReplacesDelete(panel),
     problems,
     problemsOpen: panel.problemListOpen,
     // The one exception to "never disable Save for a problem": Apply is disabled while a value it cannot take is in a box.

@@ -32,9 +32,17 @@ export const NEVER_PUBLISHED_TEXT = [
   [/\.css$/, /@font-face\s*\{[^}]*GDS Transport/i, "an @font-face rule for GDS Transport"],
   [/\.css$/, /govuk-crest/, "a reference to the GOV.UK crest"],
   // The GC signature or wordmark with artwork after its title (the copies keep the title only).
-  [/\.js$/, /aria-labelledby="(?:wordmark|signature)-(?:en|fr)-title">(?:\\n|\\t)*<title[\s\S]*?<\/title>(?!<\/svg>)\s*(?:\\n|\\t)*</, "the Government of Canada signature or wordmark"],
+  [
+    /\.js$/,
+    /aria-labelledby="(?:wordmark|signature)-(?:en|fr)-title">(?:\\n|\\t)*<title[\s\S]*?<\/title>(?!<\/svg>)\s*(?:\\n|\\t)*</,
+    "the Government of Canada signature or wordmark"
+  ],
   // The two Alberta header logos, inline as svg data.
-  [/\.js$/, /PHN2ZyB3aWR0aD0i(?:MTE4IiBoZWlnaHQ9IjMyIiB2aWV3|MzIiIGhlaWdodD0iMzIiIHZpZXdC)/, "a Government of Alberta header logo"]
+  [
+    /\.js$/,
+    /PHN2ZyB3aWR0aD0i(?:MTE4IiBoZWlnaHQ9IjMyIiB2aWV3|MzIiIGhlaWdodD0iMzIiIHZpZXdC)/,
+    "a Government of Alberta header logo"
+  ]
 ];
 
 /** What in `dir` breaks the rules above, as "path: what" lines; empty when nothing does. */

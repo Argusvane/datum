@@ -5,8 +5,15 @@ import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { DATUM_FORM_HOST_TAG, defineDatumFormHostElement, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
-import { DATUM_FORM_RENDERER_TAG, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  DATUM_FORM_HOST_TAG,
+  defineDatumFormHostElement,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
+import {
+  DATUM_FORM_RENDERER_TAG,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 
 /*
  * A property a page sets on <datum-form-renderer> or <datum-form-host> before the elements are
@@ -25,7 +32,12 @@ function runtimeOf(): FormRuntime {
     version: "1",
     schemaVersion: "1",
     localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }] },
-    root: { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: { title: "Intake" },
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    }
   } as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });

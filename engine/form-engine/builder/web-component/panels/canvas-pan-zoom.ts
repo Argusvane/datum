@@ -69,7 +69,10 @@ function panRange(canvas: CanvasInternals): PanRange | undefined {
 export function applyPan(canvas: CanvasInternals): void {
   const surface = canvas.root?.querySelector<HTMLElement>(".canvas-surface");
   if (surface) {
-    surface.style.translate = canvas.panX === 0 && canvas.panY === 0 ? "" : `${canvas.panX / canvas.zoomValue}px ${canvas.panY / canvas.zoomValue}px`;
+    surface.style.translate =
+      canvas.panX === 0 && canvas.panY === 0
+        ? ""
+        : `${canvas.panX / canvas.zoomValue}px ${canvas.panY / canvas.zoomValue}px`;
   }
 }
 
@@ -141,7 +144,11 @@ export function onSheetDrag(canvas: CanvasInternals, event: MouseEvent): void {
   centerSheetScroll(canvas);
   // The bar's readout follows the drag live, before the width is committed on release.
   canvas.dispatchEvent(
-    new CustomEvent<{ width: number }>("canvas-sheet-resize", { detail: { width: next }, bubbles: true, composed: true })
+    new CustomEvent<{ width: number }>("canvas-sheet-resize", {
+      detail: { width: next },
+      bubbles: true,
+      composed: true
+    })
   );
 }
 
@@ -156,7 +163,12 @@ export function zoomTo(canvas: CanvasInternals, value: number | "fit" | "fit-wid
 }
 
 /** The sheet and the page's room as they are drawn: the one place the canvas measures. */
-export function measureLayout(canvas: CanvasInternals): { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number } {
+export function measureLayout(canvas: CanvasInternals): {
+  sheetWidth: number;
+  sheetHeight: number;
+  roomWidth: number;
+  roomHeight: number;
+} {
   const surface = canvas.root.querySelector<HTMLElement>(".canvas-surface");
   const page = canvas.root.querySelector<HTMLElement>(".canvas-page");
   if (!surface || !page) {
@@ -168,7 +180,8 @@ export function measureLayout(canvas: CanvasInternals): { sheetWidth: number; sh
   const sheet = surface.getBoundingClientRect();
   surface.style.zoom = zoom;
   const style = getComputedStyle(page);
-  const room = (size: number, start: string, end: string): number => size - (parseFloat(start) || 0) - (parseFloat(end) || 0);
+  const room = (size: number, start: string, end: string): number =>
+    size - (parseFloat(start) || 0) - (parseFloat(end) || 0);
   return {
     sheetWidth: sheet.width,
     sheetHeight: sheet.height,
@@ -199,7 +212,9 @@ function fitFactor(canvas: CanvasInternals, widthOnly: boolean): number | undefi
   if (!(sheetWidth > 0 && roomWidth > 0 && (widthOnly || (sheetHeight > 0 && roomHeight > 0)))) {
     return undefined;
   }
-  const raw = widthOnly ? Math.min(1, roomWidth / sheetWidth) : Math.min(1, roomWidth / sheetWidth, roomHeight / sheetHeight);
+  const raw = widthOnly
+    ? Math.min(1, roomWidth / sheetWidth)
+    : Math.min(1, roomWidth / sheetWidth, roomHeight / sheetHeight);
   return settleZoom(canvas, raw);
 }
 
@@ -263,7 +278,8 @@ function zoomWith(canvas: CanvasInternals, value: number | "fit", widthOnly: boo
   }
   centerSheetScroll(canvas);
   if (changed) {
-    const said = next >= zoomMax(canvas) ? "canvas.zoomMax" : next <= CANVAS_ZOOM_MIN ? "canvas.zoomMin" : "canvas.zoomSaid";
+    const said =
+      next >= zoomMax(canvas) ? "canvas.zoomMax" : next <= CANVAS_ZOOM_MIN ? "canvas.zoomMin" : "canvas.zoomSaid";
     canvas.announce(canvas.words.text(said, { percent: Math.round(next * 100) }));
   }
 }
@@ -296,11 +312,15 @@ export function applyZoom(canvas: CanvasInternals): void {
   // The narrow bar's folded tools button has nothing to open when no group and no worded action of the mode shows; named for what it holds.
   const more = canvas.root.querySelector<HTMLElement>("[data-canvas-more]");
   const devicesGroup = canvas.root.querySelector<HTMLElement>("[data-canvas-devices]");
-  const folded = canvas.modeActionsValue.filter((control) => !control.hasAttribute("data-builder-primary") && !control.hidden);
+  const folded = canvas.modeActionsValue.filter(
+    (control) => !control.hasAttribute("data-builder-primary") && !control.hidden
+  );
   if (more && group && devicesGroup) {
     more.hidden = group.hidden && devicesGroup.hidden && folded.length === 0;
     const label =
-      canvas.modeActionsLabel !== undefined && folded.length > 0 ? canvas.words.text("shell.doc.moreTools", { mode: canvas.modeActionsLabel }) : canvas.words.text("canvas.widthZoom");
+      canvas.modeActionsLabel !== undefined && folded.length > 0
+        ? canvas.words.text("shell.doc.moreTools", { mode: canvas.modeActionsLabel })
+        : canvas.words.text("canvas.widthZoom");
     more.setAttribute("aria-label", label);
     more.setAttribute("data-tip", label);
   }
@@ -378,7 +398,15 @@ export function bindGestures(canvas: CanvasInternals): void {
     } else {
       return;
     }
-    canvas.panDrag = { pointerId: pointer.pointerId, startX: pointer.clientX, startY: pointer.clientY, originX: canvas.panX, originY: canvas.panY, moved: false, range: undefined };
+    canvas.panDrag = {
+      pointerId: pointer.pointerId,
+      startX: pointer.clientX,
+      startY: pointer.clientY,
+      originX: canvas.panX,
+      originY: canvas.panY,
+      moved: false,
+      range: undefined
+    };
     window.addEventListener("pointermove", canvas.onPanMove);
     window.addEventListener("pointerup", canvas.onPanEnd);
     window.addEventListener("pointercancel", canvas.onPanEnd);
@@ -387,12 +415,17 @@ export function bindGestures(canvas: CanvasInternals): void {
   // A phone's pinch: two fingers zoom a page that fixes its own width (a PDF
   // layout's); the form's own canvas is the phone's width and scrolls, so it has none.
   let pinch: { distance: number; zoom: number } | undefined;
-  const spread = (touches: TouchList): number => Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY);
+  const spread = (touches: TouchList): number =>
+    Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY);
   canvas.root.addEventListener(
     "touchstart",
     (event) => {
       const touch = event as TouchEvent;
-      if (touch.touches.length === 2 && canvas.hasAttribute("data-phone") && canvas.sheetController()?.sheetWidth() !== undefined) {
+      if (
+        touch.touches.length === 2 &&
+        canvas.hasAttribute("data-phone") &&
+        canvas.sheetController()?.sheetWidth() !== undefined
+      ) {
         pinch = { distance: spread(touch.touches), zoom: canvas.zoomValue };
       }
     },

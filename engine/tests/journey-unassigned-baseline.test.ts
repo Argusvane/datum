@@ -24,23 +24,41 @@ import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 
 const eq = (name: string, value: string | number | boolean | null): string => `${name} = ${JSON.stringify(value)}`;
 
-const text = (id: string, configuration: Record<string, unknown> = {}, rules?: ComponentNode["rules"]): ComponentNode => ({
+const text = (
+  id: string,
+  configuration: Record<string, unknown> = {},
+  rules?: ComponentNode["rules"]
+): ComponentNode => ({
   id,
   type: "text",
   configuration,
   ...(rules ? { rules } : {})
 });
-const form = (...children: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } });
+const form = (...children: ComponentNode[]): ComponentNode => ({
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: children }
+});
 
-const codes = (errors: readonly { componentId?: string; code: string }[]): string[] => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
+const codes = (errors: readonly { componentId?: string; code: string }[]): string[] =>
+  errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
 
-function run(root: ComponentNode, values: Record<string, unknown>, journey?: Journey): { errors: string[]; values?: Record<string, unknown> } {
+function run(
+  root: ComponentNode,
+  values: Record<string, unknown>,
+  journey?: Journey
+): { errors: string[]; values?: Record<string, unknown> } {
   const outcome = runKernel({ formId: "f", values, locale: "en", form: root, ...(journey ? { journey } : {}) }, []);
-  return outcome.values === undefined ? { errors: codes(outcome.errors) } : { errors: codes(outcome.errors), values: outcome.values };
+  return outcome.values === undefined
+    ? { errors: codes(outcome.errors) }
+    : { errors: codes(outcome.errors), values: outcome.values };
 }
 
 function findings(root: ComponentNode, journey: Journey): string[] {
-  return diagnoseJourneys({ root, journey: { journeys: [journey] } }).map((finding) => `${finding.severity}:${finding.code}`);
+  return diagnoseJourneys({ root, journey: { journeys: [journey] } }).map(
+    (finding) => `${finding.severity}:${finding.code}`
+  );
 }
 
 /** Asks only `a`; whatever else the form holds is on no page. */
@@ -102,7 +120,10 @@ describe("form fields a journey leaves out or routes around", () => {
     // sees; leniency on both is the lesser evil, and the hole it leaves (a client may name such
     // a journey to skip a host-gated field the whole form requires) is documented.
     expect(run(root, { a: "x" }, leavesOut)).toEqual({ errors: [], values: { a: "x" } });
-    expect(run(root, { a: "x", staff_ref: "S-1" }, leavesOut)).toEqual({ errors: [], values: { a: "x", staff_ref: "S-1" } });
+    expect(run(root, { a: "x", staff_ref: "S-1" }, leavesOut)).toEqual({
+      errors: [],
+      values: { a: "x", staff_ref: "S-1" }
+    });
     // Through an ancestor's visibility too — one on no page itself…
     const nested = form(text("a"), {
       id: "staff_box",
@@ -125,7 +146,14 @@ describe("form fields a journey leaves out or routes around", () => {
     expect(run(boxed, { a: "x" })).toEqual({ errors: [], values: { a: "x" } }); // not sibling:required
     expect(run(boxed, { a: "x" }, listsOne)).toEqual({ errors: [], values: { a: "x" } });
     // An opt-in does not lift the exception: the lenient fold is the earlier one, whole.
-    const optIn = form(text("a"), text("seeded", { required: true, hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }, { visibleWhen: eq("host.role", "staff") }));
+    const optIn = form(
+      text("a"),
+      text(
+        "seeded",
+        { required: true, hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" },
+        { visibleWhen: eq("host.role", "staff") }
+      )
+    );
     expect(run(optIn, { a: "x" })).toEqual({ errors: ["seeded:required"] });
     expect(run(optIn, { a: "x" }, leavesOut)).toEqual({ errors: [], values: { a: "x" } });
     // The builder names each of these as a warning, never a blocking error.
@@ -143,11 +171,19 @@ describe("form fields a journey leaves out or routes around", () => {
   it("requires a left-out field that is hidden on the form yet opts into hidden required/validation, as the whole form does", () => {
     const root = form(
       text("a"),
-      text("case_no", { hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" })
+      text("case_no", {
+        hidden: true,
+        required: true,
+        hiddenRequiredBehavior: "required",
+        hiddenValidationBehavior: "validate"
+      })
     );
     expect(run(root, { a: "x" })).toEqual({ errors: ["case_no:required"] });
     // The opt-in holds on the journey too: a field on no page is required.
     expect(run(root, { a: "x" }, leavesOut)).toEqual({ errors: ["case_no:required"] });
-    expect(run(root, { a: "x", case_no: "C-1" }, leavesOut)).toEqual({ errors: [], values: { a: "x", case_no: "C-1" } });
+    expect(run(root, { a: "x", case_no: "C-1" }, leavesOut)).toEqual({
+      errors: [],
+      values: { a: "x", case_no: "C-1" }
+    });
   });
 });

@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // pdf.js under jsdom has no Worker and no canvas: the document side is a stand-in that records what
 // the rasteriser asked pdf.js for. The real document side is tests/pdf-pages.test.ts.
-const pdfjsCalls = vi.hoisted(() => ({ params: [] as Record<string, unknown>[], workers: [] as { port: unknown; destroyed: boolean }[] }));
+const pdfjsCalls = vi.hoisted(() => ({
+  params: [] as Record<string, unknown>[],
+  workers: [] as { port: unknown; destroyed: boolean }[]
+}));
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", async (importActual) => {
   const actual = await importActual<Record<string, unknown>>();
   class PDFWorker {
@@ -49,7 +52,6 @@ let served: Record<string, string | (() => Response | Promise<Response>)> = {};
 let requested: string[] = [];
 /** The bytes of each blob: URL made, by the URL handed out. */
 let blobs: Map<string, Blob>;
-
 
 beforeEach(() => {
   served = {};
@@ -93,7 +95,8 @@ function importBlobsAsData(text: string): void {
 
 describe("a PDF module held to a hash", () => {
   // The stand-in module hands back what it was built with, so the test sees the options.
-  const PDF_MODULE = "export async function createPdfSupport(options) { return { provider: options }; } export function renderPdf() {}";
+  const PDF_MODULE =
+    "export async function createPdfSupport(options) { return { provider: options }; } export function renderPdf() {}";
 
   it("imports the bytes it checked from a blob: URL and tells the module where it was fetched from", async () => {
     const url = "https://cdn.example/good/datum-pdf.js";
@@ -109,7 +112,9 @@ describe("a PDF module held to a hash", () => {
     served[url] = PDF_MODULE;
     const refused = await loadPdfSupport(url, { integrity: sri("another build") }).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(IntegrityError);
-    expect((refused as Error).message).toMatch(/^The PDF module at https:\/\/cdn\.example\/wrong\/datum-pdf\.js was not loaded: its sha384 digest is .* which the integrity it was given does not list$/);
+    expect((refused as Error).message).toMatch(
+      /^The PDF module at https:\/\/cdn\.example\/wrong\/datum-pdf\.js was not loaded: its sha384 digest is .* which the integrity it was given does not list$/
+    );
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
@@ -146,7 +151,9 @@ describe("a PDF module held to a hash", () => {
     // No manifest hash: the manifest is never read, since an unpinned one proves nothing.
     await loadPdfSupport(url, { integrity: sri(PDF_MODULE), manifest: "auto" });
     expect(requested).toEqual([url]);
-    await expect(loadPdfSupport(url, { integrity: sri(PDF_MODULE), manifestIntegrity: sri("another manifest") })).rejects.toThrow(/The integrity manifest at https:\/\/cdn\.example\/pkg\/integrity\.json was not loaded/);
+    await expect(
+      loadPdfSupport(url, { integrity: sri(PDF_MODULE), manifestIntegrity: sri("another manifest") })
+    ).rejects.toThrow(/The integrity manifest at https:\/\/cdn\.example\/pkg\/integrity\.json was not loaded/);
     const support = await loadPdfSupport(url, { integrity: sri(PDF_MODULE), manifestIntegrity: sri(manifest) });
     expect(support.provider).toEqual({ baseUrl: url, manifest: { files: { "fonts/DejaVuSans.ttf": sri("font") } } });
   });
@@ -156,7 +163,9 @@ describe("the files a PDF module fetches, held to the manifest", () => {
   const manifest = (files: Record<string, string>): IntegrityManifest => ({ files });
 
   it("refuses a file the manifest does not list, without fetching it", async () => {
-    await expect(fetchListed(manifest({}), "fonts/DejaVuSans.ttf", "https://cdn.example/fonts/DejaVuSans.ttf")).rejects.toThrow(/the integrity manifest lists no "fonts\/DejaVuSans\.ttf"/);
+    await expect(
+      fetchListed(manifest({}), "fonts/DejaVuSans.ttf", "https://cdn.example/fonts/DejaVuSans.ttf")
+    ).rejects.toThrow(/the integrity manifest lists no "fonts\/DejaVuSans\.ttf"/);
     expect(requested).toEqual([]);
   });
 
@@ -167,9 +176,19 @@ describe("the files a PDF module fetches, held to the manifest", () => {
     const good = manifest({ "fonts/DejaVuSans.ttf": sri("regular"), "fonts/DejaVuSans-Bold.ttf": sri("bold") });
     const support = await createPdfSupport({ baseUrl: base, manifest: good });
     expect(support.fonts).toBeDefined();
-    expect(requested).toEqual(["https://cdn.example/pkg/dist/fonts/DejaVuSans.ttf", "https://cdn.example/pkg/dist/fonts/DejaVuSans-Bold.ttf"]);
-    await expect(createPdfSupport({ baseUrl: base, manifest: manifest({ "fonts/DejaVuSans.ttf": sri("regular"), "fonts/DejaVuSans-Bold.ttf": sri("other") }) })).rejects.toThrow(IntegrityError);
-    await expect(createPdfSupport({ baseUrl: base, manifest: manifest({ "fonts/DejaVuSans.ttf": sri("regular") }) })).rejects.toThrow(/lists no "fonts\/DejaVuSans-Bold\.ttf"/);
+    expect(requested).toEqual([
+      "https://cdn.example/pkg/dist/fonts/DejaVuSans.ttf",
+      "https://cdn.example/pkg/dist/fonts/DejaVuSans-Bold.ttf"
+    ]);
+    await expect(
+      createPdfSupport({
+        baseUrl: base,
+        manifest: manifest({ "fonts/DejaVuSans.ttf": sri("regular"), "fonts/DejaVuSans-Bold.ttf": sri("other") })
+      })
+    ).rejects.toThrow(IntegrityError);
+    await expect(
+      createPdfSupport({ baseUrl: base, manifest: manifest({ "fonts/DejaVuSans.ttf": sri("regular") }) })
+    ).rejects.toThrow(/lists no "fonts\/DejaVuSans-Bold\.ttf"/);
   });
 });
 
@@ -190,7 +209,9 @@ describe("the pdf.js worker and data, held to the manifest", () => {
       super();
       FakeWorker.made.push(this);
       queueMicrotask(() => {
-        this.dispatchEvent(FakeWorker.starts ? new MessageEvent("message", { data: { action: "ready" } }) : new Event("error"));
+        this.dispatchEvent(
+          FakeWorker.starts ? new MessageEvent("message", { data: { action: "ready" } }) : new Event("error")
+        );
       });
     }
     postMessage(): void {}
@@ -207,7 +228,10 @@ describe("the pdf.js worker and data, held to the manifest", () => {
 
   it("refuses a worker whose bytes do not match, and starts none", async () => {
     served[workerUrl] = "/* another worker */";
-    const rasterizer = createPdfPageRasterizer({ baseUrl: base, manifest: { files: { "pdfjs/pdf.worker.min.mjs": sri(WORKER) } } });
+    const rasterizer = createPdfPageRasterizer({
+      baseUrl: base,
+      manifest: { files: { "pdfjs/pdf.worker.min.mjs": sri(WORKER) } }
+    });
     await expect(rasterizer.open(new Uint8Array([1]))).rejects.toThrow(IntegrityError);
     expect(FakeWorker.made).toEqual([]);
     expect(pdfjsCalls.params).toEqual([]);
@@ -248,13 +272,25 @@ describe("the pdf.js worker and data, held to the manifest", () => {
     expect(params!["useWorkerFetch"]).toBe(false);
     expect(params!["wasmUrl"]).toBeUndefined();
     expect(params!["iccUrl"]).toBeUndefined();
-    const Factory = params!["BinaryDataFactory"] as new (options: object) => { fetch(request: { kind: string; filename: string }): Promise<Uint8Array> };
+    const Factory = params!["BinaryDataFactory"] as new (options: object) => {
+      fetch(request: { kind: string; filename: string }): Promise<Uint8Array>;
+    };
     const factory = new Factory({});
-    expect(new TextDecoder().decode(await factory.fetch({ kind: "cMapUrl", filename: "Adobe-Japan1-UCS2.bcmap" }))).toBe("cmap");
-    expect(new TextDecoder().decode(await factory.fetch({ kind: "wasmUrl", filename: "openjpeg.wasm" }))).toBe("decoder");
-    await expect(factory.fetch({ kind: "standardFontDataUrl", filename: "FoxitSymbol.pfb" })).rejects.toThrow(IntegrityError);
-    await expect(factory.fetch({ kind: "cMapUrl", filename: "UniGB-UCS2-H.bcmap" })).rejects.toThrow(/lists no "pdfjs\/cmaps\/UniGB-UCS2-H\.bcmap"/);
-    await expect(factory.fetch({ kind: "iccUrl", filename: "CGATS001Compat-v2-micro.icc" })).rejects.toThrow(/does not serve/);
+    expect(
+      new TextDecoder().decode(await factory.fetch({ kind: "cMapUrl", filename: "Adobe-Japan1-UCS2.bcmap" }))
+    ).toBe("cmap");
+    expect(new TextDecoder().decode(await factory.fetch({ kind: "wasmUrl", filename: "openjpeg.wasm" }))).toBe(
+      "decoder"
+    );
+    await expect(factory.fetch({ kind: "standardFontDataUrl", filename: "FoxitSymbol.pfb" })).rejects.toThrow(
+      IntegrityError
+    );
+    await expect(factory.fetch({ kind: "cMapUrl", filename: "UniGB-UCS2-H.bcmap" })).rejects.toThrow(
+      /lists no "pdfjs\/cmaps\/UniGB-UCS2-H\.bcmap"/
+    );
+    await expect(factory.fetch({ kind: "iccUrl", filename: "CGATS001Compat-v2-micro.icc" })).rejects.toThrow(
+      /does not serve/
+    );
     // The worker is this module's own: closing the document ends it.
     set.close();
     await vi.waitFor(() => expect(worker!.terminated).toBe(true));
@@ -264,7 +300,10 @@ describe("the pdf.js worker and data, held to the manifest", () => {
   it("says why when the worker cannot start from a blob: URL", async () => {
     served[workerUrl] = WORKER;
     FakeWorker.starts = false;
-    const rasterizer = createPdfPageRasterizer({ baseUrl: base, manifest: { files: { "pdfjs/pdf.worker.min.mjs": sri(WORKER) } } });
+    const rasterizer = createPdfPageRasterizer({
+      baseUrl: base,
+      manifest: { files: { "pdfjs/pdf.worker.min.mjs": sri(WORKER) } }
+    });
     await expect(rasterizer.open(new Uint8Array([1]))).rejects.toThrow(/blob: in worker-src/);
     expect(FakeWorker.made[0]!.terminated).toBe(true);
     expect(pdfjsCalls.params).toEqual([]);

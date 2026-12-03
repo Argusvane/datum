@@ -21,7 +21,14 @@
 import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, bracketMatching, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
-import { Annotation, type AnnotationType, type EditorSelection, EditorState, type Extension, type Text } from "@codemirror/state";
+import {
+  Annotation,
+  type AnnotationType,
+  type EditorSelection,
+  EditorState,
+  type Extension,
+  type Text
+} from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
@@ -74,50 +81,51 @@ let sharedLook: Extension | undefined;
 /** Marks the editor's own undo and redo, and a host's `setText`, so neither is recorded as an edit. */
 let historyMark: AnnotationType<"undo" | "set"> | undefined;
 
-const viewerTheme = (): Extension => EditorView.theme({
-  "&": {
-    backgroundColor: "var(--db-surface-sunken)",
-    color: "var(--db-ink)",
-    fontSize: "var(--db-text-sm, 12px)",
-    height: "100%"
-  },
-  ".cm-scroller": {
-    fontFamily: "var(--db-font-mono, ui-monospace, Menlo, monospace)",
-    lineHeight: "1.5",
-    overflow: "auto"
-  },
-  ".cm-content": { padding: "6px 0", caretColor: "var(--db-ink)" },
-  ".cm-line": { padding: "0 8px" },
-  /* Keyboard focus is the studio ring, drawn inside: the editor sits edge to edge in a scroller that would clip it outside. */
-  "&.cm-focused": { outline: "2px solid var(--db-focus)", outlineOffset: "-2px" },
-  /* Compact gutters: the rail is narrow, and the numbers are a guide, not the content. */
-  ".cm-gutters": {
-    backgroundColor: "var(--db-surface)",
-    color: "var(--db-ink-muted)",
-    border: "none",
-    borderInlineEnd: "var(--db-border-w) solid var(--db-line-divider)"
-  },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 6px", minWidth: "0" },
-  ".cm-foldGutter .cm-gutterElement": { padding: "0 3px" },
-  /* An editable box: the caret in ink, a matched bracket pair tinted with the accent. */
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--db-ink)" },
-  /* CodeMirror's own light theme is an adopted sheet the shadow root applies after the host's <style>, so its pale tooltip and black caret are overridden here, in a theme that loads after it. */
-  ".cm-tooltip": {
-    backgroundColor: "var(--db-surface)",
-    color: "var(--db-ink)",
-    border: "var(--db-border-w, 1px) solid var(--db-line-card)"
-  },
-  "&.cm-focused .cm-matchingBracket": { backgroundColor: "var(--db-accent-soft)", color: "inherit", outline: "none" },
-  "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "var(--db-danger-soft, transparent)", color: "inherit" },
-  ".cm-foldPlaceholder": {
-    backgroundColor: "var(--db-accent-soft)",
-    border: "none",
-    color: "var(--db-accent-text)",
-    borderRadius: "var(--db-radius-xs, 6px)",
-    margin: "0 2px",
-    padding: "0 4px"
-  }
-});
+const viewerTheme = (): Extension =>
+  EditorView.theme({
+    "&": {
+      backgroundColor: "var(--db-surface-sunken)",
+      color: "var(--db-ink)",
+      fontSize: "var(--db-text-sm, 12px)",
+      height: "100%"
+    },
+    ".cm-scroller": {
+      fontFamily: "var(--db-font-mono, ui-monospace, Menlo, monospace)",
+      lineHeight: "1.5",
+      overflow: "auto"
+    },
+    ".cm-content": { padding: "6px 0", caretColor: "var(--db-ink)" },
+    ".cm-line": { padding: "0 8px" },
+    /* Keyboard focus is the studio ring, drawn inside: the editor sits edge to edge in a scroller that would clip it outside. */
+    "&.cm-focused": { outline: "2px solid var(--db-focus)", outlineOffset: "-2px" },
+    /* Compact gutters: the rail is narrow, and the numbers are a guide, not the content. */
+    ".cm-gutters": {
+      backgroundColor: "var(--db-surface)",
+      color: "var(--db-ink-muted)",
+      border: "none",
+      borderInlineEnd: "var(--db-border-w) solid var(--db-line-divider)"
+    },
+    ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 6px", minWidth: "0" },
+    ".cm-foldGutter .cm-gutterElement": { padding: "0 3px" },
+    /* An editable box: the caret in ink, a matched bracket pair tinted with the accent. */
+    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--db-ink)" },
+    /* CodeMirror's own light theme is an adopted sheet the shadow root applies after the host's <style>, so its pale tooltip and black caret are overridden here, in a theme that loads after it. */
+    ".cm-tooltip": {
+      backgroundColor: "var(--db-surface)",
+      color: "var(--db-ink)",
+      border: "var(--db-border-w, 1px) solid var(--db-line-card)"
+    },
+    "&.cm-focused .cm-matchingBracket": { backgroundColor: "var(--db-accent-soft)", color: "inherit", outline: "none" },
+    "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "var(--db-danger-soft, transparent)", color: "inherit" },
+    ".cm-foldPlaceholder": {
+      backgroundColor: "var(--db-accent-soft)",
+      border: "none",
+      color: "var(--db-accent-text)",
+      borderRadius: "var(--db-radius-xs, 6px)",
+      margin: "0 2px",
+      padding: "0 4px"
+    }
+  });
 
 /** JSON's five kinds of token, in the panel's palette. */
 const viewerHighlight = (): HighlightStyle =>

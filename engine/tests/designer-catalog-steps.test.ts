@@ -2,8 +2,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
-import { createPdfBuilderMode, type PdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { BuilderModeContext } from "../form-engine/builder/web-component/builder-modes.js";
 import { sourceHash, type FormTranslations } from "../form-engine/core/localization/translations.js";
 import type { JourneyConfiguration } from "../form-engine/core/schema/journey.js";
@@ -29,7 +36,16 @@ function layout(id: string, name: string): PdfGeneratedLayout {
     id,
     kind: "generated",
     name,
-    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "title", type: "pdf-text", configuration: { text: "Receipt", variant: "h1" } }], header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: "pdf-document",
+      configuration: {},
+      children: {
+        body: [{ id: "title", type: "pdf-text", configuration: { text: "Receipt", variant: "h1" } }],
+        header: [],
+        footer: []
+      }
+    }
   };
 }
 
@@ -48,8 +64,19 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function pdfMode(form: BuilderController, pdf: PdfConfiguration, options: Partial<PdfBuilderModeOptions> = {}): PdfBuilderMode {
-  const mode = createPdfBuilderMode({ formRoot: () => FORM, runtime: () => ({}) as RenderableRuntime, pdf, locale: () => "en", form: () => form, ...options });
+function pdfMode(
+  form: BuilderController,
+  pdf: PdfConfiguration,
+  options: Partial<PdfBuilderModeOptions> = {}
+): PdfBuilderMode {
+  const mode = createPdfBuilderMode({
+    formRoot: () => FORM,
+    runtime: () => ({}) as RenderableRuntime,
+    pdf,
+    locale: () => "en",
+    form: () => form,
+    ...options
+  });
   modes.push(mode);
   return mode;
 }
@@ -58,12 +85,19 @@ function pdfMode(form: BuilderController, pdf: PdfConfiguration, options: Partia
 async function open(mode: PdfBuilderMode): Promise<void> {
   const host = document.createElement("div");
   document.body.append(host);
-  await mode.activate!({ host, root: host.attachShadow({ mode: "open" }), showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) } as BuilderModeContext);
+  await mode.activate!({
+    host,
+    root: host.attachShadow({ mode: "open" }),
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  } as BuilderModeContext);
   await until(() => mode.ready);
 }
 
-const names = (mode: PdfBuilderMode): string[] => mode.layouts.map((entry) => `${entry.id}:${typeof entry.name === "string" ? entry.name : "-"}`);
-const rootName = (controller: BuilderController): unknown => (controller.snapshot().configuration as { name?: unknown }).name;
+const names = (mode: PdfBuilderMode): string[] =>
+  mode.layouts.map((entry) => `${entry.id}:${typeof entry.name === "string" ? entry.name : "-"}`);
+const rootName = (controller: BuilderController): unknown =>
+  (controller.snapshot().configuration as { name?: unknown }).name;
 
 /** The form's undo entries, newest first, read by walking the history down and back up. */
 function entries(form: BuilderController): string[] {
@@ -80,8 +114,16 @@ function entries(form: BuilderController): string[] {
 
 describe("Make default on a language that words a document's name", () => {
   it("is one step of the form's history: a built PDF layout's tree takes the new name with no entry, through Make default, its Undo and its Redo", async () => {
-    const form = new BuilderController({ initialRoot: FORM, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
-    form.replaceTranslations({ fr: { pdf: { receipt: { name: { text: "Reçu", source: sourceHash("Receipt layout") } } } } } as FormTranslations, { silent: true });
+    const form = new BuilderController({
+      initialRoot: FORM,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
+    form.replaceTranslations(
+      {
+        fr: { pdf: { receipt: { name: { text: "Reçu", source: sourceHash("Receipt layout") } } } }
+      } as FormTranslations,
+      { silent: true }
+    );
     const mode = pdfMode(form, { layouts: [layout("receipt", "Receipt layout"), layout("other", "Other")] });
     form.setOutsideDocuments(() => [mode.localeDocument()]);
     await open(mode);
@@ -101,12 +143,26 @@ describe("Make default on a language that words a document's name", () => {
   });
 
   it("is one step of the form's history for a journey's name too: the open journey's tree takes it with no entry", async () => {
-    const form = new BuilderController({ initialRoot: FORM, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
-    form.replaceTranslations({ fr: { journeys: { intake: { name: { text: "Accueil", source: sourceHash("Intake") } } } } } as FormTranslations, { silent: true });
-    const mode = createJourneyBuilderMode({ form, journey: { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "about", components: ["province"] }] }] } });
+    const form = new BuilderController({
+      initialRoot: FORM,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
+    form.replaceTranslations(
+      { fr: { journeys: { intake: { name: { text: "Accueil", source: sourceHash("Intake") } } } } } as FormTranslations,
+      { silent: true }
+    );
+    const mode = createJourneyBuilderMode({
+      form,
+      journey: { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "about", components: ["province"] }] }] }
+    });
     modes.push(mode);
     form.setOutsideDocuments(() => [mode.localeDocument()]);
-    await mode.activate!({ host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate!({
+      host: {} as HTMLElement,
+      root: {} as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     await until(() => mode.ready);
     const tree = mode.controller;
     expect(form.localizationActions.makeDefaultLocale("fr")).toBe(true);
@@ -274,7 +330,11 @@ describe("a catalog action a host's change handler calls while another runs", ()
     const form = new BuilderController({ initialRoot: FORM });
     let once = true;
     const journeys: JourneyConfiguration = {
-      journeys: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), pages: [{ id: "p", components: ["province"] }] })),
+      journeys: ["a", "b", "c"].map((id) => ({
+        id,
+        name: id.toUpperCase(),
+        pages: [{ id: "p", components: ["province"] }]
+      })),
       defaultJourneyId: "a"
     };
     const mode: JourneyBuilderMode = createJourneyBuilderMode({
@@ -315,7 +375,15 @@ describe("the steps a designer holds", () => {
 
   it("holds a journey removed by the host while a PDF layout is on the page, ahead of that layout's older edit", async () => {
     const form = new BuilderController({ initialRoot: FORM });
-    const journeys = createJourneyBuilderMode({ form, journey: { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "p", components: ["province"] }] }, { id: "quick", name: "Quick", pages: [{ id: "q", components: ["province"] }] }] } });
+    const journeys = createJourneyBuilderMode({
+      form,
+      journey: {
+        journeys: [
+          { id: "intake", name: "Intake", pages: [{ id: "p", components: ["province"] }] },
+          { id: "quick", name: "Quick", pages: [{ id: "q", components: ["province"] }] }
+        ]
+      }
+    });
     modes.push(journeys);
     const mode = pdfMode(form, { layouts: [layout("a", "A"), layout("b", "B")] });
     await open(mode);
@@ -334,7 +402,15 @@ describe("the Journeys Form panel's Opens as row", () => {
     const form = new BuilderController({ initialRoot: FORM });
     const mode = createJourneyBuilderMode({
       form,
-      journey: { journeys: ["a", "b"].map((id) => ({ id, name: id.toUpperCase(), pages: [{ id: "p", components: ["province"] }] })), defaultJourneyId: "a", opensAs: "form" }
+      journey: {
+        journeys: ["a", "b"].map((id) => ({
+          id,
+          name: id.toUpperCase(),
+          pages: [{ id: "p", components: ["province"] }]
+        })),
+        defaultJourneyId: "a",
+        opensAs: "form"
+      }
     });
     modes.push(mode);
     const row = mode.formSettings!.rows().find((entry) => entry.id === "journeys.opensAs")!;
@@ -362,7 +438,16 @@ describe("a form rename a built PDF layout follows", () => {
       kind: "generated",
       name,
       when: "province",
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "field", type: "pdf-field", configuration: { componentId: "province" } }], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "field", type: "pdf-field", configuration: { componentId: "province" } }],
+          header: [],
+          footer: []
+        }
+      }
     };
   }
 
@@ -370,7 +455,10 @@ describe("a form rename a built PDF layout follows", () => {
   function setUp(pdf: PdfConfiguration): { form: BuilderController; mode: PdfBuilderMode; reported: string[] } {
     const form = new BuilderController({ initialRoot: structuredClone(FORM) });
     const reported: string[] = [];
-    const mode = pdfMode(form, pdf, { formRoot: () => form.snapshot(), onChange: (detail) => reported.push(`${detail.reason}:${detail.layout.id}`) });
+    const mode = pdfMode(form, pdf, {
+      formRoot: () => form.snapshot(),
+      onChange: (detail) => reported.push(`${detail.reason}:${detail.layout.id}`)
+    });
     form.on("change", (event) => {
       if (event.renamed && event.historyStep === undefined) {
         mode.formRenamed!(event.renamed);
@@ -379,7 +467,8 @@ describe("a form rename a built PDF layout follows", () => {
     return { form, mode, reported };
   }
 
-  const formIds = (form: BuilderController): string[] => (form.snapshot().children?.content ?? []).map((node) => node.id);
+  const formIds = (form: BuilderController): string[] =>
+    (form.snapshot().children?.content ?? []).map((node) => node.id);
   /** The layout's condition and binding as the catalog has them. */
   const inCatalog = (mode: PdfBuilderMode, id: string): string => {
     const found = mode.layouts.find((entry) => entry.id === id) as PdfGeneratedLayout;
@@ -425,7 +514,9 @@ describe("a form rename a built PDF layout follows", () => {
   });
 
   it("takes every built tree along, on the page and off it, and a layout never opened, in the same one step", async () => {
-    const { form, mode } = setUp({ layouts: [bound("receipt", "Receipt"), bound("other", "Other"), bound("closed", "Closed")] });
+    const { form, mode } = setUp({
+      layouts: [bound("receipt", "Receipt"), bound("other", "Other"), bound("closed", "Closed")]
+    });
     await open(mode);
     const receipt = mode.controller;
     await mode.selectLayout("other");
@@ -434,12 +525,20 @@ describe("a form rename a built PDF layout follows", () => {
     expect(other).not.toBe(receipt);
     form.renameId("province", "region");
     expect([inTree(receipt), inTree(other)]).toEqual(["region/region", "region/region"]);
-    expect(["receipt", "other", "closed"].map((id) => inCatalog(mode, id))).toEqual(["region/region", "region/region", "region/region"]);
+    expect(["receipt", "other", "closed"].map((id) => inCatalog(mode, id))).toEqual([
+      "region/region",
+      "region/region",
+      "region/region"
+    ]);
     expect([receipt.canUndo(), other.canUndo()]).toEqual([false, false]);
     expect(entries(form)).toEqual(["RENAME_COMPONENT"]);
     form.undo();
     expect([inTree(receipt), inTree(other)]).toEqual(["province/province", "province/province"]);
-    expect(["receipt", "other", "closed"].map((id) => inCatalog(mode, id))).toEqual(["province/province", "province/province", "province/province"]);
+    expect(["receipt", "other", "closed"].map((id) => inCatalog(mode, id))).toEqual([
+      "province/province",
+      "province/province",
+      "province/province"
+    ]);
     expect([receipt.canUndo(), other.canUndo()]).toEqual([false, false]);
     expect(form.canUndo()).toBe(false);
     form.redo();
@@ -478,14 +577,18 @@ describe("a form rename a built PDF layout follows", () => {
   it("leaves the trees and the catalog with the form's id when a host's change listener throws on the rename's Undo", async () => {
     const form = new BuilderController({ initialRoot: structuredClone(FORM) });
     let failing = false;
-    const mode = pdfMode(form, { layouts: [bound("a", "A"), bound("b", "B")] }, {
-      formRoot: () => form.snapshot(),
-      onChange: () => {
-        if (failing) {
-          throw new Error("host");
+    const mode = pdfMode(
+      form,
+      { layouts: [bound("a", "A"), bound("b", "B")] },
+      {
+        formRoot: () => form.snapshot(),
+        onChange: () => {
+          if (failing) {
+            throw new Error("host");
+          }
         }
       }
-    });
+    );
     form.on("change", (event) => {
       if (event.renamed && event.historyStep === undefined) {
         mode.formRenamed!(event.renamed);
@@ -514,10 +617,15 @@ describe("a form rename a built PDF layout follows", () => {
  * across the two histories stays whole and the held step is live again once the page is back.
  */
 describe("a catalog step held by the designer, after a page edit with a follow-up on the form", () => {
-  const FRENCH: FormTranslations = { fr: { pdf: { a: { nodes: { title: { text: { text: "Reçu", source: sourceHash("Receipt") } } } } } } } as FormTranslations;
+  const FRENCH: FormTranslations = {
+    fr: { pdf: { a: { nodes: { title: { text: { text: "Reçu", source: sourceHash("Receipt") } } } } } }
+  } as FormTranslations;
 
   function translatedForm(map: FormTranslations): BuilderController {
-    const form = new BuilderController({ initialRoot: FORM, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
+    const form = new BuilderController({
+      initialRoot: FORM,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
     form.replaceTranslations(structuredClone(map), { silent: true });
     return form;
   }
@@ -568,28 +676,50 @@ describe("a catalog step held by the designer, after a page edit with a follow-u
       id: "root",
       type: "form",
       configuration: { title: "Intake" },
-      children: { content: ["fullName", "notes", "email"].map((id) => ({ id, type: "text", configuration: { label: id } })) }
+      children: {
+        content: ["fullName", "notes", "email"].map((id) => ({ id, type: "text", configuration: { label: id } }))
+      }
     };
-    const wording = { fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } } } as FormTranslations;
-    const form = new BuilderController({ initialRoot: root, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
+    const wording = {
+      fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } }
+    } as FormTranslations;
+    const form = new BuilderController({
+      initialRoot: root,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
     form.replaceTranslations(structuredClone(wording), { silent: true });
     const mode = createJourneyBuilderMode({
       form,
       journey: {
         journeys: [
-          { id: "intake", name: "Intake", pages: [{ id: "about", title: "About", components: ["fullName"] }, { id: "more", title: "More", components: ["notes"] }] },
+          {
+            id: "intake",
+            name: "Intake",
+            pages: [
+              { id: "about", title: "About", components: ["fullName"] },
+              { id: "more", title: "More", components: ["notes"] }
+            ]
+          },
           { id: "quick", name: "Quick", pages: [{ id: "all", components: ["email"] }] }
         ]
       }
     });
     modes.push(mode);
-    await mode.activate!({ host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate!({
+      host: {} as HTMLElement,
+      root: {} as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     await until(() => mode.ready);
     const page = mode.controller;
-    const pageIds = (): string[] => (page.snapshot().children?.pages ?? []).map((node) => (node.configuration as { pageId: string }).pageId);
+    const pageIds = (): string[] =>
+      (page.snapshot().children?.pages ?? []).map((node) => (node.configuration as { pageId: string }).pageId);
     mode.removeJourney("quick");
     expect(mode.journeyId).toBe("intake");
-    const more = (page.snapshot().children?.pages ?? []).find((node) => (node.configuration as { pageId: string }).pageId === "more")!;
+    const more = (page.snapshot().children?.pages ?? []).find(
+      (node) => (node.configuration as { pageId: string }).pageId === "more"
+    )!;
     page.remove(more.id);
     expect(pageIds()).toEqual(["about"]);
     expect(form.translations()?.fr?.journeys?.intake).toBeUndefined();
@@ -625,7 +755,10 @@ describe("a follow-up the page's Undo took back, after a new edit on the page", 
   }
 
   function translatedForm(map: FormTranslations): BuilderController {
-    const form = new BuilderController({ initialRoot: FORM, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
+    const form = new BuilderController({
+      initialRoot: FORM,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
     form.replaceTranslations(structuredClone(map), { silent: true });
     return form;
   }
@@ -690,18 +823,42 @@ describe("a follow-up the page's Undo took back, after a new edit on the page", 
       configuration: { title: "Intake" },
       children: { content: ["fullName", "notes"].map((id) => ({ id, type: "text", configuration: { label: id } })) }
     };
-    const wording = { fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } } } as FormTranslations;
-    const form = new BuilderController({ initialRoot: root, localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" } });
+    const wording = {
+      fr: { journeys: { intake: { pages: { more: { title: { text: "Plus", source: sourceHash("More") } } } } } }
+    } as FormTranslations;
+    const form = new BuilderController({
+      initialRoot: root,
+      localization: { supportedLocales: [{ code: "en" }, { code: "fr" }], defaultLocale: "en" }
+    });
     form.replaceTranslations(structuredClone(wording), { silent: true });
     const mode = createJourneyBuilderMode({
       form,
-      journey: { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "about", title: "About", components: ["fullName"] }, { id: "more", title: "More", components: ["notes"] }] }] }
+      journey: {
+        journeys: [
+          {
+            id: "intake",
+            name: "Intake",
+            pages: [
+              { id: "about", title: "About", components: ["fullName"] },
+              { id: "more", title: "More", components: ["notes"] }
+            ]
+          }
+        ]
+      }
     });
     modes.push(mode);
-    await mode.activate!({ host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate!({
+      host: {} as HTMLElement,
+      root: {} as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     await until(() => mode.ready);
     const page = mode.controller;
-    const node = (pageId: string): ComponentNode => (page.snapshot().children?.pages ?? []).find((entry) => (entry.configuration as { pageId: string }).pageId === pageId)!;
+    const node = (pageId: string): ComponentNode =>
+      (page.snapshot().children?.pages ?? []).find(
+        (entry) => (entry.configuration as { pageId: string }).pageId === pageId
+      )!;
     page.remove(node("more").id);
     expect(form.translations()?.fr?.journeys?.intake).toBeUndefined();
     page.undo();
@@ -741,7 +898,10 @@ describe("a catalog step held by a PDF designer off the page", () => {
 describe("a restore that brings wording back through the agent's catalog seam", () => {
   it("PDF: is held by the designer on the page, ahead of the page's older edit", async () => {
     const form = new BuilderController({ initialRoot: FORM });
-    form.replaceTranslations({ fr: { pdf: { b: { name: { text: "Bé", source: sourceHash("B") } } } } } as FormTranslations, { silent: true });
+    form.replaceTranslations(
+      { fr: { pdf: { b: { name: { text: "Bé", source: sourceHash("B") } } } } } as FormTranslations,
+      { silent: true }
+    );
     const mode = pdfMode(form, { layouts: [layout("a", "A"), layout("b", "B"), layout("c", "C")] });
     await open(mode);
     const page = mode.controller;
@@ -762,11 +922,32 @@ describe("a restore that brings wording back through the agent's catalog seam", 
 
   it("Journeys: is held by the designer on the page too, as one entry however many journeys come back worded", async () => {
     const form = new BuilderController({ initialRoot: FORM });
-    const wording = { fr: { journeys: { b: { name: { text: "Bé", source: sourceHash("B") } }, c: { name: { text: "Cé", source: sourceHash("C") } } } } } as FormTranslations;
+    const wording = {
+      fr: {
+        journeys: {
+          b: { name: { text: "Bé", source: sourceHash("B") } },
+          c: { name: { text: "Cé", source: sourceHash("C") } }
+        }
+      }
+    } as FormTranslations;
     form.replaceTranslations(structuredClone(wording), { silent: true });
-    const mode = createJourneyBuilderMode({ form, journey: { journeys: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), pages: [{ id: "p", components: ["province"] }] })) } });
+    const mode = createJourneyBuilderMode({
+      form,
+      journey: {
+        journeys: ["a", "b", "c"].map((id) => ({
+          id,
+          name: id.toUpperCase(),
+          pages: [{ id: "p", components: ["province"] }]
+        }))
+      }
+    });
     modes.push(mode);
-    await mode.activate!({ host: {} as HTMLElement, root: {} as ShadowRoot, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+    await mode.activate!({
+      host: {} as HTMLElement,
+      root: {} as ShadowRoot,
+      showCanvasSurface: () => undefined,
+      holdForInspector: (run: () => void) => (run(), true)
+    });
     await until(() => mode.ready);
     const all = structuredClone(mode.journeyConfiguration);
     mode.removeJourney("b");
@@ -809,7 +990,10 @@ describe("a catalog action whose change a host's listener throws on", () => {
 describe("a joined entry's parts", () => {
   it("are announced as one step: a translated layout removed publishes one execute", () => {
     const form = new BuilderController({ initialRoot: FORM });
-    form.replaceTranslations({ fr: { pdf: { b: { name: { text: "Bé", source: sourceHash("B") } } } } } as FormTranslations, { silent: true });
+    form.replaceTranslations(
+      { fr: { pdf: { b: { name: { text: "Bé", source: sourceHash("B") } } } } } as FormTranslations,
+      { silent: true }
+    );
     const mode = pdfMode(form, { layouts: [layout("a", "A"), layout("b", "B"), layout("c", "C")] });
     const executes: string[] = [];
     form.on("mutation", (event) => {

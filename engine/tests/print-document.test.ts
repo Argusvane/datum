@@ -50,12 +50,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function definition(children: ComponentNode[], extra: Partial<FormDefinition> = {}, configuration: Record<string, unknown> = { title: "Intake" }): FormDefinition {
+function definition(
+  children: ComponentNode[],
+  extra: Partial<FormDefinition> = {},
+  configuration: Record<string, unknown> = { title: "Intake" }
+): FormDefinition {
   return {
     id: "intake",
     version: "1",
     schemaVersion: "1",
-    localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }, { code: "ar-EG", label: "العربية" }] },
+    localization: {
+      defaultLocale: "en",
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr", label: "Français" },
+        { code: "ar-EG", label: "العربية" }
+      ]
+    },
     root: { id: "root", type: "form", configuration, children: { content: children } },
     ...extra
   } as FormDefinition;
@@ -76,7 +87,10 @@ async function modelOf(runtime: FormRuntime, options: PrintSourceOptions = {}): 
 
 /** Every node, depth first. */
 function all(nodes: readonly PrintNode[]): PrintNode[] {
-  return nodes.flatMap((node) => [node, ...(node.kind === "group" || node.kind === "section" || node.kind === "run" ? all(node.children) : [])]);
+  return nodes.flatMap((node) => [
+    node,
+    ...(node.kind === "group" || node.kind === "section" || node.kind === "run" ? all(node.children) : [])
+  ]);
 }
 
 const field = (model: PrintModel, id: string): PrintField => {
@@ -90,21 +104,47 @@ const field = (model: PrintModel, id: string): PrintField => {
 const parse = (html: string): Document => new DOMParser().parseFromString(html, "text/html");
 
 const intake: ComponentNode[] = [
-  { id: "name", type: "text", configuration: { label: "Full name", description: "As on your passport", required: true } },
+  {
+    id: "name",
+    type: "text",
+    configuration: { label: "Full name", description: "As on your passport", required: true }
+  },
   { id: "amount", type: "number", configuration: { label: "Amount", prefix: "$", suffix: ".00" } },
   { id: "weight", type: "number", configuration: { label: "Weight", suffix: "kg" } },
   { id: "born", type: "date", configuration: { label: "Date of birth" } },
   {
     id: "colour",
     type: "radio",
-    configuration: { label: "Colour", options: [{ value: "r", label: "Red" }, { value: "g", label: "Green", description: "Like grass" }] }
+    configuration: {
+      label: "Colour",
+      options: [
+        { value: "r", label: "Red" },
+        { value: "g", label: "Green", description: "Like grass" }
+      ]
+    }
   },
   {
     id: "pets",
     type: "checkboxes",
-    configuration: { label: "Pets", options: [{ value: "cat", label: "Cat" }, { value: "dog", label: "Dog" }] }
+    configuration: {
+      label: "Pets",
+      options: [
+        { value: "cat", label: "Cat" },
+        { value: "dog", label: "Dog" }
+      ]
+    }
   },
-  { id: "city", type: "select", configuration: { label: "City", options: [{ value: "ott", label: "Ottawa" }, { value: "tor", label: "Toronto" }] } },
+  {
+    id: "city",
+    type: "select",
+    configuration: {
+      label: "City",
+      options: [
+        { value: "ott", label: "Ottawa" },
+        { value: "tor", label: "Toronto" }
+      ]
+    }
+  },
   { id: "agree", type: "checkbox", configuration: { label: "I agree" } },
   { id: "notes", type: "textarea", configuration: { label: "Notes", rows: 3 } },
   { id: "doc", type: "file", configuration: { label: "Supporting document" } },
@@ -115,7 +155,9 @@ describe("printHtml", () => {
   it("escapes every value that is not printHtml markup, and keeps the markup it made", () => {
     const inner = printHtml`<b>${"<i>"}</b>`;
     const out = printHtml`<p title="${`"x' & y`}">${"<script>alert(1)</script>"}${inner}${42}${null}${undefined}${false}${["a", printHtml`<br>`]}</p>`;
-    expect(out.html).toBe('<p title="&quot;x&#39; &amp; y">&lt;script&gt;alert(1)&lt;/script&gt;<b>&lt;i&gt;</b>42a<br></p>');
+    expect(out.html).toBe(
+      '<p title="&quot;x&#39; &amp; y">&lt;script&gt;alert(1)&lt;/script&gt;<b>&lt;i&gt;</b>42a<br></p>'
+    );
     expect(isSafeHtml(out)).toBe(true);
     expect(String(out)).toBe(out.html);
   });
@@ -147,8 +189,20 @@ describe("the print model", () => {
     expect(model.lang).toBe("en");
     expect(model.dir).toBe("ltr");
     expect(model.rendition).toBe("answers");
-    expect(model.words).toEqual({ notAnswered: "Not answered", chosen: "Chosen", rowNumber: "#", required: "*", pageNumber: "Page {{page}} of {{pages}}" });
-    expect(field(model, "name")).toMatchObject({ label: "Full name", hint: "As on your passport", required: true, empty: false, answer: { shape: "text", text: "Ada Lovelace" } });
+    expect(model.words).toEqual({
+      notAnswered: "Not answered",
+      chosen: "Chosen",
+      rowNumber: "#",
+      required: "*",
+      pageNumber: "Page {{page}} of {{pages}}"
+    });
+    expect(field(model, "name")).toMatchObject({
+      label: "Full name",
+      hint: "As on your passport",
+      required: true,
+      empty: false,
+      answer: { shape: "text", text: "Ada Lovelace" }
+    });
     expect(field(model, "amount").answer).toMatchObject({ text: "$1250.00" });
     expect(field(model, "weight").answer).toMatchObject({ text: "70 kg" });
     expect(field(model, "born").answer).toMatchObject({ shape: "text", text: "March 15, 2026" });
@@ -161,10 +215,24 @@ describe("the print model", () => {
         { label: "Green", hint: "Like grass", chosen: true }
       ]
     });
-    expect(field(model, "pets").answer).toMatchObject({ multiple: true, options: [{ label: "Cat", chosen: true }, { label: "Dog", chosen: false }] });
+    expect(field(model, "pets").answer).toMatchObject({
+      multiple: true,
+      options: [
+        { label: "Cat", chosen: true },
+        { label: "Dog", chosen: false }
+      ]
+    });
     expect(field(model, "city").answer).toMatchObject({ shape: "text", text: "Toronto" });
-    expect(field(model, "agree")).toMatchObject({ empty: false, answer: { shape: "choices", single: true, options: [{ label: "I agree", chosen: true }] } });
-    expect(field(model, "notes").answer).toMatchObject({ shape: "text", text: "line one\nline two", multiline: true, lines: 3 });
+    expect(field(model, "agree")).toMatchObject({
+      empty: false,
+      answer: { shape: "choices", single: true, options: [{ label: "I agree", chosen: true }] }
+    });
+    expect(field(model, "notes").answer).toMatchObject({
+      shape: "text",
+      text: "line one\nline two",
+      multiline: true,
+      lines: 3
+    });
     expect(field(model, "doc").answer).toEqual({ shape: "files", names: ["scan.pdf"] });
     expect(all(model.nodes).some((node) => node.id === "send")).toBe(false);
 
@@ -219,8 +287,18 @@ describe("the print model", () => {
           configuration: {},
           children: {
             content: [
-              { id: "one", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] } },
-              { id: "two", type: "step", configuration: {}, children: { content: [{ id: "second", type: "text", configuration: { label: "Second" } }] } }
+              {
+                id: "one",
+                type: "step",
+                configuration: { label: "About you" },
+                children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] }
+              },
+              {
+                id: "two",
+                type: "step",
+                configuration: {},
+                children: { content: [{ id: "second", type: "text", configuration: { label: "Second" } }] }
+              }
             ]
           }
         },
@@ -230,7 +308,12 @@ describe("the print model", () => {
           configuration: { label: "Address", description: "Where you live" },
           children: { content: [{ id: "street", type: "text", configuration: { label: "Street" } }] }
         },
-        { id: "plain", type: "panel", configuration: {}, children: { content: [{ id: "loose", type: "text", configuration: { label: "Loose" } }] } },
+        {
+          id: "plain",
+          type: "panel",
+          configuration: {},
+          children: { content: [{ id: "loose", type: "text", configuration: { label: "Loose" } }] }
+        },
         {
           id: "items",
           type: "dataGrid",
@@ -251,7 +334,12 @@ describe("the print model", () => {
     runtime.setValue("items[1].qty", 5);
     const model = await modelOf(runtime);
     const sections = all(model.nodes).filter((node): node is PrintSection => node.kind === "section");
-    expect(sections.map((section) => `${section.from}:${section.title}`)).toEqual(["tab:Contact", "tab:Tab 2", "step:About you", "step:Step 2"]);
+    expect(sections.map((section) => `${section.from}:${section.title}`)).toEqual([
+      "tab:Contact",
+      "tab:Tab 2",
+      "step:About you",
+      "step:Step 2"
+    ]);
     expect(sections[0]?.level).toBe(1);
     const group = all(model.nodes).find((node) => node.kind === "group");
     expect(group).toMatchObject({ id: "box", legend: "Address", hint: "Where you live", level: 1 });
@@ -259,13 +347,28 @@ describe("the print model", () => {
     expect(model.nodes.some((node) => node.kind === "field" && node.id === "loose")).toBe(true);
     const grid = model.nodes.find((node): node is PrintGrid => node.kind === "grid")!;
     expect(grid.columns.map((column) => column.label)).toEqual(["Quantity", "SKU"]);
-    expect(grid.rows.map((row) => [row.label, ...row.cells.map((cell) => (cell.answer.shape === "text" ? cell.answer.text : ""))])).toEqual([
+    expect(
+      grid.rows.map((row) => [
+        row.label,
+        ...row.cells.map((cell) => (cell.answer.shape === "text" ? cell.answer.text : ""))
+      ])
+    ).toEqual([
       ["Item 1", "3", "A-1"],
       ["Item 2", "5", ""]
     ]);
     const doc = parse(buildPrintDocument(model));
-    expect([...doc.querySelectorAll(".datum-print__grid tbody tr")].map((row) => row.textContent)).toEqual(["13A-1", "25"]);
-    expect([...doc.querySelectorAll("h2, h3")].map((heading) => heading.textContent)).toEqual(["Contact", "Tab 2", "About you", "Step 2", "Address", "Items"]);
+    expect([...doc.querySelectorAll(".datum-print__grid tbody tr")].map((row) => row.textContent)).toEqual([
+      "13A-1",
+      "25"
+    ]);
+    expect([...doc.querySelectorAll("h2, h3")].map((heading) => heading.textContent)).toEqual([
+      "Contact",
+      "Tab 2",
+      "About you",
+      "Step 2",
+      "Address",
+      "Items"
+    ]);
   });
 
   it("prints a blank form to fill in: every option unmarked, date parts in the locale's order, empty grid rows, the required mark", async () => {
@@ -287,7 +390,10 @@ describe("the print model", () => {
     expect(model.rendition).toBe("blank");
     expect(field(model, "name")).toMatchObject({ empty: true, answer: { text: "" } });
     expect(field(model, "colour").answer).toMatchObject({ options: [{ chosen: false }, { chosen: false }] });
-    expect(field(model, "city").answer).toMatchObject({ shape: "choices", options: [{ label: "Ottawa" }, { label: "Toronto" }] });
+    expect(field(model, "city").answer).toMatchObject({
+      shape: "choices",
+      options: [{ label: "Ottawa" }, { label: "Toronto" }]
+    });
     expect(field(model, "born").answer).toEqual({
       shape: "date-parts",
       parts: [
@@ -307,7 +413,9 @@ describe("the print model", () => {
     expect(doc.querySelector(".datum-print--blank")).not.toBeNull();
 
     const french = await modelOf(runtime, { rendition: "blank", locale: "fr" });
-    expect((field(french, "born").answer as { parts: Array<{ part: string }> }).parts.map((part) => part.part)).toEqual(["day", "month", "year"]);
+    expect((field(french, "born").answer as { parts: Array<{ part: string }> }).parts.map((part) => part.part)).toEqual(
+      ["day", "month", "year"]
+    );
   });
 
   it("follows print.show on a live form and prints what it shows on a read-only one", async () => {
@@ -319,7 +427,12 @@ describe("the print model", () => {
         configuration: { label: "Email", print: { show: "always", note: "Complete only if you ticked Subscribe." } },
         rules: { visibleWhen: "subscribe" }
       },
-      { id: "phone", type: "text", configuration: { label: "Phone", print: { show: "always" } }, rules: { visibleWhen: "subscribe" } },
+      {
+        id: "phone",
+        type: "text",
+        configuration: { label: "Phone", print: { show: "always" } },
+        rules: { visibleWhen: "subscribe" }
+      },
       { id: "office", type: "text", configuration: { label: "Office use only", print: { on: "screen" } } },
       { id: "reference", type: "text", configuration: { label: "Reference", print: { show: "answered" } } }
     ]);
@@ -336,7 +449,12 @@ describe("the print model", () => {
     expect(field(answered, "email").note).toBeUndefined();
 
     // A blank form keeps an "only when answered" field, as the screen shows it.
-    expect(ids(await modelOf(runtimeOf(form), { rendition: "blank" }))).toEqual(["subscribe", "email", "phone", "reference"]);
+    expect(ids(await modelOf(runtimeOf(form), { rendition: "blank" }))).toEqual([
+      "subscribe",
+      "email",
+      "phone",
+      "reference"
+    ]);
     // A read-only form prints what it shows, whatever `print.show` says; `on: "screen"` leaves "office" off still.
     expect(ids(await modelOf(runtimeOf(form), { mode: "readonly" }))).toEqual(["subscribe", "reference"]);
   });
@@ -354,7 +472,9 @@ describe("the print model", () => {
         id: "office",
         type: "fieldset",
         configuration: { label: "Office use", print: { on: "screen" } },
-        children: { content: [{ id: "officer", type: "text", configuration: { label: "Officer", print: { show: "always" } } }] }
+        children: {
+          content: [{ id: "officer", type: "text", configuration: { label: "Officer", print: { show: "always" } } }]
+        }
       },
       {
         id: "spouse",
@@ -394,13 +514,19 @@ describe("the print model", () => {
     expect(ids(after)).toContain("children");
     expect(field(after, "child").answer).toMatchObject({ text: "Ada Jr" });
     // A hidden container printed "always" carries its note, a group and a grid alike.
-    expect(all(after.nodes).find((node) => node.id === "spouse")).toMatchObject({ kind: "group", note: "ONLY-IF-MARRIED" });
+    expect(all(after.nodes).find((node) => node.id === "spouse")).toMatchObject({
+      kind: "group",
+      note: "ONLY-IF-MARRIED"
+    });
     expect(after.nodes.find((node) => node.id === "assets")).toMatchObject({ kind: "grid", note: "GRID-NOTE" });
     const doc = parse(buildPrintDocument(after));
     expect(doc.querySelector('[data-component-id="spouse"] .dp-note')?.textContent).toBe("ONLY-IF-MARRIED");
     expect(doc.querySelector('[data-component-id="assets"] .dp-note')?.textContent).toBe("GRID-NOTE");
     // An "always" field inside a hidden group prints with its note, under the group's heading; its neighbours do not.
-    expect(all(after.nodes).find((node) => node.id === "previous")).toMatchObject({ kind: "group", legend: "Previous marriage" });
+    expect(all(after.nodes).find((node) => node.id === "previous")).toMatchObject({
+      kind: "group",
+      legend: "Previous marriage"
+    });
     expect(field(after, "exName").note).toBe("Complete only if it applies to you.");
     expect(ids(after)).not.toContain("exDate");
     // Shown, nothing carries a note, and the group prints whole.
@@ -434,7 +560,8 @@ describe("the print model", () => {
       ])
     );
     const blank = await modelOf(runtime, { rendition: "blank" });
-    const rows = (model: PrintModel, id: string): number => (model.nodes.find((node): node is PrintGrid => node.kind === "grid" && node.id === id)?.rows.length ?? -1);
+    const rows = (model: PrintModel, id: string): number =>
+      model.nodes.find((node): node is PrintGrid => node.kind === "grid" && node.id === id)?.rows.length ?? -1;
     expect(rows(blank, "many")).toBe(10);
     expect(rows(blank, "few")).toBe(2);
     runtime.setValue("price", 1250.5);
@@ -473,7 +600,11 @@ describe("the print model", () => {
     expect(model.title).toBe("Demande");
     expect(field(model, "name").label).toBe("Nom complet");
     expect(field(model, "born").answer).toMatchObject({ text: "15 mars 2026" });
-    expect(model.words).toMatchObject({ notAnswered: "Aucune réponse", chosen: "Choisi", pageNumber: "Page {{page}} de {{pages}}" });
+    expect(model.words).toMatchObject({
+      notAnswered: "Aucune réponse",
+      chosen: "Choisi",
+      pageNumber: "Page {{page}} de {{pages}}"
+    });
     const html = buildPrintDocument(model);
     expect(html).toContain('content: "Page " counter(page) " de " counter(pages);');
     expect(html).toContain("Aucune réponse");
@@ -486,12 +617,26 @@ describe("the print model", () => {
 
   it("prints the host's receipt above the fields", async () => {
     const model = await modelOf(runtimeOf(definition(intake)), {
-      notice: { title: "Received", message: { default: "Thank you", locales: { fr: "Merci" } }, details: [{ label: "Confirmation number", value: "GC-48213" }] }
+      notice: {
+        title: "Received",
+        message: { default: "Thank you", locales: { fr: "Merci" } },
+        details: [{ label: "Confirmation number", value: "GC-48213" }]
+      }
     });
-    expect(model.notice).toEqual({ kind: "success", kindWord: "Success: ", title: "Received", message: "Thank you", details: [{ label: "Confirmation number", value: "GC-48213" }] });
+    expect(model.notice).toEqual({
+      kind: "success",
+      kindWord: "Success: ",
+      title: "Received",
+      message: "Thank you",
+      details: [{ label: "Confirmation number", value: "GC-48213" }]
+    });
     const doc = parse(buildPrintDocument(model));
     expect(doc.querySelector(".datum-print__notice")?.textContent).toContain("Confirmation numberGC-48213");
-    expect(doc.querySelector(".datum-print__notice")!.compareDocumentPosition(doc.querySelector('[data-component-id="name"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      doc
+        .querySelector(".datum-print__notice")!
+        .compareDocumentPosition(doc.querySelector('[data-component-id="name"]')!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });
 
@@ -508,7 +653,8 @@ describe("the filled rendition", () => {
       ]
     }
   } satisfies ComponentNode;
-  const form = (): FormDefinition => definition([...intake, grid, { id: "ref", type: "text", configuration: { label: "Reference" } }]);
+  const form = (): FormDefinition =>
+    definition([...intake, grid, { id: "ref", type: "text", configuration: { label: "Reference" } }]);
   const answered = (): FormRuntime => {
     const runtime = runtimeOf(form());
     runtime.setValue("name", "Ada Lovelace");
@@ -532,11 +678,32 @@ describe("the filled rendition", () => {
     const model = await modelOf(answered(), { rendition: "filled" });
     expect(model.rendition).toBe("filled");
     // Text and number: the value alone (a number in the locale's words), the affixes kept apart, the room a blank box leaves.
-    expect(field(model, "name")).toMatchObject({ empty: false, answer: { shape: "text", text: "Ada Lovelace", lines: 1, multiline: false } });
-    expect(field(model, "amount").answer).toEqual({ shape: "text", text: "1250", lines: 1, multiline: false, prefix: "$", suffix: ".00" });
-    expect(field(model, "weight").answer).toEqual({ shape: "text", text: "70", lines: 1, multiline: false, suffix: "kg" });
+    expect(field(model, "name")).toMatchObject({
+      empty: false,
+      answer: { shape: "text", text: "Ada Lovelace", lines: 1, multiline: false }
+    });
+    expect(field(model, "amount").answer).toEqual({
+      shape: "text",
+      text: "1250",
+      lines: 1,
+      multiline: false,
+      prefix: "$",
+      suffix: ".00"
+    });
+    expect(field(model, "weight").answer).toEqual({
+      shape: "text",
+      text: "70",
+      lines: 1,
+      multiline: false,
+      suffix: "kg"
+    });
     // A textarea keeps its rows as the minimum room.
-    expect(field(model, "notes").answer).toMatchObject({ shape: "text", text: "line one\nline two", multiline: true, lines: 3 });
+    expect(field(model, "notes").answer).toMatchObject({
+      shape: "text",
+      text: "line one\nline two",
+      multiline: true,
+      lines: 3
+    });
     expect(field(model, "city").answer).toEqual({
       shape: "choices",
       multiple: false,
@@ -567,7 +734,9 @@ describe("the filled rendition", () => {
       ],
       text: "March 15, 2026"
     });
-    const french = field(await modelOf(runtime, { rendition: "filled", locale: "fr" }), "born").answer as { parts: Array<{ part: string; value?: string }> };
+    const french = field(await modelOf(runtime, { rendition: "filled", locale: "fr" }), "born").answer as {
+      parts: Array<{ part: string; value?: string }>;
+    };
     expect(french.parts.map((part) => [part.part, part.value])).toEqual([
       ["day", "15"],
       ["month", "mars"],
@@ -576,16 +745,27 @@ describe("the filled rendition", () => {
     runtime.setValue("born", "");
     const none = field(await modelOf(runtime, { rendition: "filled" }), "born");
     expect(none.empty).toBe(true);
-    expect((none.answer as { parts: Array<{ value?: string }> }).parts.map((part) => part.value)).toEqual([undefined, undefined, undefined]);
+    expect((none.answer as { parts: Array<{ value?: string }> }).parts.map((part) => part.value)).toEqual([
+      undefined,
+      undefined,
+      undefined
+    ]);
     runtime.setValue("born", "2026-02-31");
-    expect((field(await modelOf(runtime, { rendition: "filled" }), "born").answer as { parts: Array<{ value?: string }> }).parts.map((part) => part.value)).toEqual([undefined, undefined, undefined]);
+    expect(
+      (
+        field(await modelOf(runtime, { rendition: "filled" }), "born").answer as { parts: Array<{ value?: string }> }
+      ).parts.map((part) => part.value)
+    ).toEqual([undefined, undefined, undefined]);
   });
 
   it("writes all three of a date's boxes in the Gregorian calendar the stored date is in, even where the locale's own is another", async () => {
     const runtime = runtimeOf(definition([{ id: "born", type: "date", configuration: { label: "Born" } }]));
     runtime.setValue("born", "2026-03-15");
     for (const locale of ["fa", "fa-IR", "ps"]) {
-      const answer = field(await modelOf(runtime, { rendition: "filled", locale }), "born").answer as { parts: Array<{ part: string; value?: string }>; text?: string };
+      const answer = field(await modelOf(runtime, { rendition: "filled", locale }), "born").answer as {
+        parts: Array<{ part: string; value?: string }>;
+        text?: string;
+      };
       const byPart = Object.fromEntries(answer.parts.map((part) => [part.part, part.value]));
       // The month is Gregorian March (its own name, or the digit 3), never a Persian or Pashto-calendar month beside a Gregorian day and year.
       expect(byPart["day"], locale).toBe("15");
@@ -600,7 +780,11 @@ describe("the filled rendition", () => {
     const runtime = runtimeOf(definition([{ id: "born", type: "date", configuration: { label: "Born" } }]));
     runtime.setValue("born", "2026-03-15");
     const month = async (locale: string): Promise<string | undefined> =>
-      (field(await modelOf(runtime, { rendition: "filled", locale }), "born").answer as { parts: Array<{ part: string; value?: string }> }).parts.find((part) => part.part === "month")?.value;
+      (
+        field(await modelOf(runtime, { rendition: "filled", locale }), "born").answer as {
+          parts: Array<{ part: string; value?: string }>;
+        }
+      ).parts.find((part) => part.part === "month")?.value;
     expect(await month("ru")).toBe("март");
     expect(await month("pl")).toBe("marzec");
     expect(await month("cs")).toBe("březen");
@@ -623,9 +807,13 @@ describe("the filled rendition", () => {
     });
     // A listed value adds nothing, and an unanswered select adds no empty option.
     runtime.setValue("city", "tor");
-    expect((field(await modelOf(runtime, { rendition: "filled" }), "city").answer as { options: unknown[] }).options).toHaveLength(2);
+    expect(
+      (field(await modelOf(runtime, { rendition: "filled" }), "city").answer as { options: unknown[] }).options
+    ).toHaveLength(2);
     runtime.setValue("city", "");
-    expect((field(await modelOf(runtime, { rendition: "filled" }), "city").answer as { options: unknown[] }).options).toHaveLength(2);
+    expect(
+      (field(await modelOf(runtime, { rendition: "filled" }), "city").answer as { options: unknown[] }).options
+    ).toHaveLength(2);
   });
 
   it("words a filled date as one line wherever it is drawn as one: a grid cell, the answer text", async () => {
@@ -645,16 +833,22 @@ describe("the filled rendition", () => {
       ["ja", "2026年3月15日"]
     ] as const) {
       const model = await modelOf(runtime, { rendition: "filled", locale });
-      const cell = (model.nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows[0]!.cells[0])!;
+      const cell = model.nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows[0]!.cells[0]!;
       expect(printAnswerText(cell), locale).toBe(words);
       expect((cell.answer as { text?: string }).text, locale).toBe(words);
       for (const theme of [basicPrintTheme, datumPrintTheme]) {
-        expect(parse(buildPrintDocument(model, { theme })).querySelector('[data-component-id="events"] tbody td')?.textContent, `${locale} ${theme.id}`).toBe(words);
+        expect(
+          parse(buildPrintDocument(model, { theme })).querySelector('[data-component-id="events"] tbody td')
+            ?.textContent,
+          `${locale} ${theme.id}`
+        ).toBe(words);
       }
     }
     // An unreadable date has no words, in a cell as in the boxes.
     runtime.setValue("events[0].on", "2026-02-31");
-    const bad = (await modelOf(runtime, { rendition: "filled" })).nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows[0]!.cells[0]!;
+    const bad = (await modelOf(runtime, { rendition: "filled" })).nodes.find(
+      (node): node is PrintGrid => node.kind === "grid"
+    )!.rows[0]!.cells[0]!;
     expect(printAnswerText(bad)).toBe("");
   });
 
@@ -664,26 +858,45 @@ describe("the filled rendition", () => {
     expect(field(model, "ref")).toMatchObject({ empty: true, answer: { shape: "text", text: "" } });
     const items = model.nodes.find((node): node is PrintGrid => node.kind === "grid")!;
     // Two given rows, no padding rows; the cells are built as the filled form builds a field.
-    expect(items.rows.map((row) => row.cells.map((cell) => (cell.answer.shape === "text" ? [cell.answer.text, cell.answer.suffix, cell.empty] : []))))
-      .toEqual([
-        [["3", "kg", false], ["A-1", undefined, false]],
-        [["5", "kg", false], ["", undefined, true]]
-      ]);
+    expect(
+      items.rows.map((row) =>
+        row.cells.map((cell) =>
+          cell.answer.shape === "text" ? [cell.answer.text, cell.answer.suffix, cell.empty] : []
+        )
+      )
+    ).toEqual([
+      [
+        ["3", "kg", false],
+        ["A-1", undefined, false]
+      ],
+      [
+        ["5", "kg", false],
+        ["", undefined, true]
+      ]
+    ]);
     const blank = await modelOf(runtime, { rendition: "blank" });
     expect(blank.nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows.length).toBe(3);
     // A grid nobody filled in prints the rows the form opens it with, as the answers print does, and no more.
     const untouched = runtimeOf(form());
-    const rowsOf = async (rendition: "answers" | "filled"): Promise<number> => (await modelOf(untouched, { rendition })).nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows.length;
+    const rowsOf = async (rendition: "answers" | "filled"): Promise<number> =>
+      (await modelOf(untouched, { rendition })).nodes.find((node): node is PrintGrid => node.kind === "grid")!.rows
+        .length;
     expect(await rowsOf("filled")).toBe(await rowsOf("answers"));
   });
 
   it("prints the components the answers print does: a field printed only when answered, a hidden one with its note", async () => {
     const live = definition([
       { id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } },
-      { id: "email", type: "text", configuration: { label: "Email", print: { show: "always", note: "Only if subscribed." } }, rules: { visibleWhen: "subscribe" } },
+      {
+        id: "email",
+        type: "text",
+        configuration: { label: "Email", print: { show: "always", note: "Only if subscribed." } },
+        rules: { visibleWhen: "subscribe" }
+      },
       { id: "reference", type: "text", configuration: { label: "Reference", print: { show: "answered" } } }
     ]);
-    const ids = async (rendition: "answers" | "filled", runtime: FormRuntime): Promise<string[]> => all((await modelOf(runtime, { rendition })).nodes).map((node) => node.id);
+    const ids = async (rendition: "answers" | "filled", runtime: FormRuntime): Promise<string[]> =>
+      all((await modelOf(runtime, { rendition })).nodes).map((node) => node.id);
     const runtime = runtimeOf(live);
     expect(await ids("filled", runtime)).toEqual(await ids("answers", runtime));
     expect(await ids("filled", runtime)).toEqual(["subscribe", "email"]);
@@ -695,7 +908,10 @@ describe("the filled rendition", () => {
   it("keeps a plugin type's answer as text, as the answers print does", async () => {
     const runtime = runtimeOf(definition([{ id: "rating", type: "rating-stars", configuration: { label: "Rating" } }]));
     runtime.setValue("rating", "4");
-    expect(field(await modelOf(runtime, { rendition: "filled" }), "rating").answer).toMatchObject({ shape: "text", text: "4" });
+    expect(field(await modelOf(runtime, { rendition: "filled" }), "rating").answer).toMatchObject({
+      shape: "text",
+      text: "4"
+    });
   });
 
   it("draws the answers inside the paper form's boxes, in the basic and the Datum theme", async () => {
@@ -704,24 +920,39 @@ describe("the filled rendition", () => {
       const html = buildPrintDocument(model, { theme });
       const doc = parse(html);
       expect(doc.querySelector(".datum-print--filled")).not.toBeNull();
-      const in_ = (id: string, selector: string): string | undefined => doc.querySelector(`[data-component-id="${id}"] ${selector}`)?.textContent ?? undefined;
+      const in_ = (id: string, selector: string): string | undefined =>
+        doc.querySelector(`[data-component-id="${id}"] ${selector}`)?.textContent ?? undefined;
       expect(in_("name", ".dp-line--filled")).toBe("Ada Lovelace");
       // Affixes beside the box, never joined into it.
       expect(in_("amount", ".dp-line--filled")).toBe("1250");
-      expect([...doc.querySelectorAll('[data-component-id="amount"] .dp-affixed > span')].map((node) => node.textContent)).toEqual(["$", ".00"]);
+      expect(
+        [...doc.querySelectorAll('[data-component-id="amount"] .dp-affixed > span')].map((node) => node.textContent)
+      ).toEqual(["$", ".00"]);
       // The date's parts, each with its value; the select's options, one marked.
-      expect([...doc.querySelectorAll('[data-component-id="born"] .dp-date__part')].map((part) => part.textContent)).toEqual(["MonthMarch", "Day15", "Year2026"]);
-      expect([...doc.querySelectorAll('[data-component-id="city"] .dp-choice')].map((choice) => choice.classList.contains("is-chosen"))).toEqual([false, true]);
+      expect(
+        [...doc.querySelectorAll('[data-component-id="born"] .dp-date__part')].map((part) => part.textContent)
+      ).toEqual(["MonthMarch", "Day15", "Year2026"]);
+      expect(
+        [...doc.querySelectorAll('[data-component-id="city"] .dp-choice')].map((choice) =>
+          choice.classList.contains("is-chosen")
+        )
+      ).toEqual([false, true]);
       expect(in_("doc", ".dp-line--filled")).toBe("scan.pdf");
       // The grid: two rows, its cells drawn as a table's.
-      expect([...doc.querySelectorAll('[data-component-id="items"] tbody tr')].map((row) => row.textContent)).toEqual(["13kgA-1", "25kg"]);
+      expect([...doc.querySelectorAll('[data-component-id="items"] tbody tr')].map((row) => row.textContent)).toEqual([
+        "13kgA-1",
+        "25kg"
+      ]);
       // An unanswered field is an empty box, never the words; the required mark belongs to the blank form.
       expect(in_("ref", ".dp-line--filled")).toBe("");
       expect(html).not.toContain("Not answered");
       expect(doc.querySelector(".dp-req")).toBeNull();
       expect(doc.querySelectorAll(".dp-empty")).toHaveLength(0);
       // A grid with no rows given is an empty box, not the words.
-      const bare = { ...model, nodes: model.nodes.map((node) => (node.kind === "grid" ? { ...node, rows: [] } : node)) };
+      const bare = {
+        ...model,
+        nodes: model.nodes.map((node) => (node.kind === "grid" ? { ...node, rows: [] } : node))
+      };
       const bareDoc = parse(buildPrintDocument(bare, { theme }));
       expect(bareDoc.querySelector('[data-component-id="items"] table')).toBeNull();
       expect(bareDoc.querySelector('[data-component-id="items"] .dp-line--filled')?.textContent).toBe("");
@@ -730,7 +961,12 @@ describe("the filled rendition", () => {
   });
 
   it("lets a box grow with its answer: a minimum height, never a fixed one, and a long unbroken string breaks", async () => {
-    const runtime = runtimeOf(definition([{ id: "ref", type: "text", configuration: { label: "Reference", suffix: "kg" } }, { id: "notes", type: "textarea", configuration: { label: "Notes", rows: 3 } }]));
+    const runtime = runtimeOf(
+      definition([
+        { id: "ref", type: "text", configuration: { label: "Reference", suffix: "kg" } },
+        { id: "notes", type: "textarea", configuration: { label: "Notes", rows: 3 } }
+      ])
+    );
     const long = "x".repeat(400);
     runtime.setValue("ref", long);
     runtime.setValue("notes", `${long}\n${long}`);
@@ -740,7 +976,9 @@ describe("the filled rendition", () => {
       const doc = parse(html);
       // The whole string is in the markup, in a box that is allowed to grow.
       expect(doc.querySelector('[data-component-id="ref"] .dp-line--filled')?.textContent).toBe(long);
-      expect(doc.querySelector('[data-component-id="notes"] .dp-line--filled')?.getAttribute("style")).toBe("--lines:3");
+      expect(doc.querySelector('[data-component-id="notes"] .dp-line--filled')?.getAttribute("style")).toBe(
+        "--lines:3"
+      );
       const css = html.slice(html.indexOf("<style"), html.indexOf("</style>"));
       const rule = /\.dp-line--filled \{([^}]*)\}/.exec(css)?.[1] ?? "";
       expect(rule).toContain("min-height: calc(var(--lines, 1) * 2.2em)");
@@ -750,7 +988,9 @@ describe("the filled rendition", () => {
       // On a filled form the box keeps a width worth writing in beside a long value, and a long affix wraps in its share of the line.
       expect(css).toMatch(/\.datum-print--filled \.dp-affixed \.dp-lines \{[^}]*min-width: 8em/);
       // A short sign is never squeezed onto two lines (it does not shrink); a long one wraps within its share.
-      expect(css).toMatch(/\.datum-print--filled \.dp-affixed > span \{[^}]*flex: 0 0 auto[^}]*max-width: 40%[^}]*overflow-wrap: break-word/);
+      expect(css).toMatch(
+        /\.datum-print--filled \.dp-affixed > span \{[^}]*flex: 0 0 auto[^}]*max-width: 40%[^}]*overflow-wrap: break-word/
+      );
       expect(css).not.toMatch(/\.dp-affixed > span \{[^}]*white-space: nowrap/);
       // The blank form and the answers print keep the plain rules: no 8em minimum, no nowrap affix.
       expect(css).toMatch(/\.dp-affixed \.dp-lines \{ flex: 1; \}/);
@@ -766,7 +1006,17 @@ describe("a printed journey", () => {
     definition(
       [
         { id: "name", type: "text", configuration: { label: "Name" } },
-        { id: "kind", type: "radio", configuration: { label: "Kind", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } },
+        {
+          id: "kind",
+          type: "radio",
+          configuration: {
+            label: "Kind",
+            options: [
+              { value: "a", label: "A" },
+              { value: "b", label: "B" }
+            ]
+          }
+        },
         { id: "extra", type: "text", configuration: { label: "Extra" } },
         { id: "phone", type: "text", configuration: { label: "Phone" } }
       ],
@@ -777,9 +1027,17 @@ describe("a printed journey", () => {
               id: "apply",
               name: "Apply",
               pages: [
-                { id: "first", title: "About you", components: ["name", "kind"], routes: [{ when: "kind != \"b\"", to: "last" }] },
+                {
+                  id: "first",
+                  title: "About you",
+                  components: ["name", "kind"],
+                  routes: [{ when: 'kind != "b"', to: "last" }]
+                },
                 { id: "detour", title: "More", components: ["extra"] },
-                { id: "last", components: [{ id: "ref", type: "journey-field", configuration: { componentId: "phone" } }] }
+                {
+                  id: "last",
+                  components: [{ id: "ref", type: "journey-field", configuration: { componentId: "phone" } }]
+                }
               ]
             }
           ]
@@ -794,10 +1052,12 @@ describe("a printed journey", () => {
     const model = await modelOf(runtime);
     const sections = model.nodes as PrintSection[];
     // "More" is off the path; the untitled last page is headed by its first labelled component.
-    expect(sections.map((section) => [section.from, section.title, section.children.map((child) => child.id)])).toEqual([
-      ["page", "About you", ["name", "kind"]],
-      ["page", "Phone", ["phone"]]
-    ]);
+    expect(sections.map((section) => [section.from, section.title, section.children.map((child) => child.id)])).toEqual(
+      [
+        ["page", "About you", ["name", "kind"]],
+        ["page", "Phone", ["phone"]]
+      ]
+    );
     runtime.setValue("kind", "b");
     const detour = await modelOf(runtime);
     expect((detour.nodes as PrintSection[]).map((section) => section.title)).toEqual(["About you", "More", "Phone"]);
@@ -815,7 +1075,13 @@ describe("a printed journey", () => {
           children: { content: [{ id: "officer", type: "text", configuration: { label: "Officer" } }] }
         }
       ],
-      { journey: { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "only", title: "You", components: ["name", "officer"] }] }] } } as unknown as Partial<FormDefinition>
+      {
+        journey: {
+          journeys: [
+            { id: "apply", name: "Apply", pages: [{ id: "only", title: "You", components: ["name", "officer"] }] }
+          ]
+        }
+      } as unknown as Partial<FormDefinition>
     );
     const runtime = runtimeOf(form);
     runtime.setValue("officer", "B-77");
@@ -827,8 +1093,14 @@ describe("a printed journey", () => {
   it("prints an always field from a page off the path, with its note, in the journey's order, answers and blank alike", async () => {
     const form = journeyForm();
     const nodes = form.root.children!.content!;
-    nodes.splice(2, 1, { id: "extra", type: "text", configuration: { label: "Extra", print: { show: "always", note: "Only for B." } } }, { id: "aside", type: "text", configuration: { label: "Aside" } });
-    const pages = (form as unknown as { journey: { journeys: Array<{ pages: Array<{ components: unknown[] }> }> } }).journey.journeys[0]!.pages;
+    nodes.splice(
+      2,
+      1,
+      { id: "extra", type: "text", configuration: { label: "Extra", print: { show: "always", note: "Only for B." } } },
+      { id: "aside", type: "text", configuration: { label: "Aside" } }
+    );
+    const pages = (form as unknown as { journey: { journeys: Array<{ pages: Array<{ components: unknown[] }> }> } })
+      .journey.journeys[0]!.pages;
     pages[1]!.components = ["extra", "aside"];
     const runtime = runtimeOf(form);
     for (const rendition of ["answers", "blank"] as const) {
@@ -842,11 +1114,16 @@ describe("a printed journey", () => {
       expect(field(model, "extra").note).toBe("Only for B.");
     }
     // A read-only form prints what it shows: the path alone.
-    expect((await modelOf(runtime, { mode: "readonly" })).nodes.map((node) => (node as PrintSection).title)).toEqual(["About you", "Phone"]);
+    expect((await modelOf(runtime, { mode: "readonly" })).nodes.map((node) => (node as PrintSection).title)).toEqual([
+      "About you",
+      "Phone"
+    ]);
     // On the path, it prints as any field, with no note.
     runtime.setValue("kind", "b");
     const onPath = await modelOf(runtime);
-    expect((onPath.nodes as PrintSection[]).map((section) => [section.title, section.children.map((child) => child.id)])).toEqual([
+    expect(
+      (onPath.nodes as PrintSection[]).map((section) => [section.title, section.children.map((child) => child.id)])
+    ).toEqual([
       ["About you", ["name", "kind"]],
       ["More", ["extra", "aside"]],
       ["Phone", ["phone"]]
@@ -863,8 +1140,10 @@ describe("a panel's look on paper", () => {
     configuration: { label: `Box ${id}`, ...(cssClass !== undefined ? { cssClass } : {}) },
     children: { content: [{ id: `${id}-field`, type: "text", configuration: { label: `Field ${id}` } }] }
   });
-  const groupOf = (model: PrintModel, id: string): PrintNode | undefined => all(model.nodes).find((node) => node.kind === "group" && node.id === id);
-  const lookOf = (model: PrintModel, id: string): unknown => (groupOf(model, id) as { look?: unknown } | undefined)?.look;
+  const groupOf = (model: PrintModel, id: string): PrintNode | undefined =>
+    all(model.nodes).find((node) => node.kind === "group" && node.id === id);
+  const lookOf = (model: PrintModel, id: string): unknown =>
+    (groupOf(model, id) as { look?: unknown } | undefined)?.look;
 
   it("reaches the model for a panel only: the last look class wins, anything else is ignored, no class is no look", async () => {
     const model = await modelOf(
@@ -905,7 +1184,16 @@ describe("a panel's look on paper", () => {
 
   it("is drawn by every theme in every rendition: the look class on the group's element, its rule in the sheet", async () => {
     for (const rendition of ["answers", "blank", "filled"] as const) {
-      const model = await modelOf(runtimeOf(definition([...LOOKS.map((look) => panel(look, `panel-${look}`)), panel("none", undefined), panel("fieldset", "panel-card", "fieldset")])), { rendition });
+      const model = await modelOf(
+        runtimeOf(
+          definition([
+            ...LOOKS.map((look) => panel(look, `panel-${look}`)),
+            panel("none", undefined),
+            panel("fieldset", "panel-card", "fieldset")
+          ])
+        ),
+        { rendition }
+      );
       for (const theme of [basicPrintTheme, datumPrintTheme]) {
         const html = buildPrintDocument(model, { theme });
         const doc = parse(html);
@@ -916,7 +1204,9 @@ describe("a panel's look on paper", () => {
         expect(doc.querySelector('[data-component-id="none"] > section')?.className).toBe("dp-group");
         expect(doc.querySelector('[data-component-id="fieldset"] > section')?.className).toBe("dp-group");
         // The heading stays inside the box, and keeps its keep-with-next mark.
-        expect(doc.querySelector('[data-component-id="card"] > section > h2.dp-heading.datum-print__keep')?.textContent).toBe("Box card");
+        expect(
+          doc.querySelector('[data-component-id="card"] > section > h2.dp-heading.datum-print__keep')?.textContent
+        ).toBe("Box card");
         for (const look of ["outlined", "shaded", "card"]) {
           expect(theme.css, `${theme.id} sheet ${look}`).toContain(`.dp-group--${look}`);
         }
@@ -935,8 +1225,13 @@ describe("a panel's look on paper", () => {
 });
 
 describe("the print document", () => {
-  async function plainModel(configuration: Record<string, unknown> = { title: "Intake" }, locale?: string): Promise<PrintModel> {
-    const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }], {}, configuration));
+  async function plainModel(
+    configuration: Record<string, unknown> = { title: "Intake" },
+    locale?: string
+  ): Promise<PrintModel> {
+    const runtime = runtimeOf(
+      definition([{ id: "name", type: "text", configuration: { label: "Name" } }], {}, configuration)
+    );
     if (locale) {
       runtime.setLocale(locale);
     }
@@ -961,7 +1256,10 @@ describe("the print document", () => {
   });
 
   it("follows the form's configuration.print and the host's paper; puts the running parts on the right for RTL", async () => {
-    const off = await plainModel({ title: "Intake", print: { header: { start: "" }, footer: { start: "", end: "" }, titleOnFirstPage: false, scale: 0.8 } });
+    const off = await plainModel({
+      title: "Intake",
+      print: { header: { start: "" }, footer: { start: "", end: "" }, titleOnFirstPage: false, scale: 0.8 }
+    });
     const html = buildPrintDocument({ ...off, page: { ...off.page, size: "A4", margin: "10mm 12mm" } });
     expect(html).not.toContain("@top-");
     expect(html).not.toContain("@bottom-");
@@ -973,7 +1271,7 @@ describe("the print document", () => {
     const rtl = buildPrintDocument(await plainModel({ title: "Intake" }, "ar-EG"));
     expect(rtl).toContain('<html lang="ar-EG" dir="rtl">');
     expect(rtl).toContain('@top-right { content: "Intake";');
-    expect(rtl).toContain("@bottom-left { content: \"Page \"");
+    expect(rtl).toContain('@bottom-left { content: "Page "');
 
     // A margin that is no CSS length never reaches the page box.
     const source = await readPrintSource(runtimeOf(definition([])), { page: { margin: "1in; } body { color: red" } });
@@ -981,13 +1279,21 @@ describe("the print document", () => {
   });
 
   it("keeps a hostile title and answer inert: escaped in markup, a CSS string in the margin box", async () => {
-    const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }], {}, { title: 'Evil"; } body { color: red } x{\n</style><script>alert(1)</script>' }));
+    const runtime = runtimeOf(
+      definition(
+        [{ id: "name", type: "text", configuration: { label: "Name" } }],
+        {},
+        { title: 'Evil"; } body { color: red } x{\n</style><script>alert(1)</script>' }
+      )
+    );
     runtime.setValue("name", '<img src=x onerror="alert(1)">');
     const html = buildPrintDocument(await modelOf(runtime));
     expect(html).not.toContain("<img src=x");
     expect(html).not.toMatch(/<script>alert/);
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
-    expect(html).toContain('content: "Evil\\"; } body { color: red } x{\\a \\3c /style>\\3c script>alert(1)\\3c /script>";');
+    expect(html).toContain(
+      'content: "Evil\\"; } body { color: red } x{\\a \\3c /style>\\3c script>alert(1)\\3c /script>";'
+    );
   });
 
   it("links the host's stylesheets and fonts for a theme of the host's, never for Datum's own, and never a script", async () => {
@@ -999,7 +1305,9 @@ describe("the print document", () => {
       scripts: [{ url: "https://cdn.example/ds.js" }]
     };
     const html = buildPrintDocument(model, { theme, assets, base: "https://host.example/app/" });
-    expect(html).toContain('<link rel="stylesheet" href="https://host.example/app/fonts.css"><link rel="stylesheet" href="https://cdn.example/ds.css" integrity="sha384-abc" crossorigin="anonymous">');
+    expect(html).toContain(
+      '<link rel="stylesheet" href="https://host.example/app/fonts.css"><link rel="stylesheet" href="https://cdn.example/ds.css" integrity="sha384-abc" crossorigin="anonymous">'
+    );
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("ds.js");
     expect(html).toContain(".x { color: red; } <\\/style><b>");
@@ -1015,15 +1323,33 @@ describe("the print document", () => {
     const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }]));
     runtime.setValue("name", "<b>bold</b>");
     const source = await readPrintSource(runtime, { render: { journeyKit: EagerJourneyRenderKit } });
-    const careless = { id: "careless", label: "Careless", css: ".careless {}", draw: { field: (f: PrintField) => `<p>${f.label}: ${(f.answer as { text: string }).text}</p>` } } as unknown as PrintTheme;
+    const careless = {
+      id: "careless",
+      label: "Careless",
+      css: ".careless {}",
+      draw: { field: (f: PrintField) => `<p>${f.label}: ${(f.answer as { text: string }).text}</p>` }
+    } as unknown as PrintTheme;
     const prepared = preparePrint(source, { theme: careless });
     expect(prepared.theme).toBe("basic");
-    expect(prepared.fellBack).toEqual(['the "field" drawer of the "careless" print theme returned a raw string, not printHtml markup']);
+    expect(prepared.fellBack).toEqual([
+      'the "field" drawer of the "careless" print theme returned a raw string, not printHtml markup'
+    ]);
     expect(prepared.html).not.toContain("<b>bold</b>");
     expect(prepared.html).not.toContain(".careless");
 
-    const throwing: PrintTheme = { id: "broken", label: "Broken", css: "", draw: { title: () => { throw new Error("boom"); } } };
-    expect(preparePrint(source, { theme: throwing }).fellBack).toEqual(['the "title" drawer of the "broken" print theme threw: boom']);
+    const throwing: PrintTheme = {
+      id: "broken",
+      label: "Broken",
+      css: "",
+      draw: {
+        title: () => {
+          throw new Error("boom");
+        }
+      }
+    };
+    expect(preparePrint(source, { theme: throwing }).fellBack).toEqual([
+      'the "title" drawer of the "broken" print theme threw: boom'
+    ]);
 
     // A theme that draws with printHtml prints as itself, its own words over the engine's.
     const careful: PrintTheme = {
@@ -1031,7 +1357,10 @@ describe("the print document", () => {
       label: "Careful",
       css: "",
       texts: { printEmpty: "(blank)" },
-      draw: { field: (f, { model }) => printHtml`<p class="careful">${f.label}: ${f.empty ? model.words.notAnswered : (f.answer as { text: string }).text}</p>` }
+      draw: {
+        field: (f, { model }) =>
+          printHtml`<p class="careful">${f.label}: ${f.empty ? model.words.notAnswered : (f.answer as { text: string }).text}</p>`
+      }
     };
     const own = preparePrint(source, { theme: careful });
     expect(own.theme).toBe("careful");
@@ -1044,21 +1373,34 @@ describe("the print document", () => {
   it("hands a theme the renderer's tag: a theme built apart from the engine draws through context.html, never its own copy", async () => {
     // A second instance of the tag's module, as a theme bundling its own copy of the engine would hold.
     // @ts-expect-error The query names a second instance of the module, which TypeScript cannot resolve.
-    const copy = (await import("../form-engine/render/print/safe-html.js?theme-copy")) as typeof import("../form-engine/render/print/safe-html.js");
+    const copy =
+      (await import("../form-engine/render/print/safe-html.js?theme-copy")) as typeof import("../form-engine/render/print/safe-html.js");
     expect(copy.printHtml).not.toBe(printHtml);
     const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }]));
     runtime.setValue("name", "<b>bold</b>");
     const source = await readPrintSource(runtime, { render: { journeyKit: EagerJourneyRenderKit } });
-    const bundled: PrintTheme = { id: "bundled", label: "Bundled", css: "", draw: { title: (title) => copy.printHtml`<h1 class="own">${title}</h1>` } };
-    expect(preparePrint(source, { theme: bundled }).fellBack).toEqual(['the "title" drawer of the "bundled" print theme returned object, not printHtml markup']);
+    const bundled: PrintTheme = {
+      id: "bundled",
+      label: "Bundled",
+      css: "",
+      draw: { title: (title) => copy.printHtml`<h1 class="own">${title}</h1>` }
+    };
+    expect(preparePrint(source, { theme: bundled }).fellBack).toEqual([
+      'the "title" drawer of the "bundled" print theme returned object, not printHtml markup'
+    ]);
     const handed: PrintTheme = {
       id: "handed",
       label: "Handed",
       css: "",
       draw: {
         title: (title, { html }) => html`<h1 class="own">${title}</h1>`,
-        group: (group, children, { html, heading }) => html`<section class="own-group">${group.legend !== undefined && heading(group.level, "own-heading", group.legend)}${children}</section>`,
-        field: (f, { html, join, model }) => join([html`<p class="own-label">${f.label}</p>`, html`<p class="own-answer">${f.empty ? model.words.notAnswered : (f.answer as { text: string }).text}</p>`])
+        group: (group, children, { html, heading }) =>
+          html`<section class="own-group">${group.legend !== undefined && heading(group.level, "own-heading", group.legend)}${children}</section>`,
+        field: (f, { html, join, model }) =>
+          join([
+            html`<p class="own-label">${f.label}</p>`,
+            html`<p class="own-answer">${f.empty ? model.words.notAnswered : (f.answer as { text: string }).text}</p>`
+          ])
       }
     };
     const prepared = preparePrint(source, { theme: handed });
@@ -1069,7 +1411,9 @@ describe("the print document", () => {
   });
 
   it("draws a rendition only with a theme that declares it: one that does not falls back to the basic theme with the reason", async () => {
-    const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name", suffix: "kg" } }]));
+    const runtime = runtimeOf(
+      definition([{ id: "name", type: "text", configuration: { label: "Name", suffix: "kg" } }])
+    );
     runtime.setValue("name", "70");
     const drawn: PrintTheme = {
       id: "branchy",
@@ -1077,14 +1421,22 @@ describe("the print document", () => {
       css: ".branchy {}",
       draw: { field: (f, { html }) => html`<p class="branchy">${f.label}: ${(f.answer as { text: string }).text}</p>` }
     };
-    const filledSource = await readPrintSource(runtime, { render: { journeyKit: EagerJourneyRenderKit }, rendition: "filled" });
+    const filledSource = await readPrintSource(runtime, {
+      render: { journeyKit: EagerJourneyRenderKit },
+      rendition: "filled"
+    });
     // No `renditions`: it draws answers and blank, so a filled form is the basic theme's, with the reason.
     const fellBack = preparePrint(filledSource, { theme: drawn });
     expect(fellBack.theme).toBe("basic");
-    expect(fellBack.fellBack).toEqual(['the "branchy" print theme does not draw the "filled" rendition (it declares "answers", "blank")']);
+    expect(fellBack.fellBack).toEqual([
+      'the "branchy" print theme does not draw the "filled" rendition (it declares "answers", "blank")'
+    ]);
     expect(fellBack.html).not.toContain("branchy");
     for (const rendition of ["answers", "blank"] as const) {
-      const prepared = preparePrint(await readPrintSource(runtime, { render: { journeyKit: EagerJourneyRenderKit }, rendition }), { theme: drawn });
+      const prepared = preparePrint(
+        await readPrintSource(runtime, { render: { journeyKit: EagerJourneyRenderKit }, rendition }),
+        { theme: drawn }
+      );
       expect(prepared.theme, rendition).toBe("branchy");
       expect(prepared.fellBack, rendition).toBeUndefined();
     }
@@ -1102,7 +1454,9 @@ describe("the print document", () => {
 });
 
 describe("the print frame", () => {
-  const frames = (): HTMLIFrameElement[] => [...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)];
+  const frames = (): HTMLIFrameElement[] => [
+    ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
+  ];
 
   function stubPrint(): ReturnType<typeof vi.fn> {
     const printed = vi.fn();
@@ -1119,7 +1473,10 @@ describe("the print frame", () => {
 
   it("asks before it opens a frame when nothing needs checking, and opens none on a refusal", async () => {
     const asked = vi.fn(() => false);
-    const result = await presentPrintDocument("<!doctype html><p>x</p>", document, { theme: "basic", beforePrint: asked });
+    const result = await presentPrintDocument("<!doctype html><p>x</p>", document, {
+      theme: "basic",
+      beforePrint: asked
+    });
     expect(asked).toHaveBeenCalledWith({ html: "<!doctype html><p>x</p>", theme: "basic" });
     expect(result.frame).toBeUndefined();
     expect(frames()).toHaveLength(0);
@@ -1129,22 +1486,40 @@ describe("the print frame", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const printed = stubPrint();
     const seen: unknown[] = [];
-    const result = await presentPrintDocument('<!doctype html><html><body><p class="ds">themed</p></body></html>', document, {
-      theme: "ds",
-      selfCheck: (doc) => (doc.querySelector(".ds") ? ["the --ds-* tokens are missing: no stylesheet was given"] : []),
-      fallback: () => ({ html: "<!doctype html><html><body><p>basic</p></body></html>", theme: "basic" }),
-      beforePrint: (presented) => {
-        seen.push(presented);
-        return true;
+    const result = await presentPrintDocument(
+      '<!doctype html><html><body><p class="ds">themed</p></body></html>',
+      document,
+      {
+        theme: "ds",
+        selfCheck: (doc) =>
+          doc.querySelector(".ds") ? ["the --ds-* tokens are missing: no stylesheet was given"] : [],
+        fallback: () => ({ html: "<!doctype html><html><body><p>basic</p></body></html>", theme: "basic" }),
+        beforePrint: (presented) => {
+          seen.push(presented);
+          return true;
+        }
       }
-    });
-    expect(seen).toEqual([{ html: "<!doctype html><html><body><p>basic</p></body></html>", theme: "basic", fellBack: ["the --ds-* tokens are missing: no stylesheet was given"] }]);
+    );
+    expect(seen).toEqual([
+      {
+        html: "<!doctype html><html><body><p>basic</p></body></html>",
+        theme: "basic",
+        fellBack: ["the --ds-* tokens are missing: no stylesheet was given"]
+      }
+    ]);
     expect(printed).toHaveBeenCalledTimes(1);
     expect(result.frame?.contentDocument?.body.textContent).toBe("basic");
-    expect(warn.mock.calls[0]?.[0]).toMatch(/"ds" print theme cannot print as it should .*printed with the "basic" print theme/);
+    expect(warn.mock.calls[0]?.[0]).toMatch(
+      /"ds" print theme cannot print as it should .*printed with the "basic" print theme/
+    );
 
     // A check that passes keeps the theme; a refusal after it removes the frame it opened.
-    const kept = await presentPrintDocument("<!doctype html><p>themed</p>", document, { theme: "ds", selfCheck: () => [], fallback: () => ({ html: "", theme: "basic" }), beforePrint: () => false });
+    const kept = await presentPrintDocument("<!doctype html><p>themed</p>", document, {
+      theme: "ds",
+      selfCheck: () => [],
+      fallback: () => ({ html: "", theme: "basic" }),
+      beforePrint: () => false
+    });
     expect(kept).toMatchObject({ theme: "ds" });
     expect(kept.frame).toBeUndefined();
     expect(frames().filter((frame) => frame !== result.frame)).toHaveLength(0);
@@ -1155,7 +1530,11 @@ describe("the print frame", () => {
     const html =
       '<!doctype html><html lang="fr" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src \'none\'"><title>Demande</title>' +
       '<style>.a { font-weight: 600; }</style><style>.b { color: red; }</style></head><body data-print-theme="basic"><p class="a">Nom</p></body></html>';
-    const result = await presentPrintDocument(html, document, { theme: "basic", selfCheck: () => [], fallback: () => ({ html, theme: "basic" }) });
+    const result = await presentPrintDocument(html, document, {
+      theme: "basic",
+      selfCheck: () => [],
+      fallback: () => ({ html, theme: "basic" })
+    });
     const frame = result.frame!;
     // Each property set through CSSOM, which a strict style-src allows (a style attribute in markup it refuses).
     expect(frame.style.position).toBe("fixed");
@@ -1170,7 +1549,10 @@ describe("the print frame", () => {
     expect(doc.querySelector("p.a")?.textContent).toBe("Nom");
     // The sheets are adopted as constructed sheets, in order; no <style> element is placed.
     expect(doc.querySelectorAll("style")).toHaveLength(0);
-    expect(doc.adoptedStyleSheets.map((sheet) => [...sheet.cssRules].map((rule) => rule.cssText).join(""))).toEqual([".a { font-weight: 600; }", ".b { color: red; }"]);
+    expect(doc.adoptedStyleSheets.map((sheet) => [...sheet.cssRules].map((rule) => rule.cssText).join(""))).toEqual([
+      ".a { font-weight: 600; }",
+      ".b { color: red; }"
+    ]);
     expect(doc.defaultView!.getComputedStyle(doc.querySelector("p.a")!).fontWeight).toBe("600");
   });
 
@@ -1180,23 +1562,35 @@ describe("the print frame", () => {
     const parsedThrough: unknown[] = [];
     const win = window as unknown as { trustedTypes?: unknown };
     const parseFromString = DOMParser.prototype.parseFromString;
-    vi.spyOn(DOMParser.prototype, "parseFromString").mockImplementation(function (this: DOMParser, input: string, type: DOMParserSupportedType) {
+    vi.spyOn(DOMParser.prototype, "parseFromString").mockImplementation(function (
+      this: DOMParser,
+      input: string,
+      type: DOMParserSupportedType
+    ) {
       parsedThrough.push(input);
       return parseFromString.call(this, String(input), type);
     });
     win.trustedTypes = {
       createPolicy: (name: string, rules: { createHTML(input: string): string }) => {
         created.push(name);
-        return { createHTML: (input: string) => ({ trusted: rules.createHTML(input), toString: () => rules.createHTML(input) }) };
+        return {
+          createHTML: (input: string) => ({ trusted: rules.createHTML(input), toString: () => rules.createHTML(input) })
+        };
       }
     };
     try {
-      const result = await presentPrintDocument("<!doctype html><p>kept</p>", document, { selfCheck: () => [], fallback: () => ({ html: "", theme: "basic" }) });
+      const result = await presentPrintDocument("<!doctype html><p>kept</p>", document, {
+        selfCheck: () => [],
+        fallback: () => ({ html: "", theme: "basic" })
+      });
       expect(created).toEqual(["datum-print"]);
       expect(parsedThrough[0]).toMatchObject({ trusted: "<!doctype html><p>kept</p>" });
       expect(result.frame?.contentDocument?.body.textContent).toBe("kept");
       // A second print reuses the policy: a second createPolicy of one name throws in a browser.
-      await presentPrintDocument("<!doctype html><p>again</p>", document, { selfCheck: () => [], fallback: () => ({ html: "", theme: "basic" }) });
+      await presentPrintDocument("<!doctype html><p>again</p>", document, {
+        selfCheck: () => [],
+        fallback: () => ({ html: "", theme: "basic" })
+      });
       expect(created).toEqual(["datum-print"]);
     } finally {
       delete win.trustedTypes;
@@ -1205,24 +1599,36 @@ describe("the print frame", () => {
     // Another page, whose trusted-types directive leaves the policy out: print refuses, naming it.
     const host = document.createElement("iframe");
     document.body.append(host);
-    const hostWindow = host.contentWindow as unknown as Window & { trustedTypes?: unknown; DOMParser: typeof DOMParser };
+    const hostWindow = host.contentWindow as unknown as Window & {
+      trustedTypes?: unknown;
+      DOMParser: typeof DOMParser;
+    };
     hostWindow.trustedTypes = {
       createPolicy: () => {
         throw new TypeError("Policy datum-print disallowed.");
       }
     };
     vi.spyOn(hostWindow.DOMParser.prototype, "parseFromString").mockImplementation(() => {
-      throw new TypeError("Failed to execute 'parseFromString' on 'DOMParser': This document requires 'TrustedHTML' assignment.");
+      throw new TypeError(
+        "Failed to execute 'parseFromString' on 'DOMParser': This document requires 'TrustedHTML' assignment."
+      );
     });
-    await expect(presentPrintDocument("<!doctype html><p>x</p>", host.contentDocument!, { selfCheck: () => [] })).rejects.toThrow(/trusted-types lit-html datum-print/);
+    await expect(
+      presentPrintDocument("<!doctype html><p>x</p>", host.contentDocument!, { selfCheck: () => [] })
+    ).rejects.toThrow(/trusted-types lit-html datum-print/);
     expect(host.contentDocument!.querySelector(`iframe[${PRINT_FRAME_ATTR}]`)).toBeNull();
   });
 });
 
 describe("<datum-form-renderer>.print()", () => {
-  const frames = (): HTMLIFrameElement[] => [...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)];
+  const frames = (): HTMLIFrameElement[] => [
+    ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
+  ];
 
-  async function mounted(form: FormDefinition, setup?: (element: DatumFormRendererElement) => void): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
+  async function mounted(
+    form: FormDefinition,
+    setup?: (element: DatumFormRendererElement) => void
+  ): Promise<{ element: DatumFormRendererElement; runtime: FormRuntime }> {
     defineDatumFormRendererElement();
     const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
     setup?.(element);
@@ -1233,7 +1639,10 @@ describe("<datum-form-renderer>.print()", () => {
     return { element, runtime };
   }
 
-  async function printed(element: DatumFormRendererElement, options?: Parameters<DatumFormRendererElement["print"]>[0]): Promise<DatumPrintDetail[]> {
+  async function printed(
+    element: DatumFormRendererElement,
+    options?: Parameters<DatumFormRendererElement["print"]>[0]
+  ): Promise<DatumPrintDetail[]> {
     const seen: DatumPrintDetail[] = [];
     const listener = (event: Event): void => {
       event.preventDefault();
@@ -1256,10 +1665,14 @@ describe("<datum-form-renderer>.print()", () => {
     expect(detail?.fellBack).toBeUndefined();
     const doc = parse(detail!.html);
     expect(doc.querySelector('[data-component-id="name"] .dp-answer')?.textContent).toBe("Ada");
-    expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content")).toBe("script-src 'none'");
+    expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content")).toBe(
+      "script-src 'none'"
+    );
     expect(frames()).toHaveLength(0);
     // The element itself is untouched: still the live form.
-    expect(element.shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="name"] input')?.readOnly).toBe(false);
+    expect(element.shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="name"] input')?.readOnly).toBe(
+      false
+    );
   });
 
   it("prints a blank form when asked, with the print theme set on the element and the host's paper", async () => {
@@ -1306,7 +1719,20 @@ describe("<datum-form-renderer>.print()", () => {
           { id: "name", type: "text", configuration: { label: "Name" } },
           { id: "phone", type: "text", configuration: { label: "Phone" } }
         ],
-        { journey: { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "first", title: "You", components: ["name"] }, { id: "second", title: "Reach you", components: ["phone"] }] }] } } as unknown as Partial<FormDefinition>
+        {
+          journey: {
+            journeys: [
+              {
+                id: "apply",
+                name: "Apply",
+                pages: [
+                  { id: "first", title: "You", components: ["name"] },
+                  { id: "second", title: "Reach you", components: ["phone"] }
+                ]
+              }
+            ]
+          }
+        } as unknown as Partial<FormDefinition>
       ),
       (el) => {
         el.journeyKit = EagerJourneyRenderKit;
@@ -1316,7 +1742,10 @@ describe("<datum-form-renderer>.print()", () => {
     expect(element.shadowRoot!.querySelector('[data-component-id="phone"]')).toBeNull();
     const [detail] = await printed(element);
     const doc = parse(detail!.html);
-    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual(["You", "Reach you"]);
+    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual([
+      "You",
+      "Reach you"
+    ]);
     expect(doc.querySelector('[data-component-id="phone"]')).not.toBeNull();
   });
 });
@@ -1332,7 +1761,9 @@ describe("the print configuration on paper", () => {
   };
 
   it("prints a form with no print block exactly as the defaults say: the page box pinned whole", async () => {
-    const model = await modelOf(runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }])));
+    const model = await modelOf(
+      runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }]))
+    );
     expect(model.rendition).toBe("answers");
     expect(model.page).toEqual({
       size: "auto",
@@ -1341,7 +1772,10 @@ describe("the print configuration on paper", () => {
       scale: 1,
       journeyPageBreaks: false,
       header: { start: [{ text: "Intake" }] },
-      footer: { start: [{ text: "Intake" }], end: [{ text: "Page " }, { counter: "page" }, { text: " of " }, { counter: "pages" }] }
+      footer: {
+        start: [{ text: "Intake" }],
+        end: [{ text: "Page " }, { counter: "page" }, { text: " of " }, { counter: "pages" }]
+      }
     });
     const box = basicPrintTheme.marginBox!;
     expect(printPageCss(model, box)).toBe(`
@@ -1387,7 +1821,11 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         definition([
           { id: "name", type: "text", configuration: { label: "Name" } },
           { id: "intro", type: "html", configuration: { content: "<p>Part two</p>", print: { breakBefore: true } } },
-          { id: "phone", type: "text", configuration: { label: "Phone", print: { breakBefore: true, keepTogether: true } } },
+          {
+            id: "phone",
+            type: "text",
+            configuration: { label: "Phone", print: { breakBefore: true, keepTogether: true } }
+          },
           {
             id: "address",
             type: "fieldset",
@@ -1414,16 +1852,26 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     expect(nodeOf(model, "name")).not.toHaveProperty("breakBefore");
     for (const theme of [basicPrintTheme, datumPrintTheme]) {
       const doc = parse(buildPrintDocument(model, { theme }));
-      expect(doc.querySelector('[data-component-id="intro"]')?.className).toBe("datum-print__content datum-print__break-before");
-      expect(doc.querySelector('[data-component-id="phone"]')?.className).toBe("datum-print__field datum-print__break-before");
-      expect(doc.querySelector('[data-component-id="address"]')?.className).toBe("datum-print__group datum-print__break-before datum-print__keep-together");
-      expect(doc.querySelector('[data-component-id="assets"]')?.className).toBe("datum-print__grid datum-print__keep-together");
+      expect(doc.querySelector('[data-component-id="intro"]')?.className).toBe(
+        "datum-print__content datum-print__break-before"
+      );
+      expect(doc.querySelector('[data-component-id="phone"]')?.className).toBe(
+        "datum-print__field datum-print__break-before"
+      );
+      expect(doc.querySelector('[data-component-id="address"]')?.className).toBe(
+        "datum-print__group datum-print__break-before datum-print__keep-together"
+      );
+      expect(doc.querySelector('[data-component-id="assets"]')?.className).toBe(
+        "datum-print__grid datum-print__keep-together"
+      );
       expect(doc.querySelector('[data-component-id="name"]')?.className).toBe("datum-print__field");
       const sheet = [...doc.querySelectorAll("style")].at(-1)!.textContent!;
       expect(sheet).toContain(".datum-print__break-before { break-before: page; page-break-before: always; }");
       expect(sheet).toContain(".datum-print__keep-together { break-inside: avoid; page-break-inside: avoid; }");
       // A break before the very first thing on paper starts no blank sheet.
-      expect(sheet).toContain(".datum-print > .datum-print__break-before:first-child { break-before: auto; page-break-before: auto; }");
+      expect(sheet).toContain(
+        ".datum-print > .datum-print__break-before:first-child { break-before: auto; page-break-before: auto; }"
+      );
     }
   });
 
@@ -1436,13 +1884,27 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             id: "bare",
             type: "fieldset",
             configuration: { print: { breakBefore: true } },
-            children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }, { id: "second", type: "text", configuration: { label: "Second" } }] }
+            children: {
+              content: [
+                { id: "first", type: "text", configuration: { label: "First" } },
+                { id: "second", type: "text", configuration: { label: "Second" } }
+              ]
+            }
           },
           {
             id: "tabs",
             type: "tabs",
-            configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }], print: { breakBefore: true } },
-            children: { a: [{ id: "inA", type: "text", configuration: { label: "In A" } }], b: [{ id: "inB", type: "text", configuration: { label: "In B" } }] }
+            configuration: {
+              tabs: [
+                { id: "a", label: "A" },
+                { id: "b", label: "B" }
+              ],
+              print: { breakBefore: true }
+            },
+            children: {
+              a: [{ id: "inA", type: "text", configuration: { label: "In A" } }],
+              b: [{ id: "inB", type: "text", configuration: { label: "In B" } }]
+            }
           }
         ])
       )
@@ -1450,7 +1912,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     expect(ids(model)).not.toContain("bare");
     expect(nodeOf(model, "first")).toMatchObject({ breakBefore: true });
     expect(nodeOf(model, "second")).not.toHaveProperty("breakBefore");
-    const tabSections = model.nodes.filter((node): node is PrintSection => node.kind === "section" && node.from === "tab");
+    const tabSections = model.nodes.filter(
+      (node): node is PrintSection => node.kind === "section" && node.from === "tab"
+    );
     expect(tabSections.map((section) => section.breakBefore)).toEqual([true, undefined]);
   });
 
@@ -1463,7 +1927,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             id: "bare",
             type: "panel",
             configuration: { print: { breakBefore: true, keepTogether: true } },
-            children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }, { id: "second", type: "text", configuration: { label: "Second" } }] }
+            children: {
+              content: [
+                { id: "first", type: "text", configuration: { label: "First" } },
+                { id: "second", type: "text", configuration: { label: "Second" } }
+              ]
+            }
           },
           {
             id: "tabs",
@@ -1475,22 +1944,40 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             id: "wizard",
             type: "steps",
             configuration: { print: { keepTogether: true } },
-            children: { content: [{ id: "s1", type: "step", configuration: { label: "Step one", print: { keepTogether: true } }, children: { content: [{ id: "inS1", type: "text", configuration: { label: "In one" } }] } }] }
+            children: {
+              content: [
+                {
+                  id: "s1",
+                  type: "step",
+                  configuration: { label: "Step one", print: { keepTogether: true } },
+                  children: { content: [{ id: "inS1", type: "text", configuration: { label: "In one" } }] }
+                }
+              ]
+            }
           }
         ])
       )
     );
     expect(nodeOf(model, "bare")).toMatchObject({ kind: "run", breakBefore: true, keepTogether: true });
-    expect((nodeOf(model, "bare") as { children: PrintNode[] }).children.map((node) => node.id)).toEqual(["first", "second"]);
+    expect((nodeOf(model, "bare") as { children: PrintNode[] }).children.map((node) => node.id)).toEqual([
+      "first",
+      "second"
+    ]);
     expect(nodeOf(model, "first")).not.toHaveProperty("breakBefore");
-    expect(all(model.nodes).filter((node) => node.kind === "section" && node.from === "tab").every((node) => !("keepTogether" in node))).toBe(true);
+    expect(
+      all(model.nodes)
+        .filter((node) => node.kind === "section" && node.from === "tab")
+        .every((node) => !("keepTogether" in node))
+    ).toBe(true);
     expect(ids(model)).not.toContain("wizard");
     expect(nodeOf(model, "s1")).toMatchObject({ kind: "section", keepTogether: true });
     for (const theme of [basicPrintTheme, datumPrintTheme]) {
       const doc = parse(buildPrintDocument(model, { theme }));
       const run = doc.querySelector<HTMLElement>('[data-component-id="bare"]')!;
       expect(run.className).toBe("datum-print__run datum-print__break-before datum-print__keep-together");
-      expect([...run.querySelectorAll("[data-component-id]")].map((element) => element.getAttribute("data-component-id"))).toEqual(["first", "second"]);
+      expect(
+        [...run.querySelectorAll("[data-component-id]")].map((element) => element.getAttribute("data-component-id"))
+      ).toEqual(["first", "second"]);
       expect(run.querySelector("legend, h2, h3")).toBeNull();
     }
   });
@@ -1501,22 +1988,43 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         id: "lead",
         type: "fieldset",
         configuration: { label: "Applicant", print: { breakBefore: true } },
-        children: { content: [{ id: "name", type: "text", configuration: { label: "Name", print: { breakBefore: true } } }] }
+        children: {
+          content: [{ id: "name", type: "text", configuration: { label: "Name", print: { breakBefore: true } } }]
+        }
       },
       { id: "phone", type: "text", configuration: { label: "Phone", print: first } }
     ];
-    const model = await modelOf(runtimeOf(definition(fields({ breakBefore: true }))), { notice: { kind: "success", title: "Received", message: "Thank you" } });
+    const model = await modelOf(runtimeOf(definition(fields({ breakBefore: true }))), {
+      notice: { kind: "success", title: "Received", message: "Thank you" }
+    });
     expect(model.notice).toBeDefined();
     expect(nodeOf(model, "lead")).not.toHaveProperty("breakBefore");
     expect(nodeOf(model, "name")).not.toHaveProperty("breakBefore");
     // A later one keeps its break.
     expect(nodeOf(model, "phone")).toMatchObject({ breakBefore: true });
     const doc = parse(buildPrintDocument(model));
-    expect([...doc.querySelectorAll(".datum-print__break-before")].map((element) => element.getAttribute("data-component-id"))).toEqual(["phone"]);
+    expect(
+      [...doc.querySelectorAll(".datum-print__break-before")].map((element) =>
+        element.getAttribute("data-component-id")
+      )
+    ).toEqual(["phone"]);
   });
 
   it("moves a break on the first component of a named group, tab, step or journey page up to the container, so its heading never sits alone", async () => {
-    const pages = { journey: { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "one", title: "One", components: ["name"] }, { id: "two", title: "Two", components: ["household"] }] }] } } as unknown as Partial<FormDefinition>;
+    const pages = {
+      journey: {
+        journeys: [
+          {
+            id: "apply",
+            name: "Apply",
+            pages: [
+              { id: "one", title: "One", components: ["name"] },
+              { id: "two", title: "Two", components: ["household"] }
+            ]
+          }
+        ]
+      }
+    } as unknown as Partial<FormDefinition>;
     const model = await modelOf(
       runtimeOf(
         definition(
@@ -1528,7 +2036,17 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
               configuration: { label: "Household" },
               children: {
                 content: [
-                  { id: "inner", type: "panel", configuration: { label: "Inner" }, children: { content: [{ id: "size", type: "text", configuration: { label: "Size", print: { breakBefore: true } } }, { id: "other", type: "text", configuration: { label: "Other" } }] } },
+                  {
+                    id: "inner",
+                    type: "panel",
+                    configuration: { label: "Inner" },
+                    children: {
+                      content: [
+                        { id: "size", type: "text", configuration: { label: "Size", print: { breakBefore: true } } },
+                        { id: "other", type: "text", configuration: { label: "Other" } }
+                      ]
+                    }
+                  },
                   { id: "pets", type: "text", configuration: { label: "Pets" } }
                 ]
               }
@@ -1551,31 +2069,67 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       runtimeOf(
         definition([
           { id: "name", type: "text", configuration: { label: "Name" } },
-          { id: "household", type: "panel", configuration: { label: "Household" }, children: { content: [{ id: "size", type: "text", configuration: { label: "Size", print: { breakBefore: true } } }, { id: "other", type: "text", configuration: { label: "Other" } }] } },
+          {
+            id: "household",
+            type: "panel",
+            configuration: { label: "Household" },
+            children: {
+              content: [
+                { id: "size", type: "text", configuration: { label: "Size", print: { breakBefore: true } } },
+                { id: "other", type: "text", configuration: { label: "Other" } }
+              ]
+            }
+          },
           {
             id: "tabs",
             type: "tabs",
-            configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] },
-            children: { a: [{ id: "inA", type: "text", configuration: { label: "In A" } }], b: [{ id: "inB", type: "text", configuration: { label: "In B", print: { breakBefore: true } } }] }
+            configuration: {
+              tabs: [
+                { id: "a", label: "A" },
+                { id: "b", label: "B" }
+              ]
+            },
+            children: {
+              a: [{ id: "inA", type: "text", configuration: { label: "In A" } }],
+              b: [{ id: "inB", type: "text", configuration: { label: "In B", print: { breakBefore: true } } }]
+            }
           }
         ])
       )
     );
     expect(nodeOf(plain, "household")).toMatchObject({ kind: "group", breakBefore: true });
     expect(nodeOf(plain, "size")).not.toHaveProperty("breakBefore");
-    const tabSections = plain.nodes.filter((node): node is PrintSection => node.kind === "section" && node.from === "tab");
+    const tabSections = plain.nodes.filter(
+      (node): node is PrintSection => node.kind === "section" && node.from === "tab"
+    );
     expect(tabSections.map((section) => section.breakBefore)).toEqual([undefined, true]);
     expect(nodeOf(plain, "inB")).not.toHaveProperty("breakBefore");
   });
 
   it("starts each journey page after the first on a new sheet when the form asks", async () => {
-    const pages = { journey: { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "one", title: "One", components: ["name"] }, { id: "two", title: "Two", components: ["phone"] }, { id: "three", title: "Three", components: ["city"] }] }] } } as unknown as Partial<FormDefinition>;
+    const pages = {
+      journey: {
+        journeys: [
+          {
+            id: "apply",
+            name: "Apply",
+            pages: [
+              { id: "one", title: "One", components: ["name"] },
+              { id: "two", title: "Two", components: ["phone"] },
+              { id: "three", title: "Three", components: ["city"] }
+            ]
+          }
+        ]
+      }
+    } as unknown as Partial<FormDefinition>;
     const fields: ComponentNode[] = [
       { id: "name", type: "text", configuration: { label: "Name" } },
       { id: "phone", type: "text", configuration: { label: "Phone" } },
       { id: "city", type: "text", configuration: { label: "City" } }
     ];
-    const on = await modelOf(runtimeOf(definition(fields, pages, { title: "Intake", print: { journeyPageBreaks: true } })));
+    const on = await modelOf(
+      runtimeOf(definition(fields, pages, { title: "Intake", print: { journeyPageBreaks: true } }))
+    );
     expect(on.page.journeyPageBreaks).toBe(true);
     expect((on.nodes as PrintSection[]).map((section) => [section.id, section.breakBefore])).toEqual([
       ["page:one", undefined],
@@ -1583,13 +2137,21 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       ["page:three", true]
     ]);
     const doc = parse(buildPrintDocument(on));
-    expect([...doc.querySelectorAll(".datum-print__break-before")].map((element) => element.getAttribute("data-component-id"))).toEqual(["page:two", "page:three"]);
+    expect(
+      [...doc.querySelectorAll(".datum-print__break-before")].map((element) =>
+        element.getAttribute("data-component-id")
+      )
+    ).toEqual(["page:two", "page:three"]);
     const off = await modelOf(runtimeOf(definition(fields, pages)));
     expect((off.nodes as PrintSection[]).some((section) => section.breakBefore)).toBe(false);
   });
 
   it("prints the form's default rendition when the call names none, and the call's when it does, offered or not", async () => {
-    const form = definition([{ id: "name", type: "text", configuration: { label: "Name" } }], {}, { title: "Intake", print: { renditions: ["blank", "answers"], defaultRendition: "blank" } });
+    const form = definition(
+      [{ id: "name", type: "text", configuration: { label: "Name" } }],
+      {},
+      { title: "Intake", print: { renditions: ["blank", "answers"], defaultRendition: "blank" } }
+    );
     expect((await modelOf(runtimeOf(form))).rendition).toBe("blank");
     expect((await modelOf(runtimeOf(form), { rendition: "answers" })).rendition).toBe("answers");
     expect((await modelOf(runtimeOf(form), { rendition: "filled" })).rendition).toBe("filled");
@@ -1607,7 +2169,9 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         id: "office",
         type: "panel",
         configuration: { label: "Office", print: { on: "screen" } },
-        children: { content: [{ id: "officer", type: "text", configuration: { label: "Officer", print: { show: "always" } } }] }
+        children: {
+          content: [{ id: "officer", type: "text", configuration: { label: "Officer", print: { show: "always" } } }]
+        }
       }
     ]);
     const runtime = runtimeOf(form);
@@ -1628,7 +2192,12 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       { id: "name", type: "checkbox", configuration: { label: "Name" } },
       // "answered" on a blank form prints as on screen, but never a screen-only field.
       { id: "office", type: "text", configuration: { label: "Office", print: { on: "screen", show: "answered" } } },
-      { id: "always", type: "text", configuration: { label: "Always", print: { show: "always" } }, rules: { visibleWhen: "name" } }
+      {
+        id: "always",
+        type: "text",
+        configuration: { label: "Always", print: { show: "always" } },
+        rules: { visibleWhen: "name" }
+      }
     ]);
     const runtime = runtimeOf(form);
     expect(ids(await modelOf(runtime, { rendition: "blank" }))).toEqual(["name", "always"]);

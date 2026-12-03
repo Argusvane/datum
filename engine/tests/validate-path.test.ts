@@ -16,7 +16,10 @@ import { readValidateOnSetting } from "../form-engine/core/schema/validate-on-se
  * standing server error), what it publishes, and the hooks it leaves alone.
  */
 
-const VERSION = { form: { id: "f", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+const VERSION = {
+  form: { id: "f", version: "1" },
+  client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+};
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;
@@ -34,7 +37,11 @@ function field(id: string, configuration: Record<string, unknown> = { required: 
   return { id, type: "text", configuration };
 }
 
-function definition(content: ComponentNode[], rootConfiguration: Record<string, unknown> = {}, extra: Partial<FormDefinition> = {}): FormDefinition {
+function definition(
+  content: ComponentNode[],
+  rootConfiguration: Record<string, unknown> = {},
+  extra: Partial<FormDefinition> = {}
+): FormDefinition {
   return {
     id: "f",
     version: "1",
@@ -44,7 +51,11 @@ function definition(content: ComponentNode[], rootConfiguration: Record<string, 
   };
 }
 
-function build(shape: FormDefinition, deps: Partial<FormRuntimeDependencies> = {}, extraStages: ValidationStage[] = []): FormRuntime {
+function build(
+  shape: FormDefinition,
+  deps: Partial<FormRuntimeDependencies> = {},
+  extraStages: ValidationStage[] = []
+): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(shape, {
@@ -158,7 +169,11 @@ describe("validatePath: what it replaces", () => {
     await runtime.validate();
     const before = runtime
       .errors()
-      .map((error) => (error.path ? error.path.segments.map((s) => `${s.key}${s.index !== undefined ? `[${s.index}]` : ""}`).join(".") : "-"))
+      .map((error) =>
+        error.path
+          ? error.path.segments.map((s) => `${s.key}${s.index !== undefined ? `[${s.index}]` : ""}`).join(".")
+          : "-"
+      )
       .sort();
     expect(before).toEqual(["items[0].sku", "items[1].sku"]);
     const rowZero = runtime.errors().find((error) => error.path?.segments[0]?.index === 0);
@@ -210,8 +225,17 @@ describe("validatePath: server errors", () => {
   });
 
   it("holds the rule on a journey page as well", async () => {
-    const journey: Journey = { id: "apply", validation: { continue: "page" }, pages: [{ id: "one", components: ["name"] }, { id: "two", components: ["other"] }] };
-    const runtime = build(definition([field("name", {}), field("other", {})], {}, { journey: { journeys: [journey] } }));
+    const journey: Journey = {
+      id: "apply",
+      validation: { continue: "page" },
+      pages: [
+        { id: "one", components: ["name"] },
+        { id: "two", components: ["other"] }
+      ]
+    };
+    const runtime = build(
+      definition([field("name", {}), field("other", {})], {}, { journey: { journeys: [journey] } })
+    );
     runtime.startJourney("apply");
     runtime.setValue("name", "Ada");
     runtime.setErrors([{ code: "name.taken", componentId: "name" }]);
@@ -226,7 +250,10 @@ describe("validatePath: server errors", () => {
     const runtime = build(definition([field("name", {}), field("age", {})]));
     runtime.setValue("name", "Ada");
     runtime.setValue("age", "7");
-    runtime.setErrors([{ code: "age.bad", componentId: "age" }, { code: "name.bad", componentId: "name" }]);
+    runtime.setErrors([
+      { code: "age.bad", componentId: "age" },
+      { code: "name.bad", componentId: "name" }
+    ]);
     runtime.setValue("name", "Hopper");
     await runtime.validatePath("name");
     expect(codes(runtime)).toEqual(["age:age.bad"]);
@@ -237,12 +264,18 @@ describe("validatePath: events and hooks", () => {
   it("publishes scoped VALIDATION_STARTED and VALIDATION_COMPLETED and runs neither validation hook", async () => {
     const before = vi.fn();
     const after = vi.fn();
-    const runtime = build(definition([field("name")]), { hooks: { beforeValidation: [before], afterValidation: [after] } });
+    const runtime = build(definition([field("name")]), {
+      hooks: { beforeValidation: [before], afterValidation: [after] }
+    });
     await runtime.validate();
     before.mockClear();
     after.mockClear();
     const seen: Array<{ type: string; data: unknown }> = [];
-    for (const type of [FormEventType.VALIDATION_STARTED, FormEventType.VALIDATION_COMPLETED, FormEventType.ERRORS_CHANGED]) {
+    for (const type of [
+      FormEventType.VALIDATION_STARTED,
+      FormEventType.VALIDATION_COMPLETED,
+      FormEventType.ERRORS_CHANGED
+    ]) {
       runtime.events().subscribe(type, (event) => seen.push({ type: event.type, data: event.data }));
     }
     await runtime.validatePath("name");
@@ -270,7 +303,10 @@ describe("validatePath: events and hooks", () => {
 });
 
 describe("validatePath: async stages and stale runs", () => {
-  function emailStage(): { stage: ValidationStage; calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }> } {
+  function emailStage(): {
+    stage: ValidationStage;
+    calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }>;
+  } {
     const calls: Array<{ context: ValidationContext; answer: ReturnType<typeof deferred<ValidationResult>> }> = [];
     return {
       calls,
@@ -287,7 +323,9 @@ describe("validatePath: async stages and stale runs", () => {
       }
     };
   }
-  const taken: ValidationResult = { errors: [{ code: "email.taken", componentId: "email", path: "email", stage: "email-taken", source: "custom" }] };
+  const taken: ValidationResult = {
+    errors: [{ code: "email.taken", componentId: "email", path: "email", stage: "email-taken", source: "custom" }]
+  };
 
   it("a newer commit of the path replaces the older check: the older one never writes its errors", async () => {
     const check = emailStage();

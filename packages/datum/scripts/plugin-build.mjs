@@ -31,7 +31,14 @@ import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { collectPackages, copyLicenceFiles, packageProblems, readLegalComments, renderLicenceFile, sourcesOfMap } from "./notices-lib.mjs";
+import {
+  collectPackages,
+  copyLicenceFiles,
+  packageProblems,
+  readLegalComments,
+  renderLicenceFile,
+  sourcesOfMap
+} from "./notices-lib.mjs";
 import { stripUnlessKept } from "./strip-source-maps.mjs";
 
 /** This package's root: where Vite and the shared bundle settings live. */
@@ -53,15 +60,28 @@ export function readPluginPackage(dir = process.cwd()) {
   if (!existsSync(file)) throw new Error(`plugin-build: no package.json in ${root}`);
   const pkg = JSON.parse(readFileSync(file, "utf8"));
   const meta = pkg.datumPlugin;
-  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error(`plugin-build: ${file} has no "datumPlugin" block`);
+  if (!meta || typeof meta !== "object" || Array.isArray(meta))
+    throw new Error(`plugin-build: ${file} has no "datumPlugin" block`);
   const where = `${file} "datumPlugin"`;
   const unknown = Object.keys(meta).filter((field) => !FIELDS.includes(field));
-  if (unknown.length > 0) throw new Error(`plugin-build: ${where} has ${unknown.map((field) => `"${field}"`).join(", ")}, which the build does not know (the fields are ${FIELDS.join(", ")})`);
+  if (unknown.length > 0)
+    throw new Error(
+      `plugin-build: ${where} has ${unknown.map((field) => `"${field}"`).join(", ")}, which the build does not know (the fields are ${FIELDS.join(", ")})`
+    );
   for (const field of ["id", "bundle", "global", "sentinel"]) {
     if (!isText(meta[field])) throw new Error(`plugin-build: ${where}.${field} must be a non-empty string`);
   }
-  if (!(Number.isFinite(meta.budgetKb) && meta.budgetKb > 0)) throw new Error(`plugin-build: ${where}.budgetKb must be a positive number (the bundle's size budget)`);
-  return { dir: root, name: pkg.name, id: meta.id, bundle: meta.bundle, global: meta.global, sentinel: meta.sentinel, budgetKb: meta.budgetKb };
+  if (!(Number.isFinite(meta.budgetKb) && meta.budgetKb > 0))
+    throw new Error(`plugin-build: ${where}.budgetKb must be a positive number (the bundle's size budget)`);
+  return {
+    dir: root,
+    name: pkg.name,
+    id: meta.id,
+    bundle: meta.bundle,
+    global: meta.global,
+    sentinel: meta.sentinel,
+    budgetKb: meta.budgetKb
+  };
 }
 
 /**
@@ -88,23 +108,35 @@ export function linkedPackages(dir = process.cwd()) {
 export function checkPluginBundle({ dist, bundle, sentinel, budgetKb, linked = [], expect }) {
   const files = [`${bundle}.js`, `${bundle}.iife.js`];
   const present = files.every((file) => existsSync(join(dist, file)));
-  expect(present, `${files[0]} (and its .iife.js) is missing: every plugin package is a bundle of its own (src/bundle.ts)`);
+  expect(
+    present,
+    `${files[0]} (and its .iife.js) is missing: every plugin package is a bundle of its own (src/bundle.ts)`
+  );
   if (!present) return false;
   for (const file of files) {
     const text = readFileSync(join(dist, file), "utf8");
     expect(text.includes(sentinel), `${file} should carry ${sentinel}`);
     for (const { name, marker } of linked) {
-      expect(!text.includes(marker), `${file} carries ${name} (${marker}): a package this one depends on belongs in its own bundle, never inside this one`);
+      expect(
+        !text.includes(marker),
+        `${file} carries ${name} (${marker}): a package this one depends on belongs in its own bundle, never inside this one`
+      );
     }
   }
-  expect(statSync(join(dist, files[0])).size <= budgetKb * 1024, `${files[0]} is over the ${budgetKb} KB plugin-bundle budget`);
+  expect(
+    statSync(join(dist, files[0])).size <= budgetKb * 1024,
+    `${files[0]} is over the ${budgetKb} KB plugin-bundle budget`
+  );
   return true;
 }
 
 /** The first line of a legal comment that says something: `Font Awesome Free 7.3.1 by ...`. */
 function legalLine(comment) {
   for (const line of comment.split("\n")) {
-    const text = line.replace(/^\s*(?:\/\*[!*]?|\*\/?|\/\/!?)/, "").replace(/\*\/\s*$/, "").trim();
+    const text = line
+      .replace(/^\s*(?:\/\*[!*]?|\*\/?|\/\/!?)/, "")
+      .replace(/\*\/\s*$/, "")
+      .trim();
     if (text !== "" && text !== "@license" && text !== "@preserve") {
       return text;
     }
@@ -119,10 +151,25 @@ function legalLine(comment) {
  */
 function writeLicenceFiles(dist, bundle) {
   const files = [`${bundle}.js`, `${bundle}.iife.js`];
-  const sources = files.flatMap((file) => (existsSync(join(dist, `${file}.map`)) ? sourcesOfMap(join(dist, `${file}.map`)).map((source) => ({ file: source, scope: file.endsWith(".iife.js") ? "iife" : "core" })) : []));
+  const sources = files.flatMap((file) =>
+    existsSync(join(dist, `${file}.map`))
+      ? sourcesOfMap(join(dist, `${file}.map`)).map((source) => ({
+          file: source,
+          scope: file.endsWith(".iife.js") ? "iife" : "core"
+        }))
+      : []
+  );
   const packages = collectPackages(sources);
   const { comments, files: sidecars } = readLegalComments(dist, bundle);
-  writeFileSync(join(dist, `${bundle}.LICENSE.txt`), renderLicenceFile({ bundle, covers: `It covers ${files.join(" and ")}.`, packages, legalComments: comments.join("\n\n") }));
+  writeFileSync(
+    join(dist, `${bundle}.LICENSE.txt`),
+    renderLicenceFile({
+      bundle,
+      covers: `It covers ${files.join(" and ")}.`,
+      packages,
+      legalComments: comments.join("\n\n")
+    })
+  );
   copyLicenceFiles(packages, dist);
   for (const name of sidecars) {
     rmSync(join(dist, name));
@@ -147,11 +194,22 @@ function main() {
   rmSync(dist, { recursive: true, force: true });
   for (const format of ["es", "iife"]) {
     console.log(`plugin-build: ${meta.bundle} (${format})`);
-    execFileSync(process.execPath, [vite, "build", "--config", join(ROOT, "scripts", "plugin-vite.config.ts"), "--logLevel", "warn"], {
-      cwd: meta.dir,
-      stdio: "inherit",
-      env: { ...process.env, DATUM_BUNDLE_FORMAT: format, DATUM_PLUGIN_ENTRY: entry, DATUM_PLUGIN_GLOBAL: meta.global, DATUM_PLUGIN_BUNDLE: meta.bundle, DATUM_PLUGIN_OUT_DIR: dist }
-    });
+    execFileSync(
+      process.execPath,
+      [vite, "build", "--config", join(ROOT, "scripts", "plugin-vite.config.ts"), "--logLevel", "warn"],
+      {
+        cwd: meta.dir,
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          DATUM_BUNDLE_FORMAT: format,
+          DATUM_PLUGIN_ENTRY: entry,
+          DATUM_PLUGIN_GLOBAL: meta.global,
+          DATUM_PLUGIN_BUNDLE: meta.bundle,
+          DATUM_PLUGIN_OUT_DIR: dist
+        }
+      }
+    );
   }
 
   // The licence files come from the source maps, so they are written before the maps go.
@@ -167,25 +225,42 @@ function main() {
   const expect = (condition, message) => {
     if (!condition) problems.push(message);
   };
-  checkPluginBundle({ dist, bundle: meta.bundle, sentinel: meta.sentinel, budgetKb: meta.budgetKb, linked: linkedPackages(meta.dir), expect });
+  checkPluginBundle({
+    dist,
+    bundle: meta.bundle,
+    sentinel: meta.sentinel,
+    budgetKb: meta.budgetKb,
+    linked: linkedPackages(meta.dir),
+    expect
+  });
   for (const file of [`${meta.bundle}.js`, `${meta.bundle}.iife.js`]) {
     const text = existsSync(join(dist, file)) ? readFileSync(join(dist, file), "utf8") : "";
     for (const comment of licence.comments) {
       const line = legalLine(comment);
-      expect(line === "" || text.includes(line), `${file} should keep the legal comment "${line}" of the third-party code it carries`);
+      expect(
+        line === "" || text.includes(line),
+        `${file} should keep the legal comment "${line}" of the third-party code it carries`
+      );
     }
   }
   for (const name of [`${meta.bundle}.js`, `${meta.bundle}.iife.js`]) {
-    if (existsSync(join(dist, name))) console.log(`plugin-build: ${name.padEnd(36)} ${statSync(join(dist, name)).size} B`);
+    if (existsSync(join(dist, name)))
+      console.log(`plugin-build: ${name.padEnd(36)} ${statSync(join(dist, name)).size} B`);
   }
   if (problems.length > 0) {
-    console.error(`plugin-build: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
+    console.error(
+      `plugin-build: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`
+    );
     process.exit(1);
   }
   console.log(`plugin-build: ${meta.bundle} ok`);
 }
 
 // Run as a script (a package's `npm run build` reaches it through node_modules, a link: compared as real paths).
-if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   main();
 }

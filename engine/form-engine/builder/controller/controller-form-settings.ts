@@ -37,7 +37,9 @@ export function normalizeFormIdentity(
  * entry, and a block with nothing left is `undefined`, so a form with no scenarios carries no
  * `tests` key at all. The source text is kept exactly: it is what the author typed.
  */
-export function normalizeTestsConfiguration(value: FormTestConfiguration | undefined): FormTestConfiguration | undefined {
+export function normalizeTestsConfiguration(
+  value: FormTestConfiguration | undefined
+): FormTestConfiguration | undefined {
   const entries = (value as { scenarios?: unknown } | undefined)?.scenarios;
   if (!Array.isArray(entries)) {
     return undefined;
@@ -46,7 +48,14 @@ export function normalizeTestsConfiguration(value: FormTestConfiguration | undef
   const scenarios: FormTestConfiguration["scenarios"] = [];
   for (const entry of entries as unknown[]) {
     const candidate = entry as { id?: unknown; source?: unknown } | null;
-    if (!candidate || typeof candidate !== "object" || typeof candidate.id !== "string" || candidate.id.length === 0 || typeof candidate.source !== "string" || seen.has(candidate.id)) {
+    if (
+      !candidate ||
+      typeof candidate !== "object" ||
+      typeof candidate.id !== "string" ||
+      candidate.id.length === 0 ||
+      typeof candidate.source !== "string" ||
+      seen.has(candidate.id)
+    ) {
       continue;
     }
     seen.add(candidate.id);
@@ -74,9 +83,7 @@ export function normalizeLocalizationConfiguration(
   const seen = new Set<string>();
   const supported = (value.supportedLocales ?? [])
     .map(normalizeSupportedLocale)
-    .map((entry) =>
-      entry.label !== undefined ? { code: entry.code, label: entry.label.trim() } : entry
-    )
+    .map((entry) => (entry.label !== undefined ? { code: entry.code, label: entry.label.trim() } : entry))
     .filter((entry) => {
       if (entry.code.length === 0 || seen.has(entry.code)) {
         return false;

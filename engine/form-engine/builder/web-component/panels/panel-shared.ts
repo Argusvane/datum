@@ -4,7 +4,12 @@
  * another, and the shape of a host's formula functions. A module of its own so each panel's file
  * imports these without importing another panel.
  */
-import { BuilderController, dependentLines, dependentsHeading, type UnsavedChangesPrompt } from "../../controller/builder-controller.js";
+import {
+  BuilderController,
+  dependentLines,
+  dependentsHeading,
+  type UnsavedChangesPrompt
+} from "../../controller/builder-controller.js";
 import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
@@ -12,10 +17,7 @@ import type { FormulaFunctionTableRow } from "../../../registry/formula-function
 import type { DeleteConfirmation, UnsavedChangesPromptView } from "../builder-shared.js";
 
 /** The tree view's node for `componentId`, wherever it sits. */
-export function findTreeNode(
-  node: NestedTreeNodeView,
-  componentId: string
-): NestedTreeNodeView | undefined {
+export function findTreeNode(node: NestedTreeNodeView, componentId: string): NestedTreeNodeView | undefined {
   if (node.id === componentId) {
     return node;
   }
@@ -47,14 +49,12 @@ export function describeDelete(
     return undefined;
   }
   const count = (node: NestedTreeNodeView): number =>
-    node.slots.reduce(
-      (total, slot) => total + slot.children.reduce((sum, child) => sum + 1 + count(child), 0),
-      0
-    );
+    node.slots.reduce((total, slot) => total + slot.children.reduce((sum, child) => sum + 1 + count(child), 0), 0);
   // Named as the inspector names it: by the id its ID row shows, or by its label alone where
   // that row shows none (a mode's own node ids).
   const row = controller.idRow(componentId);
-  const idShown = row?.mode === "hidden" ? false : row?.mode === "static" && row.text !== undefined ? row.text : undefined;
+  const idShown =
+    row?.mode === "hidden" ? false : row?.mode === "static" && row.text !== undefined ? row.text : undefined;
   // What else names it: listed, with the box that clears them in the same undo step (never a test).
   const dependents = controller.dependentsOf(componentId);
   return {

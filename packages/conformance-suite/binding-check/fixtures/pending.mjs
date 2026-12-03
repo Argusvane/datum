@@ -4,9 +4,14 @@ import { form } from "./_util.mjs";
 // check) so that the form's default `validateOn` checks the path again as its answer is committed; that
 // second check is the one that draws the pending state.
 export default {
-  id: "pending", title: "A required text field with an async check on its path",
+  id: "pending",
+  title: "A required text field with an async check on its path",
   definition: form([
-    { id: "name", type: "text", configuration: { label: "Full name", description: "As on your passport.", required: true } }
+    {
+      id: "name",
+      type: "text",
+      configuration: { label: "Full name", description: "As on your passport.", required: true }
+    }
   ]),
   stages: ["remote:name"]
 };

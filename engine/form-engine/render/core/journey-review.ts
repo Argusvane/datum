@@ -1,7 +1,12 @@
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
-import { journeyPageKind, journeyReviewSettings, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
+import {
+  journeyPageKind,
+  journeyReviewSettings,
+  PRESENTATION_REFERENCE_TYPE,
+  PRESENTATION_VALUE_TYPE
+} from "../../core/schema/journey.js";
 import { baseTypeOf } from "../../registry/kinds.js";
 import { ANSWER_MASK, answerTextOf, isMaskedAnswerType } from "../print/field-answer.js";
 import type { RenderComponentModel } from "./component-model.js";
@@ -131,7 +136,9 @@ export interface ReviewModelInput {
  * none. Their subtrees are not walked here: what they hold is in the same section, less a field
  * an earlier step asks on its own (that step's answer, listed there).
  */
-export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" | "pageOf">): Array<{ pageId: string; ids: string[]; askedBy: Record<string, string> }> {
+export function journeyReviewListed(
+  view: Pick<JourneyView, "path" | "journey" | "pageOf">
+): Array<{ pageId: string; ids: string[]; askedBy: Record<string, string> }> {
   const out: Array<{ pageId: string; ids: string[]; askedBy: Record<string, string> }> = [];
   const seen = new Set<string>();
   for (const pageId of view.path) {
@@ -144,7 +151,12 @@ export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" |
     // error as the question the person was asked, not as the form field it fills.
     const askedBy = Object.create(null) as Record<string, string>;
     const take = (id: unknown, alias?: string): void => {
-      if (typeof id !== "string" || id === "" || !Object.prototype.hasOwnProperty.call(view.pageOf, id) || view.pageOf[id] !== pageId) {
+      if (
+        typeof id !== "string" ||
+        id === "" ||
+        !Object.prototype.hasOwnProperty.call(view.pageOf, id) ||
+        view.pageOf[id] !== pageId
+      ) {
         return;
       }
       if (seen.has(id)) {
@@ -172,7 +184,10 @@ export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" |
       if (node.type === PRESENTATION_REFERENCE_TYPE) {
         take(configuration.componentId);
       } else if (node.type !== PRESENTATION_VALUE_TYPE) {
-        take(configuration.fills, typeof node.id === "string" && node.id !== "" && node.children === undefined ? node.id : undefined);
+        take(
+          configuration.fills,
+          typeof node.id === "string" && node.id !== "" && node.children === undefined ? node.id : undefined
+        );
       }
       for (const list of Object.values(asRecord(node.children))) {
         if (Array.isArray(list)) {
@@ -192,7 +207,9 @@ export function journeyReviewListed(view: Pick<JourneyView, "path" | "journey" |
  * Required names the alias.
  */
 export function journeyReviewComponentIds(view: Pick<JourneyView, "path" | "journey" | "pageOf">): string[] {
-  return journeyReviewListed(view).flatMap((entry) => entry.ids.flatMap((id) => (entry.askedBy[id] !== undefined ? [id, entry.askedBy[id] as string] : [id])));
+  return journeyReviewListed(view).flatMap((entry) =>
+    entry.ids.flatMap((id) => (entry.askedBy[id] !== undefined ? [id, entry.askedBy[id] as string] : [id]))
+  );
 }
 
 /** What a given masked answer shows in its place. */
@@ -203,7 +220,9 @@ export function reviewAction(pageId: string, text: string, name: string): Review
   if (name === text) {
     return { pageId, text, hidden: "", name, reordered: false };
   }
-  return name.startsWith(text) ? { pageId, text, hidden: name.slice(text.length), name, reordered: false } : { pageId, text, hidden: name, name, reordered: true };
+  return name.startsWith(text)
+    ? { pageId, text, hidden: name.slice(text.length), name, reordered: false }
+    : { pageId, text, hidden: name, name, reordered: true };
 }
 
 /** The Check answers page's list for the page `input.view` shows; `undefined` unless it is a review page. */
@@ -234,7 +253,12 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
   const labelOf = (model: RenderComponentModel): string => {
     const own = Object.prototype.hasOwnProperty.call(settings.labels, model.id) ? settings.labels[model.id] : undefined;
     if (own !== undefined && own.trim() !== "") {
-      const worded = resolveText(own, { kind: "journeys", owner: view.journeyId, path: ["pages", view.pageId, "review", "labels", model.id] }, locale, sources);
+      const worded = resolveText(
+        own,
+        { kind: "journeys", owner: view.journeyId, path: ["pages", view.pageId, "review", "labels", model.id] },
+        locale,
+        sources
+      );
       if (worded !== undefined && worded.trim() !== "") {
         return worded;
       }
@@ -243,13 +267,19 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
   };
   const change = (pageId: string, label: string): ReviewAction | undefined =>
     settings.change ? reviewAction(pageId, text("change"), text("changeHidden", { label })) : undefined;
-  const blocking = (model: RenderComponentModel): string[] => (model.blockingErrors.length > 0 ? (model.errorMessages ?? []).filter((message) => message !== "") : []);
+  const blocking = (model: RenderComponentModel): string[] =>
+    model.blockingErrors.length > 0 ? (model.errorMessages ?? []).filter((message) => message !== "") : [];
 
   /**
    * One answer's row; `undefined` for one with nothing to list. `asked` is the alias the step asks
    * it through: the row is the alias's (its label, its Required, its errors with the field's).
    */
-  const rowOf = (model: RenderComponentModel, pageId: string, inCard: boolean, asked?: RenderComponentModel): ReviewRow | undefined => {
+  const rowOf = (
+    model: RenderComponentModel,
+    pageId: string,
+    inCard: boolean,
+    asked?: RenderComponentModel
+  ): ReviewRow | undefined => {
     const base = baseTypeOf(model.type, kinds);
     if (base === "html") {
       return undefined;
@@ -275,7 +305,14 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       valuePath: model.valuePath,
       pageId,
       label,
-      value: status === "answered" ? (masked ? REVIEW_MASK : answer.text) : status === "notProvided" ? text("notProvided") : "",
+      value:
+        status === "answered"
+          ? masked
+            ? REVIEW_MASK
+            : answer.text
+          : status === "notProvided"
+            ? text("notProvided")
+            : "",
       status,
       errors
     };
@@ -327,7 +364,12 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
    * renderer draws it as a plain group of the row, its binding ignored
    * (`component-model.ts` `buildRows`), so its fields are listed as the row's.
    */
-  const entryRows = (owner: RenderComponentModel, entry: readonly RenderComponentModel[], pageId: string, rows: ReviewRow[]): void => {
+  const entryRows = (
+    owner: RenderComponentModel,
+    entry: readonly RenderComponentModel[],
+    pageId: string,
+    rows: ReviewRow[]
+  ): void => {
     const inside = childrenOf(entry);
     const walkRow = (row: RenderComponentModel): void => {
       if (!row.visible) {
@@ -391,7 +433,9 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       // A field belongs to the earliest step on the path that asks it: one an earlier step lists
       // on its own is that step's answer, not this container's.
       (formChildren.get(model.id) ?? [])
-        .filter((child) => !Object.prototype.hasOwnProperty.call(view.pageOf, child.id) || view.pageOf[child.id] === pageId)
+        .filter(
+          (child) => !Object.prototype.hasOwnProperty.call(view.pageOf, child.id) || view.pageOf[child.id] === pageId
+        )
         .forEach((child) => walk(child, pageId, out));
       return;
     }
@@ -417,9 +461,17 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       continue;
     }
     const page = view.journey.pages.find((candidate) => candidate.id === pageId);
-    const authored = typeof page?.title === "string" ? resolveText(page.title, addressOf.journeyPage(view.journeyId, pageId, "title"), locale, sources) : undefined;
+    const authored =
+      typeof page?.title === "string"
+        ? resolveText(page.title, addressOf.journeyPage(view.journeyId, pageId, "title"), locale, sources)
+        : undefined;
     const first = items[0] as ReviewItem;
-    const title = authored !== undefined && authored.trim() !== "" ? authored : first.kind === "row" ? first.label : (byId.get(first.componentId)?.label ?? "");
+    const title =
+      authored !== undefined && authored.trim() !== ""
+        ? authored
+        : first.kind === "row"
+          ? first.label
+          : (byId.get(first.componentId)?.label ?? "");
     sections.push({ pageId, title, items });
   }
   return { journeyId: view.journeyId, pageId: view.pageId, sections };

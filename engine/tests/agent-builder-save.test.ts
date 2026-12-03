@@ -3,7 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuilderToolUi } from "../form-engine/agent/builder/host.js";
 import type { BuilderSessionHooks } from "../form-engine/agent/builder/session.js";
 import type { BuilderSaveOutcome } from "../form-engine/builder/web-component/default-builder-element.js";
-import { agentBuilder, contactRequestController, okOf, refusalOf, uiStub, type AgentBuilder, type UiStub, type UiStubState } from "./fixtures/agent-builder.js";
+import {
+  agentBuilder,
+  contactRequestController,
+  okOf,
+  refusalOf,
+  uiStub,
+  type AgentBuilder,
+  type UiStub,
+  type UiStubState
+} from "./fixtures/agent-builder.js";
 import { documentController } from "./fixtures/agent-builder-documents-fakes.js";
 
 /**
@@ -15,21 +24,35 @@ import { documentController } from "./fixtures/agent-builder-documents-fakes.js"
  * reads.
  */
 
-type Saved = Record<string, unknown> & { saved: boolean; label: string; problems: number; dirtyAfter: boolean; localeChanges?: { removed: string[]; renamed: Array<{ from: string; to: string }> } };
+type Saved = Record<string, unknown> & {
+  saved: boolean;
+  label: string;
+  problems: number;
+  dirtyAfter: boolean;
+  localeChanges?: { removed: string[]; renamed: Array<{ from: string; to: string }> };
+};
 
-function page(initial: Partial<UiStubState> = {}, options: { id?: string } = {}): { builder: AgentBuilder; stub: UiStub } {
+function page(
+  initial: Partial<UiStubState> = {},
+  options: { id?: string } = {}
+): { builder: AgentBuilder; stub: UiStub } {
   const stub = uiStub({ saveLabel: "Save", saveOutcome: { status: "saved" }, ...initial });
   const builder = agentBuilder({ ui: stub, ...(options.id !== undefined ? { id: options.id } : {}) });
   return { builder, stub };
 }
 
 function actionEvents(builder: AgentBuilder): Array<Record<string, unknown>> {
-  return builder.host.calls.filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action").map((call) => call.args[1] as Record<string, unknown>);
+  return builder.host.calls
+    .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+    .map((call) => call.args[1] as Record<string, unknown>);
 }
 
 describe("save: the answer to each outcome", () => {
   it("answers a saved form with the site's label, the time, what the site was told and the static notes", async () => {
-    const { builder, stub } = page({ saveLabel: "Save draft", saveOutcome: { status: "saved", localeChanges: { removed: ["de"], renamed: [{ from: "fr", to: "fr-CA" }] } } });
+    const { builder, stub } = page({
+      saveLabel: "Save draft",
+      saveOutcome: { status: "saved", localeChanges: { removed: ["de"], renamed: [{ from: "fr", to: "fr-CA" }] } }
+    });
     const before = Date.now();
     const result = okOf<Saved>(await builder.execute("save", {}));
     expect(result).toMatchObject({
@@ -51,7 +74,10 @@ describe("save: the answer to each outcome", () => {
   });
 
   it("leaves localeChanges out when the languages did not change, and reports a site that stays dirty", async () => {
-    const { builder, stub } = page({ saveOutcome: { status: "saved", localeChanges: { removed: [], renamed: [] } }, dirty: true });
+    const { builder, stub } = page({
+      saveOutcome: { status: "saved", localeChanges: { removed: [], renamed: [] } },
+      dirty: true
+    });
     const result = okOf<Saved>(await builder.execute("save", {}));
     expect(result).not.toHaveProperty("localeChanges");
     expect(result.dirtyAfter).toBe(true);
@@ -60,7 +86,14 @@ describe("save: the answer to each outcome", () => {
 
   it("counts check_form's findings at save time and warns, without stopping the save", async () => {
     const stub = uiStub({ saveLabel: "Save", saveOutcome: { status: "saved" } });
-    const controller = contactRequestController({ root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [{ id: "a", type: "select", configuration: { label: "A" } }] } } });
+    const controller = contactRequestController({
+      root: {
+        id: "root",
+        type: "form",
+        configuration: { title: "T" },
+        children: { content: [{ id: "a", type: "select", configuration: { label: "A" } }] }
+      }
+    });
     const builder = agentBuilder({ controller, ui: stub });
     const found = (okOf(await builder.execute("describe_builder", {})).counts as { problems: number }).problems;
     expect(found).toBeGreaterThan(0);
@@ -74,13 +107,29 @@ describe("save: the answer to each outcome", () => {
     const none = page({ saveOutcome: { status: "no-save" } });
     expect(refusalOf(await none.builder.execute("save", {}))).toMatchObject({ code: "no-save", retryable: false });
     const running = page({ saveOutcome: { status: "busy" } });
-    expect(refusalOf(await running.builder.execute("save", {}))).toMatchObject({ code: "busy", retryable: true, details: { because: "saving" } });
+    expect(refusalOf(await running.builder.execute("save", {}))).toMatchObject({
+      code: "busy",
+      retryable: true,
+      details: { because: "saving" }
+    });
     const prompted = page({ saveOutcome: { status: "held", reason: "draft", componentId: "topic" } });
-    expect(refusalOf(await prompted.builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "topic" } });
+    expect(refusalOf(await prompted.builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "topic" }
+    });
     const guarded = page({ saveOutcome: { status: "held", reason: "leave-guard", componentId: "tests-panel" } });
-    expect(refusalOf(await guarded.builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "tests-panel" } });
-    const typed = page({ saveOutcome: { status: "held", reason: "leave-guard", componentId: "languages-texts" }, languagesPending: 3 });
-    expect(refusalOf(await typed.builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { componentId: "languages-texts", cells: 3 } });
+    expect(refusalOf(await guarded.builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "tests-panel" }
+    });
+    const typed = page({
+      saveOutcome: { status: "held", reason: "leave-guard", componentId: "languages-texts" },
+      languagesPending: 3
+    });
+    expect(refusalOf(await typed.builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { componentId: "languages-texts", cells: 3 }
+    });
     // Nothing was saved, so nothing is remembered: the next call is not already-saved.
     expect(none.builder.catalogue.shared.memory.lastSave).toBeUndefined();
   });
@@ -101,7 +150,9 @@ describe("save: the answer to each outcome", () => {
     expect(quoted.endsWith("…")).toBe(true);
     expect(quoted).not.toMatch(/\p{Cc}/u);
     const short = page({ saveOutcome: { status: "failed", message: "Changed elsewhere.\nReload." } });
-    expect((refusalOf(await short.builder.execute("save", {})).details as { message: string }).message).toBe("Changed elsewhere. Reload.");
+    expect((refusalOf(await short.builder.execute("save", {})).details as { message: string }).message).toBe(
+      "Changed elsewhere. Reload."
+    );
     expect(short.builder.catalogue.shared.memory.lastSave).toBeUndefined();
   });
 });
@@ -125,7 +176,9 @@ describe("save: the guards, in the documented order", () => {
     expect(refused.code).toBe("stale");
     expect(stub.callsOf("save")).toEqual([]);
     // With the right revision the body runs, and its own refusal comes.
-    expect(refusalOf(await builder.execute("save", { expectedRevision: builder.registration.revision() })).code).toBe("no-save");
+    expect(refusalOf(await builder.execute("save", { expectedRevision: builder.registration.revision() })).code).toBe(
+      "no-save"
+    );
   });
 
   it("refuses an unapplied edit of the person's, never raising or answering a prompt and never asking to leave", async () => {
@@ -134,7 +187,10 @@ describe("save: the guards, in the documented order", () => {
     const answer = vi.spyOn(builder.controller, "answerUnsavedChangesPrompt");
     builder.controller.select("topic");
     builder.controller.setDraftProperty("topic", "label", "Subject");
-    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "topic" } });
+    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "topic" }
+    });
     expect(requestLeave).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
     expect(builder.controller.unsavedChangesPrompt()).toBeUndefined();
@@ -145,12 +201,20 @@ describe("save: the guards, in the documented order", () => {
   it("refuses while the builder is asking the person about an edit, and leaves the question standing", async () => {
     const { builder, stub } = page();
     const subject = { id: "layout-1", label: "Main layout", blocked: false };
-    builder.controller.setLeaveGuard({ pending: () => true, subject: () => subject, save: () => true, discard: () => undefined });
+    builder.controller.setLeaveGuard({
+      pending: () => true,
+      subject: () => subject,
+      save: () => true,
+      discard: () => undefined
+    });
     expect(builder.controller.requestLeave(() => undefined)).toBe(false);
     const prompt = builder.controller.unsavedChangesPrompt();
     expect(prompt).toBeDefined();
     const requestLeave = vi.spyOn(builder.controller, "requestLeave");
-    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { reason: "prompt" } });
+    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "prompt" }
+    });
     expect(requestLeave).not.toHaveBeenCalled();
     expect(builder.controller.unsavedChangesPrompt()).toEqual(prompt);
     expect(stub.callsOf("save")).toEqual([]);
@@ -158,9 +222,17 @@ describe("save: the guards, in the documented order", () => {
 
   it("refuses an editor outside the tree that holds edits (a leave guard), naming its subject", async () => {
     const { builder, stub } = page();
-    builder.controller.setLeaveGuard({ pending: () => true, subject: () => ({ id: "tests-panel", label: "Tests", blocked: false }), save: () => true, discard: () => undefined });
+    builder.controller.setLeaveGuard({
+      pending: () => true,
+      subject: () => ({ id: "tests-panel", label: "Tests", blocked: false }),
+      save: () => true,
+      discard: () => undefined
+    });
     expect(builder.controller.unsavedChangesPrompt()).toBeUndefined();
-    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft" } });
+    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft" }
+    });
     expect(builder.controller.unsavedChangesPrompt()).toBeUndefined();
     expect(stub.callsOf("save")).toEqual([]);
   });
@@ -186,7 +258,10 @@ describe("save: the guards, in the documented order", () => {
     expect(stub.callsOf("save")).toHaveLength(1);
     // The site reports a save running (the person's click): busy wins over already-saved.
     (builder.host.ui as BuilderToolUi).saveAvailable = () => ({ label: "Save", busy: true }) as { label: string };
-    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "busy", details: { because: "saving" } });
+    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+      code: "busy",
+      details: { because: "saving" }
+    });
     expect(stub.callsOf("save")).toHaveLength(1);
   });
 
@@ -198,7 +273,10 @@ describe("save: the guards, in the documented order", () => {
     expect(refusalOf(await builder.execute("save", {})).code).toBe("already-saved");
     // A change since gets as far as the shell, which then says busy.
     builder.controller.add("text");
-    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "busy", details: { because: "saving" } });
+    expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+      code: "busy",
+      details: { because: "saving" }
+    });
     expect(stub.callsOf("save")).toHaveLength(2);
   });
 
@@ -217,12 +295,17 @@ describe("save: the guards, in the documented order", () => {
     expect((described.ui as { save: { busy: boolean } }).save.busy).toBe(true);
     release({ status: "saved" });
     expect(okOf(await first).saved).toBe(true);
-    expect(((okOf(await builder.execute("describe_builder", {}))).ui as { save: { busy: boolean } }).save.busy).toBe(false);
+    expect((okOf(await builder.execute("describe_builder", {})).ui as { save: { busy: boolean } }).save.busy).toBe(
+      false
+    );
   });
 });
 
 describe("save: the revision the site was handed, the wait on the site, the cancelled guard", () => {
-  function deferredSave(builder: AgentBuilder): { release: (outcome: BuilderSaveOutcome) => void; asked: () => boolean } {
+  function deferredSave(builder: AgentBuilder): {
+    release: (outcome: BuilderSaveOutcome) => void;
+    asked: () => boolean;
+  } {
     let release: (outcome: BuilderSaveOutcome) => void = () => undefined;
     let asked = false;
     (builder.host.ui as BuilderToolUi).save = () => {
@@ -244,7 +327,8 @@ describe("save: the revision the site was handed, the wait on the site, the canc
     deferred.release({ status: "saved" });
     expect(okOf(await first).saved).toBe(true);
     expect(builder.catalogue.shared.memory.lastSave?.revision).toBe(handed);
-    const barrier = builder.catalogue.shared.memory.outside.find((entry) => entry.kind === "save") as { revision: number } | undefined;
+    const barrier = builder.catalogue.shared.memory.outside.find((entry) => entry.kind === "save") as
+      { revision: number } | undefined;
     expect(barrier?.revision).toBe(handed);
     // The newer edit never reached the site, so the next save goes through.
     (builder.host.ui as BuilderToolUi).save = stub.ui.save as NonNullable<BuilderToolUi["save"]>;
@@ -278,7 +362,11 @@ describe("save: the revision the site was handed, the wait on the site, the canc
       await vi.advanceTimersByTimeAsync(1);
       expect(done).toBe(true);
       const refused = refusalOf(await first);
-      expect(refused).toMatchObject({ code: "timeout", retryable: true, details: { afterMs: 30_000, stillRunning: true } });
+      expect(refused).toMatchObject({
+        code: "timeout",
+        retryable: true,
+        details: { afterMs: 30_000, stillRunning: true }
+      });
       expect(refused.hint).toContain("ui.save.busy");
       // The site's promise runs on: still busy, and a second save is refused busy.
       const described = okOf(await builder.execute("describe_builder", {}));
@@ -286,7 +374,9 @@ describe("save: the revision the site was handed, the wait on the site, the canc
       expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "busy" });
       deferred.release({ status: "saved" });
       await vi.advanceTimersByTimeAsync(0);
-      expect(((okOf(await builder.execute("describe_builder", {}))).ui as { save: { busy: boolean } }).save.busy).toBe(false);
+      expect((okOf(await builder.execute("describe_builder", {})).ui as { save: { busy: boolean } }).save.busy).toBe(
+        false
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -300,7 +390,9 @@ describe("save: the revision the site was handed, the wait on the site, the canc
       const refused = refusalOf(await builder.execute("save", {}));
       expect(refused.code).toBe("internal");
       expect(vi.getTimerCount()).toBe(0);
-      expect(((okOf(await builder.execute("describe_builder", {}))).ui as { save: { busy: boolean } }).save.busy).toBe(false);
+      expect((okOf(await builder.execute("describe_builder", {})).ui as { save: { busy: boolean } }).save.busy).toBe(
+        false
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -323,7 +415,9 @@ describe("save: the revision the site was handed, the wait on the site, the canc
       throw new Error("sync");
     };
     expect(refusalOf(await builder.execute("save", {})).code).toBe("internal");
-    expect(((okOf(await builder.execute("describe_builder", {}))).ui as { save: { busy: boolean } }).save.busy).toBe(false);
+    expect((okOf(await builder.execute("describe_builder", {})).ui as { save: { busy: boolean } }).save.busy).toBe(
+      false
+    );
     (builder.host.ui as BuilderToolUi).save = stub.ui.save as NonNullable<BuilderToolUi["save"]>;
     expect(okOf<Saved>(await builder.execute("save", {})).saved).toBe(true);
     expect(stub.callsOf("save")).toHaveLength(1);
@@ -351,8 +445,13 @@ describe("save: the revision the site was handed, the wait on the site, the canc
       // The same memory object, with the flag carried over.
       expect(builder.catalogue.shared.memory).toBe(memory);
       expect(memory.saving).toBe(true);
-      expect(((okOf(await builder.execute("describe_builder", {}))).ui as { save: { busy: boolean } }).save.busy).toBe(true);
-      expect(refusalOf(await builder.execute("save", {}))).toMatchObject({ code: "busy", details: { because: "saving" } });
+      expect((okOf(await builder.execute("describe_builder", {})).ui as { save: { busy: boolean } }).save.busy).toBe(
+        true
+      );
+      expect(refusalOf(await builder.execute("save", {}))).toMatchObject({
+        code: "busy",
+        details: { because: "saving" }
+      });
       deferred.release({ status: "saved" });
       await vi.advanceTimersByTimeAsync(0);
       expect(memory.saving).toBe(false);
@@ -416,7 +515,11 @@ describe("save: already-saved and again", () => {
     const { builder, stub } = page();
     const first = okOf<Saved>(await builder.execute("save", {}));
     const refused = refusalOf(await builder.execute("save", {}));
-    expect(refused).toMatchObject({ code: "already-saved", retryable: false, details: { revision: builder.registration.revision(), savedAt: expect.any(Number) } });
+    expect(refused).toMatchObject({
+      code: "already-saved",
+      retryable: false,
+      details: { revision: builder.registration.revision(), savedAt: expect.any(Number) }
+    });
     expect(stub.callsOf("save")).toHaveLength(1);
     expect(okOf<Saved>(await builder.execute("save", { again: true })).saved).toBe(true);
     expect(stub.callsOf("save")).toHaveLength(2);
@@ -440,7 +543,9 @@ describe("save: what the person sees and what the host hears", () => {
     // A refusal is no consequential act that happened: the event says the tool ran, still flagged.
     const refused = page({ saveLabel: undefined });
     await refused.builder.execute("save", {});
-    expect(actionEvents(refused.builder).filter((event) => event.tool === "save")[0]).toMatchObject({ consequential: true });
+    expect(actionEvents(refused.builder).filter((event) => event.tool === "save")[0]).toMatchObject({
+      consequential: true
+    });
   });
 
   it("inside a session the banner speaks for the work: the announcement stays, the notice does not", async () => {
@@ -456,14 +561,22 @@ describe("save: what the person sees and what the host hears", () => {
     const hooks = builder.catalogue.sessionHooks as BuilderSessionHooks;
     vi.spyOn(hooks, "end");
     okOf(await builder.execute("begin_session", { purpose: "Save" }));
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "E-mail" }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "E-mail" }]
+      })
+    );
     okOf(await builder.execute("save", {}));
     const barrier = builder.catalogue.shared.memory.outside.find((entry) => entry.kind === "save");
     expect(barrier).toBeDefined();
     const ended = okOf(await builder.execute("end_session", { undo: true, summary: "Saved." }));
     expect(ended.session).toMatchObject({ undone: 1 });
-    const last = (hooks.end as unknown as { mock: { results: Array<{ value: { note?: string[] } }> } }).mock.results.at(-1)?.value;
-    expect(last?.note).toEqual([`The site keeps the version saved at ${new Date((barrier as { at: number }).at).toISOString()}; save again to keep the undo.`]);
+    const last = (hooks.end as unknown as { mock: { results: Array<{ value: { note?: string[] } }> } }).mock.results.at(
+      -1
+    )?.value;
+    expect(last?.note).toEqual([
+      `The site keeps the version saved at ${new Date((barrier as { at: number }).at).toISOString()}; save again to keep the undo.`
+    ]);
     // The barrier is never undone: the form's change went, the saved version stays the site's.
     const email = builder.controller.snapshot().children?.content?.[1];
     expect((email?.configuration as { label: string }).label).toBe("Email");
@@ -491,7 +604,15 @@ describe("save: the seam is Save alone", () => {
     expect(touched.has("saveAvailable")).toBe(true);
     expect(touched.has("save")).toBe(true);
     // Reading the page for the answer (dirty, the active controller, the person's pending work) is allowed; acting on it is not.
-    const acts = ["setWorkspace", "setTrying", "setPanel", "setBinding", "setPreviewLocale", "selectDocument", "clearTriedAnswers"];
+    const acts = [
+      "setWorkspace",
+      "setTrying",
+      "setPanel",
+      "setBinding",
+      "setPreviewLocale",
+      "selectDocument",
+      "clearTriedAnswers"
+    ];
     expect([...touched].filter((name) => acts.includes(name))).toEqual([]);
     expect(requestLeave).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();

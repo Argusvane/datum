@@ -8,7 +8,8 @@ import { checkAll, metadataProblems, observedFrom } from "../scripts/gen-attribu
  * elements' observedAttributes plus a hand-written metadata table. These hold the committed
  * files to the real sources, and the check itself to failing when it should.
  */
-const element = (names: string[]): string => `static get observedAttributes(): string[] {\n  return [${names.map((n) => `"${n}"`).join(", ")}];\n}`;
+const element = (names: string[]): string =>
+  `static get observedAttributes(): string[] {\n  return [${names.map((n) => `"${n}"`).join(", ")}];\n}`;
 
 describe("the generated attribute reference", () => {
   it("is current against the real element sources", () => {

@@ -32,10 +32,14 @@ describe("<datum-form-builder> journeys: a map chunk that fails once the builder
     element.setAttribute("features", "-pdf");
     element.definition = {
       ...sampleDefinition(),
-      journey: { journeys: [{ id: "map", name: "Map", pages: [{ id: "start", title: "Start", components: ["fullName"] }] }] }
+      journey: {
+        journeys: [{ id: "map", name: "Map", pages: [{ id: "start", title: "Start", components: ["fullName"] }] }]
+      }
     };
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
       unhandled.push(reason);

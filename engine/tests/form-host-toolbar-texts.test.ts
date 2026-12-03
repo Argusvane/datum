@@ -6,7 +6,11 @@ import { SubmissionModeRegistry } from "../form-engine/core/submission/submissio
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { readComponentPrintNote } from "../form-engine/render/core/print-options.js";
 import { defineDatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
 import { extendBinding } from "../form-engine/render/live/contract.js";
 import { registerBinding } from "../form-engine/render/live/binding-registry.js";
@@ -34,7 +38,10 @@ function runtime(): FormRuntime {
   };
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition as never, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+  return new FormRuntime(definition as never, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([])
+  });
 }
 
 describe("the form host's toolbar", () => {

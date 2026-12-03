@@ -64,9 +64,23 @@ describe("applyBlockers", () => {
 
 describe("inspectorWarnings", () => {
   it("warns of an empty label on the input types, under Label", () => {
-    for (const type of ["text", "textarea", "number", "email", "select", "radio", "checkbox", "checkboxes", "date", "file"]) {
+    for (const type of [
+      "text",
+      "textarea",
+      "number",
+      "email",
+      "select",
+      "radio",
+      "checkbox",
+      "checkboxes",
+      "date",
+      "file"
+    ]) {
       const warnings = inspectorWarnings(node(type, { label: "" }));
-      expect(warnings.map((entry) => entry.fieldId), type).toEqual(["label"]);
+      expect(
+        warnings.map((entry) => entry.fieldId),
+        type
+      ).toEqual(["label"]);
     }
     expect(inspectorWarnings(node("text", {}))).toHaveLength(1);
     expect(inspectorWarnings(node("text", { label: "   " }))).toHaveLength(1);
@@ -75,7 +89,20 @@ describe("inspectorWarnings", () => {
   });
 
   it("does not warn where the component carries its own words, or the label is there", () => {
-    for (const type of ["html", "button", "button-group", "container", "fieldset", "panel", "tabs", "steps", "step", "grid", "image", "form"]) {
+    for (const type of [
+      "html",
+      "button",
+      "button-group",
+      "container",
+      "fieldset",
+      "panel",
+      "tabs",
+      "steps",
+      "step",
+      "grid",
+      "image",
+      "form"
+    ]) {
       expect(inspectorWarnings(node(type, { label: "" })), type).toEqual([]);
     }
     expect(inspectorWarnings(node("text", { label: "Name" }))).toEqual([]);
@@ -102,7 +129,9 @@ describe("inspectorWarnings", () => {
 describe("inspectorHints", () => {
   it("says a calculated field is read-only to the filler", () => {
     const calculated = node("number", { label: "Total" }, { value: "a + b" });
-    expect(inspectorHints(calculated).map((entry) => entry.message)).toEqual(["Calculated by a rule - read-only to the filler"]);
+    expect(inspectorHints(calculated).map((entry) => entry.message)).toEqual([
+      "Calculated by a rule - read-only to the filler"
+    ]);
     expect(buildInspectorModel(calculated).hints).toHaveLength(1);
   });
 
@@ -117,14 +146,23 @@ describe("inspectorHints", () => {
 });
 
 describe("Number bounds fields", () => {
-  const fieldsOf = (model: ReturnType<typeof buildInspectorModel>) => model.sections.flatMap((section) => section.fields);
+  const fieldsOf = (model: ReturnType<typeof buildInspectorModel>) =>
+    model.sections.flatMap((section) => section.fields);
 
   it("offers Minimum and Maximum under Validation for a Number, with the stored values", () => {
     const model = buildInspectorModel(node("number", { label: "Age", min: 18, max: 99 }));
     const validation = model.sections.find((section) => section.id === "validation");
     expect(validation?.fields.map((field) => field.propertyPath)).toEqual(["required", "min", "max"]);
-    expect(validation?.fields.find((field) => field.propertyPath === "min")).toMatchObject({ control: "number", label: "Minimum", value: 18 });
-    expect(validation?.fields.find((field) => field.propertyPath === "max")).toMatchObject({ control: "number", label: "Maximum", value: 99 });
+    expect(validation?.fields.find((field) => field.propertyPath === "min")).toMatchObject({
+      control: "number",
+      label: "Minimum",
+      value: 18
+    });
+    expect(validation?.fields.find((field) => field.propertyPath === "max")).toMatchObject({
+      control: "number",
+      label: "Maximum",
+      value: 99
+    });
   });
 
   it("leaves a box empty when the key is absent", () => {

@@ -112,12 +112,19 @@ describe("a drag over the canvas", () => {
     // zone and fall through to the form root, so the drop landed beside the group.
     const element = await mountBuilder(
       formOf([
-        { id: "contact", type: "fieldset", configuration: { label: "Contact" }, children: { content: [textNode("name", "Name")] } },
+        {
+          id: "contact",
+          type: "fieldset",
+          configuration: { label: "Contact" },
+          children: { content: [textNode("name", "Name")] }
+        },
         textNode("note", "Note")
       ])
     );
     const preview = previewOf(element)!;
-    const legend = preview.querySelector<HTMLElement>('[data-container-id="contact"] legend, [data-container-id="contact"] h2, [data-container-id="contact"] h3, #contact__group-label');
+    const legend = preview.querySelector<HTMLElement>(
+      '[data-container-id="contact"] legend, [data-container-id="contact"] h2, [data-container-id="contact"] h3, #contact__group-label'
+    );
     expect(legend).toBeTruthy();
 
     const over = builderDrag("dragover", templateText("email"), { position: 999, effectAllowed: "copy" });
@@ -132,7 +139,9 @@ describe("a drag over the canvas", () => {
     const content = element.builder!.controller.snapshot().children!.content!;
     expect(content.map((node: ComponentNode) => node.id)).toEqual(["contact", "note"]);
     // The dropped template is given a fresh id; its label says which one it was.
-    expect(content[0]!.children!.content!.map((node: ComponentNode) => (node.configuration as { label?: string }).label)).toEqual(["Name", "email"]);
+    expect(
+      content[0]!.children!.content!.map((node: ComponentNode) => (node.configuration as { label?: string }).label)
+    ).toEqual(["Name", "email"]);
   });
 
   it("leaves a drag that is not the builder's alone", async () => {
@@ -182,8 +191,12 @@ describe("what the canvas panel says and the element re-emits", () => {
     const builder = element.builder!;
     const changes: string[] = [];
     const mutations: string[] = [];
-    builder.addEventListener("builder-change", (event) => changes.push((event as CustomEvent<{ reason: string }>).detail.reason));
-    builder.addEventListener("builder-mutation", (event) => mutations.push((event as CustomEvent<{ action: string }>).detail.action));
+    builder.addEventListener("builder-change", (event) =>
+      changes.push((event as CustomEvent<{ reason: string }>).detail.reason)
+    );
+    builder.addEventListener("builder-mutation", (event) =>
+      mutations.push((event as CustomEvent<{ action: string }>).detail.action)
+    );
 
     builder.controller.add("text");
     expect(changes).toContain("add");
@@ -217,7 +230,8 @@ describe("what the canvas panel says and the element re-emits", () => {
         { id: "email", type: "text", configuration: { label: "Email" }, rules: { visibleWhen: "optIn" } }
       ])
     );
-    const gated = (): HTMLElement | null => previewOf(element)!.querySelector<HTMLElement>('.db-node[data-component-id="email"]');
+    const gated = (): HTMLElement | null =>
+      previewOf(element)!.querySelector<HTMLElement>('.db-node[data-component-id="email"]');
 
     // On by default: drawn, and marked as hidden by its rule.
     await until(() => gated());

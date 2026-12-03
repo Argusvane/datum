@@ -18,10 +18,18 @@ export const CHUNK_BUDGETS_KB = [
 export default function guard({ entryText, files, read, chunksOf, expect, sizeKb }) {
   const builder = entryText("datum-builder.js");
   const form = entryText("datum-form.js");
-  expect(!builder.includes(PRINT_SURFACE), `datum-builder.js (with its core chunk) carries the Print workspace (${PRINT_SURFACE}); it belongs in its lazy chunk (print-loader.ts)`);
+  expect(
+    !builder.includes(PRINT_SURFACE),
+    `datum-builder.js (with its core chunk) carries the Print workspace (${PRINT_SURFACE}); it belongs in its lazy chunk (print-loader.ts)`
+  );
   expect(!form.includes(PRINT_SURFACE), "datum-form.js (with its core chunk) carries the builder's Print workspace");
-  const carriers = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(PRINT_SURFACE));
-  expect(carriers.length === 1, `exactly one datum-builder-*.js chunk should carry the Print workspace (${PRINT_SURFACE}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`);
+  const carriers = chunksOf("datum-builder").filter(
+    (name) => name.endsWith(".js") && read(name).includes(PRINT_SURFACE)
+  );
+  expect(
+    carriers.length === 1,
+    `exactly one datum-builder-*.js chunk should carry the Print workspace (${PRINT_SURFACE}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`
+  );
   expect(
     chunksOf("datum-form").filter((name) => name.endsWith(".js") && read(name).includes(PRINT_SURFACE)).length === 0,
     "a datum-form-*.js chunk carries the builder's Print workspace"
@@ -30,7 +38,10 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     const named = files.filter((name) => pattern.test(name));
     expect(named.length === 1, `expected one chunk matching ${pattern}; found ${named.length}`);
     for (const name of named) {
-      expect(sizeKb(name) <= limit, `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${limit} KB budget; the lazy Print workspace has grown`);
+      expect(
+        sizeKb(name) <= limit,
+        `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${limit} KB budget; the lazy Print workspace has grown`
+      );
     }
   }
 }

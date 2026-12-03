@@ -1,4 +1,10 @@
-import type { PdfBindingSuggestion, PdfServiceDependencies, PdfTemplateResolver, PdfThemeDefinition, PdfThemeSource } from "@argusvane/datum-engine";
+import type {
+  PdfBindingSuggestion,
+  PdfServiceDependencies,
+  PdfTemplateResolver,
+  PdfThemeDefinition,
+  PdfThemeSource
+} from "@argusvane/datum-engine";
 
 import type { DatumPdfSupport } from "./pdf.js";
 
@@ -27,5 +33,10 @@ export function pdfServiceDependencies(
 ): Partial<PdfServiceDependencies> {
   // The support's provider, fonts and images, the settings' templates and binding; then the two
   // that both may name. (Written short: the form bundle carries it eagerly.)
-  return { ...support, ...settings, theme: settings.theme ?? support?.theme, themes: support?.themes ?? settings.themes };
+  return {
+    ...support,
+    ...settings,
+    theme: settings.theme ?? support?.theme,
+    themes: support?.themes ?? settings.themes
+  };
 }

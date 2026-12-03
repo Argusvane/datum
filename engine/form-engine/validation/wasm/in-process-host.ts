@@ -60,7 +60,10 @@ function inProcessInstanceParts(plugins: readonly WasmPluginModule[]): InProcess
   // The prepared definitions this instance remembers between runs: a form judged again
   // is not compiled again. Per instance, so nothing is shared between hosts or plugin sets, and
   // invisible to the outcome (a hit is byte-identical to a miss).
-  const prepared: KernelPreparedCache = kernelCreatePreparedCache(IN_PROCESS_PREPARED_DEFINITIONS, IN_PROCESS_PREPARED_CHARS);
+  const prepared: KernelPreparedCache = kernelCreatePreparedCache(
+    IN_PROCESS_PREPARED_DEFINITIONS,
+    IN_PROCESS_PREPARED_CHARS
+  );
   for (const plugin of plugins) {
     if (isSourcePlugin(plugin)) {
       throw new Error(
@@ -89,7 +92,13 @@ function inProcessInstanceParts(plugins: readonly WasmPluginModule[]): InProcess
 function inProcessRun(parts: InProcessInstanceParts, abi: WasmAbi): (serializedContext: string) => string {
   return (serializedContext: string): string => {
     const context = abi.deserializeContext(serializedContext);
-    const outcome: KernelOutcome = runKernel(context, parts.validators, parts.functions, parts.signatures, parts.prepared);
+    const outcome: KernelOutcome = runKernel(
+      context,
+      parts.validators,
+      parts.functions,
+      parts.signatures,
+      parts.prepared
+    );
     return abi.serializeOutcome(outcome);
   };
 }
@@ -114,7 +123,15 @@ export class InProcessWasmHostAdapter implements WasmHostAdapter {
       // scenarios over the kernel's run, so it gets the plugins' functions and validators as a
       // run does.
       inspect: (serializedRequest: string): string =>
-        kernelStableStringify(runInspect(JSON.parse(serializedRequest), parts.signatures, [...FORMULA_FUNCTION_NAMES], parts.functions, parts.validators))
+        kernelStableStringify(
+          runInspect(
+            JSON.parse(serializedRequest),
+            parts.signatures,
+            [...FORMULA_FUNCTION_NAMES],
+            parts.functions,
+            parts.validators
+          )
+        )
     };
   }
 }

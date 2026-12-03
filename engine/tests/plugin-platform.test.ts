@@ -150,7 +150,12 @@ describe("plugin platform", () => {
     regs.plugins.register({ id: "a", version: "1.0.0", validators: [first] });
     regs.plugins.register({ id: "b", version: "1.0.0", validators: [second] });
     // A plugin the platform rejects contributes nothing.
-    regs.plugins.register({ id: "server-only", version: "1.0.0", environments: ["server"], validators: [{ id: "never", version: "1.0.0", validate: () => ({ errors: [] }) }] });
+    regs.plugins.register({
+      id: "server-only",
+      version: "1.0.0",
+      environments: ["server"],
+      validators: [{ id: "never", version: "1.0.0", validate: () => ({ errors: [] }) }]
+    });
 
     const result = new PluginPlatform(regs).installAndInitialize({ environment: "browser" });
 
@@ -164,10 +169,24 @@ describe("plugin platform", () => {
 
   it("refuses a plugin whose engineRange the engine does not satisfy, with no policy given, and reports it", () => {
     const regs = registries();
-    regs.plugins.register({ id: "future", version: "1.0.0", engineRange: "^99.0.0", components: [{ type: "future-box", version: "1.0.0", createDefault: () => ({ id: "f", type: "future-box", configuration: {} }), capabilities: [] } as never] });
+    regs.plugins.register({
+      id: "future",
+      version: "1.0.0",
+      engineRange: "^99.0.0",
+      components: [
+        {
+          type: "future-box",
+          version: "1.0.0",
+          createDefault: () => ({ id: "f", type: "future-box", configuration: {} }),
+          capabilities: []
+        } as never
+      ]
+    });
     regs.plugins.register({ id: "now", version: "1.0.0", engineRange: `^${ENGINE_VERSION}` });
     const seen: string[] = [];
-    const result = new PluginPlatform(regs, { onIncompatible: (id) => seen.push(id) }).installAndInitialize({ environment: "browser" });
+    const result = new PluginPlatform(regs, { onIncompatible: (id) => seen.push(id) }).installAndInitialize({
+      environment: "browser"
+    });
     expect(result.incompatiblePluginIds).toEqual(["future"]);
     expect(result.installedPluginIds).toEqual(["now"]);
     expect(seen).toEqual(["future"]);
@@ -176,11 +195,29 @@ describe("plugin platform", () => {
 
   it("a plugin that fails part-way leaves none of its contributions registered, and later plugins still install", () => {
     const regs = registries();
-    const component = (type: string) => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: [] }) as never;
+    const component = (type: string) =>
+      ({
+        type,
+        version: "1.0.0",
+        createDefault: () => ({ id: type, type, configuration: {} }),
+        capabilities: []
+      }) as never;
     regs.plugins.register({ id: "a", version: "1.0.0", components: [component("shared")] });
-    regs.plugins.register({ id: "b", version: "1.0.0", dependencies: [{ id: "a", versionRange: "*" }], components: [component("b-own"), component("shared")] });
-    regs.plugins.register({ id: "c", version: "1.0.0", dependencies: [{ id: "a", versionRange: "*" }], components: [component("c-own")] });
-    const result = new PluginPlatform(regs, { onError: () => undefined }).installAndInitialize({ environment: "browser" });
+    regs.plugins.register({
+      id: "b",
+      version: "1.0.0",
+      dependencies: [{ id: "a", versionRange: "*" }],
+      components: [component("b-own"), component("shared")]
+    });
+    regs.plugins.register({
+      id: "c",
+      version: "1.0.0",
+      dependencies: [{ id: "a", versionRange: "*" }],
+      components: [component("c-own")]
+    });
+    const result = new PluginPlatform(regs, { onError: () => undefined }).installAndInitialize({
+      environment: "browser"
+    });
     expect(result.failedPluginIds).toContain("b");
     expect(result.installedPluginIds).toContain("c");
     expect(regs.components.list("b-own")).toHaveLength(0);

@@ -7,7 +7,24 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { changelogProblems, ciProblems, qjsWasmFile, realRunProblems, securitySuiteArgs, isDatumRemote, originRemoteProblems, releaseGuardProblems, checkBundles, newestBundle, checkBundleEntries, checkNoTestsJar, checkTestSupportModules, publishedModules, readmeText, releaseCommitProblems } from "../release.mjs";
+import {
+  changelogProblems,
+  ciProblems,
+  qjsWasmFile,
+  realRunProblems,
+  securitySuiteArgs,
+  isDatumRemote,
+  originRemoteProblems,
+  releaseGuardProblems,
+  checkBundles,
+  newestBundle,
+  checkBundleEntries,
+  checkNoTestsJar,
+  checkTestSupportModules,
+  publishedModules,
+  readmeText,
+  releaseCommitProblems
+} from "../release.mjs";
 
 const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "release.mjs"), "utf8");
 
@@ -18,8 +35,11 @@ test("release.mjs names the release tag v<version>, not a jvm- family tag", () =
 
 test("the release README names the tag it was built from and the push that starts the other hosts", () => {
   const text = readmeText({
-    version: "1.2.3", tag: "v1.2.3", builtAt: "2026-01-01T00:00:00Z",
-    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" }, dryRun: false
+    version: "1.2.3",
+    tag: "v1.2.3",
+    builtAt: "2026-01-01T00:00:00Z",
+    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" },
+    dryRun: false
   });
   assert.ok(text.includes("git push origin v1.2.3"));
   assert.doesNotMatch(text, /git tag /);
@@ -27,8 +47,11 @@ test("the release README names the tag it was built from and the push that start
 
 test("the release README names no tests jar", () => {
   const text = readmeText({
-    version: "1.2.3", tag: "v1.2.3", builtAt: "2026-01-01T00:00:00Z",
-    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" }, dryRun: false
+    version: "1.2.3",
+    tag: "v1.2.3",
+    builtAt: "2026-01-01T00:00:00Z",
+    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" },
+    dryRun: false
   });
   assert.doesNotMatch(text, /tests/i);
 });
@@ -77,8 +100,14 @@ test("a test-support module that does not skip the deploy or is not excluded is 
   const root = mkdtempSync(join(tmpdir(), "release-root-"));
   try {
     mkdirSync(join(root, "libs", "datum-x-test-support"), { recursive: true });
-    writeFileSync(join(root, "pom.xml"), "<project><modules><module>libs/datum-x-test-support</module></modules></project>");
-    writeFileSync(join(root, "libs", "datum-x-test-support", "pom.xml"), "<project><parent><artifactId>p</artifactId></parent><artifactId>datum-x-test-support</artifactId></project>");
+    writeFileSync(
+      join(root, "pom.xml"),
+      "<project><modules><module>libs/datum-x-test-support</module></modules></project>"
+    );
+    writeFileSync(
+      join(root, "libs", "datum-x-test-support", "pom.xml"),
+      "<project><parent><artifactId>p</artifactId></parent><artifactId>datum-x-test-support</artifactId></project>"
+    );
     const problems = checkTestSupportModules(root);
     assert.equal(problems.length, 2);
     assert.match(problems[0], /maven\.deploy\.skip/);
@@ -116,7 +145,21 @@ test("every bundle on disk is checked and the newest one is the uploaded one", (
 // ---- the commit a release is built from ----
 
 const git = (cwd, ...args) => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+  const result = spawnSync(
+    "git",
+    [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "tag.gpgsign=false",
+      ...args
+    ],
+    { cwd, encoding: "utf8" }
+  );
   assert.equal(result.status, 0, `git ${args.join(" ")}: ${result.stderr}`);
   return result.stdout.trim();
 };
@@ -244,21 +287,32 @@ test("a commit behind origin/main is on it; one beside it is not", () => {
 
 test("the origin remote must name argusvane/datum, in its https and ssh forms", () => {
   for (const url of [
-    "https://github.com/argusvane/datum", "https://github.com/argusvane/datum.git", "https://github.com/argusvane/datum/",
-    "https://user@github.com/argusvane/datum.git", "git@github.com:argusvane/datum.git", "git@github.com:argusvane/datum",
+    "https://github.com/argusvane/datum",
+    "https://github.com/argusvane/datum.git",
+    "https://github.com/argusvane/datum/",
+    "https://user@github.com/argusvane/datum.git",
+    "git@github.com:argusvane/datum.git",
+    "git@github.com:argusvane/datum",
     "ssh://git@github.com/argusvane/datum.git"
   ]) {
     assert.ok(isDatumRemote(url), url);
   }
   for (const url of [
-    "https://github.com/someone/datum.git", "git@github.com:argusvane/datum-fork.git", "https://github.com/argusvane/datum.git.evil/x",
-    "https://evil.example/github.com/argusvane/datum", "https://github.com.evil.example/argusvane/datum", "/tmp/origin.git"
+    "https://github.com/someone/datum.git",
+    "git@github.com:argusvane/datum-fork.git",
+    "https://github.com/argusvane/datum.git.evil/x",
+    "https://evil.example/github.com/argusvane/datum",
+    "https://github.com.evil.example/argusvane/datum",
+    "/tmp/origin.git"
   ]) {
     assert.ok(!isDatumRemote(url), url);
   }
   const { root, work } = releaseClone();
   try {
-    assert.match(originRemoteProblems(work).join("\n"), /origin remote is .*origin\.git, not github\.com\/argusvane\/datum/);
+    assert.match(
+      originRemoteProblems(work).join("\n"),
+      /origin remote is .*origin\.git, not github\.com\/argusvane\/datum/
+    );
     git(work, "remote", "set-url", "origin", "git@github.com:argusvane/datum.git");
     assert.deepEqual(originRemoteProblems(work), []);
     git(work, "remote", "remove", "origin");
@@ -270,25 +324,30 @@ test("the origin remote must name argusvane/datum, in its https and ssh forms", 
 
 // gh is injected: a function over the argument list, answering as the CLI would.
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-const ghStub = ({ auth = 0, runs = "11\n12\n", gates = { 11: "failure", 12: "success" }, runsStatus = 0, jobsStatus = 0 } = {}) => (args) => {
-  if (args[0] === "auth") {
-    assert.deepEqual(args, ["auth", "status", "--active", "--hostname", "github.com"]);
-    return { status: auth, stdout: "", stderr: "" };
-  }
-  const url = args[1];
-  if (/\/workflows\/ci\.yml\/runs\?head_sha=/.test(url)) {
-    assert.ok(url.includes(`head_sha=${SHA}&status=success`));
-    return { status: runsStatus, stdout: runs, stderr: runsStatus === 0 ? "" : "HTTP 404" };
-  }
-  const id = /\/runs\/(\d+)\/jobs/.exec(url)?.[1];
-  if (jobsStatus !== 0) {
-    return { status: jobsStatus, stdout: "", stderr: "HTTP 403: API rate limit exceeded" };
-  }
-  return { status: 0, stdout: `${gates[id] ?? ""}\n`, stderr: "" };
-};
+const ghStub =
+  ({ auth = 0, runs = "11\n12\n", gates = { 11: "failure", 12: "success" }, runsStatus = 0, jobsStatus = 0 } = {}) =>
+  (args) => {
+    if (args[0] === "auth") {
+      assert.deepEqual(args, ["auth", "status", "--active", "--hostname", "github.com"]);
+      return { status: auth, stdout: "", stderr: "" };
+    }
+    const url = args[1];
+    if (/\/workflows\/ci\.yml\/runs\?head_sha=/.test(url)) {
+      assert.ok(url.includes(`head_sha=${SHA}&status=success`));
+      return { status: runsStatus, stdout: runs, stderr: runsStatus === 0 ? "" : "HTTP 404" };
+    }
+    const id = /\/runs\/(\d+)\/jobs/.exec(url)?.[1];
+    if (jobsStatus !== 0) {
+      return { status: jobsStatus, stdout: "", stderr: "HTTP 403: API rate limit exceeded" };
+    }
+    return { status: 0, stdout: `${gates[id] ?? ""}\n`, stderr: "" };
+  };
 
 test("a jobs lookup that fails says so, rather than that no run passed", () => {
-  assert.match(ciProblems(SHA, ghStub({ jobsStatus: 1 })).join("\n"), /jobs of ci\.yml run 11 could not be read: HTTP 403: API rate limit exceeded/);
+  assert.match(
+    ciProblems(SHA, ghStub({ jobsStatus: 1 })).join("\n"),
+    /jobs of ci\.yml run 11 could not be read: HTTP 403: API rate limit exceeded/
+  );
 });
 
 test("a real run takes a plain x.y.z and refuses --allow-stale and --skip-security-suite", () => {
@@ -298,27 +357,50 @@ test("a real run takes a plain x.y.z and refuses --allow-stale and --skip-securi
   assert.match(realRunProblems({ version: "0.1.0", skipSecuritySuite: true }).join("\n"), /--skip-security-suite/);
   const body = source.slice(source.indexOf("const main = () =>"));
   const gate = body.indexOf("realRunProblems({ version, allowStale");
-  assert.ok(gate > -1 && body.lastIndexOf("if (!dryRun && !checkOnly) {", gate) > -1 && gate < body.indexOf('run("npm", ["run", "datum:build"])'));
+  assert.ok(
+    gate > -1 &&
+      body.lastIndexOf("if (!dryRun && !checkOnly) {", gate) > -1 &&
+      gate < body.indexOf('run("npm", ["run", "datum:build"])')
+  );
 });
 
 test("the security suite runs on the page's engine, then on the qjs-wasi.wasm the build compiled, held to the pom's pin", () => {
   const paths = { cli: "/s/cli.mjs", program: "/p/program.js", manifest: "/p/manifest.json" };
-  assert.deepEqual(securitySuiteArgs(paths), ["/s/cli.mjs", "--program", "/p/program.js", "--manifest", "/p/manifest.json", "--gate", "release"]);
+  assert.deepEqual(securitySuiteArgs(paths), [
+    "/s/cli.mjs",
+    "--program",
+    "/p/program.js",
+    "--manifest",
+    "/p/manifest.json",
+    "--gate",
+    "release"
+  ]);
   const server = securitySuiteArgs({ ...paths, wasm: "/q/qjs-wasi.wasm", sha256: "a".repeat(64) });
   assert.deepEqual(server.slice(-4), ["--qjs-wasm", "/q/qjs-wasi.wasm", "--qjs-sha256", "a".repeat(64)]);
   assert.ok(server.includes("--gate") && server[server.indexOf("--gate") + 1] === "release");
   // The build's own file, or the one an air-gapped build names, resolved against the module as Maven resolves it.
   assert.equal(qjsWasmFile([], "/r/jvm"), "/r/jvm/libs/datum-sandbox-endive/target/qjs/qjs-wasi.wasm");
   assert.equal(qjsWasmFile(["-Dfoo=1", "-Dqjs.wasm.file=/air/qjs-wasi.wasm"], "/r/jvm"), "/air/qjs-wasi.wasm");
-  assert.equal(qjsWasmFile(["-Dqjs.wasm.file=wasm/qjs.wasm"], "/r/jvm"), "/r/jvm/libs/datum-sandbox-endive/wasm/qjs.wasm");
+  assert.equal(
+    qjsWasmFile(["-Dqjs.wasm.file=wasm/qjs.wasm"], "/r/jvm"),
+    "/r/jvm/libs/datum-sandbox-endive/wasm/qjs.wasm"
+  );
   // The second run follows the Maven verify that compiles the module and precedes the post-checks and any upload; the pin is the pom's.
   const body = source.slice(source.indexOf("const main = () =>"));
   const verify = body.indexOf('"clean", "verify"]);');
-  const serverRun = body.indexOf("securitySuiteArgs({ ...suiteProgram, wasm: qjsWasmFile(mavenArgs), sha256: pin.sha256 })");
+  const serverRun = body.indexOf(
+    "securitySuiteArgs({ ...suiteProgram, wasm: qjsWasmFile(mavenArgs), sha256: pin.sha256 })"
+  );
   const postChecks = body.indexOf("const modules = publishedModules();");
-  assert.ok(verify > -1 && verify < serverRun && serverRun < postChecks, "the server-engine run sits between the verify and the post-checks");
+  assert.ok(
+    verify > -1 && verify < serverRun && serverRun < postChecks,
+    "the server-engine run sits between the verify and the post-checks"
+  );
   assert.match(body.slice(verify, serverRun), /readJvmPin\(join\(jvm, "libs", "datum-sandbox-endive", "pom\.xml"\)\)/);
-  assert.match(body.slice(serverRun, postChecks), /fail\(`release: the security suite did not pass the sandbox program on qjs-wasi\.wasm/);
+  assert.match(
+    body.slice(serverRun, postChecks),
+    /fail\(`release: the security suite did not pass the sandbox program on qjs-wasi\.wasm/
+  );
 });
 
 test("the deploy re-checks the tree and the tag right before Maven deploys", () => {
@@ -326,21 +408,35 @@ test("the deploy re-checks the tree and the tag right before Maven deploys", () 
   const upload = body.indexOf("if (!checkOnly && !dryRun) {\n    // The build must not have moved");
   const recheck = body.indexOf("const moved = releaseCommitProblems(tag);");
   const deploy = body.indexOf('"deploy"]);');
-  assert.ok(upload > -1 && upload < recheck && recheck < deploy, "the re-check sits inside the upload branch, before the deploy run");
+  assert.ok(
+    upload > -1 && upload < recheck && recheck < deploy,
+    "the re-check sits inside the upload branch, before the deploy run"
+  );
   assert.match(body.slice(recheck, deploy), /if \(moved\.length > 0\) \{\n\s+fail\(/);
 });
 
 test("CI on HEAD must have passed ci-ok in some ci.yml run", () => {
   assert.deepEqual(ciProblems(SHA, ghStub()), []);
-  assert.match(ciProblems(SHA, ghStub({ gates: { 11: "failure", 12: "skipped" } })).join("\n"), /no ci\.yml run on 0123456789ab concluded success with ci-ok passing/);
+  assert.match(
+    ciProblems(SHA, ghStub({ gates: { 11: "failure", 12: "skipped" } })).join("\n"),
+    /no ci\.yml run on 0123456789ab concluded success with ci-ok passing/
+  );
   assert.match(ciProblems(SHA, ghStub({ runs: "" })).join("\n"), /no ci\.yml run/);
   assert.match(ciProblems(SHA, ghStub({ runsStatus: 1 })).join("\n"), /could not be read: HTTP 404/);
 });
 
 test("a missing or signed-out gh CLI refuses with a message that says what to do", () => {
-  const missing = () => ({ status: null, error: Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }), stdout: "", stderr: "" });
+  const missing = () => ({
+    status: null,
+    error: Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }),
+    stdout: "",
+    stderr: ""
+  });
   assert.match(ciProblems(SHA, missing, undefined, {}).join("\n"), /gh CLI is not installed.*gh auth login/);
-  assert.match(ciProblems(SHA, ghStub({ auth: 1 }), undefined, {}).join("\n"), /gh CLI is not signed in.*gh auth login/);
+  assert.match(
+    ciProblems(SHA, ghStub({ auth: 1 }), undefined, {}).join("\n"),
+    /gh CLI is not signed in.*gh auth login/
+  );
 });
 
 test("on a workflow runner (GH_TOKEN set) the runs are read without asking gh for its login", () => {
@@ -349,7 +445,10 @@ test("on a workflow runner (GH_TOKEN set) the runs are read without asking gh fo
     return ghStub()(args);
   };
   assert.deepEqual(ciProblems(SHA, noAuth, undefined, { GH_TOKEN: "token" }), []);
-  assert.match(ciProblems(SHA, (args) => ghStub({ runsStatus: 1 })(args), undefined, { GH_TOKEN: "token" }).join("\n"), /could not be read: HTTP 404/);
+  assert.match(
+    ciProblems(SHA, (args) => ghStub({ runsStatus: 1 })(args), undefined, { GH_TOKEN: "token" }).join("\n"),
+    /could not be read: HTTP 404/
+  );
 });
 
 test("a staged run builds and stages unsigned, needs no Central token, and keeps every refusal of a real run", () => {
@@ -357,17 +456,30 @@ test("a staged run builds and stages unsigned, needs no Central token, and keeps
   // The real-run refusals and the strict step-0 guards are keyed on dryRun and checkOnly only, so --stage takes them.
   assert.ok(body.includes("if (!dryRun && !checkOnly) {\n    const refused = realRunProblems("));
   assert.ok(body.includes("if (commitProblems.length > 0 && !dryRun) {"));
-  assert.ok(body.includes("if (!dryRun && !stage) {\n      const settings ="), "the settings.xml check is skipped when staged");
-  assert.ok(body.includes('...(dryRun || stage ? ["-Dgpg.skip=true"] : []), "clean", "verify"'), "verify signs nothing when staged");
-  assert.ok(body.includes('const stagingFlags = stage ? ["-Dgpg.skip=true", "-DskipUpload=true"] : [];'), "the deploy stages and uploads nothing");
+  assert.ok(
+    body.includes("if (!dryRun && !stage) {\n      const settings ="),
+    "the settings.xml check is skipped when staged"
+  );
+  assert.ok(
+    body.includes('...(dryRun || stage ? ["-Dgpg.skip=true"] : []), "clean", "verify"'),
+    "verify signs nothing when staged"
+  );
+  assert.ok(
+    body.includes('const stagingFlags = stage ? ["-Dgpg.skip=true", "-DskipUpload=true"] : [];'),
+    "the deploy stages and uploads nothing"
+  );
   assert.ok(body.includes("signed: !dryRun && !checkOnly && !stage"));
   assert.match(body, /\[dryRun, stage, publish, checkOnly\]\.filter\(Boolean\)\.length > 1/);
 });
 
 test("the staged README says the bundle is unsigned and who signs it, and names no tag push", () => {
   const text = readmeText({
-    version: "1.2.3", tag: "v1.2.3", builtAt: "2026-01-01T00:00:00Z",
-    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" }, dryRun: false, staged: true
+    version: "1.2.3",
+    tag: "v1.2.3",
+    builtAt: "2026-01-01T00:00:00Z",
+    assets: { engineVersion: "1", sandboxAbi: "1", pdfAbi: "1", buildId: "x", source: "abc" },
+    dryRun: false,
+    staged: true
   });
   assert.ok(text.includes("`central-bundle.zip`: the bundle staged for Central, unsigned"));
   assert.ok(text.includes("the workflow's publish job signs"));
@@ -390,7 +502,12 @@ test("the step-0 guards report every refusal together", () => {
     git(work, "tag", "v1.0.0");
     git(work, "remote", "set-url", "origin", "https://github.com/argusvane/datum.git");
     writeFileSync(changelog, "# Changelog\n\n## [1.0.0] - 2026-12-01\n");
-    const ok = (args) => (args[0] === "auth" ? { status: 0, stdout: "", stderr: "" } : /ci\.yml/.test(args[1]) ? { status: 0, stdout: "7\n", stderr: "" } : { status: 0, stdout: "success\n", stderr: "" });
+    const ok = (args) =>
+      args[0] === "auth"
+        ? { status: 0, stdout: "", stderr: "" }
+        : /ci\.yml/.test(args[1])
+          ? { status: 0, stdout: "7\n", stderr: "" }
+          : { status: 0, stdout: "success\n", stderr: "" };
     assert.deepEqual(releaseGuardProblems("v1.0.0", "1.0.0", { cwd: work, gh: ok, changelog }), [], sha);
   } finally {
     rmSync(root, { recursive: true, force: true });

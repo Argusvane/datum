@@ -59,8 +59,17 @@ describe("live tabs in data grid rows", () => {
   const tabs: ComponentNode = {
     id: "sections",
     type: "tabs",
-    configuration: { label: "Sections", tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
-    children: { one: [{ id: "a", type: "text", configuration: { label: "A" } }], two: [{ id: "b", type: "text", configuration: { label: "B" } }] }
+    configuration: {
+      label: "Sections",
+      tabs: [
+        { id: "one", label: "One" },
+        { id: "two", label: "Two" }
+      ]
+    },
+    children: {
+      one: [{ id: "a", type: "text", configuration: { label: "A" } }],
+      two: [{ id: "b", type: "text", configuration: { label: "B" } }]
+    }
   };
 
   const tabsIn = (row: HTMLElement): HTMLElement[] => Array.from(row.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -90,7 +99,9 @@ describe("live tabs in data grid rows", () => {
     const { root, form, rows } = await mountGrid(tabs);
     const first = tabsIn(rows()[1] as HTMLElement)[0] as HTMLElement;
     first.focus();
-    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, composed: true, cancelable: true }));
+    first.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, composed: true, cancelable: true })
+    );
     await settled(form);
     expect(selected(rows()[0] as HTMLElement)).toEqual(["true", "false"]);
     expect(selected(rows()[1] as HTMLElement)).toEqual(["false", "true"]);
@@ -99,7 +110,9 @@ describe("live tabs in data grid rows", () => {
 
   it("opens only the row's own tab for a field in it", async () => {
     const { root, form, rows } = await mountGrid(tabs);
-    const field = Array.from(root.querySelectorAll<HTMLElement>('.datum-live-field[data-component-id="b"]')).find((wrapper) => (rows()[1] as HTMLElement).contains(wrapper));
+    const field = Array.from(root.querySelectorAll<HTMLElement>('.datum-live-field[data-component-id="b"]')).find(
+      (wrapper) => (rows()[1] as HTMLElement).contains(wrapper)
+    );
     const key = field?.getAttribute("data-instance") ?? "";
     expect(form.focusField(key)).toBe(true);
     await settled(form);
@@ -115,13 +128,26 @@ describe("live steps in data grid rows", () => {
     configuration: { label: "Steps" },
     children: {
       content: [
-        { id: "s1", type: "step", configuration: { label: "One" }, children: { content: [{ id: "x", type: "text", configuration: { label: "X" } }] } },
-        { id: "s2", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "y", type: "text", configuration: { label: "Y" } }] } }
+        {
+          id: "s1",
+          type: "step",
+          configuration: { label: "One" },
+          children: { content: [{ id: "x", type: "text", configuration: { label: "X" } }] }
+        },
+        {
+          id: "s2",
+          type: "step",
+          configuration: { label: "Two" },
+          children: { content: [{ id: "y", type: "text", configuration: { label: "Y" } }] }
+        }
       ]
     }
   };
 
-  const shown = (row: HTMLElement): string[] => Array.from(row.querySelectorAll<HTMLElement>("[data-step-panel]")).filter((panel) => !panel.hidden).map((panel) => panel.getAttribute("data-step-panel") ?? "");
+  const shown = (row: HTMLElement): string[] =>
+    Array.from(row.querySelectorAll<HTMLElement>("[data-step-panel]"))
+      .filter((panel) => !panel.hidden)
+      .map((panel) => panel.getAttribute("data-step-panel") ?? "");
 
   it("gives every row's steps their own ids", async () => {
     const { root } = await mountGrid(steps);
@@ -154,8 +180,18 @@ describe("live steps in data grid rows", () => {
       ...steps,
       children: {
         content: [
-          { id: "s1", type: "step", configuration: { label: "One" }, children: { content: [{ id: "x", type: "text", configuration: { label: "X", required: true } }] } },
-          { id: "s2", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "y", type: "text", configuration: { label: "Y" } }] } }
+          {
+            id: "s1",
+            type: "step",
+            configuration: { label: "One" },
+            children: { content: [{ id: "x", type: "text", configuration: { label: "X", required: true } }] }
+          },
+          {
+            id: "s2",
+            type: "step",
+            configuration: { label: "Two" },
+            children: { content: [{ id: "y", type: "text", configuration: { label: "Y" } }] }
+          }
         ]
       }
     };

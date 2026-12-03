@@ -32,7 +32,11 @@ const layout: PdfTemplateLayout = {
   kind: "template",
   template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" },
   fields: [
-    { pdfField: "Amount", source: { kind: "component", componentId: "amount" }, format: { kind: "number", pattern: "2" } },
+    {
+      pdfField: "Amount",
+      source: { kind: "component", componentId: "amount" },
+      format: { kind: "number", pattern: "2" }
+    },
     { pdfField: "Typed", source: { kind: "literal", value: "" }, format: { kind: "number", pattern: "2" } },
     { pdfField: "Path", source: { kind: "path", path: "amount" }, format: { kind: "number", pattern: "2" } }
   ]

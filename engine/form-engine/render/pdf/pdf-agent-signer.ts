@@ -39,7 +39,11 @@ export class PdfSigningAgentError extends Error {
   public readonly status: number | undefined;
   public readonly attemptsRemaining: number | undefined;
 
-  constructor(code: PdfSigningAgentErrorCode, message: string, details: { status?: number | undefined; attemptsRemaining?: number | undefined } = {}) {
+  constructor(
+    code: PdfSigningAgentErrorCode,
+    message: string,
+    details: { status?: number | undefined; attemptsRemaining?: number | undefined } = {}
+  ) {
     super(message);
     this.name = "PdfSigningAgentError";
     this.code = code;
@@ -145,18 +149,28 @@ async function agentRequest(url: string, path: string, init: RequestInit, doFetc
   try {
     response = await doFetch(url + path, init);
   } catch (error) {
-    throw new PdfSigningAgentError("unreachable", `No signing agent answered at ${url} (${error instanceof Error ? error.message : String(error)})`);
+    throw new PdfSigningAgentError(
+      "unreachable",
+      `No signing agent answered at ${url} (${error instanceof Error ? error.message : String(error)})`
+    );
   }
   const text = await response.text();
   let body: unknown;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
-    throw new PdfSigningAgentError("protocol", `${url}${path} answered ${response.status} with something that is not the agent's JSON`, { status: response.status });
+    throw new PdfSigningAgentError(
+      "protocol",
+      `${url}${path} answered ${response.status} with something that is not the agent's JSON`,
+      { status: response.status }
+    );
   }
   const error = (body as { error?: { code?: unknown; message?: unknown; attemptsRemaining?: unknown } } | null)?.error;
   if (!response.ok || error) {
-    const code = typeof error?.code === "string" && KNOWN_CODES.has(error.code as PdfSigningAgentErrorCode) ? (error.code as PdfSigningAgentErrorCode) : "protocol";
+    const code =
+      typeof error?.code === "string" && KNOWN_CODES.has(error.code as PdfSigningAgentErrorCode)
+        ? (error.code as PdfSigningAgentErrorCode)
+        : "protocol";
     const message = typeof error?.message === "string" ? error.message : `${url}${path} answered ${response.status}`;
     const attempts = typeof error?.attemptsRemaining === "number" ? error.attemptsRemaining : undefined;
     throw new PdfSigningAgentError(code, message, { status: response.status, attemptsRemaining: attempts });
@@ -165,7 +179,10 @@ async function agentRequest(url: string, path: string, init: RequestInit, doFetc
 }
 
 /** Asks the agent what the token holds — for a page to list, or {@link createAgentPdfSigner} to pick from. */
-export async function listAgentCertificates(url?: string, options: { fetch?: typeof fetch | undefined } = {}): Promise<PdfSigningAgentInventory> {
+export async function listAgentCertificates(
+  url?: string,
+  options: { fetch?: typeof fetch | undefined } = {}
+): Promise<PdfSigningAgentInventory> {
   const body = await agentRequest(baseUrl(url), "/certificates", { method: "GET" }, fetchFrom(options));
   const inventory = body as Partial<PdfSigningAgentInventory> | null;
   if (!inventory || !Array.isArray(inventory.certificates)) {
@@ -184,7 +201,10 @@ export async function listAgentCertificates(url?: string, options: { fetch?: typ
  */
 export function agentPdfSignerFor(entry: PdfSigningAgentCertificate, options: AgentPdfSignerOptions = {}): PdfSigner {
   if (!entry.usable || !entry.algorithm) {
-    throw new PdfSigningAgentError("unusable_key", entry.unusableReason ?? `The key in slot ${entry.slot} cannot sign a PDF`);
+    throw new PdfSigningAgentError(
+      "unusable_key",
+      entry.unusableReason ?? `The key in slot ${entry.slot} cannot sign a PDF`
+    );
   }
   const url = baseUrl(options.url);
   const doFetch = fetchFrom(options);
@@ -193,7 +213,10 @@ export function agentPdfSignerFor(entry: PdfSigningAgentCertificate, options: Ag
     certificates: entry.certificates,
     async sign(toBeSigned: Uint8Array, algorithm: PdfSignatureAlgorithm): Promise<Uint8Array> {
       if (algorithm !== expected) {
-        throw new PdfSigningAgentError("algorithm_mismatch", `The kernel derived ${algorithm} from the certificate, but slot ${entry.slot} signs with ${expected}`);
+        throw new PdfSigningAgentError(
+          "algorithm_mismatch",
+          `The kernel derived ${algorithm} from the certificate, but slot ${entry.slot} signs with ${expected}`
+        );
       }
       // The agent names the page by the request's own `Origin` header, never by a field the page fills in.
       const request = {
@@ -202,7 +225,12 @@ export function agentPdfSignerFor(entry: PdfSigningAgentCertificate, options: Ag
         toBeSigned: bytesToBase64(toBeSigned),
         context: { ...options.context }
       };
-      const body = (await agentRequest(url, "/sign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) }, doFetch)) as {
+      const body = (await agentRequest(
+        url,
+        "/sign",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) },
+        doFetch
+      )) as {
         value?: unknown;
         slot?: unknown;
         algorithm?: unknown;
@@ -211,7 +239,10 @@ export function agentPdfSignerFor(entry: PdfSigningAgentCertificate, options: Ag
         throw new PdfSigningAgentError("protocol", "The agent answered without a signature value");
       }
       if (body.slot !== entry.slot || body.algorithm !== algorithm) {
-        throw new PdfSigningAgentError("protocol", `The agent signed with slot ${String(body.slot)} / ${String(body.algorithm)}, not the ${entry.slot} / ${algorithm} asked for`);
+        throw new PdfSigningAgentError(
+          "protocol",
+          `The agent signed with slot ${String(body.slot)} / ${String(body.algorithm)}, not the ${entry.slot} / ${algorithm} asked for`
+        );
       }
       return base64ToBytes(body.value);
     }
@@ -232,11 +263,17 @@ export async function createAgentPdfSigner(options: CreateAgentPdfSignerOptions 
     if (usable.length === 1) {
       entry = usable[0];
     } else if (usable.length > 1) {
-      throw new PdfSigningAgentError("no_certificate", `No slot 9c, and several certificates to choose from: name one with \`slot\` (the agent lists ${listed})`);
+      throw new PdfSigningAgentError(
+        "no_certificate",
+        `No slot 9c, and several certificates to choose from: name one with \`slot\` (the agent lists ${listed})`
+      );
     }
   }
   if (!entry) {
-    throw new PdfSigningAgentError("no_certificate", `Slot ${slot ?? "9c"} holds no certificate (the agent lists ${listed})`);
+    throw new PdfSigningAgentError(
+      "no_certificate",
+      `Slot ${slot ?? "9c"} holds no certificate (the agent lists ${listed})`
+    );
   }
   return agentPdfSignerFor(entry, options);
 }

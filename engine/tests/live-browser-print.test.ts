@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { stepsFeature } from "../form-engine/render/live/steps.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
-import { defineDatumFormRendererElement, DATUM_FORM_RENDERER_TAG, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  defineDatumFormRendererElement,
+  DATUM_FORM_RENDERER_TAG,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 import { definitionOf, mounted, quiet, runtimeOf, unmountAll } from "./live-chrome-harness.js";
 
 /*
@@ -20,7 +24,13 @@ const pagedForm = () =>
     {
       id: "t",
       type: "tabs",
-      configuration: { label: "Sections", tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
+      configuration: {
+        label: "Sections",
+        tabs: [
+          { id: "one", label: "One" },
+          { id: "two", label: "Two" }
+        ]
+      },
       children: {
         one: [{ id: "a", type: "text", configuration: { label: "A" } }],
         two: [{ id: "b", type: "text", configuration: { label: "B" } }]
@@ -32,8 +42,18 @@ const pagedForm = () =>
       configuration: {},
       children: {
         content: [
-          { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } },
-          { id: "where", type: "step", configuration: { label: "Where" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } }
+          {
+            id: "about",
+            type: "step",
+            configuration: { label: "About you" },
+            children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+          },
+          {
+            id: "where",
+            type: "step",
+            configuration: { label: "Where" },
+            children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+          }
         ]
       }
     }
@@ -45,8 +65,11 @@ const features = () => [createTabsFeature(), stepsFeature()];
 function layout(root: ShadowRoot): { tabs: "strip" | "flat"; steps: "paged" | "flat" } {
   const strip = root.querySelector('[role="tablist"]') !== null;
   const tabSections = root.querySelectorAll(".datum-form__tabs-section").length;
-  const indicator = root.querySelector(".datum-form__step-indicator") !== null || root.querySelector("[data-step-next]") !== null;
-  const stepPanels = Array.from(root.querySelectorAll<HTMLElement>(".datum-form__step-panel")).filter((panel) => !panel.hidden).length;
+  const indicator =
+    root.querySelector(".datum-form__step-indicator") !== null || root.querySelector("[data-step-next]") !== null;
+  const stepPanels = Array.from(root.querySelectorAll<HTMLElement>(".datum-form__step-panel")).filter(
+    (panel) => !panel.hidden
+  ).length;
   return {
     tabs: !strip && tabSections === 2 ? "flat" : "strip",
     steps: !indicator && stepPanels === 2 ? "flat" : "paged"
@@ -63,7 +86,11 @@ describe("live form: the page's own print", () => {
     // No wait: the print snapshot is taken once the event's listeners return.
     expect(m.live().printing()).toBe(true);
     expect(layout(m.root)).toEqual({ tabs: "flat", steps: "flat" });
-    expect(Array.from(m.root.querySelectorAll(".datum-form__tabs-section .datum-form__panel-title")).map((h) => h.textContent)).toEqual(["One", "Two"]);
+    expect(
+      Array.from(m.root.querySelectorAll(".datum-form__tabs-section .datum-form__panel-title")).map(
+        (h) => h.textContent
+      )
+    ).toEqual(["One", "Two"]);
 
     window.dispatchEvent(new Event("afterprint"));
     expect(m.live().printing()).toBe(false);
@@ -79,7 +106,10 @@ describe("live form: the page's own print", () => {
       addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
       removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener)
     };
-    vi.stubGlobal("matchMedia", vi.fn(() => media));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => media)
+    );
     const m = await mounted(pagedForm(), { features: features() });
     expect(listeners.size).toBe(1);
     const fire = (matches: boolean): void => {

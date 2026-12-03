@@ -37,7 +37,7 @@ function splitTopLevel(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let from = 0;
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     const skipped = skipOpaque(text, i);
     if (skipped !== i) {
       i = skipped;
@@ -63,7 +63,7 @@ function closingBracket(text: string, open: number): number {
   const opener = text[open] as string;
   const closer = opener === "[" ? "]" : ")";
   let depth = 0;
-  for (let i = open; i < text.length; ) {
+  for (let i = open; i < text.length;) {
     const skipped = skipOpaque(text, i);
     if (skipped !== i) {
       i = skipped;
@@ -122,7 +122,7 @@ function hostOf(rest: string): string {
 /** `:root` -> `:host` outside strings (it never matches in a shadow tree; `:host` is its stand-in there). */
 function rootAsHost(text: string): string {
   let out = "";
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     const skipped = skipOpaque(text, i);
     if (skipped !== i) {
       out += text.slice(i, skipped);
@@ -226,9 +226,11 @@ export function remAsVariable(declarations: string): string {
   let out = "";
   let from = 0;
   const flush = (to: number): void => {
-    out += declarations.slice(from, to).replace(REM_LENGTH, (_match, before: string, number: string) => `${before}calc(${number} * var(--datum-rem))`);
+    out += declarations
+      .slice(from, to)
+      .replace(REM_LENGTH, (_match, before: string, number: string) => `${before}calc(${number} * var(--datum-rem))`);
   };
-  for (let i = 0; i < declarations.length; ) {
+  for (let i = 0; i < declarations.length;) {
     const skipped = skipOpaque(declarations, i);
     if (skipped !== i) {
       flush(i);
@@ -267,12 +269,17 @@ function isFontFace(rule: CSSRule): boolean {
 }
 
 function isStyleRule(rule: CSSRule): rule is CSSStyleRule {
-  return (ruleName(rule) === "CSSStyleRule" || rule.type === STYLE_RULE_TYPE) && typeof (rule as CSSStyleRule).selectorText === "string";
+  return (
+    (ruleName(rule) === "CSSStyleRule" || rule.type === STYLE_RULE_TYPE) &&
+    typeof (rule as CSSStyleRule).selectorText === "string"
+  );
 }
 
 function styleOf(rule: CSSRule): CSSStyleDeclaration | undefined {
   const style = (rule as { style?: unknown }).style;
-  return typeof style === "object" && style !== null && typeof (style as CSSStyleDeclaration).cssText === "string" ? (style as CSSStyleDeclaration) : undefined;
+  return typeof style === "object" && style !== null && typeof (style as CSSStyleDeclaration).cssText === "string"
+    ? (style as CSSStyleDeclaration)
+    : undefined;
 }
 
 function childRules(rule: CSSRule): RuleList | undefined {
@@ -282,7 +289,7 @@ function childRules(rule: CSSRule): RuleList | undefined {
 
 /** Rewrites `list` in place (see the module comment); the `@font-face` rules it held, in order. */
 function rewriteRules(list: RuleList, ratio: number | undefined, faces: string[]): void {
-  for (let i = 0; i < list.cssRules.length; ) {
+  for (let i = 0; i < list.cssRules.length;) {
     const rule = list.cssRules[i] as CSSRule;
     if (isFontFace(rule)) {
       faces.push(rule.cssText);
@@ -322,9 +329,13 @@ type SheetConstructor = new (options?: { baseURL?: string }) => CSSStyleSheet;
 
 function sheetConstructorOf(doc: Document): SheetConstructor {
   const view = doc.defaultView as (Window & { CSSStyleSheet?: SheetConstructor }) | null;
-  const made = view?.CSSStyleSheet ?? (typeof CSSStyleSheet === "function" ? (CSSStyleSheet as unknown as SheetConstructor) : undefined);
+  const made =
+    view?.CSSStyleSheet ??
+    (typeof CSSStyleSheet === "function" ? (CSSStyleSheet as unknown as SheetConstructor) : undefined);
   if (made === undefined || typeof made.prototype.replaceSync !== "function") {
-    throw new AssetLoadError("This browser cannot construct stylesheets, so the design system's stylesheets cannot be adopted.");
+    throw new AssetLoadError(
+      "This browser cannot construct stylesheets, so the design system's stylesheets cannot be adopted."
+    );
   }
   return made;
 }
@@ -346,7 +357,12 @@ export function constructSheet(doc: Document, baseURL?: string): CSSStyleSheet {
  * `@font-face` rules it held come back apart: a face declared inside a shadow root is never
  * registered, so they go to the document's font sheet.
  */
-export function shadowSheet(text: string, doc: Document, options: RewriteOptions = {}, baseURL?: string): { sheet: CSSStyleSheet; faces: string[] } {
+export function shadowSheet(
+  text: string,
+  doc: Document,
+  options: RewriteOptions = {},
+  baseURL?: string
+): { sheet: CSSStyleSheet; faces: string[] } {
   const sheet = constructSheet(doc, baseURL);
   sheet.replaceSync(text);
   const faces: string[] = [];

@@ -38,7 +38,12 @@ import { readPdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { STEP_COMPONENT_TYPE, STEPS_COMPONENT_TYPE, stepNodesOf } from "../../core/schema/steps.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources
+} from "../../core/localization/translations.js";
 import type { HiddenValueBehavior } from "../../core/state/effective-state.js";
 import { buildComponentIdsByPath, buildDataPaths, holdsData } from "../../core/tree/data-scope.js";
 import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
@@ -53,7 +58,16 @@ import {
   type BuilderTextOptions
 } from "./builder-texts.js";
 import { builderTemplateParts, builderText, formatListText } from "./logic-texts-en.js";
-import type { LogicDiagnostic, LogicFilterId, LogicGroup, LogicJourneySummary, LogicModel, LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
+import type {
+  LogicDiagnostic,
+  LogicFilterId,
+  LogicGroup,
+  LogicJourneySummary,
+  LogicModel,
+  LogicRule,
+  LogicRuleKind,
+  LogicToken
+} from "./logic-types.js";
 import { isRecord } from "../../core/util/values.js";
 
 export interface LogicModelOptions {
@@ -78,7 +92,8 @@ export interface LogicModelOptions {
    * The formulas the last rename could not follow (`controller.renameNotes()`): each is drawn
    * as a finding beside the rule it names, while that rule still holds the text as written.
    */
-  renameNotes?: ReadonlyArray<{ componentId: string; rule: string; from: string; to: string; formula: string }> | undefined;
+  renameNotes?:
+    ReadonlyArray<{ componentId: string; rule: string; from: string; to: string; formula: string }> | undefined;
   /**
    * The kind an author gave a rule in this session, by rule id, with the text it was stored as.
    * Show over `not(…)` and Hide over a bare condition store the same JSON, so the stored rule
@@ -135,7 +150,11 @@ function indexTree(root: ComponentNode): TreeIndex {
     { node: root, parent: undefined, step: undefined }
   ];
   while (stack.length > 0) {
-    const { node, parent, step } = stack.pop() as { node: ComponentNode; parent: ComponentNode | undefined; step: string | undefined };
+    const { node, parent, step } = stack.pop() as {
+      node: ComponentNode;
+      parent: ComponentNode | undefined;
+      step: string | undefined;
+    };
     if (nodeById.has(node.id)) {
       continue;
     }
@@ -168,7 +187,16 @@ function indexTree(root: ComponentNode): TreeIndex {
       idByDataPath.set(dataPath, id);
     }
   }
-  return { root, nodeById, parentOf, order, idsByPath: buildComponentIdsByPath(root), idByDataPath, stepOf, stepPosition };
+  return {
+    root,
+    nodeById,
+    parentOf,
+    order,
+    idsByPath: buildComponentIdsByPath(root),
+    idByDataPath,
+    stepOf,
+    stepPosition
+  };
 }
 
 /** The component a path names on its own: by id, by value path, else by data path with any entry index as `[]`. */
@@ -233,7 +261,12 @@ function localized(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function configurationLabel(node: ComponentNode | undefined, locale: string, sources: TextSources, isRoot: boolean): string | undefined {
+function configurationLabel(
+  node: ComponentNode | undefined,
+  locale: string,
+  sources: TextSources,
+  isRoot: boolean
+): string | undefined {
   if (!node || !isRecord(node.configuration)) {
     return undefined;
   }
@@ -244,7 +277,12 @@ function configurationLabel(node: ComponentNode | undefined, locale: string, sou
     if (value === undefined || value.trim() === "") {
       return undefined;
     }
-    return resolveText(value, isRoot ? addressOf.form(property) : addressOf.component(node.id, property), locale, sources);
+    return resolveText(
+      value,
+      isRoot ? addressOf.form(property) : addressOf.component(node.id, property),
+      locale,
+      sources
+    );
   };
   return read("label") ?? read("title");
 }
@@ -264,7 +302,10 @@ function createWordContext(
 ): WordContext {
   const index = indexTree(root);
   const locale = options.locale ?? "en";
-  const sources: TextSources = { translations: options.translations ?? options.definition?.translations, catalog: options.translationCatalog };
+  const sources: TextSources = {
+    translations: options.translations ?? options.definition?.translations,
+    catalog: options.translationCatalog
+  };
   const text: BuilderTextOptions = { locale, catalog: options.catalog };
   const labelOf = (componentId: string): string => {
     const given = options.labelOf?.(componentId);
@@ -280,7 +321,16 @@ function createWordContext(
     return componentId === root.id ? builderText("logic.group.form", undefined, text) : componentId;
   };
   const signatures = options.signatures !== undefined ? [...options.signatures] : formulaFunctionSignatures();
-  return { index, locale, text, sources, labelOf, authoredKinds: options.authoredKinds, signatures, kinds: options.definition?.kinds };
+  return {
+    index,
+    locale,
+    text,
+    sources,
+    labelOf,
+    authoredKinds: options.authoredKinds,
+    signatures,
+    kinds: options.definition?.kinds
+  };
 }
 
 /** A path as a field token: its component's name and id, or the path as written. */
@@ -322,7 +372,10 @@ function choiceOptionsOf(path: string, context: WordContext): { id: string; opti
  * compared with `=` can never be equal to for want of quotes. A checkbox group's answer is a
  * record of flags and a lone checkbox's a boolean, whatever `options` they carry.
  */
-function singleChoiceOptionsOf(path: string, context: WordContext): { id: string; options: InlineOption[] } | undefined {
+function singleChoiceOptionsOf(
+  path: string,
+  context: WordContext
+): { id: string; options: InlineOption[] } | undefined {
   const choice = choiceOptionsOf(path, context);
   const type = choice === undefined ? undefined : context.index.nodeById.get(choice.id)?.type;
   return type !== undefined && kernelEngineKind(kernelKindBase(type, context.kinds)) === "choice" ? choice : undefined;
@@ -344,7 +397,12 @@ function valueText(raw: ClauseValue, path: string, context: WordContext, strict 
     const choice = choiceOptionsOf(path, context);
     const option = choice?.options.find((entry) => entry.value === raw);
     if (choice && option) {
-      return resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources);
+      return resolveText(
+        option.label,
+        addressOf.option(choice.id, option.value, "label"),
+        context.locale,
+        context.sources
+      );
     }
     return raw === "" ? builderText("cond.value.blank", undefined, context.text) : raw;
   }
@@ -377,7 +435,9 @@ function optionLabel(path: string, value: string, context: WordContext): string 
   }
   const node = context.index.nodeById.get(resolved.id);
   const option = readInlineOptions(node?.configuration).find((entry) => entry.value === value);
-  return option ? resolveText(option.label, addressOf.option(resolved.id, option.value, "label"), context.locale, context.sources) : undefined;
+  return option
+    ? resolveText(option.label, addressOf.option(resolved.id, option.value, "label"), context.locale, context.sources)
+    : undefined;
 }
 
 /** Every function name called anywhere in `expression`. An explicit stack: a left-folded chain of thousands of terms is as deep as it is long. */
@@ -431,7 +491,11 @@ function formulaTokens(expression: Expression, context: WordContext): LogicToken
         continue;
       }
       const resolved = componentOfPath(context.index, path);
-      out.push(resolved ? { kind: "field", text: token.text, componentId: resolved.id } : { kind: "field", text: token.text, unknown: true });
+      out.push(
+        resolved
+          ? { kind: "field", text: token.text, componentId: resolved.id }
+          : { kind: "field", text: token.text, unknown: true }
+      );
       continue;
     }
     if (token.kind === "value") {
@@ -481,7 +545,11 @@ function leafClause(expression: Expression): Clause | undefined {
     expression.left.kind === "path" &&
     expression.right.kind === "literal"
   ) {
-    return { path: expression.left.path, comparator: expression.operator as ClauseComparator, values: [expression.right.value] };
+    return {
+      path: expression.left.path,
+      comparator: expression.operator as ClauseComparator,
+      values: [expression.right.value]
+    };
   }
   return undefined;
 }
@@ -517,7 +585,12 @@ function anyOfClause(expression: Expression): Clause | undefined {
     if (node.kind === "logical") {
       return node.operator === "or" && visit(node.left) && visit(node.right);
     }
-    if (node.kind === "binary" && node.operator === "eq" && node.left.kind === "path" && node.right.kind === "literal") {
+    if (
+      node.kind === "binary" &&
+      node.operator === "eq" &&
+      node.left.kind === "path" &&
+      node.right.kind === "literal"
+    ) {
       if (path === undefined) {
         path = node.left.path;
       } else if (path !== node.left.path) {
@@ -625,7 +698,10 @@ function clauseTokens(clause: Clause, context: WordContext): LogicToken[] {
     } else if (part.slot === "field") {
       tokens.push(fieldToken(clause.path, context));
     } else if (part.slot === "value") {
-      tokens.push({ kind: "value", text: valueText(clause.values.length > 0 ? (clause.values[0] as ClauseValue) : "", clause.path, context, strict) });
+      tokens.push({
+        kind: "value",
+        text: valueText(clause.values.length > 0 ? (clause.values[0] as ClauseValue) : "", clause.path, context, strict)
+      });
     } else if (part.slot === "values") {
       const texts = clause.values.map((value) => valueText(value, clause.path, context, strict));
       for (const piece of formatList(texts, { ...context.text, type: "disjunction" })) {
@@ -737,7 +813,12 @@ function valueTokens(expression: Expression, context: WordContext): LogicToken[]
  */
 function branchesTokens(node: IfExpression, context: WordContext): LogicToken[] {
   const parts: LogicToken[][] = node.cases.map((entry) =>
-    templateTokens("value.case", { value: valueTokens(entry.then, context), condition: conditionTokensIn(entry.when, context) }, context, false)
+    templateTokens(
+      "value.case",
+      { value: valueTokens(entry.then, context), condition: conditionTokensIn(entry.when, context) },
+      context,
+      false
+    )
   );
   if (node.else !== undefined) {
     parts.push(templateTokens("value.otherwise", { value: valueTokens(node.else, context) }, context, false));
@@ -746,7 +827,14 @@ function branchesTokens(node: IfExpression, context: WordContext): LogicToken[] 
   parts.forEach((part, index) => {
     if (index > 0) {
       const last = index === parts.length - 1 && node.else !== undefined;
-      tokens.push({ kind: "word", text: builderText(last && node.cases.length === 1 ? "ifCases.sepLast" : "ifCases.sepCase", undefined, context.text) });
+      tokens.push({
+        kind: "word",
+        text: builderText(
+          last && node.cases.length === 1 ? "ifCases.sepLast" : "ifCases.sepCase",
+          undefined,
+          context.text
+        )
+      });
     }
     tokens.push(...part);
   });
@@ -755,7 +843,13 @@ function branchesTokens(node: IfExpression, context: WordContext): LogicToken[] 
 
 /** Whether a `visibleWhen` reads as "Hide X when …": `not` over a condition that is not one bare field. */
 function isHideRule(ruleKey: string, expression: Expression | undefined): boolean {
-  return ruleKey === "visibleWhen" && expression !== undefined && expression.kind === "unary" && isRecord(expression.operand) && expression.operand.kind !== "path";
+  return (
+    ruleKey === "visibleWhen" &&
+    expression !== undefined &&
+    expression.kind === "unary" &&
+    isRecord(expression.operand) &&
+    expression.operand.kind !== "path"
+  );
 }
 
 /**
@@ -777,7 +871,12 @@ function formRuleTokens(
   const isValueRule = kind === "calculate" || kind === "default" || kind === "min-rows" || kind === "max-rows";
   if (run === "server-secret") {
     const secret: LogicToken[] = [{ kind: "word", text: builderText("rule.secret.sentence", undefined, context.text) }];
-    return ruleSentence(KIND_TEMPLATES[kind], target, isValueRule ? { expression: secret } : { condition: secret }, context);
+    return ruleSentence(
+      KIND_TEMPLATES[kind],
+      target,
+      isValueRule ? { expression: secret } : { condition: secret },
+      context
+    );
   }
   if (expression === undefined) {
     const raw: LogicToken[] =
@@ -790,10 +889,20 @@ function formRuleTokens(
   }
   if (isValueRule) {
     if (!isPrintableExpression(expression)) {
-      return ruleSentence(KIND_TEMPLATES[kind], target, { expression: [{ kind: "expression", text: builderText("cond.custom", undefined, context.text) }] }, context);
+      return ruleSentence(
+        KIND_TEMPLATES[kind],
+        target,
+        { expression: [{ kind: "expression", text: builderText("cond.custom", undefined, context.text) }] },
+        context
+      );
     }
     if (expression.kind === "if" && (kind === "calculate" || kind === "default")) {
-      return ruleSentence(kind === "calculate" ? "rule.calculate.branches" : "rule.default.branches", target, { branches: branchesTokens(expression, context) }, context);
+      return ruleSentence(
+        kind === "calculate" ? "rule.calculate.branches" : "rule.default.branches",
+        target,
+        { branches: branchesTokens(expression, context) },
+        context
+      );
     }
     return ruleSentence(KIND_TEMPLATES[kind], target, { expression: valueTokens(expression, context) }, context);
   }
@@ -830,7 +939,11 @@ export interface LogicWords {
    * (a step's name, or "the end"), the condition as a tree, or as the text that does not parse;
    * no condition at all reads "always".
    */
-  routeSentence(destination: string | undefined, expression: Expression | undefined, text?: string | undefined): LogicToken[];
+  routeSentence(
+    destination: string | undefined,
+    expression: Expression | undefined,
+    text?: string | undefined
+  ): LogicToken[];
 }
 
 export function createLogicWords(root: ComponentNode, options: LogicModelOptions = {}): LogicWords {
@@ -851,12 +964,21 @@ function logicWordsIn(context: WordContext): LogicWords {
     conditionSentence: (expression) => conditionTokensIn(expression, context),
     labelOf: (componentId) => context.labelOf(componentId),
     routeSentence: (destination, expression, text) =>
-      routeTokens({ kind: "document", text: destination ?? "…" }, text !== undefined && text.trim() !== "" ? text : undefined, expression, context)
+      routeTokens(
+        { kind: "document", text: destination ?? "…" },
+        text !== undefined && text.trim() !== "" ? text : undefined,
+        expression,
+        context
+      )
   };
 }
 
 /** The rule-list sentence a form rule would have, for one rule (see {@link createLogicWords} for many). */
-export function formRuleSentence(root: ComponentNode, rule: FormRuleDescription, options: LogicModelOptions = {}): LogicToken[] {
+export function formRuleSentence(
+  root: ComponentNode,
+  rule: FormRuleDescription,
+  options: LogicModelOptions = {}
+): LogicToken[] {
   return createLogicWords(root, options).ruleSentence(rule);
 }
 
@@ -951,8 +1073,14 @@ function ruleKindOf(
     const step = node !== undefined && isStepOfSteps(node, parent);
     const hide = isHideRule(ruleKey, expression);
     kind = step ? (hide ? "hide-step" : "show-step") : hide ? "hide" : "show";
-    const authored = node !== undefined && stored !== undefined ? context.authoredKinds?.get(`form:${node.id}:${ruleKey}`) : undefined;
-    if (authored !== undefined && authored.stored === stored && SHOW_HIDE_KINDS.has(authored.kind) && step === (authored.kind === "show-step" || authored.kind === "hide-step")) {
+    const authored =
+      node !== undefined && stored !== undefined ? context.authoredKinds?.get(`form:${node.id}:${ruleKey}`) : undefined;
+    if (
+      authored !== undefined &&
+      authored.stored === stored &&
+      SHOW_HIDE_KINDS.has(authored.kind) &&
+      step === (authored.kind === "show-step" || authored.kind === "hide-step")
+    ) {
       kind = authored.kind;
     }
   }
@@ -973,7 +1101,12 @@ function formReads(expression: unknown): string[] {
       continue;
     }
     if (node.kind === "path") {
-      if (typeof node.path === "string" && node.path !== "" && !isScopedExpressionPath(node.path) && !out.includes(node.path)) {
+      if (
+        typeof node.path === "string" &&
+        node.path !== "" &&
+        !isScopedExpressionPath(node.path) &&
+        !out.includes(node.path)
+      ) {
         out.push(node.path);
       }
       continue;
@@ -1055,7 +1188,15 @@ function formRule(node: ComponentNode, ruleKey: string, source: unknown, context
     storedAsText: text !== undefined,
     run,
     group: groupOf(groupId, context),
-    sentence: formRuleTokens(kind, target, expression, run, text, context, expression === undefined && text === undefined && isWrittenTree(source)),
+    sentence: formRuleTokens(
+      kind,
+      target,
+      expression,
+      run,
+      text,
+      context,
+      expression === undefined && text === undefined && isWrittenTree(source)
+    ),
     reads: formReads(expression)
   };
   if ((kind === "show" || kind === "hide") && isRecord(node.configuration)) {
@@ -1065,7 +1206,12 @@ function formRule(node: ComponentNode, ruleKey: string, source: unknown, context
     }
   }
   // A check's words are the field's own message for the code `rule`.
-  if (kind === "validate" && isRecord(node.configuration) && isRecord(node.configuration.messages) && node.configuration.messages.rule !== undefined) {
+  if (
+    kind === "validate" &&
+    isRecord(node.configuration) &&
+    isRecord(node.configuration.messages) &&
+    node.configuration.messages.rule !== undefined
+  ) {
     rule.message = node.configuration.messages.rule;
   }
   return rule;
@@ -1137,13 +1283,30 @@ function routeDestinationLabel(journey: Journey, to: string, context: WordContex
  * A route's sentence: "Go to [Your landlord] when [Own or rent] is [Own]", or "Go to [The work]
  * always" for one with no condition; a condition that does not parse reads as its text.
  */
-function routeTokens(target: LogicToken, when: unknown, expression: Expression | undefined, context: WordContext): LogicToken[] {
+function routeTokens(
+  target: LogicToken,
+  when: unknown,
+  expression: Expression | undefined,
+  context: WordContext
+): LogicToken[] {
   if (expression === undefined) {
     const text = ruleText(when)?.trim();
     if (routeConditionBlank(when)) {
       return ruleSentence("rule.route.always", target, {}, context);
     }
-    return ruleSentence("rule.route.when", target, { condition: [{ kind: "expression", text: text !== undefined && text !== "" ? text : builderText("cond.custom", undefined, context.text) }] }, context);
+    return ruleSentence(
+      "rule.route.when",
+      target,
+      {
+        condition: [
+          {
+            kind: "expression",
+            text: text !== undefined && text !== "" ? text : builderText("cond.custom", undefined, context.text)
+          }
+        ]
+      },
+      context
+    );
   }
   return ruleSentence("rule.route.when", target, { condition: conditionTokensIn(expression, context) }, context);
 }
@@ -1163,7 +1326,11 @@ function journeyRules(journey: Journey, context: WordContext, editable: boolean)
         filter: "journeys",
         source: { mode: "journeys", journeyId: journey.id, pageId: page.id, routeIndex, routeCount: written.length },
         editable,
-        target: { id: route.to, label: destinationLabel, type: route.to === JOURNEY_END ? "journey-end" : "journey-page" },
+        target: {
+          id: route.to,
+          label: destinationLabel,
+          type: route.to === JOURNEY_END ? "journey-end" : "journey-page"
+        },
         ruleKey: "when",
         expression: routeWhen,
         formula: ruleFormulaText(route.when),
@@ -1447,14 +1614,18 @@ const NAMED_RULE_KEYS: ReadonlySet<string> = new Set([
  * tab does not list it.
  */
 const LOGIC_RULE_KEYS: readonly string[] = [
-  ...RULE_DESCRIPTORS.flatMap((descriptor) => (descriptor.key === "requiredWhen" ? [descriptor.key, "validWhen"] : [descriptor.key])),
+  ...RULE_DESCRIPTORS.flatMap((descriptor) =>
+    descriptor.key === "requiredWhen" ? [descriptor.key, "validWhen"] : [descriptor.key]
+  ),
   // A data grid's row-count bounds, after the rules every component may carry.
   ...DATA_GRID_ROW_BOUND_DESCRIPTORS.map((descriptor) => descriptor.key)
 ];
 
 /** The words for a rule key in the findings ("visibility rule", "calculation"), from the catalog. */
 function ruleName(ruleKey: string, context: WordContext): string {
-  return NAMED_RULE_KEYS.has(ruleKey) ? builderText(`logic.ruleName.${ruleKey}` as BuilderTextKey, undefined, context.text) : ruleKey;
+  return NAMED_RULE_KEYS.has(ruleKey)
+    ? builderText(`logic.ruleName.${ruleKey}` as BuilderTextKey, undefined, context.text)
+    : ruleKey;
 }
 
 /** A stored formula the parser refuses: the rule is listed with its text, and this says why it will not run. */
@@ -1539,10 +1710,19 @@ function choiceComparedWithNonText(rules: LogicRule[], context: WordContext): Lo
       if (!isRecord(node)) {
         continue;
       }
-      if (node.kind === "binary" && (node.operator === "eq" || node.operator === "neq") && isRecord(node.left) && isRecord(node.right)) {
+      if (
+        node.kind === "binary" &&
+        (node.operator === "eq" || node.operator === "neq") &&
+        isRecord(node.left) &&
+        isRecord(node.right)
+      ) {
         const [field, literal] = node.left.kind === "path" ? [node.left, node.right] : [node.right, node.left];
         const value = literal.kind === "literal" ? literal.value : undefined;
-        if (field.kind === "path" && typeof field.path === "string" && (typeof value === "number" || typeof value === "boolean")) {
+        if (
+          field.kind === "path" &&
+          typeof field.path === "string" &&
+          (typeof value === "number" || typeof value === "boolean")
+        ) {
           const choice = singleChoiceOptionsOf(field.path, context);
           const spelt = String(value);
           const key = `${choice?.id ?? ""}\u0000${spelt}`;
@@ -1553,7 +1733,12 @@ function choiceComparedWithNonText(rules: LogicRule[], context: WordContext): Lo
               severity: "warning",
               message: builderText(
                 "logic.diag.choiceNonText",
-                { target: rule.target.label, rule: ruleName(rule.ruleKey, context), field: context.labelOf(choice.id), value: spelt },
+                {
+                  target: rule.target.label,
+                  rule: ruleName(rule.ruleKey, context),
+                  field: context.labelOf(choice.id),
+                  value: spelt
+                },
                 context.text
               ),
               ruleIds: [rule.id]
@@ -1577,7 +1762,12 @@ function hiddenByBrowserRule(componentId: string, context: WordContext): string 
   while (at !== undefined) {
     const node = context.index.nodeById.get(at);
     const visibleWhen = isRecord(node?.rules) ? (node.rules as Record<string, unknown>).visibleWhen : undefined;
-    if (visibleWhen !== undefined && visibleWhen !== null && ruleExpression(visibleWhen, context.signatures) !== undefined && ruleRun(visibleWhen) === "browser") {
+    if (
+      visibleWhen !== undefined &&
+      visibleWhen !== null &&
+      ruleExpression(visibleWhen, context.signatures) !== undefined &&
+      ruleRun(visibleWhen) === "browser"
+    ) {
       return at;
     }
     at = context.index.parentOf.get(at);
@@ -1640,7 +1830,11 @@ function scopeFindings(rules: LogicRule[], context: WordContext): LogicDiagnosti
         diagnostics.push({
           code: "rule.secret-reads-browser-hidden",
           severity: "warning",
-          message: builderText("logic.diag.secretReadsHidden", { ...params, field: context.labelOf(resolved.id) }, context.text),
+          message: builderText(
+            "logic.diag.secretReadsHidden",
+            { ...params, field: context.labelOf(resolved.id) },
+            context.text
+          ),
           ruleIds: [rule.id]
         });
       }
@@ -1664,7 +1858,10 @@ export function buildLogicModel(root: ComponentNode, options: LogicModelOptions 
 }
 
 /** The model and its words from one word context (the Logic surface paints with both). */
-export function buildLogicModelAndWords(root: ComponentNode, options: LogicModelOptions = {}): { model: LogicModel; words: LogicWords } {
+export function buildLogicModelAndWords(
+  root: ComponentNode,
+  options: LogicModelOptions = {}
+): { model: LogicModel; words: LogicWords } {
   const context = createWordContext(root, options);
   return { model: buildLogicModelIn(context, root, options), words: logicWordsIn(context) };
 }
@@ -1748,7 +1945,10 @@ export function rulesForFilter(model: LogicModel, filter: LogicFilterId): LogicR
  * else shared with `root`), and the copy of the node `id`: what Try it writes one rule into
  * without cloning the whole tree. The preview runtime never writes into the tree it is given.
  */
-export function withNodeCopy(root: ComponentNode, id: string): { root: ComponentNode; node: ComponentNode } | undefined {
+export function withNodeCopy(
+  root: ComponentNode,
+  id: string
+): { root: ComponentNode; node: ComponentNode } | undefined {
   if (root.id === id) {
     const copy = { ...root };
     return { root: copy, node: copy };

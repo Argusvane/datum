@@ -25,7 +25,12 @@ function definition(): FormDefinition {
   const base = sampleDefinition();
   base.root.children!.content!.push(
     { id: "blurb", type: "html", configuration: { tag: "div", content: "<p>Read this.</p>" } },
-    { id: "notice", type: "html", configuration: { tag: "div", content: "<p>Read this too.</p>" }, rules: { requiredWhen: byName } },
+    {
+      id: "notice",
+      type: "html",
+      configuration: { tag: "div", content: "<p>Read this too.</p>" },
+      rules: { requiredWhen: byName }
+    },
     { id: "staffNote", type: "text", configuration: { label: "Staff note" }, rules: { requiredWhen: hostRule } },
     // Nodes that hold no data, one of them carrying a calculation from before.
     { id: "greeting", type: "html", configuration: { tag: "p", content: "<p>Thanks</p>" }, rules: { value: byName } },
@@ -90,11 +95,16 @@ async function select(element: DatumFormBuilderElement, id: string): Promise<voi
 async function rulesOffered(element: DatumFormBuilderElement): Promise<string[]> {
   const root = inspector(element);
   root.querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
-  await until(() => root.querySelector('[data-inspector-tab="rules"].active') && root.querySelector("[data-rule-section]"), 10_000);
+  await until(
+    () => root.querySelector('[data-inspector-tab="rules"].active') && root.querySelector("[data-rule-section]"),
+    10_000
+  );
   return [...root.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection!);
 }
 
-const requiredWhenNotes = (element: DatumFormBuilderElement): Array<{ id: string; severity: string | undefined; text: string }> =>
+const requiredWhenNotes = (
+  element: DatumFormBuilderElement
+): Array<{ id: string; severity: string | undefined; text: string }> =>
   [...inspector(element).querySelectorAll<HTMLElement>('[data-note="rules:requiredWhen"]')].map((note) => ({
     id: note.id,
     severity: note.dataset.severity,
@@ -179,7 +189,9 @@ describe("a data grid and Required when", () => {
 
 describe("Calculated value and Default value on the Rules tab", () => {
   const valueNotes = (element: DatumFormBuilderElement, key: string): string[] =>
-    [...inspector(element).querySelectorAll<HTMLElement>(`[data-note="rules:${key}"]`)].map((note) => note.textContent ?? "");
+    [...inspector(element).querySelectorAll<HTMLElement>(`[data-note="rules:${key}"]`)].map(
+      (note) => note.textContent ?? ""
+    );
 
   it("offers them to a field and a group that stores data, and leaves them out for static HTML, a button and a plain group", async () => {
     const element = await mount();
@@ -202,7 +214,9 @@ describe("Calculated value and Default value on the Rules tab", () => {
     const offered = await rulesOffered(element);
     // Both value rules stay while one is there, so it can be taken off.
     expect(offered).toEqual(expect.arrayContaining(["value", "defaultValue"]));
-    expect(valueNotes(element, "value")).toEqual(["Never worked out: this component holds no data of its own, so there is nowhere to put the result. Turn it off."]);
+    expect(valueNotes(element, "value")).toEqual([
+      "Never worked out: this component holds no data of its own, so there is nowhere to put the result. Turn it off."
+    ]);
     expect(valueNotes(element, "defaultValue")).toEqual([]);
   });
 });

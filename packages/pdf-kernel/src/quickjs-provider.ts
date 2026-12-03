@@ -72,7 +72,11 @@ export async function loadPdfProgram(location?: string): Promise<string> {
     const fs = await import("node:fs/promises");
     const { fileURLToPath } = await import("node:url");
     // The href, not the URL object: under a DOM test environment `URL` is the DOM's class, which Node's path conversion refuses.
-    const path = location ? (location.startsWith("file:") ? fileURLToPath(location) : location) : fileURLToPath(new URL("../dist/datum-pdf.program.js", import.meta.url).href);
+    const path = location
+      ? location.startsWith("file:")
+        ? fileURLToPath(location)
+        : location
+      : fileURLToPath(new URL("../dist/datum-pdf.program.js", import.meta.url).href);
     return fs.readFile(path, "utf8");
   }
   const url = location ?? new URL("../dist/datum-pdf.program.js", import.meta.url).href;
@@ -120,7 +124,11 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
   }
 
   /** One sandbox over a WebAssembly instance of its own, the program and the modules evaluated in it. */
-  private static async sandbox(program: string, modules: readonly string[], limits: QuickJsProgramLimits): Promise<QuickJsProgramHost> {
+  private static async sandbox(
+    program: string,
+    modules: readonly string[],
+    limits: QuickJsProgramLimits
+  ): Promise<QuickJsProgramHost> {
     const host = await createQuickJsProgramHost({ limits, ownModule: true });
     try {
       host.evaluate(program, "datum-pdf.program.js");
@@ -234,7 +242,12 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
     if (response.op !== "sign") {
       throw new Error(`Unexpected response op ${response.op}`);
     }
-    return { bytes: base64ToBytes(response.bytes), signing: response.signing, warnings: response.warnings, providerId: this.id };
+    return {
+      bytes: base64ToBytes(response.bytes),
+      signing: response.signing,
+      warnings: response.warnings,
+      providerId: this.id
+    };
   }
 
   public async complete(request: PdfCompleteRequest): Promise<PdfCompleteResult> {
@@ -242,7 +255,13 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
     if (response.op !== "complete") {
       throw new Error(`Unexpected response op ${response.op}`);
     }
-    return { bytes: base64ToBytes(response.bytes), field: response.field, cms: response.cms, timestamped: response.timestamped, providerId: this.id };
+    return {
+      bytes: base64ToBytes(response.bytes),
+      field: response.field,
+      cms: response.cms,
+      timestamped: response.timestamped,
+      providerId: this.id
+    };
   }
 
   public async timestampRequest(request: PdfTimestampRequest): Promise<Uint8Array> {
@@ -258,7 +277,13 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
     if (response.op !== "verify") {
       throw new Error(`Unexpected response op ${response.op}`);
     }
-    return { signatures: response.signatures, attachments: response.attachments, warnings: response.warnings, ...(response.documentId !== undefined ? { documentId: response.documentId } : {}), providerId: this.id };
+    return {
+      signatures: response.signatures,
+      attachments: response.attachments,
+      warnings: response.warnings,
+      ...(response.documentId !== undefined ? { documentId: response.documentId } : {}),
+      providerId: this.id
+    };
   }
 
   public async capabilities(): Promise<PdfCapabilities> {

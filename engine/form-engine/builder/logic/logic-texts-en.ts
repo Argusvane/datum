@@ -58,12 +58,18 @@ export const LOGIC_EN = {
   "logic.diag.readsMissing": "{target}'s rule reads {path}, which no field in the form stores.",
   "logic.diag.readsLaterStep": "{target}'s rule reads {field}, which is on a later step.",
   "logic.diag.formulaInvalid": "{target}'s {rule} has a formula that does not parse, so it is left out: {message}",
-  "logic.diag.renameUnparsed": "{target}'s {rule} still names {from}, which is now {to}, but it does not parse, so it was left as written.",
-  "logic.diag.serverCannotRun.host": "{target}'s {rule} runs on the server only and reads the host, which the server does not have, so it never runs.",
-  "logic.diag.serverCannotRun.clock": "{target}'s {rule} runs on the server only and reads today(): it runs only when the host gives the server the day.",
-  "logic.diag.browserOnlyRequired": "{target}'s required rule runs in the browser only, so the server does not enforce it.",
-  "logic.diag.secretReadsHidden": "{target}'s secret {rule} reads {field}, which a browser-only rule may hide: the server reads what the browser kept or dropped.",
-  "logic.diag.choiceNonText": "{target}'s {rule} compares {field} with {value}, which is not text, but {field} stores its options as text, so the two are never equal. Write \"{value}\" to compare with an option.",
+  "logic.diag.renameUnparsed":
+    "{target}'s {rule} still names {from}, which is now {to}, but it does not parse, so it was left as written.",
+  "logic.diag.serverCannotRun.host":
+    "{target}'s {rule} runs on the server only and reads the host, which the server does not have, so it never runs.",
+  "logic.diag.serverCannotRun.clock":
+    "{target}'s {rule} runs on the server only and reads today(): it runs only when the host gives the server the day.",
+  "logic.diag.browserOnlyRequired":
+    "{target}'s required rule runs in the browser only, so the server does not enforce it.",
+  "logic.diag.secretReadsHidden":
+    "{target}'s secret {rule} reads {field}, which a browser-only rule may hide: the server reads what the browser kept or dropped.",
+  "logic.diag.choiceNonText":
+    '{target}\'s {rule} compares {field} with {value}, which is not text, but {field} stores its options as text, so the two are never equal. Write "{value}" to compare with an option.',
   "logic.diag.showThem": "Show them",
   // The rule keys as the findings name them.
   "logic.ruleName.visibleWhen": "visibility rule",
@@ -131,10 +137,12 @@ export const LOGIC_EN = {
   "logic.kind.default.hint": "Applied while the answer is still empty.",
   "logic.kind.default.lead": "{field} starts at",
   "logic.kind.minRows": "Set a grid's minimum rows",
-  "logic.kind.minRows.hint": "The fewest rows a data grid may carry, worked out from other answers; a whole number from 0 wins over the Minimum rows box.",
+  "logic.kind.minRows.hint":
+    "The fewest rows a data grid may carry, worked out from other answers; a whole number from 0 wins over the Minimum rows box.",
   "logic.kind.minRows.lead": "{field} needs at least",
   "logic.kind.maxRows": "Set a grid's maximum rows",
-  "logic.kind.maxRows.hint": "The most rows a data grid may carry, worked out from other answers; a whole number from 0 wins over the Maximum rows box.",
+  "logic.kind.maxRows.hint":
+    "The most rows a data grid may carry, worked out from other answers; a whole number from 0 wins over the Maximum rows box.",
   "logic.kind.maxRows.lead": "{field} may have at most",
   "logic.kind.filter": "Filter a field's options",
   "logic.kind.filter.hint": "Keeps the options this is true for.",
@@ -165,7 +173,8 @@ export const LOGIC_EN = {
   "logic.editor.order.up": "Move up",
   "logic.editor.order.down": "Move down",
   "logic.editor.order.always": "A rule with no condition always wins, so the rules after it are never tried.",
-  "logic.editor.order.shadowed": "A rule before this one has no condition, so this rule is never tried. Move it up to let it decide.",
+  "logic.editor.order.shadowed":
+    "A rule before this one has no condition, so this rule is never tried. Move it up to let it decide.",
   "logic.order.ordinal.one": "{n}st",
   "logic.order.ordinal.two": "{n}nd",
   "logic.order.ordinal.few": "{n}rd",
@@ -173,10 +182,11 @@ export const LOGIC_EN = {
   "logic.editor.runs": "Runs",
   "logic.editor.asFormula": "Write it as a formula",
   "logic.editor.formula": "Formula",
-  "logic.editor.paper": "On paper: print it with \"Complete only if…\" while the rule hides it",
+  "logic.editor.paper": 'On paper: print it with "Complete only if…" while the rule hides it',
   "logic.editor.hiddenAnswer": "When it is hidden, its answer is",
   "logic.editor.message": "Message",
-  "logic.editor.message.hint": "Shown under the field when the check fails. Empty: \"{fallback}\". Translate it with the field's messages.",
+  "logic.editor.message.hint":
+    'Shown under the field when the check fails. Empty: "{fallback}". Translate it with the field\'s messages.',
   "logic.editor.remove": "Remove rule",
   "logic.editor.notApplied": "Not applied",
   "logic.editor.discard": "Discard",
@@ -186,7 +196,7 @@ export const LOGIC_EN = {
   "logic.pins.label": "Pinned by:",
   "logic.pins.none": "No test pins this rule.",
   "logic.pins.write": "Write a test",
-  "logic.pins.open": "Open the test \"{name}\"",
+  "logic.pins.open": 'Open the test "{name}"',
   "logic.pins.write.hint": "Add a test that checks this rule, in the Tests panel",
   "logic.editor.savedAs.show": "Saved as: Show",
   "logic.editor.savedAs.hide": "Saved as: Hide",
@@ -195,7 +205,8 @@ export const LOGIC_EN = {
   "logic.problem.chooseFrom": "Choose the step this rule leaves.",
   "logic.problem.chooseTo": "Choose where this rule goes.",
   "logic.problem.routeGone": "The journey or the step this rule belongs to is gone.",
-  "logic.problem.notWritten": "The journey could not be changed. Look in the Journeys workspace for what is wrong with it.",
+  "logic.problem.notWritten":
+    "The journey could not be changed. Look in the Journeys workspace for what is wrong with it.",
   "logic.problem.writeFormula": "Write the formula.",
   "logic.problem.writeCondition": "Write the condition as a formula.",
   "logic.problem.replaces": "Apply replaces the rule {field} already has: {rule}.",
@@ -242,4 +253,5 @@ export const LOGIC_EN = {
   "ifCases.sepLast": ", "
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(LOGIC_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(LOGIC_EN);

@@ -31,10 +31,21 @@ const DEFINITION = {
         {
           id: "color",
           type: "select",
-          configuration: { label: "Colour", options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] }
+          configuration: {
+            label: "Colour",
+            options: [
+              { value: "red", label: "Red" },
+              { value: "blue", label: "Blue" }
+            ]
+          }
         },
         { id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } },
-        { id: "ref", type: "text", configuration: { label: "Reference" }, rules: { validWhen: { formula: 'ref != "BAD"', run: "server" } } },
+        {
+          id: "ref",
+          type: "text",
+          configuration: { label: "Reference" },
+          rules: { validWhen: { formula: 'ref != "BAD"', run: "server" } }
+        },
         { id: "code", type: "text", configuration: { label: "Code" } }
       ]
     }
@@ -71,7 +82,13 @@ interface Built {
 }
 
 function build(
-  options: { definition?: FormDefinition; wasm?: boolean; journey?: string; host?: WasmValidationHost; formulaFunctions?: FormulaFunctionRegistry } = {}
+  options: {
+    definition?: FormDefinition;
+    wasm?: boolean;
+    journey?: string;
+    host?: WasmValidationHost;
+    formulaFunctions?: FormulaFunctionRegistry;
+  } = {}
 ): Built {
   const definition = options.definition ?? DEFINITION;
   const modes = new SubmissionModeRegistry();
@@ -93,7 +110,12 @@ function build(
     submissionModes: modes,
     validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
     journeyEngine: EagerJourneyEngine,
-    dataSources: defineDataSources({ cities: [{ value: "ott", label: "Ottawa" }, { value: "qc", label: "Québec" }] }),
+    dataSources: defineDataSources({
+      cities: [
+        { value: "ott", label: "Ottawa" },
+        { value: "qc", label: "Québec" }
+      ]
+    }),
     hooks,
     ...(options.wasm !== false ? { wasmValidationHost: options.host ?? createInProcessWasmValidationHost([]) } : {}),
     ...(options.formulaFunctions !== undefined ? { formulaFunctions: options.formulaFunctions } : {}),
@@ -251,7 +273,11 @@ describe("FormRuntime.checkValues on a journey page", () => {
 // outright, and a rule whose plugin function throws under `formulaErrors: "fail"`.
 describe("FormRuntime.checkValues: a sandbox that fails and a rule that cannot be read", () => {
   /** A host whose run throws, as a sandbox that crashed or timed out does. */
-  const failingHost = { run: async () => { throw new Error("sandbox gone"); } } as unknown as WasmValidationHost;
+  const failingHost = {
+    run: async () => {
+      throw new Error("sandbox gone");
+    }
+  } as unknown as WasmValidationHost;
 
   it("refuses by the sandbox when its run throws, whole form and page alike (fail closed)", async () => {
     const built = build({ definition: JOURNEY_DEFINITION, journey: "main", host: failingHost });
@@ -289,7 +315,11 @@ describe("FormRuntime.checkValues: a sandbox that fails and a rule that cannot b
       root: {
         ...DEFINITION.root,
         configuration: { formulaErrors: "fail" },
-        children: { content: content.map((node) => (node.id === "code" ? { ...node, rules: { visibleWhen: "boom(name)" } } : node)) }
+        children: {
+          content: content.map((node) =>
+            node.id === "code" ? { ...node, rules: { visibleWhen: "boom(name)" } } : node
+          )
+        }
       }
     } as unknown as FormDefinition;
     const built = build({ definition, formulaFunctions: registry });

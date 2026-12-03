@@ -38,7 +38,12 @@ test("a file given by --qjs-wasm-file is held to the pin and never written when 
     writeFileSync(source, bytes);
     await assert.rejects(fetchRuntime({ pin: { ...loadPin(PIN_PATH) }, out, file: source }), /size|sha256/);
     assert.equal(existsSync(out), false);
-    const good = { asset: "qjs-wasi.wasm", url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`, sha256: sha(bytes), size: bytes.length };
+    const good = {
+      asset: "qjs-wasi.wasm",
+      url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`,
+      sha256: sha(bytes),
+      size: bytes.length
+    };
     await fetchRuntime({ pin: good, out, file: source });
     assert.deepEqual(readFileSync(out), bytes);
   } finally {
@@ -61,12 +66,21 @@ test("a damaged file at out is replaced from the network and a valid one is reus
   const realFetch = globalThis.fetch;
   try {
     const good = Buffer.from("the pinned bytes");
-    const pin = { asset: "qjs-wasi.wasm", url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`, sha256: sha(good), size: good.length };
+    const pin = {
+      asset: "qjs-wasi.wasm",
+      url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`,
+      sha256: sha(good),
+      size: good.length
+    };
     const out = join(dir, "qjs-wasi.wasm");
     let calls = 0;
     globalThis.fetch = async () => {
       calls += 1;
-      return { ok: true, status: 200, arrayBuffer: async () => good.buffer.slice(good.byteOffset, good.byteOffset + good.length) };
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => good.buffer.slice(good.byteOffset, good.byteOffset + good.length)
+      };
     };
     writeFileSync(out, Buffer.from("damaged copy!!!!!"));
     await fetchRuntime({ pin, out });
@@ -94,8 +108,16 @@ test("the network fetch carries an abort signal and a stalled download ends with
     });
   };
   try {
-    const pin = { asset: "qjs-wasi.wasm", url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`, sha256: sha(Buffer.from("x")), size: 1 };
-    await assert.rejects(fetchRuntime({ pin, out: join(dir, "qjs-wasi.wasm"), timeoutMs: 50 }), /timed out after 50 ms/);
+    const pin = {
+      asset: "qjs-wasi.wasm",
+      url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`,
+      sha256: sha(Buffer.from("x")),
+      size: 1
+    };
+    await assert.rejects(
+      fetchRuntime({ pin, out: join(dir, "qjs-wasi.wasm"), timeoutMs: 50 }),
+      /timed out after 50 ms/
+    );
     assert.ok(seen instanceof AbortSignal);
     assert.equal(existsSync(join(dir, "qjs-wasi.wasm")), false);
   } finally {

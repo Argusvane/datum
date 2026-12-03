@@ -7,7 +7,16 @@
  * its references takes the placeholders that read what it removes out of the slots and their
  * translations ({@link clearPrintSlotReferences}).
  */
-import { isSafeSegment, isStale, readTranslation, sourceHash, writeTranslation, writeTranslationEntry, type FormTranslations, type TextAddress } from "../../core/localization/translations.js";
+import {
+  isSafeSegment,
+  isStale,
+  readTranslation,
+  sourceHash,
+  writeTranslation,
+  writeTranslationEntry,
+  type FormTranslations,
+  type TextAddress
+} from "../../core/localization/translations.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placeholders.js";
 import { isRecord } from "../../core/util/values.js";
@@ -21,17 +30,30 @@ import { collectTranslationReferences } from "./collect-translations.js";
  * slots followed `moves`: `print` is the settings rewritten (a copy), absent when no slot changed;
  * `translations` is the map, the same object when no translation changed.
  */
-export function movePrintSlotReferences(root: ComponentNode, translations: FormTranslations | undefined, moves: readonly ValuePathMove[]): { print?: Record<string, unknown>; translations: FormTranslations | undefined } {
-  const print = isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
+export function movePrintSlotReferences(
+  root: ComponentNode,
+  translations: FormTranslations | undefined,
+  moves: readonly ValuePathMove[]
+): { print?: Record<string, unknown>; translations: FormTranslations | undefined } {
+  const print =
+    isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
   if (moves.length === 0 || !print) {
     return { translations };
   }
-  const follow = (text: string): string => rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
+  const follow = (text: string): string =>
+    rewritePlaceholders(text, (path) => (printSlotReadsAnswer(path) ? moveValuePath(path, moves) : path));
   // The translations of each slot, by the slot, as the index finds them.
   const translated = new Map<string, string[]>();
   for (const reference of collectTranslationReferences(translations)) {
-    if (reference.kind === "translation-print-slot" && reference.site.locale !== undefined && isSafeSegment(reference.site.locale)) {
-      translated.set(reference.site.property!, [...(translated.get(reference.site.property!) ?? []), reference.site.locale]);
+    if (
+      reference.kind === "translation-print-slot" &&
+      reference.site.locale !== undefined &&
+      isSafeSegment(reference.site.locale)
+    ) {
+      translated.set(reference.site.property!, [
+        ...(translated.get(reference.site.property!) ?? []),
+        reference.site.locale
+      ]);
     }
   }
   let nextPrint: Record<string, unknown> | undefined;
@@ -52,7 +74,10 @@ export function movePrintSlotReferences(root: ComponentNode, translations: FormT
       const entry = readTranslation(next, locale, address);
       const worded = entry ? follow(entry.text) : undefined;
       if (entry && worded !== undefined && (worded !== entry.text || followed !== text)) {
-        next = writeTranslationEntry(next, locale, address, { text: worded, source: isStale(entry, text) ? entry.source : sourceHash(followed) });
+        next = writeTranslationEntry(next, locale, address, {
+          text: worded,
+          source: isStale(entry, text) ? entry.source : sourceHash(followed)
+        });
       }
     }
   }
@@ -79,10 +104,14 @@ export function clearPrintSlotReferences(
   translations: FormTranslations | undefined,
   reads: (path: string) => boolean
 ): { print?: Record<string, unknown>; translations: FormTranslations | undefined } {
-  const print = isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
+  const print =
+    isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
   const strip = (text: string): string => rewritePlaceholders(text, (path) => (reads(path) ? null : path));
   // Each slot's default before and after, by the slot.
-  const slots = new Map<string, { band: "header" | "footer"; slot: "start" | "end"; before: string; after: string | undefined }>();
+  const slots = new Map<
+    string,
+    { band: "header" | "footer"; slot: "start" | "end"; before: string; after: string | undefined }
+  >();
   let nextPrint: Record<string, unknown> | undefined;
   for (const reference of print ? collectFormReferences(root) : []) {
     if (reference.kind !== "print-slot" || reference.target.type !== "template") {
@@ -106,7 +135,12 @@ export function clearPrintSlotReferences(
   let next = translations;
   for (const reference of collectTranslationReferences(translations)) {
     const locale = reference.site.locale;
-    if (reference.kind !== "translation-print-slot" || reference.target.type !== "template" || locale === undefined || !isSafeSegment(locale)) {
+    if (
+      reference.kind !== "translation-print-slot" ||
+      reference.target.type !== "template" ||
+      locale === undefined ||
+      !isSafeSegment(locale)
+    ) {
       continue;
     }
     const [band, slot] = reference.site.path.slice(3, 5) as ["header" | "footer", "start" | "end"];
@@ -126,7 +160,13 @@ export function clearPrintSlotReferences(
       next = writeTranslation(next, locale, address, "", "");
       continue;
     }
-    next = writeTranslationEntry(next, locale, address, { text: worded, source: own === undefined || own.after === undefined || isStale(entry, own.before) ? entry.source : sourceHash(own.after) });
+    next = writeTranslationEntry(next, locale, address, {
+      text: worded,
+      source:
+        own === undefined || own.after === undefined || isStale(entry, own.before)
+          ? entry.source
+          : sourceHash(own.after)
+    });
   }
   return { ...(nextPrint ? { print: nextPrint } : {}), translations: next };
 }

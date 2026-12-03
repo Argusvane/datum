@@ -43,7 +43,12 @@ export interface StartedScripts {
   cleanup(): void;
 }
 
-type Recorded = [target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, options: boolean | AddEventListenerOptions | undefined];
+type Recorded = [
+  target: EventTarget,
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options: boolean | AddEventListenerOptions | undefined
+];
 
 /** Puts `value` as an own property of `target`, returning what puts it back as it was. */
 function shadow<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): () => void {
@@ -63,7 +68,12 @@ function shadow<T extends object, K extends keyof T>(target: T, key: K, value: T
  * `document`, so the cleanup can take it away again. Synchronous: the patches live only while the
  * start runs.
  */
-export function startScripts(form: Element, frontend: GovukFrontend, win: Window = window, doc: Document = document): StartedScripts {
+export function startScripts(
+  form: Element,
+  frontend: GovukFrontend,
+  win: Window = window,
+  doc: Document = document
+): StartedScripts {
   const recorded: Recorded[] = [];
   const intervals: number[] = [];
   const errors: string[] = [];
@@ -73,11 +83,21 @@ export function startScripts(form: Element, frontend: GovukFrontend, win: Window
   const nativeDocumentAdd = doc.addEventListener;
   const nativeInterval = win.setInterval;
   const restore = [
-    shadow(win, "addEventListener", function (this: Window, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) {
+    shadow(win, "addEventListener", function (
+      this: Window,
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions
+    ) {
       recorded.push([win, type, listener, options]);
       return nativeWindowAdd.call(win, type, listener, options);
     } as Window["addEventListener"]),
-    shadow(doc, "addEventListener", function (this: Document, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) {
+    shadow(doc, "addEventListener", function (
+      this: Document,
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions
+    ) {
       recorded.push([doc, type, listener, options]);
       return nativeDocumentAdd.call(doc, type, listener, options);
     } as Document["addEventListener"]),

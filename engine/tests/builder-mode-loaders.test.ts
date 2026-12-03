@@ -20,7 +20,9 @@ afterEach(() => {
 describe("loadPdfBuilderMode", () => {
   it("resolves the mode's module once, then hands it back synchronously", async () => {
     vi.resetModules();
-    const loader = (await import(PDF_LOADER)) as typeof import("../form-engine/builder/pdf-designer/pdf-mode-loader.js");
+    const loader = (await import(
+      PDF_LOADER
+    )) as typeof import("../form-engine/builder/pdf-designer/pdf-mode-loader.js");
     expect(loader.loadedPdfBuilderMode()).toBeUndefined();
     const first = loader.loadPdfBuilderMode();
     expect(loader.loadPdfBuilderMode()).toBe(first);
@@ -36,7 +38,9 @@ describe("loadPdfBuilderMode", () => {
     vi.doMock(PDF_MODE, () => {
       throw new Error("chunk missing");
     });
-    const loader = (await import(PDF_LOADER)) as typeof import("../form-engine/builder/pdf-designer/pdf-mode-loader.js");
+    const loader = (await import(
+      PDF_LOADER
+    )) as typeof import("../form-engine/builder/pdf-designer/pdf-mode-loader.js");
     await expect(loader.loadPdfBuilderMode()).rejects.toThrow();
     expect(loader.loadedPdfBuilderMode()).toBeUndefined();
     vi.doUnmock(PDF_MODE);
@@ -49,7 +53,9 @@ describe("loadPdfBuilderMode", () => {
 describe("loadJourneyBuilderMode", () => {
   it("resolves the mode's module once, then hands it back synchronously", async () => {
     vi.resetModules();
-    const loader = (await import(JOURNEY_LOADER)) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
+    const loader = (await import(
+      JOURNEY_LOADER
+    )) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
     expect(loader.loadedJourneyBuilderMode()).toBeUndefined();
     const first = loader.loadJourneyBuilderMode();
     expect(loader.loadJourneyBuilderMode()).toBe(first);
@@ -60,7 +66,9 @@ describe("loadJourneyBuilderMode", () => {
 
   it("names the mode without loading it: the module's id is the loader's", async () => {
     vi.resetModules();
-    const loader = (await import(JOURNEY_LOADER)) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
+    const loader = (await import(
+      JOURNEY_LOADER
+    )) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
     expect(loader.JOURNEY_BUILDER_MODE).toBe("journeys");
     expect(loader.loadedJourneyBuilderMode()).toBeUndefined();
     const module = await loader.loadJourneyBuilderMode();
@@ -72,7 +80,9 @@ describe("loadJourneyBuilderMode", () => {
     vi.doMock(JOURNEY_MODE, () => {
       throw new Error("chunk missing");
     });
-    const loader = (await import(JOURNEY_LOADER)) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
+    const loader = (await import(
+      JOURNEY_LOADER
+    )) as typeof import("../form-engine/builder/journey-designer/journey-mode-loader.js");
     await expect(loader.loadJourneyBuilderMode()).rejects.toThrow();
     expect(loader.loadedJourneyBuilderMode()).toBeUndefined();
     vi.doUnmock(JOURNEY_MODE);

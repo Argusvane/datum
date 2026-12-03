@@ -44,7 +44,8 @@ type Inner = {
 const innerOf = (element: DatumFormBuilderElement): Inner => element.builder as unknown as Inner;
 const settle = (ms = 50): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-const hostOf = (element: DatumFormBuilderElement, attribute: string): HTMLElement => shell(element).querySelector<HTMLElement>(`[${attribute}]`)!;
+const hostOf = (element: DatumFormBuilderElement, attribute: string): HTMLElement =>
+  shell(element).querySelector<HTMLElement>(`[${attribute}]`)!;
 
 describe("the builder after it is removed and re-appended", () => {
   it("loads the Logic surface into the new host, and the old one is gone", async () => {
@@ -135,25 +136,28 @@ describe("the builder after it is removed and re-appended", () => {
     ["data", "data-data-host", "datum-builder-data"],
     ["languages", "data-languages-host", "datum-builder-languages"],
     ["journeys", "data-overview-host", "datum-builder-overview"]
-  ])("attaches one %s surface when the reconnect lands mid-load, and after leaving and coming back", async (workspace, attribute, tag) => {
-    const element = await mount();
-    const inner = innerOf(element);
+  ])(
+    "attaches one %s surface when the reconnect lands mid-load, and after leaving and coming back",
+    async (workspace, attribute, tag) => {
+      const element = await mount();
+      const inner = innerOf(element);
 
-    inner.setWorkspace(workspace);
-    reconnect(element);
-    await until(() => hostOf(element, attribute).querySelector(tag));
-    await settle();
-    expect(shell(element).querySelectorAll(tag)).toHaveLength(1);
-    expect(hostOf(element, attribute).querySelector(tag)!.isConnected).toBe(true);
+      inner.setWorkspace(workspace);
+      reconnect(element);
+      await until(() => hostOf(element, attribute).querySelector(tag));
+      await settle();
+      expect(shell(element).querySelectorAll(tag)).toHaveLength(1);
+      expect(hostOf(element, attribute).querySelector(tag)!.isConnected).toBe(true);
 
-    // Leave, move, return: the surface is loaded afresh, and still only one is on the page.
-    inner.setWorkspace("form");
-    reconnect(element);
-    inner.setWorkspace(workspace);
-    await until(() => hostOf(element, attribute).querySelector(tag));
-    await settle();
-    expect(shell(element).querySelectorAll(tag)).toHaveLength(1);
-  });
+      // Leave, move, return: the surface is loaded afresh, and still only one is on the page.
+      inner.setWorkspace("form");
+      reconnect(element);
+      inner.setWorkspace(workspace);
+      await until(() => hostOf(element, attribute).querySelector(tag));
+      await settle();
+      expect(shell(element).querySelectorAll(tag)).toHaveLength(1);
+    }
+  );
 });
 
 describe("the shell's own listeners after a reconnect", () => {
@@ -173,7 +177,9 @@ describe("the shell's own listeners after a reconnect", () => {
     // Cmd+S saves once.
     let saves = 0;
     builder.fileActions = { save: () => void (saves += 1) };
-    builder.dispatchEvent(new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, composed: true, cancelable: true }));
+    builder.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, composed: true, cancelable: true })
+    );
     expect(saves).toBe(1);
   });
 });

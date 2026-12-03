@@ -61,7 +61,8 @@ async function mount(): Promise<DatumFormBuilderElement> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const host = (element: DatumFormBuilderElement, tag: string): HTMLElement => shell(element).querySelector<HTMLElement>(tag)!;
+const host = (element: DatumFormBuilderElement, tag: string): HTMLElement =>
+  shell(element).querySelector<HTMLElement>(tag)!;
 const stripItem = (element: DatumFormBuilderElement, panel: string): HTMLButtonElement =>
   shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
 

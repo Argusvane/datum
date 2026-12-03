@@ -35,7 +35,10 @@ async function runtimeHolding(root: unknown, values: Record<string, unknown>): P
   const definition = { id: "f1", version: "1", schemaVersion: "1", root } as unknown as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
-  const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+  const runtime = new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([])
+  });
   await runtime.hydrateFromDraft({
     id: "d",
     formId: "f1",
@@ -76,37 +79,71 @@ describe("a non-scalar answer in a scalar field", () => {
     }
   });
 
-  it.each(["text", "textarea", "number", "date", "select", "radio"])("draws a %s field empty instead of throwing", async (type) => {
-    const field = { id: "f", type, configuration: { label: "F", characterCount: true, maxLength: 10, options: [{ value: "a", label: "A" }] } };
-    for (const value of poisoned()) {
-      const html = await drawn(formOf([field]), { f: value });
-      expect(typeof html).toBe("string");
-      expect(html).not.toContain("[object Object]");
+  it.each(["text", "textarea", "number", "date", "select", "radio"])(
+    "draws a %s field empty instead of throwing",
+    async (type) => {
+      const field = {
+        id: "f",
+        type,
+        configuration: { label: "F", characterCount: true, maxLength: 10, options: [{ value: "a", label: "A" }] }
+      };
+      for (const value of poisoned()) {
+        const html = await drawn(formOf([field]), { f: value });
+        expect(typeof html).toBe("string");
+        expect(html).not.toContain("[object Object]");
+      }
     }
-  });
+  );
 
   it("draws the stored draft of a poisoned answer through a runtime", async () => {
-    const runtime = await runtimeHolding(formOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), { name: JSON.parse('{"toString":"x"}') });
+    const runtime = await runtimeHolding(formOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      name: JSON.parse('{"toString":"x"}')
+    });
     const m = await drawDatum(definitionOf([]), {}, { runtime });
     expect(m.root.querySelector<HTMLInputElement>("input")?.value).toBe("");
   });
 });
 
 describe("locale codes named like Object.prototype members", () => {
-  it.each(["constructor", "__proto__", "valueOf", "hasOwnProperty"])("the language links draw the label for the code %s", async (code) => {
-    const definition = definitionOf([{ id: "a", type: "text", configuration: { label: "A" } }], {
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code, label: "Other" }] }
-    } as never, { chrome: { header: [{ id: "lang", type: "language-switcher" }] } });
-    const m = await drawDatum(definition, { controls: { languageLinks: { names: { en: "English", fr: "Français" } } } });
-    const html = bodyHtml(m);
-    expect(html).toContain("Other");
-    expect(html).toContain("English");
-  });
+  it.each(["constructor", "__proto__", "valueOf", "hasOwnProperty"])(
+    "the language links draw the label for the code %s",
+    async (code) => {
+      const definition = definitionOf(
+        [{ id: "a", type: "text", configuration: { label: "A" } }],
+        {
+          localization: {
+            defaultLocale: "en",
+            supportedLocales: [
+              { code: "en", label: "English" },
+              { code, label: "Other" }
+            ]
+          }
+        } as never,
+        { chrome: { header: [{ id: "lang", type: "language-switcher" }] } }
+      );
+      const m = await drawDatum(definition, {
+        controls: { languageLinks: { names: { en: "English", fr: "Français" } } }
+      });
+      const html = bodyHtml(m);
+      expect(html).toContain("Other");
+      expect(html).toContain("English");
+    }
+  );
 
   it("still names a language the map holds", async () => {
-    const definition = definitionOf([{ id: "a", type: "text", configuration: { label: "A" } }], {
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "French" }] }
-    } as never, { chrome: { header: [{ id: "lang", type: "language-switcher" }] } });
+    const definition = definitionOf(
+      [{ id: "a", type: "text", configuration: { label: "A" } }],
+      {
+        localization: {
+          defaultLocale: "en",
+          supportedLocales: [
+            { code: "en", label: "English" },
+            { code: "fr", label: "French" }
+          ]
+        }
+      } as never,
+      { chrome: { header: [{ id: "lang", type: "language-switcher" }] } }
+    );
     const m = await drawDatum(definition, { controls: { languageLinks: { names: { fr: "Français" } } } });
     expect(bodyHtml(m)).toContain("Français");
   });
@@ -114,7 +151,20 @@ describe("locale codes named like Object.prototype members", () => {
 
 describe("the print page's running title", () => {
   const modelWith = (title: string): PrintModel =>
-    ({ title, dir: "ltr", page: { header: { start: [{ text: title }] }, footer: {}, titleOnFirstPage: true, journeyPageBreaks: false, scale: 1, size: "auto", margin: "16mm" }, words: { pageNumber: "Page {{page}} of {{pages}}" } }) as never;
+    ({
+      title,
+      dir: "ltr",
+      page: {
+        header: { start: [{ text: title }] },
+        footer: {},
+        titleOnFirstPage: true,
+        journeyPageBreaks: false,
+        scale: 1,
+        size: "auto",
+        margin: "16mm"
+      },
+      words: { pageNumber: "Page {{page}} of {{pages}}" }
+    }) as never;
 
   it.each(["\r", "\f", "\n", "\r\n", "\u0000", "\u000b", "\u007f"])("cannot end its CSS string with %j", (control) => {
     const css = printPageCss(modelWith(`A${control}} body{display:none} @page{ @top-left{content:"`), "");
@@ -147,7 +197,11 @@ describe("a notice from the host", () => {
 
   async function withNotice(notice: unknown): Promise<string> {
     unmountAll();
-    const m = await drawDatum(definitionOf([field as never]), {}, { featureOptions: { formNotices: { notice: () => notice as never } } });
+    const m = await drawDatum(
+      definitionOf([field as never]),
+      {},
+      { featureOptions: { formNotices: { notice: () => notice as never } } }
+    );
     return bodyHtml(m);
   }
 

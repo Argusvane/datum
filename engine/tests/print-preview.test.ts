@@ -27,7 +27,15 @@ function modelOf(extra: Partial<PrintModel> = {}, nodes: PrintNode[] = []): Prin
     locale: "en",
     lang: "en",
     dir: "ltr",
-    page: { size: "letter", margin: "16mm", titleOnFirstPage: true, scale: 1, journeyPageBreaks: false, header: { start: [{ text: "HEAD" }] }, footer: {} },
+    page: {
+      size: "letter",
+      margin: "16mm",
+      titleOnFirstPage: true,
+      scale: 1,
+      journeyPageBreaks: false,
+      header: { start: [{ text: "HEAD" }] },
+      footer: {}
+    },
     nodes,
     words: { notAnswered: "", chosen: "", rowNumber: "", required: "", pageNumber: "" },
     text: (key: string) => key,
@@ -35,13 +43,19 @@ function modelOf(extra: Partial<PrintModel> = {}, nodes: PrintNode[] = []): Prin
   } as unknown as PrintModel;
 }
 
-const preparedOf = (label: string, extra: Partial<PreparedPrint> = {}, model: PrintModel = modelOf()): PreparedPrint => ({ html: html(label), model, theme: "chosen", ...extra });
+const preparedOf = (
+  label: string,
+  extra: Partial<PreparedPrint> = {},
+  model: PrintModel = modelOf()
+): PreparedPrint => ({ html: html(label), model, theme: "chosen", ...extra });
 
 const noLayout: PrintMeasurer = () => ({ height: 0, blocks: [] });
 
 let mounted: HTMLElement | undefined;
 
-function mount(options: { words?: Partial<PrintPreviewWords>; measure?: PrintMeasurer; select?: (id: string) => void } = {}): PrintPreview {
+function mount(
+  options: { words?: Partial<PrintPreviewWords>; measure?: PrintMeasurer; select?: (id: string) => void } = {}
+): PrintPreview {
   const box = document.createElement("div");
   const sheet = document.createElement("div");
   box.append(sheet);
@@ -88,7 +102,13 @@ describe("the sheet's self-check", () => {
 
   it("keeps the chosen theme when its check is clean, and says nothing", async () => {
     const preview = mount();
-    const shown = await preview.show(preparedOf("CHOSEN", { selfCheck: () => [], fallback: () => ({ html: html("BASIC"), model: modelOf(), theme: "basic" }) }), "letter");
+    const shown = await preview.show(
+      preparedOf("CHOSEN", {
+        selfCheck: () => [],
+        fallback: () => ({ html: html("BASIC"), model: modelOf(), theme: "basic" })
+      }),
+      "letter"
+    );
     expect(bodyText(preview)).toBe("CHOSEN");
     expect(shown?.fellBack).toBeUndefined();
   });
@@ -124,14 +144,23 @@ describe("what a click on the sheet selects", () => {
     expect(selectableTarget(doc.getElementById("row"))).toBe("items");
     expect(selectableTarget(doc.getElementById("bare"))).toBeUndefined();
 
-    doc.getElementById("tab")!.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).MouseEvent("click", { bubbles: true, cancelable: true }));
-    doc.getElementById("row")!.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).MouseEvent("click", { bubbles: true, cancelable: true }));
+    doc
+      .getElementById("tab")!
+      .dispatchEvent(
+        new (doc.defaultView as unknown as typeof globalThis).MouseEvent("click", { bubbles: true, cancelable: true })
+      );
+    doc
+      .getElementById("row")!
+      .dispatchEvent(
+        new (doc.defaultView as unknown as typeof globalThis).MouseEvent("click", { bubbles: true, cancelable: true })
+      );
     expect(picked).toEqual(["tabs1", "items"]);
   });
 });
 
 describe("the accent lines and the strips", () => {
-  const section = (id: string, title: string): PrintNode => ({ kind: "section", id, title, from: "page", level: 1, children: [] }) as unknown as PrintNode;
+  const section = (id: string, title: string): PrintNode =>
+    ({ kind: "section", id, title, from: "page", level: 1, children: [] }) as unknown as PrintNode;
   const blocks = [
     { top: 0, height: 100, componentId: "name" },
     { top: 200, height: 100, breakBefore: true as const, componentId: "page:contact" },
@@ -141,28 +170,62 @@ describe("the accent lines and the strips", () => {
 
   it("names a section's break by its heading from the model, never by its internal id", async () => {
     const preview = mount({ measure: () => ({ height: 800, blocks }) });
-    const tabs = { kind: "section", id: "tabs1:tab-a", title: "Details", from: "tab", level: 1, children: [] } as unknown as PrintNode;
-    await preview.show(preparedOf("x", {}, modelOf({}, [section("page:contact", "Contact"), section("page:plain", ""), tabs])), "letter");
-    const labels = [...preview.frame.ownerDocument.querySelectorAll('[data-print-break="forced"] .break-label')].map((label) => label.textContent);
+    const tabs = {
+      kind: "section",
+      id: "tabs1:tab-a",
+      title: "Details",
+      from: "tab",
+      level: 1,
+      children: []
+    } as unknown as PrintNode;
+    await preview.show(
+      preparedOf("x", {}, modelOf({}, [section("page:contact", "Contact"), section("page:plain", ""), tabs])),
+      "letter"
+    );
+    const labels = [...preview.frame.ownerDocument.querySelectorAll('[data-print-break="forced"] .break-label')].map(
+      (label) => label.textContent
+    );
     expect(labels).toEqual(["New page: Contact", "New page: ", "New page: Details"]);
   });
 
   it("names a repeating section's row break by the row's legend, never by its internal id", async () => {
-    const preview = mount({ measure: () => ({ height: 800, blocks: [{ top: 0, height: 100, componentId: "lead" }, { top: 300, height: 100, breakBefore: true as const, componentId: "items#1" }] }) });
+    const preview = mount({
+      measure: () => ({
+        height: 800,
+        blocks: [
+          { top: 0, height: 100, componentId: "lead" },
+          { top: 300, height: 100, breakBefore: true as const, componentId: "items#1" }
+        ]
+      })
+    });
     const row = { kind: "group", id: "items#1", legend: "Row 2", level: 2, children: [] } as unknown as PrintNode;
     await preview.show(preparedOf("x", {}, modelOf({}, [row])), "letter");
-    const labels = [...preview.frame.ownerDocument.querySelectorAll('[data-print-break="forced"] .break-label')].map((label) => label.textContent);
+    const labels = [...preview.frame.ownerDocument.querySelectorAll('[data-print-break="forced"] .break-label')].map(
+      (label) => label.textContent
+    );
     expect(labels).toEqual(["New page: Row 2"]);
   });
 
   it("numbers the footer strip, at the sheet's foot, as the last page, and the header strip as the first", async () => {
-    const preview = mount({ measure: () => ({ height: 1500, blocks: [{ top: 0, height: 100 }, { top: 500, height: 100, breakBefore: true as const }, { top: 1000, height: 100, breakBefore: true as const }] }) });
+    const preview = mount({
+      measure: () => ({
+        height: 1500,
+        blocks: [
+          { top: 0, height: 100 },
+          { top: 500, height: 100, breakBefore: true as const },
+          { top: 1000, height: 100, breakBefore: true as const }
+        ]
+      })
+    });
     const counters = [{ text: "Page " }, { counter: "page" }, { text: " of " }, { counter: "pages" }];
-    const model = modelOf({ page: { ...modelOf().page, header: { start: counters }, footer: { start: counters } } } as unknown as Partial<PrintModel>);
+    const model = modelOf({
+      page: { ...modelOf().page, header: { start: counters }, footer: { start: counters } }
+    } as unknown as Partial<PrintModel>);
     const shown = await preview.show(preparedOf("x", {}, model), "letter");
     const pages = shown!.pagination.pages;
     expect(pages).toBeGreaterThan(1);
-    const text = (selector: string): string | null | undefined => preview.frame.ownerDocument.querySelector(selector)?.textContent;
+    const text = (selector: string): string | null | undefined =>
+      preview.frame.ownerDocument.querySelector(selector)?.textContent;
     expect(text("[data-print-header]")).toBe(`Page 1 of ${pages}`);
     expect(text("[data-print-footer]")).toBe(`Page ${pages} of ${pages}`);
   });
@@ -180,9 +243,24 @@ describe("the accent lines and the strips", () => {
 });
 
 describe("the hover and selection boxes", () => {
-  const rectOf = (top: number, height: number): (() => DOMRect) => () => ({ top, height, left: 0, width: 100, right: 100, bottom: top + height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+  const rectOf =
+    (top: number, height: number): (() => DOMRect) =>
+    () =>
+      ({
+        top,
+        height,
+        left: 0,
+        width: 100,
+        right: 100,
+        bottom: top + height,
+        x: 0,
+        y: top,
+        toJSON: () => ({})
+      }) as DOMRect;
   const hover = (doc: Document, id: string): void => {
-    doc.getElementById(id)!.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).MouseEvent("mouseover", { bubbles: true }));
+    doc
+      .getElementById(id)!
+      .dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).MouseEvent("mouseover", { bubbles: true }));
   };
 
   it("outline a tab section, which has no wrapper of its own, over its sections' union", async () => {
@@ -206,8 +284,25 @@ describe("the hover and selection boxes", () => {
 
   it("outlines a steps container, which has no wrapper either, over its step sections", async () => {
     const preview = mount();
-    const step = (id: string): PrintNode => ({ kind: "section", id, title: id, from: "step", container: "steps1", level: 1, children: [] }) as unknown as PrintNode;
-    const other = { kind: "section", id: "elsewhere", title: "", from: "step", container: "steps2", level: 1, children: [] } as unknown as PrintNode;
+    const step = (id: string): PrintNode =>
+      ({
+        kind: "section",
+        id,
+        title: id,
+        from: "step",
+        container: "steps1",
+        level: 1,
+        children: []
+      }) as unknown as PrintNode;
+    const other = {
+      kind: "section",
+      id: "elsewhere",
+      title: "",
+      from: "step",
+      container: "steps2",
+      level: 1,
+      children: []
+    } as unknown as PrintNode;
     await preview.show(preparedOf("x", {}, modelOf({}, [step("s1"), step("s2"), other])), "letter");
     const doc = preview.frame.contentDocument!;
     doc.body.innerHTML = `<section data-component-id="s1"></section><section data-component-id="s2"></section><section data-component-id="elsewhere"></section>`;
@@ -228,7 +323,17 @@ describe("measuring the document", () => {
     const doc = document.implementation.createHTMLDocument("p");
     doc.body.innerHTML = `<div class="datum-print"><section class="datum-print__break-before" data-component-id="group"><div class="datum-print__field" data-component-id="a"></div><div class="datum-print__field" data-component-id="b"></div></section><div class="datum-print__field" data-component-id="c"></div></div>`;
     for (const element of Array.from(doc.querySelectorAll<HTMLElement>("*"))) {
-      element.getBoundingClientRect = () => ({ top: 0, height: 10, left: 0, width: 10, right: 10, bottom: 10, x: 0, y: 0, toJSON: () => ({}) });
+      element.getBoundingClientRect = () => ({
+        top: 0,
+        height: 10,
+        left: 0,
+        width: 10,
+        right: 10,
+        bottom: 10,
+        x: 0,
+        y: 0,
+        toJSON: () => ({})
+      });
     }
     const measured = measurePrintDocument(doc, 0);
     expect(measured.blocks.map((block) => [block.componentId, block.container === true])).toEqual([

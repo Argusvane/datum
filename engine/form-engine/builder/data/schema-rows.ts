@@ -191,7 +191,10 @@ export function buildSchemaTable(root: ComponentNode, options: SchemaTableOption
     journey.pages.forEach((page, pageIndex) => {
       const key = `${journey.id}/${page.id}`;
       const ids = journeyPageFormIds(page);
-      const title = text(page.title) ?? (ids[0] !== undefined ? labelOf(ids[0]) : undefined) ?? words.text("schemaRows.page", { number: pageIndex + 1 });
+      const title =
+        text(page.title) ??
+        (ids[0] !== undefined ? labelOf(ids[0]) : undefined) ??
+        words.text("schemaRows.page", { number: pageIndex + 1 });
       pages.push({ id: `page:${key}`, label: title, group: journeyName });
       for (const id of ids) {
         pagesOf.set(id, [...(pagesOf.get(id) ?? []), key]);
@@ -216,7 +219,13 @@ export function buildSchemaTable(root: ComponentNode, options: SchemaTableOption
     const calculated = own.value !== undefined;
     const ruleShown = chain.some((id) => rulesOf(nodeById.get(id)).visibleWhen !== undefined);
     const requiredWhen = ruleExpression(own.requiredWhen);
-    const required: SchemaRequired = calculated ? "calculated" : node.required ? "yes" : requiredWhen !== undefined ? "when" : "no";
+    const required: SchemaRequired = calculated
+      ? "calculated"
+      : node.required
+        ? "yes"
+        : requiredWhen !== undefined
+          ? "when"
+          : "no";
     const requiredText =
       required === "calculated"
         ? "—"

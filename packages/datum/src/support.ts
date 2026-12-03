@@ -9,7 +9,8 @@ import {
   kernelStructureLimits,
   kernelStructureLocaleMax,
   kernelStructureMessage,
-  validateJourneyShape, validatePdfLayout,
+  validateJourneyShape,
+  validatePdfLayout,
   type ComponentNode,
   type FormDefinition,
   type StorageLike
@@ -22,8 +23,7 @@ import {
  */
 const NoopElementBase = class {} as unknown as typeof HTMLElement;
 
-export const ElementBase: typeof HTMLElement =
-  typeof HTMLElement === "undefined" ? NoopElementBase : HTMLElement;
+export const ElementBase: typeof HTMLElement = typeof HTMLElement === "undefined" ? NoopElementBase : HTMLElement;
 
 export function canDefineCustomElements(): boolean {
   return typeof customElements !== "undefined";
@@ -76,12 +76,7 @@ export interface DatumWarningDetail {
 }
 
 /** Dispatches a `bubbles` + `composed` custom event from an element; returns `false` when cancelled. */
-export function emit<T>(
-  host: HTMLElement,
-  type: string,
-  detail: T,
-  options: { cancelable?: boolean } = {}
-): boolean {
+export function emit<T>(host: HTMLElement, type: string, detail: T, options: { cancelable?: boolean } = {}): boolean {
   return host.dispatchEvent(
     new CustomEvent<T>(type, {
       detail,
@@ -124,7 +119,13 @@ export function reportWarning(host: HTMLElement, detail: DatumWarningDetail): vo
  * silently, and the same unresolved id is not reported again until it has resolved in
  * between (the caller deletes the key from `reported` when it does).
  */
-export function reportUnresolved(host: HTMLElement, reported: Set<string>, key: string, error: unknown, code: string): void {
+export function reportUnresolved(
+  host: HTMLElement,
+  reported: Set<string>,
+  key: string,
+  error: unknown,
+  code: string
+): void {
   if (reported.has(key)) {
     return;
   }
@@ -188,9 +189,7 @@ export function toFormDefinition(input: unknown): FormDefinition {
     ...definition,
     id: typeof definition.id === "string" && definition.id ? definition.id : DEFAULT_FORM_IDENTITY.id,
     version:
-      typeof definition.version === "string" && definition.version
-        ? definition.version
-        : DEFAULT_FORM_IDENTITY.version,
+      typeof definition.version === "string" && definition.version ? definition.version : DEFAULT_FORM_IDENTITY.version,
     schemaVersion:
       typeof definition.schemaVersion === "string" && definition.schemaVersion
         ? definition.schemaVersion
@@ -224,7 +223,11 @@ export function formDefinitionProblem(definition: FormDefinition): string | unde
  * the builder cannot use still loads: its side leaves that out and says so.
  */
 export function definitionLoadProblem(definition: FormDefinition): string | undefined {
-  return depthProblem(definition) ?? nestingProblem(definition) ?? structureProblem(definition as unknown as Record<string, unknown>);
+  return (
+    depthProblem(definition) ??
+    nestingProblem(definition) ??
+    structureProblem(definition as unknown as Record<string, unknown>)
+  );
 }
 
 /**
@@ -236,7 +239,11 @@ export function definitionLoadProblem(definition: FormDefinition): string | unde
  * says.
  */
 export function definitionTreeProblem(definition: FormDefinition): string | undefined {
-  return definitionShapeProblem(definition) ?? nestingProblem(definition) ?? structureProblem(definition as unknown as Record<string, unknown>);
+  return (
+    definitionShapeProblem(definition) ??
+    nestingProblem(definition) ??
+    structureProblem(definition as unknown as Record<string, unknown>)
+  );
 }
 
 /**
@@ -377,7 +384,8 @@ function definitionDepthProblem(root: unknown, journey?: unknown): string | unde
  * one id are among those: the form opens and the Problems list names the twins, since an author
  * can only put that right with the form in front of them.
  */
-const STRUCTURE_REFUSALS = /\.tooMany$|^definition\.tooManyComponents$|^component\.id\.invalid$|\.prototype$|\.tooLong$/;
+const STRUCTURE_REFUSALS =
+  /\.tooMany$|^definition\.tooManyComponents$|^component\.id\.invalid$|\.prototype$|\.tooLong$/;
 
 function structureProblem(definition: Record<string, unknown>): string | undefined {
   const found = kernelStructureCheck(definition, undefined);
@@ -451,7 +459,9 @@ function localizationProblem(value: unknown): string | undefined {
   const long = value.supportedLocales.findIndex(
     (entry: unknown) => (entry as { code: string }).code.trim().length > kernelStructureLocaleMax()
   );
-  return long < 0 ? undefined : `localization.supportedLocales[${long}] is longer than ${kernelStructureLocaleMax()} characters`;
+  return long < 0
+    ? undefined
+    : `localization.supportedLocales[${long}] is longer than ${kernelStructureLocaleMax()} characters`;
 }
 
 /**
@@ -539,8 +549,14 @@ export function unknownBuilderFeatureTokens(value: string | readonly string[] | 
   if (value === undefined || value === null) {
     return [];
   }
-  const known = new Set<string>([...BUILDER_FEATURES, ...BUILDER_FEATURE_PRESETS, ...BUILDER_FEATURES.map((feature) => `-${feature}`)]);
-  const words = (typeof value === "string" ? value.split(/[\s,]+/) : value.flatMap((entry) => String(entry).split(/[\s,]+/)))
+  const known = new Set<string>([
+    ...BUILDER_FEATURES,
+    ...BUILDER_FEATURE_PRESETS,
+    ...BUILDER_FEATURES.map((feature) => `-${feature}`)
+  ]);
+  const words = (
+    typeof value === "string" ? value.split(/[\s,]+/) : value.flatMap((entry) => String(entry).split(/[\s,]+/))
+  )
     .map((word) => word.trim().toLowerCase())
     .filter((word) => word !== "" && !known.has(word));
   return [...new Set(words)];
@@ -562,7 +578,12 @@ export function utf8Length(text: string): number {
       bytes += 1;
     } else if (unit < 0x800) {
       bytes += 2;
-    } else if (unit >= 0xd800 && unit <= 0xdbff && index + 1 < text.length && (text.charCodeAt(index + 1) & 0xfc00) === 0xdc00) {
+    } else if (
+      unit >= 0xd800 &&
+      unit <= 0xdbff &&
+      index + 1 < text.length &&
+      (text.charCodeAt(index + 1) & 0xfc00) === 0xdc00
+    ) {
       // A surrogate pair is one code point of four bytes.
       bytes += 4;
       index += 1;
@@ -578,7 +599,10 @@ export function toDefinitionByteLimit(value: string): number {
   const trimmed = value.trim();
   const bytes = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
   if (!Number.isSafeInteger(bytes) || bytes <= 0) {
-    throw new DatumCodedError("max-definition-bytes.invalid", `max-definition-bytes must be a whole number of bytes above 0, not "${value}"`);
+    throw new DatumCodedError(
+      "max-definition-bytes.invalid",
+      `max-definition-bytes must be a whole number of bytes above 0, not "${value}"`
+    );
   }
   return bytes;
 }
@@ -595,7 +619,10 @@ export function isDefinitionByteLimit(value: unknown): value is number {
  * as a function, the cap is read when the response arrives and as each chunk does, so a cap the
  * page sets after asking (an attribute written after `src` in the markup) still applies.
  */
-export async function fetchJson(url: string, maxBytes: number | (() => number) = MAX_DEFINITION_BYTES): Promise<unknown> {
+export async function fetchJson(
+  url: string,
+  maxBytes: number | (() => number) = MAX_DEFINITION_BYTES
+): Promise<unknown> {
   const cap = typeof maxBytes === "function" ? maxBytes : () => maxBytes;
   const response = await fetch(url);
   if (!response.ok) {
@@ -721,7 +748,12 @@ export function absoluteModuleAttribute(value: string): string {
  * (`data:`, `javascript:`) is never taken. The properties are not held to this: a script that
  * assigns one already runs on the page. `undefined` when the URL may be used.
  */
-export function attributeOriginProblem(host: HTMLElement, attribute: string, property: string, url: string): string | undefined {
+export function attributeOriginProblem(
+  host: HTMLElement,
+  attribute: string,
+  property: string,
+  url: string
+): string | undefined {
   let origin: string;
   let scheme: string;
   try {

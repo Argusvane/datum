@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createPdfTemplateDesigner, followRenameInTemplateTree, widgetNodeId } from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
-import { pdfConditionFieldOptions, pdfLayoutConditionFindings } from "../form-engine/builder/pdf-designer/layout-conditions.js";
-import { PDF_DOCUMENT_COMPONENT_TYPE, type PdfGeneratedLayout, type PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  createPdfTemplateDesigner,
+  followRenameInTemplateTree,
+  widgetNodeId
+} from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
+import {
+  pdfConditionFieldOptions,
+  pdfLayoutConditionFindings
+} from "../form-engine/builder/pdf-designer/layout-conditions.js";
+import {
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  type PdfGeneratedLayout,
+  type PdfTemplateLayout
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
-import { PDF_AREA_COMPONENT_TYPE, PDF_TEMPLATE_AREAS_SLOT, PDF_TEMPLATE_WIDGETS_SLOT, PDF_WIDGET_COMPONENT_TYPE } from "../form-engine/render/pdf/pdf-template-components.js";
+import {
+  PDF_AREA_COMPONENT_TYPE,
+  PDF_TEMPLATE_AREAS_SLOT,
+  PDF_TEMPLATE_WIDGETS_SLOT,
+  PDF_WIDGET_COMPONENT_TYPE
+} from "../form-engine/render/pdf/pdf-template-components.js";
 
 const FORM: ComponentNode = {
   id: "root",
@@ -21,7 +37,13 @@ const FORM: ComponentNode = {
   }
 };
 
-const TEMPLATE = { storage: "url", name: "paper.pdf", type: "application/pdf", size: 3072, ref: "/templates/paper.pdf" };
+const TEMPLATE = {
+  storage: "url",
+  name: "paper.pdf",
+  type: "application/pdf",
+  size: 3072,
+  ref: "/templates/paper.pdf"
+};
 
 const INSPECTION: PdfTemplateInfo = {
   pageCount: 2,
@@ -30,9 +52,31 @@ const INSPECTION: PdfTemplateInfo = {
     { index: 2, width: 612, height: 792 }
   ],
   fields: [
-    { name: "Full Name", kind: "text", page: 1, rect: { x: 250, y: 660, width: 300, height: 22 }, readOnly: false, required: false },
-    { name: "Subscribe", kind: "checkbox", page: 1, rect: { x: 250, y: 500, width: 14, height: 14 }, exportValues: ["Yes"], readOnly: false, required: false },
-    { name: "Sign here", kind: "signature", page: 2, rect: { x: 50, y: 50, width: 200, height: 40 }, readOnly: false, required: false }
+    {
+      name: "Full Name",
+      kind: "text",
+      page: 1,
+      rect: { x: 250, y: 660, width: 300, height: 22 },
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Subscribe",
+      kind: "checkbox",
+      page: 1,
+      rect: { x: 250, y: 500, width: 14, height: 14 },
+      exportValues: ["Yes"],
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Sign here",
+      kind: "signature",
+      page: 2,
+      rect: { x: 50, y: 50, width: 200, height: 40 },
+      readOnly: false,
+      required: false
+    }
   ],
   hasXfa: false,
   encrypted: false
@@ -67,7 +111,17 @@ describe("createPdfTemplateDesigner", () => {
           // A mapping over a field this PDF lacks: carried into no widget, and dropped from the layout.
           { pdfField: "Old Name", source: { kind: "component", componentId: "fullName" } }
         ],
-        areas: [{ id: "area_1", label: "Stamp", page: 2, rect: { x: 10, y: 20, width: 100, height: 30 }, source: { kind: "literal", value: "APPROVED" }, draw: { kind: "text", bold: true }, field: { name: "stamp", required: true } }]
+        areas: [
+          {
+            id: "area_1",
+            label: "Stamp",
+            page: 2,
+            rect: { x: 10, y: 20, width: 100, height: 30 },
+            source: { kind: "literal", value: "APPROVED" },
+            draw: { kind: "text", bold: true },
+            field: { name: "stamp", required: true }
+          }
+        ]
       }),
       inspection: INSPECTION,
       formRoot: FORM
@@ -79,22 +133,42 @@ describe("createPdfTemplateDesigner", () => {
     expect(widgets.map((node) => node.id)).toEqual(["widget_full_name", "widget_subscribe", "widget_sign_here"]);
     expect(widgets[0]).toMatchObject({
       type: PDF_WIDGET_COMPONENT_TYPE,
-      configuration: { pdfField: "Full Name", label: "Full Name", kind: "text", page: 1, source: { kind: "component", componentId: "fullName" }, format: { kind: "text" } }
+      configuration: {
+        pdfField: "Full Name",
+        label: "Full Name",
+        kind: "text",
+        page: 1,
+        source: { kind: "component", componentId: "fullName" },
+        format: { kind: "text" }
+      }
     });
     expect(widgets[1]!.configuration).toMatchObject({ source: { kind: "" } });
     const areas = root.children![PDF_TEMPLATE_AREAS_SLOT]!;
     expect(areas[0]).toMatchObject({
       id: "area_1",
       type: PDF_AREA_COMPONENT_TYPE,
-      configuration: { label: "Stamp", page: 2, rect: { x: 10, y: 20, width: 100, height: 30 }, source: { kind: "literal", value: "APPROVED" }, draw: { kind: "text", bold: true }, field: { enabled: true, name: "stamp", required: true } }
+      configuration: {
+        label: "Stamp",
+        page: 2,
+        rect: { x: 10, y: 20, width: 100, height: 30 },
+        source: { kind: "literal", value: "APPROVED" },
+        draw: { kind: "text", bold: true },
+        field: { enabled: true, name: "stamp", required: true }
+      }
     });
     // The palette offers an area; the widgets are the PDF's own and never on it. Their definitions say so.
     expect(designer.builderOptions.componentTypes!.map((entry) => entry.type)).toEqual([PDF_AREA_COMPONENT_TYPE]);
-    const widgetDefinition = designer.builderOptions.componentDefinitions!.find((definition) => definition.type === PDF_WIDGET_COMPONENT_TYPE);
+    const widgetDefinition = designer.builderOptions.componentDefinitions!.find(
+      (definition) => definition.type === PDF_WIDGET_COMPONENT_TYPE
+    );
     expect(widgetDefinition?.fixed).toBe(true);
     // The signature field is offered for the root's signature choice.
-    const rootDefinition = designer.builderOptions.componentDefinitions!.find((definition) => definition.type === "pdf-template");
-    const signatureField = rootDefinition?.propertyEditor?.fields?.find((field) => field.propertyPath === "signature.field");
+    const rootDefinition = designer.builderOptions.componentDefinitions!.find(
+      (definition) => definition.type === "pdf-template"
+    );
+    const signatureField = rootDefinition?.propertyEditor?.fields?.find(
+      (field) => field.propertyPath === "signature.field"
+    );
     expect(signatureField?.choices?.map((choice) => choice.value)).toEqual(["", "Sign here"]);
     expect(designer.widgetIdFor("Subscribe")).toBe("widget_subscribe");
     expect(designer.fieldNameOf("widget_sign_here")).toBe("Sign here");
@@ -104,8 +178,20 @@ describe("createPdfTemplateDesigner", () => {
     const folded = designer.layoutFrom(root);
     expect(folded).toEqual(
       layout({
-        fields: [{ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" }, format: { kind: "text" } }],
-        areas: [{ id: "area_1", label: "Stamp", page: 2, rect: { x: 10, y: 20, width: 100, height: 30 }, source: { kind: "literal", value: "APPROVED" }, draw: { bold: true }, field: { name: "stamp", required: true } }]
+        fields: [
+          { pdfField: "Full Name", source: { kind: "component", componentId: "fullName" }, format: { kind: "text" } }
+        ],
+        areas: [
+          {
+            id: "area_1",
+            label: "Stamp",
+            page: 2,
+            rect: { x: 10, y: 20, width: 100, height: 30 },
+            source: { kind: "literal", value: "APPROVED" },
+            draw: { bold: true },
+            field: { name: "stamp", required: true }
+          }
+        ]
       })
     );
     expect(designer.mappedFieldsOf(root)).toEqual(new Set(["Full Name"]));
@@ -136,10 +222,14 @@ describe("createPdfTemplateDesigner", () => {
     expect(() => controller.remove("widget_full_name")).toThrow(/cannot be removed/);
 
     // An area drawn on a page: one add, with its page and rectangle, in the areas slot.
-    controller.add(PDF_AREA_COMPONENT_TYPE, "template", PDF_TEMPLATE_AREAS_SLOT, { configuration: { page: 2, rect: { x: 30, y: 40, width: 200, height: 14 } } });
+    controller.add(PDF_AREA_COMPONENT_TYPE, "template", PDF_TEMPLATE_AREAS_SLOT, {
+      configuration: { page: 2, rect: { x: 30, y: 40, width: 200, height: 14 } }
+    });
     const areaId = controller.selectedComponentId()!;
     expect(areaId).toMatch(/^pdf-area_\d+$/);
-    expect(current().areas).toEqual([{ id: areaId, page: 2, rect: { x: 30, y: 40, width: 200, height: 14 }, source: { kind: "literal", value: null } }]);
+    expect(current().areas).toEqual([
+      { id: areaId, page: 2, rect: { x: 30, y: 40, width: 200, height: 14 }, source: { kind: "literal", value: null } }
+    ]);
     // The palette's add lands in the areas slot too, though the widgets slot comes first.
     controller.add(PDF_AREA_COMPONENT_TYPE);
     expect(controller.snapshot().children![PDF_TEMPLATE_AREAS_SLOT]!.length).toBe(2);
@@ -153,7 +243,14 @@ describe("createPdfTemplateDesigner", () => {
     controller.setProperty(areaId, "field.enabled", true);
     controller.setProperty(areaId, "field.readOnly", false);
     expect(current().areas).toEqual([
-      { id: areaId, page: 2, rect: { x: 62, y: 40, width: 200, height: 14 }, source: { kind: "component", componentId: "subscribe" }, draw: { kind: "check" }, field: {} }
+      {
+        id: areaId,
+        page: 2,
+        rect: { x: 62, y: 40, width: 200, height: 14 },
+        source: { kind: "component", componentId: "subscribe" },
+        draw: { kind: "check" },
+        field: {}
+      }
     ]);
     // Drafts show on the pages before Save, and the layout waits.
     controller.select(areaId);
@@ -174,7 +271,9 @@ describe("createPdfTemplateDesigner", () => {
     const root = designer.builderOptions.initialRoot!;
     expect(root.children![PDF_TEMPLATE_WIDGETS_SLOT]).toEqual([]);
     expect(designer.builderOptions.componentTypes).toEqual([]);
-    expect(designer.layoutFrom(root)).toEqual(layout({ options: { flatten: true }, conformance: { pdfa: "2b" }, accessibility: { tagged: false } }));
+    expect(designer.layoutFrom(root)).toEqual(
+      layout({ options: { flatten: true }, conformance: { pdfa: "2b" }, accessibility: { tagged: false } })
+    );
 
     const controller = new BuilderController();
     controller.setOptions(designer.builderOptions);
@@ -197,7 +296,10 @@ describe("createPdfTemplateDesigner", () => {
       inspection: INSPECTION,
       formRoot: FORM
     });
-    expect(designer.layoutFrom(designer.builderOptions.initialRoot!).signature).toEqual({ field: "Sign here", appearance: false });
+    expect(designer.layoutFrom(designer.builderOptions.initialRoot!).signature).toEqual({
+      field: "Sign here",
+      appearance: false
+    });
 
     const controller = new BuilderController();
     controller.setOptions(designer.builderOptions);
@@ -209,7 +311,10 @@ describe("createPdfTemplateDesigner", () => {
   it("round-trips the layout's when and any root key it has no box for: nothing is lost on the first edit", () => {
     const quebec = 'province = "QC"';
     // A key from a later layout version, say — the designer has no box for it, and keeps it.
-    const conditional = { ...layout({ when: quebec, options: { flatten: true } }), futureKey: { keep: [1, 2] } } as PdfTemplateLayout;
+    const conditional = {
+      ...layout({ when: quebec, options: { flatten: true } }),
+      futureKey: { keep: [1, 2] }
+    } as PdfTemplateLayout;
     const designer = createPdfTemplateDesigner({ layout: conditional, inspection: INSPECTION, formRoot: FORM });
     const root = designer.builderOptions.initialRoot!;
     // Seeded on the root, where the Rules tab edits it; the catalog's copy is the layout as it came.
@@ -231,7 +336,10 @@ describe("createPdfTemplateDesigner", () => {
     expect(designer.layoutFrom(controller.snapshot())).not.toHaveProperty("when");
     // What the tree holds as its structure never comes back from the root's settings.
     controller.setProperty("template", "fields", "not the mappings");
-    expect(designer.layoutFrom(controller.snapshot()).fields.map((mapping) => mapping.pdfField)).toEqual(["Full Name", "Subscribe"]);
+    expect(designer.layoutFrom(controller.snapshot()).fields.map((mapping) => mapping.pdfField)).toEqual([
+      "Full Name",
+      "Subscribe"
+    ]);
   });
 
   it("follows a form rename into the open tree's field and area formulas, and lists the ones that do not parse", () => {
@@ -241,7 +349,16 @@ describe("createPdfTemplateDesigner", () => {
           { pdfField: "Full Name", source: { kind: "expression", expression: "fullName + 1" } },
           { pdfField: "Subscribe", source: { kind: "expression", expression: "fullName = " } }
         ],
-        areas: [{ id: "area_1", label: "Stamp", page: 2, rect: { x: 10, y: 20, width: 100, height: 30 }, source: { kind: "expression", expression: "fullName" }, draw: { kind: "text" } }]
+        areas: [
+          {
+            id: "area_1",
+            label: "Stamp",
+            page: 2,
+            rect: { x: 10, y: 20, width: 100, height: 30 },
+            source: { kind: "expression", expression: "fullName" },
+            draw: { kind: "text" }
+          }
+        ]
       }),
       inspection: INSPECTION,
       formRoot: FORM
@@ -252,14 +369,18 @@ describe("createPdfTemplateDesigner", () => {
     expect(followed.changed).toBe(true);
     expect(followed.unparsed).toEqual([{ nodeId: "widget_subscribe", formula: "fullName = " }]);
     const folded = designer.layoutFrom(controller.snapshot());
-    expect(folded.fields.map((mapping) => (mapping.source as { expression?: unknown }).expression)).toEqual(["name + 1", "fullName = "]);
+    expect(folded.fields.map((mapping) => (mapping.source as { expression?: unknown }).expression)).toEqual([
+      "name + 1",
+      "fullName = "
+    ]);
     expect((folded.areas?.[0]?.source as { expression?: unknown }).expression).toBe("name");
     expect(followRenameInTemplateTree(controller, "fullName", "name").changed).toBe(false);
   });
 });
 
 describe("a source naming something the form no longer has", () => {
-  const widgetOf = (tree: ComponentNode): ComponentNode => tree.children![PDF_TEMPLATE_WIDGETS_SLOT]!.find((n) => n.type === PDF_WIDGET_COMPONENT_TYPE)!;
+  const widgetOf = (tree: ComponentNode): ComponentNode =>
+    tree.children![PDF_TEMPLATE_WIDGETS_SLOT]!.find((n) => n.type === PDF_WIDGET_COMPONENT_TYPE)!;
   const designerFor = (source: unknown) =>
     createPdfTemplateDesigner({
       layout: layout({ fields: [{ pdfField: "Full Name", source: source as never }] }),
@@ -288,7 +409,12 @@ describe("a source naming something the form no longer has", () => {
   });
 
   it("knows a data key as a name the form holds", () => {
-    const form: ComponentNode = { ...FORM, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name", dataKey: "applicant" } }] } };
+    const form: ComponentNode = {
+      ...FORM,
+      children: {
+        content: [{ id: "fullName", type: "text", configuration: { label: "Full name", dataKey: "applicant" } }]
+      }
+    };
     const designer = createPdfTemplateDesigner({
       layout: layout({ fields: [{ pdfField: "Full Name", source: { kind: "path", path: "applicant" } }] }),
       inspection: INSPECTION,
@@ -324,7 +450,11 @@ describe("a source naming something the form no longer has", () => {
 });
 
 describe("a widget or an area filled from a saved path or a formula", () => {
-  const setup = (fields: PdfTemplateLayout["fields"] = [{ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" } }]) => {
+  const setup = (
+    fields: PdfTemplateLayout["fields"] = [
+      { pdfField: "Full Name", source: { kind: "component", componentId: "fullName" } }
+    ]
+  ) => {
     const designer = createPdfTemplateDesigner({ layout: layout({ fields }), inspection: INSPECTION, formRoot: FORM });
     const controller = new BuilderController();
     // As the PDF mode wires them (pdf-builder-mode.ts).
@@ -336,8 +466,18 @@ describe("a widget or an area filled from a saved path or a formula", () => {
 
   it("offers Value path and Formula beside the existing kinds", () => {
     const { controller } = setup();
-    const kind = controller.inspectorModel("widget_full_name")!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "source.kind")!;
-    expect(kind.choices.map((choice) => choice.value)).toEqual(["", "component", "template", "literal", "path", "expression"]);
+    const kind = controller
+      .inspectorModel("widget_full_name")!
+      .sections.flatMap((section) => section.fields)
+      .find((field) => field.propertyPath === "source.kind")!;
+    expect(kind.choices.map((choice) => choice.value)).toEqual([
+      "",
+      "component",
+      "template",
+      "literal",
+      "path",
+      "expression"
+    ]);
   });
 
   it("draws the path box only for a path source, with the saved paths as suggestions, and stores the path", () => {
@@ -346,11 +486,17 @@ describe("a widget or an area filled from a saved path or a formula", () => {
     controller.setProperty("widget_subscribe", "source.kind", "path");
     expect(fieldIds(controller, "widget_subscribe")).toContain("source.path");
     expect(fieldIds(controller, "widget_subscribe")).not.toContain("source.expression");
-    const box = controller.inspectorModel("widget_subscribe")!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "source.path")!;
+    const box = controller
+      .inspectorModel("widget_subscribe")!
+      .sections.flatMap((section) => section.fields)
+      .find((field) => field.propertyPath === "source.path")!;
     expect(box.control).toBe("text");
     expect(box.suggestions?.map((choice) => choice.value)).toEqual(["fullName", "subscribe"]);
     controller.setProperty("widget_subscribe", "source.path", "fullName.first");
-    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "path", path: "fullName.first" });
+    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "path",
+      path: "fullName.first"
+    });
   });
 
   it("lints a typed path the form does not save, as it is typed, and not one it does", () => {
@@ -359,13 +505,18 @@ describe("a widget or an area filled from a saved path or a formula", () => {
     controller.setProperty("widget_subscribe", "source.kind", "path");
     controller.setDraftProperty("widget_subscribe", "source.path", "nope.here");
     const noteFor = (id: string) => controller.notesOf(id).filter((note) => note.target === "source.path");
-    expect(noteFor("widget_subscribe").map((note) => note.message)).toEqual([expect.stringContaining('saves nothing at "nope"')]);
+    expect(noteFor("widget_subscribe").map((note) => note.message)).toEqual([
+      expect.stringContaining('saves nothing at "nope"')
+    ]);
     controller.setDraftProperty("widget_subscribe", "source.path", "fullName");
     expect(noteFor("widget_subscribe")).toEqual([]);
     // Free typing is allowed: the lint never holds a draft back.
     controller.setDraftProperty("widget_subscribe", "source.path", "nope.here");
     expect(controller.problemsOf("widget_subscribe")).toEqual([]);
-    expect(designer.layoutFrom(controller.previewSnapshot()).fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "path", path: "nope.here" });
+    expect(
+      designer.layoutFrom(controller.previewSnapshot()).fields.find((mapping) => mapping.pdfField === "Subscribe")
+        ?.source
+    ).toEqual({ kind: "path", path: "nope.here" });
   });
 
   it("draws the formula box only for a formula source and stores the formula string, the shapes the fill accepts", () => {
@@ -373,12 +524,21 @@ describe("a widget or an area filled from a saved path or a formula", () => {
     controller.setProperty("widget_subscribe", "source.kind", "expression");
     expect(fieldIds(controller, "widget_subscribe")).toContain("source.expression");
     expect(fieldIds(controller, "widget_subscribe")).not.toContain("source.path");
-    const box = controller.inspectorModel("widget_subscribe")!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "source.expression")!;
+    const box = controller
+      .inspectorModel("widget_subscribe")!
+      .sections.flatMap((section) => section.fields)
+      .find((field) => field.propertyPath === "source.expression")!;
     expect(box.control).toBe("formula");
     controller.setProperty("widget_subscribe", "source.expression", "upper(fullName)");
-    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "expression", expression: "upper(fullName)" });
+    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "expression",
+      expression: "upper(fullName)"
+    });
     controller.setProperty("widget_subscribe", "source.expression", { formula: "fullName", run: "server" });
-    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "expression", expression: { formula: "fullName", run: "server" } });
+    expect(current().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "expression",
+      expression: { formula: "fullName", run: "server" }
+    });
     // Cleared, nothing fills it.
     controller.setProperty("widget_subscribe", "source.expression", undefined);
     expect(current().fields.map((mapping) => mapping.pdfField)).toEqual(["Full Name"]);
@@ -395,14 +555,26 @@ describe("a widget or an area filled from a saved path or a formula", () => {
   });
 
   it("keeps the other binding fields when the kind changes, and writes only the chosen kind's", () => {
-    const { controller, current } = setup([{ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" }, checkedValue: "Yes", format: { kind: "text" } }]);
+    const { controller, current } = setup([
+      {
+        pdfField: "Full Name",
+        source: { kind: "component", componentId: "fullName" },
+        checkedValue: "Yes",
+        format: { kind: "text" }
+      }
+    ]);
     controller.setProperty("widget_full_name", "source.kind", "path");
     controller.setProperty("widget_full_name", "source.path", "fullName");
     controller.setProperty("widget_full_name", "source.kind", "expression");
     controller.setProperty("widget_full_name", "source.expression", "fullName");
     expect(controller.getProperty("widget_full_name", "source.componentId")).toBe("fullName");
     expect(controller.getProperty("widget_full_name", "source.path")).toBe("fullName");
-    expect(current().fields[0]).toEqual({ pdfField: "Full Name", source: { kind: "expression", expression: "fullName" }, checkedValue: "Yes", format: { kind: "text" } });
+    expect(current().fields[0]).toEqual({
+      pdfField: "Full Name",
+      source: { kind: "expression", expression: "fullName" },
+      checkedValue: "Yes",
+      format: { kind: "text" }
+    });
     controller.setProperty("widget_full_name", "source.kind", "path");
     expect(current().fields[0]?.source).toEqual({ kind: "path", path: "fullName" });
     controller.setProperty("widget_full_name", "source.kind", "component");
@@ -411,7 +583,9 @@ describe("a widget or an area filled from a saved path or a formula", () => {
 
   it("offers the same two kinds on an area", () => {
     const { controller, current } = setup();
-    controller.add(PDF_AREA_COMPONENT_TYPE, "template", PDF_TEMPLATE_AREAS_SLOT, { configuration: { page: 1, rect: { x: 10, y: 10, width: 100, height: 14 } } });
+    controller.add(PDF_AREA_COMPONENT_TYPE, "template", PDF_TEMPLATE_AREAS_SLOT, {
+      configuration: { page: 1, rect: { x: 10, y: 10, width: 100, height: 14 } }
+    });
     const areaId = controller.selectedComponentId()!;
     controller.setProperty(areaId, "source.kind", "expression");
     expect(fieldIds(controller, areaId)).toContain("source.expression");
@@ -446,13 +620,20 @@ describe("a data grid in the form the template maps from", () => {
     children: { content: [GRID_FORM.children!.content![0]!, { ...GRID_FORM.children!.content![1]!, type: "panel" }] }
   };
   const designerFor = (formRoot: ComponentNode, source: unknown) =>
-    createPdfTemplateDesigner({ layout: layout({ fields: [{ pdfField: "Full Name", source: source as never }] }), inspection: INSPECTION, formRoot });
+    createPdfTemplateDesigner({
+      layout: layout({ fields: [{ pdfField: "Full Name", source: source as never }] }),
+      inspection: INSPECTION,
+      formRoot
+    });
 
   it("knows the grid's collection path as a name the form saves, as it knows a repeating section's", () => {
     for (const formRoot of [GRID_FORM, SECTION_FORM]) {
       for (const path of ["ledger", "ledger[0].sku", "lines", "sku"]) {
         const designer = designerFor(formRoot, { kind: "path", path });
-        expect(designer.unresolvedFieldsOf(designer.builderOptions.initialRoot!).size, `${formRoot.children!.content![1]!.type} ${path}`).toBe(0);
+        expect(
+          designer.unresolvedFieldsOf(designer.builderOptions.initialRoot!).size,
+          `${formRoot.children!.content![1]!.type} ${path}`
+        ).toBe(0);
       }
       const gone = designerFor(formRoot, { kind: "path", path: "nothing[0].sku" });
       expect(gone.unresolvedFieldsOf(gone.builderOptions.initialRoot!).has("Full Name")).toBe(true);
@@ -465,7 +646,10 @@ describe("a data grid in the form the template maps from", () => {
       const controller = new BuilderController();
       controller.setOptions(designer.builderOptions);
       controller.setProperty("widget_subscribe", "source.kind", "path");
-      const box = controller.inspectorModel("widget_subscribe")!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "source.path")!;
+      const box = controller
+        .inspectorModel("widget_subscribe")!
+        .sections.flatMap((section) => section.fields)
+        .find((field) => field.propertyPath === "source.path")!;
       return box.suggestions?.map((choice) => choice.value);
     };
     const grid = choices(GRID_FORM);
@@ -483,7 +667,13 @@ describe("a layout's condition over a form with a data grid", () => {
     children: {
       content: [
         { id: "express", type: "checkbox", configuration: { label: "Express" } },
-        { id: "lines", type: "dataGrid", configuration: { label: "Lines" }, collection: { collectionPath: "ledger" }, children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] } }
+        {
+          id: "lines",
+          type: "dataGrid",
+          configuration: { label: "Lines" },
+          collection: { collectionPath: "ledger" },
+          children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] }
+        }
       ].map((node) => (node.id === "lines" ? { ...node, type } : node))
     }
   });
@@ -491,13 +681,20 @@ describe("a layout's condition over a form with a data grid", () => {
     id,
     kind: "generated",
     name: id === "std" ? "Standard" : "Grid copy",
-    root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [], header: [], footer: [] } },
+    root: {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body: [], header: [], footer: [] }
+    },
     ...(when !== undefined ? { when } : {})
   });
 
   it("suggests the answers outside the grid, not the grid or its row template, as it does for a section", () => {
     for (const type of ["dataGrid", "panel"]) {
-      expect(pdfConditionFieldOptions({ formRoot: form(type), locale: "en" }), type).toEqual([{ value: "express", label: "Express (express)" }]);
+      expect(pdfConditionFieldOptions({ formRoot: form(type), locale: "en" }), type).toEqual([
+        { value: "express", label: "Express (express)" }
+      ]);
     }
   });
 
@@ -506,10 +703,22 @@ describe("a layout's condition over a form with a data grid", () => {
     const cell = "sku";
     for (const type of ["dataGrid", "panel"]) {
       const context = { formRoot: form(type), locale: "en" };
-      const counted = pdfLayoutConditionFindings(context, { layouts: [generated("g", count), generated("std")], defaultLayoutId: "std" });
-      expect(counted.map((finding) => finding.code), type).toEqual([]);
-      const read = pdfLayoutConditionFindings(context, { layouts: [generated("g", cell), generated("std")], defaultLayoutId: "std" });
-      expect(read.map((finding) => finding.code), type).toEqual(["pdf-layout.condition.entry-field"]);
+      const counted = pdfLayoutConditionFindings(context, {
+        layouts: [generated("g", count), generated("std")],
+        defaultLayoutId: "std"
+      });
+      expect(
+        counted.map((finding) => finding.code),
+        type
+      ).toEqual([]);
+      const read = pdfLayoutConditionFindings(context, {
+        layouts: [generated("g", cell), generated("std")],
+        defaultLayoutId: "std"
+      });
+      expect(
+        read.map((finding) => finding.code),
+        type
+      ).toEqual(["pdf-layout.condition.entry-field"]);
     }
   });
 });
