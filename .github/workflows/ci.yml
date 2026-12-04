@@ -165,10 +165,11 @@ jobs:
         working-directory: packages/datum
 
   # The formatting of the sources, and the linters that need no build: Prettier for the JavaScript and
-  # TypeScript (.prettierrc.json, .prettierignore), and Ruff's formatter and linter for the Python (ruff.toml
-  # at the root, and integrations/fastapi/pyproject.toml for the files under it). Like process-references
-  # it is not gated by `changes`: every unit's sources are checked on every push and pull request. It
-  # installs the root's own dependencies and Ruff only, and builds nothing.
+  # TypeScript (.prettierrc.json, .prettierignore), Ruff's formatter and linter for the Python (ruff.toml
+  # at the root, and integrations/fastapi/pyproject.toml for the files under it), and Spotless with
+  # palantir-java-format for the Java (integrations/jvm/pom.xml). Like process-references it is not gated
+  # by `changes`: every unit's sources are checked on every push and pull request. It installs the root's
+  # own dependencies, Ruff and the Spotless plugin only, and builds nothing.
   style:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
@@ -199,6 +200,19 @@ jobs:
 
       - name: Lint the Python
         run: uvx ruff@0.17.6 check .
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: integrations/jvm/**/pom.xml
+
+      # The spotless goal alone: no phase runs, so the asset generation and the enforcer rules stay out.
+      - name: Check the Java formatting
+        run: ./mvnw -B -q spotless:check
+        working-directory: integrations/jvm
 
   engine:
     needs: changes
