@@ -7,7 +7,7 @@ import datum_programs
 
 
 def test_distribution_version() -> None:
-    assert metadata.version("argusvane-datum-programs") == "0.2.0"
+    assert metadata.version("argusvane-datum-programs") == "0.2.0"  # datum:release-version
 
 
 def test_typed_marker() -> None:

@@ -81,7 +81,7 @@ each other.
 
 ## A quick taste
 
-Load the form from a CDN, point it at a definition, and listen for the submission:
+Load the form from a CDN, point it at a definition, and listen for the submission: <!-- datum:release-version 0.2.0: the example pins the release -->
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.css">
@@ -169,7 +169,7 @@ with: re-validating submissions, rendering and signing PDFs, and storing records
 
 ## Project status
 
-Datum is pre-release (0.2.0). [Release status](https://datum.argusvane.com/docs/introduction#release-status)
+<!-- datum:release-version --> Datum is pre-release (0.2.0). [Release status](https://datum.argusvane.com/docs/introduction#release-status)
 says what is published and what to expect from a 0.x release, and [CHANGELOG.md](CHANGELOG.md) records
 the changes. It is a good time to try it, read the code and tell us what is missing: see
 [SUPPORT.md](SUPPORT.md) for where to ask.

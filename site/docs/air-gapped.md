@@ -14,6 +14,8 @@ None of them uploads anything.
 
 ## The bundle
 
+<!-- datum:release-version 0.2.0: the command below names the release -->
+
 ```
 npm run offline:bundle -- --version 0.2.0 --build
 ```

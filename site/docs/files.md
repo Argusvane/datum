@@ -76,7 +76,7 @@ The form is static files. Serve the folder from any static host with correct MIM
 
 ## From a CDN
 
-Any CDN that serves npm packages serves the folder, at the package's version. With jsDelivr:
+Any CDN that serves npm packages serves the folder, at the package's version. With jsDelivr: <!-- datum:release-version 0.2.0: every example on this page pins the release -->
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.css">

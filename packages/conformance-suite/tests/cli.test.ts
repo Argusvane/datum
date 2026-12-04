@@ -121,7 +121,7 @@ describe("the command line in process", () => {
     expect(help.out()).toContain("Exit codes");
     const version = capture();
     expect(await runCli(["--version"], version.io)).toBe(EXIT.pass);
-    expect(version.out()).toMatch(/^@argusvane\/datum-conformance-suite 0\.2\.0 \(vector set /);
+    expect(version.out()).toMatch(/^@argusvane\/datum-conformance-suite 0\.2\.0 \(vector set /); // datum:release-version 0.2.0
   });
 
   it("lists the catalogue as text and as JSON", async () => {

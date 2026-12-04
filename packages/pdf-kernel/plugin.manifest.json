@@ -1,4 +1,5 @@
 {
+  "//": "datum:release-version 0.2.0: version and engineRange follow the release",
   "id": "datum-pdf-kernel",
   "version": "0.2.0",
   "engineRange": "^0.2.0",
