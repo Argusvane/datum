@@ -25,7 +25,7 @@ describe("the command line in process", () => {
     expect(help.err()).toBe("");
     const version = capture();
     expect(await runCli(["--version"], version.io)).toBe(EXIT.passed);
-    expect(version.out()).toBe("datum-form-test 0.1.0\n");
+    expect(version.out()).toBe("datum-form-test 0.2.0\n");
   });
 
   it.each<[string[], RegExp]>([

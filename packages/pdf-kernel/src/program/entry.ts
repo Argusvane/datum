@@ -37,7 +37,7 @@ import { verifySignatures } from "../kernel/signature/verify.js";
 import { fillTemplate, inspectTemplate } from "../kernel/template.js";
 import { installPdfProgramPolyfills } from "./polyfills.js";
 
-export const PDF_PROGRAM_VERSION = "0.1.0";
+export const PDF_PROGRAM_VERSION = "0.2.0";
 
 const pluginRenditions = new PdfRenditionRegistry();
 let resolver: PdfRenditionResolver | undefined;

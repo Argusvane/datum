@@ -1,5 +1,5 @@
 export const SUITE_NAME = "@argusvane/datum-conformance-suite";
-export const SUITE_VERSION = "0.1.0";
+export const SUITE_VERSION = "0.2.0";
 /** Changes whenever a vector is added, removed or its expectation changes; printed in every report. */
 export const VECTOR_SET_ID = "2026.12.02-1";
 /**
