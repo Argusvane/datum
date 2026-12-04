@@ -48,9 +48,14 @@ def test_the_programs_load_from_datum_programs_with_their_pinned_digests() -> No
 
 
 def test_a_program_that_no_longer_matches_programs_json_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    def tampered(name: str) -> bytes:
-        return b"tampered" if name.endswith(".js") else b"x"
+    # Only the program is tampered with: programs.json stays the real one, read afresh, so the refusal is
+    # the digest's whichever test read the manifest first.
+    real = fx._resource
 
+    def tampered(name: str) -> bytes:
+        return b"tampered" if name.endswith(".js") else real(name)
+
+    fx._digests.cache_clear()
     monkeypatch.setattr(fx, "_resource", tampered)
     with pytest.raises(fx.FixturesNotFoundError, match=r"does not match its digest|lists no"):
         fx.program_file("datum-sandbox-program.js")
