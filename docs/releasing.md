@@ -47,14 +47,15 @@ The engine's gates run against the in-process sandbox adapter, because a depende
    environment that does not exist on its first use with no protection, so create them before anything that lets a job
    publish: a trusted publisher registered while `pypi` is unconfigured lets a pushed tag upload unapproved. Required
    reviewers need a public repository or a paid plan.
-3. Configure npm trusted publishing: `release-npm.yml` publishes with its job's OIDC token and reads no npm secret.
-   On npmjs.com, for each published package (`@argusvane/datum`, `@argusvane/datum-conformance-suite` and
-   `@argusvane/datum-form-test`), open Settings, Trusted publishing, and add a GitHub Actions publisher: organization or
-   user `argusvane`, repository `datum`, workflow filename `release-npm.yml` (the file name only), environment `npm`.
-   Every field is case-sensitive and npm checks none of them until a publish. Then, under Publishing access, choose to
-   require two-factor authentication and disallow tokens, and delete the `NPM_TOKEN` secret from the `npm` environment
-   (and any automation token it held on npmjs.com). The publish needs npm 11.5.1 or later on Node 22.14.0 or later; the
-   workflow pins npm 11.21.1. Provenance comes with the same OIDC token.
+3. npm: `release-npm.yml` publishes with the `NPM_TOKEN` secret of the `npm` environment, a granular token with publish
+   rights on the three packages (`@argusvane/datum`, `@argusvane/datum-conformance-suite` and `@argusvane/datum-form-test`);
+   granular tokens expire, so check its date before a release. Trusted publishing (the job's OIDC token, no secret) is the
+   intended way, and the job is ready for it, but npmjs.com does not offer it on the account yet. When it does: for each
+   package open Settings, Trusted publishing, and add a GitHub Actions publisher with organization or user `Argusvane` (as
+   GitHub spells the owner), repository `datum`, workflow filename `release-npm.yml` (the file name only), environment `npm`;
+   then, under Publishing access, require two-factor authentication and disallow tokens, delete the `NPM_TOKEN` secret and
+   the token on npmjs.com, and drop the `NODE_AUTH_TOKEN` line from the publish step. The publish needs npm 11.5.1 or later on
+   Node 22.14.0 or later; the workflow pins npm 11.21.1. Provenance comes with the OIDC token either way.
 4. Register a pending trusted publisher on PyPI and on TestPyPI for each of the eight distributions: workflow
    `release-fastapi.yml`, environment `pypi` on PyPI and `testpypi` on TestPyPI.
 5. Restrict who may create `v*` tags to the owner and require the `ci-ok` check on `main` (a repository ruleset; it needs

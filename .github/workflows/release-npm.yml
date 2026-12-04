@@ -1,11 +1,12 @@
 # Release workflow of the npm packages.
 #
-# NOT EXERCISED YET. The publish job names a GitHub environment, "npm", and publishes with npm trusted publishing (the job's
-# OIDC token; no npm secret): before the next tag the owner creates the environment in the repository settings (Settings,
-# Environments) with a required reviewer, and on npmjs.com adds a trusted publisher to each published package (GitHub
-# Actions, argusvane/datum, workflow release-npm.yml, environment npm), then deletes the NPM_TOKEN secret. The publish jobs
-# wait for that reviewer and nothing else: GitHub creates an environment that does not exist on its first use
-# with no protection rules, so a pushed tag publishes unapproved until the environment is configured. The publish jobs also
+# The publish job names a GitHub environment, "npm", and authenticates with its NPM_TOKEN secret (a granular npm token with
+# publish rights on the three packages). npm trusted publishing (the job's OIDC token, no secret) is the intended way and
+# the job is ready for it: once npmjs.com offers trusted publishing on the account, add a trusted publisher to each published
+# package (GitHub Actions, Argusvane/datum, workflow release-npm.yml, environment npm), delete the NPM_TOKEN secret and drop the
+# NODE_AUTH_TOKEN line of the publish step; v0.2.0's first run showed that without the publisher the registry answers 404. The
+# publish jobs wait for the environment's required reviewer and nothing else: GitHub creates an environment that does not
+# exist on its first use with no protection rules, so a pushed tag publishes unapproved until the environment is configured. The publish jobs also
 # run only in argusvane/datum, so a fork or a mirror never publishes. The build job runs for every tag.
 #
 # A tag v<version> (the one tag of a release, shared with the other hosts) runs: build (the tagged commit must be on main, every
@@ -175,9 +176,9 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      # Trusted publishing needs npm 11.5.1 or later on Node 22.14.0 or later; Node 22 bundles npm 10, so the CLI is
-      # pinned here, and the step fails when either is older than that.
-      - name: Install the npm CLI for trusted publishing
+      # Trusted publishing, once it takes over, needs npm 11.5.1 or later on Node 22.14.0 or later; Node 22 bundles npm 10,
+      # so the CLI is pinned here, and the step fails when either is older than that. The token publish works on it too.
+      - name: Install the npm CLI
         run: |
           set -euo pipefail
           npm install --global npm@11.21.1
@@ -203,10 +204,13 @@ jobs:
       # after a partial failure publishes what is missing and never overwrites; a name and version held by anyone else, or
       # by another build of this one, answers a different digest and fails the job. An empty answer means the version is not
       # published: a missing version can exit 0 with no output, so the answer is compared, not the exit status.
-      # No token: npm publish trades this job's OIDC token for a short-lived one (trusted publishing), which npmjs.com
-      # grants only to release-npm.yml of argusvane/datum in the npm environment, and signs the provenance with it.
+      # NODE_AUTH_TOKEN is the environment's npm token; npm signs the provenance with the job's OIDC token either way. Without
+      # the line, npm trades the OIDC token for a short-lived one (trusted publishing), which the registry grants only once
+      # each package lists release-npm.yml of Argusvane/datum in the npm environment as a trusted publisher.
       - name: Publish with provenance
         working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS
