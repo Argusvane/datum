@@ -92,6 +92,7 @@ unless a directory is named, and assumes the installs above are done.
 | `secret-scan` | no credential in the tree | `gitleaks dir . --config .gitleaks.toml --redact` |
 | `process-references` | tracked text names no records of how the code came to be | `cd packages/datum && npx vitest run --root . tests/process-references.test.ts` |
 | `style` | the JavaScript and TypeScript are formatted by Prettier; the Python is formatted and linted by Ruff; the Java is formatted by palantir-java-format | `npm run format:check`; `uvx ruff@0.17.6 format --check . && uvx ruff@0.17.6 check .`; `cd integrations/jvm && ./mvnw spotless:check` |
+| `lint` | ESLint over the JavaScript and TypeScript, with type information, against its baseline | `npm run setup`, then `npm run lint` |
 | `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests, integration suites, release gates | `cd engine && npm run ci && npm run test:integration && npm run gates` |
 | `feature-coverage` | the feature scenarios on both hosts, in a browser | `cd engine && node feature-coverage/selfcheck.mjs && npm run test:features` |
 | `plugin-<id>` | one plugin: typecheck, tests, bundle | `cd plugins/<id> && npm run typecheck && npm test && npm run build` |
@@ -192,6 +193,23 @@ file's `per-file-ignores`; fixing a file's findings removes its entry. In the Fa
 Spotless formats the Java with palantir-java-format: 120 columns and four-space indents, javadoc as written. Run
 `./mvnw spotless:apply` in `integrations/jvm` to format and `./mvnw spotless:check` to check; a build never rewrites
 a file.
+
+ESLint (`eslint.config.mjs`) lints the JavaScript and TypeScript: its recommended rules and typescript-eslint's, and
+on the TypeScript the rules that need the types: a promise nobody awaits or catches (`no-floating-promises`,
+`no-misused-promises`), a switch that misses a member of its union (`switch-exhaustiveness-check`), a condition the
+types say is always true or always false (`no-unnecessary-condition`), and `no-nested-ternary`. It reads each file
+through the unit's tsconfig, so run `npm run setup` first; `npm run lint` takes a few minutes and several gigabytes
+of memory. typescript-eslint needs the TypeScript 6 compiler API, so the root installs TypeScript 6.0 for the linter
+alone, while the units build with TypeScript 7.
+
+The findings that predate a rule are recorded, by file and rule, in `eslint-suppressions.json`. `npm run lint` fails
+on a finding the file does not record, and on a recorded one that is gone: when you fix one, run
+`npm run lint:prune` to drop it from the file. Do not add to the file by hand or with `--suppress-all`; fix the new
+finding, or disable the rule for that line with a comment that says why.
+
+`.git-blame-ignore-revs` lists the commits made of reformatting. Run `git config blame.ignoreRevsFile
+.git-blame-ignore-revs` once in your clone to leave them out of `git blame`; GitHub's blame view reads the file by
+itself.
 
 A test that reads source text should not depend on how a statement is wrapped: Prettier may break a long call or
 import over several lines. A `@ts-expect-error` goes on the line just above the one TypeScript reports, which for a

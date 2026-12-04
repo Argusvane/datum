@@ -26,6 +26,8 @@
   "scripts": {
     "format": "prettier --write \"**/*.{ts,mts,cts,js,mjs,cjs}\"",
     "format:check": "prettier --check \"**/*.{ts,mts,cts,js,mjs,cjs}\"",
+    "lint": "node --max-old-space-size=12288 node_modules/eslint/bin/eslint.js .",
+    "lint:prune": "node --max-old-space-size=12288 node_modules/eslint/bin/eslint.js --prune-suppressions .",
     "setup": "node scripts/setup.mjs",
     "worktree": "node scripts/worktree.mjs",
     "engine:build": "npm --prefix ./engine run build",
@@ -89,6 +91,12 @@
     "site:docs-build": "npm --prefix ./site run docs:build"
   },
   "devDependencies": {
-    "prettier": "3.10.2"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-lit": "2.3.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }

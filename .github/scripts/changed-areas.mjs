@@ -116,6 +116,27 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS,
     ".github/actions/build-plugin-packages/"
   ],
+  // The lint job: ESLint over every unit's JavaScript and TypeScript, with type information, so it installs
+  // every unit. The folders below hold all the JavaScript and TypeScript outside the units.
+  lint: [
+    ...SELF,
+    "eslint.config.mjs",
+    "eslint-suppressions.json",
+    "package.json",
+    "package-lock.json",
+    "engine/",
+    "packages/",
+    "plugins/",
+    "bindings/",
+    "site/",
+    "scripts/",
+    ".github/scripts/",
+    "integrations/shared/",
+    "integrations/fastapi/scripts/",
+    "integrations/jvm/scripts/",
+    "integrations/jvm/libs/datum-timestamp/src/test/kernel/",
+    "integrations/jvm/libs/datum-web-core/src/test/js/"
+  ],
   // The PIV agent (4 Python versions) is a standalone tool with its own pyproject.
   pivAgent: [...SELF, "tools/piv-agent/"],
   // The single jobs below ran on every push until 2026-11; each list is drawn wide on purpose.

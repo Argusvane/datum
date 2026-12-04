@@ -1,0 +1,11 @@
+# Commits made of reformatting, left out of git blame (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# Format the JavaScript and TypeScript with Prettier
+82ded0e2359795953e4faf3eaf794ee1140c48cf
+
+# Format and lint the Python with Ruff; besides the formatting it holds Ruff's safe rewrites (X | None,
+# datetime.UTC, sorted imports) and the stack guard tests' bytes(...)
+f36f2a6456d9e8084b14b0892428f239b9cc9c74
+
+# Format the Java with palantir-java-format
+0d9e42cdbc60fa84e1de7d9c563267d64196a4f1
