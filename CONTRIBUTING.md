@@ -91,7 +91,7 @@ unless a directory is named, and assumes the installs above are done.
 |---|---|---|
 | `secret-scan` | no credential in the tree | `gitleaks dir . --config .gitleaks.toml --redact` |
 | `process-references` | tracked text names no records of how the code came to be | `cd packages/datum && npx vitest run --root . tests/process-references.test.ts` |
-| `style` | the JavaScript and TypeScript are formatted by Prettier | `npm run format:check` (`npm run format` rewrites the files) |
+| `style` | the JavaScript and TypeScript are formatted by Prettier; the Python is formatted and linted by Ruff | `npm run format:check`; `uvx ruff@0.17.6 format --check . && uvx ruff@0.17.6 check .` |
 | `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests, integration suites, release gates | `cd engine && npm run ci && npm run test:integration && npm run gates` |
 | `feature-coverage` | the feature scenarios on both hosts, in a browser | `cd engine && node feature-coverage/selfcheck.mjs && npm run test:features` |
 | `plugin-<id>` | one plugin: typecheck, tests, bundle | `cd plugins/<id> && npm run typecheck && npm test && npm run build` |
@@ -111,7 +111,7 @@ unless a directory is named, and assumes the installs above are done.
 | `offline` | the offline bundle, drawn in a browser that can reach nothing else | `npm run offline:bundle -- --version 0.1.0 --skip runtime,python,maven,tools --no-archive` (the web components, plugins and bindings built first) |
 | `piv-agent` | the signing agent's tests, on Python 3.11 to 3.14 | `cd tools/piv-agent && pip install -r requirements.txt && python -m unittest -v` |
 | `jvm-runtime`, `jvm` (manual: `jvm.yml`) | the Maven reactor on Java 17, 21 and 25, then the conformance suite and the host-check kit against the examples; started by hand (`gh workflow run jvm.yml --ref <branch>`), not on every push | `npm run jvm:test`; the host-check steps are in `jvm.yml` |
-| `fastapi` | the lockfile, the members' tests and the host-check kit against the examples | `npm run fastapi:prepare` on a fresh clone (installs, builds the assets, syncs the workspace), then `npm run fastapi:test`; the host-check steps are in `ci.yml` |
+| `fastapi` | the lockfile, mypy, the members' tests and the host-check kit against the examples | `npm run fastapi:prepare` on a fresh clone (installs, builds the assets, syncs the workspace), then `npm run fastapi:test`; the host-check steps are in `ci.yml` |
 | `site` | the marketing site and docs build, and the site's tests | `cd site && npm run demo-assets && npm run build && npm test` |
 | `dco` (pull requests) | every commit is signed off | `git log --format='%an <%ae>%n%B' main..HEAD \| grep Signed-off-by` |
 | `fuzz` (nightly: `fuzz.yml`) | the engine's seeded fuzz and differential suites on a fresh seed, several times as many cases; nightly and by hand (`gh workflow run fuzz.yml -f seed=<n>`), never on a push | `cd engine && DATUM_FUZZ_SEED=<n> DATUM_FUZZ_RUNS=6 npm run test:fuzz` |
@@ -182,6 +182,12 @@ is part of the HTML, CSS or text it makes. So markup written as a template stays
 - Give each piece that repeats its own function, and build the markup from those functions.
 - Write a list of style sheets or class names as an array joined once, not as one long run of `${…}`.
 - Keep an icon's SVG in the icon set rather than in a constant at the top of a panel.
+
+Ruff formats and lints the Python: `uvx ruff format .` and `uvx ruff check .` at the root, with the version CI uses
+(the one in `integrations/fastapi/uv.lock`). The FastAPI workspace keeps its own configuration in its
+`pyproject.toml`; `ruff.toml` at the root covers the rest. Findings older than a rule are listed per file in that
+file's `per-file-ignores`; fixing a file's findings removes its entry. In the FastAPI workspace,
+`uv run mypy packages` checks the types as the `fastapi` job does.
 
 A test that reads source text should not depend on how a statement is wrapped: Prettier may break a long call or
 import over several lines. A `@ts-expect-error` goes on the line just above the one TypeScript reports, which for a

@@ -54,7 +54,7 @@ class Small:
 
 @pytest.fixture
 def guard() -> StackGuard:
-    found = stack_guard(wasmtime.wat2wasm(SMALL))
+    found = stack_guard(bytes(wasmtime.wat2wasm(SMALL)))
     assert found is not None
     return found
 
@@ -101,7 +101,7 @@ def test_a_module_without_a_stack_pointer_write_has_no_guard() -> None:
         f'(module (memory 2) (global $__stack_pointer (mut i32) (i32.const {TOP})) (data $.rodata (i32.const 1024) "x")'
         ' (func (export "_start")))'
     )
-    assert stack_guard(module) is None
+    assert stack_guard(bytes(module)) is None
 
 
 @pytest.mark.parametrize(
@@ -120,16 +120,16 @@ def test_code_the_rewrite_cannot_decode_has_no_guard(body: str) -> None:
         f"(global.set $__stack_pointer (local.get 0)) {body}) "
         '(func (export "_start")))'
     )
-    assert stack_guard(module) is None
+    assert stack_guard(bytes(module)) is None
 
 
 def test_an_immutable_or_unnamed_stack_pointer_has_no_guard() -> None:
     immutable = SMALL.replace("(mut i32)", "i32").replace(
         "(global.set $__stack_pointer (local.get $to))", "(drop (local.get $to))"
     )
-    assert stack_guard(wasmtime.wat2wasm(immutable)) is None
+    assert stack_guard(bytes(wasmtime.wat2wasm(immutable))) is None
     unnamed = SMALL.replace("$__stack_pointer", "$sp")
-    assert stack_guard(wasmtime.wat2wasm(unnamed)) is None
+    assert stack_guard(bytes(wasmtime.wat2wasm(unnamed))) is None
 
 
 @pytest.fixture(scope="module")

@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -126,10 +126,17 @@ def font(id, family, weight, file):
     return {"id": id, "family": family, "weight": weight, "style": "normal", "data": data}
 
 
-FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")]
+FONTS = [
+    font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+    font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf"),
+]
 
 # What the Country select shows, resolved here: the program never fetches a data source.
-COUNTRIES = [{"value": "CA", "label": "Canada"}, {"value": "US", "label": "United States"}, {"value": "MX", "label": "Mexico"}]
+COUNTRIES = [
+    {"value": "CA", "label": "Canada"},
+    {"value": "US", "label": "United States"},
+    {"value": "MX", "label": "Mexico"},
+]
 
 LOCALE = None  # None renders in the submission's language; "en" or "fr-CA" picks one
 COMPACT = False  # object streams and a compressed cross-reference: smaller, slower to write
@@ -158,7 +165,14 @@ def submit(envelope: dict):
     submission = envelope["submission"]
     locale = submission.get("locale", "en")
     # The journey, if the answers came through one: the path is worked out again from the values (see journey_of).
-    context = {"formId": FORM["id"], "form": FORM["root"], "values": submission["values"], "locale": locale, "journey": journey_of(submission), "optionSnapshot": {"countries": COUNTRIES}}
+    context = {
+        "formId": FORM["id"],
+        "form": FORM["root"],
+        "values": submission["values"],
+        "locale": locale,
+        "journey": journey_of(submission),
+        "optionSnapshot": {"countries": COUNTRIES},
+    }
     outcome = json.loads(qjs(VALIDATE, json.dumps(context), 0.25, 32 * 1024 * 1024))
     if outcome["errors"]:  # 422 with codes and fields, never text; the page's messages word them
         errors = [{"field": e.get("componentId"), "code": e["code"]} for e in outcome["errors"]]
@@ -174,7 +188,10 @@ def submit(envelope: dict):
         "fonts": FONTS,
         "options": {"compact": COMPACT},
         # The only time and identity the program ever sees: the same request gives the same bytes.
-        "env": {"createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "documentId": str(uuid.uuid4())},
+        "env": {
+            "createdAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "documentId": str(uuid.uuid4()),
+        },
     }
     if LAYOUT_ID:  # a specific layout by id, whatever the answers; left out, the answers choose (see LAYOUT_ID)
         request["layoutId"] = LAYOUT_ID
@@ -184,7 +201,10 @@ def submit(envelope: dict):
     return Response(
         content=base64.b64decode(response["bytes"]),
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="customer-intake.pdf"', "X-Page-Count": str(response["pageCount"])},
+        headers={
+            "Content-Disposition": 'attachment; filename="customer-intake.pdf"',
+            "X-Page-Count": str(response["pageCount"]),
+        },
     )
 
 

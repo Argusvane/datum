@@ -20,25 +20,37 @@ import time
 import unittest
 import urllib.error
 import urllib.request
-from typing import Any, Optional
+from typing import Any
 from unittest import mock
 
+import piv_agent
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
-
-import piv_agent
-from piv_agent import FILE_DIALOG_TITLE, FILE_SLOT, AgentError, CompositeBackend, Config, FileBackend, build_server, describe_certificate, normalize_origin, prompt_text
+from piv_agent import (
+    FILE_DIALOG_TITLE,
+    FILE_SLOT,
+    AgentError,
+    CompositeBackend,
+    Config,
+    FileBackend,
+    build_server,
+    describe_certificate,
+    normalize_origin,
+    prompt_text,
+)
 
 ORIGIN = "http://localhost:5173"
 OTHER = "https://evil.example"
 
 
 def self_signed(common_name: str, key: Any) -> x509.Certificate:
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name), x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Datum")])
-    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    name = x509.Name(
+        [x509.NameAttribute(NameOID.COMMON_NAME, common_name), x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Datum")]
+    )
+    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     return (
         x509.CertificateBuilder()
         .subject_name(name)
@@ -55,17 +67,20 @@ class FakeBackend:
     def __init__(self, entries: list[dict]) -> None:
         self.entries = entries
         self.calls: list[tuple] = []
-        self.attempts: Optional[int] = 3
+        self.attempts: int | None = 3
         self.fail_with: list[AgentError] = []
         self.value = b"\x07" * 256
 
     def inventory(self) -> dict:
-        return {"devices": [{"serial": 12345678, "name": "YubiKey 5 NFC", "version": "5.7.1"}], "certificates": list(self.entries)}
+        return {
+            "devices": [{"serial": 12345678, "name": "YubiKey 5 NFC", "version": "5.7.1"}],
+            "certificates": list(self.entries),
+        }
 
-    def pin_attempts(self, slot: str) -> Optional[int]:
+    def pin_attempts(self, slot: str) -> int | None:
         return self.attempts
 
-    def sign(self, slot: str, key_type: str, message: bytes, pin: Optional[str]) -> bytes:
+    def sign(self, slot: str, key_type: str, message: bytes, pin: str | None) -> bytes:
         self.calls.append((slot, key_type, message, pin))
         if self.fail_with:
             raise self.fail_with.pop(0)
@@ -74,16 +89,16 @@ class FakeBackend:
 
 class FakePrompter:
     def __init__(self) -> None:
-        self.answers: list[Optional[str]] = []
+        self.answers: list[str | None] = []
         self.texts: list[str] = []
         self.titles: list[str] = []
         self.confirmations: list[bool] = []
         self.confirmed: list[str] = []
         self.notes: list[tuple[str, str]] = []
-        self.block: Optional[threading.Event] = None
+        self.block: threading.Event | None = None
         self.asked = threading.Event()
 
-    def ask_pin(self, text: str, title: str = piv_agent.DIALOG_TITLE) -> Optional[str]:
+    def ask_pin(self, text: str, title: str = piv_agent.DIALOG_TITLE) -> str | None:
         self.texts.append(text)
         self.titles.append(title)
         self.asked.set()
@@ -116,12 +131,29 @@ class CertificateFiles:
         self.passphrase = "s3cret passphrase"
         no_encryption = serialization.NoEncryption()
         encryption = serialization.BestAvailableEncryption(self.passphrase.encode())
-        self.plain_p12 = self.write("plain.p12", pkcs12.serialize_key_and_certificates(b"ada", self.rsa, self.rsa_cert, [self.issuer], no_encryption))
-        self.locked_p12 = self.write("locked.p12", pkcs12.serialize_key_and_certificates(b"ada", self.rsa, self.rsa_cert, None, encryption))
-        self.ec_p12 = self.write("ec.p12", pkcs12.serialize_key_and_certificates(None, self.p256, self.p256_cert, None, no_encryption))
-        self.key_pem = self.write("signer.key.pem", self.rsa.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, no_encryption))
-        self.locked_key_pem = self.write("locked.key.pem", self.rsa.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, encryption))
-        self.cert_pem = self.write("signer.cert.pem", self.rsa_cert.public_bytes(serialization.Encoding.PEM) + self.issuer.public_bytes(serialization.Encoding.PEM))
+        self.plain_p12 = self.write(
+            "plain.p12",
+            pkcs12.serialize_key_and_certificates(b"ada", self.rsa, self.rsa_cert, [self.issuer], no_encryption),
+        )
+        self.locked_p12 = self.write(
+            "locked.p12", pkcs12.serialize_key_and_certificates(b"ada", self.rsa, self.rsa_cert, None, encryption)
+        )
+        self.ec_p12 = self.write(
+            "ec.p12", pkcs12.serialize_key_and_certificates(None, self.p256, self.p256_cert, None, no_encryption)
+        )
+        self.key_pem = self.write(
+            "signer.key.pem",
+            self.rsa.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, no_encryption),
+        )
+        self.locked_key_pem = self.write(
+            "locked.key.pem",
+            self.rsa.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, encryption),
+        )
+        self.cert_pem = self.write(
+            "signer.cert.pem",
+            self.rsa_cert.public_bytes(serialization.Encoding.PEM)
+            + self.issuer.public_bytes(serialization.Encoding.PEM),
+        )
         self.other_cert_pem = self.write("other.cert.pem", self.p256_cert.public_bytes(serialization.Encoding.PEM))
         self.chain_pem = self.write("chain.pem", self.issuer.public_bytes(serialization.Encoding.PEM))
 
@@ -132,7 +164,7 @@ class CertificateFiles:
         return path
 
 
-FILES: Optional[CertificateFiles] = None
+FILES: CertificateFiles | None = None
 
 
 def files() -> CertificateFiles:
@@ -157,13 +189,25 @@ class ServerCase(unittest.TestCase):
         rsa1024 = rsa.generate_private_key(public_exponent=65537, key_size=1024)
         p256 = ec.generate_private_key(ec.SECP256R1())
         cls.entries = [
-            describe_certificate("9c", self_signed("Ada Lovelace", rsa2048), {"pinPolicy": "always", "touchPolicy": "cached"}, []),
+            describe_certificate(
+                "9c", self_signed("Ada Lovelace", rsa2048), {"pinPolicy": "always", "touchPolicy": "cached"}, []
+            ),
             describe_certificate("9a", self_signed("Ada Lovelace (auth)", rsa1024), None, []),
-            describe_certificate("9d", self_signed("Ada Lovelace (ec)", p256), {"pinPolicy": "once", "touchPolicy": "never"}, [b"\x30\x03\x02\x01\x00"]),
+            describe_certificate(
+                "9d",
+                self_signed("Ada Lovelace (ec)", p256),
+                {"pinPolicy": "once", "touchPolicy": "never"},
+                [b"\x30\x03\x02\x01\x00"],
+            ),
         ]
 
-    def start(self, backend: Any, config: Optional[Config] = None) -> None:
-        self.server = build_server(config or Config(port=0, origins=[ORIGIN, "https://Forms.Example:443/"]), backend, self.prompter, self.logs.append)
+    def start(self, backend: Any, config: Config | None = None) -> None:
+        self.server = build_server(
+            config or Config(port=0, origins=[ORIGIN, "https://Forms.Example:443/"]),
+            backend,
+            self.prompter,
+            self.logs.append,
+        )
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
@@ -189,7 +233,9 @@ class ServerCase(unittest.TestCase):
             time.sleep(0.01)
         return True
 
-    def call(self, method: str, path: str, body: Any = None, origin: Optional[str] = ORIGIN, headers: Optional[dict] = None) -> tuple[int, dict, Any]:
+    def call(
+        self, method: str, path: str, body: Any = None, origin: str | None = ORIGIN, headers: dict | None = None
+    ) -> tuple[int, dict, Any]:
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(self.base + path, data=data, method=method)
         if origin is not None:
@@ -208,7 +254,17 @@ class ServerCase(unittest.TestCase):
                 return error.code, dict(error.headers), json.loads(raw) if raw else None
 
     def sign_body(self, **overrides: Any) -> dict:
-        body = {"slot": "9c", "algorithm": "RSASSA-PKCS1-v1_5-SHA256", "toBeSigned": base64.b64encode(b"to-be-signed").decode(), "context": {"title": "Customer intake", "documentId": "doc-1", "field": "Signature1", "reason": "I approve this application"}}
+        body = {
+            "slot": "9c",
+            "algorithm": "RSASSA-PKCS1-v1_5-SHA256",
+            "toBeSigned": base64.b64encode(b"to-be-signed").decode(),
+            "context": {
+                "title": "Customer intake",
+                "documentId": "doc-1",
+                "field": "Signature1",
+                "reason": "I approve this application",
+            },
+        }
         body.update(overrides)
         return body
 
@@ -217,7 +273,12 @@ class AgentTest(ServerCase):
     # -- origin policy --
 
     def test_requests_without_a_listed_origin_are_refused_on_every_method(self) -> None:
-        for method, path, body in [("GET", "/certificates", None), ("POST", "/sign", self.sign_body()), ("OPTIONS", "/sign", None), ("GET", "/health", None)]:
+        for method, path, body in [
+            ("GET", "/certificates", None),
+            ("POST", "/sign", self.sign_body()),
+            ("OPTIONS", "/sign", None),
+            ("GET", "/health", None),
+        ]:
             for origin in [None, OTHER]:
                 status, headers, payload = self.call(method, path, body, origin)
                 self.assertEqual(status, 403, (method, origin))
@@ -235,7 +296,11 @@ class AgentTest(ServerCase):
         self.assertEqual(normalize_origin("http://localhost:5173"), "http://localhost:5173")
 
     def test_preflight_answers_cors_and_private_network_access(self) -> None:
-        status, headers, payload = self.call("OPTIONS", "/sign", headers={"Access-Control-Request-Method": "POST", "Access-Control-Request-Private-Network": "true"})
+        status, headers, payload = self.call(
+            "OPTIONS",
+            "/sign",
+            headers={"Access-Control-Request-Method": "POST", "Access-Control-Request-Private-Network": "true"},
+        )
         self.assertEqual(status, 204)
         self.assertIsNone(payload)
         self.assertEqual(headers["Access-Control-Allow-Origin"], ORIGIN)
@@ -325,11 +390,18 @@ class AgentTest(ServerCase):
 
     def test_wrong_pin_reports_attempts_then_blocked_then_cancelled(self) -> None:
         self.prompter.answers = ["000000", "000000", None]
-        self.backend.fail_with = [AgentError("pin_invalid", "Wrong PIN", attemptsRemaining=2), AgentError("pin_blocked", "Blocked", attemptsRemaining=0)]
+        self.backend.fail_with = [
+            AgentError("pin_invalid", "Wrong PIN", attemptsRemaining=2),
+            AgentError("pin_blocked", "Blocked", attemptsRemaining=0),
+        ]
         status, _, payload = self.call("POST", "/sign", self.sign_body())
-        self.assertEqual((status, payload["error"]["code"], payload["error"]["attemptsRemaining"]), (401, "pin_invalid", 2))
+        self.assertEqual(
+            (status, payload["error"]["code"], payload["error"]["attemptsRemaining"]), (401, "pin_invalid", 2)
+        )
         status, _, payload = self.call("POST", "/sign", self.sign_body())
-        self.assertEqual((status, payload["error"]["code"], payload["error"]["attemptsRemaining"]), (401, "pin_blocked", 0))
+        self.assertEqual(
+            (status, payload["error"]["code"], payload["error"]["attemptsRemaining"]), (401, "pin_blocked", 0)
+        )
         status, _, payload = self.call("POST", "/sign", self.sign_body())
         self.assertEqual((status, payload["error"]["code"]), (409, "pin_cancelled"))
         self.assertEqual(len(self.backend.calls), 2, "a cancelled prompt never reaches the card")
@@ -402,12 +474,18 @@ class FileBackendTest(unittest.TestCase):
         found = backend.inventory()
         self.assertEqual(found["devices"], [{"serial": None, "name": "plain.p12", "version": None}])
         [entry] = found["certificates"]
-        self.assertEqual((entry["slot"], entry["slotName"], entry["source"], entry["file"]), (FILE_SLOT, "FILE", "file", "plain.p12"))
-        self.assertEqual((entry["keyType"], entry["algorithm"], entry["usable"]), ("RSA2048", "RSASSA-PKCS1-v1_5-SHA256", True))
+        self.assertEqual(
+            (entry["slot"], entry["slotName"], entry["source"], entry["file"]), (FILE_SLOT, "FILE", "file", "plain.p12")
+        )
+        self.assertEqual(
+            (entry["keyType"], entry["algorithm"], entry["usable"]), ("RSA2048", "RSASSA-PKCS1-v1_5-SHA256", True)
+        )
         self.assertEqual((entry["pinPolicy"], entry["touchPolicy"]), ("never", "never"))
         self.assertEqual(entry["subjectCommonName"], "Ada Lovelace (file)")
         self.assertEqual(len(entry["certificates"]), 3, "leaf, the PKCS#12's own issuer, then --chain")
-        self.assertEqual(base64.b64decode(entry["certificates"][1]), files().issuer.public_bytes(serialization.Encoding.DER))
+        self.assertEqual(
+            base64.b64decode(entry["certificates"][1]), files().issuer.public_bytes(serialization.Encoding.DER)
+        )
         self.assertFalse(backend.encrypted)
         self.assertIsNone(backend.pin_attempts(FILE_SLOT))
         self.assertTrue(backend.owns(FILE_SLOT) and not backend.owns("9c"))
@@ -432,7 +510,10 @@ class FileBackendTest(unittest.TestCase):
         self.assertTrue(backend.encrypted)
         [entry] = backend.inventory()["certificates"]
         self.assertEqual(entry["pinPolicy"], "passphrase")
-        self.assertFalse(any(holds_a_private_key(value) for value in vars(backend).values()), "the key is not held between signatures")
+        self.assertFalse(
+            any(holds_a_private_key(value) for value in vars(backend).values()),
+            "the key is not held between signatures",
+        )
         # Per signature: the wrong passphrase is refused with no attempt counter, the right one signs.
         with self.assertRaises(AgentError) as refused:
             backend.sign(FILE_SLOT, "RSA2048", b"to-be-signed", "nope")
@@ -488,7 +569,10 @@ class FileAgentTest(ServerCase):
         self.prompter = FakePrompter()
         self.file_backend = FileBackend(p12=files().plain_p12)
         self.logs: list[str] = []
-        self.start(CompositeBackend([self.backend, self.file_backend], self.logs.append), Config(port=0, origins=[ORIGIN], slot=FILE_SLOT))
+        self.start(
+            CompositeBackend([self.backend, self.file_backend], self.logs.append),
+            Config(port=0, origins=[ORIGIN], slot=FILE_SLOT),
+        )
 
     def test_the_file_is_the_default_slot(self) -> None:
         status, _, payload = self.call("GET", "/health")
@@ -511,8 +595,13 @@ class FileAgentTest(ServerCase):
         self.prompter.confirmations = [True]
         status, _, payload = self.call("POST", "/sign", self.sign_body(slot=FILE_SLOT))
         self.assertEqual(status, 200, payload)
-        self.assertEqual((payload["slot"], payload["algorithm"], payload["keyType"]), (FILE_SLOT, "RSASSA-PKCS1-v1_5-SHA256", "RSA2048"))
-        files().rsa_cert.public_key().verify(base64.b64decode(payload["value"]), b"to-be-signed", padding.PKCS1v15(), hashes.SHA256())
+        self.assertEqual(
+            (payload["slot"], payload["algorithm"], payload["keyType"]),
+            (FILE_SLOT, "RSASSA-PKCS1-v1_5-SHA256", "RSA2048"),
+        )
+        files().rsa_cert.public_key().verify(
+            base64.b64decode(payload["value"]), b"to-be-signed", padding.PKCS1v15(), hashes.SHA256()
+        )
         self.assertEqual(self.prompter.texts, [], "nothing to type")
         self.assertEqual(self.prompter.titles, [FILE_DIALOG_TITLE])
         text = self.prompter.confirmed[0]
@@ -576,7 +665,14 @@ class PromptTextTest(unittest.TestCase):
         self.assertTrue(text.endswith("Enter the PIV PIN to sign."))
 
     def test_prompt_text_for_a_file_names_the_file_and_what_the_dialog_wants(self) -> None:
-        entry = {"slot": FILE_SLOT, "subject": "CN=Ada", "subjectCommonName": "Ada", "source": "file", "file": "signer.p12", "pinPolicy": "passphrase"}
+        entry = {
+            "slot": FILE_SLOT,
+            "subject": "CN=Ada",
+            "subjectCommonName": "Ada",
+            "source": "file",
+            "file": "signer.p12",
+            "pinPolicy": "passphrase",
+        }
         text = prompt_text(ORIGIN, {}, entry, "abc123")
         self.assertIn("Certificate: Ada (file signer.p12)", text)
         self.assertIn("Digest: abc123…", text)
@@ -590,9 +686,16 @@ class PromptTextTest(unittest.TestCase):
 class NativePrompterTest(unittest.TestCase):
     def test_prompt_text_never_enters_the_scripts(self) -> None:
         # The dialogs read the text from the environment; a hostile title cannot become AppleScript or PowerShell.
-        for script in [piv_agent.MAC_DIALOG_SCRIPT, piv_agent.MAC_CONFIRM_SCRIPT, piv_agent.MAC_NOTIFY_SCRIPT, piv_agent.WINDOWS_DIALOG_SCRIPT, piv_agent.WINDOWS_CONFIRM_SCRIPT, piv_agent.WINDOWS_TOAST_SCRIPT]:
+        for script in [
+            piv_agent.MAC_DIALOG_SCRIPT,
+            piv_agent.MAC_CONFIRM_SCRIPT,
+            piv_agent.MAC_NOTIFY_SCRIPT,
+            piv_agent.WINDOWS_DIALOG_SCRIPT,
+            piv_agent.WINDOWS_CONFIRM_SCRIPT,
+            piv_agent.WINDOWS_TOAST_SCRIPT,
+        ]:
             self.assertIn("DATUM_", script)
-        self.assertIn('with hidden answer', piv_agent.MAC_DIALOG_SCRIPT)
+        self.assertIn("with hidden answer", piv_agent.MAC_DIALOG_SCRIPT)
         self.assertNotIn("default answer", piv_agent.MAC_CONFIRM_SCRIPT)
         self.assertIn("UseSystemPasswordChar = $true", piv_agent.WINDOWS_DIALOG_SCRIPT)
         self.assertNotIn("TextBox", piv_agent.WINDOWS_CONFIRM_SCRIPT)
@@ -619,7 +722,9 @@ class MainTest(unittest.TestCase):
         return code, err.getvalue()
 
     def test_the_file_flags_are_checked_before_anything_starts(self) -> None:
-        code, err = self.run_main(["--allow-origin", ORIGIN, "--p12", files().plain_p12, "--key", files().key_pem, "--cert", files().cert_pem])
+        code, err = self.run_main(
+            ["--allow-origin", ORIGIN, "--p12", files().plain_p12, "--key", files().key_pem, "--cert", files().cert_pem]
+        )
         self.assertEqual(code, 2)
         self.assertIn("--p12 and --key", err)
         code, err = self.run_main(["--allow-origin", ORIGIN, "--key", files().key_pem])
@@ -630,14 +735,32 @@ class MainTest(unittest.TestCase):
         self.assertIn("--slot must be", err)
 
     def test_a_mismatched_pem_pair_is_refused_at_startup(self) -> None:
-        code, err = self.run_main(["--allow-origin", ORIGIN, "--key", files().key_pem, "--cert", files().other_cert_pem, "--port", "0"])
+        code, err = self.run_main(
+            ["--allow-origin", ORIGIN, "--key", files().key_pem, "--cert", files().other_cert_pem, "--port", "0"]
+        )
         self.assertEqual(code, 2)
         self.assertIn("is not the key of the certificate", err)
 
     def test_an_origin_must_be_a_web_origin(self) -> None:
-        for bad in ["", " ", "null", "forms.example", "ftp://forms.example", "file:///tmp/a", "https://", "https://forms.example/",
-                    "https://forms.example/path", "https://forms.example?x=1", "https://forms.example#top", "https://user@forms.example",
-                    "https://forms.example:abc", "https://forms.example:0", "https://forms.example:99999", " https://forms.example", "https://forms .example"]:
+        for bad in [
+            "",
+            " ",
+            "null",
+            "forms.example",
+            "ftp://forms.example",
+            "file:///tmp/a",
+            "https://",
+            "https://forms.example/",
+            "https://forms.example/path",
+            "https://forms.example?x=1",
+            "https://forms.example#top",
+            "https://user@forms.example",
+            "https://forms.example:abc",
+            "https://forms.example:0",
+            "https://forms.example:99999",
+            " https://forms.example",
+            "https://forms .example",
+        ]:
             with self.subTest(origin=bad):
                 code, err = self.run_main(["--allow-origin", bad, "--slot", "zz"])
                 self.assertEqual(code, 2)
@@ -645,7 +768,13 @@ class MainTest(unittest.TestCase):
                 self.assertNotIn("--slot must be", err)
 
     def test_a_web_origin_passes_the_origin_check(self) -> None:
-        for good in ["https://forms.example", "http://forms.example:8080", "HTTPS://Forms.Example", "http://127.0.0.1:5173", "http://[::1]:3000"]:
+        for good in [
+            "https://forms.example",
+            "http://forms.example:8080",
+            "HTTPS://Forms.Example",
+            "http://127.0.0.1:5173",
+            "http://[::1]:3000",
+        ]:
             with self.subTest(origin=good):
                 # Past the origin check the run reaches the next one (here a bad slot).
                 code, err = self.run_main(["--allow-origin", good, "--slot", "zz"])
@@ -673,7 +802,10 @@ class MainTest(unittest.TestCase):
             captured.append(config)
             raise SystemExit(0)
 
-        with mock.patch.object(piv_agent, "build_server", stop), mock.patch.object(piv_agent, "YubiKeyBackend", return_value=FakeBackend([])):
+        with (
+            mock.patch.object(piv_agent, "build_server", stop),
+            mock.patch.object(piv_agent, "YubiKeyBackend", return_value=FakeBackend([])),
+        ):
             self.run_main(["--dev", "--allow-origin", "https://forms.example"])
             self.run_main(["--allow-origin", "https://forms.example"])
         self.assertEqual(captured[0].origins, ["https://forms.example", *piv_agent.DEV_ORIGINS])
