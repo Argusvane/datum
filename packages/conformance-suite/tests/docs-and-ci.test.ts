@@ -278,12 +278,18 @@ describe("the release workflows", () => {
     }
   });
 
-  it("publish to npm with trusted publishing: the OIDC token, no npm secret, and an npm that can use it", () => {
+  it("publish to npm with the environment's token, the OIDC token for provenance, and an npm ready for trusted publishing", () => {
     const workflow = workflowFile("release-npm.yml");
     const publish = workflow.jobs["publish"]!;
     expect(publish.permissions?.["id-token"]).toBe("write");
-    expect(read(".github/workflows/release-npm.yml")).not.toMatch(/secrets\.|NODE_AUTH_TOKEN/);
     const steps = publish.steps ?? [];
+    // The one secret the workflow reads is the npm environment's token, on the publish step alone; trusted publishing
+    // (no secret) takes over once npmjs.com offers it on the account, and this assertion flips with it.
+    const publishStep = steps.find((step) => String(step["run"] ?? "").includes("npm publish "))!;
+    expect((publishStep["env"] as Record<string, string>)["NODE_AUTH_TOKEN"]).toBe("${{ secrets.NPM_TOKEN }}");
+    const text = read(".github/workflows/release-npm.yml");
+    expect(text.match(/secrets\.\w+/g)).toEqual(["secrets.NPM_TOKEN"]);
+    expect(text.match(/NODE_AUTH_TOKEN:/g)).toHaveLength(1);
     const install = steps.findIndex((step) =>
       /npm install --global npm@(\d+)\.(\d+)\.(\d+)\b/.test(String(step["run"] ?? ""))
     );
