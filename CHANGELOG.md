@@ -132,6 +132,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- Builder: naming a PDF layout through `layoutId`, on `<datum-builder>` or on the PDF mode, reports a layout that
+  cannot be opened (a template layout whose designer fails to build) as `pdf.designer-failed`, through the mode's
+  `onError`. The failure used to be an unhandled promise rejection, and the host heard nothing.
 - The npm packages' declaration files rewrite only module specifiers. A string or a string literal type whose text
   reads like an import (`'filled from "{source}"'`, `'import the form from "@argusvane/datum-engine" first'`) is
   left as written: it used to be rewritten when it named a private package, or to stop the build as an undeclared
