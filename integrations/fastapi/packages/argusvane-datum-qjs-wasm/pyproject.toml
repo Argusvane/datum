@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "argusvane-datum-qjs-wasm"
-version = "0.1.0"
+version = "0.2.0"
 description = "The pinned QuickJS-ng WebAssembly runtime that Datum's wasmtime engine executes."
 readme = "README.md"
 requires-python = ">=3.12"

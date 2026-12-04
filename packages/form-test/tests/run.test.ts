@@ -69,7 +69,7 @@ describe("runFormTests over the fixture forms", () => {
     expect(report.verdict).toBe("passed");
     expect(exitCodeOf(report)).toBe(EXIT.passed);
     expect(report).toMatchObject({
-      tool: { name: "datum-form-test", version: "0.1.0" },
+      tool: { name: "datum-form-test", version: "0.2.0" }, // datum:release-version
       startedAt: STARTED_AT,
       runner: "both",
       program: null,
@@ -300,7 +300,7 @@ describe("runScenarioOnSides", () => {
 
 describe("verdictOf and exitCodeOf", () => {
   const base = (summary: Partial<Report["summary"]>): Omit<Report, "verdict"> => ({
-    tool: { name: "datum-form-test", version: "0.1.0" },
+    tool: { name: "datum-form-test", version: "0.2.0" }, // datum:release-version
     startedAt: STARTED_AT,
     durationMs: 0,
     runner: "both",

@@ -76,18 +76,18 @@ The form is static files. Serve the folder from any static host with correct MIM
 
 ## From a CDN
 
-Any CDN that serves npm packages serves the folder, at the package's version. With jsDelivr:
+Any CDN that serves npm packages serves the folder, at the package's version. With jsDelivr: <!-- datum:release-version 0.2.0: every example on this page pins the release -->
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.css">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.js"></script>
 
 <datum-form src="/forms/contact.json"></datum-form>
 ```
 
-`unpkg.com/@argusvane/datum@0.1.0/dist/` serves the same files.
+`unpkg.com/@argusvane/datum@0.2.0/dist/` serves the same files.
 
-- **Pin the exact version** (`@0.1.0`), never a range or `latest`: the files under a version never change, and a page should not take a new release before you have tried it.
+- **Pin the exact version** (`@0.2.0`), never a range or `latest`: the files under a version never change, and a page should not take a new release before you have tried it.
 - **The parts load from the CDN too.** The chunks, the fonts and `wasm="auto"` / `pdf="auto"` resolve beside the bundle, so they come from the same CDN folder with no other setting.
 - **A URL you write still follows the origin rule.** A `wasm`, `pdf`, `draft-store` or `validate-url` attribute that names a full URL on the CDN's origin needs that origin in [`allow-origins`](/security-headers#allow-origins). A definition in `src` on another origin needs CORS, as on any host.
 - **Security headers.** A page with a Content-Security-Policy lists the CDN's origin in `script-src`, `style-src`, `font-src` and `connect-src`: see [Security headers](/security-headers).
@@ -95,7 +95,7 @@ Any CDN that serves npm packages serves the folder, at the package's version. Wi
 
 ## Pinning the files
 
-`integrity.json`, beside the folder in the npm package (`node_modules/@argusvane/datum/integrity.json`, or `@argusvane/datum@0.1.0/integrity.json` on a CDN), lists the sha384 Subresource Integrity of every file in the folder a page can load, by its path in the folder. Each [GitHub release](https://github.com/Argusvane/datum/releases) attaches the same list as `datum-integrity-<version>.json`. Hosting the folder yourself is the stronger choice for production; on a CDN, pin each file the page loads.
+`integrity.json`, beside the folder in the npm package (`node_modules/@argusvane/datum/integrity.json`, or `@argusvane/datum@0.2.0/integrity.json` on a CDN), lists the sha384 Subresource Integrity of every file in the folder a page can load, by its path in the folder. Each [GitHub release](https://github.com/Argusvane/datum/releases) attaches the same list as `datum-integrity-<version>.json`. Hosting the folder yourself is the stronger choice for production; on a CDN, pin each file the page loads.
 
 ```json
 { "algorithm": "sha384", "files": { "datum-form.css": "sha384-…", "datum-form.js": "sha384-…", "datum-form-core-<hash>.js": "sha384-…", "datum-pdf.js": "sha384-…", "datum-wasm.js": "sha384-…", "fonts/DejaVuSans.ttf": "sha384-…" } }
@@ -104,9 +104,9 @@ Any CDN that serves npm packages serves the folder, at the package's version. Wi
 - **The entry files.** Give the bundle and the stylesheet their hash and `crossorigin`:
 
   ```html
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form.css"
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.css"
         integrity="sha384-…" crossorigin="anonymous">
-  <script type="module" src="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form.js"
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form.js"
           integrity="sha384-…" crossorigin="anonymous"></script>
   ```
 
@@ -116,8 +116,8 @@ Any CDN that serves npm packages serves the folder, at the package's version. Wi
   ```html
   <script type="importmap">
   { "integrity": {
-      "https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form-core-<hash>.js": "sha384-…",
-      "https://cdn.jsdelivr.net/npm/@argusvane/datum@0.1.0/dist/datum-form-pdf-service-<hash>.js": "sha384-…"
+      "https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form-core-<hash>.js": "sha384-…",
+      "https://cdn.jsdelivr.net/npm/@argusvane/datum@0.2.0/dist/datum-form-pdf-service-<hash>.js": "sha384-…"
   } }
   </script>
   ```
@@ -139,7 +139,7 @@ Any CDN that serves npm packages serves the folder, at the package's version. Wi
     pdf-manifest-integrity="sha384-…"></datum-form-builder>
 
   <datum-form pdf="auto" pdf-integrity="sha384-…"
-    pdf-manifest="/vendor/datum-integrity-0.1.0.json" pdf-manifest-integrity="sha384-…"></datum-form>
+    pdf-manifest="/vendor/datum-integrity-0.2.0.json" pdf-manifest-integrity="sha384-…"></datum-form>
   ```
 
   Take the hash of the manifest from the file you serve: `sha384-` followed by the output of `openssl dgst -sha384 -binary integrity.json | openssl base64 -A`. With the manifest pinned, the viewer's worker runs from the bytes checked, and the viewer gets its data from the page instead of fetching it. The worker then needs `blob:` in `worker-src`. See [Security headers](/security-headers#subresource-integrity).

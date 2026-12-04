@@ -79,8 +79,15 @@ The engine's gates run against the in-process sandbox adapter, because a depende
 
 The tree carries the release version before the tag is made; the workflows refuse a tag whose version does not match.
 
-- npm: every published package's `version` is the release version and its `repository.url` is the canonical one.
-  `node scripts/npm/release.mjs check --version 0.1.0` says what is wrong.
+- npm: every `package.json` in the tree is at the release version (the tree moves as one), and its lockfile with it:
+
+  ```sh
+  for d in . engine packages/* bindings/* plugins/* site; do (cd "$d" && npm version 0.2.0 --no-git-tag-version --workspaces=false); done
+  for d in packages/* bindings/* plugins/*; do (cd "$d" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund); done
+  ```
+
+  The second loop rewrites the versions the lockfiles record for the linked packages. Every published package's
+  `repository.url` is the canonical one. `node scripts/npm/release.mjs check --version 0.2.0` says what is wrong.
 - PyPI: `npm run fastapi:release -- --version 0.1.0` sets every member's version and rewrites the sibling pins, builds
   the distributions locally and uploads nothing. Commit the changes it makes. It does not tag: the tag is made in step 2, on the
   merged commit, and pushed in step 3.
@@ -88,6 +95,17 @@ The tree carries the release version before the tag is made; the workflows refus
 - Changelog: `node scripts/changelog-promote.mjs --version 0.1.0` turns `## [Unreleased]` into `## [0.1.0] - <date>` and
   leaves an empty `## [Unreleased]` above it. Read the section once: it is the release's notes. `release.mjs` refuses to
   run when the version's section is missing.
+- Everything else that carries the release version is marked `datum:release-version`: the version constants the
+  bundles carry (`ENGINE_VERSION`, `PDF_PROGRAM_VERSION`, the suite's, the kit's and the tool's), the tests that
+  assert them, the PDF kernel's `plugin.manifest.json` (its `engineRange` too), and the pinned examples in the docs.
+  A marker on the line before a code block names the version itself, so the block it introduces counts. Change each,
+  then check that none is left behind:
+
+  ```sh
+  grep -rn 'datum:release-version' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.venv --exclude=releasing.md . | grep -v '0\.2\.0'
+  ```
+
+  prints nothing. A new place that carries the version takes the marker.
 - If the release changes what is published, update [Release status](https://datum.argusvane.com/docs/introduction#release-status)
   in `site/docs/introduction.md`, the one place that says it.
 

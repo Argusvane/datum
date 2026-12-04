@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "argusvane-datum-sandbox"
-version = "0.1.0"
+version = "0.2.0"
 description = "Datum's programs run in a hardened WebAssembly sandbox: the WASI run, the run protocol, the lifecycle and diagnostics."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -24,7 +24,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "argusvane-datum-programs==0.1.0",
+  "argusvane-datum-programs==0.2.0",
 ]
 
 [project.optional-dependencies]

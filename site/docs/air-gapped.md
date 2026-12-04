@@ -14,8 +14,10 @@ None of them uploads anything.
 
 ## The bundle
 
+<!-- datum:release-version 0.2.0: the command below names the release -->
+
 ```
-npm run offline:bundle -- --version 0.1.0 --build
+npm run offline:bundle -- --version 0.2.0 --build
 ```
 
 - `--build` runs the two server hosts' release scripts as dry runs first; the JVM run takes about twenty minutes.
