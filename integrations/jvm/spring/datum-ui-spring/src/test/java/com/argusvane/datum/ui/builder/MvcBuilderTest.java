@@ -7,10 +7,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** The builder's writes on Spring MVC. */
-@SpringBootTest(classes = BuilderTestApp.class, properties = {
-    "spring.main.web-application-type=servlet",
-    "datum.builder.enabled=true", "datum.web.api.endpoints.definition=true",
-    "datum.builder.max-definition-size=256KB"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.builder.enabled=true",
+            "datum.web.api.endpoints.definition=true",
+            "datum.builder.max-definition-size=256KB"
+        })
 @AutoConfigureMockMvc
 @Import(AppRoutes.class)
 class MvcBuilderTest extends BuilderWebContract {

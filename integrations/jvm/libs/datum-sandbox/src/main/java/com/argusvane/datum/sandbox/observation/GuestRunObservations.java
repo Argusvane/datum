@@ -33,8 +33,7 @@ public final class GuestRunObservations {
 
     private static final Set<String> INSPECT_OPS = Set.of("public", "check", "inspect");
 
-    private GuestRunObservations() {
-    }
+    private GuestRunObservations() {}
 
     /**
      * Observes every call of the sandbox program's operations.
@@ -62,14 +61,23 @@ public final class GuestRunObservations {
 
     /** Runs {@code work} under one observation: {@code ok}, or the failure's outcome and the failure recorded, rethrown. */
     static <T> T observe(DatumObservations observations, String name, String op, String engineMode, Supplier<T> work) {
-        DatumObservation observation = observations.start(name, name.replace('.', ' ') + " " + op,
-            DatumObservationNames.OP, op, DatumObservationNames.ENGINE_MODE, engineMode);
+        DatumObservation observation = observations.start(
+                name,
+                name.replace('.', ' ') + " " + op,
+                DatumObservationNames.OP,
+                op,
+                DatumObservationNames.ENGINE_MODE,
+                engineMode);
         try {
             T answer = work.get();
-            observation.lowCardinality(DatumObservationNames.OUTCOME, answer instanceof Sandbox.Smoke smoke && !smoke.ok() ? "failed" : "ok");
+            observation.lowCardinality(
+                    DatumObservationNames.OUTCOME,
+                    answer instanceof Sandbox.Smoke smoke && !smoke.ok() ? "failed" : "ok");
             return answer;
         } catch (RuntimeException | Error e) {
-            observation.lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e)).error(e);
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
+                    .error(e);
             throw e;
         } finally {
             observation.close();
@@ -77,7 +85,8 @@ public final class GuestRunObservations {
     }
 
     /** The sandbox with each operation observed; delegates every call. */
-    private record ObservedSandbox(Sandbox delegate, DatumObservations observations, String engineMode) implements Sandbox {
+    private record ObservedSandbox(Sandbox delegate, DatumObservations observations, String engineMode)
+            implements Sandbox {
 
         private <T> T observed(String op, Supplier<T> work) {
             return observe(observations, DatumObservationNames.SANDBOX_RUN, op, engineMode, work);
@@ -94,14 +103,21 @@ public final class GuestRunObservations {
         }
 
         @Override
-        public ObjectNode inspect(String op, ObjectNode definition, String formulaErrors, Map<String, JsonNode> extra, List<RuleModule> rules) {
-            return observed(op != null && INSPECT_OPS.contains(op) ? op : "inspect",
-                () -> delegate.inspect(op, definition, formulaErrors, extra, rules));
+        public ObjectNode inspect(
+                String op,
+                ObjectNode definition,
+                String formulaErrors,
+                Map<String, JsonNode> extra,
+                List<RuleModule> rules) {
+            return observed(
+                    op != null && INSPECT_OPS.contains(op) ? op : "inspect",
+                    () -> delegate.inspect(op, definition, formulaErrors, extra, rules));
         }
 
         @Override
         public ObjectNode inspect(String op, ObjectNode definition) {
-            return observed(op != null && INSPECT_OPS.contains(op) ? op : "inspect", () -> delegate.inspect(op, definition));
+            return observed(
+                    op != null && INSPECT_OPS.contains(op) ? op : "inspect", () -> delegate.inspect(op, definition));
         }
 
         @Override
@@ -129,7 +145,8 @@ public final class GuestRunObservations {
     }
 
     /** The PDF program with each call observed; delegates every call. */
-    private record ObservedPdfKernel(PdfKernel delegate, DatumObservations observations, String engineMode) implements PdfKernel {
+    private record ObservedPdfKernel(PdfKernel delegate, DatumObservations observations, String engineMode)
+            implements PdfKernel {
 
         @Override
         public Program program() {
@@ -138,13 +155,18 @@ public final class GuestRunObservations {
 
         @Override
         public PdfCapabilitiesResponse capabilities() {
-            return observe(observations, DatumObservationNames.PDF_RUN, "capabilities", engineMode, delegate::capabilities);
+            return observe(
+                    observations, DatumObservationNames.PDF_RUN, "capabilities", engineMode, delegate::capabilities);
         }
 
         @Override
         public ObjectNode call(ObjectNode request) {
             JsonNode op = request == null ? null : request.get("op");
-            String word = op != null && op.isString() && PDF_OP.matcher(op.stringValue()).matches() ? op.stringValue() : "other";
+            String word = op != null
+                            && op.isString()
+                            && PDF_OP.matcher(op.stringValue()).matches()
+                    ? op.stringValue()
+                    : "other";
             return observe(observations, DatumObservationNames.PDF_RUN, word, engineMode, () -> delegate.call(request));
         }
     }

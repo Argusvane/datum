@@ -126,7 +126,8 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
     }
 
     /** A guest helper: whether a path opens for reading. */
-    String OPENS = "var opens = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };";
+    String OPENS =
+            "var opens = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };";
 
     /** Runs a test against a runtime of its own and closes it however the test ends. */
     private static void closing(GuestRuntime own, OwnRuntimeTest test) throws Exception {
@@ -148,41 +149,71 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
 
     @Test
     default void theAppHoldsExactlyTheRunsFilesReadOnlyAsTheOnlyPreopen() {
-        RunOutput output = run(files(String.join("\n", OPENS,
-            "print(JSON.stringify([opens('/app/run.js'), opens('/app/data.txt'), opens('/app/empty.txt')]));",
-            "print(std.loadFile('/app/data.txt'));",
-            "print(JSON.stringify(std.loadFile('/app/empty.txt')));",
-            "print(JSON.stringify([opens('/etc/passwd'), opens('/app/../etc/passwd'), opens('/'), opens('/tmp'), opens('/app/missing.txt'),",
-            "  opens('../run.js')]));",
-            "var w = [];",
-            "w.push(std.open('/app/new.txt', 'w') === null);",
-            "w.push(std.open('/app/data.txt', 'a') === null);",
-            "w.push(std.open('/app/data.txt', 'r+') === null);",
-            "w.push(os.mkdir('/app/d') < 0);",
-            "w.push(os.remove('/app/data.txt') < 0);",
-            "w.push(os.rename('/app/data.txt', '/app/moved.txt') < 0);",
-            "w.push(typeof os.symlink !== 'function' || os.symlink('/app/data.txt', '/app/link') < 0);",
-            "print(JSON.stringify(w));",
-            "print(std.loadFile('/app/data.txt'));") + "\n", "data.txt", "payload ü ☃", "empty.txt", ""), budget(30, 64));
+        RunOutput output = run(
+                files(
+                        String.join(
+                                        "\n",
+                                        OPENS,
+                                        "print(JSON.stringify([opens('/app/run.js'), opens('/app/data.txt'), opens('/app/empty.txt')]));",
+                                        "print(std.loadFile('/app/data.txt'));",
+                                        "print(JSON.stringify(std.loadFile('/app/empty.txt')));",
+                                        "print(JSON.stringify([opens('/etc/passwd'), opens('/app/../etc/passwd'), opens('/'), opens('/tmp'), opens('/app/missing.txt'),",
+                                        "  opens('../run.js')]));",
+                                        "var w = [];",
+                                        "w.push(std.open('/app/new.txt', 'w') === null);",
+                                        "w.push(std.open('/app/data.txt', 'a') === null);",
+                                        "w.push(std.open('/app/data.txt', 'r+') === null);",
+                                        "w.push(os.mkdir('/app/d') < 0);",
+                                        "w.push(os.remove('/app/data.txt') < 0);",
+                                        "w.push(os.rename('/app/data.txt', '/app/moved.txt') < 0);",
+                                        "w.push(typeof os.symlink !== 'function' || os.symlink('/app/data.txt', '/app/link') < 0);",
+                                        "print(JSON.stringify(w));",
+                                        "print(std.loadFile('/app/data.txt'));")
+                                + "\n",
+                        "data.txt",
+                        "payload ü ☃",
+                        "empty.txt",
+                        ""),
+                budget(30, 64));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
         assertThat(output.exitCode()).as(err(output)).isZero();
         String[] lines = out(output).split("\n");
         assertThat(lines[0]).as("the run's files are there").isEqualTo("[true,true,true]");
         assertThat(lines[1]).as("byte for byte").isEqualTo("payload ü ☃");
         assertThat(lines[2]).as("an empty file is a file").isEqualTo("\"\"");
-        assertThat(lines[3]).as("nothing outside the preopen, nothing not handed over").isEqualTo("[false,false,false,false,false,false]");
-        assertThat(lines[4]).as("open for writing, mkdir, remove, rename, symlink").isEqualTo("[true,true,true,true,true,true,true]");
+        assertThat(lines[3])
+                .as("nothing outside the preopen, nothing not handed over")
+                .isEqualTo("[false,false,false,false,false,false]");
+        assertThat(lines[4])
+                .as("open for writing, mkdir, remove, rename, symlink")
+                .isEqualTo("[true,true,true,true,true,true,true]");
         assertThat(lines[5]).as("the file is untouched").isEqualTo("payload ü ☃");
     }
 
     @Test
     default void eachRunGetsAFreshAppAndNothingOfTheRunBefore() {
-        RunOutput first = run(files(String.join("\n", OPENS, "print(opens('/app/first.txt'));", "print(std.open('/app/left.txt', 'w') === null);")
-            + "\n", "first.txt", "1"), budget(30, 32));
+        RunOutput first = run(
+                files(
+                        String.join(
+                                        "\n",
+                                        OPENS,
+                                        "print(opens('/app/first.txt'));",
+                                        "print(std.open('/app/left.txt', 'w') === null);")
+                                + "\n",
+                        "first.txt",
+                        "1"),
+                budget(30, 32));
         assertThat(out(first)).as(err(first)).isEqualTo("true\ntrue\n");
-        RunOutput second = run(files(String.join("\n", OPENS,
-            "print(JSON.stringify([opens('/app/first.txt'), opens('/app/left.txt'), opens('/app/second.txt')]));") + "\n", "second.txt", "2"),
-            budget(30, 32));
+        RunOutput second = run(
+                files(
+                        String.join(
+                                        "\n",
+                                        OPENS,
+                                        "print(JSON.stringify([opens('/app/first.txt'), opens('/app/left.txt'), opens('/app/second.txt')]));")
+                                + "\n",
+                        "second.txt",
+                        "2"),
+                budget(30, 32));
         assertThat(out(second)).as(err(second)).isEqualTo("[false,false,true]\n");
     }
 
@@ -193,8 +224,15 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
             List<Future<RunOutput>> futures = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 String word = "run-" + i;
-                futures.add(pool.submit(() -> runtime().run(GuestRun.of(files("print(std.loadFile('/app/own.txt') + '|' + std.in.readAsString());\n",
-                    "own.txt", word), ARGV, utf8(word + "-stdin"), budget(60, 32)))));
+                futures.add(pool.submit(() -> runtime()
+                        .run(GuestRun.of(
+                                files(
+                                        "print(std.loadFile('/app/own.txt') + '|' + std.in.readAsString());\n",
+                                        "own.txt",
+                                        word),
+                                ARGV,
+                                utf8(word + "-stdin"),
+                                budget(60, 32)))));
             }
             for (int i = 0; i < 4; i++) {
                 RunOutput output = futures.get(i).get();
@@ -206,20 +244,28 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------- what the guest gets
+    // ------------------------------------------------------------------------------------------------- what the guest
+    // gets
 
     @Test
     default void noEnvironmentNoNetworkNoProcessAndStdinAndArgvAsGiven() {
         String stdin = "line one\n{\"é\":\"☃\"}";
-        RunOutput output = runtime().run(GuestRun.of(files(String.join("\n",
-            "var tried = function (f) { try { var r = f(); return r === null || r === undefined || r < 0; } catch (e) { return true; } };",
-            "print(JSON.stringify(std.getenviron()));",
-            "print(JSON.stringify([std.getenv('PATH') === undefined, std.getenv('HOME') === undefined]));",
-            "print(JSON.stringify([typeof std.urlGet !== 'function' || tried(function () { return std.urlGet('http://127.0.0.1:9/'); }),",
-            "  typeof std.popen !== 'function' || tried(function () { return std.popen('echo REACHED', 'r'); }),",
-            "  typeof os.exec !== 'function' || tried(function () { return os.exec(['/bin/echo', 'REACHED']); })]));",
-            "print(JSON.stringify(scriptArgs));",
-            "print(std.in.readAsString());") + "\n"), List.of("qjs", "--std", "/app/run.js", "one", "two"), utf8(stdin), budget(30, 32)));
+        RunOutput output = runtime()
+                .run(GuestRun.of(
+                        files(String.join(
+                                        "\n",
+                                        "var tried = function (f) { try { var r = f(); return r === null || r === undefined || r < 0; } catch (e) { return true; } };",
+                                        "print(JSON.stringify(std.getenviron()));",
+                                        "print(JSON.stringify([std.getenv('PATH') === undefined, std.getenv('HOME') === undefined]));",
+                                        "print(JSON.stringify([typeof std.urlGet !== 'function' || tried(function () { return std.urlGet('http://127.0.0.1:9/'); }),",
+                                        "  typeof std.popen !== 'function' || tried(function () { return std.popen('echo REACHED', 'r'); }),",
+                                        "  typeof os.exec !== 'function' || tried(function () { return os.exec(['/bin/echo', 'REACHED']); })]));",
+                                        "print(JSON.stringify(scriptArgs));",
+                                        "print(std.in.readAsString());")
+                                + "\n"),
+                        List.of("qjs", "--std", "/app/run.js", "one", "two"),
+                        utf8(stdin),
+                        budget(30, 32)));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
         assertThat(output.exitCode()).as(err(output)).isZero();
         String text = out(output);
@@ -239,18 +285,24 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
      */
     @Test
     default void everyRunReadsTheSameClockFileTimesAndRandomNumbers() {
-        Map<String, byte[]> files = files(String.join("\n",
-            "import * as os from 'qjs:os';",
-            // An engine may not offer stat at all (Endive answers ENOTSUP); one that does gives the fixed time.
-            "var times = function (path) { var st = os.stat(path)[0]; return st ? [st.mtime, st.atime, st.ctime] : null; };",
-            "var fixed = [Date.now(), new Date().toISOString(), Math.random(), Math.random(), Math.random(),",
-            "  times('/app/run.js'), times('/app/data.txt')];",
-            "var start = os.now();",
-            "os.sleep(20);",
-            "os.setTimeout(function () {",
-            "  print(JSON.stringify(fixed));",
-            "  print(JSON.stringify([os.now() - start >= 20000, Date.now()]));",
-            "}, 10);") + "\n", "data.txt", "x");
+        Map<String, byte[]> files = files(
+                String.join(
+                                "\n",
+                                "import * as os from 'qjs:os';",
+                                // An engine may not offer stat at all (Endive answers ENOTSUP); one that does gives the
+                                // fixed time.
+                                "var times = function (path) { var st = os.stat(path)[0]; return st ? [st.mtime, st.atime, st.ctime] : null; };",
+                                "var fixed = [Date.now(), new Date().toISOString(), Math.random(), Math.random(), Math.random(),",
+                                "  times('/app/run.js'), times('/app/data.txt')];",
+                                "var start = os.now();",
+                                "os.sleep(20);",
+                                "os.setTimeout(function () {",
+                                "  print(JSON.stringify(fixed));",
+                                "  print(JSON.stringify([os.now() - start >= 20000, Date.now()]));",
+                                "}, 10);")
+                        + "\n",
+                "data.txt",
+                "x");
         List<String> module = List.of("qjs", "--std", "-m", "/app/run.js");
         String first = null;
         for (int i = 0; i < 3; i++) {
@@ -259,14 +311,21 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
             assertThat(output.exitCode()).as(err(output)).isZero();
             String[] lines = out(output).split("\n");
             assertThat(lines).hasSize(2);
-            assertThat(lines[0]).as("the wall clock is the fixed instant").startsWith("[0,\"1970-01-01T00:00:00.000Z\",");
-            assertThat(lines[0]).as("the file times are the fixed instant, where the engine gives them")
-                .matches(".*,(null|\\[0,0,0\\]),(null|\\[0,0,0\\])\\]$");
-            assertThat(lines[1]).as("the monotonic clock ran through the sleep and the timer; the wall clock did not").isEqualTo("[true,0]");
+            assertThat(lines[0])
+                    .as("the wall clock is the fixed instant")
+                    .startsWith("[0,\"1970-01-01T00:00:00.000Z\",");
+            assertThat(lines[0])
+                    .as("the file times are the fixed instant, where the engine gives them")
+                    .matches(".*,(null|\\[0,0,0\\]),(null|\\[0,0,0\\])\\]$");
+            assertThat(lines[1])
+                    .as("the monotonic clock ran through the sleep and the timer; the wall clock did not")
+                    .isEqualTo("[true,0]");
             if (first == null) {
                 first = lines[0];
             } else {
-                assertThat(lines[0]).as("run %d reads what the first read", i + 1).isEqualTo(first);
+                assertThat(lines[0])
+                        .as("run %d reads what the first read", i + 1)
+                        .isEqualTo(first);
             }
         }
     }
@@ -280,19 +339,33 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
         double seconds = (System.nanoTime() - started) / 1e9;
         assertThat(output.termination()).isEqualTo(Termination.BUDGET);
         assertThat(out(output)).as("what was written before the stop").isEqualTo("@@started@@\n");
-        assertThat(seconds).as("stopped at the budget, not later").isLessThan(2 + stopGrace().toSeconds());
-        assertThat(run(script("print('again');"), budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(seconds)
+                .as("stopped at the budget, not later")
+                .isLessThan(2 + stopGrace().toSeconds());
+        assertThat(run(script("print('again');"), budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     /** The memory limit is the engine's own: the same guest finishes in a larger budget and cannot in a smaller one. */
     @Test
     default void theMemoryBudgetIsTheEnginesOwnLimit() {
-        Map<String, byte[]> grows = script("print('@@started@@');", "var a = [];", "for (var i = 0; i < 48; i++) { a.push(new ArrayBuffer(1 << 20)); }",
-            "print('done');");
+        Map<String, byte[]> grows = script(
+                "print('@@started@@');",
+                "var a = [];",
+                "for (var i = 0; i < 48; i++) { a.push(new ArrayBuffer(1 << 20)); }",
+                "print('done');");
         RunOutput small = run(grows, budget(30, 32));
-        assertThat(out(small)).as("the guest could not take 48 MiB in a 32 MiB budget").startsWith("@@started@@\n").doesNotContain("done");
-        assertThat(small.termination()).as("it ended by itself, not at the time budget").isNotEqualTo(Termination.BUDGET);
-        assertThat(small.termination() == Termination.EXITED ? small.exitCode() : -1).as("never a clean exit").isNotZero();
+        assertThat(out(small))
+                .as("the guest could not take 48 MiB in a 32 MiB budget")
+                .startsWith("@@started@@\n")
+                .doesNotContain("done");
+        assertThat(small.termination())
+                .as("it ended by itself, not at the time budget")
+                .isNotEqualTo(Termination.BUDGET);
+        assertThat(small.termination() == Termination.EXITED ? small.exitCode() : -1)
+                .as("never a clean exit")
+                .isNotZero();
         RunOutput large = run(grows, budget(30, 128));
         assertThat(large.exitCode()).as(err(large)).isZero();
         assertThat(out(large)).isEqualTo("@@started@@\ndone\n");
@@ -300,7 +373,8 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
 
     @Test
     default void aBudgetTheEngineCannotHonourIsRefusedBeforeTheRun() {
-        Throwable refused = catchThrowable(() -> run(script("print(1);"), new Budget(5, 1, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
+        Throwable refused = catchThrowable(
+                () -> run(script("print(1);"), new Budget(5, 1, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
         assertThat(refused).as("a one-byte memory budget").isInstanceOf(IllegalArgumentException.class);
         assertThat(run(script("print('again');"), budget(30, 32)).exitCode()).isZero();
     }
@@ -311,19 +385,34 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
     @Test
     default void anOutputCapStopsTheRunAtOnceEvenWhenTheGuestCatchesTheWrite() {
         Budget small = new Budget(30, 32L << 20, 4096, 1024);
-        RunOutput stdout = run(script("print('@@started@@');", "try { for (var i = 0; i < 100; i++) { std.out.puts('x'.repeat(1000)); std.out.flush(); } }",
-            "catch (e) { }", "print('after');", "std.out.flush();", "std.err.puts('carried on');"), small);
+        RunOutput stdout = run(
+                script(
+                        "print('@@started@@');",
+                        "try { for (var i = 0; i < 100; i++) { std.out.puts('x'.repeat(1000)); std.out.flush(); } }",
+                        "catch (e) { }",
+                        "print('after');",
+                        "std.out.flush();",
+                        "std.err.puts('carried on');"),
+                small);
         assertThat(stdout.termination()).isEqualTo(Termination.OUTPUT_CAP);
         assertThat(stdout.stdoutLength()).as("exactly the cap is kept").isEqualTo(4096);
         assertThat(out(stdout)).startsWith("@@started@@\n").doesNotContain("after");
         assertThat(err(stdout)).doesNotContain("carried on");
 
-        RunOutput stderr = run(script("print('@@started@@');", "std.out.flush();", "try { std.err.puts('y'.repeat(5000)); } catch (e) { }",
-            "print('after');", "std.out.flush();"), small);
+        RunOutput stderr = run(
+                script(
+                        "print('@@started@@');",
+                        "std.out.flush();",
+                        "try { std.err.puts('y'.repeat(5000)); } catch (e) { }",
+                        "print('after');",
+                        "std.out.flush();"),
+                small);
         assertThat(stderr.termination()).isEqualTo(Termination.OUTPUT_CAP);
         assertThat(stderr.stderrLength()).isEqualTo(1024);
         assertThat(out(stderr)).isEqualTo("@@started@@\n");
-        assertThat(run(script("print('again');"), budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(run(script("print('again');"), budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     // ------------------------------------------------------------------------------------------------- how runs end
@@ -388,21 +477,31 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(runtime().strayRuns()).as("no stopped run outlived its grace (-1: not counted)").isLessThanOrEqualTo(0);
+        assertThat(runtime().strayRuns())
+                .as("no stopped run outlived its grace (-1: not counted)")
+                .isLessThanOrEqualTo(0);
         long open = openInstances(runtime());
         assertThat(open).as("every instance closed (-1: not counted)").isLessThanOrEqualTo(0);
-        assertThat(run(script("print('again');"), budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(run(script("print('again');"), budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     /** However {@code _start} ended, the instance is closed (the engine's count of open instances is back at zero). */
     @Test
     default void theInstanceIsClosedHoweverStartEnded() throws Exception {
         Assumptions.assumeTrue(openInstances(runtime()) >= 0, "the engine does not count its open instances");
-        List<Map<String, byte[]>> endings = List.of(script("print(1);"), script("std.exit(3);"), script("throw new Error('x');"),
-            script("print('@@started@@');", "for (;;) {}"), script("for (;;) { print('x'.repeat(1 << 20)); }"));
+        List<Map<String, byte[]>> endings = List.of(
+                script("print(1);"),
+                script("std.exit(3);"),
+                script("throw new Error('x');"),
+                script("print('@@started@@');", "for (;;) {}"),
+                script("for (;;) { print('x'.repeat(1 << 20)); }"));
         for (Map<String, byte[]> ending : endings) {
             RunOutput output = run(ending, new Budget(2, 64L << 20, 1 << 20, Budget.STDERR_LIMIT));
-            assertThat(openInstances(runtime())).as("after a run that ended " + output.termination()).isZero();
+            assertThat(openInstances(runtime()))
+                    .as("after a run that ended " + output.termination())
+                    .isZero();
         }
         AtomicReference<RunOutput> interrupted = new AtomicReference<>();
         Thread caller = new Thread(() -> interrupted.set(run(script("for (;;) {}"), budget(60, 32))));
@@ -423,8 +522,8 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
             try {
                 List<Future<RunOutput>> futures = new ArrayList<>();
                 for (int i = 0; i < 4; i++) {
-                    futures.add(pool.submit(() -> own.run(GuestRun.of(script("print('@@started@@');", "for (;;) {}"), ARGV, new byte[0],
-                        budget(60, 64)))));
+                    futures.add(pool.submit(() -> own.run(GuestRun.of(
+                            script("print('@@started@@');", "for (;;) {}"), ARGV, new byte[0], budget(60, 64)))));
                 }
                 Thread.sleep(1500);
                 ((AutoCloseable) own).close();
@@ -453,19 +552,24 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
         Assumptions.assumeTrue(holding.isPresent(), "the engine cannot hold a stopped run");
         try {
             closing(holding.get(), strict -> {
-                RunOutput stopped = strict.run(GuestRun.of(script("print('@@started@@');", "for (;;) {}"), ARGV, new byte[0], budget(5, 32)));
+                RunOutput stopped = strict.run(
+                        GuestRun.of(script("print('@@started@@');", "for (;;) {}"), ARGV, new byte[0], budget(5, 32)));
                 assertThat(stopped.termination()).isEqualTo(Termination.BUDGET);
                 assertThat(out(stopped)).isEqualTo("@@started@@\n");
                 assertThat(strict.strayRuns()).isEqualTo(1);
-                assertThatThrownBy(() -> strict.run(GuestRun.of(script("print(1);"), ARGV, new byte[0], budget(30, 32))))
-                    .isInstanceOf(GuestUnavailableException.class).hasMessageContaining("stopped runs");
+                assertThatThrownBy(
+                                () -> strict.run(GuestRun.of(script("print(1);"), ARGV, new byte[0], budget(30, 32))))
+                        .isInstanceOf(GuestUnavailableException.class)
+                        .hasMessageContaining("stopped runs");
                 hold.countDown();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                 while (strict.strayRuns() > 0 && System.nanoTime() < deadline) {
                     Thread.sleep(20);
                 }
                 assertThat(strict.strayRuns()).isZero();
-                assertThat(strict.run(GuestRun.of(script("print(1);"), ARGV, new byte[0], budget(30, 32))).exitCode()).isZero();
+                assertThat(strict.run(GuestRun.of(script("print(1);"), ARGV, new byte[0], budget(30, 32)))
+                                .exitCode())
+                        .isZero();
             });
         } finally {
             hold.countDown();
@@ -476,12 +580,14 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
     default void aLeastMemoryBudgetBelowTheModulesOwnIsRefusedAtCreation() throws Exception {
         Optional<GuestRuntimeProvider> provider = provider();
         Assumptions.assumeTrue(provider.isPresent(), "no provider under test");
-        Throwable refused = catchThrowable(() -> provider.get().create(new EngineLimits(1, 1L << 30), EngineSettings.defaults()));
+        Throwable refused =
+                catchThrowable(() -> provider.get().create(new EngineLimits(1, 1L << 30), EngineSettings.defaults()));
         assertThat(refused).isInstanceOf(EngineConfigurationException.class).isInstanceOf(MemoryFloorException.class);
         MemoryFloorException floor = (MemoryFloorException) refused;
         assertThat(floor.bytes()).isEqualTo(1);
         assertThat(floor.least()).isGreaterThan(1);
-        GuestRuntime made = provider.get().create(new EngineLimits(floor.least(), floor.least()), EngineSettings.defaults());
+        GuestRuntime made =
+                provider.get().create(new EngineLimits(floor.least(), floor.least()), EngineSettings.defaults());
         try {
             assertThat(made.engineInfo().id()).isEqualTo(provider.get().id());
         } finally {
@@ -495,16 +601,23 @@ public interface WasiHardeningContract extends RuntimeUnderTest {
     @Test
     default void aScriptTheGuestCannotFindIsTheRuntimesFailureBeforeItsFirstLine() {
         Throwable failure = catchThrowable(() -> {
-            RunOutput output = runtime().run(GuestRun.of(script("print('never');"), List.of("qjs", "--std", "/app/missing.js"), new byte[0],
-                budget(30, 32)));
+            RunOutput output = runtime()
+                    .run(GuestRun.of(
+                            script("print('never');"),
+                            List.of("qjs", "--std", "/app/missing.js"),
+                            new byte[0],
+                            budget(30, 32)));
             assertThat(output.stdoutLength()).as("nothing ran").isZero();
             assertThat(output.termination()).isEqualTo(Termination.EXITED);
-            assertThat(output.exitCode() == 127 || err(output).contains("No such file")).as("exit 127 or \"No such file\": " + err(output)
-                + " (exit " + output.exitCode() + ")").isTrue();
+            assertThat(output.exitCode() == 127 || err(output).contains("No such file"))
+                    .as("exit 127 or \"No such file\": " + err(output) + " (exit " + output.exitCode() + ")")
+                    .isTrue();
         });
-        assertThat(failure).as("an answer as above, or the layer's own refusal").satisfiesAnyOf(
-            nothing -> assertThat(nothing).isNull(),
-            refusal -> assertThat(refusal).isInstanceOf(GuestUnavailableException.class));
+        assertThat(failure)
+                .as("an answer as above, or the layer's own refusal")
+                .satisfiesAnyOf(
+                        nothing -> assertThat(nothing).isNull(),
+                        refusal -> assertThat(refusal).isInstanceOf(GuestUnavailableException.class));
     }
 
     @Test

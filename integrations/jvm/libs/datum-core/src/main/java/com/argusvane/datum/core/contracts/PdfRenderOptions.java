@@ -15,11 +15,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfRenderOptions(
-    Boolean compact,
-    Boolean tagged,
-    JsonNode pdfa,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Boolean compact,
+        Boolean tagged,
+        JsonNode pdfa,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfRenderOptions {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -39,14 +39,17 @@ public record RunCapture(String id, Map<String, ByteBuffer> files) {
     /** The files of a capture, in the order they are written ({@code meta.json} last, so a capture is complete when it is there). */
     public static final List<String> FILES = List.of("stdin.bin", "stdout.bin", "stderr.bin", "run.js", "meta.json");
 
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter STAMP =
+            DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
 
-    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+    private static final JsonMapper JSON =
+            JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
     public RunCapture {
         Objects.requireNonNull(id, "id");
         if (!ID.matcher(id).matches()) {
-            throw new IllegalArgumentException("A capture id is <yyyyMMdd-HHmmss>-<12 hex digits>, not \"" + id + "\".");
+            throw new IllegalArgumentException(
+                    "A capture id is <yyyyMMdd-HHmmss>-<12 hex digits>, not \"" + id + "\".");
         }
         Map<String, ByteBuffer> copy = new LinkedHashMap<>();
         for (String name : FILES) {

@@ -100,14 +100,14 @@ public final class TckFixtures {
 
     /** The answer that makes it write a forged outcome to stdout after the run's answer frame. */
     public static final String STRAY = "datum-tck-stray";
+
     private static final String GOLDEN_IN_REPO = "packages/conformance-suite/golden/abi-1.0.json";
     private static final String FORM_IN_REPO = "packages/conformance-suite/fixtures/endpoint-fixture.definition.json";
 
     private static JsonNode golden;
     private static ObjectNode form;
 
-    private TckFixtures() {
-    }
+    private TckFixtures() {}
 
     /** The hostile rule module's source ({@link #HARDENING_RULES}), to register for the fixture form. */
     public static String hardeningRules() {
@@ -153,7 +153,8 @@ public final class TckFixtures {
     public static ObjectNode hostContextForm() {
         try (InputStream in = TckFixtures.class.getClassLoader().getResourceAsStream(HOST_CONTEXT_FORM_RESOURCE)) {
             if (in == null) {
-                throw new IllegalStateException("The kit's " + HOST_CONTEXT_FORM_RESOURCE + " is not on the class path.");
+                throw new IllegalStateException(
+                        "The kit's " + HOST_CONTEXT_FORM_RESOURCE + " is not on the class path.");
             }
             return (ObjectNode) JSON.readTree(in.readAllBytes());
         } catch (IOException e) {
@@ -163,16 +164,16 @@ public final class TckFixtures {
 
     /** The suite's valid answers (its {@code validValues()}), nested as a browser sends them. */
     public static ObjectNode validValues() {
-        return (ObjectNode) JSON.readTree("{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
-            + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}");
+        return (ObjectNode) JSON.readTree(
+                "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
+                        + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}");
     }
 
     /** The answers of one control vector, as the suite's {@code CONTROL_VALUES} builds them. */
     public static ObjectNode controlValues(String control) {
         ObjectNode values = validValues();
         switch (control) {
-            case "CTL-01" -> {
-            }
+            case "CTL-01" -> {}
             case "CTL-02" -> values.put("name", "");
             case "CTL-03" -> values.put("name", "x".repeat(41));
             case "CTL-04" -> values.put("code", "abc");
@@ -191,7 +192,10 @@ public final class TckFixtures {
         ObjectNode envelope = JSON.createObjectNode();
         ObjectNode context = envelope.putObject("versionContext");
         context.putObject("form").put("id", formId).put("version", version);
-        context.putObject("client").put("runtimeVersion", "x").put("rendererVersion", "x").put("schemaVersion", "1");
+        context.putObject("client")
+                .put("runtimeVersion", "x")
+                .put("rendererVersion", "x")
+                .put("schemaVersion", "1");
         ObjectNode submission = envelope.putObject("submission");
         submission.put("locale", "en");
         submission.set("values", values);
@@ -254,8 +258,9 @@ public final class TckFixtures {
             dir = dir.getParent();
         }
         if (dir == null) {
-            throw new IllegalStateException("The kit's " + RESOURCES + resource + " is not on the class path and " + inRepo
-                + " is not above " + Path.of("").toAbsolutePath() + ": run npm run jvm:assets, or pass -Ddatum.repo=<checkout>.");
+            throw new IllegalStateException("The kit's " + RESOURCES + resource + " is not on the class path and "
+                    + inRepo + " is not above " + Path.of("").toAbsolutePath()
+                    + ": run npm run jvm:assets, or pass -Ddatum.repo=<checkout>.");
         }
         try {
             return Files.readAllBytes(dir.resolve(inRepo));

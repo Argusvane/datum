@@ -43,8 +43,9 @@ class BindingBoundaryTest {
     private static final Set<String> BINDING_SEGMENTS = Set.of("spring", "mvc", "webflux", "autoconfigure");
 
     /** The shared request-body readers (one per web stack: Spring MVC and WebFlux) may read JSON. */
-    private static final Set<String> BODY_READERS = Set.of("com/argusvane/datum/springweb/mvc/MvcBodies.java",
-        "com/argusvane/datum/springweb/webflux/WebFluxBodies.java");
+    private static final Set<String> BODY_READERS = Set.of(
+            "com/argusvane/datum/springweb/mvc/MvcBodies.java",
+            "com/argusvane/datum/springweb/webflux/WebFluxBodies.java");
 
     /**
      * Binding classes that may write a status: the WebFlux handler mapping that answers the 405 the binding's
@@ -52,7 +53,8 @@ class BindingBoundaryTest {
      * {@code PathPattern}), the counterpart of Spring MVC's own 405, which reaches {@code ErrorMapper.forStatus}
      * through the advice.
      */
-    private static final Set<String> STATUS_WRITERS = Set.of("com/argusvane/datum/springweb/webflux/DatumMethodNotAllowedMapping.java");
+    private static final Set<String> STATUS_WRITERS =
+            Set.of("com/argusvane/datum/springweb/webflux/DatumMethodNotAllowedMapping.java");
 
     /**
      * A string shaped like a Datum wire code: dotted ({@code form.notFound}, {@code passkey.bad_request}),
@@ -61,19 +63,20 @@ class BindingBoundaryTest {
      */
     private static final Pattern WIRE_CODE = Pattern.compile("\"([a-z]+(?:\\.[a-zA-Z_]+)+|[a-z]+(?:_[a-z]+)+)\"");
 
-    private static final Set<String> ONE_WORD_CODES = Set.of("required", "flood", "internal", "forbidden", "unauthorized",
-        "throttled", "busy");
+    private static final Set<String> ONE_WORD_CODES =
+            Set.of("required", "flood", "internal", "forbidden", "unauthorized", "throttled", "busy");
 
     private static final Pattern STRING = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     /** A status chosen in the binding: a literal in a status call, a named HttpStatus other than OK, a shortcut builder. */
     private static final Pattern STATUS = Pattern.compile(
-        "(?:\\.status|HttpStatusCode\\s*\\.\\s*valueOf|setStatus(?:Code)?|ResponseStatusException)\\s*\\(([^;]*?\\b[1-5]\\d\\d\\b[^;]*?)\\)"
-            + "|HttpStatus\\s*\\.\\s*(?!OK\\b)[A-Z][A-Z_]+"
-            + "|(?:ResponseEntity|ServerResponse)\\s*\\.\\s*(?!ok\\b|status\\b)[a-z]\\w*\\s*\\(");
+            "(?:\\.status|HttpStatusCode\\s*\\.\\s*valueOf|setStatus(?:Code)?|ResponseStatusException)\\s*\\(([^;]*?\\b[1-5]\\d\\d\\b[^;]*?)\\)"
+                    + "|HttpStatus\\s*\\.\\s*(?!OK\\b)[A-Z][A-Z_]+"
+                    + "|(?:ResponseEntity|ServerResponse)\\s*\\.\\s*(?!ok\\b|status\\b)[a-z]\\w*\\s*\\(");
 
     /** A refusal: what a {@code throw} or a {@code Mono.error}/{@code Flux.error} carries. */
-    private static final Pattern REFUSAL = Pattern.compile("\\bthrow\\s+([^;]+);|\\b(?:Mono|Flux)\\s*\\.\\s*error\\s*\\(([^;]+)\\)\\s*;");
+    private static final Pattern REFUSAL =
+            Pattern.compile("\\bthrow\\s+([^;]+);|\\b(?:Mono|Flux)\\s*\\.\\s*error\\s*\\(([^;]+)\\)\\s*;");
 
     /**
      * What a binding may throw: an I/O failure, a caught exception passed on, or a refusal a library class made
@@ -81,10 +84,12 @@ class BindingBoundaryTest {
      * helper of its own.
      */
     /** An exception built in the binding, wherever it goes (thrown, {@code Mono.error}, {@code onErrorMap}, returned). */
-    private static final Pattern NEW_EXCEPTION = Pattern.compile("\\bnew\\s+(?:[\\w.]+\\.)?(\\w*(?:Exception|Error))\\s*\\(");
+    private static final Pattern NEW_EXCEPTION =
+            Pattern.compile("\\bnew\\s+(?:[\\w.]+\\.)?(\\w*(?:Exception|Error))\\s*\\(");
 
     private static final Pattern ALLOWED_REFUSAL = Pattern.compile(
-        "new\\s+(?:java\\.io\\.)?UncheckedIOException\\s*\\(.*|[a-z]\\w*|[A-Za-z]\\w*\\s*\\.\\s*\\w+\\s*\\(.*", Pattern.DOTALL);
+            "new\\s+(?:java\\.io\\.)?UncheckedIOException\\s*\\(.*|[a-z]\\w*|[A-Za-z]\\w*\\s*\\.\\s*\\w+\\s*\\(.*",
+            Pattern.DOTALL);
 
     private static boolean binding(String packagePath) {
         for (String segment : packagePath.split("[/\\\\]")) {
@@ -111,8 +116,12 @@ class BindingBoundaryTest {
      * ({@code DuplicatePasskeyException}, which the library maps). A library exception with a code, such as
      * {@code PasskeyException}, is the library's to build.
      */
-    private static final Set<String> STORE_EXCEPTIONS = Set.of("IllegalStateException", "IllegalArgumentException", "UncheckedIOException",
-        "DuplicatePasskeyException", "DatumConfigurationException");
+    private static final Set<String> STORE_EXCEPTIONS = Set.of(
+            "IllegalStateException",
+            "IllegalArgumentException",
+            "UncheckedIOException",
+            "DuplicatePasskeyException",
+            "DatumConfigurationException");
 
     /**
      * The stores: a {@code Jdbc*} class in a {@code spring} package, a library SPI on
@@ -134,8 +143,12 @@ class BindingBoundaryTest {
         Matcher literal = STRING.matcher(code);
         while (literal.find()) {
             String text = literal.group(1);
-            // A property name (datum.web.throttle.limit) is a setting's, not a wire code: a configuration refusal names it.
-            if ((text.matches("[a-z]+(?:\\.[a-zA-Z_]+)+") && !text.matches(".*\\.[A-Z]\\w*") && !text.startsWith("datum.")) || ONE_WORD_CODES.contains(text)) {
+            // A property name (datum.web.throttle.limit) is a setting's, not a wire code: a configuration refusal names
+            // it.
+            if ((text.matches("[a-z]+(?:\\.[a-zA-Z_]+)+")
+                            && !text.matches(".*\\.[A-Z]\\w*")
+                            && !text.startsWith("datum."))
+                    || ONE_WORD_CODES.contains(text)) {
                 found.add(name + " writes the wire code \"" + text + "\"");
             }
         }
@@ -152,7 +165,8 @@ class BindingBoundaryTest {
         Matcher refusal = REFUSAL.matcher(code);
         while (refusal.find()) {
             String carried = (refusal.group(1) != null ? refusal.group(1) : refusal.group(2)).strip();
-            if (!ALLOWED_REFUSAL.matcher(carried).matches() && !NEW_EXCEPTION.matcher(carried).lookingAt()) {
+            if (!ALLOWED_REFUSAL.matcher(carried).matches()
+                    && !NEW_EXCEPTION.matcher(carried).lookingAt()) {
                 found.add(name + " makes its own refusal: " + carried.replaceAll("\\s+", " "));
             }
         }
@@ -221,7 +235,8 @@ class BindingBoundaryTest {
         Matcher refusal = REFUSAL.matcher(code);
         while (refusal.find()) {
             String carried = (refusal.group(1) != null ? refusal.group(1) : refusal.group(2)).strip();
-            if (!ALLOWED_REFUSAL.matcher(carried).matches() && !NEW_EXCEPTION.matcher(carried).lookingAt()) {
+            if (!ALLOWED_REFUSAL.matcher(carried).matches()
+                    && !NEW_EXCEPTION.matcher(carried).lookingAt()) {
                 found.add(name + " makes its own refusal: " + carried.replaceAll("\\s+", " "));
             }
         }
@@ -238,12 +253,16 @@ class BindingBoundaryTest {
             }
         }
         assertThat(sources()).as("sources of datum-forms-spring").isNotEmpty();
-        assertThat(found).as("library classes in the binding datum-forms-spring: they belong in the library module").isEmpty();
+        assertThat(found)
+                .as("library classes in the binding datum-forms-spring: they belong in the library module")
+                .isEmpty();
     }
 
     @Test
     void theModuleCarriesNoDatumResources() {
-        assertThat(Path.of("src/main/resources/META-INF/datum")).as("assets, programs and migrations are the library's").doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/datum"))
+                .as("assets, programs and migrations are the library's")
+                .doesNotExist();
     }
 
     @Test
@@ -251,12 +270,15 @@ class BindingBoundaryTest {
         List<String> found = new ArrayList<>();
         for (Path source : sources()) {
             String name = SOURCES.relativize(source).toString().replace('\\', '/');
-            if (adapter(SOURCES.relativize(source.getParent()).toString()) && !BODY_READERS.contains(name)
-                && withoutComments(Files.readString(source)).contains("tools.jackson")) {
+            if (adapter(SOURCES.relativize(source.getParent()).toString())
+                    && !BODY_READERS.contains(name)
+                    && withoutComments(Files.readString(source)).contains("tools.jackson")) {
                 found.add(name + " shapes JSON (tools.jackson)");
             }
         }
-        assertThat(found).as("JSON shaped in the adapters of datum-forms-spring").isEmpty();
+        assertThat(found)
+                .as("JSON shaped in the adapters of datum-forms-spring")
+                .isEmpty();
     }
 
     @Test
@@ -270,7 +292,9 @@ class BindingBoundaryTest {
                 found.addAll(decisions(name, withoutComments(Files.readString(source))));
             }
         }
-        assertThat(found).as("facade logic in the binding classes of datum-forms-spring").isEmpty();
+        assertThat(found)
+                .as("facade logic in the binding classes of datum-forms-spring")
+                .isEmpty();
     }
 
     @Test
@@ -282,41 +306,76 @@ class BindingBoundaryTest {
         assertThat(wiring("x/DatumFormsAutoConfiguration.java")).isTrue();
         assertThat(wiring("x/PdfWebConfiguration.java")).isFalse();
         // The stores' narrower rule: table names and the SPI's exceptions pass, a wire code or a status does not.
-        assertThat(store("com/argusvane/datum/webauthn/spring/JdbcPasskeyRepository.java")).isTrue();
-        assertThat(store("com/argusvane/datum/webauthn/web/mvc/JdbcPasskeys.java")).isFalse();
-        assertThat(store("com/argusvane/datum/submissions/spring/InMemorySubmissionThrottle.java")).isTrue();
-        assertThat(store("com/argusvane/datum/submissions/web/mvc/InMemoryThing.java")).isFalse();
-        assertThat(store("com/argusvane/datum/forms/spring/DatumFormsAutoConfiguration.java")).isFalse();
-        assertThat(storeDecisions("S", "TABLE = \"datum_passkey_use\"; throw new DuplicatePasskeyException(\"x\", e);"
-            + " throw new IllegalStateException(\"no id\"); throw PasskeyRepository.unstorable();")).isEmpty();
-        assertThat(storeDecisions("S", "x = \"passkey.invalid\"; y = \"flood\"; return ResponseEntity.status(422).build();")).hasSize(3);
+        assertThat(store("com/argusvane/datum/webauthn/spring/JdbcPasskeyRepository.java"))
+                .isTrue();
+        assertThat(store("com/argusvane/datum/webauthn/web/mvc/JdbcPasskeys.java"))
+                .isFalse();
+        assertThat(store("com/argusvane/datum/submissions/spring/InMemorySubmissionThrottle.java"))
+                .isTrue();
+        assertThat(store("com/argusvane/datum/submissions/web/mvc/InMemoryThing.java"))
+                .isFalse();
+        assertThat(store("com/argusvane/datum/forms/spring/DatumFormsAutoConfiguration.java"))
+                .isFalse();
+        assertThat(storeDecisions(
+                        "S",
+                        "TABLE = \"datum_passkey_use\"; throw new DuplicatePasskeyException(\"x\", e);"
+                                + " throw new IllegalStateException(\"no id\"); throw PasskeyRepository.unstorable();"))
+                .isEmpty();
+        assertThat(storeDecisions(
+                        "S", "x = \"passkey.invalid\"; y = \"flood\"; return ResponseEntity.status(422).build();"))
+                .hasSize(3);
         // A refusal built from a code constant and a bare status, or by a helper of the store's own.
-        assertThat(storeDecisions("S", "throw new PasskeyException(PasskeyCodes.INVALID, 422, \"The passkey could not be stored.\", null);"))
-            .hasSize(1);
-        assertThat(storeDecisions("S", "return Mono.error(new BadRequestException(\"x\"));")).hasSize(1);
+        assertThat(
+                        storeDecisions(
+                                "S",
+                                "throw new PasskeyException(PasskeyCodes.INVALID, 422, \"The passkey could not be stored.\", null);"))
+                .hasSize(1);
+        assertThat(storeDecisions("S", "return Mono.error(new BadRequestException(\"x\"));"))
+                .hasSize(1);
         assertThat(storeDecisions("S", "throw refuse(e);")).hasSize(1);
         // Wire codes in every spelling; class names, media types, header and parameter names are not codes.
-        assertThat(decisions("A", "x = \"form.notFound\"; y = \"bad_document\"; z = \"required\"; w = \"flood\";")).hasSize(4);
-        assertThat(decisions("A", "a = \"application/json\"; b = \"X-Page-Count\"; c = \"datum\"; d = \"key\";"
-            + " e = \"org.springframework.web.servlet.DispatcherServlet\";")).isEmpty();
+        assertThat(decisions("A", "x = \"form.notFound\"; y = \"bad_document\"; z = \"required\"; w = \"flood\";"))
+                .hasSize(4);
+        assertThat(decisions(
+                        "A",
+                        "a = \"application/json\"; b = \"X-Page-Count\"; c = \"datum\"; d = \"key\";"
+                                + " e = \"org.springframework.web.servlet.DispatcherServlet\";"))
+                .isEmpty();
         // A status the binding picks, in any form; a status the library's reply carries is not one.
         assertThat(decisions("A", "return ResponseEntity.status(422).body(x);")).hasSize(1);
-        assertThat(decisions("A", "return ResponseEntity.status(ok ? 200 : 404).build();")).hasSize(1);
-        assertThat(decisions("A", "return ServerResponse.status(405).header(\"Allow\", allow).build();")).hasSize(1);
-        assertThat(decisions("A", "return ServerResponse.status(HttpStatus.NOT_FOUND).build();")).hasSize(1);
+        assertThat(decisions("A", "return ResponseEntity.status(ok ? 200 : 404).build();"))
+                .hasSize(1);
+        assertThat(decisions("A", "return ServerResponse.status(405).header(\"Allow\", allow).build();"))
+                .hasSize(1);
+        assertThat(decisions("A", "return ServerResponse.status(HttpStatus.NOT_FOUND).build();"))
+                .hasSize(1);
         assertThat(decisions("A", "return ResponseEntity.notFound().build();")).hasSize(1);
-        assertThat(decisions("A", "response.setStatusCode(HttpStatusCode.valueOf(405));")).hasSize(1);
-        assertThat(decisions("A", "return ResponseEntity.status(reply.status()).body(reply.body()); return ServerResponse.ok().build();"
-            + " x.setStatusCode(HttpStatusCode.valueOf(answer.status())); HttpStatus.OK;")).isEmpty();
-        assertThat(decisions(STATUS_WRITERS.iterator().next(), "response.setStatusCode(HttpStatusCode.valueOf(405));")).isEmpty();
+        assertThat(decisions("A", "response.setStatusCode(HttpStatusCode.valueOf(405));"))
+                .hasSize(1);
+        assertThat(decisions(
+                        "A",
+                        "return ResponseEntity.status(reply.status()).body(reply.body()); return ServerResponse.ok().build();"
+                                + " x.setStatusCode(HttpStatusCode.valueOf(answer.status())); HttpStatus.OK;"))
+                .isEmpty();
+        assertThat(decisions(STATUS_WRITERS.iterator().next(), "response.setStatusCode(HttpStatusCode.valueOf(405));"))
+                .isEmpty();
         // Refusals: only an I/O failure, a caught exception passed on, or one a library class made.
         assertThat(decisions("A", "throw new BadRequestException(\"x\");")).hasSize(1);
         assertThat(decisions("A", "throw refuse();")).hasSize(1);
-        assertThat(decisions("A", "return Mono.error(new IllegalArgumentException(\"x\"));")).hasSize(1);
-        assertThat(decisions("A", "return body.onErrorMap(Overflow.class, e -> new RequestTooLargeException(1, \"x\"));")).hasSize(1);
-        assertThat(decisions("A", "throw new UncheckedIOException(\"x\", e); throw new java.io.UncheckedIOException(e); throw e;"
-            + " throw api.fileTooLarge(); return Mono.error(refusal); return Mono.error(JsonBodies.tooLarge(cap));")).isEmpty();
-        assertThat(withoutComments("a // \"bad_document\"\n/* throw new X(); */ b = \"x//y\";")).doesNotContain("bad_document")
-            .doesNotContain("throw").contains("\"x//y\"");
+        assertThat(decisions("A", "return Mono.error(new IllegalArgumentException(\"x\"));"))
+                .hasSize(1);
+        assertThat(decisions(
+                        "A", "return body.onErrorMap(Overflow.class, e -> new RequestTooLargeException(1, \"x\"));"))
+                .hasSize(1);
+        assertThat(
+                        decisions(
+                                "A",
+                                "throw new UncheckedIOException(\"x\", e); throw new java.io.UncheckedIOException(e); throw e;"
+                                        + " throw api.fileTooLarge(); return Mono.error(refusal); return Mono.error(JsonBodies.tooLarge(cap));"))
+                .isEmpty();
+        assertThat(withoutComments("a // \"bad_document\"\n/* throw new X(); */ b = \"x//y\";"))
+                .doesNotContain("bad_document")
+                .doesNotContain("throw")
+                .contains("\"x//y\"");
     }
 }

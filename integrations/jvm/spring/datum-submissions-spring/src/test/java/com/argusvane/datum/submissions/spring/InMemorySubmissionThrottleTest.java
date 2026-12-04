@@ -62,12 +62,16 @@ class InMemorySubmissionThrottleTest {
         }
         clock.advance(Duration.ofSeconds(20));
         ThrottleDecision decision = throttle.check(key);
-        assertThat(decision).isInstanceOfSatisfying(ThrottleDecision.Deny.class,
-            deny -> assertThat(deny.retryAfter()).isEqualTo(Duration.ofSeconds(40)));
+        assertThat(decision)
+                .isInstanceOfSatisfying(
+                        ThrottleDecision.Deny.class,
+                        deny -> assertThat(deny.retryAfter()).isEqualTo(Duration.ofSeconds(40)));
         // Retry-After on the 429 is whole seconds, rounded up, at least one.
-        assertThat(new ThrottledException(Duration.ofMillis(1500)).retryAfterSeconds()).isEqualTo(2);
+        assertThat(new ThrottledException(Duration.ofMillis(1500)).retryAfterSeconds())
+                .isEqualTo(2);
         assertThat(new ThrottledException(Duration.ZERO).retryAfterSeconds()).isEqualTo(1);
-        assertThat(new ThrottledException(Duration.ofSeconds(40)).responseHeaders()).containsEntry("Retry-After", "40");
+        assertThat(new ThrottledException(Duration.ofSeconds(40)).responseHeaders())
+                .containsEntry("Retry-After", "40");
     }
 
     @Test
@@ -91,7 +95,8 @@ class InMemorySubmissionThrottleTest {
         byIp.record(key("10.0.0.1", "a"));
         assertThat(byIp.check(key("10.0.0.1", "b"))).isInstanceOf(ThrottleDecision.Deny.class);
         assertThat(byIp.check(key("10.0.0.2", "a"))).isEqualTo(ThrottleDecision.ALLOW);
-        assertThat(byIp.check(new ThrottleKey("10.0.0.1", "a", null, ThrottleKey.Kind.VALIDATE))).isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(byIp.check(new ThrottleKey("10.0.0.1", "a", null, ThrottleKey.Kind.VALIDATE)))
+                .isEqualTo(ThrottleDecision.ALLOW);
 
         InMemorySubmissionThrottle byIpAndForm = throttle(1, List.of(By.IP, By.FORM), 100);
         byIpAndForm.record(key("10.0.0.1", "a"));
@@ -99,14 +104,17 @@ class InMemorySubmissionThrottleTest {
 
         InMemorySubmissionThrottle byPrincipal = throttle(1, List.of(By.PRINCIPAL), 100);
         byPrincipal.record(new ThrottleKey("10.0.0.1", "a", "ada", ThrottleKey.Kind.SUBMIT));
-        assertThat(byPrincipal.check(new ThrottleKey("10.9.9.9", "z", "ada", ThrottleKey.Kind.SUBMIT))).isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(byPrincipal.check(new ThrottleKey("10.0.0.1", "a", "bob", ThrottleKey.Kind.SUBMIT))).isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(byPrincipal.check(new ThrottleKey("10.9.9.9", "z", "ada", ThrottleKey.Kind.SUBMIT)))
+                .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(byPrincipal.check(new ThrottleKey("10.0.0.1", "a", "bob", ThrottleKey.Kind.SUBMIT)))
+                .isEqualTo(ThrottleDecision.ALLOW);
     }
 
     // ------------------------------------------------------------------------------------------ the address limit
 
     private InMemorySubmissionThrottle withAddressLimit(int limit, int addressLimit) {
-        return new InMemorySubmissionThrottle(limit, java.util.Map.of(), addressLimit, Duration.ofMinutes(1), List.of(By.IP, By.FORM), clock, 100);
+        return new InMemorySubmissionThrottle(
+                limit, java.util.Map.of(), addressLimit, Duration.ofMinutes(1), List.of(By.IP, By.FORM), clock, 100);
     }
 
     /** One request through the address limit as the routes apply it: null when allowed (and counted), else the refusal. */
@@ -118,7 +126,7 @@ class InMemorySubmissionThrottleTest {
     void theAddressLimitDefaultsToSixHundredTenTimesThePerFormLimit() {
         assertThat(InMemorySubmissionThrottle.DEFAULT_ADDRESS_LIMIT).isEqualTo(600);
         assertThat(com.argusvane.datum.springweb.spring.DatumProperties.Web.Throttle.DEFAULT_ADDRESS_LIMIT)
-            .isEqualTo(InMemorySubmissionThrottle.DEFAULT_ADDRESS_LIMIT);
+                .isEqualTo(InMemorySubmissionThrottle.DEFAULT_ADDRESS_LIMIT);
         InMemorySubmissionThrottle throttle = throttle(60, List.of(By.IP, By.FORM), 100);
         assertThat(throttle.addressLimit()).isEqualTo(600).isEqualTo(10 * throttle.limit());
         for (int i = 0; i < 600; i++) {
@@ -162,19 +170,25 @@ class InMemorySubmissionThrottleTest {
 
     @Test
     void theAddressWindowAndThePerFormWindowsNeverShareACount() {
-        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(2, java.util.Map.of(), 3, Duration.ofMinutes(1), List.of(By.IP), clock, 100);
+        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(
+                2, java.util.Map.of(), 3, Duration.ofMinutes(1), List.of(By.IP), clock, 100);
         ThrottleKey key = key("10.0.0.1", "contact");
         throttle.record(key);
         throttle.record(key);
         assertThat(throttle.check(key)).as("the per-form window is full").isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(throttle.checkAddress("10.0.0.1")).as("the address window has counted nothing").isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(throttle.checkAddress("10.0.0.1"))
+                .as("the address window has counted nothing")
+                .isEqualTo(ThrottleDecision.ALLOW);
         for (int i = 0; i < 3; i++) {
             assertThat(admit(throttle, "10.0.0.1")).isNull();
         }
         assertThat(admit(throttle, "10.0.0.1")).as("the address window is full").isNotNull();
-        assertThat(throttle.check(key("10.0.0.1", "other"))).as("by ip: still the per-form window's own count").isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(key("10.0.0.1", "other")))
+                .as("by ip: still the per-form window's own count")
+                .isInstanceOf(ThrottleDecision.Deny.class);
         assertThat(throttle.check(new ThrottleKey("10.0.0.1", "contact", null, ThrottleKey.Kind.VALIDATE)))
-            .as("another kind's per-form window is untouched by the address window").isEqualTo(ThrottleDecision.ALLOW);
+                .as("another kind's per-form window is untouched by the address window")
+                .isEqualTo(ThrottleDecision.ALLOW);
         assertThat(throttle.size()).isEqualTo(2);
     }
 
@@ -183,11 +197,15 @@ class InMemorySubmissionThrottleTest {
         InMemorySubmissionThrottle throttle = withAddressLimit(60, 2);
         assertThat(admit(throttle, "2001:db8:1:2::1")).isNull();
         assertThat(admit(throttle, "[2001:db8:1:2:ffff::9]:8443")).isNull();
-        assertThat(admit(throttle, "2001:db8:1:2:abcd::77")).as("a third address of one /64").isNotNull();
+        assertThat(admit(throttle, "2001:db8:1:2:abcd::77"))
+                .as("a third address of one /64")
+                .isNotNull();
         assertThat(admit(throttle, "2001:db8:1:3::1")).as("another /64").isNull();
         assertThat(admit(throttle, "::ffff:198.51.100.4")).isNull();
         assertThat(admit(throttle, "198.51.100.4")).isNull();
-        assertThat(admit(throttle, "[198.51.100.4:4711]")).as("the mapped, the bare and the bracketed forms are one address").isNotNull();
+        assertThat(admit(throttle, "[198.51.100.4:4711]"))
+                .as("the mapped, the bare and the bracketed forms are one address")
+                .isNotNull();
     }
 
     @Test
@@ -198,12 +216,15 @@ class InMemorySubmissionThrottleTest {
             assertThat(admit(throttle, "")).isNull();
         }
         assertThat(throttle.size()).isZero();
-        assertThat(com.argusvane.datum.submissions.spi.SubmissionThrottle.admitAddress(null, "10.0.0.1")).as("no throttle").isNull();
+        assertThat(com.argusvane.datum.submissions.spi.SubmissionThrottle.admitAddress(null, "10.0.0.1"))
+                .as("no throttle")
+                .isNull();
     }
 
     @Test
     void addressWindowsShareTheBoundOnWindows() {
-        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(5, java.util.Map.of(), 5, Duration.ofMinutes(1), List.of(By.IP), clock, 32);
+        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(
+                5, java.util.Map.of(), 5, Duration.ofMinutes(1), List.of(By.IP), clock, 32);
         for (int i = 0; i < 500; i++) {
             clock.advance(Duration.ofMillis(1));
             admit(throttle, "10.3." + (i / 250) + "." + (i % 250));
@@ -253,8 +274,12 @@ class InMemorySubmissionThrottleTest {
             throttle.record(sprayed);
             assertThat(throttle.size()).isLessThanOrEqualTo(64);
         }
-        assertThat(throttle.check(real)).as("the full window is still counted").isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(throttle.check(neighbour)).as("another address keeps its window").isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(real))
+                .as("the full window is still counted")
+                .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(neighbour))
+                .as("another address keeps its window")
+                .isInstanceOf(ThrottleDecision.Deny.class);
         // A route kind is no way around it either: the same address's validity checks share its caller.
         for (int i = 0; i < 1_000; i++) {
             throttle.record(new ThrottleKey("10.0.0.1", "form-v" + i, null, ThrottleKey.Kind.VALIDATE));
@@ -285,13 +310,21 @@ class InMemorySubmissionThrottleTest {
         clock.advance(Duration.ofMillis(1));
         throttle.record(key("10.2.0.1", "contact"));
         assertThat(throttle.size()).isEqualTo(16);
-        assertThat(throttle.check(key("10.1.0.14", "contact"))).as("the newest of the cheapest windows went").isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(throttle.check(key("10.1.0.14", "contact")))
+                .as("the newest of the cheapest windows went")
+                .isEqualTo(ThrottleDecision.ALLOW);
         for (int i = 0; i < 14; i++) {
-            assertThat(throttle.check(key("10.1.0." + i, "contact"))).as("10.1.0." + i + " keeps its window").isInstanceOf(ThrottleDecision.Deny.class);
+            assertThat(throttle.check(key("10.1.0." + i, "contact")))
+                    .as("10.1.0." + i + " keeps its window")
+                    .isInstanceOf(ThrottleDecision.Deny.class);
         }
-        assertThat(throttle.check(key("10.2.0.1", "contact"))).as("the window that made room stays").isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(key("10.2.0.1", "contact")))
+                .as("the window that made room stays")
+                .isInstanceOf(ThrottleDecision.Deny.class);
         throttle.record(busy);
-        assertThat(throttle.check(busy)).as("the window with the most attempts stays").isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(busy))
+                .as("the window with the most attempts stays")
+                .isInstanceOf(ThrottleDecision.Deny.class);
     }
 
     /** Windows opened at one instant still have an order, the order they opened in: the last opened goes first. */
@@ -303,9 +336,13 @@ class InMemorySubmissionThrottleTest {
         }
         callers.record(key("10.2.0.1", "contact"));
         assertThat(callers.size()).isEqualTo(16);
-        assertThat(callers.check(key("10.1.0.15", "contact"))).as("the last caller's window went").isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(callers.check(key("10.1.0.15", "contact")))
+                .as("the last caller's window went")
+                .isEqualTo(ThrottleDecision.ALLOW);
         for (int i = 0; i < 15; i++) {
-            assertThat(callers.check(key("10.1.0." + i, "contact"))).as("10.1.0." + i + " keeps its window").isInstanceOf(ThrottleDecision.Deny.class);
+            assertThat(callers.check(key("10.1.0." + i, "contact")))
+                    .as("10.1.0." + i + " keeps its window")
+                    .isInstanceOf(ThrottleDecision.Deny.class);
         }
 
         // Within one caller as well: its windows of one instant go last opened first.
@@ -314,9 +351,13 @@ class InMemorySubmissionThrottleTest {
             oneCaller.record(key("10.0.0.1", "form-" + i));
         }
         oneCaller.record(key("10.0.0.2", "contact"));
-        assertThat(oneCaller.check(key("10.0.0.1", "form-15"))).as("the caller's last window went").isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(oneCaller.check(key("10.0.0.1", "form-15")))
+                .as("the caller's last window went")
+                .isEqualTo(ThrottleDecision.ALLOW);
         for (int i = 0; i < 15; i++) {
-            assertThat(oneCaller.check(key("10.0.0.1", "form-" + i))).as("form-" + i + " keeps its window").isInstanceOf(ThrottleDecision.Deny.class);
+            assertThat(oneCaller.check(key("10.0.0.1", "form-" + i)))
+                    .as("form-" + i + " keeps its window")
+                    .isInstanceOf(ThrottleDecision.Deny.class);
         }
         assertThat(oneCaller.check(key("10.0.0.2", "contact"))).isInstanceOf(ThrottleDecision.Deny.class);
     }
@@ -342,10 +383,15 @@ class InMemorySubmissionThrottleTest {
             }
             assertThat(throttle.size()).isLessThanOrEqualTo(16);
         }
-        assertThat(throttle.check(real)).as("the oldest full window is still counted").isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(throttle.check(neighbour)).as("another address keeps its window").isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(throttle.check(key("10.0.0.1", "form-199"))).as("the last sprayed window stays until another makes room")
-            .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(real))
+                .as("the oldest full window is still counted")
+                .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(neighbour))
+                .as("another address keeps its window")
+                .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(key("10.0.0.1", "form-199")))
+                .as("the last sprayed window stays until another makes room")
+                .isInstanceOf(ThrottleDecision.Deny.class);
     }
 
     /** Two addresses of one IPv6 /64 share a window and a caller; a mapped address shares its IPv4 address's window. */
@@ -360,7 +406,8 @@ class InMemorySubmissionThrottleTest {
         byIp.record(key("::ffff:10.0.0.1", "a"));
         assertThat(byIp.check(key("10.0.0.1", "a"))).isInstanceOf(ThrottleDecision.Deny.class);
 
-        // Rotating through the /64 is one caller: its single-attempt windows go first, its full window and a neighbour's stay.
+        // Rotating through the /64 is one caller: its single-attempt windows go first, its full window and a
+        // neighbour's stay.
         InMemorySubmissionThrottle byIpAndForm = throttle(3, List.of(By.IP, By.FORM), 16);
         ThrottleKey real = key("2001:db8:1:2::1", "contact");
         ThrottleKey neighbour = key("2001:db8:9:9::1", "contact");
@@ -379,7 +426,8 @@ class InMemorySubmissionThrottleTest {
     @Test
     void badSettingsAreRefused() {
         assertThatThrownBy(() -> throttle(0, List.of(By.IP), 100)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new InMemorySubmissionThrottle(1, Duration.ZERO, List.of(), clock, 100)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new InMemorySubmissionThrottle(1, Duration.ZERO, List.of(), clock, 100))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(By.of("IP")).isEqualTo(By.IP);
         assertThat(By.of("nonsense")).isNull();
     }

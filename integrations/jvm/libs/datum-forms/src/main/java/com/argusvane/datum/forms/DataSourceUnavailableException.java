@@ -14,7 +14,11 @@ public class DataSourceUnavailableException extends DatumException {
     private final String sourceId;
 
     public DataSourceUnavailableException(String sourceId, Throwable cause) {
-        super("data_source.unavailable", 503, "The data source \"" + sourceId + "\" is not available right now.", cause);
+        super(
+                "data_source.unavailable",
+                503,
+                "The data source \"" + sourceId + "\" is not available right now.",
+                cause);
         this.sourceId = sourceId;
     }
 

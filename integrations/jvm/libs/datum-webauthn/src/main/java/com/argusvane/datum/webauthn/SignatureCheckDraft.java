@@ -23,7 +23,13 @@ public final class SignatureCheckDraft {
     private boolean userVerification;
     private Duration window;
 
-    SignatureCheckDraft(String formKey, FormSigning form, PasskeySubject submitter, PasskeyRecord passkey, String channel, Duration window) {
+    SignatureCheckDraft(
+            String formKey,
+            FormSigning form,
+            PasskeySubject submitter,
+            PasskeyRecord passkey,
+            String channel,
+            Duration window) {
         this.formKey = Objects.requireNonNull(formKey, "formKey");
         this.form = Objects.requireNonNull(form, "form");
         this.submitter = Objects.requireNonNull(submitter, "submitter");
@@ -71,7 +77,8 @@ public final class SignatureCheckDraft {
      */
     public void userVerificationRequired(boolean required) {
         if (!required && this.userVerification) {
-            throw new IllegalArgumentException("User verification is already required for this signature (by the form or an earlier customizer); it may be made stricter, never weaker.");
+            throw new IllegalArgumentException(
+                    "User verification is already required for this signature (by the form or an earlier customizer); it may be made stricter, never weaker.");
         }
         this.userVerification = required;
     }
@@ -89,8 +96,8 @@ public final class SignatureCheckDraft {
      */
     public void window(Duration window) {
         if (window == null || window.getSeconds() < 1 || window.compareTo(this.window) > 0) {
-            throw new IllegalArgumentException("The signing window is 1 s to " + this.window + " (the site's, or what an earlier customizer left), not "
-                + window + ".");
+            throw new IllegalArgumentException("The signing window is 1 s to " + this.window
+                    + " (the site's, or what an earlier customizer left), not " + window + ".");
         }
         this.window = Duration.ofSeconds(window.getSeconds());
     }

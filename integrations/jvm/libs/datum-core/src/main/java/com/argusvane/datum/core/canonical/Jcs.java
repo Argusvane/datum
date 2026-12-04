@@ -12,8 +12,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class Jcs {
 
-    private Jcs() {
-    }
+    private Jcs() {}
 
     /** The canonical text of {@code value}. */
     public static String canonicalize(JsonNode value) {

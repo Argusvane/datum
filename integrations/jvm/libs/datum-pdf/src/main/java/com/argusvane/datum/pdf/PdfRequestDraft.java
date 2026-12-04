@@ -15,12 +15,12 @@ public final class PdfRequestDraft {
 
     /** The members a customizer may adjust, by op. */
     static final Map<String, Set<String>> MEMBERS = Map.of(
-        "document", Set.of("env", "options", "hostContext", "attachments", "fonts"),
-        "build", Set.of("hostContext", "attachments"),
-        "render", Set.of("env", "options", "fonts"),
-        "layout", Set.of("env", "fonts"),
-        "fill", Set.of("env", "options", "attachments", "fonts"),
-        "sign", Set.of("env", "fonts"));
+            "document", Set.of("env", "options", "hostContext", "attachments", "fonts"),
+            "build", Set.of("hostContext", "attachments"),
+            "render", Set.of("env", "options", "fonts"),
+            "layout", Set.of("env", "fonts"),
+            "fill", Set.of("env", "options", "attachments", "fonts"),
+            "sign", Set.of("env", "fonts"));
 
     private static final List<String> ORDER = List.of("env", "options", "hostContext", "attachments", "fonts");
 

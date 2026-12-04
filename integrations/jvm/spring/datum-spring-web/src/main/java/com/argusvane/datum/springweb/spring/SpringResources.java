@@ -9,8 +9,7 @@ import org.springframework.core.io.ResourceLoader;
 /** A Spring {@link Resource} as the libraries' {@link ResourceHandle}; the description is Spring's. */
 public final class SpringResources {
 
-    private SpringResources() {
-    }
+    private SpringResources() {}
 
     /**
      * A location as the Datum properties that name files on the server take it: a Spring resource location
@@ -36,8 +35,11 @@ public final class SpringResources {
             return true;
         }
         char drive = Character.toUpperCase(location.charAt(0));
-        return colon == 1 && drive >= 'A' && drive <= 'Z' && location.length() > 2
-            && (location.charAt(2) == '\\' || location.charAt(2) == '/');
+        return colon == 1
+                && drive >= 'A'
+                && drive <= 'Z'
+                && location.length() > 2
+                && (location.charAt(2) == '\\' || location.charAt(2) == '/');
     }
 
     /** The handle over {@code resource}, or null for null. */

@@ -43,8 +43,7 @@ public final class TestSeal {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private TestSeal() {
-    }
+    private TestSeal() {}
 
     /**
      * A new key and certificate.
@@ -61,16 +60,22 @@ public final class TestSeal {
             Instant now = clock.instant();
             // A random positive serial of at most 63 bits (RFC 5280 4.1.2.2: positive, at most 20 octets).
             BigInteger serial = new BigInteger(63, RANDOM).max(BigInteger.ONE);
-            JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name, serial, Date.from(now),
-                Date.from(now.plus(Duration.ofDays(1))), name, pair.getPublic());
+            JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                    name, serial, Date.from(now), Date.from(now.plus(Duration.ofDays(1))), name, pair.getPublic());
             builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
-            builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
-            builder.addExtension(Extension.subjectKeyIdentifier, false, new JcaX509ExtensionUtils().createSubjectKeyIdentifier(pair.getPublic()));
+            builder.addExtension(
+                    Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
+            builder.addExtension(
+                    Extension.subjectKeyIdentifier,
+                    false,
+                    new JcaX509ExtensionUtils().createSubjectKeyIdentifier(pair.getPublic()));
             X509Certificate certificate = new JcaX509CertificateConverter()
-                .getCertificate(builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(pair.getPrivate())));
+                    .getCertificate(
+                            builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(pair.getPrivate())));
             return new KeyStorePdfSigner(pair.getPrivate(), List.of(certificate));
         } catch (GeneralSecurityException | OperatorCreationException | CertIOException e) {
-            throw new IllegalStateException(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e);
+            throw new IllegalStateException(
+                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e);
         }
     }
 }

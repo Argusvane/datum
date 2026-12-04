@@ -19,7 +19,8 @@ public final class WebAuthnHealth {
     private final WebAuthnSettings settings;
     private final Map<String, Object> details;
 
-    public WebAuthnHealth(WebAuthnSettings settings, String passkeyStore, String useStore, String challengeStore, String passkeys) {
+    public WebAuthnHealth(
+            WebAuthnSettings settings, String passkeyStore, String useStore, String challengeStore, String passkeys) {
         this.settings = settings;
         Map<String, Object> fixed = new LinkedHashMap<>();
         fixed.put("passkeyStore", passkeyStore);
@@ -35,9 +36,11 @@ public final class WebAuthnHealth {
         shown.put("rpId", settings.rpId());
         shown.put("anonymous", settings.anonymous());
         if (!settings.ready()) {
-            shown.put("reason", settings.rpId().isEmpty()
-                ? "Passkeys are not set up: set datum.webauthn.rp-id and datum.webauthn.origins."
-                : "Passkeys are not set up: set datum.webauthn.origins.");
+            shown.put(
+                    "reason",
+                    settings.rpId().isEmpty()
+                            ? "Passkeys are not set up: set datum.webauthn.rp-id and datum.webauthn.origins."
+                            : "Passkeys are not set up: set datum.webauthn.origins.");
             return new DatumHealthContributors.Status(false, shown);
         }
         return DatumHealthContributors.Status.up(shown);

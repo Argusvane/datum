@@ -35,9 +35,12 @@ import tools.jackson.databind.node.ObjectNode;
  * is the host test kit's passkeys contract, run here as ada and grace after the story.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    // The software authenticator is an http://localhost origin; the application's own origin carries its port.
-    "datum.webauthn.origins=http://localhost"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            // The software authenticator is an http://localhost origin; the application's own origin carries its port.
+            "datum.webauthn.origins=http://localhost"
+        })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PasskeysExampleIT implements PasskeysContract {
 
@@ -51,7 +54,8 @@ class PasskeysExampleIT implements PasskeysContract {
     JdbcTemplate jdbc;
 
     /** Makes the application's handler throw once, as a database that is down would. */
-    private static final java.util.concurrent.atomic.AtomicBoolean FAIL_NEXT = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicBoolean FAIL_NEXT =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     /** The statuses of every SubmissionSignatureVerifiedEvent, in order. */
     private static final java.util.List<String> VERIFIED = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -83,7 +87,8 @@ class PasskeysExampleIT implements PasskeysContract {
         }
     }
 
-    private final HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+    private final HttpClient client =
+            HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
     private static final SoftwareAuthenticator AUTHENTICATOR = new SoftwareAuthenticator();
     private static ObjectNode signedOnce;
     /** The submit attempt {@link #signedOnce} was delivered under. */
@@ -102,31 +107,42 @@ class PasskeysExampleIT implements PasskeysContract {
     @Override
     public HostTarget target() {
         // Spring Security's cookie CSRF on every request, HTTP Basic for the two people of SecurityConfiguration.
-        return DatumTck.localBuilder(port).signingForm("petition").decorator((request, method, who) -> {
-            String csrf;
-            try {
-                csrf = csrf();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-            request.header("Cookie", "XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", csrf);
-            String user = switch (who) {
-                case PERSON -> "ada";
-                case OTHER_PERSON -> "grace";
-                case VISITOR -> null;
-            };
-            if (user != null) {
-                request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
-            }
-        }).build();
+        return DatumTck.localBuilder(port)
+                .signingForm("petition")
+                .decorator((request, method, who) -> {
+                    String csrf;
+                    try {
+                        csrf = csrf();
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                    request.header("Cookie", "XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", csrf);
+                    String user = switch (who) {
+                        case PERSON -> "ada";
+                        case OTHER_PERSON -> "grace";
+                        case VISITOR -> null;
+                    };
+                    if (user != null) {
+                        request.header(
+                                "Authorization",
+                                "Basic "
+                                        + Base64.getEncoder()
+                                                .encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
+                    }
+                })
+                .build();
     }
 
     private String csrf() throws Exception {
-        HttpResponse<String> page = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/")).GET().build(),
-            HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> page = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/"))
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
         for (String cookie : page.headers().allValues("Set-Cookie")) {
             if (cookie.startsWith("XSRF-TOKEN=")) {
-                return cookie.substring("XSRF-TOKEN=".length(), cookie.indexOf(';') < 0 ? cookie.length() : cookie.indexOf(';'));
+                return cookie.substring(
+                        "XSRF-TOKEN=".length(), cookie.indexOf(';') < 0 ? cookie.length() : cookie.indexOf(';'));
             }
         }
         throw new AssertionError("No XSRF-TOKEN cookie.");
@@ -135,15 +151,26 @@ class PasskeysExampleIT implements PasskeysContract {
     private Reply send(String method, String path, Object body, String user) throws Exception {
         String csrf = csrf();
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-            .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body), StandardCharsets.UTF_8))
-            .header("Cookie", "XSRF-TOKEN=" + csrf).header("X-XSRF-TOKEN", csrf).header("Accept", "application/json");
+                .method(
+                        method,
+                        body == null
+                                ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofString(
+                                        JSON.writeValueAsString(body), StandardCharsets.UTF_8))
+                .header("Cookie", "XSRF-TOKEN=" + csrf)
+                .header("X-XSRF-TOKEN", csrf)
+                .header("Accept", "application/json");
         if (body != null) {
             request.header("Content-Type", "application/json");
         }
         if (user != null) {
-            request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
+            request.header(
+                    "Authorization",
+                    "Basic "
+                            + Base64.getEncoder().encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
         }
-        HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response =
+                client.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         return new Reply(response.statusCode(), response.body());
     }
 
@@ -160,7 +187,10 @@ class PasskeysExampleIT implements PasskeysContract {
         ObjectNode envelope = JSON.createObjectNode();
         ObjectNode context = envelope.putObject("versionContext");
         context.putObject("form").put("id", "petition").put("version", "1");
-        context.putObject("client").put("runtimeVersion", "x").put("rendererVersion", "x").put("schemaVersion", "1");
+        context.putObject("client")
+                .put("runtimeVersion", "x")
+                .put("rendererVersion", "x")
+                .put("schemaVersion", "1");
         ObjectNode submission = envelope.putObject("submission");
         submission.put("locale", "en");
         submission.putObject("values").put("fullName", name).put("reason", "Because I can.");
@@ -170,8 +200,10 @@ class PasskeysExampleIT implements PasskeysContract {
     @Test
     @Order(1)
     void dataMigrationRanAndThePageAsksToSignIn() throws Exception {
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Integer.class))
+                .isZero();
 
         Reply page = send("GET", "/api/webauthn/passkeys?form=petition", null, null);
 
@@ -179,9 +211,12 @@ class PasskeysExampleIT implements PasskeysContract {
         JsonNode signing = page.json().get("signing");
         assertThat(signing.get("mode").asString()).isEqualTo("required");
         assertThat(signing.get("statement").asString()).isEqualTo(STATEMENT);
-        assertThat(signing.get("signIn").asBoolean()).as("visitors may not sign here").isTrue();
+        assertThat(signing.get("signIn").asBoolean())
+                .as("visitors may not sign here")
+                .isTrue();
         assertThat(signing.get("ready").asBoolean()).isTrue();
-        Reply anonymous = send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "submit"), null);
+        Reply anonymous =
+                send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "submit"), null);
         assertThat(anonymous.status()).isEqualTo(403);
         assertThat(anonymous.code()).isEqualTo("signing.sign_in");
     }
@@ -200,16 +235,19 @@ class PasskeysExampleIT implements PasskeysContract {
         Reply visitor = send("POST", "/api/submissions/test", Map.of("document", envelope("Ada Lovelace")), null);
         assertThat(visitor.status()).as(visitor.body()).isEqualTo(401);
         assertThat(visitor.code()).isEqualTo("unauthorized");
-        Reply testContext = send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "test"), "ada");
+        Reply testContext =
+                send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "test"), "ada");
         assertThat(testContext.status()).as(testContext.body()).isEqualTo(403);
         assertThat(testContext.code()).isEqualTo("signing.context");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey", Integer.class))
+                .isZero();
     }
 
     @Test
     @Order(2)
     void aSignedInPersonMakesAPasskeyThroughTheEndpoints() throws Exception {
-        Reply challenge = send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "submit"), "ada");
+        Reply challenge =
+                send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "submit"), "ada");
         assertThat(challenge.status()).as(challenge.body()).isEqualTo(200);
         JsonNode options = challenge.json();
         ObjectNode posted = JSON.createObjectNode();
@@ -217,17 +255,26 @@ class PasskeysExampleIT implements PasskeysContract {
         posted.put("form", "petition");
         posted.put("context", "submit");
         posted.put("label", "Ada's laptop");
-        AUTHENTICATOR.userHandle = com.argusvane.datum.webauthn.Base64Url.decode(options.get("user").get("id").asString());
-        posted.set("credential", AUTHENTICATOR.register(options.get("challenge").asString(), Map.of("userHandle", options.get("user").get("id").asString())));
+        AUTHENTICATOR.userHandle = com.argusvane.datum.webauthn.Base64Url.decode(
+                options.get("user").get("id").asString());
+        posted.set(
+                "credential",
+                AUTHENTICATOR.register(
+                        options.get("challenge").asString(),
+                        Map.of("userHandle", options.get("user").get("id").asString())));
 
         Reply registered = send("POST", "/api/webauthn/register", posted, "ada");
 
         assertThat(registered.status()).as(registered.body()).isEqualTo(201);
         assertThat(registered.json().get("label").asString()).isEqualTo("Ada's laptop");
-        assertThat(jdbc.queryForObject("SELECT owner FROM datum_passkey", String.class)).isEqualTo("ada");
-        JsonNode mine = send("GET", "/api/webauthn/passkeys", null, "ada").json().get("passkeys");
+        assertThat(jdbc.queryForObject("SELECT owner FROM datum_passkey", String.class))
+                .isEqualTo("ada");
+        JsonNode mine =
+                send("GET", "/api/webauthn/passkeys", null, "ada").json().get("passkeys");
         assertThat(mine).hasSize(1);
-        assertThat(send("GET", "/api/webauthn/passkeys", null, "grace").json().get("passkeys")).as("not grace's").isEmpty();
+        assertThat(send("GET", "/api/webauthn/passkeys", null, "grace").json().get("passkeys"))
+                .as("not grace's")
+                .isEmpty();
     }
 
     @Test
@@ -244,15 +291,20 @@ class PasskeysExampleIT implements PasskeysContract {
         assertThat(accepted.status()).as(accepted.body()).isEqualTo(200);
         assertThat(VERIFIED).as("one valid event, for the stored document").containsExactly("valid");
         assertThat(accepted.json().get("reference").asString()).isEqualTo("PETITION-0001");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Integer.class)).as("the digest is claimed").isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class)).as("and the counter moved").isGreaterThan(0);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Integer.class))
+                .as("the digest is claimed")
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class))
+                .as("and the counter moved")
+                .isGreaterThan(0);
     }
 
     @Test
     @Order(4)
     void aSignedDocumentTheHandlerFailedToStoreCanBeSentAgain() throws Exception {
         // The receiver claims the digest and moves the counter just before the handler; a handler that fails must give
-        // both back (as a rollback of the record's transaction would), or the person could never send this document again.
+        // both back (as a rollback of the record's transaction would), or the person could never send this document
+        // again.
         long claimsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class);
         long counterBefore = jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class);
         ObjectNode document = AUTHENTICATOR.signSubmission(envelope("Bo Peep"), Map.of("statement", STATEMENT));
@@ -263,25 +315,36 @@ class PasskeysExampleIT implements PasskeysContract {
         Reply failed = send("POST", "/api/submissions", delivery(document, attempt), "ada");
 
         assertThat(failed.status()).as(failed.body()).isGreaterThanOrEqualTo(500);
-        assertThat(VERIFIED).as("no valid event for a document the handler did not store").isEmpty();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class)).as("the claim was given back").isEqualTo(claimsBefore);
-        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class)).as("and so was the counter").isEqualTo(counterBefore);
+        assertThat(VERIFIED)
+                .as("no valid event for a document the handler did not store")
+                .isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class))
+                .as("the claim was given back")
+                .isEqualTo(claimsBefore);
+        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class))
+                .as("and so was the counter")
+                .isEqualTo(counterBefore);
 
         // The same attempt again: a delivery the handler did not store left its key free.
         Reply again = send("POST", "/api/submissions", delivery(document, attempt), "ada");
 
         assertThat(again.status()).as(again.body()).isEqualTo(200);
-        assertThat(again.json().path("handled").asBoolean(false)).as("the failed delivery was not remembered as handled").isFalse();
+        assertThat(again.json().path("handled").asBoolean(false))
+                .as("the failed delivery was not remembered as handled")
+                .isFalse();
         assertThat(VERIFIED).as("the stored retry is the one valid event").containsExactly("valid");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class)).isEqualTo(claimsBefore + 1);
-        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class)).isGreaterThan(counterBefore);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class))
+                .isEqualTo(claimsBefore + 1);
+        assertThat(jdbc.queryForObject("SELECT sign_count FROM datum_passkey", Long.class))
+                .isGreaterThan(counterBefore);
     }
 
     @Test
     @Order(5)
     void theSameSignedDocumentIsAnsweredOnceAndAChangedOneIsRefused() throws Exception {
         // The same attempt again (its key and its document) is a redelivery: the receiver answers the FIRST receipt
-        // (handled: true) and neither calls the handler nor claims anything more. (The replay guard itself, for a document this instance has not
+        // (handled: true) and neither calls the handler nor claims anything more. (The replay guard itself, for a
+        // document this instance has not
         // seen, is the signature check's: see datum-webauthn's SignedSubmissionSeamTest.)
         long claims = jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class);
         Reply replay = send("POST", "/api/submissions", delivery(signedOnce, SIGNED_ONCE_KEY), "ada");
@@ -300,7 +363,9 @@ class PasskeysExampleIT implements PasskeysContract {
         Reply reused = send("POST", "/api/submissions", delivery(changed, SIGNED_ONCE_KEY), "ada");
         assertThat(reused.status()).as(reused.body()).isEqualTo(409);
         assertThat(reused.code()).isEqualTo("submission.keyConflict");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class)).as("nothing more was claimed").isEqualTo(claims);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class))
+                .as("nothing more was claimed")
+                .isEqualTo(claims);
     }
 
     @Test
@@ -308,15 +373,28 @@ class PasskeysExampleIT implements PasskeysContract {
     void aRemovedPasskeyCanSignNothingButWhatItSignedIsKept() throws Exception {
         String id = com.argusvane.datum.webauthn.Base64Url.encode(AUTHENTICATOR.credentialId);
 
-        assertThat(send("DELETE", "/api/webauthn/passkeys/" + id, null, "grace").status()).as("not grace's").isEqualTo(404);
+        assertThat(send("DELETE", "/api/webauthn/passkeys/" + id, null, "grace").status())
+                .as("not grace's")
+                .isEqualTo(404);
         Reply removed = send("DELETE", "/api/webauthn/passkeys/" + id, null, "ada");
         assertThat(removed.status()).as(removed.body()).isEqualTo(200);
-        assertThat(removed.json().get("status").asString()).as("a stored submission names it: kept, not deleted").isEqualTo("removed");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey WHERE revoked IS NOT NULL AND removed IS NOT NULL AND label = ''", Integer.class)).isEqualTo(1);
+        assertThat(removed.json().get("status").asString())
+                .as("a stored submission names it: kept, not deleted")
+                .isEqualTo("removed");
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM datum_passkey WHERE revoked IS NOT NULL AND removed IS NOT NULL AND label = ''",
+                        Integer.class))
+                .isEqualTo(1);
 
-        Reply late = send("POST", "/api/submissions", delivery(AUTHENTICATOR.signSubmission(envelope("Ada Again"), Map.of("statement", STATEMENT))), "ada");
+        Reply late = send(
+                "POST",
+                "/api/submissions",
+                delivery(AUTHENTICATOR.signSubmission(envelope("Ada Again"), Map.of("statement", STATEMENT))),
+                "ada");
         assertThat(late.status()).as(late.body()).isEqualTo(422);
         assertThat(late.code()).isEqualTo("signature.unusable");
-        assertThat(send("GET", "/api/webauthn/passkeys", null, "ada").json().get("passkeys")).as("a removed passkey is not listed").isEmpty();
+        assertThat(send("GET", "/api/webauthn/passkeys", null, "ada").json().get("passkeys"))
+                .as("a removed passkey is not listed")
+                .isEmpty();
     }
 }

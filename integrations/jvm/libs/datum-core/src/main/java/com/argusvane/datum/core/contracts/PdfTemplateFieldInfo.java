@@ -16,21 +16,20 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTemplateFieldInfo(
-    String name,
-    String kind,
-    Integer page,
-    JsonNode rect,
-    List<String> options,
-    List<String> exportValues,
-    Integer maxLength,
-    Boolean multiline,
-    Boolean readOnly,
-    Boolean required,
-    JsonNode value,
-    Boolean signed,
-    String tooltip,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String name,
+        String kind,
+        Integer page,
+        JsonNode rect,
+        List<String> options,
+        List<String> exportValues,
+        Integer maxLength,
+        Boolean multiline,
+        Boolean readOnly,
+        Boolean required,
+        JsonNode value,
+        Boolean signed,
+        String tooltip,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfTemplateFieldInfo {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

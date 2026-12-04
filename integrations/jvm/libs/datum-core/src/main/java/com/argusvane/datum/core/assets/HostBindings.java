@@ -44,8 +44,11 @@ public final class HostBindings {
     private final Map<String, AssetManifest.Binding> catalog;
     private final Map<String, JsonNode> pdfThemes;
 
-    private HostBindings(String defaultBinding, Map<String, String> routes, Map<String, AssetManifest.Binding> catalog,
-                         Map<String, JsonNode> pdfThemes) {
+    private HostBindings(
+            String defaultBinding,
+            Map<String, String> routes,
+            Map<String, AssetManifest.Binding> catalog,
+            Map<String, JsonNode> pdfThemes) {
         this.defaultBinding = defaultBinding;
         this.routes = routes;
         this.catalog = catalog;
@@ -68,39 +71,55 @@ public final class HostBindings {
      * @param pdfThemes      PDF theme id to the theme object the host supplies (target {@code pdf}, the same {@code id})
      * @throws DatumConfigurationException a binding or a form key that cannot be used, or a PDF theme nobody supplies
      */
-    public static HostBindings of(AssetManifest manifest, String defaultBinding, Map<String, String> routes,
-                                  List<AssetManifest.Binding> registered, Map<String, JsonNode> pdfThemes) {
+    public static HostBindings of(
+            AssetManifest manifest,
+            String defaultBinding,
+            Map<String, String> routes,
+            List<AssetManifest.Binding> registered,
+            Map<String, JsonNode> pdfThemes) {
         Objects.requireNonNull(manifest, "manifest");
         Map<String, AssetManifest.Binding> catalog = new LinkedHashMap<>();
         manifest.builtinBindings().forEach(binding -> catalog.put(binding.id(), binding));
         if (catalog.isEmpty()) {
-            // A classpath without generated assets (a development build, AssetManifest.absent()) still has the Datum binding.
+            // A classpath without generated assets (a development build, AssetManifest.absent()) still has the Datum
+            // binding.
             catalog.put(DEFAULT_BINDING, new AssetManifest.Binding(DEFAULT_BINDING, "Datum", DEFAULT_PDF_THEME));
         }
         for (AssetManifest.Binding entry : registered == null ? List.<AssetManifest.Binding>of() : registered) {
             if (entry.id() == null || !ID.matcher(entry.id()).matches()) {
-                throw new DatumConfigurationException("datum.bindings.catalog", "A binding id is letters, digits, '.', '_' and '-' (1 to 64 characters).",
-                    "Give the registered binding a short id such as gcds.");
+                throw new DatumConfigurationException(
+                        "datum.bindings.catalog",
+                        "A binding id is letters, digits, '.', '_' and '-' (1 to 64 characters).",
+                        "Give the registered binding a short id such as gcds.");
             }
             if (entry.pdfTheme() != null && !ID.matcher(entry.pdfTheme()).matches()) {
-                throw new DatumConfigurationException("datum.bindings.catalog." + entry.id() + ".pdf-theme",
-                    "A PDF theme id is letters, digits, '.', '_' and '-' (1 to 64 characters).");
+                throw new DatumConfigurationException(
+                        "datum.bindings.catalog." + entry.id() + ".pdf-theme",
+                        "A PDF theme id is letters, digits, '.', '_' and '-' (1 to 64 characters).");
             }
-            catalog.put(entry.id(), new AssetManifest.Binding(entry.id(), entry.label() == null || entry.label().isBlank() ? entry.id() : entry.label(),
-                entry.pdfTheme()));
+            catalog.put(
+                    entry.id(),
+                    new AssetManifest.Binding(
+                            entry.id(),
+                            entry.label() == null || entry.label().isBlank() ? entry.id() : entry.label(),
+                            entry.pdfTheme()));
         }
         Map<String, JsonNode> themes = new LinkedHashMap<>();
         (pdfThemes == null ? Map.<String, JsonNode>of() : pdfThemes).forEach((id, theme) -> {
             if (theme == null || !theme.isObject()) {
-                throw new DatumConfigurationException("datum.bindings.pdf-themes." + id, "The PDF theme is a JSON object.");
+                throw new DatumConfigurationException(
+                        "datum.bindings.pdf-themes." + id, "The PDF theme is a JSON object.");
             }
             if (!id.equals(theme.path("id").asString(""))) {
-                throw new DatumConfigurationException("datum.bindings.pdf-themes." + id,
-                    "The PDF theme object under '" + id + "' has the id '" + theme.path("id").asString("") + "'; the two are one name.");
+                throw new DatumConfigurationException(
+                        "datum.bindings.pdf-themes." + id,
+                        "The PDF theme object under '" + id + "' has the id '"
+                                + theme.path("id").asString("") + "'; the two are one name.");
             }
             if (!"pdf".equals(theme.path("target").asString(""))) {
-                throw new DatumConfigurationException("datum.bindings.pdf-themes." + id,
-                    "The theme is not a PDF theme (its target is not 'pdf'); a form look is never printed from.");
+                throw new DatumConfigurationException(
+                        "datum.bindings.pdf-themes." + id,
+                        "The theme is not a PDF theme (its target is not 'pdf'); a form look is never printed from.");
             }
             themes.put(id, theme.deepCopy());
         });
@@ -109,8 +128,10 @@ public final class HostBindings {
         Map<String, String> byRoute = new LinkedHashMap<>();
         (routes == null ? Map.<String, String>of() : routes).forEach((key, id) -> {
             if (!FormKeyRule.isValid(key)) {
-                throw new DatumConfigurationException(ROUTES_PROPERTY, "'" + key + "' is not a form key.",
-                    "Name the route by its form key: 1 to 128 letters, digits, dots, hyphens or underscores.");
+                throw new DatumConfigurationException(
+                        ROUTES_PROPERTY,
+                        "'" + key + "' is not a form key.",
+                        "Name the route by its form key: 1 to 128 letters, digits, dots, hyphens or underscores.");
             }
             requireListed(catalog, id == null ? "" : id.strip(), ROUTES_PROPERTY + "." + key);
             byRoute.put(key, id.strip());
@@ -121,9 +142,12 @@ public final class HostBindings {
         for (String binding : used) {
             String theme = catalog.get(binding).pdfTheme();
             if (theme != null && !DEFAULT_PDF_THEME.equals(theme) && !themes.containsKey(theme)) {
-                throw new DatumConfigurationException("datum.bindings.pdf-themes." + theme,
-                    "The binding '" + binding + "' suggests the PDF theme '" + theme + "', which this host does not supply.",
-                    "Add the theme object under datum.bindings.pdf-themes." + theme + ", or name another PDF theme for the binding.");
+                throw new DatumConfigurationException(
+                        "datum.bindings.pdf-themes." + theme,
+                        "The binding '" + binding + "' suggests the PDF theme '" + theme
+                                + "', which this host does not supply.",
+                        "Add the theme object under datum.bindings.pdf-themes." + theme
+                                + ", or name another PDF theme for the binding.");
             }
         }
         return new HostBindings(chosen, Map.copyOf(byRoute), Map.copyOf(catalog), Map.copyOf(themes));
@@ -131,9 +155,13 @@ public final class HostBindings {
 
     private static void requireListed(Map<String, AssetManifest.Binding> catalog, String id, String property) {
         if (!catalog.containsKey(id)) {
-            throw new DatumConfigurationException(property, "The binding '" + id + "' is not in the host's catalog.",
-                "Use one of " + String.join(", ", catalog.keySet().stream().sorted().toList())
-                    + ", or add it under datum.bindings.catalog.");
+            throw new DatumConfigurationException(
+                    property,
+                    "The binding '" + id + "' is not in the host's catalog.",
+                    "Use one of "
+                            + String.join(
+                                    ", ", catalog.keySet().stream().sorted().toList())
+                            + ", or add it under datum.bindings.catalog.");
         }
     }
 
@@ -182,15 +210,17 @@ public final class HostBindings {
         out.put("default", defaultBinding);
         out.put("routes", new java.util.TreeMap<>(routes));
         List<Map<String, Object>> entries = new ArrayList<>();
-        catalog.values().stream().sorted(java.util.Comparator.comparing(AssetManifest.Binding::id)).forEach(binding -> {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("id", binding.id());
-            entry.put("label", binding.label());
-            if (binding.pdfTheme() != null) {
-                entry.put("pdfTheme", binding.pdfTheme());
-            }
-            entries.add(entry);
-        });
+        catalog.values().stream()
+                .sorted(java.util.Comparator.comparing(AssetManifest.Binding::id))
+                .forEach(binding -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", binding.id());
+                    entry.put("label", binding.label());
+                    if (binding.pdfTheme() != null) {
+                        entry.put("pdfTheme", binding.pdfTheme());
+                    }
+                    entries.add(entry);
+                });
         out.put("catalog", entries);
         return out;
     }

@@ -48,8 +48,7 @@ public final class DefinitionDepth {
     /** The longest slot name written into a location; a longer one reads {@code ?}. */
     private static final int MAX_SLOT_LABEL = 32;
 
-    private DefinitionDepth() {
-    }
+    private DefinitionDepth() {}
 
     /**
      * One node of the walk. Its location is a parent link written out only for the node the walk reports, so the
@@ -71,7 +70,9 @@ public final class DefinitionDepth {
     }
 
     private static String cut(String text, int codePoints) {
-        return text.codePointCount(0, text.length()) <= codePoints ? text : text.substring(0, text.offsetByCodePoints(0, codePoints));
+        return text.codePointCount(0, text.length()) <= codePoints
+                ? text
+                : text.substring(0, text.offsetByCodePoints(0, codePoints));
     }
 
     /**
@@ -92,7 +93,12 @@ public final class DefinitionDepth {
         }
         for (JsonNode entry : ownEntries(definition)) {
             JsonNode id = entry.get("id");
-            trees.add(new Frame(entry, 1, null, null, id != null && id.isString() ? cut(id.stringValue(), MAX_ID_LABEL) : "a journey page entry"));
+            trees.add(new Frame(
+                    entry,
+                    1,
+                    null,
+                    null,
+                    id != null && id.isString() ? cut(id.stringValue(), MAX_ID_LABEL) : "a journey page entry"));
         }
         for (Frame tree : trees) {
             Deque<Frame> stack = new ArrayDeque<>();
@@ -116,9 +122,22 @@ public final class DefinitionDepth {
                     for (JsonNode child : list.values()) {
                         if (child.isObject()) {
                             JsonNode id = child.get("id");
-                            String label = id != null && id.isString() && id.stringValue().codePointCount(0, id.stringValue().length()) <= MAX_ID_LABEL
-                                ? id.stringValue() : "#" + index;
-                            String slotName = slot.getKey().codePointCount(0, slot.getKey().length()) <= MAX_SLOT_LABEL ? slot.getKey() : "?";
+                            String label = id != null
+                                            && id.isString()
+                                            && id.stringValue()
+                                                            .codePointCount(
+                                                                    0,
+                                                                    id.stringValue()
+                                                                            .length())
+                                                    <= MAX_ID_LABEL
+                                    ? id.stringValue()
+                                    : "#" + index;
+                            String slotName = slot.getKey()
+                                                    .codePointCount(
+                                                            0, slot.getKey().length())
+                                            <= MAX_SLOT_LABEL
+                                    ? slot.getKey()
+                                    : "?";
                             stack.push(new Frame(child, top.level + 1, top, slotName, label));
                         }
                         index++;
@@ -205,7 +224,8 @@ public final class DefinitionDepth {
      */
     public static void assertRawDepth(JsonNode value, String what) {
         if (value != null && jsonDepth(value) > MAX_DEPTH) {
-            throw new DefinitionTooDeepException(MAX_DEPTH, "The " + what + " nests more than " + MAX_DEPTH + " levels deep as JSON.");
+            throw new DefinitionTooDeepException(
+                    MAX_DEPTH, "The " + what + " nests more than " + MAX_DEPTH + " levels deep as JSON.");
         }
     }
 
@@ -216,8 +236,9 @@ public final class DefinitionDepth {
      */
     public static void assertDocumentDepth(JsonNode value, String what) {
         if (value != null && jsonDepth(value) > MAX_DOCUMENT_DEPTH) {
-            throw new DefinitionTooDeepException(MAX_DOCUMENT_DEPTH,
-                "The context's " + what + " member nests more than " + MAX_DOCUMENT_DEPTH + " levels deep.");
+            throw new DefinitionTooDeepException(
+                    MAX_DOCUMENT_DEPTH,
+                    "The context's " + what + " member nests more than " + MAX_DOCUMENT_DEPTH + " levels deep.");
         }
     }
 
@@ -225,7 +246,8 @@ public final class DefinitionDepth {
     public static void assertComponentDepth(JsonNode definition) {
         Optional<String> where = tooDeep(definition);
         if (where.isPresent()) {
-            throw new DefinitionTooDeepException(MAX_COMPONENT_DEPTH, "The definition nests components too deeply (at " + where.get() + ").");
+            throw new DefinitionTooDeepException(
+                    MAX_COMPONENT_DEPTH, "The definition nests components too deeply (at " + where.get() + ").");
         }
     }
 }

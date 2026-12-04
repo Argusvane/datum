@@ -39,8 +39,12 @@ class StackGuardIT {
     }
 
     private static RunOutput run(String script) {
-        return RUNTIME.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), script, ARGV, new byte[0],
-            new Budget(60, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
+        return RUNTIME.run(ProgramRunner.guestRun(
+                RuntimeTckAssets.sandboxProgram(),
+                script,
+                ARGV,
+                new byte[0],
+                new Budget(60, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
     }
 
     private static String recurse(int depth) {
@@ -51,8 +55,8 @@ class StackGuardIT {
     private static String wideFrames(int depth) {
         String zeros = String.join(",", java.util.Collections.nCopies(640, "0"));
         return "function g() { return 0; }\n"
-            + "function f(n) { if (n > 0) return f(n - 1) + 0; if (n < 0) return g(" + zeros + "); return 0; }\n"
-            + "print(f(" + depth + "));";
+                + "function f(n) { if (n > 0) return f(n - 1) + 0; if (n < 0) return g(" + zeros + "); return 0; }\n"
+                + "print(f(" + depth + "));";
     }
 
     private static void assertOverrun(RunOutput output) {
@@ -62,7 +66,9 @@ class StackGuardIT {
 
     @Test
     void theRuntimeSaysWhereTheStackIsAndHowItIsHeld() {
-        assertThat(RUNTIME.engineInfo().notes()).contains("C stack guard: 139040..204576").contains("stack pointer writes held to 139552..204576");
+        assertThat(RUNTIME.engineInfo().notes())
+                .contains("C stack guard: 139040..204576")
+                .contains("stack pointer writes held to 139552..204576");
     }
 
     @Test
@@ -86,13 +92,17 @@ class StackGuardIT {
         }
         ends.forEach((depth, output) -> {
             if (output.termination() == Termination.EXITED) {
-                assertThat(new String(output.stdout(), StandardCharsets.UTF_8)).as("depth %d", depth).isEqualTo("0\n");
+                assertThat(new String(output.stdout(), StandardCharsets.UTF_8))
+                        .as("depth %d", depth)
+                        .isEqualTo("0\n");
             } else {
                 assertOverrun(output);
             }
         });
         for (int depth = 0; depth < 8; depth++) {
-            assertThat(ends.get(depth).termination()).as("ordinary depth %d", depth).isEqualTo(Termination.EXITED);
+            assertThat(ends.get(depth).termination())
+                    .as("ordinary depth %d", depth)
+                    .isEqualTo(Termination.EXITED);
         }
         for (int depth = 12; depth < 16; depth++) {
             assertOverrun(ends.get(depth));
@@ -108,8 +118,10 @@ class StackGuardIT {
     void nativeRecursionInTheEngineIsATrap() {
         RunOutput output = run("var n = 20000; JSON.parse('['.repeat(n) + ']'.repeat(n)); print('parsed');");
         assertThat(output.termination()).as(output.trapMessage()).isEqualTo(Termination.TRAP);
-        assertThat(output.trapMessage()).satisfiesAnyOf(message -> assertThat(message).startsWith(StackGuard.OVERRUN),
-            message -> assertThat(message).contains("call stack exhausted"));
+        assertThat(output.trapMessage())
+                .satisfiesAnyOf(
+                        message -> assertThat(message).startsWith(StackGuard.OVERRUN),
+                        message -> assertThat(message).contains("call stack exhausted"));
         if (!RUNTIME.isNative()) {
             assertOverrun(output);
         }
@@ -121,16 +133,24 @@ class StackGuardIT {
         String nonce = Nonce.generate();
         Budget budget = new Budget(60, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
         String rules = visibleWhen == null ? "" : ",\"rules\":{\"visibleWhen\":\"" + visibleWhen + "\"}";
-        String context = "{\"formId\":\"f\",\"locale\":\"en\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{}" + rules + "},"
-            + "{\"id\":\"n\",\"type\":\"number\",\"configuration\":{}}]}},\"values\":{\"name\":" + value + ",\"n\":3}}";
-        RunOutput output = RUNTIME.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), scripts.sandbox(List.of(), RunScript.Entry.RUN),
-            RunScript.argv(Program.Kind.SANDBOX), Nonce.stdin(nonce, context), budget));
+        String context =
+                "{\"formId\":\"f\",\"locale\":\"en\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{}" + rules
+                        + "},"
+                        + "{\"id\":\"n\",\"type\":\"number\",\"configuration\":{}}]}},\"values\":{\"name\":" + value
+                        + ",\"n\":3}}";
+        RunOutput output = RUNTIME.run(ProgramRunner.guestRun(
+                RuntimeTckAssets.sandboxProgram(),
+                scripts.sandbox(List.of(), RunScript.Entry.RUN),
+                RunScript.argv(Program.Kind.SANDBOX),
+                Nonce.stdin(nonce, context),
+                budget));
         assertOverrun(output);
-        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(output, nonce, budget)).isInstanceOfSatisfying(SandboxException.class, failed -> {
-            assertThat(failed.reason()).isEqualTo(SandboxException.Reason.TRAP);
-            assertThat(failed.reason().httpStatus()).isEqualTo(503);
-        });
+        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(output, nonce, budget))
+                .isInstanceOfSatisfying(SandboxException.class, failed -> {
+                    assertThat(failed.reason()).isEqualTo(SandboxException.Reason.TRAP);
+                    assertThat(failed.reason().httpStatus()).isEqualTo(503);
+                });
     }
 
     /**
@@ -146,10 +166,11 @@ class StackGuardIT {
     @Test
     void aClassCompiledFromTheUnrewrittenModuleIsRefused() throws Exception {
         String configured = System.getProperty("qjs.wasm.file");
-        byte[] pinned = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(configured != null && !configured.isBlank() ? configured
-            : "target/qjs/qjs-wasi.wasm"));
+        byte[] pinned = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(
+                configured != null && !configured.isBlank() ? configured : "target/qjs/qjs-wasi.wasm"));
         StackGuard guard = StackGuard.load(Qjs.load(), RUNTIME.info().qjsSha256());
-        assertThatThrownBy(() -> guard.verify(Parser.parse(pinned))).isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("without the stack guard's check");
+        assertThatThrownBy(() -> guard.verify(Parser.parse(pinned)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("without the stack guard's check");
     }
 }

@@ -33,18 +33,18 @@ public record DatumJsonMapper(JsonMapper mapper) {
     public static DatumJsonMapper create(long maxBodyBytes) {
         int stringLimit = (int) Math.min(Integer.MAX_VALUE, Math.max(1, maxBodyBytes));
         JsonFactory factory = JsonFactory.builder()
-            .streamReadConstraints(StreamReadConstraints.builder()
-                .maxNestingDepth(MAX_NESTING)
-                .maxStringLength(stringLimit)
-                .maxNumberLength(MAX_NUMBER_LENGTH)
-                .maxDocumentLength(Math.max(1, maxBodyBytes))
-                .build())
-            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .build();
+                .streamReadConstraints(StreamReadConstraints.builder()
+                        .maxNestingDepth(MAX_NESTING)
+                        .maxStringLength(stringLimit)
+                        .maxNumberLength(MAX_NUMBER_LENGTH)
+                        .maxDocumentLength(Math.max(1, maxBodyBytes))
+                        .build())
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .build();
         return new DatumJsonMapper(JsonMapper.builder(factory)
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .build());
+                .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .build());
     }
 }

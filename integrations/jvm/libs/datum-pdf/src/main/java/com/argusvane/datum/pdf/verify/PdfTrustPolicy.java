@@ -80,8 +80,7 @@ public interface PdfTrustPolicy {
      * ({@code PREFER_CRLS}, {@code NO_FALLBACK}, {@code ONLY_END_ENTITY}, {@code SOFT_FAIL}), an OCSP responder, OCSP
      * extensions. The default leaves it as the JDK makes it.
      */
-    default void configureRevocation(PKIXRevocationChecker checker) {
-    }
+    default void configureRevocation(PKIXRevocationChecker checker) {}
 
     /** Certificate stores added to every path build: CRLs (and intermediates) the host holds. */
     default List<CertStore> certStores() {
@@ -108,7 +107,8 @@ public interface PdfTrustPolicy {
 
         static Summary of(PdfTrustPolicy policy) {
             ValidationTime time = policy.validationTime();
-            return new Summary(policy.name(), policy.revocationChecking(), (time == null ? ValidationTime.NOW : time).word());
+            return new Summary(
+                    policy.name(), policy.revocationChecking(), (time == null ? ValidationTime.NOW : time).word());
         }
     }
 
@@ -118,7 +118,8 @@ public interface PdfTrustPolicy {
         private final String name;
         private List<X509Certificate> anchors;
         private boolean revocationChecking;
-        private Set<PKIXRevocationChecker.Option> revocationOptions = EnumSet.noneOf(PKIXRevocationChecker.Option.class);
+        private Set<PKIXRevocationChecker.Option> revocationOptions =
+                EnumSet.noneOf(PKIXRevocationChecker.Option.class);
         private List<CertStore> certStores = List.of();
         private ValidationTime validationTime = ValidationTime.NOW;
 
@@ -139,7 +140,9 @@ public interface PdfTrustPolicy {
         /** Revocation checking through the JDK's PKIX revocation checker, with these options. */
         public Builder revocationChecking(boolean on, PKIXRevocationChecker.Option... options) {
             this.revocationChecking = on;
-            this.revocationOptions = options.length == 0 ? EnumSet.noneOf(PKIXRevocationChecker.Option.class) : EnumSet.copyOf(List.of(options));
+            this.revocationOptions = options.length == 0
+                    ? EnumSet.noneOf(PKIXRevocationChecker.Option.class)
+                    : EnumSet.copyOf(List.of(options));
             return this;
         }
 
@@ -155,13 +158,20 @@ public interface PdfTrustPolicy {
         }
 
         public PdfTrustPolicy build() {
-            return new Built(name, anchors, revocationChecking, Set.copyOf(revocationOptions), certStores, validationTime);
+            return new Built(
+                    name, anchors, revocationChecking, Set.copyOf(revocationOptions), certStores, validationTime);
         }
     }
 
     /** What {@link Builder} makes. */
-    record Built(String name, List<X509Certificate> fixedAnchors, boolean revocationChecking, Set<PKIXRevocationChecker.Option> revocationOptions,
-                 List<CertStore> certStores, ValidationTime validationTime) implements PdfTrustPolicy {
+    record Built(
+            String name,
+            List<X509Certificate> fixedAnchors,
+            boolean revocationChecking,
+            Set<PKIXRevocationChecker.Option> revocationOptions,
+            List<CertStore> certStores,
+            ValidationTime validationTime)
+            implements PdfTrustPolicy {
 
         @Override
         public List<X509Certificate> anchors(PdfTrust trust) {

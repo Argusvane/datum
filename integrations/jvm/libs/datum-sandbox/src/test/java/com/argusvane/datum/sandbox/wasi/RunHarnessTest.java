@@ -33,6 +33,7 @@ class RunHarnessTest {
 
     /** A program and a run.js, as the protocol above puts them in /app; to the harness they are two files. */
     private static final String PROGRAM_FILE = "datum-sandbox-program.js";
+
     private static final byte[] PROGRAM = "globalThis.x = 1;".getBytes(StandardCharsets.UTF_8);
     private static final List<String> ARGV = List.of("qjs", "--std", "/app/run.js");
 
@@ -66,7 +67,8 @@ class RunHarnessTest {
     }
 
     private static GuestRun guestRun(Budget budget) {
-        return GuestRun.of(files(PROGRAM_FILE, PROGRAM, "print(1);"), ARGV, "stdin text".getBytes(StandardCharsets.UTF_8), budget);
+        return GuestRun.of(
+                files(PROGRAM_FILE, PROGRAM, "print(1);"), ARGV, "stdin text".getBytes(StandardCharsets.UTF_8), budget);
     }
 
     private static RunOutput run(RunHarness harness, Budget budget) {
@@ -87,16 +89,21 @@ class RunHarnessTest {
         AtomicBoolean writeRefused = new AtomicBoolean();
         engine.start = io -> {
             try (Stream<Path> listed = Files.list(io.app())) {
-                names.set(listed.map(path -> path.getFileName().toString()).sorted().toList());
+                names.set(listed.map(path -> path.getFileName().toString())
+                        .sorted()
+                        .toList());
             }
             try {
                 Files.write(io.app().resolve("big"), new byte[1]);
             } catch (AccessDeniedException e) {
                 writeRefused.set(true);
             }
-            write(io, new String(Files.readAllBytes(io.app().resolve(PROGRAM_FILE)), StandardCharsets.UTF_8) + "|"
-                + Files.readString(io.app().resolve("run.js")) + "|" + new String(io.stdin().readAllBytes(), StandardCharsets.UTF_8)
-                + "|" + io.argv());
+            write(
+                    io,
+                    new String(Files.readAllBytes(io.app().resolve(PROGRAM_FILE)), StandardCharsets.UTF_8) + "|"
+                            + Files.readString(io.app().resolve("run.js")) + "|"
+                            + new String(io.stdin().readAllBytes(), StandardCharsets.UTF_8)
+                            + "|" + io.argv());
         };
         RunOutput output = run(harness(), budget(30));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
@@ -105,8 +112,12 @@ class RunHarnessTest {
         assertThat(names.get()).containsExactly("datum-sandbox-program.js", "run.js");
         assertThat(writeRefused).as("the guest's /app is read-only").isTrue();
         assertThat(engine.lastIo.app().toString()).isEqualTo("/app");
-        assertThat(engine.lastIo.app().getFileSystem().isOpen()).as("the run's file system is closed when the run is answered").isFalse();
-        assertThat(engine.preparedClosed).as("the engine's WASI layer is closed by the caller").hasValue(1);
+        assertThat(engine.lastIo.app().getFileSystem().isOpen())
+                .as("the run's file system is closed when the run is answered")
+                .isFalse();
+        assertThat(engine.preparedClosed)
+                .as("the engine's WASI layer is closed by the caller")
+                .hasValue(1);
         assertThat(engine.instancesClosed).hasValue(1);
     }
 
@@ -119,14 +130,20 @@ class RunHarnessTest {
         engine.start = io -> {
             byte[] drawn = new byte[32];
             io.random().nextBytes(drawn);
-            java.nio.file.attribute.BasicFileAttributes times = Files.readAttributes(io.app().resolve("run.js"),
-                java.nio.file.attribute.BasicFileAttributes.class);
-            write(io, io.clock().instant() + "|" + io.clock().millis() + "|" + times.lastModifiedTime() + "|" + times.creationTime()
-                + "|" + times.lastAccessTime() + "|" + Files.getLastModifiedTime(io.app()) + "|" + java.util.HexFormat.of().formatHex(drawn));
+            java.nio.file.attribute.BasicFileAttributes times =
+                    Files.readAttributes(io.app().resolve("run.js"), java.nio.file.attribute.BasicFileAttributes.class);
+            write(
+                    io,
+                    io.clock().instant() + "|" + io.clock().millis() + "|" + times.lastModifiedTime() + "|"
+                            + times.creationTime() + "|" + times.lastAccessTime() + "|"
+                            + Files.getLastModifiedTime(io.app()) + "|"
+                            + java.util.HexFormat.of().formatHex(drawn));
         };
         RunHarness harness = harness();
         String first = out(run(harness, budget(30)));
-        assertThat(first).startsWith("1970-01-01T00:00:00Z|0|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|");
+        assertThat(first)
+                .startsWith(
+                        "1970-01-01T00:00:00Z|0|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|1970-01-01T00:00:00Z|");
         byte[] expected = new byte[32];
         new java.util.Random(GuestIo.GUEST_SEED).nextBytes(expected);
         assertThat(first).endsWith("|" + java.util.HexFormat.of().formatHex(expected));
@@ -140,9 +157,12 @@ class RunHarnessTest {
     void theWorkspaceHoldsTheTwoFilesAndLittleMore() throws IOException {
         try (FileSystem fs = RunHarness.workspace(guestRun(budget(30)))) {
             Path app = fs.getPath("/app");
-            assertThat(Files.readAllBytes(app.resolve("datum-sandbox-program.js"))).isEqualTo(PROGRAM);
-            // The store is capped at the two files plus a block each: even past the read-only view, content cannot grow.
-            assertThatThrownBy(() -> Files.write(app.resolve("fill"), new byte[64 * 1024])).isInstanceOf(IOException.class);
+            assertThat(Files.readAllBytes(app.resolve("datum-sandbox-program.js")))
+                    .isEqualTo(PROGRAM);
+            // The store is capped at the two files plus a block each: even past the read-only view, content cannot
+            // grow.
+            assertThatThrownBy(() -> Files.write(app.resolve("fill"), new byte[64 * 1024]))
+                    .isInstanceOf(IOException.class);
         }
     }
 
@@ -155,7 +175,9 @@ class RunHarnessTest {
         AtomicReference<List<String>> names = new AtomicReference<>();
         engine.start = io -> {
             try (Stream<Path> listed = Files.list(io.app())) {
-                names.set(listed.map(path -> path.getFileName().toString()).sorted().toList());
+                names.set(listed.map(path -> path.getFileName().toString())
+                        .sorted()
+                        .toList());
             }
             write(io, Files.readString(io.app().resolve("data.txt")));
         };
@@ -183,7 +205,8 @@ class RunHarnessTest {
         try (FileSystem fs = RunHarness.workspace(GuestRun.of(files, ARGV, new byte[0], budget(30)))) {
             Path app = fs.getPath("/app");
             assertThat(Files.size(app.resolve("f4.js"))).isEqualTo(10_000);
-            assertThatThrownBy(() -> Files.write(app.resolve("fill"), new byte[64 * 1024])).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> Files.write(app.resolve("fill"), new byte[64 * 1024]))
+                    .isInstanceOf(IOException.class);
         }
     }
 
@@ -222,7 +245,9 @@ class RunHarnessTest {
         assertThat(output.termination()).isEqualTo(Termination.BUDGET);
         assertThat(out(output)).isEqualTo("@@started@@\n");
         assertThat(seconds).isLessThan(1 + EngineSettings.DEFAULT_STOP_GRACE.toSeconds());
-        assertThat(engine.instancesClosed).as("the instance is closed on the thread's way out").hasValue(1);
+        assertThat(engine.instancesClosed)
+                .as("the instance is closed on the thread's way out")
+                .hasValue(1);
         assertThat(harness.strayRuns()).isZero();
         engine.start = io -> write(io, "again");
         assertThat(out(run(harness, budget(30)))).as("the next run answers").isEqualTo("again");
@@ -264,7 +289,9 @@ class RunHarnessTest {
             assertThat(output.stdoutLength()).as("never started").isZero();
             assertThat(interrupted).as("no interrupt reached the set-up").isFalse();
             assertThat(engine.started).hasValue(0);
-            assertThat(engine.instancesClosed).as("built, then closed without being started").hasValue(1);
+            assertThat(engine.instancesClosed)
+                    .as("built, then closed without being started")
+                    .hasValue(1);
             assertThat(harness.strayRuns()).isZero();
         } finally {
             release.countDown();
@@ -292,8 +319,9 @@ class RunHarnessTest {
             assertThat(stopped.termination()).isEqualTo(Termination.BUDGET);
             assertThat(out(stopped)).isEqualTo("@@started@@\n");
             assertThat(strict.strayRuns()).isEqualTo(1);
-            assertThatThrownBy(() -> run(strict, budget(30))).isInstanceOf(GuestUnavailableException.class)
-                .hasMessageContaining("stopped runs");
+            assertThatThrownBy(() -> run(strict, budget(30)))
+                    .isInstanceOf(GuestUnavailableException.class)
+                    .hasMessageContaining("stopped runs");
             engine.start = io -> write(io, "fine");
             hold.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -400,17 +428,22 @@ class RunHarnessTest {
         engine.instantiate = io -> {
             throw new IllegalStateException("cannot link the module");
         };
-        assertThatThrownBy(() -> run(harness, budget(30))).isInstanceOf(GuestUnavailableException.class)
-            .hasMessageContaining("could not be started on the scripted runner").hasMessageContaining("cannot link the module");
+        assertThatThrownBy(() -> run(harness, budget(30)))
+                .isInstanceOf(GuestUnavailableException.class)
+                .hasMessageContaining("could not be started on the scripted runner")
+                .hasMessageContaining("cannot link the module");
         engine.instantiate = io -> {
             throw new UnsatisfiedLinkError("no native library");
         };
-        assertThatThrownBy(() -> run(harness, budget(30))).isInstanceOf(GuestUnavailableException.class)
-            .hasMessageContaining("no native library");
+        assertThatThrownBy(() -> run(harness, budget(30)))
+                .isInstanceOf(GuestUnavailableException.class)
+                .hasMessageContaining("no native library");
         engine.instantiate = io -> {
             throw new AssertionError("a bug");
         };
-        assertThatThrownBy(() -> run(harness, budget(30))).as("another Error is not hidden").isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> run(harness, budget(30)))
+                .as("another Error is not hidden")
+                .isInstanceOf(AssertionError.class);
         assertThat(engine.started).hasValue(0);
     }
 
@@ -429,13 +462,17 @@ class RunHarnessTest {
         engine.start = io -> {
             throw new ScriptedEngine.OutOfHeap();
         };
-        assertThat(run(harness, budget(30)).termination()).as("the engine's wrap of it").isEqualTo(Termination.INTERRUPTED);
+        assertThat(run(harness, budget(30)).termination())
+                .as("the engine's wrap of it")
+                .isEqualTo(Termination.INTERRUPTED);
 
-        engine.start = io -> { };
+        engine.start = io -> {};
         engine.instantiate = io -> {
             throw new IllegalStateException("set-up", new OutOfMemoryError());
         };
-        assertThat(run(harness, budget(30)).termination()).as("never an unavailable program").isEqualTo(Termination.INTERRUPTED);
+        assertThat(run(harness, budget(30)).termination())
+                .as("never an unavailable program")
+                .isEqualTo(Termination.INTERRUPTED);
     }
 
     @Test
@@ -451,8 +488,9 @@ class RunHarnessTest {
         engine.start = io -> {
             throw new NoClassDefFoundError("run/Missing");
         };
-        assertThatThrownBy(() -> run(harness, budget(30))).isInstanceOf(GuestUnavailableException.class)
-            .hasMessageContaining("The scripted runner failed to link during a run");
+        assertThatThrownBy(() -> run(harness, budget(30)))
+                .isInstanceOf(GuestUnavailableException.class)
+                .hasMessageContaining("The scripted runner failed to link during a run");
 
         engine.start = io -> {
             throw new AssertionError("a bug");
@@ -478,10 +516,14 @@ class RunHarnessTest {
     @Test
     void theEngineRefusesBeforeAnythingIsMade() {
         engine.refusePdf = true;
-        GuestRun pdf = GuestRun.of(files("datum-pdf-program.js", "pdf".getBytes(StandardCharsets.UTF_8), "print(1);"), ARGV, new byte[0],
-            budget(30));
+        GuestRun pdf = GuestRun.of(
+                files("datum-pdf-program.js", "pdf".getBytes(StandardCharsets.UTF_8), "print(1);"),
+                ARGV,
+                new byte[0],
+                budget(30));
         assertThatThrownBy(() -> harness().run(pdf))
-            .isInstanceOf(GuestUnavailableException.class).hasMessageContaining("no PDF program");
+                .isInstanceOf(GuestUnavailableException.class)
+                .hasMessageContaining("no PDF program");
         assertThat(engine.prepared).hasValue(0);
     }
 
@@ -494,23 +536,29 @@ class RunHarnessTest {
         GuestRuntime silent = run -> RunOutput.exited(0, null, null);
         assertThat(silent.engineInfo().version()).isEqualTo(EngineInfo.UNKNOWN);
         assertThat(silent.engineInfo().mode()).isEqualTo(EngineInfo.UNKNOWN);
-        assertThat(silent.engineInfo().isBytecode()).as("nothing known, so not bytecode").isFalse();
+        assertThat(silent.engineInfo().isBytecode())
+                .as("nothing known, so not bytecode")
+                .isFalse();
         assertThat(silent.strayRuns()).as("a runtime that does not count them").isEqualTo(-1);
     }
 
     @Test
     void settingsAndInfoRefuseNonsense() {
-        assertThatThrownBy(() -> new EngineSettings(Duration.ofSeconds(-1), 2)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EngineSettings(Duration.ofSeconds(5), 0)).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("at least 1");
+        assertThatThrownBy(() -> new EngineSettings(Duration.ofSeconds(-1), 2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EngineSettings(Duration.ofSeconds(5), 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least 1");
         assertThat(EngineSettings.defaults().maxStrays()).isGreaterThanOrEqualTo(2);
         assertThatThrownBy(() -> new EngineInfo(" ", null, null, null)).isInstanceOf(IllegalArgumentException.class);
         EngineInfo bare = new EngineInfo("x", null, "", null);
         assertThat(bare.version()).isEqualTo(EngineInfo.UNKNOWN);
         assertThat(bare.mode()).isEqualTo(EngineInfo.UNKNOWN);
         assertThat(bare.notes()).isEmpty();
-        assertThat(new EngineInfo("x", "1", EngineInfo.BYTECODE, "").isBytecode()).isTrue();
-        assertThatThrownBy(() -> new GuestEngine.Ending(Termination.BUDGET, -1, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new EngineInfo("x", "1", EngineInfo.BYTECODE, "").isBytecode())
+                .isTrue();
+        assertThatThrownBy(() -> new GuestEngine.Ending(Termination.BUDGET, -1, null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     /** One spelling of a mode, whatever the runtime wrote: the bytecode refusal and the reports read the same string. */
@@ -553,13 +601,15 @@ class RunHarnessTest {
         assertThat(RunTimings.millis(timings.startNanos())).isGreaterThanOrEqualTo(35.0);
         assertThat(RunTimings.millis(RunTimings.NOT_RUN)).isEqualTo(-1);
 
-        engine.instantiate = io -> { };
+        engine.instantiate = io -> {};
         engine.start = io -> Thread.sleep(10_000);
-        RunOutput stopped = harness(new EngineSettings(Duration.ofMillis(100), 4)).run(
-            new GuestRun(untimed.appFiles(), untimed.argv(), untimed.stdin(), budget(1), true));
+        RunOutput stopped = harness(new EngineSettings(Duration.ofMillis(100), 4))
+                .run(new GuestRun(untimed.appFiles(), untimed.argv(), untimed.stdin(), budget(1), true));
         assertThat(stopped.termination()).isEqualTo(Termination.BUDGET);
         assertThat(stopped.timings()).isNotNull();
-        assertThat(stopped.timings().startNanos()).as("measured up to the answer").isGreaterThanOrEqualTo(TimeUnit.MILLISECONDS.toNanos(900));
+        assertThat(stopped.timings().startNanos())
+                .as("measured up to the answer")
+                .isGreaterThanOrEqualTo(TimeUnit.MILLISECONDS.toNanos(900));
         assertThat(new RunTimings(-5, 1, 2).prepareNanos()).isEqualTo(RunTimings.NOT_RUN);
     }
 }

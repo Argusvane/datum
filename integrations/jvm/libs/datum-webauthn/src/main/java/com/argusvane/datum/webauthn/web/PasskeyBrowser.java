@@ -15,8 +15,7 @@ public final class PasskeyBrowser {
     private static final Pattern IOS = Pattern.compile("\\b(iPhone|iPad|iPod)\\b");
     private static final Pattern MAC = Pattern.compile("Macintosh|Mac OS X");
 
-    private PasskeyBrowser() {
-    }
+    private PasskeyBrowser() {}
 
     /** The browser and system a User-Agent names; "" when neither is recognised. */
     public static String summary(String userAgent) {

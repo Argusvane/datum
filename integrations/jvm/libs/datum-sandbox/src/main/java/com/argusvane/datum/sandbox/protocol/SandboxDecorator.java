@@ -38,7 +38,8 @@ public interface SandboxDecorator {
         return sandbox -> {
             Sandbox current = Objects.requireNonNull(sandbox, "sandbox");
             for (SandboxDecorator decorator : ordered) {
-                current = Objects.requireNonNull(decorator.decorate(current), "The sandbox decorator " + decorator + " answered null.");
+                current = Objects.requireNonNull(
+                        decorator.decorate(current), "The sandbox decorator " + decorator + " answered null.");
             }
             return current;
         };

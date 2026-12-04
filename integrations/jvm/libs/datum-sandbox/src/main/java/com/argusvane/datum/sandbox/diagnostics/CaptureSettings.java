@@ -1,7 +1,7 @@
 package com.argusvane.datum.sandbox.diagnostics;
 
-import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code datum.runtime.diagnostics.capture.*}: whether failed runs are kept for debugging, where, and how many. The bounds hold for every {@link RunCaptureSink}, the file sink and a host's own alike; the directory is the file
@@ -25,8 +25,8 @@ public record CaptureSettings(boolean enabled, @Nullable Path directory, int max
 
     public CaptureSettings {
         if (maxRuns < 1 || maxBytes < 1 || queueBytes < 1) {
-            throw new IllegalArgumentException("The capture bounds are at least 1: max-runs " + maxRuns + ", max-bytes " + maxBytes
-                + ", queue-bytes " + queueBytes + ".");
+            throw new IllegalArgumentException("The capture bounds are at least 1: max-runs " + maxRuns + ", max-bytes "
+                    + maxBytes + ", queue-bytes " + queueBytes + ".");
         }
     }
 

@@ -29,11 +29,14 @@ public interface HardeningContract extends HostContract {
     private Reply submit(String name) {
         ObjectNode values = TckFixtures.validValues();
         values.put("name", name);
-        return http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+        return http().postJson(
+                        target().api("/submissions"),
+                        TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
     }
 
     private void theNextRunAnswers() {
-        Reply next = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
+        Reply next =
+                http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
         assertThat(next.status()).as("the run after an attack: " + next).isEqualTo(200);
     }
 
@@ -47,12 +50,20 @@ public interface HardeningContract extends HostContract {
     private static void refused(Reply reply) {
         assertThat(reply.code()).as(reply.toString()).isNotBlank();
         if (RUN_FAILED.contains(reply.code())) {
-            assertThat(reply.status()).as("a run that failed is the server's 503: " + reply).isEqualTo(503);
-            assertThat(reply.header("Retry-After")).as("only server.busy carries Retry-After: " + reply).isEmpty();
+            assertThat(reply.status())
+                    .as("a run that failed is the server's 503: " + reply)
+                    .isEqualTo(503);
+            assertThat(reply.header("Retry-After"))
+                    .as("only server.busy carries Retry-After: " + reply)
+                    .isEmpty();
         } else {
-            assertThat(reply.status()).as("a verdict the kernel reached is a 422: " + reply).isEqualTo(422);
+            assertThat(reply.status())
+                    .as("a verdict the kernel reached is a 422: " + reply)
+                    .isEqualTo(422);
         }
-        assertThat(reply.body().length).as("a refusal never carries the guest's answer").isLessThan(64 * 1024);
+        assertThat(reply.body().length)
+                .as("a refusal never carries the guest's answer")
+                .isLessThan(64 * 1024);
     }
 
     @Test

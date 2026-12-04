@@ -6,8 +6,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Spring MVC, builder off (the default). */
-@SpringBootTest(classes = BuilderTestApp.class, properties = {"spring.main.web-application-type=servlet",
-    "datum.web.api.endpoints.definition=true"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        properties = {"spring.main.web-application-type=servlet", "datum.web.api.endpoints.definition=true"})
 @AutoConfigureMockMvc
 class MvcBuilderOffTest extends BuilderOffContract {
 

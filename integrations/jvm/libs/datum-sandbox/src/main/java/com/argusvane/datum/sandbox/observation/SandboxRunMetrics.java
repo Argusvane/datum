@@ -40,11 +40,21 @@ public final class SandboxRunMetrics implements MeterBinder, DatumSandbox.RunObs
     public void bindTo(MeterRegistry meters) {
         this.registry = meters;
         Gauge.builder("datum.runs.active", () -> runtime.status().inFlight())
-            .description("Program runs in flight now").register(meters);
-        Gauge.builder("datum.runs.slots", () -> runtime.status().validationSlots() - runtime.status().validationSlotsFree())
-            .tag("program", "sandbox").description("Slots in use").register(meters);
-        Gauge.builder("datum.runs.slots", () -> runtime.status().pdfSlots() - runtime.status().pdfSlotsFree())
-            .tag("program", "pdf").description("Slots in use").register(meters);
+                .description("Program runs in flight now")
+                .register(meters);
+        Gauge.builder(
+                        "datum.runs.slots",
+                        () -> runtime.status().validationSlots()
+                                - runtime.status().validationSlotsFree())
+                .tag("program", "sandbox")
+                .description("Slots in use")
+                .register(meters);
+        Gauge.builder(
+                        "datum.runs.slots",
+                        () -> runtime.status().pdfSlots() - runtime.status().pdfSlotsFree())
+                .tag("program", "pdf")
+                .description("Slots in use")
+                .register(meters);
         runtime.observer(this);
     }
 
@@ -52,8 +62,12 @@ public final class SandboxRunMetrics implements MeterBinder, DatumSandbox.RunObs
     public void ran(Program.Kind kind, String outcome, Duration elapsed) {
         MeterRegistry meters = registry;
         if (meters != null) {
-            Timer.builder("datum.runs").description("Program runs").tag("program", program(kind)).tag("outcome", outcome)
-                .register(meters).record(elapsed);
+            Timer.builder("datum.runs")
+                    .description("Program runs")
+                    .tag("program", program(kind))
+                    .tag("outcome", outcome)
+                    .register(meters)
+                    .record(elapsed);
         }
     }
 
@@ -69,8 +83,11 @@ public final class SandboxRunMetrics implements MeterBinder, DatumSandbox.RunObs
     public void started(Program.Kind kind, Duration waited) {
         MeterRegistry meters = registry;
         if (meters != null) {
-            Timer.builder("datum.runs.wait").description("Thread hand-off time only (accepted to started); the slot wait is not included")
-                .tag("program", program(kind)).register(meters).record(waited);
+            Timer.builder("datum.runs.wait")
+                    .description("Thread hand-off time only (accepted to started); the slot wait is not included")
+                    .tag("program", program(kind))
+                    .register(meters)
+                    .record(waited);
         }
     }
 

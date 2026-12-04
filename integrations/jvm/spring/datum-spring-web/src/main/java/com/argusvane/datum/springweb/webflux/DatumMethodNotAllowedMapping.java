@@ -37,7 +37,8 @@ public final class DatumMethodNotAllowedMapping implements HandlerMapping, Order
     @Override
     public Mono<Object> getHandler(ServerWebExchange exchange) {
         List<String> allowed = rules.allowed(exchange.getRequest().getPath().pathWithinApplication());
-        if (allowed.isEmpty() || allowed.contains(exchange.getRequest().getMethod().name())) {
+        if (allowed.isEmpty()
+                || allowed.contains(exchange.getRequest().getMethod().name())) {
             return Mono.empty();
         }
         WebHandler handler = served -> {

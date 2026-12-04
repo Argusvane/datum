@@ -47,20 +47,23 @@ public final class DatumServerSecurityRecipes {
      * @param routes usually {@code DatumExchangeMatchers#all()}
      * @param challenge the {@code WWW-Authenticate} value the application's sign-in uses, or null for none
      */
-    public Customizer<ServerHttpSecurity.ExceptionHandlingSpec> exceptionHandling(ServerWebExchangeMatcher routes, String challenge) {
+    public Customizer<ServerHttpSecurity.ExceptionHandlingSpec> exceptionHandling(
+            ServerWebExchangeMatcher routes, String challenge) {
         Objects.requireNonNull(routes, "routes");
         return exceptions -> exceptions
-            .authenticationEntryPoint(new DelegatingServerAuthenticationEntryPoint(List.of(
-                new DelegatingServerAuthenticationEntryPoint.DelegateEntry(routes, responses.authenticationEntryPoint(challenge)))))
-            .accessDeniedHandler(new ServerWebExchangeDelegatingServerAccessDeniedHandler(List.of(
-                new ServerWebExchangeDelegatingServerAccessDeniedHandler.DelegateEntry(routes, responses.accessDeniedHandler()))));
+                .authenticationEntryPoint(new DelegatingServerAuthenticationEntryPoint(
+                        List.of(new DelegatingServerAuthenticationEntryPoint.DelegateEntry(
+                                routes, responses.authenticationEntryPoint(challenge)))))
+                .accessDeniedHandler(new ServerWebExchangeDelegatingServerAccessDeniedHandler(
+                        List.of(new ServerWebExchangeDelegatingServerAccessDeniedHandler.DelegateEntry(
+                                routes, responses.accessDeniedHandler()))));
     }
 
     /** Datum's refusals for every route of the chain, for an application whose chain serves nothing else. */
     public Customizer<ServerHttpSecurity.ExceptionHandlingSpec> exceptionHandling(String challenge) {
         return exceptions -> exceptions
-            .authenticationEntryPoint(responses.authenticationEntryPoint(challenge))
-            .accessDeniedHandler(responses.accessDeniedHandler());
+                .authenticationEntryPoint(responses.authenticationEntryPoint(challenge))
+                .accessDeniedHandler(responses.accessDeniedHandler());
     }
 
     /** The CSRF token repository, request handler and denied handler the page glue reads, named by {@code datum.web.csrf.*}. */
@@ -70,8 +73,8 @@ public final class DatumServerSecurityRecipes {
             repository.setCookieName(csrf.cookieName());
             repository.setHeaderName(csrf.headerName());
             spec.csrfTokenRepository(repository)
-                .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler())
-                .accessDeniedHandler(responses.accessDeniedHandler());
+                    .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler())
+                    .accessDeniedHandler(responses.accessDeniedHandler());
         };
     }
 

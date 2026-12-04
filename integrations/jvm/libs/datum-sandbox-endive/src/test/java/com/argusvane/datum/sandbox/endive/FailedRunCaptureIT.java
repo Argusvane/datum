@@ -38,13 +38,17 @@ class FailedRunCaptureIT {
 
     private static final String MARKER = "MARKER-it-capture-9c1e";
 
-    private static final String GOOD = "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
-        + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
+    private static final String GOOD =
+            "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
+                    + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
 
     /** A rule module whose answer is 40 MiB: the guest's print passes the stdout cap and the run is stopped there. */
-    private static final RuleModule HUGE = new RuleModule("datum-it-huge", "1", "({ validators: [function () {\n"
-        + "  return { errors: [{ code: 'datum.it', componentId: 'name', message: 'x'.repeat(40 * 1024 * 1024) }] };\n"
-        + "}] })");
+    private static final RuleModule HUGE = new RuleModule(
+            "datum-it-huge",
+            "1",
+            "({ validators: [function () {\n"
+                    + "  return { errors: [{ code: 'datum.it', componentId: 'name', message: 'x'.repeat(40 * 1024 * 1024) }] };\n"
+                    + "}] })");
 
     @TempDir
     Path temp;
@@ -59,8 +63,11 @@ class FailedRunCaptureIT {
     }
 
     private static String field(String line, String key) {
-        return Stream.of(line.split(" ")).filter(pair -> pair.startsWith(key + "=")).map(pair -> pair.substring(key.length() + 1))
-            .findFirst().orElseThrow();
+        return Stream.of(line.split(" "))
+                .filter(pair -> pair.startsWith(key + "="))
+                .map(pair -> pair.substring(key.length() + 1))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static String mode(Path path) throws Exception {
@@ -71,25 +78,37 @@ class FailedRunCaptureIT {
     void aRunPastTheOutputCapIsCapturedOnDiskAndItsTraceLineNamesIt() throws Exception {
         Path directory = temp.resolve("captures");
         List<String> lines = Collections.synchronizedList(new ArrayList<>());
-        SandboxSettings settings = SandboxSettings.builder().warmUpRuns(1)
-            // Room for the module to build its 40 MiB answer, so the run ends at the output cap and not at its memory limit.
-            .validationMemory(512L * ProgramLimits.MIB).validationTimeLimit(Duration.ofSeconds(30))
-            .trace("failures").captureEnabled(true).captureDirectory(directory.toString()).build();
+        SandboxSettings settings = SandboxSettings.builder()
+                .warmUpRuns(1)
+                // Room for the module to build its 40 MiB answer, so the run ends at the output cap and not at its
+                // memory limit.
+                .validationMemory(512L * ProgramLimits.MIB)
+                .validationTimeLimit(Duration.ofSeconds(30))
+                .trace("failures")
+                .captureEnabled(true)
+                .captureDirectory(directory.toString())
+                .build();
         JsonNode form = RuntimeTckAssets.fixture("fixture-form.json");
         String sha256;
 
-        try (DatumSandbox sandbox = DatumSandbox.builder().settings(settings).runTrace(RunTrace.lines(lines::add)).build()) {
+        try (DatumSandbox sandbox = DatumSandbox.builder()
+                .settings(settings)
+                .runTrace(RunTrace.lines(lines::add))
+                .build()) {
             sandbox.start();
             assertThat(sandbox.status().isUp()).isTrue();
             assertThat(mode(directory)).as("created for the JVM's user alone").isEqualTo("rwx------");
             sha256 = sandbox.report().programs().get(0).sha256();
 
             sandbox.sandbox().validate(context(form, GOOD), List.of(), false);
-            assertThat(lines).as("a verdict, the proofs and the warm-up are not failed runs").isEmpty();
+            assertThat(lines)
+                    .as("a verdict, the proofs and the warm-up are not failed runs")
+                    .isEmpty();
 
             String marked = GOOD.replace("Ada Lovelace", MARKER);
-            SandboxException capped = catchThrowableOfType(SandboxException.class,
-                () -> sandbox.sandbox().validate(context(form, marked), List.of(HUGE), false));
+            SandboxException capped = catchThrowableOfType(
+                    SandboxException.class,
+                    () -> sandbox.sandbox().validate(context(form, marked), List.of(HUGE), false));
             assertThat(capped).isNotNull();
             assertThat(capped.reason()).isEqualTo(SandboxException.Reason.OUTPUT_CAP);
             assertThat(sandbox.status().details()).containsKey("capture");
@@ -116,13 +135,24 @@ class FailedRunCaptureIT {
         for (String file : RunCapture.FILES) {
             assertThat(mode(capture.resolve(file))).as(file).isEqualTo("rw-------");
         }
-        assertThat(Files.readString(capture.resolve("stdin.bin"))).as("the submitted answers, in clear text").contains(MARKER);
-        assertThat(Files.size(capture.resolve("stdout.bin"))).as("as far as the cap let it go").isGreaterThan(Budget.STDOUT_LIMIT / 2)
-            .isLessThanOrEqualTo(Budget.STDOUT_LIMIT);
-        assertThat(Files.readString(capture.resolve("run.js"))).contains("datum-it-huge").contains("__datum_run");
+        assertThat(Files.readString(capture.resolve("stdin.bin")))
+                .as("the submitted answers, in clear text")
+                .contains(MARKER);
+        assertThat(Files.size(capture.resolve("stdout.bin")))
+                .as("as far as the cap let it go")
+                .isGreaterThan(Budget.STDOUT_LIMIT / 2)
+                .isLessThanOrEqualTo(Budget.STDOUT_LIMIT);
+        assertThat(Files.readString(capture.resolve("run.js")))
+                .contains("datum-it-huge")
+                .contains("__datum_run");
         String meta = Files.readString(capture.resolve("meta.json"), StandardCharsets.UTF_8);
-        assertThat(meta).contains("\"capture\" : \"" + id + "\"").contains("\"sha256\" : \"" + sha256 + "\"").contains("\"outcome\" : \"output_cap\"")
-            .contains("\"id\" : \"endive\"").contains("datum.runtime.diagnostics.capture.directory").contains(directory.toString())
-            .doesNotContain(MARKER);
+        assertThat(meta)
+                .contains("\"capture\" : \"" + id + "\"")
+                .contains("\"sha256\" : \"" + sha256 + "\"")
+                .contains("\"outcome\" : \"output_cap\"")
+                .contains("\"id\" : \"endive\"")
+                .contains("datum.runtime.diagnostics.capture.directory")
+                .contains(directory.toString())
+                .doesNotContain(MARKER);
     }
 }

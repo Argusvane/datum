@@ -3,21 +3,20 @@ package com.argusvane.datum.sandbox.endive;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
-import com.argusvane.datum.sandbox.wasi.GuestUnavailableException;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
-import com.argusvane.datum.sandbox.wasi.Termination;
 import com.argusvane.datum.sandbox.tck.RuntimeContract;
 import com.argusvane.datum.sandbox.tck.RuntimeTckAssets;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.GuestUnavailableException;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
+import com.argusvane.datum.sandbox.wasi.Termination;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -84,15 +83,24 @@ class EndiveRuntimeIT implements RuntimeContract {
     void theRunnerIsTheOneThisExecutionExpects() {
         String expected = System.getProperty("datum.expectedProvider", "jffi");
         assertThat(RUNTIME.nativeProvider()).isEqualTo(expected);
-        assertThat(RUNTIME.info().providerClass()).isEqualTo(Runner.valueOf(expected.toUpperCase(java.util.Locale.ROOT)).providerClass());
+        assertThat(RUNTIME.info().providerClass())
+                .isEqualTo(Runner.valueOf(expected.toUpperCase(java.util.Locale.ROOT))
+                        .providerClass());
         EngineInfo engine = RUNTIME.engineInfo();
         assertThat(engine.id()).isEqualTo("endive");
         assertThat(engine.mode()).as("the engine's mode is the runner").isEqualTo(expected);
         assertThat(engine.version()).isEqualTo(RUNTIME.info().endiveVersion());
-        assertThat(engine.isBytecode()).as("a native runner is not bytecode, so the lifecycle runs the PDF program").isFalse();
+        assertThat(engine.isBytecode())
+                .as("a native runner is not bytecode, so the lifecycle runs the PDF program")
+                .isFalse();
         assertThat(engine.notes()).contains(RUNTIME.info().qjsVersion()).contains(expected);
-        System.out.printf("[datum-sandbox-endive] Java %d, runner %s (%s), QuickJS %s, %s%n", Runtime.version().feature(),
-            RUNTIME.nativeProvider(), RUNTIME.info().providerClass(), RUNTIME.info().qjsVersion(), RUNTIME.info().selection());
+        System.out.printf(
+                "[datum-sandbox-endive] Java %d, runner %s (%s), QuickJS %s, %s%n",
+                Runtime.version().feature(),
+                RUNTIME.nativeProvider(),
+                RUNTIME.info().providerClass(),
+                RUNTIME.info().qjsVersion(),
+                RUNTIME.info().selection());
     }
 
     /**
@@ -117,13 +125,18 @@ class EndiveRuntimeIT implements RuntimeContract {
                     beforeStart++;
                 }
             }
-            assertThat(RUNTIME.unclosedMemories()).as("every memory made was handed to a close").isZero();
+            assertThat(RUNTIME.unclosedMemories())
+                    .as("every memory made was handed to a close")
+                    .isZero();
             assertThat(RUNTIME.strayRuns()).isZero();
-            System.out.printf("[datum-sandbox-endive] %d of %d runs were stopped before their first line%n", beforeStart, runs);
+            System.out.printf(
+                    "[datum-sandbox-endive] %d of %d runs were stopped before their first line%n", beforeStart, runs);
         } finally {
             pool.shutdownNow();
         }
-        assertThat(raw("print('again');", budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(raw("print('again');", budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     /**
@@ -161,16 +174,21 @@ class EndiveRuntimeIT implements RuntimeContract {
                 release.countDown();
             });
             releaser.start();
-            RunOutput output = setUp.run(ProgramRunner.guestRun(program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(1, 256)));
+            RunOutput output = setUp.run(ProgramRunner.guestRun(
+                    program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(1, 256)));
             releaser.join();
             assertThat(output.termination()).isEqualTo(Termination.BUDGET);
             assertThat(output.stdoutLength()).as("never started").isZero();
             assertThat(interrupted.get()).as("no interrupt reached the set-up").isFalse();
             assertThat(setUp.unclosedMemories()).isZero();
-            assertThat(setUp.closedAfterFailedBuild()).as("build() was not made to fail").isZero();
+            assertThat(setUp.closedAfterFailedBuild())
+                    .as("build() was not made to fail")
+                    .isZero();
             assertThat(setUp.strayRuns()).isZero();
             setUp.beforeBuildForTests = null;
-            assertThat(setUp.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32))).exitCode()).isZero();
+            assertThat(setUp.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32)))
+                            .exitCode())
+                    .isZero();
         } finally {
             release.countDown();
             setUp.close();
@@ -186,14 +204,20 @@ class EndiveRuntimeIT implements RuntimeContract {
         EndiveGuestRuntime failing = new EndiveGuestRuntime();
         try {
             failing.beforeBuildForTests = () -> Thread.currentThread().interrupt();
-            RunOutput output = failing.run(ProgramRunner.guestRun(program, "print('@@started@@');", RAW, new byte[0], budget(30, 256)));
+            RunOutput output = failing.run(
+                    ProgramRunner.guestRun(program, "print('@@started@@');", RAW, new byte[0], budget(30, 256)));
             assertThat(output.termination()).isEqualTo(Termination.INTERRUPTED);
             // Endive 1.1.0's build() made the linear memory first and failed after (one memory closed here); 1.2.0's
             // notices the interrupt before it makes the memory, so there is nothing to close. Either way none is left.
-            assertThat(failing.closedAfterFailedBuild()).as("a memory made before build() failed is closed").isBetween(0, 1);
+            assertThat(failing.closedAfterFailedBuild())
+                    .as("a memory made before build() failed is closed")
+                    .isBetween(0, 1);
             assertThat(failing.unclosedMemories()).isZero();
             failing.beforeBuildForTests = null;
-            assertThat(failing.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32))).exitCode()).as("the pool thread is clean").isZero();
+            assertThat(failing.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32)))
+                            .exitCode())
+                    .as("the pool thread is clean")
+                    .isZero();
         } finally {
             failing.close();
         }
@@ -210,7 +234,8 @@ class EndiveRuntimeIT implements RuntimeContract {
         try {
             List<Future<RunOutput>> futures = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
-                futures.add(pool.submit(() -> closing.run(ProgramRunner.guestRun(program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(60, 64)))));
+                futures.add(pool.submit(() -> closing.run(ProgramRunner.guestRun(
+                        program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(60, 64)))));
             }
             Thread.sleep(150);
             closing.close();
@@ -235,13 +260,17 @@ class EndiveRuntimeIT implements RuntimeContract {
         CountDownLatch hold = new CountDownLatch(1);
         try {
             strict.holdBeforeCloseForTests = hold;
-            RunOutput stopped = strict.run(ProgramRunner.guestRun(program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(5, 32)));
+            RunOutput stopped = strict.run(ProgramRunner.guestRun(
+                    program, "print('@@started@@'); for (;;) {}", RAW, new byte[0], budget(5, 32)));
             assertThat(stopped.termination()).isEqualTo(Termination.BUDGET);
-            assertThat(out(stopped)).as("it was stopped inside _start, where the hook holds it").isEqualTo("@@started@@\n");
+            assertThat(out(stopped))
+                    .as("it was stopped inside _start, where the hook holds it")
+                    .isEqualTo("@@started@@\n");
             assertThat(strict.strayRuns()).isEqualTo(1);
-            assertThatThrownBy(() -> strict.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32))))
-                .isInstanceOf(GuestUnavailableException.class)
-                .hasMessageContaining("stopped runs");
+            assertThatThrownBy(() ->
+                            strict.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32))))
+                    .isInstanceOf(GuestUnavailableException.class)
+                    .hasMessageContaining("stopped runs");
             strict.holdBeforeCloseForTests = null;
             hold.countDown();
             long deadline = System.nanoTime() + 10_000_000_000L;
@@ -250,7 +279,9 @@ class EndiveRuntimeIT implements RuntimeContract {
             }
             assertThat(strict.strayRuns()).isZero();
             assertThat(strict.unclosedMemories()).isZero();
-            assertThat(strict.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32))).exitCode()).isZero();
+            assertThat(strict.run(ProgramRunner.guestRun(program, "print(1);", RAW, new byte[0], budget(30, 32)))
+                            .exitCode())
+                    .isZero();
         } finally {
             hold.countDown();
             strict.close();
@@ -259,7 +290,8 @@ class EndiveRuntimeIT implements RuntimeContract {
 
     @Test
     void aBudgetBelowTheModulesOwnMemoryIsRefused() {
-        Budget tiny = new Budget(5, EndiveGuestRuntime.minimumMemoryBytes() - 1, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
+        Budget tiny =
+                new Budget(5, EndiveGuestRuntime.minimumMemoryBytes() - 1, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
         assertThatThrownBy(() -> raw("print(1);", tiny)).isInstanceOf(IllegalArgumentException.class);
     }
 }

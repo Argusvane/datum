@@ -30,20 +30,62 @@ import org.jspecify.annotations.Nullable;
  * @param strayRuns runs the engine stopped whose threads are still alive past its grace, or -1 when the engine does not count them
  * @param capture the failed-run capture's counts when it is enabled, else null (health then shows nothing of it)
  */
-public record SandboxStatus(State state, String reason, EngineInfo engine, boolean pdfRunnable, String sandboxAbi, String pdfAbi,
-                            String pdfUnavailable, int validationSlots, int validationSlotsFree, int pdfSlots, int pdfSlotsFree,
-                            int inFlight, long warmUpMillis, int stuckRuns, int strayRuns, FailedRunCapture.@Nullable Counts capture) {
+public record SandboxStatus(
+        State state,
+        String reason,
+        EngineInfo engine,
+        boolean pdfRunnable,
+        String sandboxAbi,
+        String pdfAbi,
+        String pdfUnavailable,
+        int validationSlots,
+        int validationSlotsFree,
+        int pdfSlots,
+        int pdfSlotsFree,
+        int inFlight,
+        long warmUpMillis,
+        int stuckRuns,
+        int strayRuns,
+        FailedRunCapture.@Nullable Counts capture) {
 
     public SandboxStatus {
         java.util.Objects.requireNonNull(engine, "engine");
     }
 
     /** A status with the capture off. */
-    public SandboxStatus(State state, String reason, EngineInfo engine, boolean pdfRunnable, String sandboxAbi, String pdfAbi,
-                         String pdfUnavailable, int validationSlots, int validationSlotsFree, int pdfSlots, int pdfSlotsFree,
-                         int inFlight, long warmUpMillis, int stuckRuns, int strayRuns) {
-        this(state, reason, engine, pdfRunnable, sandboxAbi, pdfAbi, pdfUnavailable, validationSlots, validationSlotsFree, pdfSlots,
-            pdfSlotsFree, inFlight, warmUpMillis, stuckRuns, strayRuns, null);
+    public SandboxStatus(
+            State state,
+            String reason,
+            EngineInfo engine,
+            boolean pdfRunnable,
+            String sandboxAbi,
+            String pdfAbi,
+            String pdfUnavailable,
+            int validationSlots,
+            int validationSlotsFree,
+            int pdfSlots,
+            int pdfSlotsFree,
+            int inFlight,
+            long warmUpMillis,
+            int stuckRuns,
+            int strayRuns) {
+        this(
+                state,
+                reason,
+                engine,
+                pdfRunnable,
+                sandboxAbi,
+                pdfAbi,
+                pdfUnavailable,
+                validationSlots,
+                validationSlotsFree,
+                pdfSlots,
+                pdfSlotsFree,
+                inFlight,
+                warmUpMillis,
+                stuckRuns,
+                strayRuns,
+                null);
     }
 
     /** Where the runtime is. */
@@ -68,7 +110,8 @@ public record SandboxStatus(State state, String reason, EngineInfo engine, boole
         details.put("engine", engine.id());
         details.put("engineRelease", engine.version());
         details.put("engineMode", engine.mode());
-        // The runtime's decision from the engine's mode (ProgramRunner.canRunPdf), under the key health has always shown.
+        // The runtime's decision from the engine's mode (ProgramRunner.canRunPdf), under the key health has always
+        // shown.
         details.put("pdfCapable", pdfRunnable);
         if (!engine.notes().isEmpty()) {
             details.put("engineNotes", engine.notes());

@@ -35,11 +35,26 @@ class GuestRunTest {
 
     @Test
     void aFileNameIsOnePlainNameAndNothingAPathCouldBeBuiltFrom() {
-        for (String bad : new String[] {"", ".", "..", "../etc/passwd", "a/b", "/abs", "a\\b", ".hidden", "-dash", "a b", "nul\u0000",
-            "café.js", "x".repeat(256)}) {
+        for (String bad : new String[] {
+            "",
+            ".",
+            "..",
+            "../etc/passwd",
+            "a/b",
+            "/abs",
+            "a\\b",
+            ".hidden",
+            "-dash",
+            "a b",
+            "nul\u0000",
+            "café.js",
+            "x".repeat(256)
+        }) {
             assertThatThrownBy(() -> of(bad, "x")).as("[" + bad + "]").isInstanceOf(IllegalArgumentException.class);
         }
-        assertThat(of("run.js", "a", "datum-sandbox-program.js", "b", "A_1.txt", "c", "x".repeat(255), "d").appFiles()).hasSize(4);
+        assertThat(of("run.js", "a", "datum-sandbox-program.js", "b", "A_1.txt", "c", "x".repeat(255), "d")
+                        .appFiles())
+                .hasSize(4);
     }
 
     @Test
@@ -50,7 +65,8 @@ class GuestRunTest {
         assertThat(run.file("missing.js")).isNull();
         assertThat(run.appBytes()).isEqualTo(3);
         assertThat(run.argv()).containsExactly("qjs", "/app/run.js");
-        assertThatThrownBy(() -> run.appFiles().put("x.js", ByteBuffer.allocate(1))).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> run.appFiles().put("x.js", ByteBuffer.allocate(1)))
+                .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> run.argv().add("more")).isInstanceOf(UnsupportedOperationException.class);
     }
 
@@ -73,7 +89,9 @@ class GuestRunTest {
         assertThatThrownBy(() -> first.put(0, (byte) 'X')).isInstanceOf(ReadOnlyBufferException.class);
         first.get(new byte[3]);
         assertThat(first.hasRemaining()).isFalse();
-        assertThat(run.appFiles().get("p.js").remaining()).as("a fresh view, from the start").isEqualTo(3);
+        assertThat(run.appFiles().get("p.js").remaining())
+                .as("a fresh view, from the start")
+                .isEqualTo(3);
         assertThat(run.stdin().isReadOnly()).isTrue();
         try (InputStream in = run.openStdin()) {
             assertThat(in.available()).isEqualTo(2);
@@ -81,7 +99,9 @@ class GuestRunTest {
             assertThat(in.read()).isEqualTo(-1);
         }
         try (InputStream again = run.openStdin()) {
-            assertThat(again.readAllBytes()).as("each stream reads from the start").isEqualTo(utf8("in"));
+            assertThat(again.readAllBytes())
+                    .as("each stream reads from the start")
+                    .isEqualTo(utf8("in"));
         }
     }
 
@@ -98,14 +118,23 @@ class GuestRunTest {
     @Test
     void theTextOfARunNamesSizesAndNeverAByteOfContent() {
         String text = of("p.js", "secret-program", "run.js", "x").toString();
-        assertThat(text).contains("p.js (14 bytes)").contains("run.js (1 bytes)").contains("stdin 2 bytes").doesNotContain("secret");
+        assertThat(text)
+                .contains("p.js (14 bytes)")
+                .contains("run.js (1 bytes)")
+                .contains("stdin 2 bytes")
+                .doesNotContain("secret");
     }
 
     @Test
     void nothingIsLeftOut() {
-        assertThatThrownBy(() -> GuestRun.of(Map.of("p.js", utf8("x")), List.of(), utf8(""), null)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new GuestRun(null, List.of(), ByteBuffer.allocate(0), BUDGET)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new GuestRun(Map.of(), List.of(), null, BUDGET)).isInstanceOf(NullPointerException.class);
-        assertThat(new GuestRun(Map.of(), List.of(), ByteBuffer.allocate(0), BUDGET).appFiles()).as("an empty /app is a run too").isEmpty();
+        assertThatThrownBy(() -> GuestRun.of(Map.of("p.js", utf8("x")), List.of(), utf8(""), null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new GuestRun(null, List.of(), ByteBuffer.allocate(0), BUDGET))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new GuestRun(Map.of(), List.of(), null, BUDGET))
+                .isInstanceOf(NullPointerException.class);
+        assertThat(new GuestRun(Map.of(), List.of(), ByteBuffer.allocate(0), BUDGET).appFiles())
+                .as("an empty /app is a run too")
+                .isEmpty();
     }
 }

@@ -65,18 +65,25 @@ class ObservationTraceIT implements HostContract {
     }
 
     private Optional<SimpleSpan> span(String tag, String value) {
-        return tracer.getSpans().stream().filter(span -> value.equals(span.getTags().get(tag))).reduce((first, last) -> last);
+        return tracer.getSpans().stream()
+                .filter(span -> value.equals(span.getTags().get(tag)))
+                .reduce((first, last) -> last);
     }
 
     private Optional<SimpleSpan> server() {
-        return tracer.getSpans().stream().filter(span -> "/api/submissions".equals(span.getTags().get("uri"))).reduce((first, last) -> last);
+        return tracer.getSpans().stream()
+                .filter(span -> "/api/submissions".equals(span.getTags().get("uri")))
+                .reduce((first, last) -> last);
     }
 
     @Test
     void aSubmissionsSpansAreUnderTheHttpRequestsTrace() throws Exception {
-        assertThat(registry.isNoop()).as("the application has a working ObservationRegistry").isFalse();
+        assertThat(registry.isNoop())
+                .as("the application has a working ObservationRegistry")
+                .isFalse();
 
-        Reply accepted = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
+        Reply accepted =
+                http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
         assertThat(accepted.status()).as(accepted.toString()).isEqualTo(200);
 
         // The server span ends after the answer is written: wait for it.
@@ -85,18 +92,27 @@ class ObservationTraceIT implements HostContract {
             Thread.sleep(25);
         }
         SimpleSpan request = server().orElseThrow(() -> new AssertionError("no server span: " + tracer.getSpans()));
-        SimpleSpan submission = span("mode", "submit").orElseThrow(() -> new AssertionError("no datum.submission span: " + tracer.getSpans()));
-        List<SimpleSpan> runs = tracer.getSpans().stream().filter(span -> "validate".equals(span.getTags().get("op"))).toList();
+        SimpleSpan submission = span("mode", "submit")
+                .orElseThrow(() -> new AssertionError("no datum.submission span: " + tracer.getSpans()));
+        List<SimpleSpan> runs = tracer.getSpans().stream()
+                .filter(span -> "validate".equals(span.getTags().get("op")))
+                .toList();
         assertThat(runs).as("the receiver's sandbox run").hasSize(1);
         SimpleSpan run = runs.get(0);
 
         assertThat(submission.getTraceId()).as("the request's trace").isEqualTo(request.getTraceId());
         assertThat(run.getTraceId()).isEqualTo(request.getTraceId());
-        assertThat(submission.getParentId()).as("datum.submission under the server span").isEqualTo(request.getSpanId());
-        assertThat(run.getParentId()).as("datum.sandbox.run under datum.submission").isEqualTo(submission.getSpanId());
+        assertThat(submission.getParentId())
+                .as("datum.submission under the server span")
+                .isEqualTo(request.getSpanId());
+        assertThat(run.getParentId())
+                .as("datum.sandbox.run under datum.submission")
+                .isEqualTo(submission.getSpanId());
 
-        assertThat(submission.getTags()).containsEntry("channel", "http").containsEntry("outcome", "accepted")
-            .containsEntry("form", TckFixtures.FORM);
+        assertThat(submission.getTags())
+                .containsEntry("channel", "http")
+                .containsEntry("outcome", "accepted")
+                .containsEntry("form", TckFixtures.FORM);
         assertThat(run.getTags()).containsEntry("outcome", "ok").containsKey("engine.mode");
         assertThat(submission.getName()).isEqualTo("datum submission submit");
     }

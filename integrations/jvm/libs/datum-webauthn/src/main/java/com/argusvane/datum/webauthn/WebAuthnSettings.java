@@ -26,60 +26,133 @@ import java.util.Locale;
  * @param signedAtSkew how far apart a signature's two client-claimed signing times may be; 0 to 10 minutes, 60 s by default
  * @param anonymousGrace how long an anonymous passkey that signed nothing is kept before the purge removes it; 1 hour to 30 days, 24 hours by default
  */
-public record WebAuthnSettings(String rpId, String rpName, List<String> origins, Duration window, boolean anonymous, boolean perForm,
-                               String residentKey, Duration challengeSkew, Duration signedAtSkew, Duration anonymousGrace) {
+public record WebAuthnSettings(
+        String rpId,
+        String rpName,
+        List<String> origins,
+        Duration window,
+        boolean anonymous,
+        boolean perForm,
+        String residentKey,
+        Duration challengeSkew,
+        Duration signedAtSkew,
+        Duration anonymousGrace) {
     // Copies: one component changed, the rest kept; the canonical constructor
     // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
     // breaks whenever a component is added.
 
     /** A copy with {@code rpId} replaced and every other component kept. */
     public WebAuthnSettings withRpId(String value) {
-        return new WebAuthnSettings(value, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                value,
+                rpName,
+                origins,
+                window,
+                anonymous,
+                perForm,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code rpName} replaced and every other component kept. */
     public WebAuthnSettings withRpName(String value) {
-        return new WebAuthnSettings(rpId, value, origins, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId,
+                value,
+                origins,
+                window,
+                anonymous,
+                perForm,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code origins} replaced and every other component kept. */
     public WebAuthnSettings withOrigins(List<String> value) {
-        return new WebAuthnSettings(rpId, rpName, value, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId,
+                rpName,
+                value,
+                window,
+                anonymous,
+                perForm,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code window} replaced and every other component kept. */
     public WebAuthnSettings withWindow(Duration value) {
-        return new WebAuthnSettings(rpId, rpName, origins, value, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId,
+                rpName,
+                origins,
+                value,
+                anonymous,
+                perForm,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code anonymous} replaced and every other component kept. */
     public WebAuthnSettings withAnonymous(boolean value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, value, perForm, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId,
+                rpName,
+                origins,
+                window,
+                value,
+                perForm,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code perForm} replaced and every other component kept. */
     public WebAuthnSettings withPerForm(boolean value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, anonymous, value, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId,
+                rpName,
+                origins,
+                window,
+                anonymous,
+                value,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code residentKey} replaced and every other component kept. */
     public WebAuthnSettings withResidentKey(String value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, anonymous, perForm, value, challengeSkew, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId, rpName, origins, window, anonymous, perForm, value, challengeSkew, signedAtSkew, anonymousGrace);
     }
 
     /** A copy with {@code challengeSkew} replaced and every other component kept. */
     public WebAuthnSettings withChallengeSkew(Duration value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, anonymous, perForm, residentKey, value, signedAtSkew, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId, rpName, origins, window, anonymous, perForm, residentKey, value, signedAtSkew, anonymousGrace);
     }
 
     /** A copy with {@code signedAtSkew} replaced and every other component kept. */
     public WebAuthnSettings withSignedAtSkew(Duration value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, value, anonymousGrace);
+        return new WebAuthnSettings(
+                rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, value, anonymousGrace);
     }
 
     /** A copy with {@code anonymousGrace} replaced and every other component kept. */
     public WebAuthnSettings withAnonymousGrace(Duration value) {
-        return new WebAuthnSettings(rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, value);
+        return new WebAuthnSettings(
+                rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, value);
     }
 
     /** The default signing window: ten minutes between the client's signing time and the signature's arrival. */
@@ -115,28 +188,50 @@ public record WebAuthnSettings(String rpId, String rpName, List<String> origins,
         if (window == null) {
             window = WINDOW;
         } else if (window.getSeconds() < 1) {
-            throw new DatumConfigurationException("datum.webauthn.window", "datum.webauthn.window is " + window + "; it must be at least one second.");
+            throw new DatumConfigurationException(
+                    "datum.webauthn.window",
+                    "datum.webauthn.window is " + window + "; it must be at least one second.");
         } else {
             window = Duration.ofSeconds(window.getSeconds());
         }
         // Words and durations that a typo would turn into something quieter stop the start, naming the property.
-        String word = residentKey == null || residentKey.isBlank() ? DEFAULT_RESIDENT_KEY : residentKey.strip().toLowerCase(Locale.ROOT);
+        String word = residentKey == null || residentKey.isBlank()
+                ? DEFAULT_RESIDENT_KEY
+                : residentKey.strip().toLowerCase(Locale.ROOT);
         if (!(word.equals("required") || word.equals("preferred") || word.equals("discouraged"))) {
-            throw new DatumConfigurationException("datum.webauthn.resident-key", "datum.webauthn.resident-key is required, preferred or discouraged, not \"" + residentKey + "\".");
+            throw new DatumConfigurationException(
+                    "datum.webauthn.resident-key",
+                    "datum.webauthn.resident-key is required, preferred or discouraged, not \"" + residentKey + "\".");
         }
         residentKey = word;
-        challengeSkew = wholeSeconds("datum.webauthn.challenge-skew", challengeSkew, DEFAULT_CHALLENGE_SKEW, Duration.ZERO, MAX_CHALLENGE_SKEW);
-        signedAtSkew = wholeSeconds("datum.webauthn.signed-at-skew", signedAtSkew, DEFAULT_SIGNED_AT_SKEW, Duration.ZERO, MAX_SIGNED_AT_SKEW);
-        anonymousGrace = wholeSeconds("datum.webauthn.anonymous-grace", anonymousGrace, DEFAULT_ANONYMOUS_GRACE, MIN_ANONYMOUS_GRACE,
-            MAX_ANONYMOUS_GRACE);
+        challengeSkew = wholeSeconds(
+                "datum.webauthn.challenge-skew",
+                challengeSkew,
+                DEFAULT_CHALLENGE_SKEW,
+                Duration.ZERO,
+                MAX_CHALLENGE_SKEW);
+        signedAtSkew = wholeSeconds(
+                "datum.webauthn.signed-at-skew",
+                signedAtSkew,
+                DEFAULT_SIGNED_AT_SKEW,
+                Duration.ZERO,
+                MAX_SIGNED_AT_SKEW);
+        anonymousGrace = wholeSeconds(
+                "datum.webauthn.anonymous-grace",
+                anonymousGrace,
+                DEFAULT_ANONYMOUS_GRACE,
+                MIN_ANONYMOUS_GRACE,
+                MAX_ANONYMOUS_GRACE);
     }
 
-    private static Duration wholeSeconds(String property, Duration value, Duration fallback, Duration min, Duration max) {
+    private static Duration wholeSeconds(
+            String property, Duration value, Duration fallback, Duration min, Duration max) {
         if (value == null) {
             return fallback;
         }
         if (value.compareTo(min) < 0 || value.compareTo(max) > 0) {
-            throw new IllegalArgumentException(property + " is " + value + "; it must be from " + min + " to " + max + ".");
+            throw new IllegalArgumentException(
+                    property + " is " + value + "; it must be from " + min + " to " + max + ".");
         }
         return Duration.ofSeconds(value.getSeconds());
     }

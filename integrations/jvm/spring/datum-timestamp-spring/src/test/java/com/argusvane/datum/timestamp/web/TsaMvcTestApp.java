@@ -8,5 +8,4 @@ import org.springframework.context.annotation.Import;
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @Import(TsaTestBeans.class)
-public class TsaMvcTestApp {
-}
+public class TsaMvcTestApp {}

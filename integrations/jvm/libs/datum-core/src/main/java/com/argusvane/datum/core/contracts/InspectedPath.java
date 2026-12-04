@@ -15,14 +15,13 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record InspectedPath(
-    String path,
-    String componentId,
-    String type,
-    Boolean holdsData,
-    InspectedPathSource source,
-    InspectedPathCollection collection,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String path,
+        String componentId,
+        String type,
+        Boolean holdsData,
+        InspectedPathSource source,
+        InspectedPathCollection collection,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public InspectedPath {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

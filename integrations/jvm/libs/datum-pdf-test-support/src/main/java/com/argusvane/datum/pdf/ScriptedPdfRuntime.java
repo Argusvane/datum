@@ -1,19 +1,18 @@
 package com.argusvane.datum.pdf;
 
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.pdf.verify.Certificates;
 import com.argusvane.datum.sandbox.protocol.AbiProbe;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfProgram;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
+import com.argusvane.datum.sandbox.protocol.RunSlots;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.sandbox.wasi.GuestRun;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
-import com.argusvane.datum.sandbox.protocol.RunSlots;
-import com.argusvane.datum.sandbox.protocol.StrictJson;
-import com.argusvane.datum.pdf.verify.Certificates;
 import com.argusvane.datum.timestamp.TimestampToken;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -56,17 +55,25 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /** One request the runtime received. */
-    public record Request(String op, ObjectNode body) {
-    }
+    public record Request(String op, ObjectNode body) {}
 
     /** What a prepare handed out. */
-    record Prepared(byte[] toBeSigned, List<String> certificates, String field) {
-    }
+    record Prepared(byte[] toBeSigned, List<String> certificates, String field) {}
 
     /** The kernel's commitment-type OIDs ({@code COMMITMENT_TYPE_OIDS}, ETSI TS 101 733). */
-    static final Map<String, String> COMMITMENT_TYPE_OIDS = Map.of("origin", "1.2.840.113549.1.9.16.6.1", "receipt", "1.2.840.113549.1.9.16.6.2",
-        "delivery", "1.2.840.113549.1.9.16.6.3", "sender", "1.2.840.113549.1.9.16.6.4", "approval", "1.2.840.113549.1.9.16.6.5",
-        "creation", "1.2.840.113549.1.9.16.6.6");
+    static final Map<String, String> COMMITMENT_TYPE_OIDS = Map.of(
+            "origin",
+            "1.2.840.113549.1.9.16.6.1",
+            "receipt",
+            "1.2.840.113549.1.9.16.6.2",
+            "delivery",
+            "1.2.840.113549.1.9.16.6.3",
+            "sender",
+            "1.2.840.113549.1.9.16.6.4",
+            "approval",
+            "1.2.840.113549.1.9.16.6.5",
+            "creation",
+            "1.2.840.113549.1.9.16.6.6");
 
     /** A commitment the kernel refuses ({@code commitmentOf} throws). */
     static final class BadCommitment extends RuntimeException {
@@ -88,12 +95,22 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         handlers.put("timestampRequest", body -> {
             byte[] value = Base64.getDecoder().decode(body.path("signature").asString(""));
             return "{\"ok\":true,\"op\":\"timestampRequest\",\"request\":\""
-                + Base64.getEncoder().encodeToString(com.argusvane.datum.timestamp.TimestampQuery.forData(value)) + "\"}";
+                    + Base64.getEncoder().encodeToString(com.argusvane.datum.timestamp.TimestampQuery.forData(value))
+                    + "\"}";
         });
-        handlers.put("inspect", body -> "{\"ok\":true,\"op\":\"inspect\",\"info\":{\"pageCount\":1,\"pages\":[],\"fields\":[],\"hasXfa\":false,\"encrypted\":false}}");
-        handlers.put("build", body -> "{\"ok\":true,\"op\":\"build\",\"layoutId\":\"default\",\"layoutKind\":\"derived\",\"document\":{},\"warnings\":[]}");
+        handlers.put(
+                "inspect",
+                body ->
+                        "{\"ok\":true,\"op\":\"inspect\",\"info\":{\"pageCount\":1,\"pages\":[],\"fields\":[],\"hasXfa\":false,\"encrypted\":false}}");
+        handlers.put(
+                "build",
+                body ->
+                        "{\"ok\":true,\"op\":\"build\",\"layoutId\":\"default\",\"layoutKind\":\"derived\",\"document\":{},\"warnings\":[]}");
         handlers.put("layout", body -> "{\"ok\":true,\"op\":\"layout\",\"pages\":[],\"warnings\":[]}");
-        handlers.put("verify", body -> "{\"ok\":true,\"op\":\"verify\",\"signatures\":[],\"attachments\":[],\"warnings\":[],\"documentId\":null}");
+        handlers.put(
+                "verify",
+                body ->
+                        "{\"ok\":true,\"op\":\"verify\",\"signatures\":[],\"attachments\":[],\"warnings\":[],\"documentId\":null}");
     }
 
     /** Replaces an op's answer. */
@@ -111,7 +128,10 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
 
     /** The requests of one op. */
     public List<ObjectNode> requests(String op) {
-        return requests().stream().filter(r -> r.op().equals(op)).map(Request::body).toList();
+        return requests().stream()
+                .filter(r -> r.op().equals(op))
+                .map(Request::body)
+                .toList();
     }
 
     public long count(String op) {
@@ -124,9 +144,14 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
      */
     public PdfRuntime pdfRuntime(String mode, int slots) {
         ProgramLimits limits = ProgramLimits.defaults();
-        PdfProgram program = new PdfProgram(ProgramRunner.on(this), Program.of(Program.Kind.PDF, "/* pdf program */".getBytes(StandardCharsets.UTF_8)), limits,
-            new AbiProbe(), null);
-        HostOptions host = new HostOptions("fail", "refuse", "UTC", Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));
+        PdfProgram program = new PdfProgram(
+                ProgramRunner.on(this),
+                Program.of(Program.Kind.PDF, "/* pdf program */".getBytes(StandardCharsets.UTF_8)),
+                limits,
+                new AbiProbe(),
+                null);
+        HostOptions host = new HostOptions(
+                "fail", "refuse", "UTC", Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));
         return PdfRuntime.of(program, new RunSlots(slots, Duration.ZERO, "PDF render"), engine(mode), host, limits);
     }
 
@@ -151,22 +176,29 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         }
         String op = body.path("op").asString("");
         if (op.equals("capabilities")) {
-            return RunOutput.exited(0, "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"1.0.0\",\"kernelVersion\":\"0.1.0\"}".getBytes(StandardCharsets.UTF_8),
-                new byte[0]);
+            return RunOutput.exited(
+                    0,
+                    "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"1.0.0\",\"kernelVersion\":\"0.1.0\"}"
+                            .getBytes(StandardCharsets.UTF_8),
+                    new byte[0]);
         }
         requests.add(new Request(op, body.deepCopy()));
         Function<ObjectNode, String> handler = handlers.get(op);
-        String answer = handler == null ? "{\"ok\":false,\"error\":{\"code\":\"invalid_request\",\"message\":\"unknown op\"}}" : handler.apply(body);
+        String answer = handler == null
+                ? "{\"ok\":false,\"error\":{\"code\":\"invalid_request\",\"message\":\"unknown op\"}}"
+                : handler.apply(body);
         return RunOutput.exited(0, answer.getBytes(StandardCharsets.UTF_8), new byte[0]);
     }
 
-    // ------------------------------------------------------------------------------------------------- the kernel's shapes
+    // ------------------------------------------------------------------------------------------------- the kernel's
+    // shapes
 
     /** {@code document}/{@code render}/{@code fill}/{@code sign}: a "PDF", and a handoff when there is a signature. */
     private String produced(ObjectNode body) {
         String op = body.path("op").asString("");
-        byte[] pdf = ("%PDF-1.7\n% fake " + op + " " + sha256Hex(StrictJson.encode(body).getBytes(StandardCharsets.UTF_8)) + "\n%%EOF\n")
-            .getBytes(StandardCharsets.US_ASCII);
+        byte[] pdf = ("%PDF-1.7\n% fake " + op + " "
+                        + sha256Hex(StrictJson.encode(body).getBytes(StandardCharsets.UTF_8)) + "\n%%EOF\n")
+                .getBytes(StandardCharsets.US_ASCII);
         ObjectNode answer = NODES.objectNode();
         answer.put("ok", true);
         answer.put("op", op);
@@ -177,10 +209,13 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         }
         answer.putArray("warnings");
         if (op.equals("document")) {
-            String layout = body.path("layoutId").isString() ? body.path("layoutId").stringValue() : chosenLayout(body);
+            String layout =
+                    body.path("layoutId").isString() ? body.path("layoutId").stringValue() : chosenLayout(body);
             answer.put("layoutId", layout);
             answer.put("layoutKind", layout.equals("default") ? "derived" : "generated");
-            answer.put("layoutChoice", body.path("layoutId").isString() ? "asked" : (layout.equals("default") ? "derived" : "default"));
+            answer.put(
+                    "layoutChoice",
+                    body.path("layoutId").isString() ? "asked" : (layout.equals("default") ? "derived" : "default"));
         }
         JsonNode signature = body.get("signature");
         if (signature != null && signature.isObject()) {
@@ -191,14 +226,17 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             }
             X509Certificate leaf = Certificates.fromBase64(certificates.get(0));
             // The kernel's merge ({...layout, ...requested}): the request's commitment, else the printed layout's.
-            JsonNode commitment = signature.has("commitment") ? signature.get("commitment") : layoutBlock(body).get("commitment");
+            JsonNode commitment = signature.has("commitment")
+                    ? signature.get("commitment")
+                    : layoutBlock(body).get("commitment");
             byte[] toBeSigned;
             try {
                 toBeSigned = signedAttributes(digestOver(pdf), commitment);
             } catch (BadCommitment e) {
                 return failure("signature", e.getMessage());
             }
-            String field = signature.path("field").isString() ? signature.path("field").stringValue() : "Signature1";
+            String field =
+                    signature.path("field").isString() ? signature.path("field").stringValue() : "Signature1";
             prepared.put(sha256Hex(pdf), new Prepared(toBeSigned, certificates, field));
             ObjectNode signing = answer.putObject("signing");
             signing.put("field", field);
@@ -225,7 +263,8 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         }
         String layout = body.path("layoutId").isString() ? body.path("layoutId").stringValue() : chosenLayout(body);
         for (JsonNode candidate : body.path("pdf").path("layouts").values()) {
-            if (candidate.path("id").asString("").equals(layout) && candidate.path("signature").isObject()) {
+            if (candidate.path("id").asString("").equals(layout)
+                    && candidate.path("signature").isObject()) {
                 return candidate.get("signature");
             }
         }
@@ -255,12 +294,15 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         org.bouncycastle.asn1.ASN1EncodableVector attributes = new org.bouncycastle.asn1.ASN1EncodableVector();
         attributes.add(new org.bouncycastle.asn1.DERSequence(new org.bouncycastle.asn1.ASN1Encodable[] {
             new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.840.113549.1.9.3"),
-            new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.840.113549.1.7.1"))}));
+            new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.840.113549.1.7.1"))
+        }));
         attributes.add(new org.bouncycastle.asn1.DERSequence(new org.bouncycastle.asn1.ASN1Encodable[] {
             new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.840.113549.1.9.4"),
-            new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.DEROctetString(digest))}));
+            new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.DEROctetString(digest))
+        }));
         if (commitment != null && !commitment.isNull()) {
-            String oid = COMMITMENT_TYPE_OIDS.get(commitment.path("type").isString() ? commitment.path("type").stringValue() : "");
+            String oid = COMMITMENT_TYPE_OIDS.get(
+                    commitment.path("type").isString() ? commitment.path("type").stringValue() : "");
             if (oid == null) {
                 throw new BadCommitment("Unknown commitment type");
             }
@@ -275,7 +317,8 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             }
             attributes.add(new org.bouncycastle.asn1.DERSequence(new org.bouncycastle.asn1.ASN1Encodable[] {
                 new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.840.113549.1.9.16.2.16"),
-                new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.DERSequence(indication))}));
+                new org.bouncycastle.asn1.DERSet(new org.bouncycastle.asn1.DERSequence(indication))
+            }));
         }
         try {
             return new org.bouncycastle.asn1.DERSet(attributes).getEncoded("DER");
@@ -331,8 +374,12 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             return failure("signature", e.getMessage());
         }
         if (signing.path("toBeSignedDigest").isString()
-            && !signing.path("toBeSignedDigest").stringValue().equals(Base64.getEncoder().encodeToString(sha256(rebuilt)))) {
-            return failure("signature", "The signed attributes differ from what sign handed out: the bytes, the certificates or the commitment changed in between");
+                && !signing.path("toBeSignedDigest")
+                        .stringValue()
+                        .equals(Base64.getEncoder().encodeToString(sha256(rebuilt)))) {
+            return failure(
+                    "signature",
+                    "The signed attributes differ from what sign handed out: the bytes, the certificates or the commitment changed in between");
         }
         byte[] value = Base64.getDecoder().decode(signing.path("value").asString(""));
         X509Certificate leaf = Certificates.fromBase64(certificates.get(0));
@@ -353,7 +400,8 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             }
             timestamped = true;
         }
-        byte[] signed = ("%PDF-1.7\n% signed " + sha256Hex(value) + (timestamped ? " timestamped" : "") + "\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] signed = ("%PDF-1.7\n% signed " + sha256Hex(value) + (timestamped ? " timestamped" : "") + "\n%%EOF\n")
+                .getBytes(StandardCharsets.US_ASCII);
         ObjectNode answer = NODES.objectNode();
         answer.put("ok", true);
         answer.put("op", "complete");
@@ -365,8 +413,9 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
     }
 
     private static boolean verifies(X509Certificate leaf, byte[] data, byte[] value) {
-        List<String> algorithms = leaf.getPublicKey().getAlgorithm().equals("RSA") ? List.of("SHA256withRSA")
-            : List.of("SHA256withECDSA", "SHA256withECDSAinP1363Format");
+        List<String> algorithms = leaf.getPublicKey().getAlgorithm().equals("RSA")
+                ? List.of("SHA256withRSA")
+                : List.of("SHA256withECDSA", "SHA256withECDSAinP1363Format");
         for (String algorithm : algorithms) {
             try {
                 Signature verifier = Signature.getInstance(algorithm);

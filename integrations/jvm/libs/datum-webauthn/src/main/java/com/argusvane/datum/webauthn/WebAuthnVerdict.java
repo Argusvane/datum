@@ -20,8 +20,14 @@ import org.jspecify.annotations.Nullable;
  *     null
  * @param credential for a valid registration, what it registers; else null
  */
-public record WebAuthnVerdict(boolean valid, Map<String, Boolean> checks, AuthenticatorFlags flags, long signCount, @Nullable String failed,
-                              @Nullable String reason, @Nullable RegisteredCredential credential) {
+public record WebAuthnVerdict(
+        boolean valid,
+        Map<String, Boolean> checks,
+        AuthenticatorFlags flags,
+        long signCount,
+        @Nullable String failed,
+        @Nullable String reason,
+        @Nullable RegisteredCredential credential) {
 
     public WebAuthnVerdict {
         checks = Collections.unmodifiableMap(new LinkedHashMap<>(checks));
@@ -38,7 +44,8 @@ public record WebAuthnVerdict(boolean valid, Map<String, Boolean> checks, Authen
      * @param origin the origin the client data names
      * @param attestationFormat the attestation object's format ("none"), or "" when the browser sent none
      */
-    public record RegisteredCredential(byte[] credentialId, byte[] spki, int algorithm, String aaguid, String origin, String attestationFormat) {
+    public record RegisteredCredential(
+            byte[] credentialId, byte[] spki, int algorithm, String aaguid, String origin, String attestationFormat) {
 
         public RegisteredCredential {
             credentialId = credentialId.clone();

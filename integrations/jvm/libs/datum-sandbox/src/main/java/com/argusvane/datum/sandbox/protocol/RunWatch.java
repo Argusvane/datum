@@ -59,7 +59,8 @@ final class RunWatch {
     }
 
     /** A watch over one run, or null when there is no recorder: the run then costs nothing here. */
-    static @Nullable RunWatch start(@Nullable RunRecorder recorder, Program program, String op, String script, byte[] stdin) {
+    static @Nullable RunWatch start(
+            @Nullable RunRecorder recorder, Program program, String op, String script, byte[] stdin) {
         return recorder == null ? null : new RunWatch(recorder, program, op, script, stdin);
     }
 
@@ -75,14 +76,25 @@ final class RunWatch {
         }
         ended = true;
         try {
-            recorder.ran(new RunFacts(program, op, sha256, script, ByteBuffer.wrap(stdin), output, outcome, failed(outcome),
-                System.nanoTime() - started));
+            recorder.ran(new RunFacts(
+                    program,
+                    op,
+                    sha256,
+                    script,
+                    ByteBuffer.wrap(stdin),
+                    output,
+                    outcome,
+                    failed(outcome),
+                    System.nanoTime() - started));
         } catch (Throwable e) {
             // An observer: the run's answer stands whatever the trace or the capture does, an Error included (an
-            // OutOfMemoryError while building the record after a run that ran out of heap, an AssertionError from a host's
+            // OutOfMemoryError while building the record after a run that ran out of heap, an AssertionError from a
+            // host's
             // RunTrace); only an Error that says the JVM itself is broken goes on. The class only, never a message.
             Guarded.rethrowFatal(e);
-            LOG.warn("Datum: the run diagnostics failed ({}); the run's answer is unchanged.", e.getClass().getName());
+            LOG.warn(
+                    "Datum: the run diagnostics failed ({}); the run's answer is unchanged.",
+                    e.getClass().getName());
         }
     }
 
@@ -123,7 +135,9 @@ final class RunWatch {
         } catch (StrictJson.NotJsonException e) {
             return SandboxException.Reason.NOT_JSON.name().toLowerCase(Locale.ROOT);
         }
-        return parsed.isObject() && parsed.path("ok").isBoolean() ? REFUSED : SandboxException.Reason.NO_OUTCOME.name().toLowerCase(Locale.ROOT);
+        return parsed.isObject() && parsed.path("ok").isBoolean()
+                ? REFUSED
+                : SandboxException.Reason.NO_OUTCOME.name().toLowerCase(Locale.ROOT);
     }
 
     /** An operation word: the host's own ({@code validate}, {@code render}), or {@code other} for anything that is not a plain word. */

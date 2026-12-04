@@ -2,7 +2,6 @@ package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
@@ -43,7 +42,8 @@ class KitTest {
         Der.Element imprint = request.children().get(1);
         assertThat(imprint.children().get(1).content()).isEqualTo(digest);
         assertThat(imprint.children().get(0).children().get(0).content())
-            .as("the SHA-256 OID").containsExactly(0x60, 0x86 - 256, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01);
+                .as("the SHA-256 OID")
+                .containsExactly(0x60, 0x86 - 256, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01);
         assertThat(request.children().get(2).integer()).isEqualTo(BigInteger.valueOf(0x0102030405L));
         assertThat(request.children().get(3).tag()).as("certReq").isEqualTo(0x01);
         assertThat(Der.contains(query, digest)).isTrue();
@@ -53,7 +53,8 @@ class KitTest {
     @Test
     void aLongElementAndAPkiStatusAreRead() {
         // A TimeStampResp of a rejection: SEQUENCE { SEQUENCE { INTEGER 2 } }.
-        assertThat(Der.pkiStatus(new byte[] {0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x02})).isEqualTo(2);
+        assertThat(Der.pkiStatus(new byte[] {0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x02}))
+                .isEqualTo(2);
         byte[] big = new byte[300];
         byte[] der = new byte[304];
         der[0] = 0x04;
@@ -62,7 +63,8 @@ class KitTest {
         der[3] = 0x2c;
         System.arraycopy(big, 0, der, 4, 300);
         assertThat(Der.parse(der).content()).hasSize(300);
-        assertThatThrownBy(() -> Der.parse(new byte[] {0x30, (byte) 0x80, 0, 0})).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Der.parse(new byte[] {0x30, (byte) 0x80, 0, 0}))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -79,7 +81,8 @@ class KitTest {
         assertThat(target.baseUrl()).isEqualTo("https://forms.example/app");
         assertThat(target.api("/submissions")).isEqualTo("https://forms.example/app/v1/submissions");
         assertThat(target.assetsPath()).isEqualTo("/datum/assets");
-        assertThat(target.capabilities()).containsExactlyInAnyOrder(Capability.SUBMISSIONS, Capability.SUBMISSIONS_TEST, Capability.FLOOD);
+        assertThat(target.capabilities())
+                .containsExactlyInAnyOrder(Capability.SUBMISSIONS, Capability.SUBMISSIONS_TEST, Capability.FLOOD);
         assertThat(target.builderEnabled()).isTrue();
         assertThat(target.buildForm()).isEqualTo("intake");
         assertThat(target.headers()).containsEntry("X-Tenant", "a");
@@ -99,10 +102,22 @@ class KitTest {
         assertThat(TckFixtures.form().path("id").asString()).isEqualTo(TckFixtures.FORM);
         assertThat(TckFixtures.form().path("version").asString()).isEqualTo(TckFixtures.VERSION);
         assertThat(TckFixtures.goldenErrors("CTL-02")).containsExactly("required@name");
-        assertThat(TckFixtures.golden().path("controls").path("CTL-01").path("accepted").asBoolean()).isTrue();
-        assertThat(TckFixtures.envelope("CTL-04").path("submission").path("values").path("code").asString()).isEqualTo("abc");
-        assertThat(TckFixtures.wrapped(TckFixtures.envelope("CTL-01"))).startsWith("{\"document\":{\"versionContext\":");
-        assertThat(new String(TckFixtures.formBytes(), java.nio.charset.StandardCharsets.UTF_8)).contains(TckFixtures.SECRET_MARKER);
+        assertThat(TckFixtures.golden()
+                        .path("controls")
+                        .path("CTL-01")
+                        .path("accepted")
+                        .asBoolean())
+                .isTrue();
+        assertThat(TckFixtures.envelope("CTL-04")
+                        .path("submission")
+                        .path("values")
+                        .path("code")
+                        .asString())
+                .isEqualTo("abc");
+        assertThat(TckFixtures.wrapped(TckFixtures.envelope("CTL-01")))
+                .startsWith("{\"document\":{\"versionContext\":");
+        assertThat(new String(TckFixtures.formBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains(TckFixtures.SECRET_MARKER);
     }
 
     // A contract-shaped probe: the names sort alphabetically against their @Order, so JUnit's default (and an
@@ -164,8 +179,10 @@ class KitTest {
     }
 
     private static TestExecutionSummary launch(Class<?> type) {
-        LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request().selectors(selectClass(type))
-            .enableImplicitConfigurationParameters(false).build();
+        LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
+                .selectors(selectClass(type))
+                .enableImplicitConfigurationParameters(false)
+                .build();
         SummaryGeneratingListener listener = new SummaryGeneratingListener();
         LauncherFactory.create().execute(request, listener);
         return listener.getSummary();
@@ -182,8 +199,12 @@ class KitTest {
     /** FLD-02 runs right after FLD-01, the numbers the Node kit's catalog gives them. */
     @Test
     void theAddressLimitCaseRunsRightAfterThePerFormFloodCase() throws Exception {
-        Order perForm = FloodContract.class.getMethod("askingTooOftenIs429WithRetryAfter").getAnnotation(Order.class);
-        Order address = FloodContract.class.getMethod("aBodyThatDoesNotParseIsCountedBeforeTheParse").getAnnotation(Order.class);
+        Order perForm = FloodContract.class
+                .getMethod("askingTooOftenIs429WithRetryAfter")
+                .getAnnotation(Order.class);
+        Order address = FloodContract.class
+                .getMethod("aBodyThatDoesNotParseIsCountedBeforeTheParse")
+                .getAnnotation(Order.class);
         assertThat(perForm.value()).isEqualTo(1073741823 + 9000);
         assertThat(address.value()).isEqualTo(1073741823 + 9001).isEqualTo(Order.DEFAULT + 9001);
     }
@@ -202,18 +223,23 @@ class KitTest {
         TestExecutionSummary aborted = launch(AbortingRun.class);
         SEEN.clear();
         TestExecutionSummary passed = launch(UnannotatedRun.class);
-        assertThat(new HostTck.Outcome(Map.of(Capability.BUILDER, aborted)).exitCode()).isEqualTo(2);
+        assertThat(new HostTck.Outcome(Map.of(Capability.BUILDER, aborted)).exitCode())
+                .isEqualTo(2);
         assertThat(new HostTck.Outcome(Map.of(Capability.BUILDER, aborted, Capability.FORMS, passed)).unexercised())
-            .containsExactly(Capability.BUILDER);
-        assertThat(new HostTck.Outcome(Map.of(Capability.FORMS, passed)).exitCode()).isZero();
+                .containsExactly(Capability.BUILDER);
+        assertThat(new HostTck.Outcome(Map.of(Capability.FORMS, passed)).exitCode())
+                .isZero();
         assertThat(new HostTck.Outcome(Map.of()).exitCode()).isEqualTo(2);
-        assertThat(new HostTck.Outcome(Map.of(Capability.FORMS, launch(AlphabeticalRun.class))).exitCode()).isEqualTo(1);
+        assertThat(new HostTck.Outcome(Map.of(Capability.FORMS, launch(AlphabeticalRun.class))).exitCode())
+                .isEqualTo(1);
     }
 
     @Test
     void theBuilderContractWithoutABuildFormIsAUsageErrorAndNeverTouchesTheHost() {
         // Port 9 (discard) on loopback: a request would fail, not abort, so exit 2 proves nothing was sent.
-        HostTarget target = HostTarget.builder("http://127.0.0.1:9").capabilities(EnumSet.of(Capability.BUILDER)).build();
+        HostTarget target = HostTarget.builder("http://127.0.0.1:9")
+                .capabilities(EnumSet.of(Capability.BUILDER))
+                .build();
         StringWriter out = new StringWriter();
         HostTck.Outcome outcome = HostTck.run(target, new PrintWriter(out));
         assertThat(outcome.failed()).isZero();
@@ -224,12 +250,20 @@ class KitTest {
     @Test
     void theHardeningResourcesAreInTheJar() {
         String rules = TckFixtures.hardeningRules();
-        assertThat(rules).startsWith("({").contains(TckFixtures.LOOP).contains(TckFixtures.MEMORY).contains(TckFixtures.HUGE)
-            .contains(TckFixtures.STRAY);
-        for (String trigger : new String[] {TckFixtures.LOOP, TckFixtures.MEMORY, TckFixtures.HUGE, TckFixtures.STRAY}) {
-            assertThat(trigger.length()).as("fits the fixture's name (maxLength 40)").isLessThanOrEqualTo(40);
+        assertThat(rules)
+                .startsWith("({")
+                .contains(TckFixtures.LOOP)
+                .contains(TckFixtures.MEMORY)
+                .contains(TckFixtures.HUGE)
+                .contains(TckFixtures.STRAY);
+        for (String trigger :
+                new String[] {TckFixtures.LOOP, TckFixtures.MEMORY, TckFixtures.HUGE, TckFixtures.STRAY}) {
+            assertThat(trigger.length())
+                    .as("fits the fixture's name (maxLength 40)")
+                    .isLessThanOrEqualTo(40);
         }
-        assertThat(getClass().getClassLoader().getResource(TckFixtures.STALE_PROGRAM)).isNotNull();
+        assertThat(getClass().getClassLoader().getResource(TckFixtures.STALE_PROGRAM))
+                .isNotNull();
         assertThat(Capability.of("hardening")).isEqualTo(Capability.HARDENING);
     }
 
@@ -259,13 +293,17 @@ class KitTest {
     /** A one-page PDF whose content stream (Flate, as the PDF program writes it) sets this fill colour. */
     private static byte[] pdfFilling(String fill) {
         java.util.zip.Deflater deflater = new java.util.zip.Deflater();
-        deflater.setInput(("BT /F1 12 Tf " + fill + " rg 72 720 Td (x) Tj ET").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        deflater.setInput(("BT /F1 12 Tf " + fill + " rg 72 720 Td (x) Tj ET")
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         deflater.finish();
         byte[] buffer = new byte[256];
         int n = deflater.deflate(buffer);
         deflater.end();
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        out.writeBytes("%PDF-1.7\n4 0 obj\n<< /Length ".concat(String.valueOf(n)).concat(" /Filter /FlateDecode >>\nstream\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        out.writeBytes("%PDF-1.7\n4 0 obj\n<< /Length "
+                .concat(String.valueOf(n))
+                .concat(" /Filter /FlateDecode >>\nstream\n")
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         out.write(buffer, 0, n);
         out.writeBytes("\nendstream\nendobj\n%%EOF\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         return out.toByteArray();
@@ -273,9 +311,13 @@ class KitTest {
 
     @Test
     void thePdfReaderSeesAFillColourInsideACompressedContentStream() {
-        assertThat(PdfColours.setsFillColour(pdfFilling("0.0706 0.2039 0.3373"), TckFixtures.PDF_THEME_TEXT)).isTrue();
+        assertThat(PdfColours.setsFillColour(pdfFilling("0.0706 0.2039 0.3373"), TckFixtures.PDF_THEME_TEXT))
+                .isTrue();
         assertThat(PdfColours.setsFillColour(pdfFilling("0.0667 0.0667 0.0667"), TckFixtures.PDF_THEME_TEXT))
-            .as("datum-pdf's own text colour is not the kit's").isFalse();
-        assertThat(PdfColours.fillColours(pdfFilling(".5 0 1"))).singleElement().satisfies(colour -> assertThat(colour).containsExactly(0.5, 0.0, 1.0));
+                .as("datum-pdf's own text colour is not the kit's")
+                .isFalse();
+        assertThat(PdfColours.fillColours(pdfFilling(".5 0 1")))
+                .singleElement()
+                .satisfies(colour -> assertThat(colour).containsExactly(0.5, 0.0, 1.0));
     }
 }

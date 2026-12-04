@@ -37,7 +37,9 @@ public final class DatumHealthContributor implements CompositeHealthContributor 
     private HealthIndicator member(String name) {
         return () -> {
             DatumHealthContributors.Status status = checks.evaluate(name);
-            return (status.up() ? Health.up() : Health.down()).withDetails(status.details()).build();
+            return (status.up() ? Health.up() : Health.down())
+                    .withDetails(status.details())
+                    .build();
         };
     }
 }

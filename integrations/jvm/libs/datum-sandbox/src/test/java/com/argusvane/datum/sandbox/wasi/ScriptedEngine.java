@@ -52,8 +52,8 @@ final class ScriptedEngine implements GuestEngine {
         }
     }
 
-    volatile Body instantiate = io -> { };
-    volatile Body start = io -> { };
+    volatile Body instantiate = io -> {};
+    volatile Body start = io -> {};
     volatile boolean refusePdf;
     final AtomicInteger prepared = new AtomicInteger();
     final AtomicInteger preparedClosed = new AtomicInteger();

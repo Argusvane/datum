@@ -149,8 +149,7 @@ public final class DatumRouteGroups {
         put("passkeyCheck", Group.PASSKEYS, Copy.ANY);
     }
 
-    private DatumRouteGroups() {
-    }
+    private DatumRouteGroups() {}
 
     private static void put(String operationId, Group group, Copy copy) {
         BY_OPERATION.computeIfAbsent(operationId, id -> new ArrayList<>()).add(Map.entry(group, copy));

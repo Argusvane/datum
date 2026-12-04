@@ -34,8 +34,7 @@ public final class GuestRuntimes {
      */
     private static final int MAX_BROKEN = 64;
 
-    private GuestRuntimes() {
-    }
+    private GuestRuntimes() {}
 
     /**
      * One entry of the class path's providers.
@@ -45,8 +44,11 @@ public final class GuestRuntimes {
      * @param availability whether it can run here; a broken entry is {@link GuestRuntimeProvider.Unavailable}
      * @param provider the provider itself, null for a broken entry
      */
-    public record Found(@Nullable String id, String providerClass, GuestRuntimeProvider.Availability availability,
-                        @Nullable GuestRuntimeProvider provider) {
+    public record Found(
+            @Nullable String id,
+            String providerClass,
+            GuestRuntimeProvider.Availability availability,
+            @Nullable GuestRuntimeProvider provider) {
 
         public Found {
             Objects.requireNonNull(providerClass, "providerClass");
@@ -61,7 +63,8 @@ public final class GuestRuntimes {
         /** How the entry reads in a message: {@code endive (available)}. */
         public String describe() {
             if (id == null) {
-                return providerClass + " (could not be loaded: " + ((GuestRuntimeProvider.Unavailable) availability).reason() + ")";
+                return providerClass + " (could not be loaded: "
+                        + ((GuestRuntimeProvider.Unavailable) availability).reason() + ")";
             }
             return id + (availability.isAvailable() ? " (available)" : " (unavailable)");
         }
@@ -70,7 +73,8 @@ public final class GuestRuntimes {
     /** Every provider the loader's {@code META-INF/services} lists, in class-path order, broken entries included. */
     public static List<Found> discover(ClassLoader loader) {
         List<Found> found = new ArrayList<>();
-        Iterator<GuestRuntimeProvider> providers = ServiceLoader.load(GuestRuntimeProvider.class, loader).iterator();
+        Iterator<GuestRuntimeProvider> providers =
+                ServiceLoader.load(GuestRuntimeProvider.class, loader).iterator();
         int broken = 0;
         while (broken < MAX_BROKEN) {
             GuestRuntimeProvider provider;
@@ -81,7 +85,11 @@ public final class GuestRuntimes {
                 provider = providers.next();
             } catch (ServiceConfigurationError | LinkageError e) {
                 broken++;
-                found.add(new Found(null, String.valueOf(e.getMessage()), GuestRuntimeProvider.Availability.unavailable(e.toString()), null));
+                found.add(new Found(
+                        null,
+                        String.valueOf(e.getMessage()),
+                        GuestRuntimeProvider.Availability.unavailable(e.toString()),
+                        null));
                 continue;
             }
             broken = 0;
@@ -100,8 +108,14 @@ public final class GuestRuntimes {
             return new Found(null, type, GuestRuntimeProvider.Availability.unavailable("id() failed: " + e), null);
         }
         if (id == null || !ID.matcher(id).matches()) {
-            return new Found(null, type, GuestRuntimeProvider.Availability.unavailable("its id " + (id == null ? "is null" : "\"" + id + "\" is not "
-                + "lower case letters, digits and hyphens")), null);
+            return new Found(
+                    null,
+                    type,
+                    GuestRuntimeProvider.Availability.unavailable("its id "
+                            + (id == null
+                                    ? "is null"
+                                    : "\"" + id + "\" is not " + "lower case letters, digits and hyphens")),
+                    null);
         }
         GuestRuntimeProvider.Availability availability;
         try {
@@ -127,23 +141,37 @@ public final class GuestRuntimes {
     static GuestRuntimeProvider select(String requested, List<Found> found) {
         String id = requested == null ? "" : requested.trim().toLowerCase(Locale.ROOT);
         if (id.isEmpty()) {
-            throw new EngineSelectionException(requested, found, "No engine id was given; engines found: " + listing(found) + ".");
+            throw new EngineSelectionException(
+                    requested, found, "No engine id was given; engines found: " + listing(found) + ".");
         }
-        List<Found> matching = found.stream().filter(entry -> id.equals(entry.id())).toList();
+        List<Found> matching =
+                found.stream().filter(entry -> id.equals(entry.id())).toList();
         if (matching.size() > 1) {
-            throw new EngineSelectionException(requested, found, "Several providers claim the engine id \"" + id + "\" ("
-                + matching.stream().map(Found::providerClass).collect(Collectors.joining(", ")) + "); keep one engine jar of that id "
-                + "on the class path.");
+            throw new EngineSelectionException(
+                    requested,
+                    found,
+                    "Several providers claim the engine id \"" + id + "\" ("
+                            + matching.stream().map(Found::providerClass).collect(Collectors.joining(", "))
+                            + "); keep one engine jar of that id "
+                            + "on the class path.");
         }
         if (matching.isEmpty()) {
-            throw new EngineSelectionException(requested, found, "No engine has the id \"" + id + "\"; engines found: " + listing(found)
-                + (found.stream().anyMatch(Found::usable) ? "." : ". Add datum-sandbox-endive (the submissions starter brings it) or supply "
-                + "a GuestRuntime of your own."));
+            throw new EngineSelectionException(
+                    requested,
+                    found,
+                    "No engine has the id \"" + id + "\"; engines found: " + listing(found)
+                            + (found.stream().anyMatch(Found::usable)
+                                    ? "."
+                                    : ". Add datum-sandbox-endive (the submissions starter brings it) or supply "
+                                            + "a GuestRuntime of your own."));
         }
         Found chosen = matching.get(0);
         if (chosen.availability() instanceof GuestRuntimeProvider.Unavailable unavailable) {
-            throw new EngineSelectionException(requested, found, "The engine \"" + id + "\" is not available here: " + unavailable.reason()
-                + "; engines found: " + listing(found) + ".");
+            throw new EngineSelectionException(
+                    requested,
+                    found,
+                    "The engine \"" + id + "\" is not available here: " + unavailable.reason() + "; engines found: "
+                            + listing(found) + ".");
         }
         return chosen.provider();
     }

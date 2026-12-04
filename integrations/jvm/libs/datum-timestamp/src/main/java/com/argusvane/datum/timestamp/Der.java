@@ -62,16 +62,16 @@ final class Der {
     static final int MAX_ARC_BYTES = 20;
 
     private static final Pattern DOTTED = Pattern.compile("^([0-2])\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))*$");
-    private static final DateTimeFormatter GENERALIZED = DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC);
-    private static final DateTimeFormatter UTC = DateTimeFormatter.ofPattern("uuMMddHHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter GENERALIZED =
+            DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter UTC =
+            DateTimeFormatter.ofPattern("uuMMddHHmmss").withZone(ZoneOffset.UTC);
     private static final BigInteger EIGHTY = BigInteger.valueOf(80);
 
-    private Der() {
-    }
+    private Der() {}
 
     /** One element's tag and bounds: its tag byte, where it starts, where its contents start, and the end. */
-    record Node(int tag, int offset, int start, int end) {
-    }
+    record Node(int tag, int offset, int start, int end) {}
 
     // ---- writing ---------------------------------------------------------------------------------------------
 
@@ -289,13 +289,15 @@ final class Der {
         }
         // Bounded before any arithmetic: requests are read before anything else is known about them.
         if (bytes.length > MAX_OID_BYTES) {
-            throw new IllegalArgumentException(String.format("DER: an object identifier longer than %d bytes.", MAX_OID_BYTES));
+            throw new IllegalArgumentException(
+                    String.format("DER: an object identifier longer than %d bytes.", MAX_OID_BYTES));
         }
         int run = 0;
         for (byte b : bytes) {
             run = (b & 0x80) != 0 ? run + 1 : 0;
             if (run >= MAX_ARC_BYTES) {
-                throw new IllegalArgumentException(String.format("DER: an object identifier arc longer than %d bytes.", MAX_ARC_BYTES));
+                throw new IllegalArgumentException(
+                        String.format("DER: an object identifier arc longer than %d bytes.", MAX_ARC_BYTES));
             }
         }
         List<BigInteger> arcs = new ArrayList<>();

@@ -1,22 +1,22 @@
 package com.argusvane.datum.forms;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.core.contracts.InspectAnswer;
 import com.argusvane.datum.core.contracts.InspectCheckAnswer;
-import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.RuleModule;
-import com.argusvane.datum.sandbox.protocol.SandboxException;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.forms.snapshot.DefinitionSnapshotStore;
 import com.argusvane.datum.forms.snapshot.SnapshotNotRecordedException;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.RuleModule;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
+import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
-import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,15 +60,16 @@ public final class DefinitionService {
     private final SingleFlight<DefinitionVerdict> verdicts;
     /** The refusals of definitions too costly to check, forgotten after the configured memory on the injected clock. */
     private final Cache<String, SandboxException> costly;
+
     private final Clock clock;
     private final List<DefinitionCustomizer> customizers;
     /** The public copies of customized definitions, by stored hash and the customizers' keys. */
     private final SingleFlight<Variant> variants;
+
     private final AtomicBoolean variantKeyWarned = new AtomicBoolean();
 
     /** A customized definition's public copy and the hash of the customized definition it was made of. */
-    private record Variant(String customizedSha256, ObjectNode publicCopy) {
-    }
+    private record Variant(String customizedSha256, ObjectNode publicCopy) {}
 
     /** A builder over the defaults: a 256-copy cache, the system clock, five minutes of memory, no customizers. */
     public static Builder builder() {
@@ -94,32 +95,55 @@ public final class DefinitionService {
         private Duration tooCostlyMemory = TOO_COSTLY_MEMORY;
         private List<DefinitionCustomizer> customizers = List.of();
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** Where the forms' current definitions come from. */
-        public Builder repository(FormDefinitionRepository value) { this.repository = value; return this; }
+        public Builder repository(FormDefinitionRepository value) {
+            this.repository = value;
+            return this;
+        }
 
         /** Where every definition a form has had is kept. */
-        public Builder snapshots(DefinitionSnapshotStore value) { this.snapshots = value; return this; }
+        public Builder snapshots(DefinitionSnapshotStore value) {
+            this.snapshots = value;
+            return this;
+        }
 
         /** The sandbox service, or a supplier that throws {@link ProgramUnavailableException} when the runtime is not configured. */
-        public Builder sandbox(Supplier<? extends Sandbox> value) { this.sandbox = value; return this; }
+        public Builder sandbox(Supplier<? extends Sandbox> value) {
+            this.sandbox = value;
+            return this;
+        }
 
         /** Where {@link FormDefinitionSavedEvent} goes; published as given. */
-        public Builder events(DatumEventPublisher value) { this.events = value; return this; }
+        public Builder events(DatumEventPublisher value) {
+            this.events = value;
+            return this;
+        }
 
         /** How many public copies are kept, by definition hash. */
-        public Builder publicCacheSize(int value) { this.publicCacheSize = value; return this; }
+        public Builder publicCacheSize(int value) {
+            this.publicCacheSize = value;
+            return this;
+        }
 
         /** The clock the too-costly memory runs on. */
-        public Builder clock(Clock value) { this.clock = value; return this; }
+        public Builder clock(Clock value) {
+            this.clock = value;
+            return this;
+        }
 
         /** How long a refusal of a too-costly definition is remembered ({@code datum.forms.too-costly-memory}). */
-        public Builder tooCostlyMemory(Duration value) { this.tooCostlyMemory = value; return this; }
+        public Builder tooCostlyMemory(Duration value) {
+            this.tooCostlyMemory = value;
+            return this;
+        }
 
         /** The application's definition customizers, in the framework's order. */
-        public Builder customizers(List<DefinitionCustomizer> value) { this.customizers = value; return this; }
+        public Builder customizers(List<DefinitionCustomizer> value) {
+            this.customizers = value;
+            return this;
+        }
 
         /** @throws NullPointerException for a missing repository, snapshot store, sandbox or publisher */
         public DefinitionService build() {
@@ -140,11 +164,16 @@ public final class DefinitionService {
         this.variants = new SingleFlight<>(publicCacheSize);
         this.clock = Objects.requireNonNull(clock, "clock");
         this.verdicts = new SingleFlight<>(Math.max(publicCacheSize, 64));
-        // Caffeine's admission policy may drop a fresh refusal when more than the cap of costly definitions cycle within the
-        // five minutes (the next save of that one then runs a guest again). Accepted: the extra cost is bounded and needs
+        // Caffeine's admission policy may drop a fresh refusal when more than the cap of costly definitions cycle
+        // within the
+        // five minutes (the next save of that one then runs a guest again). Accepted: the extra cost is bounded and
+        // needs
         // build rights, and the memory is a courtesy against repeat runs, not a limit.
-        this.costly = Caffeine.newBuilder().maximumSize(Math.max(publicCacheSize, 64)).expireAfterWrite(Objects.requireNonNull(tooCostlyMemory, "tooCostlyMemory"))
-            .ticker(() -> Duration.between(Instant.EPOCH, clock.instant()).toNanos()).build();
+        this.costly = Caffeine.newBuilder()
+                .maximumSize(Math.max(publicCacheSize, 64))
+                .expireAfterWrite(Objects.requireNonNull(tooCostlyMemory, "tooCostlyMemory"))
+                .ticker(() -> Duration.between(Instant.EPOCH, clock.instant()).toNanos())
+                .build();
         this.repository = Objects.requireNonNull(repository, "repository");
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.sandbox = Objects.requireNonNull(sandbox, "sandbox");
@@ -152,7 +181,9 @@ public final class DefinitionService {
         // an application's own publisher owns its failures, and one that throws reaches the caller after the save.
         this.events = Objects.requireNonNull(events, "events");
         this.publicCopies = new SingleFlight<>(publicCacheSize);
-        this.recorded = Caffeine.newBuilder().maximumSize(Math.max(publicCacheSize, 256)).build();
+        this.recorded = Caffeine.newBuilder()
+                .maximumSize(Math.max(publicCacheSize, 256))
+                .build();
     }
 
     /** The definition's hash: SHA-256 of its canonical JSON. */
@@ -192,8 +223,10 @@ public final class DefinitionService {
      */
     public CurrentDefinition currentPublic(String key, Principal principal, Locale locale) {
         CurrentDefinition current = current(key);
-        return new CurrentDefinition(publicCopyFor(current.definition(), new DefinitionRequest(key, current.sha256(), true, principal, locale)),
-            current.sha256());
+        return new CurrentDefinition(
+                publicCopyFor(
+                        current.definition(), new DefinitionRequest(key, current.sha256(), true, principal, locale)),
+                current.sha256());
     }
 
     /** Whether any {@link DefinitionCustomizer} adjusts the public copies (the routes then never use the shareable snapshot header). */
@@ -249,14 +282,17 @@ public final class DefinitionService {
         for (String key : keys) {
             cacheKey.append('|').append(key.length()).append(':').append(key);
         }
-        Variant variant = variants.get(cacheKey.toString(), () -> new Variant(customizedSha256, makePublicCopy(customized)));
+        Variant variant =
+                variants.get(cacheKey.toString(), () -> new Variant(customizedSha256, makePublicCopy(customized)));
         if (variant.customizedSha256().equals(customizedSha256)) {
             return variant.publicCopy().deepCopy();
         }
         if (variantKeyWarned.compareAndSet(false, true)) {
-            LOG.warn("Form {}: the definition customizers made two different definitions under the same cache keys {}; the public copy is "
-                + "made fresh for such requests. A DefinitionCustomizer's cacheKey must name everything its adjustment depends on.",
-                request.formKey(), keys);
+            LOG.warn(
+                    "Form {}: the definition customizers made two different definitions under the same cache keys {}; the public copy is "
+                            + "made fresh for such requests. A DefinitionCustomizer's cacheKey must name everything its adjustment depends on.",
+                    request.formKey(),
+                    keys);
         }
         return makePublicCopy(customized);
     }
@@ -266,7 +302,7 @@ public final class DefinitionService {
         for (String member : List.of("id", "version")) {
             if (!Objects.equals(stored.get(member), customized.get(member))) {
                 throw new IllegalStateException("A DefinitionCustomizer changed the " + member + " of form " + key
-                    + ": the id and version are what a submission names, so they are never customized.");
+                        + ": the id and version are what a submission names, so they are never customized.");
             }
         }
     }
@@ -283,18 +319,22 @@ public final class DefinitionService {
     private ObjectNode makePublicCopy(ObjectNode definition) {
         DefinitionDepth.assertShallow(definition);
         if (!CanonicalJson.serialize(definition).contains("server-secret")) {
-            // A definition with no secret rule is its own public copy and costs no run (the public op only removes them).
+            // A definition with no secret rule is its own public copy and costs no run (the public op only removes
+            // them).
             return definition.deepCopy();
         }
         try {
             return sandbox.get().publicCopy(definition);
         } catch (SandboxException e) {
             if (e.reason() == SandboxException.Reason.BUSY) {
-                // Every sandbox slot was taken: the busy answer (503 server.busy with Retry-After) that any run gets, not an outage.
+                // Every sandbox slot was taken: the busy answer (503 server.busy with Retry-After) that any run gets,
+                // not an outage.
                 throw e;
             }
-            throw new ProgramUnavailableException("The public copy of the form could not be made because the server runtime is not available ("
-                + e.reason() + ").", e);
+            throw new ProgramUnavailableException(
+                    "The public copy of the form could not be made because the server runtime is not available ("
+                            + e.reason() + ").",
+                    e);
         }
     }
 
@@ -304,9 +344,12 @@ public final class DefinitionService {
      * @throws FormNotFoundException when the hash is unknown
      */
     public ObjectNode snapshot(String key, String sha256) {
-        return snapshots.find(key, sha256)
-            .or(() -> repository.find(key).filter(definition -> hash(definition).equals(sha256)))
-            .orElseThrow(() -> new FormNotFoundException(key, sha256));
+        return snapshots
+                .find(key, sha256)
+                .or(() -> repository
+                        .find(key)
+                        .filter(definition -> hash(definition).equals(sha256)))
+                .orElseThrow(() -> new FormNotFoundException(key, sha256));
     }
 
     /** {@link #snapshot} as a filler may see it. */
@@ -364,10 +407,12 @@ public final class DefinitionService {
         } catch (RuntimeException e) {
             // Fail closed with the typed 503, and without the mapper's message: it can quote the answer.
             LOG.warn("The sandbox answered a check request with a body that is not a check answer.", e);
-            throw new ProgramUnavailableException("The sandbox answered the check request with something that is not a check answer.");
+            throw new ProgramUnavailableException(
+                    "The sandbox answered the check request with something that is not a check answer.");
         }
         if (!(typed instanceof InspectCheckAnswer checkAnswer)) {
-            throw new ProgramUnavailableException("The sandbox answered the check request with something that is not a check answer.");
+            throw new ProgramUnavailableException(
+                    "The sandbox answered the check request with something that is not a check answer.");
         }
         return DefinitionVerdict.of(checkAnswer);
     }
@@ -407,7 +452,11 @@ public final class DefinitionService {
             } catch (RuntimeException e) {
                 // A read must not fail because the snapshot table cannot be written (a read-only database
                 // user, a lost race); the current hash still resolves from the repository.
-                LOG.warn("The snapshot of form {} at {} could not be recorded; it is tried again on the next read.", key, current.sha256(), e);
+                LOG.warn(
+                        "The snapshot of form {} at {} could not be recorded; it is tried again on the next read.",
+                        key,
+                        current.sha256(),
+                        e);
             }
         }
     }

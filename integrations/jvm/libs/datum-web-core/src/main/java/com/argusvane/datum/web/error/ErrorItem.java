@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
  * @param message host-worded text for a person, or {@code null}; never a guest's stderr or output
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record ErrorItem(@Nullable String field, String code, @Nullable String message) {
+public record ErrorItem(
+        @Nullable String field, String code, @Nullable String message) {
 
     public static ErrorItem of(String code) {
         return new ErrorItem(null, code, null);

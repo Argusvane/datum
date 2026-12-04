@@ -29,8 +29,11 @@ import org.springframework.core.io.Resource;
  * @param pdfThemes      PDF theme id to the location of its JSON object (target {@code pdf}, the same {@code id})
  */
 @ConfigurationProperties(prefix = "datum.bindings")
-public record DatumBindingsProperties(@Name("default") @DefaultValue("datum") String defaultBinding, Map<String, String> routes,
-                                      Map<String, Registered> catalog, Map<String, Resource> pdfThemes) {
+public record DatumBindingsProperties(
+        @Name("default") @DefaultValue("datum") String defaultBinding,
+        Map<String, String> routes,
+        Map<String, Registered> catalog,
+        Map<String, Resource> pdfThemes) {
 
     public DatumBindingsProperties {
         defaultBinding = defaultBinding == null || defaultBinding.isBlank() ? "datum" : defaultBinding;
@@ -50,6 +53,5 @@ public record DatumBindingsProperties(@Name("default") @DefaultValue("datum") St
      * @param label    shown where bindings are listed; the id when blank
      * @param pdfTheme the PDF theme it suggests, or none
      */
-    public record Registered(String label, String pdfTheme) {
-    }
+    public record Registered(String label, String pdfTheme) {}
 }

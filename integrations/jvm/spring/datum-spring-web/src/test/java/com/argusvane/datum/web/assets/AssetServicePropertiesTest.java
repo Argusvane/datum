@@ -6,9 +6,9 @@ import com.argusvane.datum.core.assets.AssetManifestLoader;
 import com.argusvane.datum.springweb.spring.DatumProperties;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
-import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,9 +27,15 @@ class AssetServicePropertiesTest {
     }
 
     private AssetService service(DatumProperties properties, WithheldAssets... withheld) {
-        DatumAssets assets = new DatumAssets(true, "testbuild1", "/datum/assets", "/datum/assets/testbuild1", "/api",
-            AssetManifestLoader.load(getClass().getClassLoader()));
-        return new AssetService(assets, properties.toSettings(), List.of(withheld), getClass().getClassLoader(), JSON, null, null);
+        DatumAssets assets = new DatumAssets(
+                true,
+                "testbuild1",
+                "/datum/assets",
+                "/datum/assets/testbuild1",
+                "/api",
+                AssetManifestLoader.load(getClass().getClassLoader()));
+        return new AssetService(
+                assets, properties.toSettings(), List.of(withheld), getClass().getClassLoader(), JSON, null, null);
     }
 
     @Test

@@ -36,20 +36,46 @@ import java.util.Map;
  * @param trustedAt the instant a chain to an anchor was judged at (ISO): now, or under a signing-time policy the time
  *     the signature's verified timestamp proves; null unless {@code trust} is {@code trusted}
  */
-public record SignatureVerdict(String field, String subFilter, List<Long> byteRange, String value, String valueDetail,
-                               boolean digestMatches, boolean certificateMatches, boolean coversDocument, boolean intact,
-                               Signer signer, String signerSource, String trust, String signedDocumentId, String certification,
-                               TimestampVerdict timestamp, String reason, String location, String name, String signingTime,
-                               String details, Map<String, String> changedAfter, LaterRevisions laterRevisions,
-                               boolean laterSignaturesHold, String certificationState, Commitment commitment, String trustedAt) {
+public record SignatureVerdict(
+        String field,
+        String subFilter,
+        List<Long> byteRange,
+        String value,
+        String valueDetail,
+        boolean digestMatches,
+        boolean certificateMatches,
+        boolean coversDocument,
+        boolean intact,
+        Signer signer,
+        String signerSource,
+        String trust,
+        String signedDocumentId,
+        String certification,
+        TimestampVerdict timestamp,
+        String reason,
+        String location,
+        String name,
+        String signingTime,
+        String details,
+        Map<String, String> changedAfter,
+        LaterRevisions laterRevisions,
+        boolean laterSignaturesHold,
+        String certificationState,
+        Commitment commitment,
+        String trustedAt) {
 
     /** A signer certificate summary. Times are Unix seconds, as the verify report carries them. */
-    public record Signer(String subject, String issuer, String commonName, String serial, long notBefore, long notAfter, String fingerprint) {
-    }
+    public record Signer(
+            String subject,
+            String issuer,
+            String commonName,
+            String serial,
+            long notBefore,
+            long notAfter,
+            String fingerprint) {}
 
     /** The commitment type and the signer's statement. */
-    public record Commitment(String type, String statement) {
-    }
+    public record Commitment(String type, String statement) {}
 
     /**
      * The incremental updates after a signature.
@@ -59,20 +85,42 @@ public record SignatureVerdict(String field, String subFilter, List<Long> byteRa
      * @param permitted whether the certification's permissions allow every change (null for an approval signature)
      * @param reliedOnSignatures the later signatures the program relied on, or null when it does not say
      */
-    public record LaterRevisions(int revisions, List<Change> changes, Boolean permitted, List<ReliedOn> reliedOnSignatures) {
-    }
+    public record LaterRevisions(
+            int revisions, List<Change> changes, Boolean permitted, List<ReliedOn> reliedOnSignatures) {}
 
     /** One object a later update changed. */
-    public record Change(String ref, String kind, String detail) {
-    }
+    public record Change(String ref, String kind, String detail) {}
 
     /** A later signature the program relied on, by field and byte range. */
-    public record ReliedOn(String field, List<Long> byteRange) {
-    }
+    public record ReliedOn(String field, List<Long> byteRange) {}
 
     SignatureVerdict withLater(boolean hold, String state) {
-        return new SignatureVerdict(field, subFilter, byteRange, value, valueDetail, digestMatches, certificateMatches, coversDocument,
-            intact, signer, signerSource, trust, signedDocumentId, certification, timestamp, reason, location, name, signingTime, details,
-            changedAfter, laterRevisions, hold, state, commitment, trustedAt);
+        return new SignatureVerdict(
+                field,
+                subFilter,
+                byteRange,
+                value,
+                valueDetail,
+                digestMatches,
+                certificateMatches,
+                coversDocument,
+                intact,
+                signer,
+                signerSource,
+                trust,
+                signedDocumentId,
+                certification,
+                timestamp,
+                reason,
+                location,
+                name,
+                signingTime,
+                details,
+                changedAfter,
+                laterRevisions,
+                hold,
+                state,
+                commitment,
+                trustedAt);
     }
 }

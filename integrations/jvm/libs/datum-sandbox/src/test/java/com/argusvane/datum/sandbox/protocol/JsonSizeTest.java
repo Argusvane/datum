@@ -26,14 +26,36 @@ class JsonSizeTest {
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     private static final JsonMapper PLAIN = JsonMapper.builder().build();
-    private static final JsonMapper DECIMALS = JsonMapper.builder().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+    private static final JsonMapper DECIMALS = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .build();
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "{}", "[]", " { \"a\" : [ 1 , 2 ] } ", "\t[\n]\n", "1e5", "-1E+300", "1.0e-7", "[1e5,1e5,1e5,2e9]", "100.000", "-0", "-0.0",
-        "0.000000000000000000000001", "123456789012345678901234567890", "-98765432109876543210.5e-3",
-        "\"\\u00e9\\u0800\\ud83d\\ude00\"", "\"é漢😀\"", "{\"a\":1,\"a\":2}", "\"\\n\\t\\\"\\\\\\/\"", "\"\\ud800\"",
-        "{\"k\\u00e9y\":[true,false,null]}", "[[[[[]]]]]", "[\"\",\"\",{}]"})
+    @ValueSource(
+            strings = {
+                "{}",
+                "[]",
+                " { \"a\" : [ 1 , 2 ] } ",
+                "\t[\n]\n",
+                "1e5",
+                "-1E+300",
+                "1.0e-7",
+                "[1e5,1e5,1e5,2e9]",
+                "100.000",
+                "-0",
+                "-0.0",
+                "0.000000000000000000000001",
+                "123456789012345678901234567890",
+                "-98765432109876543210.5e-3",
+                "\"\\u00e9\\u0800\\ud83d\\ude00\"",
+                "\"é漢😀\"",
+                "{\"a\":1,\"a\":2}",
+                "\"\\n\\t\\\"\\\\\\/\"",
+                "\"\\ud800\"",
+                "{\"k\\u00e9y\":[true,false,null]}",
+                "[[[[[]]]]]",
+                "[\"\",\"\",{}]"
+            })
     void neverMoreThanTheBytesOfATextThatReadsAsIt(String text) throws Exception {
         long bytes = text.getBytes(StandardCharsets.UTF_8).length;
         for (JsonMapper mapper : new JsonMapper[] {PLAIN, DECIMALS}) {
@@ -44,7 +66,13 @@ class JsonSizeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{}", "[1,22,-333]", "{\"a\":\"b\",\"c\":[true,false,null,{\"d\":9223372036854775807}]}", "\"plain\""})
+    @ValueSource(
+            strings = {
+                "{}",
+                "[1,22,-333]",
+                "{\"a\":\"b\",\"c\":[true,false,null,{\"d\":9223372036854775807}]}",
+                "\"plain\""
+            })
     void exactForCompactAsciiText(String text) throws Exception {
         assertThat(JsonSize.atLeast(PLAIN.readTree(text), Long.MAX_VALUE)).isEqualTo(text.length());
         assertThat(JsonSize.exceeds(PLAIN.readTree(text), text.length() - 1)).isTrue();
@@ -55,8 +83,11 @@ class JsonSizeTest {
         BigInteger big = BigInteger.TEN.pow(5000);
         long measured = JsonSize.atLeast(NODES.numberNode(big), Long.MAX_VALUE);
         assertThat(measured).isBetween(4990L, 5001L);
-        assertThat(JsonSize.atLeast(NODES.numberNode(big.negate()), Long.MAX_VALUE)).isEqualTo(measured + 1);
-        assertThat(JsonSize.atLeast(NODES.numberNode(new BigDecimal(big, 4000)), Long.MAX_VALUE)).as("the unscaled digits").isEqualTo(measured);
+        assertThat(JsonSize.atLeast(NODES.numberNode(big.negate()), Long.MAX_VALUE))
+                .isEqualTo(measured + 1);
+        assertThat(JsonSize.atLeast(NODES.numberNode(new BigDecimal(big, 4000)), Long.MAX_VALUE))
+                .as("the unscaled digits")
+                .isEqualTo(measured);
     }
 
     @Test
@@ -74,6 +105,8 @@ class JsonSizeTest {
         String huge = "x".repeat(50_000_000);
         long started = System.nanoTime();
         assertThat(JsonSize.atLeast(NODES.stringNode(huge), 1024)).isGreaterThan(1024);
-        assertThat(System.nanoTime() - started).as("a string past the budget is not walked").isLessThan(1_000_000_000L);
+        assertThat(System.nanoTime() - started)
+                .as("a string past the budget is not walked")
+                .isLessThan(1_000_000_000L);
     }
 }

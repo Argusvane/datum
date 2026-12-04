@@ -10,8 +10,7 @@ import org.springframework.http.ResponseEntity;
 /** The servlet side of the shared endpoints: the request view in, the neutral reply out. */
 final class SubmissionsMvcSupport {
 
-    private SubmissionsMvcSupport() {
-    }
+    private SubmissionsMvcSupport() {}
 
     static SubmissionRequest view(HttpServletRequest request) {
         return SubmissionRequestResolver.view(request);
@@ -20,6 +19,7 @@ final class SubmissionsMvcSupport {
     static ResponseEntity<byte[]> entity(SubmissionsReply reply) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(reply.status());
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(SubmissionsApi.contentType())).body(reply.body());
+        return builder.contentType(MediaType.parseMediaType(SubmissionsApi.contentType()))
+                .body(reply.body());
     }
 }

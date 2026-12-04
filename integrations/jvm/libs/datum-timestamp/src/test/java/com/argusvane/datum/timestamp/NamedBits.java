@@ -9,8 +9,7 @@ import java.util.Arrays;
  */
 final class NamedBits {
 
-    private NamedBits() {
-    }
+    private NamedBits() {}
 
     /** A BIT STRING of named bits; the arguments are the numbers of the bits set (0 is the first). */
     static byte[] of(int... bits) {

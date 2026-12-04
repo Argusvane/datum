@@ -47,8 +47,12 @@ class ForwardedClientAddressTest {
         request.addHeader(header, value);
         AtomicReference<String> seen = new AtomicReference<>();
         try {
-            new ForwardedHeaderFilter().doFilter(request, new MockHttpServletResponse(),
-                (forwarded, response) -> seen.set(MvcRequestViews.remoteAddress((HttpServletRequest) forwarded)));
+            new ForwardedHeaderFilter()
+                    .doFilter(
+                            request,
+                            new MockHttpServletResponse(),
+                            (forwarded, response) ->
+                                    seen.set(MvcRequestViews.remoteAddress((HttpServletRequest) forwarded)));
         } catch (Exception e) {
             throw new AssertionError(e);
         }
@@ -58,30 +62,33 @@ class ForwardedClientAddressTest {
     /** The remote address the submission routes would see on the reactive stack behind {@code ForwardedHeaderTransformer}. */
     private static String throughWebFlux(String header, String value) {
         MockServerHttpRequest request = MockServerHttpRequest.post("/datum/submissions/contact")
-            .remoteAddress(new InetSocketAddress(PROXY, 443))
-            .header(header, value)
-            .build();
+                .remoteAddress(new InetSocketAddress(PROXY, 443))
+                .header(header, value)
+                .build();
         ServerHttpRequest forwarded = new ForwardedHeaderTransformer().apply(request);
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
-        ServerRequest server = ServerRequest.create(exchange.mutate().request(forwarded).build(), HandlerStrategies.withDefaults().messageReaders());
+        ServerRequest server = ServerRequest.create(
+                exchange.mutate().request(forwarded).build(),
+                HandlerStrategies.withDefaults().messageReaders());
         return WebFluxRequestViews.remoteAddress(server);
     }
 
     static Stream<Arguments> forwarded() {
         BiFunction<String, String, String> mvc = ForwardedClientAddressTest::throughMvc;
         BiFunction<String, String, String> webFlux = ForwardedClientAddressTest::throughWebFlux;
-        return Stream.of(mvc, webFlux).flatMap(stack -> Stream.of(
-            Arguments.of(stack, "X-Forwarded-For", "%s"),
-            Arguments.of(stack, "X-Forwarded-For", "%s, 10.0.0.8"),
-            Arguments.of(stack, "X-Forwarded-For", "[%s]:4711"),
-            Arguments.of(stack, "Forwarded", "for=\"[%s]\";proto=https"),
-            Arguments.of(stack, "Forwarded", "for=\"[%s]:4711\"")));
+        return Stream.of(mvc, webFlux)
+                .flatMap(stack -> Stream.of(
+                        Arguments.of(stack, "X-Forwarded-For", "%s"),
+                        Arguments.of(stack, "X-Forwarded-For", "%s, 10.0.0.8"),
+                        Arguments.of(stack, "X-Forwarded-For", "[%s]:4711"),
+                        Arguments.of(stack, "Forwarded", "for=\"[%s]\";proto=https"),
+                        Arguments.of(stack, "Forwarded", "for=\"[%s]:4711\"")));
     }
 
     @ParameterizedTest
     @MethodSource("forwarded")
-    void twoAddressesOfOneSlash64ThroughForwardedHeadersShareOneWindow(BiFunction<String, String, String> stack, String header,
-                                                                        String format) {
+    void twoAddressesOfOneSlash64ThroughForwardedHeadersShareOneWindow(
+            BiFunction<String, String, String> stack, String header, String format) {
         String first = stack.apply(header, format.formatted("2001:db8:1:2::1"));
         String second = stack.apply(header, format.formatted("2001:db8:1:2::2"));
         String otherNetwork = stack.apply(header, format.formatted("2001:db8:1:3::1"));
@@ -89,14 +96,20 @@ class ForwardedClientAddressTest {
         assertThat(first).startsWith("[2001:db8:1:2::1]").doesNotContain(PROXY);
         assertThat(CountedAddress.of(first)).isEqualTo("2001:db8:1:2::/64");
 
-        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(2, Duration.ofMinutes(1), List.of(By.IP), Clock.systemUTC(), 100);
+        InMemorySubmissionThrottle throttle =
+                new InMemorySubmissionThrottle(2, Duration.ofMinutes(1), List.of(By.IP), Clock.systemUTC(), 100);
         throttle.record(new ThrottleKey(first, "contact", null, ThrottleKey.Kind.SUBMIT));
         throttle.record(new ThrottleKey(second, "contact", null, ThrottleKey.Kind.SUBMIT));
         assertThat(throttle.size()).as("one window for the /64").isEqualTo(1);
-        assertThat(throttle.check(new ThrottleKey(stack.apply(header, format.formatted("2001:db8:1:2::3")), "contact", null,
-            ThrottleKey.Kind.SUBMIT))).isInstanceOf(ThrottleDecision.Deny.class);
-        assertThat(throttle.check(new ThrottleKey(otherNetwork, "contact", null, ThrottleKey.Kind.SUBMIT))).as("another /64 counts alone")
-            .isEqualTo(ThrottleDecision.ALLOW);
+        assertThat(throttle.check(new ThrottleKey(
+                        stack.apply(header, format.formatted("2001:db8:1:2::3")),
+                        "contact",
+                        null,
+                        ThrottleKey.Kind.SUBMIT)))
+                .isInstanceOf(ThrottleDecision.Deny.class);
+        assertThat(throttle.check(new ThrottleKey(otherNetwork, "contact", null, ThrottleKey.Kind.SUBMIT)))
+                .as("another /64 counts alone")
+                .isEqualTo(ThrottleDecision.ALLOW);
     }
 
     static Stream<BiFunction<String, String, String>> stacks() {
@@ -112,9 +125,11 @@ class ForwardedClientAddressTest {
         String second = stack.apply("X-Forwarded-For", "203.0.113.7:4712");
         assertThat(CountedAddress.of(first)).isEqualTo("203.0.113.7");
 
-        InMemorySubmissionThrottle throttle = new InMemorySubmissionThrottle(1, Duration.ofMinutes(1), List.of(By.IP), Clock.systemUTC(), 100);
+        InMemorySubmissionThrottle throttle =
+                new InMemorySubmissionThrottle(1, Duration.ofMinutes(1), List.of(By.IP), Clock.systemUTC(), 100);
         throttle.record(new ThrottleKey(first, "contact", null, ThrottleKey.Kind.SUBMIT));
         assertThat(throttle.check(new ThrottleKey(second, "contact", null, ThrottleKey.Kind.SUBMIT)))
-            .as("another connection of one client").isInstanceOf(ThrottleDecision.Deny.class);
+                .as("another connection of one client")
+                .isInstanceOf(ThrottleDecision.Deny.class);
     }
 }

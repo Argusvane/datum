@@ -18,29 +18,41 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
  */
 class WebSettingsOverrideTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class));
+    private final ApplicationContextRunner runner =
+            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class));
 
     private static String retryAfter(ErrorMapper mapper) {
-        return mapper.map(new SandboxException(SandboxException.Reason.BUSY, "all slots taken")).headers().get("Retry-After");
+        return mapper.map(new SandboxException(SandboxException.Reason.BUSY, "all slots taken"))
+                .headers()
+                .get("Retry-After");
     }
 
     @Test
     void anApplicationsWebSettingsBeanIsTheOneTheErrorMapperReads() {
-        WebSettings mine = new WebSettings(true,
-            new WebSettings.Api("/datum", 1024, false, Map.of(), Duration.ofSeconds(9)),
-            WebSettings.Assets.defaults(), WebSettings.Csrf.defaults(), WebSettings.Throttle.defaults(), WebSettings.OpenApi.defaults());
-        runner.withBean(WebSettings.class, () -> mine).withPropertyValues("datum.web.api.busy-retry-after=30s").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(WebSettings.class)).isSameAs(mine);
-            assertThat(retryAfter(context.getBean(ErrorMapper.class))).as("the bean, not the property").isEqualTo("9");
-        });
+        WebSettings mine = new WebSettings(
+                true,
+                new WebSettings.Api("/datum", 1024, false, Map.of(), Duration.ofSeconds(9)),
+                WebSettings.Assets.defaults(),
+                WebSettings.Csrf.defaults(),
+                WebSettings.Throttle.defaults(),
+                WebSettings.OpenApi.defaults());
+        runner.withBean(WebSettings.class, () -> mine)
+                .withPropertyValues("datum.web.api.busy-retry-after=30s")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(WebSettings.class)).isSameAs(mine);
+                    assertThat(retryAfter(context.getBean(ErrorMapper.class)))
+                            .as("the bean, not the property")
+                            .isEqualTo("9");
+                });
     }
 
     @Test
     void theBusyRetryAfterPropertyChangesTheHeader() {
-        runner.run(context -> assertThat(retryAfter(context.getBean(ErrorMapper.class))).isEqualTo("5"));
+        runner.run(context ->
+                assertThat(retryAfter(context.getBean(ErrorMapper.class))).isEqualTo("5"));
         runner.withPropertyValues("datum.web.api.busy-retry-after=9s")
-            .run(context -> assertThat(retryAfter(context.getBean(ErrorMapper.class))).isEqualTo("9"));
+                .run(context -> assertThat(retryAfter(context.getBean(ErrorMapper.class)))
+                        .isEqualTo("9"));
     }
 }

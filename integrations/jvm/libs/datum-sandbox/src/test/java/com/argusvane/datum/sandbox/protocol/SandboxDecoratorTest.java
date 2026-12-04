@@ -19,7 +19,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class SandboxDecoratorTest {
 
-    private static final Program PROGRAM = Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8));
+    private static final Program PROGRAM =
+            Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8));
 
     /** Records each call by name with its own label, then delegates; never answers in the service's place. */
     static final class Counting implements Sandbox {
@@ -46,7 +47,12 @@ class SandboxDecoratorTest {
         }
 
         @Override
-        public ObjectNode inspect(String op, ObjectNode definition, String formulaErrors, Map<String, JsonNode> extra, List<RuleModule> rules) {
+        public ObjectNode inspect(
+                String op,
+                ObjectNode definition,
+                String formulaErrors,
+                Map<String, JsonNode> extra,
+                List<RuleModule> rules) {
             calls.add(label + ":inspect:" + op);
             return delegate.inspect(op, definition, formulaErrors, extra, rules);
         }
@@ -77,13 +83,22 @@ class SandboxDecoratorTest {
     }
 
     private static ObjectNode context() throws StrictJson.NotJsonException {
-        return (ObjectNode) StrictJson.decode("{\"formId\":\"f\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[]}},\"values\":{},\"locale\":\"en\"}");
+        return (ObjectNode)
+                StrictJson.decode("{\"formId\":\"f\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[]}},\"values\":{},\"locale\":\"en\"}");
     }
 
     private static SandboxService service(FakeRuntime runtime, AbiProbe probe) {
-        return new SandboxService(runtime, PROGRAM, new RunScript("/* f */"), ProgramLimits.defaults(), HostOptions.defaults(),
-            new RunSlots(1, Duration.ZERO, "validation"), probe, RunLog.slf4j(), null);
+        return new SandboxService(
+                runtime,
+                PROGRAM,
+                new RunScript("/* f */"),
+                ProgramLimits.defaults(),
+                HostOptions.defaults(),
+                new RunSlots(1, Duration.ZERO, "validation"),
+                probe,
+                RunLog.slf4j(),
+                null);
     }
 
     @Test
@@ -99,8 +114,8 @@ class SandboxDecoratorTest {
         AbiProbe probe = new AbiProbe();
         SandboxService service = service(runtime, probe);
         Sandbox sandbox = SandboxDecorator.compose(List.<SandboxDecorator>of(
-            inner -> new Counting(inner, calls, "tracing"),
-            inner -> new Counting(inner, calls, "audit"))).decorate(service);
+                        inner -> new Counting(inner, calls, "tracing"), inner -> new Counting(inner, calls, "audit")))
+                .decorate(service);
 
         assertThat(sandbox).isInstanceOfSatisfying(Counting.class, outer -> {
             assertThat(outer.label).isEqualTo("audit");
@@ -111,8 +126,14 @@ class SandboxDecoratorTest {
         });
 
         sandbox.proveAbi();
-        assertThat(probe.sandboxProved(PROGRAM)).as("the runtime's gate is the one proved").isTrue();
-        assertThat(sandbox.validate(context(), List.of(), false).outcome().path("errors").isArray()).isTrue();
+        assertThat(probe.sandboxProved(PROGRAM))
+                .as("the runtime's gate is the one proved")
+                .isTrue();
+        assertThat(sandbox.validate(context(), List.of(), false)
+                        .outcome()
+                        .path("errors")
+                        .isArray())
+                .isTrue();
         // The probe ran once (by the proof), then the validation: the decorators changed neither.
         assertThat(runtime.calls).hasSize(2);
         assertThat(FakeRuntime.isProbe(runtime.calls.get(0))).isTrue();
@@ -122,7 +143,9 @@ class SandboxDecoratorTest {
     @Test
     void aDecoratorThatAnswersNothingIsRefused() {
         SandboxService service = service(FakeRuntime.answering("{\"errors\":[]}"), new AbiProbe());
-        assertThatThrownBy(() -> SandboxDecorator.compose(List.of(inner -> null)).decorate(service))
-            .isInstanceOf(NullPointerException.class).hasMessageContaining("answered null");
+        assertThatThrownBy(
+                        () -> SandboxDecorator.compose(List.of(inner -> null)).decorate(service))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("answered null");
     }
 }

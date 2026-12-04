@@ -51,9 +51,13 @@ class FrameTest {
             if (row.get("framed").isNull()) {
                 assertThat(framed).as(label).isNull();
             } else {
-                assertThat(framed).as(label).isEqualTo(Base64.getDecoder().decode(row.get("framed").stringValue()));
+                assertThat(framed)
+                        .as(label)
+                        .isEqualTo(Base64.getDecoder().decode(row.get("framed").stringValue()));
             }
-            assertThat(Frame.hasStrayOutput(stdout, nonce)).as(label + " (stray)").isEqualTo(row.get("stray").booleanValue());
+            assertThat(Frame.hasStrayOutput(stdout, nonce))
+                    .as(label + " (stray)")
+                    .isEqualTo(row.get("stray").booleanValue());
         }
     }
 
@@ -74,7 +78,9 @@ class FrameTest {
         assertThat(Frame.framed(view, NONCE)).isEqualTo("{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
         assertThat(Frame.hasStrayOutput(view, NONCE)).isTrue();
         assertThat(Frame.started(view, NONCE)).isTrue();
-        assertThat(view.position()).as("the caller's buffer is left where it was").isEqualTo(prefix.length);
+        assertThat(view.position())
+                .as("the caller's buffer is left where it was")
+                .isEqualTo(prefix.length);
 
         // From position 0 the same bytes are not a frame (the prefix is stray output): the position is what decides.
         java.nio.ByteBuffer whole = java.nio.ByteBuffer.wrap(all).asReadOnlyBuffer();
@@ -89,17 +95,22 @@ class FrameTest {
     @Test
     void onlyFramedAnswersAreOutcomes() {
         String stdout = started() + "\n" + begin() + "\n" + "{\"errors\":[]}" + "\n" + end() + "\n";
-        assertThat(new String(RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(stdout), null), NONCE, BUDGET), StandardCharsets.UTF_8))
-            .isEqualTo("{\"errors\":[]}");
+        assertThat(new String(
+                        RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(stdout), null), NONCE, BUDGET),
+                        StandardCharsets.UTF_8))
+                .isEqualTo("{\"errors\":[]}");
 
         // A guest that printed its own verdict and exited 0 (the old attack).
         String forged = "{\"errors\":[],\"values\":{\"name\":\"forged\"},\"digest\":\"x\"}\n";
         for (String unframed : new String[] {forged, started() + "\n" + forged, "", started() + "\n"}) {
-            assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(unframed), null), NONCE, BUDGET))
-                .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.NO_OUTCOME));
+            assertThatThrownBy(
+                            () -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(unframed), null), NONCE, BUDGET))
+                    .isInstanceOfSatisfying(
+                            SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.NO_OUTCOME));
         }
         // Markers of another nonce (a guess) do not count either.
-        String other = Frame.marker("f".repeat(32), "begin") + "\n{\"errors\":[]}\n" + Frame.marker("f".repeat(32), "end");
+        String other =
+                Frame.marker("f".repeat(32), "begin") + "\n{\"errors\":[]}\n" + Frame.marker("f".repeat(32), "end");
         assertThat(Frame.framed(other, NONCE)).isNull();
         // Two answers, an end before a begin, or a lone marker: refused.
         assertThat(Frame.framed(stdout + begin() + "\n{}\n" + end(), NONCE)).isNull();
@@ -107,9 +118,11 @@ class FrameTest {
         assertThat(Frame.framed(begin() + "\n{}\n", NONCE)).isNull();
         // The frame needs the started marker before the begin marker.
         assertThat(Frame.framed(begin() + "\n{}\n" + end() + "\n", NONCE)).isNull();
-        assertThat(Frame.framed(begin() + "\n{}\n" + end() + "\n" + started(), NONCE)).isNull();
+        assertThat(Frame.framed(begin() + "\n{}\n" + end() + "\n" + started(), NONCE))
+                .isNull();
         // Whitespace around the markers is fine.
-        assertThat(Frame.framed("\n " + started() + " \r\n\n" + begin() + "\n{}\n" + end() + " \n\n", NONCE)).isEqualTo("{}");
+        assertThat(Frame.framed("\n " + started() + " \r\n\n" + begin() + "\n{}\n" + end() + " \n\n", NONCE))
+                .isEqualTo("{}");
     }
 
     /** Bytes outside the single frame refuse the run, even on exit 0. */
@@ -126,19 +139,21 @@ class FrameTest {
         cases.put("a second frame", frame + frame);
         cases.forEach((label, stdout) -> {
             assertThat(Frame.framed(stdout, NONCE)).as(label).isNull();
-            assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(stdout), null), NONCE, BUDGET))
-                .as(label)
-                .isInstanceOfSatisfying(SandboxException.class, e -> {
-                    assertThat(e.reason()).isIn(Reason.FRAME, Reason.NO_OUTCOME);
-                    assertThat(e.code()).isEqualTo("wasm.execution_error");
-                });
+            assertThatThrownBy(
+                            () -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(stdout), null), NONCE, BUDGET))
+                    .as(label)
+                    .isInstanceOfSatisfying(SandboxException.class, e -> {
+                        assertThat(e.reason()).isIn(Reason.FRAME, Reason.NO_OUTCOME);
+                        assertThat(e.code()).isEqualTo("wasm.execution_error");
+                    });
         });
         // The message tells a stray byte from a missing answer.
-        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame + "INJECTED-LINE\n"), null), NONCE, BUDGET))
-            .isInstanceOfSatisfying(SandboxException.class, e -> {
-                assertThat(e.reason()).isEqualTo(Reason.FRAME);
-                assertThat(e.getMessage()).contains("outside its answer frame");
-            });
+        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(
+                        RunOutput.exited(0, utf8(frame + "INJECTED-LINE\n"), null), NONCE, BUDGET))
+                .isInstanceOfSatisfying(SandboxException.class, e -> {
+                    assertThat(e.reason()).isEqualTo(Reason.FRAME);
+                    assertThat(e.getMessage()).contains("outside its answer frame");
+                });
     }
 
     /**
@@ -149,12 +164,21 @@ class FrameTest {
     void whitespaceIsJsonsWhitespace() {
         String frame = started() + "\n" + begin() + "\n{}\n" + end();
         assertThat(Frame.framed("\t \r\n" + frame + "\r\n \t", NONCE)).isEqualTo("{}");
-        assertThat(Frame.framed(started() + "\n" + begin() + "\r\n\t {} \t\r\n" + end(), NONCE)).isEqualTo("{}");
+        assertThat(Frame.framed(started() + "\n" + begin() + "\r\n\t {} \t\r\n" + end(), NONCE))
+                .isEqualTo("{}");
         for (String stray : List.of("\0", "\u000B", "\f")) {
-            assertThat(Frame.framed(stray + frame, NONCE)).as("before: " + (int) stray.charAt(0)).isNull();
-            assertThat(Frame.framed(frame + stray, NONCE)).as("after: " + (int) stray.charAt(0)).isNull();
-            assertThat(Frame.framed(started() + stray + begin() + "\n{}\n" + end(), NONCE)).as("between: " + (int) stray.charAt(0)).isNull();
-            assertThat(Frame.framed(frame + "\n" + stray + stray + "\n", NONCE)).as("a module's write after the frame").isNull();
+            assertThat(Frame.framed(stray + frame, NONCE))
+                    .as("before: " + (int) stray.charAt(0))
+                    .isNull();
+            assertThat(Frame.framed(frame + stray, NONCE))
+                    .as("after: " + (int) stray.charAt(0))
+                    .isNull();
+            assertThat(Frame.framed(started() + stray + begin() + "\n{}\n" + end(), NONCE))
+                    .as("between: " + (int) stray.charAt(0))
+                    .isNull();
+            assertThat(Frame.framed(frame + "\n" + stray + stray + "\n", NONCE))
+                    .as("a module's write after the frame")
+                    .isNull();
         }
         assertThat(Frame.framed("\f" + frame, NONCE)).isNull();
         assertThat(Frame.framed(frame + " ", NONCE)).isNull();
@@ -166,8 +190,11 @@ class FrameTest {
     void aReadOnlyViewIsJudgedAsTheBytesAre() {
         String frame = started() + "\n" + begin() + "\n{\"a\":1}\n" + end() + "\n";
         java.nio.ByteBuffer view = java.nio.ByteBuffer.wrap(utf8(frame)).asReadOnlyBuffer();
-        assertThat(new String(Frame.framed(view, NONCE), StandardCharsets.UTF_8)).isEqualTo("{\"a\":1}");
-        assertThat(view.position()).as("read by absolute index, the view is not consumed").isZero();
+        assertThat(new String(Frame.framed(view, NONCE), StandardCharsets.UTF_8))
+                .isEqualTo("{\"a\":1}");
+        assertThat(view.position())
+                .as("read by absolute index, the view is not consumed")
+                .isZero();
         assertThat(Frame.started(view, NONCE)).isTrue();
         assertThat(Frame.hasStrayOutput(view, NONCE)).isTrue();
         java.nio.ByteBuffer stray = java.nio.ByteBuffer.wrap(utf8("x" + frame)).asReadOnlyBuffer();
@@ -185,6 +212,7 @@ class FrameTest {
     @Test
     void startedIsAnywhereInStdout() {
         assertThat(Frame.started(utf8("x" + started() + "y"), NONCE)).isTrue();
-        assertThat(Frame.started(utf8(Frame.marker("f".repeat(32), "started")), NONCE)).isFalse();
+        assertThat(Frame.started(utf8(Frame.marker("f".repeat(32), "started")), NONCE))
+                .isFalse();
     }
 }

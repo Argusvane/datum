@@ -23,7 +23,9 @@ public abstract class ClientsContract extends TsaContract {
     @Test
     void aBearerKeyWorks() {
         assertThat(stamp("Authorization", "Bearer " + KEY_ONE).status()).isEqualTo(200);
-        assertThat(stamp("Authorization", "bearer " + KEY_TWO).status()).as("the scheme is case-insensitive").isEqualTo(200);
+        assertThat(stamp("Authorization", "bearer " + KEY_TWO).status())
+                .as("the scheme is case-insensitive")
+                .isEqualTo(200);
     }
 
     @Test
@@ -33,7 +35,9 @@ public abstract class ClientsContract extends TsaContract {
 
     @Test
     void aBasicHeaderWithoutAPasswordIs401() {
-        String empty = "Basic " + java.util.Base64.getEncoder().encodeToString("user:".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String empty = "Basic "
+                + java.util.Base64.getEncoder()
+                        .encodeToString("user:".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
         assertThat(stamp("Authorization", empty).status()).isEqualTo(401);
     }
@@ -55,8 +59,14 @@ public abstract class ClientsContract extends TsaContract {
 
     @Test
     void theRefusalsThatNeedNoKeyComeFirst() {
-        assertThat(send("POST", path(), new byte[] {1}, "Content-Type", "application/json").status()).as("415 before the key").isEqualTo(415);
-        assertThat(send("POST", path(), new byte[] {1}, "Content-Type", QUERY, "Cookie", "JSESSIONID=1").status()).as("403 before the key").isEqualTo(403);
+        assertThat(send("POST", path(), new byte[] {1}, "Content-Type", "application/json")
+                        .status())
+                .as("415 before the key")
+                .isEqualTo(415);
+        assertThat(send("POST", path(), new byte[] {1}, "Content-Type", QUERY, "Cookie", "JSESSIONID=1")
+                        .status())
+                .as("403 before the key")
+                .isEqualTo(403);
     }
 
     @Test
@@ -67,7 +77,8 @@ public abstract class ClientsContract extends TsaContract {
 
     @Test
     void aGoodRequestWithAKeyThatIsRefusedStillCarriesAReply() throws Exception {
-        Reply reply = post("garbage".getBytes(java.nio.charset.StandardCharsets.US_ASCII), "Authorization", "Bearer " + KEY_ONE);
+        Reply reply = post(
+                "garbage".getBytes(java.nio.charset.StandardCharsets.US_ASCII), "Authorization", "Bearer " + KEY_ONE);
 
         assertThat(reply.status()).isEqualTo(400);
         assertThat(parse(reply).getStatus()).isEqualTo(2);

@@ -37,7 +37,9 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
             return Optional.empty();
         }
         synchronized (lock) {
-            return passkeys.values().stream().filter(passkey -> passkey.credentialId().equals(credentialId)).findFirst();
+            return passkeys.values().stream()
+                    .filter(passkey -> passkey.credentialId().equals(credentialId))
+                    .findFirst();
         }
     }
 
@@ -51,7 +53,8 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
     @Override
     public boolean keyRegistered(String publicKeyHash) {
         synchronized (lock) {
-            return passkeys.values().stream().anyMatch(passkey -> passkey.publicKeyHash().equals(publicKeyHash));
+            return passkeys.values().stream()
+                    .anyMatch(passkey -> passkey.publicKeyHash().equals(publicKeyHash));
         }
     }
 
@@ -59,8 +62,9 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
     public Optional<PasskeyRecord> firstOf(String owner, String formId) {
         synchronized (lock) {
             return passkeys.values().stream()
-                .filter(passkey -> passkey.owner().equals(owner) && passkey.formId().equals(formId == null ? "" : formId))
-                .findFirst();
+                    .filter(passkey ->
+                            passkey.owner().equals(owner) && passkey.formId().equals(formId == null ? "" : formId))
+                    .findFirst();
         }
     }
 
@@ -72,7 +76,9 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
                 if (!passkey.owner().equals(owner) || passkey.isRevoked()) {
                     continue;
                 }
-                if (formId != null && !passkey.formId().isEmpty() && !passkey.formId().equals(formId)) {
+                if (formId != null
+                        && !passkey.formId().isEmpty()
+                        && !passkey.formId().equals(formId)) {
                     continue;
                 }
                 found.add(passkey);
@@ -84,20 +90,24 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
     @Override
     public List<PasskeyRecord> ofOwner(String owner) {
         synchronized (lock) {
-            return passkeys.values().stream().filter(passkey -> passkey.owner().equals(owner) && !passkey.isRemoved()).toList();
+            return passkeys.values().stream()
+                    .filter(passkey -> passkey.owner().equals(owner) && !passkey.isRemoved())
+                    .toList();
         }
     }
 
     @Override
     public PasskeyRecord create(PasskeyRecord passkey) {
         synchronized (lock) {
-            if (passkeys.values().stream().anyMatch(existing -> existing.credentialId().equals(passkey.credentialId()))) {
+            if (passkeys.values().stream()
+                    .anyMatch(existing -> existing.credentialId().equals(passkey.credentialId()))) {
                 throw new DuplicatePasskeyException("A passkey with this credential id is stored already.");
             }
             // The shared SQL's UNIQUE(public_key_sha256): one key, one passkey, revoked and removed ones included. The
             // ceremony's keyRegistered() look-up before this is check-then-act; this is the step that holds.
             String key = passkey.publicKeyHash();
-            if (passkeys.values().stream().anyMatch(existing -> existing.publicKeyHash().equals(key))) {
+            if (passkeys.values().stream()
+                    .anyMatch(existing -> existing.publicKeyHash().equals(key))) {
                 throw new DuplicatePasskeyException("A passkey with this public key is stored already.");
             }
             PasskeyRecord stored = passkey.toBuilder().id(nextId++).build();
@@ -113,7 +123,12 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
             if (passkey == null || passkey.isRevoked()) {
                 return false;
             }
-            passkeys.put(id, passkey.toBuilder().revoked(at).revokedBy(by == null ? "" : by).build());
+            passkeys.put(
+                    id,
+                    passkey.toBuilder()
+                            .revoked(at)
+                            .revokedBy(by == null ? "" : by)
+                            .build());
             return true;
         }
     }
@@ -158,8 +173,10 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
                 if (doomed.size() >= Math.max(1, limit)) {
                     break;
                 }
-                if (passkey.owner().isEmpty() && !"invitation".equals(passkey.origin()) && passkey.created().isBefore(before)
-                    && !hasUse.test(passkey.id())) {
+                if (passkey.owner().isEmpty()
+                        && !"invitation".equals(passkey.origin())
+                        && passkey.created().isBefore(before)
+                        && !hasUse.test(passkey.id())) {
                     doomed.add(passkey.id());
                 }
             }
@@ -186,8 +203,7 @@ public final class InMemoryPasskeyRepository implements PasskeyRepository {
     }
 
     /** What a counter move did, and the counter it replaced (meaningful when recorded). */
-    record Move(PasskeyUseStore.Outcome outcome, long replaced) {
-    }
+    record Move(PasskeyUseStore.Outcome outcome, long replaced) {}
 
     /** Puts a counter back when it still is {@code from}. Called under {@link #lock()}. */
     void restoreCounter(long id, long from, long to) {

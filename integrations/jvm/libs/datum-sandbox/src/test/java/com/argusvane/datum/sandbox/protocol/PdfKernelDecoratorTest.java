@@ -1,11 +1,10 @@
 package com.argusvane.datum.sandbox.protocol;
 
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,8 +55,8 @@ class PdfKernelDecoratorTest {
         return new FakeRuntime(call -> {
             String op = call.input().path("op").asString("");
             String text = "capabilities".equals(op)
-                ? "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + PdfAbi.MIN + "\",\"kernelVersion\":\"0.1.0\"}"
-                : answer;
+                    ? "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + PdfAbi.MIN + "\",\"kernelVersion\":\"0.1.0\"}"
+                    : answer;
             return RunOutput.exited(0, (text + "\n").getBytes(StandardCharsets.UTF_8), null);
         });
     }
@@ -74,20 +73,27 @@ class PdfKernelDecoratorTest {
         FakeRuntime runtime = guest("{\"ok\":false,\"error\":{\"code\":\"layout.notFound\",\"message\":\"no\"}}");
         PdfProgram program = new PdfProgram(runtime, PDF, ProgramLimits.defaults(), new AbiProbe(), null);
         PdfKernel kernel = PdfKernelDecorator.compose(List.<PdfKernelDecorator>of(
-            inner -> new Counting(inner, calls, "first"), inner -> new Counting(inner, calls, "second"))).decorate(program);
+                        inner -> new Counting(inner, calls, "first"), inner -> new Counting(inner, calls, "second")))
+                .decorate(program);
 
-        ObjectNode request = JsonNodeFactory.instance.objectNode().put("abi", PdfAbi.MIN).put("op", "document");
+        ObjectNode request =
+                JsonNodeFactory.instance.objectNode().put("abi", PdfAbi.MIN).put("op", "document");
         assertThatThrownBy(() -> kernel.call(request))
-            .as("the program's refusal reaches the caller through the decorators")
-            .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(SandboxException.Reason.REFUSED));
+                .as("the program's refusal reaches the caller through the decorators")
+                .isInstanceOfSatisfying(
+                        SandboxException.class, e -> assertThat(e.reason()).isEqualTo(SandboxException.Reason.REFUSED));
         assertThat(calls).containsExactly("second:call:document", "first:call:document");
-        assertThat(runtime.calls).as("the gate ran on the runtime the program was built over, then the call").hasSize(2);
+        assertThat(runtime.calls)
+                .as("the gate ran on the runtime the program was built over, then the call")
+                .hasSize(2);
     }
 
     @Test
     void aDecoratorThatAnswersNullIsRefused() {
         PdfProgram program = new PdfProgram(guest("{}"), PDF, ProgramLimits.defaults(), new AbiProbe(), null);
-        assertThatThrownBy(() -> PdfKernelDecorator.compose(List.of(inner -> null)).decorate(program))
-            .isInstanceOf(NullPointerException.class).hasMessageContaining("answered null");
+        assertThatThrownBy(
+                        () -> PdfKernelDecorator.compose(List.of(inner -> null)).decorate(program))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("answered null");
     }
 }

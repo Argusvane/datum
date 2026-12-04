@@ -29,11 +29,11 @@ public final class EnabledRoutesNotice {
     public static final String CATEGORY = "datum.web";
 
     /** The sentence of an application that enabled nothing. */
-    public static final String NONE = "Datum: no Datum route is enabled; set datum.web.api.endpoints.*, datum.web.assets.enabled, "
-        + "datum.builder.enabled, datum.tsa.enabled or datum.webauthn.enabled to serve one (docs/spring.md, \"Switches per story\").";
+    public static final String NONE =
+            "Datum: no Datum route is enabled; set datum.web.api.endpoints.*, datum.web.assets.enabled, "
+                    + "datum.builder.enabled, datum.tsa.enabled or datum.webauthn.enabled to serve one (docs/spring.md, \"Switches per story\").";
 
-    private EnabledRoutesNotice() {
-    }
+    private EnabledRoutesNotice() {}
 
     /**
      * What the binding found once every bean exists.
@@ -44,8 +44,12 @@ public final class EnabledRoutesNotice {
      * @param assetsServed whether the asset routes are actually served (switch on and a manifest on the classpath)
      * @param switchOn     whether a catalog switch ({@code datum.builder.enabled}, ...) is on
      */
-    public record Facts(WebSettings settings, Set<String> capabilities, Map<String, String> bases, boolean assetsServed,
-                        Predicate<String> switchOn) {
+    public record Facts(
+            WebSettings settings,
+            Set<String> capabilities,
+            Map<String, String> bases,
+            boolean assetsServed,
+            Predicate<String> switchOn) {
 
         public Facts {
             Objects.requireNonNull(settings, "settings");
@@ -65,10 +69,12 @@ public final class EnabledRoutesNotice {
     public static DatumStartupCheck.Notice notice(Facts facts) {
         List<String> lines = new ArrayList<>();
         for (Endpoint endpoint : DatumEndpointCatalog.endpoints()) {
-            if (!facts.capabilities().contains(endpoint.capability()) || !facts.switchOn().test(endpoint.switchKey())) {
+            if (!facts.capabilities().contains(endpoint.capability())
+                    || !facts.switchOn().test(endpoint.switchKey())) {
                 continue;
             }
-            lines.add(endpoint.method() + " " + endpoint.path(basePath(endpoint, facts)) + " (" + endpoint.switchKey() + ")");
+            lines.add(endpoint.method() + " " + endpoint.path(basePath(endpoint, facts)) + " (" + endpoint.switchKey()
+                    + ")");
         }
         if (facts.assetsServed()) {
             lines.add("GET " + facts.settings().assets().path() + "/** (datum.web.assets.enabled)");
@@ -76,14 +82,16 @@ public final class EnabledRoutesNotice {
         if (lines.isEmpty()) {
             return DatumStartupCheck.Notice.info(CATEGORY, NONE);
         }
-        return DatumStartupCheck.Notice.info(CATEGORY, "Datum routes enabled (" + lines.size() + "):\n  " + String.join("\n  ", lines));
+        return DatumStartupCheck.Notice.info(
+                CATEGORY, "Datum routes enabled (" + lines.size() + "):\n  " + String.join("\n  ", lines));
     }
 
     private static String basePath(Endpoint endpoint, Facts facts) {
         return switch (endpoint.base()) {
             case API -> facts.settings().api().path();
             case TSA -> facts.bases().getOrDefault("tsa", endpoint.base().defaultPath());
-            case WEBAUTHN -> facts.bases().getOrDefault("webauthn", endpoint.base().defaultPath());
+            case WEBAUTHN ->
+                facts.bases().getOrDefault("webauthn", endpoint.base().defaultPath());
         };
     }
 }

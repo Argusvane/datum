@@ -105,6 +105,7 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
     private final Set<Attempt> inFlight = ConcurrentHashMap.newKeySet();
     /** Stopped runs whose thread outlived the grace and is still alive. */
     private final AtomicInteger strays = new AtomicInteger();
+
     private volatile boolean closed;
 
     /**
@@ -128,7 +129,8 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
         };
         // No core threads and no queue: one platform thread per run in flight, kept a while for the next one. The
         // caller's slots bound how many there are.
-        this.executor = new ThreadPoolExecutor(0, Integer.MAX_VALUE, 60, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
+        this.executor =
+                new ThreadPoolExecutor(0, Integer.MAX_VALUE, 60, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
     }
 
     @Override
@@ -160,14 +162,24 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
         int stray = strays.get();
         if (stray >= maxStrays) {
             // The slots no longer bound the live instances: refuse until the strays have ended.
-            LOG.error("{}: {} stopped runs are still alive past their {} s grace; new runs are refused until they end.", label, stray,
-                stopGrace.toSeconds());
-            throw new GuestUnavailableException("The runtime is refusing runs: " + stray + " stopped runs have not ended yet.");
+            LOG.error(
+                    "{}: {} stopped runs are still alive past their {} s grace; new runs are refused until they end.",
+                    label,
+                    stray,
+                    stopGrace.toSeconds());
+            throw new GuestUnavailableException(
+                    "The runtime is refusing runs: " + stray + " stopped runs have not ended yet.");
         }
         FileSystem workspace = workspace(run);
         try {
-            GuestIo io = new GuestIo(run.argv(), run.openStdin(), out, err,
-                ReadOnlyFileSystem.over(workspace).getPath(GuestIo.GUEST_APP), GuestIo.guestRandom(), GuestIo.guestClock());
+            GuestIo io = new GuestIo(
+                    run.argv(),
+                    run.openStdin(),
+                    out,
+                    err,
+                    ReadOnlyFileSystem.over(workspace).getPath(GuestIo.GUEST_APP),
+                    GuestIo.guestRandom(),
+                    GuestIo.guestClock());
             long preparing = run.timed() ? System.nanoTime() : 0;
             try (GuestEngine.Prepared prepared = engine.prepare(io, budget)) {
                 Attempt attempt = new Attempt(prepared, run.timed() ? System.nanoTime() - preparing : UNSET);
@@ -210,18 +222,18 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
             blocks += blocksOf(content.remaining());
         }
         FileSystem fs = Jimfs.newFileSystem(Configuration.unix().toBuilder()
-            .setWorkingDirectory(GuestIo.GUEST_APP)
-            .setBlockSize(BLOCK)
-            .setMaxSize(blocks * BLOCK)
-            // A file's times would tell the guest when its run was made: every one is the guest's fixed time.
-            .setFileTimeSource(() -> FileTime.from(GuestIo.GUEST_TIME))
-            .build());
+                .setWorkingDirectory(GuestIo.GUEST_APP)
+                .setBlockSize(BLOCK)
+                .setMaxSize(blocks * BLOCK)
+                // A file's times would tell the guest when its run was made: every one is the guest's fixed time.
+                .setFileTimeSource(() -> FileTime.from(GuestIo.GUEST_TIME))
+                .build());
         try {
             Path app = Files.createDirectories(fs.getPath(GuestIo.GUEST_APP));
             for (Map.Entry<String, ByteBuffer> file : files.entrySet()) {
                 // CREATE_NEW: a name is one plain file name (GuestRun), written once, nothing outside /app.
-                try (SeekableByteChannel channel = Files.newByteChannel(app.resolve(file.getKey()), StandardOpenOption.CREATE_NEW,
-                    StandardOpenOption.WRITE)) {
+                try (SeekableByteChannel channel = Files.newByteChannel(
+                        app.resolve(file.getKey()), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                     ByteBuffer content = file.getValue();
                     while (content.hasRemaining()) {
                         channel.write(content);
@@ -244,7 +256,8 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
     }
 
     /** Waits for the run up to its budget and reports how it ended. */
-    private RunOutput await(Future<Void> future, Attempt attempt, Budget budget, BoundedOutputStream out, BoundedOutputStream err) {
+    private RunOutput await(
+            Future<Void> future, Attempt attempt, Budget budget, BoundedOutputStream out, BoundedOutputStream err) {
         try {
             future.get(budget.seconds(), TimeUnit.SECONDS);
             return finished(null, attempt, out, err);
@@ -255,7 +268,11 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
                 // It ended on its own between the timeout and the cancel: what it did stands.
                 return completed(future, attempt, out, err);
             }
-            return stopped(out.exceeded() || err.exceeded() ? Termination.OUTPUT_CAP : Termination.BUDGET, out, err, attempt.timings());
+            return stopped(
+                    out.exceeded() || err.exceeded() ? Termination.OUTPUT_CAP : Termination.BUDGET,
+                    out,
+                    err,
+                    attempt.timings());
         } catch (InterruptedException e) {
             if (stop(future, attempt)) {
                 Thread.currentThread().interrupt();
@@ -270,7 +287,8 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
     }
 
     /** The outcome of a future that is known to have completed (not cancelled). */
-    private RunOutput completed(Future<Void> future, Attempt attempt, BoundedOutputStream out, BoundedOutputStream err) {
+    private RunOutput completed(
+            Future<Void> future, Attempt attempt, BoundedOutputStream out, BoundedOutputStream err) {
         try {
             future.get(0, TimeUnit.NANOSECONDS);
             return finished(null, attempt, out, err);
@@ -305,8 +323,12 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {
                     if (attempt.stray()) {
-                        LOG.warn("{}: a stopped run did not end within {} s; its output is read as it stands and its thread is left "
-                            + "to end ({} such runs alive).", label, stopGrace.toSeconds(), strays.get());
+                        LOG.warn(
+                                "{}: a stopped run did not end within {} s; its output is read as it stands and its thread is left "
+                                        + "to end ({} such runs alive).",
+                                label,
+                                stopGrace.toSeconds(),
+                                strays.get());
                     }
                     return false;
                 }
@@ -339,7 +361,9 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
             }
             return new RunOutput(Termination.EXITED, 0, out.toByteArray(), err.toByteArray(), null, timings);
         }
-        if (closed || causedBy(failure, engine::interruptedBy) || causedBy(failure, InterruptedException.class::isInstance)) {
+        if (closed
+                || causedBy(failure, engine::interruptedBy)
+                || causedBy(failure, InterruptedException.class::isInstance)) {
             // Only the host interrupts a run's thread: a stop, or shutdown. Looked for in the causes too: an interrupt
             // that lands in an engine's set-up may arrive wrapped in its own exception.
             return stopped(Termination.INTERRUPTED, out, err, timings);
@@ -348,29 +372,56 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
             // The JVM's heap, not the instance's memory limit: the host's capacity ran out, whoever's request filled
             // it. Reported as the host's stop (503 server.unavailable), never as the guest's memory budget (which would
             // call a definition too costly) nor as an unavailable program (which PdfProgram would remember).
-            LOG.warn("{}: the JVM ran out of heap during a run ({}, {} _start); it is reported as a host interruption. Give the "
-                + "JVM more heap or fewer run slots.", label, failure, attempt.started ? "after" : "before");
-            return new RunOutput(Termination.INTERRUPTED, -1, out.toByteArray(), err.toByteArray(), "host out of heap: " + failure, timings);
+            LOG.warn(
+                    "{}: the JVM ran out of heap during a run ({}, {} _start); it is reported as a host interruption. Give the "
+                            + "JVM more heap or fewer run slots.",
+                    label,
+                    failure,
+                    attempt.started ? "after" : "before");
+            return new RunOutput(
+                    Termination.INTERRUPTED,
+                    -1,
+                    out.toByteArray(),
+                    err.toByteArray(),
+                    "host out of heap: " + failure,
+                    timings);
         }
         if (!attempt.started) {
             // The module never ran: not instantiable, a runner that cannot link (a missing native library). Nothing
             // about the guest is known; the runtime is the one that failed.
-            if (failure instanceof Error error && !(failure instanceof LinkageError) && !(failure instanceof StackOverflowError)) {
+            if (failure instanceof Error error
+                    && !(failure instanceof LinkageError)
+                    && !(failure instanceof StackOverflowError)) {
                 throw error;
             }
-            throw new GuestUnavailableException("The QuickJS module could not be started on " + engine.where() + ": " + failure, failure);
+            throw new GuestUnavailableException(
+                    "The QuickJS module could not be started on " + engine.where() + ": " + failure, failure);
         }
         GuestEngine.Ending ending = engine.ended(failure);
         if (ending != null) {
-            return new RunOutput(ending.termination(), ending.exitCode(), out.toByteArray(), err.toByteArray(), ending.trapMessage(), timings);
+            return new RunOutput(
+                    ending.termination(),
+                    ending.exitCode(),
+                    out.toByteArray(),
+                    err.toByteArray(),
+                    ending.trapMessage(),
+                    timings);
         }
         if (failure instanceof StackOverflowError) {
-            return new RunOutput(Termination.TRAP, -1, out.toByteArray(), err.toByteArray(), "call stack exhausted (JVM stack)", timings);
+            return new RunOutput(
+                    Termination.TRAP,
+                    -1,
+                    out.toByteArray(),
+                    err.toByteArray(),
+                    "call stack exhausted (JVM stack)",
+                    timings);
         }
         if (failure instanceof LinkageError) {
             String where = engine.where();
-            throw new GuestUnavailableException(Character.toUpperCase(where.charAt(0)) + where.substring(1)
-                + " failed to link during a run: " + failure, failure);
+            throw new GuestUnavailableException(
+                    Character.toUpperCase(where.charAt(0)) + where.substring(1) + " failed to link during a run: "
+                            + failure,
+                    failure);
         }
         if (failure instanceof Error error) {
             throw error;
@@ -393,7 +444,8 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
         return stopped(termination, out, err, null);
     }
 
-    private static RunOutput stopped(Termination termination, BoundedOutputStream out, BoundedOutputStream err, @Nullable RunTimings timings) {
+    private static RunOutput stopped(
+            Termination termination, BoundedOutputStream out, BoundedOutputStream err, @Nullable RunTimings timings) {
         return new RunOutput(termination, -1, out.toByteArray(), err.toByteArray(), null, timings);
     }
 
@@ -443,6 +495,7 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
         final CountDownLatch done = new CountDownLatch(1);
         /** Set just before {@code _start}: whatever fails before it is the runtime's failure, not the guest's. */
         volatile boolean started;
+
         private boolean entered;
         private boolean running;
         private boolean abandoned;
@@ -451,6 +504,7 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
         private Thread thread;
         /** The set-up's nanoseconds, or {@link #UNSET} for a run that is not timed (then nothing below is read). */
         private final long prepareNanos;
+
         private volatile long instantiating = UNSET;
         private volatile long instantiated = UNSET;
         private volatile long starting = UNSET;
@@ -469,12 +523,14 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
          * Where the run's time went, read when the run is answered; null for a run that is not timed. A step still going (a
          * stopped run whose thread has not ended) is measured up to now.
          */
-        @Nullable RunTimings timings() {
+        @Nullable
+        RunTimings timings() {
             if (!timed()) {
                 return null;
             }
             long now = System.nanoTime();
-            return new RunTimings(prepareNanos, span(instantiating, instantiated, now), span(starting, startEnded, now));
+            return new RunTimings(
+                    prepareNanos, span(instantiating, instantiated, now), span(starting, startEnded, now));
         }
 
         private static long span(long from, long to, long now) {

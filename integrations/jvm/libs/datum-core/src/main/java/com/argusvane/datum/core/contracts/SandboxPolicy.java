@@ -16,19 +16,19 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SandboxPolicy(
-    Boolean allowNetwork,
-    Boolean allowFilesystem,
-    Boolean allowProcess,
-    Boolean allowEnvironment,
-    List<String> allowedExternalDataKeys,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Boolean allowNetwork,
+        Boolean allowFilesystem,
+        Boolean allowProcess,
+        Boolean allowEnvironment,
+        List<String> allowedExternalDataKeys,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SandboxPolicy {
         // WasmSandboxPolicy fixes these four to the literal false: no ambient authority.
         for (Boolean flag : new Boolean[] {allowNetwork, allowFilesystem, allowProcess, allowEnvironment}) {
             if (Boolean.TRUE.equals(flag)) {
-                throw new IllegalArgumentException("The sandbox policy grants no ambient authority; allow* must be false.");
+                throw new IllegalArgumentException(
+                        "The sandbox policy grants no ambient authority; allow* must be false.");
             }
         }
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

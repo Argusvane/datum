@@ -29,8 +29,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
  * matched route from a missed one; the matcher assertions are the proof (they fail with the bindings' base ignored).
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"datum.webauthn.origins=http://localhost",
-    "datum.webauthn.path=/api/webauthn"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"datum.webauthn.origins=http://localhost", "datum.webauthn.path=/api/webauthn"})
 class MovedPasskeyRoutesIT {
 
     /** The properties' settings with the routes under /keys, as a tenant store might choose. */
@@ -40,9 +41,27 @@ class MovedPasskeyRoutesIT {
         @Bean
         PasskeySettings applicationPasskeySettings(DatumWebAuthnProperties properties) {
             PasskeySettings s = properties.toSettings();
-            return new PasskeySettings(s.enabled(), s.rpId(), s.rpName(), s.origins(), s.anonymous(), s.registerAtSubmit(), s.window(),
-                s.challengeTtl(), "/keys", s.passkeys(), s.secret(), s.labelPath(), s.keepYears(), s.siteSigning(), s.forms(),
-                s.allowMemoryStores(), s.residentKey(), s.challengeSkew(), s.signedAtSkew(), s.anonymousGrace());
+            return new PasskeySettings(
+                    s.enabled(),
+                    s.rpId(),
+                    s.rpName(),
+                    s.origins(),
+                    s.anonymous(),
+                    s.registerAtSubmit(),
+                    s.window(),
+                    s.challengeTtl(),
+                    "/keys",
+                    s.passkeys(),
+                    s.secret(),
+                    s.labelPath(),
+                    s.keepYears(),
+                    s.siteSigning(),
+                    s.forms(),
+                    s.allowMemoryStores(),
+                    s.residentKey(),
+                    s.challengeSkew(),
+                    s.signedAtSkew(),
+                    s.anonymousGrace());
         }
     }
 
@@ -52,28 +71,41 @@ class MovedPasskeyRoutesIT {
     @Autowired
     DatumRequestMatchers datum;
 
-    private final HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+    private final HttpClient client =
+            HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
     private HttpResponse<String> send(String method, String path, String body) throws Exception {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header("Accept", "application/json");
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Accept", "application/json");
         if (body != null) {
             request.header("Content-Type", "application/json");
         }
-        request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        request.method(
+                method,
+                body == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
     @Test
     void theMatchersFollowTheBeansBaseNotTheProperty() {
-        assertThat(datum.passkeys().matches(new MockHttpServletRequest("POST", "/keys/challenge"))).isTrue();
-        assertThat(datum.all().matches(new MockHttpServletRequest("POST", "/keys/register"))).isTrue();
+        assertThat(datum.passkeys().matches(new MockHttpServletRequest("POST", "/keys/challenge")))
+                .isTrue();
+        assertThat(datum.all().matches(new MockHttpServletRequest("POST", "/keys/register")))
+                .isTrue();
         assertThat(datum.passkeys().matches(new MockHttpServletRequest("POST", "/api/webauthn/challenge")))
-            .as("the property is not where the routes are").isFalse();
+                .as("the property is not where the routes are")
+                .isFalse();
     }
 
     @Test
     void theRoutesAreMappedUnderTheBeansBase() throws Exception {
-        assertThat(send("GET", "/keys/passkeys?form=petition", null).statusCode()).as("the routes are mapped under the bean's base").isEqualTo(200);
-        assertThat(send("GET", "/api/webauthn/passkeys?form=petition", null).statusCode()).as("and not under the property's").isEqualTo(404);
+        assertThat(send("GET", "/keys/passkeys?form=petition", null).statusCode())
+                .as("the routes are mapped under the bean's base")
+                .isEqualTo(200);
+        assertThat(send("GET", "/api/webauthn/passkeys?form=petition", null).statusCode())
+                .as("and not under the property's")
+                .isEqualTo(404);
     }
 }

@@ -17,7 +17,12 @@ import org.jspecify.annotations.Nullable;
  * @param kind which route
  * @param channel how the request came in ({@code http} for every route)
  */
-public record ThrottleKey(@Nullable String ip, @Nullable String formKey, @Nullable String principal, Kind kind, String channel) {
+public record ThrottleKey(
+        @Nullable String ip,
+        @Nullable String formKey,
+        @Nullable String principal,
+        Kind kind,
+        String channel) {
 
     /** The routes a throttle tells apart. */
     public enum Kind {
@@ -37,8 +42,7 @@ public record ThrottleKey(@Nullable String ip, @Nullable String formKey, @Nullab
      * @param ip the client address, or null
      * @param principal the name the throttle counts the caller by, or null
      */
-    public record Caller(@Nullable String ip, @Nullable String principal) {
-    }
+    public record Caller(@Nullable String ip, @Nullable String principal) {}
 
     public ThrottleKey {
         Objects.requireNonNull(kind, "kind");

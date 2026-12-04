@@ -9,12 +9,13 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /** Requests against a random-port server into a {@link Reply}. */
 final class FluxTransport {
 
-    private FluxTransport() {
-    }
+    private FluxTransport() {}
 
     static Reply send(int port, String method, String path, String contentType, byte[] body, String... headers) {
-        WebTestClient client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-        WebTestClient.RequestBodySpec spec = client.method(HttpMethod.valueOf(method)).uri(URI.create("http://localhost:" + port + path));
+        WebTestClient client =
+                WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+        WebTestClient.RequestBodySpec spec =
+                client.method(HttpMethod.valueOf(method)).uri(URI.create("http://localhost:" + port + path));
         if (contentType != null) {
             spec = spec.header(HttpHeaders.CONTENT_TYPE, contentType);
         }

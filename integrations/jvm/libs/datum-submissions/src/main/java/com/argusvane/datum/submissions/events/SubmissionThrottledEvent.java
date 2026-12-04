@@ -19,5 +19,4 @@ import java.time.Duration;
  * @param retryAfter how long the key waits
  * @param channel how the request came in ({@code key.channel()})
  */
-public record SubmissionThrottledEvent(ThrottleKey key, ThrottleKey.Kind kind, Duration retryAfter, String channel) {
-}
+public record SubmissionThrottledEvent(ThrottleKey key, ThrottleKey.Kind kind, Duration retryAfter, String channel) {}

@@ -15,8 +15,7 @@ final class Captures {
 
     private static final AtomicLong RUNS = new AtomicLong(0x100000000L);
 
-    private Captures() {
-    }
+    private Captures() {}
 
     /** A fresh 12-hex run id, increasing, so the captures it names sort in the order they were made. */
     static String runId() {
@@ -32,9 +31,18 @@ final class Captures {
     static RunFacts trapped(String stdin, int stdoutBytes) {
         byte[] stdout = new byte[stdoutBytes];
         Arrays.fill(stdout, (byte) 'o');
-        RunOutput output = new RunOutput(Termination.TRAP, -1, stdout, "trapped".getBytes(StandardCharsets.UTF_8), "unreachable");
-        return new RunFacts("sandbox", "validate", "ab".repeat(32), "print(1);\n", ByteBuffer.wrap(stdin.getBytes(StandardCharsets.UTF_8)),
-            output, "trap", true, 1_000_000);
+        RunOutput output =
+                new RunOutput(Termination.TRAP, -1, stdout, "trapped".getBytes(StandardCharsets.UTF_8), "unreachable");
+        return new RunFacts(
+                "sandbox",
+                "validate",
+                "ab".repeat(32),
+                "print(1);\n",
+                ByteBuffer.wrap(stdin.getBytes(StandardCharsets.UTF_8)),
+                output,
+                "trap",
+                true,
+                1_000_000);
     }
 
     /** A capture of a trapped run with this much stdout. */

@@ -93,27 +93,47 @@ public final class WebAuthnVerifier {
     /** The checks' failures, worded (English, for logs and the record). */
     public static final Map<String, String> REASONS = reasons();
 
-    private static final List<String> ASSERTION_CHECKS = List.of("readable", "type", "challenge", "origin", "rpId", "userPresent",
-        "userVerified", "signature", LIBRARY_CHECK);
+    private static final List<String> ASSERTION_CHECKS = List.of(
+            "readable",
+            "type",
+            "challenge",
+            "origin",
+            "rpId",
+            "userPresent",
+            "userVerified",
+            "signature",
+            LIBRARY_CHECK);
 
-    private static final List<String> REGISTRATION_CHECKS = List.of("readable", "type", "challenge", "origin", "rpId", "userPresent",
-        "userVerified", "attestedCredential", "credentialId", "publicKey", LIBRARY_CHECK);
+    private static final List<String> REGISTRATION_CHECKS = List.of(
+            "readable",
+            "type",
+            "challenge",
+            "origin",
+            "rpId",
+            "userPresent",
+            "userVerified",
+            "attestedCredential",
+            "credentialId",
+            "publicKey",
+            LIBRARY_CHECK);
 
     /** The checks webauthn4j makes that have a name here, in the order it makes them. */
-    private static final List<String> LIBRARY_ORDER = List.of("type", "challenge", "origin", "rpId", "userPresent", "userVerified", "signature");
+    private static final List<String> LIBRARY_ORDER =
+            List.of("type", "challenge", "origin", "rpId", "userPresent", "userVerified", "signature");
 
     private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9._-]{1,32}");
 
     private static final List<PublicKeyCredentialParameters> ALGORITHMS = List.of(
-        new PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.ES256),
-        new PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.RS256));
+            new PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.ES256),
+            new PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.RS256));
 
     // Client data is read strictly: eight levels at most (it is a flat object), nothing after the value.
     private static final JsonMapper CLIENT_DATA = JsonMapper.builder(JsonFactory.builder()
-            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(8).build())
-            .build())
-        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .build();
+                    .streamReadConstraints(
+                            StreamReadConstraints.builder().maxNestingDepth(8).build())
+                    .build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
 
     /** webauthn4j's readers and writers (its own Jackson mappers, never the application's). */
     private static final ObjectConverter OBJECTS = new ObjectConverter();
@@ -142,7 +162,8 @@ public final class WebAuthnVerifier {
         reasons.put("userVerified", "user verification was required and not performed");
         reasons.put("attestedCredential", "the authenticator data carries no attested credential");
         reasons.put("credentialId", "the credential id is not the one the authenticator data names");
-        reasons.put("publicKey", "the public key is not one this site takes, or not the one the authenticator data holds");
+        reasons.put(
+                "publicKey", "the public key is not one this site takes, or not the one the authenticator data holds");
         reasons.put("signature", "the signature does not verify with the registered public key");
         reasons.put(LIBRARY_CHECK, "the WebAuthn library refused the response");
         return Collections.unmodifiableMap(reasons);
@@ -160,7 +181,9 @@ public final class WebAuthnVerifier {
         if (refusal instanceof BadChallengeException || refusal instanceof MissingChallengeException) {
             return "challenge";
         }
-        if (refusal instanceof BadOriginException || refusal instanceof BadTopOriginException || refusal instanceof CrossOriginException) {
+        if (refusal instanceof BadOriginException
+                || refusal instanceof BadTopOriginException
+                || refusal instanceof CrossOriginException) {
             return "origin";
         }
         if (refusal instanceof BadRpIdException) {
@@ -197,20 +220,31 @@ public final class WebAuthnVerifier {
      * @param algorithm its COSE algorithm, the one stored with it
      * @param requireUserVerification whether the UV flag must be set
      */
-    public WebAuthnVerdict verifyAssertion(JsonNode assertion, byte[] expectedChallenge, List<String> origins, String rpId,
-                                           byte[] spki, int algorithm, boolean requireUserVerification) {
+    public WebAuthnVerdict verifyAssertion(
+            JsonNode assertion,
+            byte[] expectedChallenge,
+            List<String> origins,
+            String rpId,
+            byte[] spki,
+            int algorithm,
+            boolean requireUserVerification) {
         Checks checks = new Checks(ASSERTION_CHECKS);
         byte[] clientJson = Base64Url.decode(text(assertion, "clientDataJSON"));
         byte[] authData = Base64Url.decode(text(assertion, "authenticatorData"));
         byte[] signature = Base64Url.decode(text(assertion, "signature"));
         ClientData clientData = clientJson != null ? clientData(clientJson) : null;
-        if (clientData == null || authData == null || !laidOut(authData) || signature == null || signature.length == 0) {
+        if (clientData == null
+                || authData == null
+                || !laidOut(authData)
+                || signature == null
+                || signature.length == 0) {
             return checks.verdict(null, null);
         }
         byte[] credentialId = Base64Url.decode(text(assertion, "credentialId"));
         AuthenticationData data;
         try {
-            data = manager.parse(new AuthenticationRequest(credentialId == null ? new byte[0] : credentialId, null, authData, clientJson, signature));
+            data = manager.parse(new AuthenticationRequest(
+                    credentialId == null ? new byte[0] : credentialId, null, authData, clientJson, signature));
         } catch (RuntimeException e) {
             return checks.verdict(null, null);
         }
@@ -218,9 +252,11 @@ public final class WebAuthnVerifier {
             return checks.verdict(null, null);
         }
         checks.pass("readable");
-        AuthenticatorFlags flags = AuthenticatorFlags.of(data.getAuthenticatorData().getFlags());
+        AuthenticatorFlags flags =
+                AuthenticatorFlags.of(data.getAuthenticatorData().getFlags());
         long signCount = data.getAuthenticatorData().getSignCount();
-        // The stored key must be one of the algorithm's kind (ES256 on P-256, RS256 of 2048 bits and more): a key that is
+        // The stored key must be one of the algorithm's kind (ES256 on P-256, RS256 of 2048 bits and more): a key that
+        // is
         // not can never verify, so the signature fails without asking the library (before the client data's checks).
         COSEKey key = CoseKey.toCose(spki, algorithm);
         if (key == null) {
@@ -229,10 +265,25 @@ public final class WebAuthnVerifier {
         try {
             // A fresh record per verification: webauthn4j moves the counter of the record it is given, and the counter
             // rule is the signature verifier's (after the replay check), so the library is shown none.
-            CredentialRecord record = new CredentialRecordImpl(new NoneAttestationStatement(), null, null, null, 0L,
-                new AttestedCredentialData(AAGUID.ZERO, credentialId == null ? new byte[0] : credentialId, key), null, null, null, null);
-            manager.verify(data, new AuthenticationParameters(serverProperty(origins, rpId, expectedChallenge), record, null,
-                requireUserVerification, true));
+            CredentialRecord record = new CredentialRecordImpl(
+                    new NoneAttestationStatement(),
+                    null,
+                    null,
+                    null,
+                    0L,
+                    new AttestedCredentialData(AAGUID.ZERO, credentialId == null ? new byte[0] : credentialId, key),
+                    null,
+                    null,
+                    null,
+                    null);
+            manager.verify(
+                    data,
+                    new AuthenticationParameters(
+                            serverProperty(origins, rpId, expectedChallenge),
+                            record,
+                            null,
+                            requireUserVerification,
+                            true));
         } catch (VerificationException e) {
             return checks.refused(e, flags, signCount, origins.contains(clientData.origin()));
         } catch (RuntimeException e) {
@@ -260,8 +311,14 @@ public final class WebAuthnVerifier {
      * @param publicKey the SPKI the browser reported ({@code getPublicKey()}, raw), checked against the
      *     authenticator data's COSE key; null takes the COSE key's (an empty array is a reported key that is none)
      */
-    public WebAuthnVerdict verifyRegistration(JsonNode response, byte[] expectedChallenge, List<String> origins, String rpId,
-                                              boolean requireUserVerification, byte @Nullable [] credentialId, byte @Nullable [] publicKey) {
+    public WebAuthnVerdict verifyRegistration(
+            JsonNode response,
+            byte[] expectedChallenge,
+            List<String> origins,
+            String rpId,
+            boolean requireUserVerification,
+            byte @Nullable [] credentialId,
+            byte @Nullable [] publicKey) {
         Checks checks = new Checks(REGISTRATION_CHECKS);
         byte[] clientJson = Base64Url.decode(text(response, "clientDataJSON"));
         ClientData clientData = clientJson != null ? clientData(clientJson) : null;
@@ -275,7 +332,9 @@ public final class WebAuthnVerifier {
         } catch (RuntimeException e) {
             return checks.verdict(null, null);
         }
-        if (data.getAttestationObject() == null || data.getAttestationObject().getAuthenticatorData() == null || data.getCollectedClientData() == null) {
+        if (data.getAttestationObject() == null
+                || data.getAttestationObject().getAuthenticatorData() == null
+                || data.getCollectedClientData() == null) {
             return checks.verdict(null, null);
         }
         checks.pass("readable");
@@ -284,13 +343,19 @@ public final class WebAuthnVerifier {
         long signCount = authenticatorData.getSignCount();
         AttestedCredentialData attested = authenticatorData.getAttestedCredentialData();
         if (attested == null || attested.getCOSEKey() == null) {
-            // Without the AT flag there is no credential to register (the library would refuse it before anything else).
+            // Without the AT flag there is no credential to register (the library would refuse it before anything
+            // else).
             return checks.fail("attestedCredential", flags, signCount, null);
         }
         checks.pass("attestedCredential");
         try {
-            manager.verify(data, new RegistrationParameters(serverProperty(origins, rpId, expectedChallenge), ALGORITHMS,
-                requireUserVerification, true));
+            manager.verify(
+                    data,
+                    new RegistrationParameters(
+                            serverProperty(origins, rpId, expectedChallenge),
+                            ALGORITHMS,
+                            requireUserVerification,
+                            true));
         } catch (VerificationException e) {
             return checks.refused(e, flags, signCount, origins.contains(clientData.origin()));
         } catch (RuntimeException e) {
@@ -307,7 +372,8 @@ public final class WebAuthnVerifier {
         checks.pass("credentialId");
         CoseKey.Spki key;
         try {
-            // A key this site could never verify with (an RSA modulus under 2048 bits padded with zero bytes, a point off
+            // A key this site could never verify with (an RSA modulus under 2048 bits padded with zero bytes, a point
+            // off
             // P-256) is refused here, not stored to fail every signature later.
             key = CoseKey.fromCose(attested.getCOSEKey());
         } catch (IllegalArgumentException e) {
@@ -317,9 +383,16 @@ public final class WebAuthnVerifier {
             return checks.fail("publicKey", flags, signCount, null);
         }
         checks.pass("publicKey");
-        WebAuthnVerdict.RegisteredCredential credential = new WebAuthnVerdict.RegisteredCredential(attested.getCredentialId(), key.spki(),
-            key.algorithm(), aaguid(attested.getAaguid() == null ? null : attested.getAaguid().getBytes()), clientData.origin(),
-            posted.sent() ? attestationFormat(data) : "");
+        WebAuthnVerdict.RegisteredCredential credential = new WebAuthnVerdict.RegisteredCredential(
+                attested.getCredentialId(),
+                key.spki(),
+                key.algorithm(),
+                aaguid(
+                        attested.getAaguid() == null
+                                ? null
+                                : attested.getAaguid().getBytes()),
+                clientData.origin(),
+                posted.sent() ? attestationFormat(data) : "");
         return checks.passed(flags, signCount, credential);
     }
 
@@ -332,8 +405,9 @@ public final class WebAuthnVerifier {
      * {@code crossOrigin: true} (the library refuses it too while no topOrigin is configured, which this site never does).
      */
     private static String clientDataPolicy(ClientData clientData, byte[] expectedChallenge, List<String> origins) {
-        if (!MessageDigest.isEqual(Base64Url.encode(expectedChallenge).getBytes(StandardCharsets.UTF_8),
-            clientData.challenge().getBytes(StandardCharsets.UTF_8))) {
+        if (!MessageDigest.isEqual(
+                Base64Url.encode(expectedChallenge).getBytes(StandardCharsets.UTF_8),
+                clientData.challenge().getBytes(StandardCharsets.UTF_8))) {
             return "challenge";
         }
         if (!origins.contains(clientData.origin()) || clientData.crossOrigin()) {
@@ -343,8 +417,7 @@ public final class WebAuthnVerifier {
     }
 
     /** The attestation object to give the library, and whether the browser sent one. */
-    private record Registration(byte[] attestationObject, boolean sent) {
-    }
+    private record Registration(byte[] attestationObject, boolean sent) {}
 
     /**
      * The attestation object of a registration response, through the pre-gate: the one the browser sent (and then the
@@ -353,8 +426,12 @@ public final class WebAuthnVerifier {
      * cannot be read.
      */
     private Registration registration(JsonNode response) {
-        byte[] reported = response != null && response.isObject() && response.get("authenticatorData") != null
-            && response.get("authenticatorData").isString() ? Base64Url.decode(response.get("authenticatorData").asString()) : null;
+        byte[] reported = response != null
+                        && response.isObject()
+                        && response.get("authenticatorData") != null
+                        && response.get("authenticatorData").isString()
+                ? Base64Url.decode(response.get("authenticatorData").asString())
+                : null;
         JsonNode attestation = response == null || !response.isObject() ? null : response.get("attestationObject");
         try {
             if (attestation == null || !attestation.isString()) {
@@ -373,7 +450,9 @@ public final class WebAuthnVerifier {
             }
             CborGate.whole(bytes);
             byte[] authData = attestationObjects.extractAuthenticatorData(bytes);
-            if (authData == null || !laidOut(authData) || (reported != null && reported.length > 0 && !MessageDigest.isEqual(authData, reported))) {
+            if (authData == null
+                    || !laidOut(authData)
+                    || (reported != null && reported.length > 0 && !MessageDigest.isEqual(authData, reported))) {
                 return null;
             }
             return new Registration(bytes, true);
@@ -426,8 +505,7 @@ public final class WebAuthnVerifier {
     }
 
     /** The client data's fields this site reads (WebAuthn 7.1, steps 7 to 11). */
-    private record ClientData(String type, String challenge, String origin, boolean crossOrigin) {
-    }
+    private record ClientData(String type, String challenge, String origin, boolean crossOrigin) {}
 
     /** The client data JSON, read strictly; null when it is not WebAuthn's. */
     private static ClientData clientData(byte[] json) {
@@ -443,12 +521,20 @@ public final class WebAuthnVerifier {
         JsonNode type = data.get("type");
         JsonNode challenge = data.get("challenge");
         JsonNode origin = data.get("origin");
-        if (type == null || !type.isString() || challenge == null || !challenge.isString() || origin == null || !origin.isString()) {
+        if (type == null
+                || !type.isString()
+                || challenge == null
+                || !challenge.isString()
+                || origin == null
+                || !origin.isString()) {
             return null;
         }
         JsonNode crossOrigin = data.get("crossOrigin");
-        return new ClientData(type.asString(), challenge.asString(), origin.asString(),
-            crossOrigin != null && crossOrigin.isBoolean() && crossOrigin.booleanValue());
+        return new ClientData(
+                type.asString(),
+                challenge.asString(),
+                origin.asString(),
+                crossOrigin != null && crossOrigin.isBoolean() && crossOrigin.booleanValue());
     }
 
     private static ServerProperty serverProperty(List<String> origins, String rpId, byte[] challenge) {
@@ -501,7 +587,8 @@ public final class WebAuthnVerifier {
          * is not exactly a configured text, is named {@code origin}: the exact origin comes before the relying party,
          * presence, verification and the signature, as it always did here.
          */
-        WebAuthnVerdict refused(VerificationException refusal, AuthenticatorFlags flags, long signCount, boolean originExact) {
+        WebAuthnVerdict refused(
+                VerificationException refusal, AuthenticatorFlags flags, long signCount, boolean originExact) {
             String failed = checkOf(refusal);
             if (!originExact && !List.of("type", "challenge", "origin").contains(failed)) {
                 checks.put("type", true);
@@ -522,7 +609,11 @@ public final class WebAuthnVerifier {
                     }
                 }
             }
-            return fail(failed, flags, signCount, failed.equals(LIBRARY_CHECK) ? refusal.getClass().getSimpleName() : null);
+            return fail(
+                    failed,
+                    flags,
+                    signCount,
+                    failed.equals(LIBRARY_CHECK) ? refusal.getClass().getSimpleName() : null);
         }
 
         WebAuthnVerdict fail(String failed, AuthenticatorFlags flags, long signCount, String detail) {
@@ -533,11 +624,18 @@ public final class WebAuthnVerifier {
 
         /** Nothing could be read. */
         WebAuthnVerdict verdict(AuthenticatorFlags flags, WebAuthnVerdict.RegisteredCredential credential) {
-            return new WebAuthnVerdict(false, checks, flags == null ? AuthenticatorFlags.NONE : flags, 0, order.get(0),
-                REASONS.get(order.get(0)), credential);
+            return new WebAuthnVerdict(
+                    false,
+                    checks,
+                    flags == null ? AuthenticatorFlags.NONE : flags,
+                    0,
+                    order.get(0),
+                    REASONS.get(order.get(0)),
+                    credential);
         }
 
-        WebAuthnVerdict passed(AuthenticatorFlags flags, long signCount, WebAuthnVerdict.RegisteredCredential credential) {
+        WebAuthnVerdict passed(
+                AuthenticatorFlags flags, long signCount, WebAuthnVerdict.RegisteredCredential credential) {
             for (Map.Entry<String, Boolean> check : checks.entrySet()) {
                 if (!check.getValue()) {
                     // A check this class forgot to mark: fail closed, never a valid verdict over an unmade check.
@@ -554,7 +652,8 @@ public final class WebAuthnVerifier {
             return "";
         }
         String hex = HexFormat.of().formatHex(bytes);
-        return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" + hex.substring(12, 16) + "-" + hex.substring(16, 20) + "-" + hex.substring(20);
+        return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" + hex.substring(12, 16) + "-"
+                + hex.substring(16, 20) + "-" + hex.substring(20);
     }
 
     static byte[] sha256(byte[] bytes) {

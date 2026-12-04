@@ -21,19 +21,43 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.TestPropertySource;
 
 /** An application's {@code PasskeysApi} bean replaces the binding's. */
-@SpringBootTest(classes = {PasskeysMvcTestApp.class, MvcPasskeysApiOverrideTest.Mine.class}, properties = "spring.main.web-application-type=servlet")
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = "datum.webauthn.allow-memory-stores=true")
+@SpringBootTest(
+        classes = {PasskeysMvcTestApp.class, MvcPasskeysApiOverrideTest.Mine.class},
+        properties = "spring.main.web-application-type=servlet")
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = "datum.webauthn.allow-memory-stores=true")
 class MvcPasskeysApiOverrideTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Mine {
 
         @Bean
-        PasskeysApi applicationApi(WebAuthnSettings settings, RegistrationCeremony ceremony, PasskeyChallenges challenges, PasskeyRepository passkeys,
-                                   PasskeyUseStore uses, WebAuthnVerifier verifier, FormSigningSource forms, PasskeySubjectResolver subjects,
-                                   PasskeyThrottle throttle, DatumJsonMapper json) {
-            return new PasskeysApi(settings, new PasskeysApi.Options(false, ""), ceremony, challenges, passkeys, uses, verifier, forms, subjects,
-                throttle, json, null, Clock.systemUTC());
+        PasskeysApi applicationApi(
+                WebAuthnSettings settings,
+                RegistrationCeremony ceremony,
+                PasskeyChallenges challenges,
+                PasskeyRepository passkeys,
+                PasskeyUseStore uses,
+                WebAuthnVerifier verifier,
+                FormSigningSource forms,
+                PasskeySubjectResolver subjects,
+                PasskeyThrottle throttle,
+                DatumJsonMapper json) {
+            return new PasskeysApi(
+                    settings,
+                    new PasskeysApi.Options(false, ""),
+                    ceremony,
+                    challenges,
+                    passkeys,
+                    uses,
+                    verifier,
+                    forms,
+                    subjects,
+                    throttle,
+                    json,
+                    null,
+                    Clock.systemUTC());
         }
     }
 

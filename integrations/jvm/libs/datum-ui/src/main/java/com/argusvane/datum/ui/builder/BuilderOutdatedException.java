@@ -33,15 +33,19 @@ public class BuilderOutdatedException extends FormOutdatedException implements E
     /** The definition moved on: the builder's wording, with its version. */
     public static BuilderOutdatedException definition(String currentSha256, String version) {
         String shown = version == null ? "" : version;
-        return new BuilderOutdatedException(currentSha256, version,
-            "The form was changed since this page loaded: it is now version " + shown
-                + ". Download this copy if you want to keep it, then reload the page to get the current form.");
+        return new BuilderOutdatedException(
+                currentSha256,
+                version,
+                "The form was changed since this page loaded: it is now version " + shown
+                        + ". Download this copy if you want to keep it, then reload the page to get the current form.");
     }
 
     /** The translations moved on. */
     public static BuilderOutdatedException catalog(String currentEtag) {
-        return new BuilderOutdatedException(currentEtag, null,
-            "The translations were changed since this page loaded. Reload the page to get the current ones, then make your changes again.");
+        return new BuilderOutdatedException(
+                currentEtag,
+                null,
+                "The translations were changed since this page loaded. Reload the page to get the current ones, then make your changes again.");
     }
 
     @Override

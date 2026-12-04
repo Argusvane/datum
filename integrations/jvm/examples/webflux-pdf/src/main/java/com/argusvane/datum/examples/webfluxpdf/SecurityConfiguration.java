@@ -48,34 +48,46 @@ class SecurityConfiguration {
     private static final String CHALLENGE = "Basic realm=\"Datum forms\"";
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
+    SecurityWebFilterChain securityWebFilterChain(
+            ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
         DatumServerSecurityRecipes recipes = responses.recipes();
         // CSRF on the builder's writes (POST /api/forms, PUT /api/forms/{key} and its translations), and on a DELETE
         // under /api/forms should the application add one.
-        OrServerWebExchangeMatcher builderWrites = new OrServerWebExchangeMatcher(datum.builderWrites(),
-            ServerWebExchangeMatchers.pathMatchers(HttpMethod.DELETE, "/api/forms/**"));
-        return http
-            .authorizeExchange(exchanges -> exchanges
-                // The timestamp server answers callers on this machine only: access is the
-                // chain's, the matcher follows datum.tsa.path, and the rule reads the socket's peer address.
-                .matchers(datum.tsa()).access(loopbackOnly())
-                .matchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect()).hasRole("FORM_ADMIN")
-                .anyExchange().permitAll())
-            // The glue's cookie CSRF recipe, required on the builder's writes only; WebFlux's CsrfSpec keeps its own
-            // plain-text 403 unless it is given Datum's denied handler too, which the recipe does.
-            .csrf(recipes.csrfForGlue(builderWrites))
-            .addFilterAfter(recipes.csrfCookieFilter(), SecurityWebFiltersOrder.CSRF)
-            .httpBasic(Customizer.withDefaults())
-            .exceptionHandling(exceptions -> {
-                recipes.exceptionHandling(datum.all(), CHALLENGE).customize(exceptions);
-                // A remote caller of /tsa is anonymous, and Spring Security sends an anonymous refusal to the entry point (a
-                // 401 asking for credentials that would not help): answer it as the 403 access.denied it is.
-                exceptions.authenticationEntryPoint(new DelegatingServerAuthenticationEntryPoint(List.of(
-                    new DelegatingServerAuthenticationEntryPoint.DelegateEntry(datum.tsa(),
-                        (exchange, failure) -> responses.accessDeniedHandler().handle(exchange, new AccessDeniedException("This timestamp server answers callers on this machine only."))),
-                    new DelegatingServerAuthenticationEntryPoint.DelegateEntry(datum.all(), responses.authenticationEntryPoint(CHALLENGE)))));
-            })
-            .build();
+        OrServerWebExchangeMatcher builderWrites = new OrServerWebExchangeMatcher(
+                datum.builderWrites(), ServerWebExchangeMatchers.pathMatchers(HttpMethod.DELETE, "/api/forms/**"));
+        return http.authorizeExchange(exchanges -> exchanges
+                        // The timestamp server answers callers on this machine only: access is the
+                        // chain's, the matcher follows datum.tsa.path, and the rule reads the socket's peer address.
+                        .matchers(datum.tsa())
+                        .access(loopbackOnly())
+                        .matchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect())
+                        .hasRole("FORM_ADMIN")
+                        .anyExchange()
+                        .permitAll())
+                // The glue's cookie CSRF recipe, required on the builder's writes only; WebFlux's CsrfSpec keeps its
+                // own
+                // plain-text 403 unless it is given Datum's denied handler too, which the recipe does.
+                .csrf(recipes.csrfForGlue(builderWrites))
+                .addFilterAfter(recipes.csrfCookieFilter(), SecurityWebFiltersOrder.CSRF)
+                .httpBasic(Customizer.withDefaults())
+                .exceptionHandling(exceptions -> {
+                    recipes.exceptionHandling(datum.all(), CHALLENGE).customize(exceptions);
+                    // A remote caller of /tsa is anonymous, and Spring Security sends an anonymous refusal to the entry
+                    // point (a
+                    // 401 asking for credentials that would not help): answer it as the 403 access.denied it is.
+                    exceptions.authenticationEntryPoint(new DelegatingServerAuthenticationEntryPoint(List.of(
+                            new DelegatingServerAuthenticationEntryPoint.DelegateEntry(
+                                    datum.tsa(),
+                                    (exchange, failure) -> responses
+                                            .accessDeniedHandler()
+                                            .handle(
+                                                    exchange,
+                                                    new AccessDeniedException(
+                                                            "This timestamp server answers callers on this machine only."))),
+                            new DelegatingServerAuthenticationEntryPoint.DelegateEntry(
+                                    datum.all(), responses.authenticationEntryPoint(CHALLENGE)))));
+                })
+                .build();
     }
 
     /**
@@ -84,16 +96,25 @@ class SecurityConfiguration {
      * looks local, so a deployment that sits behind one sets {@code datum.tsa.access=clients} instead and drops this rule.
      */
     static ReactiveAuthorizationManager<AuthorizationContext> loopbackOnly() {
-        ReactiveAuthorizationManager<AuthorizationContext> ipv4 = IpAddressReactiveAuthorizationManager.hasIpAddress("127.0.0.0/8");
-        ReactiveAuthorizationManager<AuthorizationContext> ipv6 = IpAddressReactiveAuthorizationManager.hasIpAddress("::1");
-        return (authentication, context) -> ipv4.authorize(authentication, context).filter(AuthorizationResult::isGranted)
-            .switchIfEmpty(Mono.defer(() -> ipv6.authorize(authentication, context)));
+        ReactiveAuthorizationManager<AuthorizationContext> ipv4 =
+                IpAddressReactiveAuthorizationManager.hasIpAddress("127.0.0.0/8");
+        ReactiveAuthorizationManager<AuthorizationContext> ipv6 =
+                IpAddressReactiveAuthorizationManager.hasIpAddress("::1");
+        return (authentication, context) -> ipv4.authorize(authentication, context)
+                .filter(AuthorizationResult::isGranted)
+                .switchIfEmpty(Mono.defer(() -> ipv6.authorize(authentication, context)));
     }
 
     @Bean
     MapReactiveUserDetailsService users() {
         return new MapReactiveUserDetailsService(
-            User.withUsername("author").password("{noop}author").roles("FORM_ADMIN").build(),
-            User.withUsername("viewer").password("{noop}viewer").roles("USER").build());
+                User.withUsername("author")
+                        .password("{noop}author")
+                        .roles("FORM_ADMIN")
+                        .build(),
+                User.withUsername("viewer")
+                        .password("{noop}viewer")
+                        .roles("USER")
+                        .build());
     }
 }

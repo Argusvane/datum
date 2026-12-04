@@ -15,8 +15,10 @@ public class JdbcTestBeans {
     /** The stores take the DataSource (on Spring's JDBC). */
     @Bean
     javax.sql.DataSource dataSource() {
-        DriverManagerDataSource source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
-        new ResourceDatabasePopulator(new ClassPathResource("META-INF/datum/db/migration/h2/V400__datum_webauthn.sql")).execute(source);
+        DriverManagerDataSource source =
+                new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        new ResourceDatabasePopulator(new ClassPathResource("META-INF/datum/db/migration/h2/V400__datum_webauthn.sql"))
+                .execute(source);
         return source;
     }
 

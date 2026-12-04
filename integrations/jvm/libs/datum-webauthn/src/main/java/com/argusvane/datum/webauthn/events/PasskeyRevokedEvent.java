@@ -17,5 +17,4 @@ import java.time.Instant;
  *     stored submission names it, so what it signed can be checked again
  * @param at when
  */
-public record PasskeyRevokedEvent(String credentialId, String owner, String by, boolean deleted, Instant at) {
-}
+public record PasskeyRevokedEvent(String credentialId, String owner, String by, boolean deleted, Instant at) {}

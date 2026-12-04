@@ -40,6 +40,6 @@ public class DatumMvcExceptionHandler {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(response.status());
         response.headers().forEach(builder::header);
         return builder.contentType(MediaType.parseMediaType(response.contentType()))
-            .body(response.bodyBytes(json.mapper()));
+                .body(response.bodyBytes(json.mapper()));
     }
 }

@@ -1,11 +1,11 @@
 package com.argusvane.datum.examples.submissions;
 
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.spring.DatumSandboxLifecycle;
 import com.argusvane.datum.submissions.service.FormRef;
 import com.argusvane.datum.submissions.service.SubmissionOutcome;
 import com.argusvane.datum.submissions.service.SubmissionService;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
-import com.argusvane.datum.sandbox.spring.DatumSandboxLifecycle;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -48,8 +48,8 @@ public class QueuedSubmissions implements SmartLifecycle {
      * What the queue holds: a parsed document or a message's bytes, the submission key it was sent under (a broker's
      * message id, the same when the broker delivers it again), and where its outcome goes.
      */
-    private record Message(JsonNode document, byte[] bytes, String submissionKey, CompletableFuture<SubmissionOutcome> outcome) {
-    }
+    private record Message(
+            JsonNode document, byte[] bytes, String submissionKey, CompletableFuture<SubmissionOutcome> outcome) {}
 
     private static final SubmissionContext CONTEXT = SubmissionContext.of(SubmissionContext.BUS);
 
@@ -125,8 +125,12 @@ public class QueuedSubmissions implements SmartLifecycle {
             }
             try {
                 Object read = read(message);
-                SubmissionOutcome outcome = read instanceof SubmissionOutcome refused ? refused
-                    : service.submit(FormRef.fromDocument(), (JsonNode) read, CONTEXT.withSubmissionKey(message.submissionKey()));
+                SubmissionOutcome outcome = read instanceof SubmissionOutcome refused
+                        ? refused
+                        : service.submit(
+                                FormRef.fromDocument(),
+                                (JsonNode) read,
+                                CONTEXT.withSubmissionKey(message.submissionKey()));
                 LOG.info("Queued submission judged: {}.", outcome.getClass().getSimpleName());
                 message.outcome().complete(outcome);
             } catch (RuntimeException e) {

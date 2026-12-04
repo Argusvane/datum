@@ -1,7 +1,5 @@
 package com.argusvane.datum.pdf.spring;
 
-import com.argusvane.datum.pdf.PdfFonts;
-import com.argusvane.datum.pdf.SealPreset;
 import com.argusvane.datum.pdf.config.PdfSettings;
 import com.argusvane.datum.springweb.spring.SpringResources;
 import java.time.Duration;
@@ -74,11 +72,28 @@ public class DatumPdfProperties {
     /** These properties as the library's settings; a test holds the defaults equal. */
     public PdfSettings toSettings() {
         Tsa tsa = signing.getTsa();
-        return new PdfSettings(enabled, fonts,
-            new PdfSettings.Signing(SpringResources.handle(signing.getRetiredCertificates()), SpringResources.handle(signing.getTrustAnchors()),
-                new PdfSettings.Tsa(tsa.getUrl(), tsa.getTimeout(), tsa.getBearerToken(), tsa.getBasicUser(), tsa.getBasicPassword(), tsa.getPolicy())),
-            new PdfSettings.Seal(seal.isEnabled(), seal.getLayouts(), seal.getCertify(), seal.isTimestamp(), seal.getReason(), seal.getLocation(),
-                seal.getVisible(), seal.isPostedAnswers()));
+        return new PdfSettings(
+                enabled,
+                fonts,
+                new PdfSettings.Signing(
+                        SpringResources.handle(signing.getRetiredCertificates()),
+                        SpringResources.handle(signing.getTrustAnchors()),
+                        new PdfSettings.Tsa(
+                                tsa.getUrl(),
+                                tsa.getTimeout(),
+                                tsa.getBearerToken(),
+                                tsa.getBasicUser(),
+                                tsa.getBasicPassword(),
+                                tsa.getPolicy())),
+                new PdfSettings.Seal(
+                        seal.isEnabled(),
+                        seal.getLayouts(),
+                        seal.getCertify(),
+                        seal.isTimestamp(),
+                        seal.getReason(),
+                        seal.getLocation(),
+                        seal.getVisible(),
+                        seal.isPostedAnswers()));
     }
 
     /** {@code datum.pdf.signing.*}: the server's key and what verification trusts. */

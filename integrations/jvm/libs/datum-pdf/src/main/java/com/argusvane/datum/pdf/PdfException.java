@@ -45,7 +45,8 @@ public class PdfException extends DatumException {
     private final String kernelCode;
     private final String kernelMessage;
 
-    public PdfException(String code, int httpStatus, String message, String kernelCode, String kernelMessage, Throwable cause) {
+    public PdfException(
+            String code, int httpStatus, String message, String kernelCode, String kernelMessage, Throwable cause) {
         super(code, httpStatus, message, cause);
         this.kernelCode = kernelCode;
         this.kernelMessage = kernelMessage;
@@ -59,7 +60,8 @@ public class PdfException extends DatumException {
      */
     public static PdfException kernel(String kernelCode, String kernelMessage) {
         String code = kernelCode == null || kernelCode.isBlank() ? "internal" : kernelCode;
-        return new PdfException(code, 500, "The PDF program refused the request (" + code + ").", code, kernelMessage, null);
+        return new PdfException(
+                code, 500, "The PDF program refused the request (" + code + ").", code, kernelMessage, null);
     }
 
     /**
@@ -90,7 +92,8 @@ public class PdfException extends DatumException {
 
     /** A fill asked of a layout that is not a template layout (its kind is not {@code template}). */
     public static PdfException layoutNotTemplate() {
-        return new PdfException(LAYOUT_NOT_TEMPLATE, 400, "The layout to fill is not a template layout.", null, null, null);
+        return new PdfException(
+                LAYOUT_NOT_TEMPLATE, 400, "The layout to fill is not a template layout.", null, null, null);
     }
 
     /**
@@ -99,8 +102,13 @@ public class PdfException extends DatumException {
      * stay on {@link #kernelCode()} and {@link #kernelMessage()} for the log.
      */
     public static PdfException unreadable(PdfException refused) {
-        return new PdfException(UNREADABLE, 400, "The PDF cannot be read for verification.", refused.kernelCode(), refused.kernelMessage(),
-            refused);
+        return new PdfException(
+                UNREADABLE,
+                400,
+                "The PDF cannot be read for verification.",
+                refused.kernelCode(),
+                refused.kernelMessage(),
+                refused);
     }
 
     /** A file to verify that is not a PDF. */

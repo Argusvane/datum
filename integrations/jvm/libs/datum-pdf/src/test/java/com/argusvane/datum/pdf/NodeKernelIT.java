@@ -13,7 +13,9 @@ class NodeKernelIT extends KernelScenarios {
 
     @Override
     GuestRuntime engine() {
-        assumeTrue(NodeGuestRuntime.available(), "No node 18+ on the PATH: the Node-evaluated kernel scenarios are skipped.");
+        assumeTrue(
+                NodeGuestRuntime.available(),
+                "No node 18+ on the PATH: the Node-evaluated kernel scenarios are skipped.");
         return new NodeGuestRuntime();
     }
 }

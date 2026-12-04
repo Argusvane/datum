@@ -1,33 +1,32 @@
 package com.argusvane.datum.submissions.web;
 
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.Program;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
-import com.argusvane.datum.submissions.spi.AcceptedSubmission;
-import com.argusvane.datum.submissions.spi.PreCheckDecision;
-import com.argusvane.datum.submissions.spi.SubmissionPreCheck;
-import com.argusvane.datum.submissions.spi.SubmissionHandler;
-import com.argusvane.datum.submissions.spi.SubmissionReceipt;
-import com.argusvane.datum.submissions.spi.SubmissionThrottle;
-import com.argusvane.datum.submissions.spi.ThrottleDecision;
-import com.argusvane.datum.submissions.spi.ThrottleKey;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
+import com.argusvane.datum.sandbox.wasi.GuestRun;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
 import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
 import com.argusvane.datum.springweb.webflux.DatumExchangeMatchers;
 import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
-import com.argusvane.datum.sandbox.wasi.GuestRun;
+import com.argusvane.datum.submissions.spi.AcceptedSubmission;
+import com.argusvane.datum.submissions.spi.PreCheckDecision;
+import com.argusvane.datum.submissions.spi.SubmissionHandler;
+import com.argusvane.datum.submissions.spi.SubmissionPreCheck;
+import com.argusvane.datum.submissions.spi.SubmissionReceipt;
+import com.argusvane.datum.submissions.spi.SubmissionThrottle;
+import com.argusvane.datum.submissions.spi.ThrottleDecision;
+import com.argusvane.datum.submissions.spi.ThrottleKey;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
@@ -69,18 +68,20 @@ public class WebTestBeans {
 
         public final TestRuntime runtime = new TestRuntime();
         public final com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore remembered =
-            new com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore(100);
+                new com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore(100);
         public final List<AcceptedSubmission> handled = new CopyOnWriteArrayList<>();
         public volatile Duration throttled;
         /** The address limit closed for this long, or null while it is open. */
         public volatile Duration addressThrottled;
         /** The addresses the address limit counted, and the per-form keys the throttle checked, in order. */
         public final List<String> addressesCounted = new CopyOnWriteArrayList<>();
+
         public final List<ThrottleKey> formsChecked = new CopyOnWriteArrayList<>();
         /** What the host context provider does: nothing (no context), the principal's role, or throw. */
         public volatile String hostContext = "off";
         /** The requests the host context provider was asked about. */
-        public final List<com.argusvane.datum.submissions.spi.HostContextRequest> hostContextAsked = new CopyOnWriteArrayList<>();
+        public final List<com.argusvane.datum.submissions.spi.HostContextRequest> hostContextAsked =
+                new CopyOnWriteArrayList<>();
 
         public void reset() {
             hostContext = "off";
@@ -124,7 +125,8 @@ public class WebTestBeans {
                         if (delegate.terminate != null) {
                             // The host cancelled the run: the same cut-short run the delegate gives a validation.
                             String started = Frame.marker(text.substring(0, 32), "started") + "\n";
-                            return new RunOutput(delegate.terminate, -1, started.getBytes(StandardCharsets.UTF_8), null, null);
+                            return new RunOutput(
+                                    delegate.terminate, -1, started.getBytes(StandardCharsets.UTF_8), null, null);
                         }
                         if ("inspect-throws".equals(id)) {
                             // A kernel that refuses: a non-zero exit with a reason on stderr.
@@ -136,7 +138,7 @@ public class WebTestBeans {
                         answer.put("inspected", id);
                         String nonce = text.substring(0, 32);
                         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n"
-                            + StrictJson.encode(answer) + "\n" + Frame.marker(nonce, "end") + "\n";
+                                + StrictJson.encode(answer) + "\n" + Frame.marker(nonce, "end") + "\n";
                         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
                     }
                 } catch (StrictJson.NotJsonException e) {
@@ -161,8 +163,10 @@ public class WebTestBeans {
     SubmissionHandler recordingHandler(Probe probe) {
         return submission -> {
             probe.handled.add(submission);
-            return new SubmissionReceipt("id-" + probe.handled.size(), "CONTACT-" + probe.handled.size(),
-                JsonNodeFactory.instance.objectNode().put("title", "Thanks"));
+            return new SubmissionReceipt(
+                    "id-" + probe.handled.size(),
+                    "CONTACT-" + probe.handled.size(),
+                    JsonNodeFactory.instance.objectNode().put("title", "Thanks"));
         };
     }
 
@@ -183,8 +187,7 @@ public class WebTestBeans {
             }
 
             @Override
-            public void record(ThrottleKey key) {
-            }
+            public void record(ThrottleKey key) {}
 
             @Override
             public ThrottleDecision checkAddress(String address) {
@@ -205,10 +208,14 @@ public class WebTestBeans {
      */
     @Bean
     SubmissionPreCheck outsiderMayNotUseContact() {
-        return incoming -> incoming.principal() != null && "outsider".equals(incoming.principal().getName())
-            && "contact".equals(incoming.formKey()) ? PreCheckDecision.Reject.of("access.denied")
-            : incoming.principal() != null && "spammer".equals(incoming.principal().getName())
-                ? new PreCheckDecision.Reject("spam.honeypot", "No.") : PreCheckDecision.ALLOW;
+        return incoming -> incoming.principal() != null
+                        && "outsider".equals(incoming.principal().getName())
+                        && "contact".equals(incoming.formKey())
+                ? PreCheckDecision.Reject.of("access.denied")
+                : incoming.principal() != null
+                                && "spammer".equals(incoming.principal().getName())
+                        ? new PreCheckDecision.Reject("spam.honeypot", "No.")
+                        : PreCheckDecision.ALLOW;
     }
 
     /**
@@ -237,7 +244,10 @@ public class WebTestBeans {
     /** The application's status for its own refusal code: the binding hands it to the receiver. */
     @Bean
     com.argusvane.datum.submissions.receiver.PreCheckStatuses honeypotIs451() {
-        return code -> code.equals("spam.honeypot") ? 451 : com.argusvane.datum.submissions.receiver.PreCheckStatuses.standard().statusOf(code);
+        return code -> code.equals("spam.honeypot")
+                ? 451
+                : com.argusvane.datum.submissions.receiver.PreCheckStatuses.standard()
+                        .statusOf(code);
     }
 
     /** The caller of a request: {@code X-User} (or {@code tester}) with every authority less the ones {@code X-Deny} names. */
@@ -246,7 +256,8 @@ public class WebTestBeans {
         if (denied != null) {
             authorities.removeAll(List.of(denied.split(",")));
         }
-        return new TestingAuthenticationToken(user == null ? "tester" : user, "n/a", authorities.toArray(String[]::new));
+        return new TestingAuthenticationToken(
+                user == null ? "tester" : user, "n/a", authorities.toArray(String[]::new));
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -255,25 +266,33 @@ public class WebTestBeans {
     static class ServletSecurity {
 
         @Bean
-        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
-            return http
-                .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(datum.submissions()).hasAuthority("submit")
-                    .requestMatchers(datum.validate()).hasAuthority("validate")
-                    .requestMatchers(datum.dryRun()).hasAuthority("test")
-                    .requestMatchers(datum.inspect()).hasAuthority("build")
-                    .anyRequest().permitAll())
-                .csrf(csrf -> csrf.disable())
-                .addFilterBefore(new OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                        throws jakarta.servlet.ServletException, java.io.IOException {
-                        SecurityContextHolder.setContext(new SecurityContextImpl(caller(request.getHeader("X-User"), request.getHeader("X-Deny"))));
-                        chain.doFilter(request, response);
-                    }
-                }, AuthorizationFilter.class)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses)
+                throws Exception {
+            return http.authorizeHttpRequests(requests -> requests.requestMatchers(datum.submissions())
+                            .hasAuthority("submit")
+                            .requestMatchers(datum.validate())
+                            .hasAuthority("validate")
+                            .requestMatchers(datum.dryRun())
+                            .hasAuthority("test")
+                            .requestMatchers(datum.inspect())
+                            .hasAuthority("build")
+                            .anyRequest()
+                            .permitAll())
+                    .csrf(csrf -> csrf.disable())
+                    .addFilterBefore(
+                            new OncePerRequestFilter() {
+                                @Override
+                                protected void doFilterInternal(
+                                        HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                                        throws jakarta.servlet.ServletException, java.io.IOException {
+                                    SecurityContextHolder.setContext(new SecurityContextImpl(
+                                            caller(request.getHeader("X-User"), request.getHeader("X-Deny"))));
+                                    chain.doFilter(request, response);
+                                }
+                            },
+                            AuthorizationFilter.class)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 
@@ -283,21 +302,27 @@ public class WebTestBeans {
     static class ReactiveSecurity {
 
         @Bean
-        SecurityWebFilterChain testChain(ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
+        SecurityWebFilterChain testChain(
+                ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
             WebFilter caller = (exchange, chain) -> chain.filter(exchange)
-                .contextWrite(ReactiveSecurityContextHolder.withAuthentication(caller(
-                    exchange.getRequest().getHeaders().getFirst("X-User"), exchange.getRequest().getHeaders().getFirst("X-Deny"))));
-            return http
-                .authorizeExchange(exchanges -> exchanges
-                    .matchers(datum.submissions()).hasAuthority("submit")
-                    .matchers(datum.validate()).hasAuthority("validate")
-                    .matchers(datum.dryRun()).hasAuthority("test")
-                    .matchers(datum.inspect()).hasAuthority("build")
-                    .anyExchange().permitAll())
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+                    .contextWrite(ReactiveSecurityContextHolder.withAuthentication(caller(
+                            exchange.getRequest().getHeaders().getFirst("X-User"),
+                            exchange.getRequest().getHeaders().getFirst("X-Deny"))));
+            return http.authorizeExchange(exchanges -> exchanges
+                            .matchers(datum.submissions())
+                            .hasAuthority("submit")
+                            .matchers(datum.validate())
+                            .hasAuthority("validate")
+                            .matchers(datum.dryRun())
+                            .hasAuthority("test")
+                            .matchers(datum.inspect())
+                            .hasAuthority("build")
+                            .anyExchange()
+                            .permitAll())
+                    .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                    .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 }

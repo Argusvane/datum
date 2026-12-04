@@ -45,8 +45,7 @@ public interface SubmissionThrottle {
     }
 
     /** Counts one request from the address ({@link #checkAddress}). The default counts nothing. */
-    default void recordAddress(String address) {
-    }
+    default void recordAddress(String address) {}
 
     /**
      * The address limit as every route applies it: the address counted as {@link CountedAddress} counts it, checked, and
@@ -57,7 +56,8 @@ public interface SubmissionThrottle {
      * @param remoteAddress the client address as the request gives it, or null
      * @return the refusal, or null when the request may go on
      */
-    static ThrottleDecision.@Nullable Deny admitAddress(@Nullable SubmissionThrottle throttle, @Nullable String remoteAddress) {
+    static ThrottleDecision.@Nullable Deny admitAddress(
+            @Nullable SubmissionThrottle throttle, @Nullable String remoteAddress) {
         if (throttle == null || remoteAddress == null || remoteAddress.isEmpty()) {
             return null;
         }

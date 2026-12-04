@@ -33,18 +33,20 @@ class JdbcDefinitionSnapshotStoreTest {
     void jdbcStoreOnH2WithTheMigrationApplied() throws IOException {
         JdbcTemplate jdbc = h2();
         applyMigration(jdbc, "h2");
-        JdbcDefinitionSnapshotStore store = new JdbcDefinitionSnapshotStore(jdbc.getDataSource(),
-            Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));
+        JdbcDefinitionSnapshotStore store = new JdbcDefinitionSnapshotStore(
+                jdbc.getDataSource(), Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));
 
         DefinitionSnapshotStoreContract.check(store);
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class))
+                .isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT created FROM datum_definition_snapshot WHERE version = '1'", Long.class))
-            .isEqualTo(Instant.parse("2026-10-15T12:00:00Z").toEpochMilli());
+                .isEqualTo(Instant.parse("2026-10-15T12:00:00Z").toEpochMilli());
         // The stored text is the canonical JSON the hash was taken over.
         String sha = CanonicalJson.digest(DefinitionSnapshotStoreContract.definition("1"));
-        assertThat(jdbc.queryForObject("SELECT definition FROM datum_definition_snapshot WHERE sha256 = ?", String.class, sha))
-            .isEqualTo(CanonicalJson.serialize(DefinitionSnapshotStoreContract.definition("1")));
+        assertThat(jdbc.queryForObject(
+                        "SELECT definition FROM datum_definition_snapshot WHERE sha256 = ?", String.class, sha))
+                .isEqualTo(CanonicalJson.serialize(DefinitionSnapshotStoreContract.definition("1")));
     }
 
     /** Instances racing to record one version all succeed: the loser's duplicate key (Spring's DuplicateKeyException) is "already there". */
@@ -73,7 +75,8 @@ class JdbcDefinitionSnapshotStoreTest {
             pool.shutdown();
             assertThat(store.find("f", sha)).isPresent();
         }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class)).isEqualTo(20);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class))
+                .isEqualTo(20);
     }
 
     @Test
@@ -91,10 +94,18 @@ class JdbcDefinitionSnapshotStoreTest {
 
     /** Applies the shipped script (datum-forms' jar) the way Flyway would: statement by statement. */
     static void applyMigration(JdbcTemplate jdbc, String dialect) throws IOException {
-        String script = new String(JdbcDefinitionSnapshotStoreTest.class.getClassLoader()
-            .getResourceAsStream("META-INF/datum/db/migration/" + dialect + "/V100__datum_forms.sql").readAllBytes(), StandardCharsets.UTF_8);
+        String script = new String(
+                JdbcDefinitionSnapshotStoreTest.class
+                        .getClassLoader()
+                        .getResourceAsStream("META-INF/datum/db/migration/" + dialect + "/V100__datum_forms.sql")
+                        .readAllBytes(),
+                StandardCharsets.UTF_8);
         for (String statement : script.split(";")) {
-            String sql = statement.lines().filter(line -> !line.strip().startsWith("--")).reduce("", (a, b) -> a + "\n" + b).strip();
+            String sql = statement
+                    .lines()
+                    .filter(line -> !line.strip().startsWith("--"))
+                    .reduce("", (a, b) -> a + "\n" + b)
+                    .strip();
             if (!sql.isEmpty()) {
                 jdbc.execute(sql);
             }

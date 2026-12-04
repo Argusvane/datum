@@ -13,8 +13,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
@@ -47,6 +47,7 @@ public class PasskeysTestBeans {
         final List<String> seen = new CopyOnWriteArrayList<>();
         /** The address limit closed for this long, or null while it is open; the addresses it counted. */
         final AtomicReference<Duration> addressWait = new AtomicReference<>();
+
         final List<String> addresses = new CopyOnWriteArrayList<>();
 
         @Override
@@ -92,14 +93,18 @@ public class PasskeysTestBeans {
     com.argusvane.datum.webauthn.RegistrationCustomizer tenantRegistrationPolicy() {
         return draft -> {
             String name = draft.asking().name();
-            if ("closed".equals(name) && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.CHALLENGE) {
-                throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden("tenant.closed", "Passkeys are closed for your organization.");
+            if ("closed".equals(name)
+                    && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.CHALLENGE) {
+                throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden(
+                        "tenant.closed", "Passkeys are closed for your organization.");
             }
             if ("hook-down".equals(name)) {
                 throw new IllegalStateException("the tenant directory is down /secret/path");
             }
-            if ("tenant-conflict".equals(draft.label()) && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.REGISTER) {
-                throw com.argusvane.datum.core.hooks.HookRefusedException.conflict("tenant.limit", "Your organization has its passkeys already.");
+            if ("tenant-conflict".equals(draft.label())
+                    && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.REGISTER) {
+                throw com.argusvane.datum.core.hooks.HookRefusedException.conflict(
+                        "tenant.limit", "Your organization has its passkeys already.");
             }
         };
     }
@@ -111,9 +116,12 @@ public class PasskeysTestBeans {
                 throw new IllegalStateException("the AAGUID registry is down /secret/path");
             }
             return "policy-refuses".equals(passkey.label())
-                ? List.of(com.argusvane.datum.core.hooks.HookProblem.at("aaguid", "passkey.aaguid", "This authenticator is not on the allow-list."),
-                    com.argusvane.datum.core.hooks.HookProblem.of("passkey.attestation", "This attestation format is not accepted."))
-                : List.of();
+                    ? List.of(
+                            com.argusvane.datum.core.hooks.HookProblem.at(
+                                    "aaguid", "passkey.aaguid", "This authenticator is not on the allow-list."),
+                            com.argusvane.datum.core.hooks.HookProblem.of(
+                                    "passkey.attestation", "This attestation format is not accepted."))
+                    : List.of();
         };
     }
 
@@ -134,19 +142,24 @@ public class PasskeysTestBeans {
         @Bean
         org.springframework.boot.web.servlet.FilterRegistrationBean<OncePerRequestFilter> testUserFilter() {
             org.springframework.boot.web.servlet.FilterRegistrationBean<OncePerRequestFilter> registration =
-                new org.springframework.boot.web.servlet.FilterRegistrationBean<>(new OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                        throws ServletException, IOException {
-                        String user = request.getHeader("X-Test-User");
-                        chain.doFilter(user == null ? request : new HttpServletRequestWrapper(request) {
-                            @Override
-                            public Principal getUserPrincipal() {
-                                return named(user);
-                            }
-                        }, response);
-                    }
-                });
+                    new org.springframework.boot.web.servlet.FilterRegistrationBean<>(new OncePerRequestFilter() {
+                        @Override
+                        protected void doFilterInternal(
+                                HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                                throws ServletException, IOException {
+                            String user = request.getHeader("X-Test-User");
+                            chain.doFilter(
+                                    user == null
+                                            ? request
+                                            : new HttpServletRequestWrapper(request) {
+                                                @Override
+                                                public Principal getUserPrincipal() {
+                                                    return named(user);
+                                                }
+                                            },
+                                    response);
+                        }
+                    });
             registration.setOrder(Integer.MIN_VALUE);
             return registration;
         }
@@ -162,7 +175,12 @@ public class PasskeysTestBeans {
                 @Override
                 public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
                     String user = exchange.getRequest().getHeaders().getFirst("X-Test-User");
-                    return chain.filter(user == null ? exchange : exchange.mutate().principal(Mono.just(named(user))).build());
+                    return chain.filter(
+                            user == null
+                                    ? exchange
+                                    : exchange.mutate()
+                                            .principal(Mono.just(named(user)))
+                                            .build());
                 }
             };
         }

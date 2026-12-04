@@ -71,24 +71,25 @@ public final class RestClientTsaTransport implements TsaTransport {
 
     @Override
     public Reply post(URI url, byte[] query, Map<String, String> headers, Duration timeout) {
-        FutureTask<Reply> call = new FutureTask<>(() -> client.post().uri(url)
-            .headers(sent -> headers.forEach(sent::set))
-            .body(query)
-            .exchange((request, response) -> {
-                int status = response.getStatusCode().value();
-                String contentType = response.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
-                // Only a 200 carries a token; any other status is read no further.
-                if (status != 200) {
-                    return new Reply(status, contentType, new byte[0]);
-                }
-                try (InputStream in = response.getBody()) {
-                    byte[] body = in.readNBytes(MAX_REPLY_BYTES + 1);
-                    if (body.length > MAX_REPLY_BYTES) {
-                        throw TsaTransportException.tooLarge(null);
+        FutureTask<Reply> call = new FutureTask<>(() -> client.post()
+                .uri(url)
+                .headers(sent -> headers.forEach(sent::set))
+                .body(query)
+                .exchange((request, response) -> {
+                    int status = response.getStatusCode().value();
+                    String contentType = response.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
+                    // Only a 200 carries a token; any other status is read no further.
+                    if (status != 200) {
+                        return new Reply(status, contentType, new byte[0]);
                     }
-                    return new Reply(status, contentType, body);
-                }
-            }));
+                    try (InputStream in = response.getBody()) {
+                        byte[] body = in.readNBytes(MAX_REPLY_BYTES + 1);
+                        if (body.length > MAX_REPLY_BYTES) {
+                            throw TsaTransportException.tooLarge(null);
+                        }
+                        return new Reply(status, contentType, body);
+                    }
+                }));
         try {
             executor.execute(call);
         } catch (RejectedExecutionException e) {

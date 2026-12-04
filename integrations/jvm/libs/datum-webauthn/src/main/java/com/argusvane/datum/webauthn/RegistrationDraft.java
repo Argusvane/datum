@@ -26,6 +26,7 @@ public final class RegistrationDraft {
 
     /** From the weakest to the strictest. */
     private static final List<String> USER_VERIFICATION = List.of("preferred", "required");
+
     private static final List<String> RESIDENT_KEY = List.of("discouraged", "preferred", "required");
 
     private final Step step;
@@ -35,12 +36,14 @@ public final class RegistrationDraft {
     private String userVerification;
     private String residentKey;
 
-    RegistrationDraft(Step step, PasskeyContext context, PasskeySubject asking, @Nullable String label, String residentKey) {
+    RegistrationDraft(
+            Step step, PasskeyContext context, PasskeySubject asking, @Nullable String label, String residentKey) {
         this.step = Objects.requireNonNull(step, "step");
         this.context = Objects.requireNonNull(context, "context");
         this.asking = Objects.requireNonNull(asking, "asking");
         this.label = label;
-        // The form's word as it is (the options carry it unchanged while no customizer sets one); any word but required is
+        // The form's word as it is (the options carry it unchanged while no customizer sets one); any word but required
+        // is
         // the weakest for the "stricter only" rule (see strictness below).
         this.userVerification = context.userVerification();
         this.residentKey = residentKey;
@@ -87,7 +90,8 @@ public final class RegistrationDraft {
      * @throws IllegalArgumentException for a word other than required or preferred, or one weaker than the value now
      */
     public void userVerification(String word) {
-        // The form's own word may be one outside the list (it is carried as it is); it then ranks as preferred, the weakest.
+        // The form's own word may be one outside the list (it is carried as it is); it then ranks as preferred, the
+        // weakest.
         String now = "required".equals(userVerification) ? "required" : "preferred";
         this.userVerification = atLeast(word, now, USER_VERIFICATION, "user verification");
     }
@@ -115,7 +119,7 @@ public final class RegistrationDraft {
         }
         if (asked < order.indexOf(now)) {
             throw new IllegalArgumentException("The " + what + " may be made stricter than it is now (" + now
-                + ", the policy's or an earlier customizer's), never weaker.");
+                    + ", the policy's or an earlier customizer's), never weaker.");
         }
         return word;
     }

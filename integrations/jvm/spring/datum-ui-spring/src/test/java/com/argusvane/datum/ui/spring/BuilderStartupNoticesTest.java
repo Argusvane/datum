@@ -26,17 +26,22 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class BuilderStartupNoticesTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumSecurityAutoConfiguration.class,
-            DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class, DatumBuilderServiceAutoConfiguration.class,
-            DatumBuilderAutoConfiguration.class))
-        .withPropertyValues("datum.builder.enabled=true");
+            .withConfiguration(AutoConfigurations.of(
+                    DatumWebAutoConfiguration.class,
+                    DatumSecurityAutoConfiguration.class,
+                    DatumFormsAutoConfiguration.class,
+                    DatumUiAutoConfiguration.class,
+                    DatumBuilderServiceAutoConfiguration.class,
+                    DatumBuilderAutoConfiguration.class))
+            .withPropertyValues("datum.builder.enabled=true");
 
     @Test
     void theInMemoryTranslationAndSnapshotStoresAreWarnedAboutInTheStartupReport(CapturedOutput output) {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(output).contains("the translation catalogs it saves are kept in memory")
-                .contains("Datum keeps form definition snapshots in memory");
+            assertThat(output)
+                    .contains("the translation catalogs it saves are kept in memory")
+                    .contains("Datum keeps form definition snapshots in memory");
         });
     }
 
@@ -55,9 +60,13 @@ class BuilderStartupNoticesTest {
             assertThat(context).hasSingleBean(BuilderService.class).hasSingleBean(BuilderApi.class);
         });
         new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumSecurityAutoConfiguration.class,
-                DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class, DatumBuilderAutoConfiguration.class))
-            .withPropertyValues("datum.builder.enabled=true")
-            .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("BuilderService"));
+                .withConfiguration(AutoConfigurations.of(
+                        DatumWebAutoConfiguration.class,
+                        DatumSecurityAutoConfiguration.class,
+                        DatumFormsAutoConfiguration.class,
+                        DatumUiAutoConfiguration.class,
+                        DatumBuilderAutoConfiguration.class))
+                .withPropertyValues("datum.builder.enabled=true")
+                .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("BuilderService"));
     }
 }

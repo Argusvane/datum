@@ -18,8 +18,7 @@ final class Http {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private Http() {
-    }
+    private Http() {}
 
     /** A reply. */
     record Reply(int status, HttpHeaders headers, byte[] body) {
@@ -45,7 +44,8 @@ final class Http {
     /** Headers are name, value pairs. A null body sends none. */
     static Reply mvc(MockMvc mvc, String method, String path, byte[] body, String... headers) {
         try {
-            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), URI.create(path));
+            MockHttpServletRequestBuilder request =
+                    MockMvcRequestBuilders.request(HttpMethod.valueOf(method), URI.create(path));
             for (int i = 0; i + 1 < headers.length; i += 2) {
                 request.header(headers[i], headers[i + 1]);
             }
@@ -65,12 +65,17 @@ final class Http {
     }
 
     static Reply server(int port, String method, String path, byte[] body, String... headers) {
-        WebTestClient client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-        WebTestClient.RequestBodySpec spec = client.method(HttpMethod.valueOf(method)).uri(URI.create("http://localhost:" + port + path));
+        WebTestClient client =
+                WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+        WebTestClient.RequestBodySpec spec =
+                client.method(HttpMethod.valueOf(method)).uri(URI.create("http://localhost:" + port + path));
         for (int i = 0; i + 1 < headers.length; i += 2) {
             spec = spec.header(headers[i], headers[i + 1]);
         }
-        EntityExchangeResult<byte[]> result = (body != null ? spec.bodyValue(body) : spec).exchange().expectBody().returnResult();
+        EntityExchangeResult<byte[]> result = (body != null ? spec.bodyValue(body) : spec)
+                .exchange()
+                .expectBody()
+                .returnResult();
         HttpHeaders out = new HttpHeaders();
         out.addAll(result.getResponseHeaders());
         byte[] answer = result.getResponseBody();

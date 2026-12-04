@@ -6,8 +6,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** No relying-party id or origins: the endpoints answer 503 signing.not_set_up. */
 @MvcApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.rp-id=", "datum.webauthn.origins="})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {"datum.webauthn.allow-memory-stores=true", "datum.webauthn.rp-id=", "datum.webauthn.origins="})
 class MvcNotSetUpPasskeysTest extends NotSetUpContract {
 
     @Autowired

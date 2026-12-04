@@ -44,29 +44,36 @@ public final class TsaWebFluxHandlers {
     }
 
     public Mono<ServerResponse> issue(ServerRequest request) {
-        TsaRequest summary = new TsaRequest(request.headers().firstHeader("Content-Type"), request.headers().firstHeader("Authorization"),
-            request.cookies().keySet(), request.remoteAddress().map(TsaWebFluxHandlers::host).orElse(""),
-            request.headers().contentLength().orElse(-1));
-        return Mono.fromCallable(() -> endpoint.admit(summary)).subscribeOn(scheduler)
-            .flatMap(admission -> {
-                if (!admission.admitted()) {
-                    return response(admission.refusal());
-                }
-                return body(request).flatMap(body -> answer(body, admission.client()));
-            });
+        TsaRequest summary = new TsaRequest(
+                request.headers().firstHeader("Content-Type"),
+                request.headers().firstHeader("Authorization"),
+                request.cookies().keySet(),
+                request.remoteAddress().map(TsaWebFluxHandlers::host).orElse(""),
+                request.headers().contentLength().orElse(-1));
+        return Mono.fromCallable(() -> endpoint.admit(summary))
+                .subscribeOn(scheduler)
+                .flatMap(admission -> {
+                    if (!admission.admitted()) {
+                        return response(admission.refusal());
+                    }
+                    return body(request).flatMap(body -> answer(body, admission.client()));
+                });
     }
 
     private Mono<ServerResponse> answer(Optional<byte[]> body, TsaClient client) {
         if (body.isEmpty()) {
             return response(endpoint.tooLarge());
         }
-        Mono<TsaHttpReply> reply = Mono.fromCallable(() -> endpoint.issue(body.get(), client)).subscribeOn(scheduler);
+        Mono<TsaHttpReply> reply =
+                Mono.fromCallable(() -> endpoint.issue(body.get(), client)).subscribeOn(scheduler);
         return reply.flatMap(TsaWebFluxHandlers::response);
     }
 
     public Mono<ServerResponse> certificate(ServerRequest request) {
-        return Mono.fromCallable(() -> endpoint.certificate(request.queryParam("format").orElse(null)))
-            .subscribeOn(scheduler).flatMap(TsaWebFluxHandlers::response);
+        return Mono.fromCallable(
+                        () -> endpoint.certificate(request.queryParam("format").orElse(null)))
+                .subscribeOn(scheduler)
+                .flatMap(TsaWebFluxHandlers::response);
     }
 
     public Mono<ServerResponse> certificates(ServerRequest request) {
@@ -77,10 +84,10 @@ public final class TsaWebFluxHandlers {
     private Mono<Optional<byte[]>> body(ServerRequest request) {
         int limit = (int) Math.min(Integer.MAX_VALUE - 8, endpoint.maxBody() + 1);
         return DataBufferUtils.join(request.body(BodyExtractors.toDataBuffers()), limit)
-            .map(TsaWebFluxHandlers::bytes)
-            .map(bytes -> bytes.length > endpoint.maxBody() ? Optional.<byte[]>empty() : Optional.of(bytes))
-            .defaultIfEmpty(Optional.of(new byte[0]))
-            .onErrorResume(DataBufferLimitException.class, e -> Mono.just(Optional.empty()));
+                .map(TsaWebFluxHandlers::bytes)
+                .map(bytes -> bytes.length > endpoint.maxBody() ? Optional.<byte[]>empty() : Optional.of(bytes))
+                .defaultIfEmpty(Optional.of(new byte[0]))
+                .onErrorResume(DataBufferLimitException.class, e -> Mono.just(Optional.empty()));
     }
 
     private static byte[] bytes(DataBuffer buffer) {
@@ -100,6 +107,7 @@ public final class TsaWebFluxHandlers {
     private static Mono<ServerResponse> response(TsaHttpReply reply) {
         ServerResponse.BodyBuilder builder = ServerResponse.status(HttpStatusCode.valueOf(reply.status()));
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(reply.contentType())).bodyValue(reply.body());
+        return builder.contentType(MediaType.parseMediaType(reply.contentType()))
+                .bodyValue(reply.body());
     }
 }

@@ -15,12 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OptionItem(
-    String value,
-    JsonNode label,
-    JsonNode description,
-    JsonNode meta,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String value,
+        JsonNode label,
+        JsonNode description,
+        JsonNode meta,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public OptionItem {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

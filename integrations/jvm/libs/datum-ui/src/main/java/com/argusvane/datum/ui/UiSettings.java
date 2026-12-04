@@ -39,8 +39,10 @@ public record UiSettings(boolean builderEnabled, long maxDefinitionBytes) {
 
     public UiSettings {
         if (maxDefinitionBytes < 1 || maxDefinitionBytes > MAX_MAX_DEFINITION_BYTES) {
-            throw new DatumConfigurationException("datum.builder.max-definition-size", "datum.builder.max-definition-size is " + maxDefinitionBytes + "B; it must be from 1B to "
-                + MAX_MAX_DEFINITION_BYTES + "B (64 MiB).");
+            throw new DatumConfigurationException(
+                    "datum.builder.max-definition-size",
+                    "datum.builder.max-definition-size is " + maxDefinitionBytes + "B; it must be from 1B to "
+                            + MAX_MAX_DEFINITION_BYTES + "B (64 MiB).");
         }
     }
 

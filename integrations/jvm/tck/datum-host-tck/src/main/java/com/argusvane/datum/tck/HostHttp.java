@@ -16,8 +16,10 @@ import java.util.Map;
  */
 public final class HostHttp {
 
-    private static final HttpClient CLIENT = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
-        .connectTimeout(Duration.ofSeconds(20)).build();
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .connectTimeout(Duration.ofSeconds(20))
+            .build();
 
     private static final java.util.Set<String> WRITES = java.util.Set.of("POST", "PUT", "PATCH", "DELETE");
 
@@ -42,7 +44,13 @@ public final class HostHttp {
 
     /** A POST of a JSON text as a visitor. */
     public Reply postJson(String url, String json) {
-        return send("POST", url, "application/json", json.getBytes(StandardCharsets.UTF_8), HostTarget.Who.VISITOR, Map.of());
+        return send(
+                "POST",
+                url,
+                "application/json",
+                json.getBytes(StandardCharsets.UTF_8),
+                HostTarget.Who.VISITOR,
+                Map.of());
     }
 
     /** A POST of bytes with a content type (null: none) as a visitor. */
@@ -60,10 +68,21 @@ public final class HostHttp {
      * @param who         who sends it
      * @param headers     more headers for this request
      */
-    public Reply send(String method, String url, String contentType, byte[] body, HostTarget.Who who, Map<String, String> headers) {
+    public Reply send(
+            String method,
+            String url,
+            String contentType,
+            byte[] body,
+            HostTarget.Who who,
+            Map<String, String> headers) {
         URI uri = URI.create(url.startsWith("http://") || url.startsWith("https://") ? url : target.baseUrl() + url);
-        HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(120))
-            .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(120))
+                .method(
+                        method,
+                        body == null
+                                ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofByteArray(body));
         if (contentType != null) {
             request.header("Content-Type", contentType);
         }
@@ -72,15 +91,18 @@ public final class HostHttp {
         target.decorator().decorate(request, method, who);
         HostTarget.Csrf csrf = target.csrf();
         if (csrf != null) {
-            // The recipe (datum.tck.csrf): a write carries the header, and once the person holds the token cookie every request
-            // carries it, from the persona's reply jar and nothing else (the Node kit sends only that cookie from its jar).
+            // The recipe (datum.tck.csrf): a write carries the header, and once the person holds the token cookie every
+            // request
+            // carries it, from the persona's reply jar and nothing else (the Node kit sends only that cookie from its
+            // jar).
             String token = csrf.token(who);
             if (token == null && WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
                 send("GET", target.baseUrl() + "/", null, null, who, Map.of());
                 token = csrf.token(who);
                 if (token == null) {
-                    throw new AssertionError("no " + csrf.cookie() + " cookie on GET " + target.baseUrl() + "/ (as " + who.name().toLowerCase(java.util.Locale.ROOT)
-                        + "): the host hands out no CSRF token the datum.tck.csrf recipe can echo");
+                    throw new AssertionError("no " + csrf.cookie() + " cookie on GET " + target.baseUrl() + "/ (as "
+                            + who.name().toLowerCase(java.util.Locale.ROOT)
+                            + "): the host hands out no CSRF token the datum.tck.csrf recipe can echo");
                 }
             }
             if (token != null) {

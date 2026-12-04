@@ -6,9 +6,7 @@ import com.argusvane.datum.core.LibraryBoundaryRules;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -29,13 +27,17 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
 
     private static List<String> imports(Path dir, boolean recurse) throws IOException {
         try (Stream<Path> files = recurse ? Files.walk(dir) : Files.list(dir)) {
-            return files.filter(file -> file.toString().endsWith(".java")).flatMap(file -> {
-                try {
-                    return Files.readAllLines(file).stream().filter(line -> line.startsWith("import ")).map(line -> file.getFileName() + ": " + line);
-                } catch (IOException e) {
-                    throw new java.io.UncheckedIOException(e);
-                }
-            }).toList();
+            return files.filter(file -> file.toString().endsWith(".java"))
+                    .flatMap(file -> {
+                        try {
+                            return Files.readAllLines(file).stream()
+                                    .filter(line -> line.startsWith("import "))
+                                    .map(line -> file.getFileName() + ": " + line);
+                        } catch (IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    .toList();
         }
     }
 
@@ -46,8 +48,10 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         List<String> imports = imports(ROOT, false);
         assertThat(imports).isNotEmpty();
         assertThat(imports).noneMatch(line -> line.contains("org.springframework"));
-        assertThat(imports).filteredOn(line -> line.contains("com.argusvane.datum."))
-            .allMatch(line -> line.contains("com.argusvane.datum.core.") || line.contains("com.argusvane.datum.webauthn."));
+        assertThat(imports)
+                .filteredOn(line -> line.contains("com.argusvane.datum."))
+                .allMatch(line ->
+                        line.contains("com.argusvane.datum.core.") || line.contains("com.argusvane.datum.webauthn."));
     }
 
     /** The receiver seam ({@code .submissions}) imports only datum-submissions' SPI besides. */
@@ -55,8 +59,8 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
     void theSeamImportsOnlyTheSubmissionsSpi() throws IOException {
         List<String> imports = imports(ROOT.resolve("submissions"), true);
         assertThat(imports).noneMatch(line -> line.contains("org.springframework"));
-        assertThat(imports).filteredOn(line -> line.contains("com.argusvane.datum.submissions."))
-            .allMatch(line -> line.contains("com.argusvane.datum.submissions.spi."));
+        assertThat(imports)
+                .filteredOn(line -> line.contains("com.argusvane.datum.submissions."))
+                .allMatch(line -> line.contains("com.argusvane.datum.submissions.spi."));
     }
-
 }

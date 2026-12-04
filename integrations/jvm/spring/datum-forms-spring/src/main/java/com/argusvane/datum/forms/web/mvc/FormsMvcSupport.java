@@ -8,8 +8,7 @@ import org.springframework.http.ResponseEntity;
 /** The servlet side of the shared handlers: the neutral reply out. */
 final class FormsMvcSupport {
 
-    private FormsMvcSupport() {
-    }
+    private FormsMvcSupport() {}
 
     static ResponseEntity<byte[]> entity(FormsReply reply) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(reply.status());
@@ -17,6 +16,7 @@ final class FormsMvcSupport {
         if (reply.body() == null) {
             return builder.build();
         }
-        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType())).body(reply.body());
+        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType()))
+                .body(reply.body());
     }
 }

@@ -7,7 +7,6 @@ import java.security.GeneralSecurityException;
 import java.security.Signature;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertStore;
-import java.security.cert.CertStore;
 import java.security.cert.CollectionCertStoreParameters;
 import java.security.cert.PKIXBuilderParameters;
 import java.security.cert.PKIXRevocationChecker;
@@ -63,22 +62,24 @@ public class PdfVerifier {
 
     /** Signature algorithms by OID: the JCA algorithms tried (the ones the PDF kernel signs with or reads). */
     static final Map<String, List<String>> ALGORITHMS = Map.of(
-        "1.2.840.113549.1.1.11", List.of("SHA256withRSA"),
-        "1.2.840.113549.1.1.12", List.of("SHA384withRSA"),
-        "1.2.840.113549.1.1.13", List.of("SHA512withRSA"),
-        "1.2.840.10045.4.3.2", List.of("SHA256withECDSA"),
-        "1.2.840.10045.4.3.3", List.of("SHA384withECDSA"),
-        "1.2.840.10045.4.3.4", List.of("SHA512withECDSA"),
-        // rsaEncryption and id-ecPublicKey name no digest: the signer's digest algorithm, which the report does not
-        // carry, is one of these.
-        "1.2.840.113549.1.1.1", List.of("SHA256withRSA", "SHA384withRSA", "SHA512withRSA"),
-        "1.2.840.10045.2.1", List.of("SHA256withECDSA", "SHA384withECDSA", "SHA512withECDSA"));
+            "1.2.840.113549.1.1.11", List.of("SHA256withRSA"),
+            "1.2.840.113549.1.1.12", List.of("SHA384withRSA"),
+            "1.2.840.113549.1.1.13", List.of("SHA512withRSA"),
+            "1.2.840.10045.4.3.2", List.of("SHA256withECDSA"),
+            "1.2.840.10045.4.3.3", List.of("SHA384withECDSA"),
+            "1.2.840.10045.4.3.4", List.of("SHA512withECDSA"),
+            // rsaEncryption and id-ecPublicKey name no digest: the signer's digest algorithm, which the report does not
+            // carry, is one of these.
+            "1.2.840.113549.1.1.1", List.of("SHA256withRSA", "SHA384withRSA", "SHA512withRSA"),
+            "1.2.840.10045.2.1", List.of("SHA256withECDSA", "SHA384withECDSA", "SHA512withECDSA"));
 
     /** A timestamp SignerInfo's digest algorithms checked here: SHA-256, SHA-384, SHA-512. */
-    static final Set<String> TIMESTAMP_DIGESTS = Set.of("2.16.840.1.101.3.4.2.1", "2.16.840.1.101.3.4.2.2", "2.16.840.1.101.3.4.2.3");
+    static final Set<String> TIMESTAMP_DIGESTS =
+            Set.of("2.16.840.1.101.3.4.2.1", "2.16.840.1.101.3.4.2.2", "2.16.840.1.101.3.4.2.3");
 
     /** The most certificates the program takes in {@code knownCertificates}, and the largest. */
     static final int MAX_KNOWN = 64;
+
     static final int MAX_KNOWN_BYTES = 16 * 1024;
 
     private static final Pattern DOCUMENT_KEY = Pattern.compile("^[0-9a-f]{32}$");
@@ -126,13 +127,16 @@ public class PdfVerifier {
      */
     public List<String> knownCertificates() {
         Map<String, String> known = new LinkedHashMap<>();
-        List<X509Certificate> all = new ArrayList<>(nonNull(trust.siteTimestampCertificates().get()));
+        List<X509Certificate> all =
+                new ArrayList<>(nonNull(trust.siteTimestampCertificates().get()));
         all.addAll(anchors());
         for (X509Certificate certificate : all) {
             try {
                 byte[] der = certificate.getEncoded();
                 if (der.length <= MAX_KNOWN_BYTES && known.size() < MAX_KNOWN) {
-                    known.putIfAbsent(Certificates.fingerprint(certificate), Base64.getEncoder().encodeToString(der));
+                    known.putIfAbsent(
+                            Certificates.fingerprint(certificate),
+                            Base64.getEncoder().encodeToString(der));
                 }
             } catch (GeneralSecurityException e) {
                 // A certificate that cannot be encoded helps no one find a signer.
@@ -150,7 +154,8 @@ public class PdfVerifier {
      */
     public PdfVerification complete(String sha256, long size, ObjectNode answer) {
         List<SignatureVerdict> signatures = new ArrayList<>();
-        for (JsonNode report : answer.path("signatures").isArray() ? answer.path("signatures").values() : List.<JsonNode>of()) {
+        for (JsonNode report :
+                answer.path("signatures").isArray() ? answer.path("signatures").values() : List.<JsonNode>of()) {
             if (report.isObject()) {
                 signatures.add(signature((ObjectNode) report));
             }
@@ -160,8 +165,14 @@ public class PdfVerifier {
         List<SignatureVerdict> placed = new ArrayList<>();
         for (SignatureVerdict signature : signatures) {
             boolean hold = laterSignaturesHold(signature, signatures);
-            placed.add(signature.withLater(hold, certificationState(signature.certification(), signature.coversDocument(),
-                signature.changedAfter(), signature.laterRevisions(), hold)));
+            placed.add(signature.withLater(
+                    hold,
+                    certificationState(
+                            signature.certification(),
+                            signature.coversDocument(),
+                            signature.changedAfter(),
+                            signature.laterRevisions(),
+                            hold)));
         }
         String key = null;
         String keySource = null;
@@ -178,13 +189,16 @@ public class PdfVerifier {
             keySource = "current";
         }
         List<String> warnings = new ArrayList<>();
-        for (JsonNode warning : answer.path("warnings").isArray() ? answer.path("warnings").values() : List.<JsonNode>of()) {
+        for (JsonNode warning :
+                answer.path("warnings").isArray() ? answer.path("warnings").values() : List.<JsonNode>of()) {
             if (warning.isObject() && warning.path("message").isString()) {
                 warnings.add(warning.path("message").stringValue());
             }
         }
         List<PdfAttachmentReport> attachments = new ArrayList<>();
-        for (JsonNode attachment : answer.path("attachments").isArray() ? answer.path("attachments").values() : List.<JsonNode>of()) {
+        for (JsonNode attachment : answer.path("attachments").isArray()
+                ? answer.path("attachments").values()
+                : List.<JsonNode>of()) {
             if (attachment.isObject()) {
                 try {
                     attachments.add(json.treeToValue(attachment, PdfAttachmentReport.class));
@@ -196,9 +210,11 @@ public class PdfVerifier {
         long failed = placed.stream().filter(signature -> !signature.intact()).count();
         if (failed > 0) {
             // This host keeps no signing log: an INFO line says a verified file did not hold.
-            LOG.info("Datum PDF verify: {} of {} signature(s) do not hold (SHA-256 {}).", failed, placed.size(), sha256);
+            LOG.info(
+                    "Datum PDF verify: {} of {} signature(s) do not hold (SHA-256 {}).", failed, placed.size(), sha256);
         }
-        return new PdfVerification(sha256, size, placed, key, keySource, warnings, attachments, PdfTrustPolicy.Summary.of(policy));
+        return new PdfVerification(
+                sha256, size, placed, key, keySource, warnings, attachments, PdfTrustPolicy.Summary.of(policy));
     }
 
     private static boolean isDocumentKey(String value) {
@@ -209,12 +225,21 @@ public class PdfVerifier {
     SignatureVerdict signature(ObjectNode report) {
         X509Certificate certificate = null;
         JsonNode signerNode = report.get("signer");
-        if (signerNode != null && signerNode.isObject() && signerNode.path("certificate").isString()) {
+        if (signerNode != null
+                && signerNode.isObject()
+                && signerNode.path("certificate").isString()) {
             certificate = Certificates.fromBase64(signerNode.path("certificate").stringValue());
         }
-        SignatureVerdict.Signer signer = certificate == null ? null : new SignatureVerdict.Signer(Certificates.subject(certificate),
-            Certificates.issuer(certificate), Certificates.commonName(certificate), Certificates.serial(certificate),
-            Certificates.notBefore(certificate), Certificates.notAfter(certificate), Certificates.fingerprint(certificate));
+        SignatureVerdict.Signer signer = certificate == null
+                ? null
+                : new SignatureVerdict.Signer(
+                        Certificates.subject(certificate),
+                        Certificates.issuer(certificate),
+                        Certificates.commonName(certificate),
+                        Certificates.serial(certificate),
+                        Certificates.notBefore(certificate),
+                        Certificates.notAfter(certificate),
+                        Certificates.fingerprint(certificate));
         ValueCheck value = checkValue(report, certificate);
         boolean digest = isTrue(report.get("digestMatches"));
         boolean binding = isTrue(report.get("certificateMatches"));
@@ -240,7 +265,9 @@ public class PdfVerifier {
                 JsonNode now = entry.getValue();
                 String said;
                 if (now.isObject()) {
-                    said = now.path("permissions").isString() ? now.path("permissions").stringValue() : null;
+                    said = now.path("permissions").isString()
+                            ? now.path("permissions").stringValue()
+                            : null;
                 } else if (now.isString()) {
                     said = now.stringValue();
                 } else {
@@ -254,23 +281,51 @@ public class PdfVerifier {
         JsonNode commitmentNode = report.get("commitment");
         if (commitmentNode != null && commitmentNode.isObject()) {
             JsonNode type = commitmentNode.get("type");
-            commitment = new SignatureVerdict.Commitment(type == null || type.isNull() ? "" : type.asString(""),
-                text(commitmentNode.get("statement")));
+            commitment = new SignatureVerdict.Commitment(
+                    type == null || type.isNull() ? "" : type.asString(""), text(commitmentNode.get("statement")));
         }
         JsonNode signerSource = report.get("signerSource");
-        String place = signerSource != null && signerSource.isString()
-            && (signerSource.stringValue().equals("signature") || signerSource.stringValue().equals("known")) ? signerSource.stringValue() : null;
+        String place = signerSource != null
+                        && signerSource.isString()
+                        && (signerSource.stringValue().equals("signature")
+                                || signerSource.stringValue().equals("known"))
+                ? signerSource.stringValue()
+                : null;
         boolean intact = digest && binding && "valid".equals(value.state());
         Instant at = chainTime(timestamp, timestampNode);
         String standing = certificate == null ? "unknown" : trust(certificate, carried, at);
         // The time is the claim "a chain to an anchor held at this instant", so it is written only when one did:
-        // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim (and
+        // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim
+        // (and
         // would make two reports of the same file under the default policy differ).
         String trustedAt = "trusted".equals(standing) ? at.toString() : null;
-        return new SignatureVerdict(textOr(report.get("field"), ""), textOr(report.get("subFilter"), ""), integers(report.get("byteRange")),
-            value.state(), value.why(), digest, binding, coversDocument, intact, signer, place, standing, text(report.get("signedDocumentId")),
-            details.certification(), timestamp, details.reason(), details.location(), details.name(), details.signingTime(), source,
-            changed, later, true, certificationState(details.certification(), coversDocument, changed, later, true), commitment, trustedAt);
+        return new SignatureVerdict(
+                textOr(report.get("field"), ""),
+                textOr(report.get("subFilter"), ""),
+                integers(report.get("byteRange")),
+                value.state(),
+                value.why(),
+                digest,
+                binding,
+                coversDocument,
+                intact,
+                signer,
+                place,
+                standing,
+                text(report.get("signedDocumentId")),
+                details.certification(),
+                timestamp,
+                details.reason(),
+                details.location(),
+                details.name(),
+                details.signingTime(),
+                source,
+                changed,
+                later,
+                true,
+                certificationState(details.certification(), coversDocument, changed, later, true),
+                commitment,
+                trustedAt);
     }
 
     /**
@@ -283,30 +338,40 @@ public class PdfVerifier {
      */
     Instant chainTime(TimestampVerdict timestamp, JsonNode report) {
         Instant now = trust.clock().instant();
-        if (policy.validationTime() != PdfTrustPolicy.ValidationTime.SIGNING_TIME || timestamp == null || !timestamp.verified()
-            || !("site".equals(timestamp.trust()) || "trusted".equals(timestamp.trust())) || report == null) {
+        if (policy.validationTime() != PdfTrustPolicy.ValidationTime.SIGNING_TIME
+                || timestamp == null
+                || !timestamp.verified()
+                || !("site".equals(timestamp.trust()) || "trusted".equals(timestamp.trust()))
+                || report == null) {
             return now;
         }
         Instant proven;
         try {
-            proven = TimestampToken.parse(Certificates.decode(text(report.get("token")))).genTime();
+            proven = TimestampToken.parse(Certificates.decode(text(report.get("token"))))
+                    .genTime();
         } catch (RuntimeException e) {
             return now;
         }
         Instant reported = instant(timestamp.time());
-        if (proven == null || reported == null || proven.getEpochSecond() != reported.getEpochSecond() || proven.isAfter(now)) {
+        if (proven == null
+                || reported == null
+                || proven.getEpochSecond() != reported.getEpochSecond()
+                || proven.isAfter(now)) {
             return now;
         }
         return proven;
     }
 
     /** A signature dictionary's entries as the program reports them: the texts and the DocMDP permissions. */
-    record Details(String reason, String location, String name, String signingTime, String certification) {
-    }
+    record Details(String reason, String location, String name, String signingTime, String certification) {}
 
     private static Details details(JsonNode entries) {
-        return new Details(text(entries.get("reason")), text(entries.get("location")), text(entries.get("name")),
-            text(entries.get("signingTime")), text(entries.path("certification").get("permissions")));
+        return new Details(
+                text(entries.get("reason")),
+                text(entries.get("location")),
+                text(entries.get("name")),
+                text(entries.get("signingTime")),
+                text(entries.path("certification").get("permissions")));
     }
 
     /** What the program found the incremental updates after a signature changed ({@code laterRevisions}). */
@@ -315,9 +380,11 @@ public class PdfVerifier {
             return null;
         }
         List<SignatureVerdict.Change> changes = new ArrayList<>();
-        for (JsonNode change : report.path("changes").isArray() ? report.path("changes").values() : List.<JsonNode>of()) {
+        for (JsonNode change :
+                report.path("changes").isArray() ? report.path("changes").values() : List.<JsonNode>of()) {
             if (change.isObject() && change.path("kind").isString()) {
-                changes.add(new SignatureVerdict.Change(textOr(change.get("ref"), ""), change.path("kind").stringValue(), text(change.get("detail"))));
+                changes.add(new SignatureVerdict.Change(
+                        textOr(change.get("ref"), ""), change.path("kind").stringValue(), text(change.get("detail"))));
             }
         }
         List<SignatureVerdict.ReliedOn> relied = null;
@@ -326,14 +393,22 @@ public class PdfVerifier {
             relied = new ArrayList<>();
             for (JsonNode one : reliedNode.values()) {
                 // One that cannot be read matches no signature, so it fails.
-                relied.add(one.isObject()
-                    ? new SignatureVerdict.ReliedOn(one.path("field").isString() ? one.path("field").stringValue() : "", integers(one.get("byteRange")))
-                    : new SignatureVerdict.ReliedOn("", List.of()));
+                relied.add(
+                        one.isObject()
+                                ? new SignatureVerdict.ReliedOn(
+                                        one.path("field").isString()
+                                                ? one.path("field").stringValue()
+                                                : "",
+                                        integers(one.get("byteRange")))
+                                : new SignatureVerdict.ReliedOn("", List.of()));
             }
         }
         JsonNode permitted = report.get("permitted");
-        return new SignatureVerdict.LaterRevisions(report.get("revisions").intValue(), changes,
-            permitted != null && permitted.isBoolean() ? permitted.booleanValue() : null, relied);
+        return new SignatureVerdict.LaterRevisions(
+                report.get("revisions").intValue(),
+                changes,
+                permitted != null && permitted.isBoolean() ? permitted.booleanValue() : null,
+                relied);
     }
 
     /**
@@ -342,10 +417,14 @@ public class PdfVerifier {
      * whose {@code /Contents} starts after the end of this one's signed revision must be intact.
      */
     public static boolean laterSignaturesHold(SignatureVerdict signature, List<SignatureVerdict> all) {
-        List<SignatureVerdict.ReliedOn> relied = signature.laterRevisions() == null ? null : signature.laterRevisions().reliedOnSignatures();
+        List<SignatureVerdict.ReliedOn> relied = signature.laterRevisions() == null
+                ? null
+                : signature.laterRevisions().reliedOnSignatures();
         if (relied != null) {
             for (SignatureVerdict.ReliedOn one : relied) {
-                List<SignatureVerdict> found = all.stream().filter(other -> other.byteRange().equals(one.byteRange())).toList();
+                List<SignatureVerdict> found = all.stream()
+                        .filter(other -> other.byteRange().equals(one.byteRange()))
+                        .toList();
                 if (found.isEmpty() || found.stream().anyMatch(other -> !other.intact())) {
                     return false;
                 }
@@ -370,8 +449,12 @@ public class PdfVerifier {
      * judged against the certification's permissions). Null (not a certification); {@code kept} (nothing after it); {@code allowed}; {@code broken};
      * {@code changed} (changed after it and the later revisions could not be read: never a pass).
      */
-    public static String certificationState(String certification, boolean coversDocument, Map<String, String> changedAfter,
-                                            SignatureVerdict.LaterRevisions laterRevisions, boolean laterSignaturesHold) {
+    public static String certificationState(
+            String certification,
+            boolean coversDocument,
+            Map<String, String> changedAfter,
+            SignatureVerdict.LaterRevisions laterRevisions,
+            boolean laterSignaturesHold) {
         if (certification == null) {
             return null;
         }
@@ -392,7 +475,8 @@ public class PdfVerifier {
         if (laterRevisions == null) {
             return "changed";
         }
-        boolean rewritten = laterRevisions.changes().stream().anyMatch(change -> "signature-dictionary".equals(change.kind()));
+        boolean rewritten =
+                laterRevisions.changes().stream().anyMatch(change -> "signature-dictionary".equals(change.kind()));
         if (rewritten || Boolean.FALSE.equals(laterRevisions.permitted())) {
             return "broken";
         }
@@ -411,18 +495,31 @@ public class PdfVerifier {
         String tsa = text(report.get("tsa"));
         boolean coversSignature = isTrue(report.get("coversSignature"));
         JsonNode sourceNode = report.get("signerSource");
-        String signerSource = sourceNode != null && sourceNode.isString()
-            && (sourceNode.stringValue().equals("token") || sourceNode.stringValue().equals("known")) ? sourceNode.stringValue() : null;
-        TimestampVerdict unreadable = new TimestampVerdict(time, tsa, coversSignature, false, "invalid", false, null, signerSource, "unreadable");
+        String signerSource = sourceNode != null
+                        && sourceNode.isString()
+                        && (sourceNode.stringValue().equals("token")
+                                || sourceNode.stringValue().equals("known"))
+                ? sourceNode.stringValue()
+                : null;
+        TimestampVerdict unreadable = new TimestampVerdict(
+                time, tsa, coversSignature, false, "invalid", false, null, signerSource, "unreadable");
         byte[] token = Certificates.decode(text(report.get("token")));
         // What a timestamp needs to be judged at all: the token, the TSA's signed attributes and signature value as the
-        // program read them, and a time. The value the token must cover is this signature's own (the report's signature).
+        // program read them, and a time. The value the token must cover is this signature's own (the report's
+        // signature).
         byte[] signedAttributes = Certificates.decode(text(report.get("toBeVerified")));
         byte[] tsaValue = Certificates.decode(text(report.get("signature")));
         byte[] value = Certificates.decode(text(signature.get("signature")));
         Instant genTime = instant(time);
-        if (token == null || token.length == 0 || signedAttributes == null || signedAttributes.length == 0 || tsaValue == null
-            || tsaValue.length == 0 || value == null || value.length == 0 || genTime == null) {
+        if (token == null
+                || token.length == 0
+                || signedAttributes == null
+                || signedAttributes.length == 0
+                || tsaValue == null
+                || tsaValue.length == 0
+                || value == null
+                || value.length == 0
+                || genTime == null) {
             return unreadable;
         }
         TimestampToken parsed;
@@ -431,7 +528,8 @@ public class PdfVerifier {
         } catch (RuntimeException e) {
             return unreadable;
         }
-        List<X509Certificate> candidates = new ArrayList<>(nonNull(trust.siteTimestampCertificates().get()));
+        List<X509Certificate> candidates =
+                new ArrayList<>(nonNull(trust.siteTimestampCertificates().get()));
         candidates.addAll(anchors());
         TimestampToken.Verification verification;
         try {
@@ -442,14 +540,18 @@ public class PdfVerifier {
         // The program's conditions for the TSA's signature to be checked at all (its digest and its two attribute
         // flags), then this host's own check of the token.
         boolean programHolds = TIMESTAMP_DIGESTS.contains(textOr(report.get("digestAlgorithm"), ""))
-            && isTrue(report.get("contentTypeMatches")) && isTrue(report.get("messageDigestMatches"));
-        X509Certificate signer = programHolds && verification.problem() != TimestampToken.Problem.SIGNATURE ? verification.signer() : null;
+                && isTrue(report.get("contentTypeMatches"))
+                && isTrue(report.get("messageDigestMatches"));
+        X509Certificate signer = programHolds && verification.problem() != TimestampToken.Problem.SIGNATURE
+                ? verification.signer()
+                : null;
         String problem;
         if (!coversSignature || verification.problem() == TimestampToken.Problem.IMPRINT) {
             problem = "imprint";
         } else if (signer == null) {
             problem = "signature";
-        } else if (!isTrue(report.get("certificateMatches")) || verification.problem() == TimestampToken.Problem.BINDING) {
+        } else if (!isTrue(report.get("certificateMatches"))
+                || verification.problem() == TimestampToken.Problem.BINDING) {
             problem = "binding";
         } else if (verification.problem() == TimestampToken.Problem.TIME || !Certificates.validAt(signer, genTime)) {
             problem = "time";
@@ -459,22 +561,30 @@ public class PdfVerifier {
         String placed = "invalid";
         if (problem == null) {
             Set<String> site = new HashSet<>();
-            for (X509Certificate certificate : nonNull(trust.siteTimestampCertificates().get())) {
+            for (X509Certificate certificate :
+                    nonNull(trust.siteTimestampCertificates().get())) {
                 site.add(Certificates.fingerprint(certificate));
             }
             if (site.contains(Certificates.fingerprint(signer))) {
                 placed = "site";
-            } else if (TsaCertificateRules.problem(signer, trust.clock().instant()).isEmpty()
-                && chainsToAnchor(signer, parsed.certificates(), trust.clock().instant())) {
+            } else if (TsaCertificateRules.problem(signer, trust.clock().instant())
+                            .isEmpty()
+                    && chainsToAnchor(
+                            signer, parsed.certificates(), trust.clock().instant())) {
                 // The authority's own chain is judged now under every policy: its genTime is its own word.
                 placed = "trusted";
             } else {
                 placed = "unknown";
             }
         }
-        TimestampVerdict.Signer who = signer == null ? null
-            : new TimestampVerdict.Signer(Certificates.subject(signer), Certificates.commonName(signer), Certificates.fingerprint(signer));
-        return new TimestampVerdict(time, tsa, coversSignature, problem == null, placed, "site".equals(placed), who, signerSource, problem);
+        TimestampVerdict.Signer who = signer == null
+                ? null
+                : new TimestampVerdict.Signer(
+                        Certificates.subject(signer),
+                        Certificates.commonName(signer),
+                        Certificates.fingerprint(signer));
+        return new TimestampVerdict(
+                time, tsa, coversSignature, problem == null, placed, "site".equals(placed), who, signerSource, problem);
     }
 
     /** The token's genTime as the program reports it (ISO), or null when it does not read as a time. */
@@ -490,8 +600,7 @@ public class PdfVerifier {
     }
 
     /** A signature value's state ({@code valid}, {@code invalid} or {@code unchecked}) and, when unchecked, why. */
-    record ValueCheck(String state, String why) {
-    }
+    record ValueCheck(String state, String why) {}
 
     /** Checks a signature value with the signer's public key. */
     static ValueCheck checkValue(ObjectNode report, X509Certificate certificate) {
@@ -506,7 +615,8 @@ public class PdfVerifier {
         String oid = textOr(report.get("signatureAlgorithm"), "");
         List<String> algorithms = ALGORITHMS.get(oid);
         if (algorithms == null) {
-            return new ValueCheck("unchecked", "The signature algorithm " + (oid.isEmpty() ? "?" : oid) + " is not checked here.");
+            return new ValueCheck(
+                    "unchecked", "The signature algorithm " + (oid.isEmpty() ? "?" : oid) + " is not checked here.");
         }
         for (String algorithm : algorithms) {
             try {
@@ -582,7 +692,8 @@ public class PdfVerifier {
             parameters.setDate(Date.from(at));
             CertPathBuilder builder = CertPathBuilder.getInstance("PKIX");
             if (policy.revocationChecking()) {
-                // The JDK's checker, added explicitly: it then checks revocation whatever the RevocationEnabled flag says.
+                // The JDK's checker, added explicitly: it then checks revocation whatever the RevocationEnabled flag
+                // says.
                 PKIXRevocationChecker checker = (PKIXRevocationChecker) builder.getRevocationChecker();
                 policy.configureRevocation(checker);
                 parameters.setRevocationEnabled(true);

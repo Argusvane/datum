@@ -29,8 +29,7 @@ public final class CanonicalJson {
     private static final long MAX_SAFE = 9007199254740992L;
     private static final long MAX_ARRAY_INDEX = 4294967294L;
 
-    private CanonicalJson() {
-    }
+    private CanonicalJson() {}
 
     /** Serializes a parsed JSON value canonically. */
     public static String serialize(JsonNode value) {
@@ -56,7 +55,8 @@ public final class CanonicalJson {
     /** SHA-256, lowercase hex, over the UTF-8 bytes of {@code text}. */
     public static String sha256Hex(String text) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required of every Java platform", e);
         }
@@ -134,7 +134,8 @@ public final class CanonicalJson {
         } else if (value.isObject()) {
             out.append('{');
             boolean first = true;
-            for (String key : jsMemberOrder ? orderedKeys(value.propertyNames()) : codeUnitKeys(value.propertyNames())) {
+            for (String key :
+                    jsMemberOrder ? orderedKeys(value.propertyNames()) : codeUnitKeys(value.propertyNames())) {
                 if (!first) {
                     out.append(',');
                 }

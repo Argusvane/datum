@@ -34,15 +34,32 @@ class PasskeysApiThrottleTest {
             counted.add(ip);
             return PasskeyThrottle.Decision.ALLOW;
         };
-        PasskeysApi api = new PasskeysApi(site.settings, new PasskeysApi.Options(true, ""), site.ceremony, site.challenges, site.repository,
-            site.uses, site.verifier, key -> FormSigning.OFF, principal -> ada, oncePerAddress, DatumJsonMapper.create(65536), event -> { },
-            site.clock);
+        PasskeysApi api = new PasskeysApi(
+                site.settings,
+                new PasskeysApi.Options(true, ""),
+                site.ceremony,
+                site.challenges,
+                site.repository,
+                site.uses,
+                site.verifier,
+                key -> FormSigning.OFF,
+                principal -> ada,
+                oncePerAddress,
+                DatumJsonMapper.create(65536),
+                event -> {},
+                site.clock);
 
-        assertThat(api.checkChallenge(passkey.credentialId(), from("2001:db8:1:2::1")).status()).isEqualTo(200);
+        assertThat(api.checkChallenge(passkey.credentialId(), from("2001:db8:1:2::1"))
+                        .status())
+                .isEqualTo(200);
         assertThatThrownBy(() -> api.checkChallenge(passkey.credentialId(), from("2001:db8:1:2::2")))
-            .isInstanceOf(PasskeyThrottledException.class);
-        assertThat(api.checkChallenge(passkey.credentialId(), from("2001:db8:1:3::1")).status()).isEqualTo(200);
-        assertThat(api.checkChallenge(passkey.credentialId(), from("::ffff:198.51.100.9")).status()).isEqualTo(200);
+                .isInstanceOf(PasskeyThrottledException.class);
+        assertThat(api.checkChallenge(passkey.credentialId(), from("2001:db8:1:3::1"))
+                        .status())
+                .isEqualTo(200);
+        assertThat(api.checkChallenge(passkey.credentialId(), from("::ffff:198.51.100.9"))
+                        .status())
+                .isEqualTo(200);
         assertThat(counted).containsExactly("2001:db8:1:2::/64", "2001:db8:1:3::/64", "198.51.100.9");
     }
 
@@ -56,7 +73,8 @@ class PasskeysApiThrottleTest {
         PasskeySubject ada = new PasskeySubject("7", "ada", "Ada");
         PasskeyRecord passkey = site.register(new SoftwareAuthenticator(), "Phone", ada);
         List<String> counted = new ArrayList<>();
-        java.util.concurrent.atomic.AtomicReference<Duration> closed = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Duration> closed =
+                new java.util.concurrent.atomic.AtomicReference<>();
         PasskeyThrottle throttle = new PasskeyThrottle() {
             @Override
             public Decision check(String ip, String formKey, String principal) {
@@ -72,20 +90,34 @@ class PasskeysApiThrottleTest {
                 return Decision.ALLOW;
             }
         };
-        PasskeysApi api = new PasskeysApi(site.settings, new PasskeysApi.Options(true, ""), site.ceremony, site.challenges, site.repository,
-            site.uses, site.verifier, key -> FormSigning.OFF, principal -> ada, throttle, DatumJsonMapper.create(65536), event -> { },
-            site.clock);
+        PasskeysApi api = new PasskeysApi(
+                site.settings,
+                new PasskeysApi.Options(true, ""),
+                site.ceremony,
+                site.challenges,
+                site.repository,
+                site.uses,
+                site.verifier,
+                key -> FormSigning.OFF,
+                principal -> ada,
+                throttle,
+                DatumJsonMapper.create(65536),
+                event -> {},
+                site.clock);
         assertThatThrownBy(() -> api.admit(new PasskeysRequest("text/plain", Map.of(), "192.0.2.1", () -> "ada")))
-            .isInstanceOf(com.argusvane.datum.web.error.UnsupportedMediaTypeException.class);
+                .isInstanceOf(com.argusvane.datum.web.error.UnsupportedMediaTypeException.class);
         assertThat(counted).isEmpty();
         api.admit(from("2001:db8:1:2::1"));
         api.admit(new PasskeysRequest("application/json", Map.of(), null, () -> "ada"));
         api.checkChallenge(passkey.credentialId(), from("::ffff:198.51.100.9"));
         assertThat(counted).containsExactly("2001:db8:1:2::/64", "198.51.100.9");
         closed.set(Duration.ofSeconds(3));
-        assertThatThrownBy(() -> api.admit(from("192.0.2.1"))).isInstanceOf(PasskeyThrottledException.class)
-            .satisfies(e -> assertThat(((PasskeyThrottledException) e).code()).isEqualTo("flood"));
-        assertThatThrownBy(() -> api.checkChallenge(passkey.credentialId(), from("192.0.2.1"))).isInstanceOf(PasskeyThrottledException.class);
+        assertThatThrownBy(() -> api.admit(from("192.0.2.1")))
+                .isInstanceOf(PasskeyThrottledException.class)
+                .satisfies(
+                        e -> assertThat(((PasskeyThrottledException) e).code()).isEqualTo("flood"));
+        assertThatThrownBy(() -> api.checkChallenge(passkey.credentialId(), from("192.0.2.1")))
+                .isInstanceOf(PasskeyThrottledException.class);
     }
 
     private static PasskeysRequest from(String address) {

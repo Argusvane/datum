@@ -21,7 +21,9 @@ class PasskeyPurgeScheduleTest {
             assertThat(schedule.scheduled()).isFalse();
             schedule.afterSingletonsInstantiated();
             assertThat(schedule.scheduled()).isTrue();
-            assertThat(ran.await(5, TimeUnit.SECONDS)).as("the purge ran on the scheduler").isTrue();
+            assertThat(ran.await(5, TimeUnit.SECONDS))
+                    .as("the purge ran on the scheduler")
+                    .isTrue();
             schedule.destroy();
         } finally {
             scheduler.shutdown();

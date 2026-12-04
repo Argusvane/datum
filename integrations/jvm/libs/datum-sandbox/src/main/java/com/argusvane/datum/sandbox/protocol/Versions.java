@@ -10,8 +10,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class Versions {
 
-    private Versions() {
-    }
+    private Versions() {}
 
     /** The three numbers of {@code x.y.z}, or {@code null} for anything else. */
     static int @Nullable [] parse(@Nullable String version) {

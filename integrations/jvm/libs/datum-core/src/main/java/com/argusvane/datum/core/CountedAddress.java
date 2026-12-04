@@ -27,8 +27,7 @@ public final class CountedAddress {
     /** The prefix length an IPv6 client is counted under. */
     public static final int IPV6_PREFIX = 64;
 
-    private CountedAddress() {
-    }
+    private CountedAddress() {}
 
     /** What a counter keys {@code address} on: the IPv6 /64, the IPv4 address of a mapped one, else the address as given. */
     public static @Nullable String of(@Nullable String address) {
@@ -46,7 +45,12 @@ public final class CountedAddress {
         if (groups == null) {
             return address;
         }
-        if (groups[0] == 0 && groups[1] == 0 && groups[2] == 0 && groups[3] == 0 && groups[4] == 0 && groups[5] == 0xffff) {
+        if (groups[0] == 0
+                && groups[1] == 0
+                && groups[2] == 0
+                && groups[3] == 0
+                && groups[4] == 0
+                && groups[5] == 0xffff) {
             return (groups[6] >> 8) + "." + (groups[6] & 0xff) + "." + (groups[7] >> 8) + "." + (groups[7] & 0xff);
         }
         int[] network = new int[8];

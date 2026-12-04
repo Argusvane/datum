@@ -11,6 +11,9 @@ public class FormStoreReadOnlyException extends DatumException {
     private static final long serialVersionUID = 1L;
 
     public FormStoreReadOnlyException() {
-        super("forms.readOnly", 501, "Forms are read from resources and cannot be saved. Provide a FormDefinitionRepository bean to store them.");
+        super(
+                "forms.readOnly",
+                501,
+                "Forms are read from resources and cannot be saved. Provide a FormDefinitionRepository bean to store them.");
     }
 }

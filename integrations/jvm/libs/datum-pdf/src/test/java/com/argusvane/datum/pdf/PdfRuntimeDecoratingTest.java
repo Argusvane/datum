@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -99,8 +99,12 @@ class PdfRuntimeDecoratingTest {
             };
         });
 
-        decorated.program().call(tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode());
-        decorated.program().call(tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode());
+        decorated
+                .program()
+                .call(tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode());
+        decorated
+                .program()
+                .call(tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode());
         assertThat(seen).as("the decorator saw both runs").hasValue(2);
         assertThat(first.calls).hasValue(2);
         assertThat(decorations).as("applied once for the same kernel").hasValue(1);
@@ -108,7 +112,9 @@ class PdfRuntimeDecoratingTest {
 
         current.set(new Kernel());
         decorated.program();
-        assertThat(decorations).as("a new kernel (a recheck) is decorated afresh").hasValue(2);
+        assertThat(decorations)
+                .as("a new kernel (a recheck) is decorated afresh")
+                .hasValue(2);
 
         assertThat(decorated.engine().mode()).isEqualTo("panama");
         assertThat(decorated.pdfSeconds()).isEqualTo(ProgramLimits.defaults().pdfSeconds());

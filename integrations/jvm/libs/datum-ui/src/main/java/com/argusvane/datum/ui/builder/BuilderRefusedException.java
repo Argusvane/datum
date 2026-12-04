@@ -26,8 +26,15 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
     private final boolean topLevelCode;
     private final transient Map<String, String> headers;
 
-    private BuilderRefusedException(String code, int status, String message, List<DefinitionShape.Finding> findings,
-                                    boolean kernelList, boolean topLevelCode, Map<String, String> headers, Throwable cause) {
+    private BuilderRefusedException(
+            String code,
+            int status,
+            String message,
+            List<DefinitionShape.Finding> findings,
+            boolean kernelList,
+            boolean topLevelCode,
+            Map<String, String> headers,
+            Throwable cause) {
         super(code, status, message, cause);
         this.findings = List.copyOf(findings);
         this.kernelList = kernelList;
@@ -51,17 +58,20 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
                 break;
             }
         }
-        return new BuilderRefusedException("definition.refused", 422, words.toString(), findings, true, false, Map.of(), null);
+        return new BuilderRefusedException(
+                "definition.refused", 422, words.toString(), findings, true, false, Map.of(), null);
     }
 
     /** A refusal with one code and sentence, answered with a top-level {@code code}. */
-    public static BuilderRefusedException typed(String code, int status, String message, boolean kernelEntry, Throwable cause) {
+    public static BuilderRefusedException typed(
+            String code, int status, String message, boolean kernelEntry, Throwable cause) {
         List<DefinitionShape.Finding> one = List.of(new DefinitionShape.Finding(code, "definition", message, null));
         return new BuilderRefusedException(code, status, message, one, kernelEntry, true, Map.of(), cause);
     }
 
     /** {@link #typed} with response headers (a busy sandbox's {@code Retry-After}). */
-    public static BuilderRefusedException typed(String code, int status, String message, Map<String, String> headers, Throwable cause) {
+    public static BuilderRefusedException typed(
+            String code, int status, String message, Map<String, String> headers, Throwable cause) {
         List<DefinitionShape.Finding> one = List.of(new DefinitionShape.Finding(code, "definition", message, null));
         return new BuilderRefusedException(code, status, message, one, false, true, headers, cause);
     }
@@ -75,7 +85,8 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
         for (DefinitionShape.Finding problem : problems) {
             sentences.add(problem.message());
         }
-        return new BuilderRefusedException("catalog.invalid", 422, String.join(" ", sentences), problems, false, true, Map.of(), null);
+        return new BuilderRefusedException(
+                "catalog.invalid", 422, String.join(" ", sentences), problems, false, true, Map.of(), null);
     }
 
     /** The findings, in order. */

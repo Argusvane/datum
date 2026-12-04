@@ -8,5 +8,4 @@ import org.springframework.context.annotation.Import;
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @Import(WebTestBeans.class)
-public class SubmissionsFluxTestApp {
-}
+public class SubmissionsFluxTestApp {}

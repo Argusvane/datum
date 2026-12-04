@@ -58,8 +58,7 @@ class PdfTrustPolicyTest {
     private static final Instant SIGNED_AT = Instant.parse("2020-06-01T00:00:00Z");
 
     /** A key and its certificate. */
-    record Issued(KeyPair keys, X509Certificate certificate) {
-    }
+    record Issued(KeyPair keys, X509Certificate certificate) {}
 
     private static KeyPair rsa() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -67,31 +66,60 @@ class PdfTrustPolicyTest {
         return generator.generateKeyPair();
     }
 
-    private static Issued certificate(String subject, KeyPair keys, Issued issuer, Instant from, Instant until, boolean ca) throws Exception {
+    private static Issued certificate(
+            String subject, KeyPair keys, Issued issuer, Instant from, Instant until, boolean ca) throws Exception {
         X500Name name = new X500Name("CN=" + subject);
-        X500Name issuerName = issuer == null ? name : new X500Name(issuer.certificate().getSubjectX500Principal().getName());
+        X500Name issuerName = issuer == null
+                ? name
+                : new X500Name(issuer.certificate().getSubjectX500Principal().getName());
         PrivateKey signing = issuer == null ? keys.getPrivate() : issuer.keys().getPrivate();
-        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(issuerName, BigInteger.valueOf(System.nanoTime()),
-            Date.from(from), Date.from(until), name, keys.getPublic());
+        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                issuerName,
+                BigInteger.valueOf(System.nanoTime()),
+                Date.from(from),
+                Date.from(until),
+                name,
+                keys.getPublic());
         builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(ca));
-        builder.addExtension(Extension.keyUsage, true, new KeyUsage(ca ? KeyUsage.keyCertSign | KeyUsage.cRLSign : KeyUsage.digitalSignature));
-        X509Certificate certificate = new JcaX509CertificateConverter().getCertificate(
-            builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(signing)));
+        builder.addExtension(
+                Extension.keyUsage,
+                true,
+                new KeyUsage(ca ? KeyUsage.keyCertSign | KeyUsage.cRLSign : KeyUsage.digitalSignature));
+        X509Certificate certificate = new JcaX509CertificateConverter()
+                .getCertificate(builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(signing)));
         return new Issued(keys, certificate);
     }
 
     private static final Issued CA;
     private static final Issued EXPIRED;
     private static final Issued CURRENT;
-    private static final TsaKey PAST_TSA = SelfSignedTsaCertificate.create("Datum test TSA", 365 * 30,
-        Clock.fixed(Instant.parse("2020-01-01T00:00:00Z"), ZoneOffset.UTC));
+    private static final TsaKey PAST_TSA = SelfSignedTsaCertificate.create(
+            "Datum test TSA", 365 * 30, Clock.fixed(Instant.parse("2020-01-01T00:00:00Z"), ZoneOffset.UTC));
 
     static {
         try {
-            CA = certificate("Datum test CA", rsa(), null, Instant.parse("2019-01-01T00:00:00Z"), Instant.parse("2045-01-01T00:00:00Z"), true);
+            CA = certificate(
+                    "Datum test CA",
+                    rsa(),
+                    null,
+                    Instant.parse("2019-01-01T00:00:00Z"),
+                    Instant.parse("2045-01-01T00:00:00Z"),
+                    true);
             // Valid through 2020 only: expired now, valid when SIGNED_AT says it signed.
-            EXPIRED = certificate("Expired signer", rsa(), CA, Instant.parse("2020-01-01T00:00:00Z"), Instant.parse("2021-01-01T00:00:00Z"), false);
-            CURRENT = certificate("Current signer", rsa(), CA, Instant.parse("2024-01-01T00:00:00Z"), Instant.parse("2044-01-01T00:00:00Z"), false);
+            EXPIRED = certificate(
+                    "Expired signer",
+                    rsa(),
+                    CA,
+                    Instant.parse("2020-01-01T00:00:00Z"),
+                    Instant.parse("2021-01-01T00:00:00Z"),
+                    false);
+            CURRENT = certificate(
+                    "Current signer",
+                    rsa(),
+                    CA,
+                    Instant.parse("2024-01-01T00:00:00Z"),
+                    Instant.parse("2044-01-01T00:00:00Z"),
+                    false);
         } catch (Exception e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -134,7 +162,8 @@ class PdfTrustPolicyTest {
     private static ObjectNode timestamped(Issued signer) throws Exception {
         ObjectNode report = report(signer);
         Clock past = Clock.fixed(SIGNED_AT, ZoneOffset.UTC);
-        TimestampAuthority authority = new TimestampAuthority(TsaKeyMaterial.of(PAST_TSA), null, null, past, new InMemoryTsaLog(past));
+        TimestampAuthority authority =
+                new TimestampAuthority(TsaKeyMaterial.of(PAST_TSA), null, null, past, new InMemoryTsaLog(past));
         byte[] value = Base64.getDecoder().decode(report.path("signature").asString());
         TimestampToken token = TimestampToken.fromResponse(authority.stamp(value, "sealing"));
         ObjectNode timestamp = report.putObject("timestamp");
@@ -165,10 +194,13 @@ class PdfTrustPolicyTest {
     }
 
     private static PdfTrustPolicy signingTime() {
-        return PdfTrustPolicy.builder("signing-time").validationTime(PdfTrustPolicy.ValidationTime.SIGNING_TIME).build();
+        return PdfTrustPolicy.builder("signing-time")
+                .validationTime(PdfTrustPolicy.ValidationTime.SIGNING_TIME)
+                .build();
     }
 
-    // ------------------------------------------------------------------------------------------------------ validation time
+    // ------------------------------------------------------------------------------------------------------ validation
+    // time
 
     @Test
     void theStandardPolicyRefusesAnExpiredChainAndTheReportNamesIt() throws Exception {
@@ -176,7 +208,9 @@ class PdfTrustPolicyTest {
         assertThat(standard.policy().name()).isEqualTo("default");
         SignatureVerdict verdict = standard.signature(timestamped(EXPIRED));
         assertThat(verdict.intact()).as("the signature itself holds").isTrue();
-        assertThat(verdict.timestamp().trust()).as("the timestamp holds and its authority is anchored").isEqualTo("trusted");
+        assertThat(verdict.timestamp().trust())
+                .as("the timestamp holds and its authority is anchored")
+                .isEqualTo("trusted");
         assertThat(verdict.trust()).as("an expired leaf, judged now").isEqualTo("unknown");
         assertThat(verdict.trustedAt()).as("no chain held: no time is claimed").isNull();
         SignatureVerdict current = standard.signature(report(CURRENT));
@@ -185,7 +219,12 @@ class PdfTrustPolicyTest {
 
         PdfVerification report = standard.complete("abc", 1, completeAnswer(timestamped(EXPIRED)));
         assertThat(report.trustPolicy()).isEqualTo(new PdfTrustPolicy.Summary("default", false, "now"));
-        assertThat(DatumJson.mapper().valueToTree(report).path("trustPolicy").path("validationTime").asString()).isEqualTo("now");
+        assertThat(DatumJson.mapper()
+                        .valueToTree(report)
+                        .path("trustPolicy")
+                        .path("validationTime")
+                        .asString())
+                .isEqualTo("now");
     }
 
     @Test
@@ -194,8 +233,9 @@ class PdfTrustPolicyTest {
         SignatureVerdict verdict = verifier.signature(timestamped(EXPIRED));
         assertThat(verdict.trust()).isEqualTo("trusted");
         assertThat(Instant.parse(verdict.trustedAt()).getEpochSecond()).isEqualTo(SIGNED_AT.getEpochSecond());
-        assertThat(verifier.complete("abc", 1, completeAnswer(timestamped(EXPIRED))).trustPolicy())
-            .isEqualTo(new PdfTrustPolicy.Summary("signing-time", false, "signing-time"));
+        assertThat(verifier.complete("abc", 1, completeAnswer(timestamped(EXPIRED)))
+                        .trustPolicy())
+                .isEqualTo(new PdfTrustPolicy.Summary("signing-time", false, "signing-time"));
     }
 
     @Test
@@ -207,7 +247,8 @@ class PdfTrustPolicyTest {
         assertThat(claimed.trustedAt()).isNull();
 
         // A timestamp from an authority nobody here vouches for proves no time.
-        SignatureVerdict unknownAuthority = verifier(anchored(CA.certificate()), signingTime()).signature(timestamped(EXPIRED));
+        SignatureVerdict unknownAuthority =
+                verifier(anchored(CA.certificate()), signingTime()).signature(timestamped(EXPIRED));
         assertThat(unknownAuthority.timestamp().verified()).isTrue();
         assertThat(unknownAuthority.timestamp().trust()).isEqualTo("unknown");
         assertThat(unknownAuthority.trust()).isEqualTo("unknown");
@@ -225,9 +266,14 @@ class PdfTrustPolicyTest {
 
     @Test
     void theAnchorsAreThePolicysWhenItNamesThem() throws Exception {
-        PdfTrustPolicy own = PdfTrustPolicy.builder("own anchors").anchors(List.of(CA.certificate())).build();
+        PdfTrustPolicy own = PdfTrustPolicy.builder("own anchors")
+                .anchors(List.of(CA.certificate()))
+                .build();
         assertThat(verifier(anchored(), own).signature(report(CURRENT)).trust()).isEqualTo("trusted");
-        assertThat(verifier(anchored(), PdfTrustPolicy.standard()).signature(report(CURRENT)).trust()).isEqualTo("unknown");
+        assertThat(verifier(anchored(), PdfTrustPolicy.standard())
+                        .signature(report(CURRENT))
+                        .trust())
+                .isEqualTo("unknown");
         assertThat(verifier(anchored(), own).knownCertificates()).hasSize(1);
         assertThatThrownBy(() -> PdfTrustPolicy.builder(" ")).isInstanceOf(IllegalArgumentException.class);
     }
@@ -240,20 +286,26 @@ class PdfTrustPolicyTest {
 
     /** A CRL of the CA's issued a day before {@code at}, due again thirty days after it. */
     private static X509CRL crlAt(Instant at, X509Certificate... revoked) throws Exception {
-        X509v2CRLBuilder builder = new X509v2CRLBuilder(new X500Name(CA.certificate().getSubjectX500Principal().getName()),
-            Date.from(at.minus(Duration.ofDays(1))));
+        X509v2CRLBuilder builder = new X509v2CRLBuilder(
+                new X500Name(CA.certificate().getSubjectX500Principal().getName()),
+                Date.from(at.minus(Duration.ofDays(1))));
         builder.setNextUpdate(Date.from(at.plus(Duration.ofDays(30))));
         for (X509Certificate certificate : revoked) {
-            builder.addCRLEntry(certificate.getSerialNumber(), Date.from(at.minus(Duration.ofHours(1))), CRLReason.keyCompromise);
+            builder.addCRLEntry(
+                    certificate.getSerialNumber(), Date.from(at.minus(Duration.ofHours(1))), CRLReason.keyCompromise);
         }
-        return new JcaX509CRLConverter().getCRL(builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(CA.keys().getPrivate())));
+        return new JcaX509CRLConverter()
+                .getCRL(builder.build(new JcaContentSignerBuilder("SHA256withRSA")
+                        .build(CA.keys().getPrivate())));
     }
 
     private static PdfTrustPolicy revocation(X509CRL... crls) throws Exception {
         PdfTrustPolicy.Builder builder = PdfTrustPolicy.builder("revocation")
-            .revocationChecking(true, PKIXRevocationChecker.Option.PREFER_CRLS, PKIXRevocationChecker.Option.NO_FALLBACK);
+                .revocationChecking(
+                        true, PKIXRevocationChecker.Option.PREFER_CRLS, PKIXRevocationChecker.Option.NO_FALLBACK);
         if (crls.length > 0) {
-            builder.certStores(List.of(CertStore.getInstance("Collection", new CollectionCertStoreParameters(List.of(crls)))));
+            builder.certStores(
+                    List.of(CertStore.getInstance("Collection", new CollectionCertStoreParameters(List.of(crls)))));
         }
         return builder.build();
     }
@@ -261,9 +313,18 @@ class PdfTrustPolicyTest {
     @Test
     void revocationCheckingRefusesARevokedLeafThroughTheJdksChecker() throws Exception {
         PdfTrust trust = anchored(CA.certificate());
-        assertThat(verifier(trust, PdfTrustPolicy.standard()).signature(report(CURRENT)).trust()).as("off: not asked").isEqualTo("trusted");
-        assertThat(verifier(trust, revocation(crl())).signature(report(CURRENT)).trust()).as("a CRL that lists nothing").isEqualTo("trusted");
-        assertThat(verifier(trust, revocation(crl(CURRENT.certificate()))).signature(report(CURRENT)).trust()).isEqualTo("unknown");
+        assertThat(verifier(trust, PdfTrustPolicy.standard())
+                        .signature(report(CURRENT))
+                        .trust())
+                .as("off: not asked")
+                .isEqualTo("trusted");
+        assertThat(verifier(trust, revocation(crl())).signature(report(CURRENT)).trust())
+                .as("a CRL that lists nothing")
+                .isEqualTo("trusted");
+        assertThat(verifier(trust, revocation(crl(CURRENT.certificate())))
+                        .signature(report(CURRENT))
+                        .trust())
+                .isEqualTo("unknown");
         PdfVerification report = verifier(trust, revocation(crl())).complete("abc", 1, completeAnswer(report(CURRENT)));
         assertThat(report.trustPolicy()).isEqualTo(new PdfTrustPolicy.Summary("revocation", true, "now"));
     }
@@ -271,11 +332,22 @@ class PdfTrustPolicyTest {
     @Test
     void aStatusThatCannotBeLearntIsARefusalNotAPass() throws Exception {
         // No CRL anywhere and no fallback: the JDK cannot tell, and the chain does not hold.
-        assertThat(verifier(anchored(CA.certificate()), revocation()).signature(report(CURRENT)).trust()).isEqualTo("unknown");
+        assertThat(verifier(anchored(CA.certificate()), revocation())
+                        .signature(report(CURRENT))
+                        .trust())
+                .isEqualTo("unknown");
         // Unless the policy chose the JDK's soft fail.
-        PdfTrustPolicy soft = PdfTrustPolicy.builder("soft").revocationChecking(true, PKIXRevocationChecker.Option.PREFER_CRLS,
-            PKIXRevocationChecker.Option.NO_FALLBACK, PKIXRevocationChecker.Option.SOFT_FAIL).build();
-        assertThat(verifier(anchored(CA.certificate()), soft).signature(report(CURRENT)).trust()).isEqualTo("trusted");
+        PdfTrustPolicy soft = PdfTrustPolicy.builder("soft")
+                .revocationChecking(
+                        true,
+                        PKIXRevocationChecker.Option.PREFER_CRLS,
+                        PKIXRevocationChecker.Option.NO_FALLBACK,
+                        PKIXRevocationChecker.Option.SOFT_FAIL)
+                .build();
+        assertThat(verifier(anchored(CA.certificate()), soft)
+                        .signature(report(CURRENT))
+                        .trust())
+                .isEqualTo("trusted");
     }
 
     /**
@@ -287,23 +359,33 @@ class PdfTrustPolicyTest {
     @Test
     void revocationUnderASigningTimePolicyNeedsRevocationDataValidAtThatTime() throws Exception {
         PdfTrust trust = anchored(CA.certificate(), PAST_TSA.leaf());
-        PdfTrustPolicy.Builder base = PdfTrustPolicy.builder("archived").validationTime(PdfTrustPolicy.ValidationTime.SIGNING_TIME)
-            .revocationChecking(true, PKIXRevocationChecker.Option.PREFER_CRLS, PKIXRevocationChecker.Option.NO_FALLBACK);
-        PdfTrustPolicy todays = base.certStores(List.of(CertStore.getInstance("Collection", new CollectionCertStoreParameters(List.of(crl()))))).build();
+        PdfTrustPolicy.Builder base = PdfTrustPolicy.builder("archived")
+                .validationTime(PdfTrustPolicy.ValidationTime.SIGNING_TIME)
+                .revocationChecking(
+                        true, PKIXRevocationChecker.Option.PREFER_CRLS, PKIXRevocationChecker.Option.NO_FALLBACK);
+        PdfTrustPolicy todays = base.certStores(
+                        List.of(CertStore.getInstance("Collection", new CollectionCertStoreParameters(List.of(crl())))))
+                .build();
         SignatureVerdict refused = verifier(trust, todays).signature(timestamped(EXPIRED));
         assertThat(refused.timestamp().trust()).isEqualTo("trusted");
-        assertThat(refused.trust()).as("today's CRL says nothing about 2020: fail closed").isEqualTo("unknown");
+        assertThat(refused.trust())
+                .as("today's CRL says nothing about 2020: fail closed")
+                .isEqualTo("unknown");
         assertThat(refused.trustedAt()).isNull();
 
-        PdfTrustPolicy archived = base.certStores(List.of(CertStore.getInstance("Collection",
-            new CollectionCertStoreParameters(List.of(crlAt(SIGNED_AT)))))).build();
+        PdfTrustPolicy archived = base.certStores(List.of(CertStore.getInstance(
+                        "Collection", new CollectionCertStoreParameters(List.of(crlAt(SIGNED_AT))))))
+                .build();
         SignatureVerdict held = verifier(trust, archived).signature(timestamped(EXPIRED));
         assertThat(held.trust()).as("the CRL current at the signing time").isEqualTo("trusted");
         assertThat(Instant.parse(held.trustedAt()).getEpochSecond()).isEqualTo(SIGNED_AT.getEpochSecond());
 
-        PdfTrustPolicy listed = base.certStores(List.of(CertStore.getInstance("Collection",
-            new CollectionCertStoreParameters(List.of(crlAt(SIGNED_AT, EXPIRED.certificate())))))).build();
-        assertThat(verifier(trust, listed).signature(timestamped(EXPIRED)).trust()).isEqualTo("unknown");
+        PdfTrustPolicy listed = base.certStores(List.of(CertStore.getInstance(
+                        "Collection",
+                        new CollectionCertStoreParameters(List.of(crlAt(SIGNED_AT, EXPIRED.certificate()))))))
+                .build();
+        assertThat(verifier(trust, listed).signature(timestamped(EXPIRED)).trust())
+                .isEqualTo("unknown");
     }
 
     /** A {@code verify} answer of one signature report. */

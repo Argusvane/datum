@@ -3,11 +3,15 @@ package com.argusvane.datum.forms.web;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = FormsFluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.forms.data-sources.timeout=300ms",
-    "datum.web.api.endpoints.definition=true",
-    "datum.web.api.endpoints.data-sources=true",
-    "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = FormsFluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.forms.data-sources.timeout=300ms",
+            "datum.web.api.endpoints.definition=true",
+            "datum.web.api.endpoints.data-sources=true",
+            "spring.main.web-application-type=reactive"
+        })
 class FluxFormsDefaultTest extends FormsWebContract {
 
     @LocalServerPort

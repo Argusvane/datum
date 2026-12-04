@@ -4,19 +4,19 @@ import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.io.ResourceHandle;
 import com.argusvane.datum.sandbox.diagnostics.CaptureSettings;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport;
-import com.argusvane.datum.sandbox.diagnostics.TraceMode;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Entry;
+import com.argusvane.datum.sandbox.diagnostics.TraceMode;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits.Bounds;
 import com.argusvane.datum.sandbox.protocol.RunSettings;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -141,8 +141,8 @@ public final class SandboxSettings {
      * @param sandbox the sandbox program, or null for the packaged one
      * @param pdf the PDF program, or null for the packaged one
      */
-    public record Programs(@Nullable ResourceHandle sandbox, @Nullable ResourceHandle pdf) {
-    }
+    public record Programs(
+            @Nullable ResourceHandle sandbox, @Nullable ResourceHandle pdf) {}
 
     /**
      * {@code datum.host.*}: the keys the host sets on every validation context. A word the program does not read stops the
@@ -154,7 +154,12 @@ public final class SandboxSettings {
      * @param unknownFields an answer the form has no component for: {@code strip} (the default), {@code keep} or {@code reject}
      * @param logLevel how much of a run's log the program keeps and the host relays: off, error, warn, info, debug
      */
-    public record Host(String formulaErrors, String riskyPatterns, @Nullable String timeZone, String unknownFields, String logLevel) {
+    public record Host(
+            String formulaErrors,
+            String riskyPatterns,
+            @Nullable String timeZone,
+            String unknownFields,
+            String logLevel) {
 
         public Host {
             formulaErrors = word(HOST + "formula-errors", formulaErrors, FORMULA_ERROR_WORDS, "fail");
@@ -205,8 +210,15 @@ public final class SandboxSettings {
     /** One entry per key: the provenance the effective values do not carry. Not part of equality. */
     private final SettingsReport report;
 
-    private SandboxSettings(Engine engine, Lifecycle lifecycle, Run validation, Run pdf, Programs programs, Host host,
-                            Diagnostics diagnostics, SettingsReport report) {
+    private SandboxSettings(
+            Engine engine,
+            Lifecycle lifecycle,
+            Run validation,
+            Run pdf,
+            Programs programs,
+            Host host,
+            Diagnostics diagnostics,
+            SettingsReport report) {
         this.engine = engine;
         this.lifecycle = lifecycle;
         this.validation = validation;
@@ -278,15 +290,15 @@ public final class SandboxSettings {
      */
     public ProgramLimits limits(@Nullable Long maxBodyBytes) {
         return ProgramLimits.builder()
-            .validationSeconds(validation.timeLimit().toSeconds())
-            .validationMemory(validation.memoryBytes())
-            .validationConcurrency((long) validation.concurrency())
-            .validationWait(validation.slotWait().toSeconds())
-            .pdfSeconds(pdf.timeLimit().toSeconds())
-            .pdfMemory(pdf.memoryBytes())
-            .pdfConcurrency((long) pdf.concurrency())
-            .maxBodyBytes(maxBodyBytes)
-            .build();
+                .validationSeconds(validation.timeLimit().toSeconds())
+                .validationMemory(validation.memoryBytes())
+                .validationConcurrency((long) validation.concurrency())
+                .validationWait(validation.slotWait().toSeconds())
+                .pdfSeconds(pdf.timeLimit().toSeconds())
+                .pdfMemory(pdf.memoryBytes())
+                .pdfConcurrency((long) pdf.concurrency())
+                .maxBodyBytes(maxBodyBytes)
+                .build();
     }
 
     /** Validation slots: the setting, or one per CPU this JVM may use for 0. */
@@ -306,9 +318,14 @@ public final class SandboxSettings {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof SandboxSettings that && engine.equals(that.engine) && lifecycle.equals(that.lifecycle)
-            && validation.equals(that.validation) && pdf.equals(that.pdf) && programs.equals(that.programs) && host.equals(that.host)
-            && diagnostics.equals(that.diagnostics);
+        return other instanceof SandboxSettings that
+                && engine.equals(that.engine)
+                && lifecycle.equals(that.lifecycle)
+                && validation.equals(that.validation)
+                && pdf.equals(that.pdf)
+                && programs.equals(that.programs)
+                && host.equals(that.host)
+                && diagnostics.equals(that.diagnostics);
     }
 
     @Override
@@ -356,74 +373,163 @@ public final class SandboxSettings {
         private @Nullable Boolean report;
         private Consumer<String> warnings = LOG::warn;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** {@code datum.runtime.engine}. */
-        public Builder engine(@Nullable String id) { this.engineId = id; return this; }
+        public Builder engine(@Nullable String id) {
+            this.engineId = id;
+            return this;
+        }
         /** {@code datum.runtime.allow-bytecode}. */
-        public Builder allowBytecode(@Nullable Boolean value) { this.allowBytecode = value; return this; }
+        public Builder allowBytecode(@Nullable Boolean value) {
+            this.allowBytecode = value;
+            return this;
+        }
         /** {@code datum.runtime.stop-grace}. */
-        public Builder stopGrace(@Nullable Duration value) { this.stopGrace = value; return this; }
+        public Builder stopGrace(@Nullable Duration value) {
+            this.stopGrace = value;
+            return this;
+        }
         /** {@code datum.runtime.max-strays} (0: one per CPU, at least two). */
-        public Builder maxStrays(@Nullable Integer value) { this.maxStrays = value; return this; }
+        public Builder maxStrays(@Nullable Integer value) {
+            this.maxStrays = value;
+            return this;
+        }
         /** {@code datum.runtime.fail-fast}. */
-        public Builder failFast(@Nullable Boolean value) { this.failFast = value; return this; }
+        public Builder failFast(@Nullable Boolean value) {
+            this.failFast = value;
+            return this;
+        }
         /** {@code datum.runtime.warm-up-runs}. */
-        public Builder warmUpRuns(@Nullable Integer value) { this.warmUpRuns = value; return this; }
+        public Builder warmUpRuns(@Nullable Integer value) {
+            this.warmUpRuns = value;
+            return this;
+        }
         /** {@code datum.runtime.startup-budget}. */
-        public Builder startupBudget(@Nullable Duration value) { this.startupBudget = value; return this; }
+        public Builder startupBudget(@Nullable Duration value) {
+            this.startupBudget = value;
+            return this;
+        }
         /** {@code datum.runtime.shutdown-grace}. */
-        public Builder shutdownGrace(@Nullable Duration value) { this.shutdownGrace = value; return this; }
+        public Builder shutdownGrace(@Nullable Duration value) {
+            this.shutdownGrace = value;
+            return this;
+        }
 
         /** {@code datum.runtime.validation.time-limit}. */
-        public Builder validationTimeLimit(@Nullable Duration value) { validation.timeLimit = value; return this; }
+        public Builder validationTimeLimit(@Nullable Duration value) {
+            validation.timeLimit = value;
+            return this;
+        }
         /** {@code datum.runtime.validation.memory}, bytes. */
-        public Builder validationMemory(@Nullable Long value) { validation.memory = value; return this; }
+        public Builder validationMemory(@Nullable Long value) {
+            validation.memory = value;
+            return this;
+        }
         /** {@code datum.runtime.validation.concurrency}. */
-        public Builder validationConcurrency(@Nullable Integer value) { validation.concurrency = value; return this; }
+        public Builder validationConcurrency(@Nullable Integer value) {
+            validation.concurrency = value;
+            return this;
+        }
         /** {@code datum.runtime.validation.wait}. */
-        public Builder validationWait(@Nullable Duration value) { validation.wait = value; return this; }
+        public Builder validationWait(@Nullable Duration value) {
+            validation.wait = value;
+            return this;
+        }
 
         /** {@code datum.runtime.pdf.time-limit}. */
-        public Builder pdfTimeLimit(@Nullable Duration value) { pdf.timeLimit = value; return this; }
+        public Builder pdfTimeLimit(@Nullable Duration value) {
+            pdf.timeLimit = value;
+            return this;
+        }
         /** {@code datum.runtime.pdf.memory}, bytes. */
-        public Builder pdfMemory(@Nullable Long value) { pdf.memory = value; return this; }
+        public Builder pdfMemory(@Nullable Long value) {
+            pdf.memory = value;
+            return this;
+        }
         /** {@code datum.runtime.pdf.concurrency}. */
-        public Builder pdfConcurrency(@Nullable Integer value) { pdf.concurrency = value; return this; }
+        public Builder pdfConcurrency(@Nullable Integer value) {
+            pdf.concurrency = value;
+            return this;
+        }
         /** {@code datum.runtime.pdf.wait}. */
-        public Builder pdfWait(@Nullable Duration value) { pdf.wait = value; return this; }
+        public Builder pdfWait(@Nullable Duration value) {
+            pdf.wait = value;
+            return this;
+        }
 
         /** {@code datum.runtime.programs.sandbox}. */
-        public Builder sandboxProgram(@Nullable ResourceHandle value) { this.sandboxProgram = value; return this; }
+        public Builder sandboxProgram(@Nullable ResourceHandle value) {
+            this.sandboxProgram = value;
+            return this;
+        }
         /** {@code datum.runtime.programs.pdf}. */
-        public Builder pdfProgram(@Nullable ResourceHandle value) { this.pdfProgram = value; return this; }
+        public Builder pdfProgram(@Nullable ResourceHandle value) {
+            this.pdfProgram = value;
+            return this;
+        }
 
         /** {@code datum.host.formula-errors}. */
-        public Builder formulaErrors(@Nullable String value) { this.formulaErrors = value; return this; }
+        public Builder formulaErrors(@Nullable String value) {
+            this.formulaErrors = value;
+            return this;
+        }
         /** {@code datum.host.risky-patterns}. */
-        public Builder riskyPatterns(@Nullable String value) { this.riskyPatterns = value; return this; }
+        public Builder riskyPatterns(@Nullable String value) {
+            this.riskyPatterns = value;
+            return this;
+        }
         /** {@code datum.host.time-zone}. */
-        public Builder timeZone(@Nullable String value) { this.timeZone = value; return this; }
+        public Builder timeZone(@Nullable String value) {
+            this.timeZone = value;
+            return this;
+        }
         /** {@code datum.host.unknown-fields}. */
-        public Builder unknownFields(@Nullable String value) { this.unknownFields = value; return this; }
+        public Builder unknownFields(@Nullable String value) {
+            this.unknownFields = value;
+            return this;
+        }
         /** {@code datum.host.log-level}. */
-        public Builder logLevel(@Nullable String value) { this.logLevel = value; return this; }
+        public Builder logLevel(@Nullable String value) {
+            this.logLevel = value;
+            return this;
+        }
 
         /** {@code datum.runtime.diagnostics.trace}: {@code off} (the default), {@code failures} or {@code all}. */
-        public Builder trace(@Nullable String value) { this.trace = value; return this; }
+        public Builder trace(@Nullable String value) {
+            this.trace = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.capture.enabled}. */
-        public Builder captureEnabled(@Nullable Boolean value) { this.captureEnabled = value; return this; }
+        public Builder captureEnabled(@Nullable Boolean value) {
+            this.captureEnabled = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.capture.directory}. */
-        public Builder captureDirectory(@Nullable String value) { this.captureDirectory = value; return this; }
+        public Builder captureDirectory(@Nullable String value) {
+            this.captureDirectory = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.capture.max-runs}. */
-        public Builder captureMaxRuns(@Nullable Integer value) { this.captureMaxRuns = value; return this; }
+        public Builder captureMaxRuns(@Nullable Integer value) {
+            this.captureMaxRuns = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.capture.max-bytes}. */
-        public Builder captureMaxBytes(@Nullable Long value) { this.captureMaxBytes = value; return this; }
+        public Builder captureMaxBytes(@Nullable Long value) {
+            this.captureMaxBytes = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.capture.queue-bytes}. */
-        public Builder captureQueueBytes(@Nullable Long value) { this.captureQueueBytes = value; return this; }
+        public Builder captureQueueBytes(@Nullable Long value) {
+            this.captureQueueBytes = value;
+            return this;
+        }
         /** {@code datum.runtime.diagnostics.report}. */
-        public Builder report(@Nullable Boolean value) { this.report = value; return this; }
+        public Builder report(@Nullable Boolean value) {
+            this.report = value;
+            return this;
+        }
 
         /** Where the clamp warnings go (SLF4J WARN by default); tests and a host with its own log read them here. */
         public Builder warnings(Consumer<String> sink) {
@@ -441,7 +547,8 @@ public final class SandboxSettings {
         public SandboxSettings build() {
             List<Entry> entries = new ArrayList<>();
 
-            // As the engines are selected (GuestRuntimes): an id in another case or with blanks around it is the same engine, so
+            // As the engines are selected (GuestRuntimes): an id in another case or with blanks around it is the same
+            // engine, so
             // the report never shows `Endive` as a replacement of the endive it runs.
             String id = engineId == null ? DEFAULT_ENGINE : engineId(engineId);
             entries.add(plain(RUNTIME + "engine", id, DEFAULT_ENGINE, engineId != null));
@@ -449,30 +556,40 @@ public final class SandboxSettings {
             entries.add(plain(ALLOW_BYTECODE, bytecode, false, allowBytecode != null));
             Duration grace = stopGrace == null ? EngineSettings.DEFAULT_STOP_GRACE : stopGrace;
             if (grace.isNegative()) {
-                throw new DatumConfigurationException(RUNTIME + "stop-grace", RUNTIME + "stop-grace is " + stopGrace + "; it must not be negative.");
+                throw new DatumConfigurationException(
+                        RUNTIME + "stop-grace", RUNTIME + "stop-grace is " + stopGrace + "; it must not be negative.");
             }
             entries.add(plain(RUNTIME + "stop-grace", grace, EngineSettings.DEFAULT_STOP_GRACE, stopGrace != null));
             if (maxStrays != null && maxStrays < 0) {
-                throw new DatumConfigurationException(RUNTIME + "max-strays", RUNTIME + "max-strays is " + maxStrays
-                    + "; it must be 0 (one per CPU, at least two) or more.");
+                throw new DatumConfigurationException(
+                        RUNTIME + "max-strays",
+                        RUNTIME + "max-strays is " + maxStrays + "; it must be 0 (one per CPU, at least two) or more.");
             }
             int strays = maxStrays == null || maxStrays == 0 ? EngineSettings.defaultMaxStrays() : maxStrays;
-            entries.add(plain(RUNTIME + "max-strays", strays, EngineSettings.defaultMaxStrays(), maxStrays != null && maxStrays != 0));
+            entries.add(plain(
+                    RUNTIME + "max-strays",
+                    strays,
+                    EngineSettings.defaultMaxStrays(),
+                    maxStrays != null && maxStrays != 0));
             Engine engine = new Engine(id, bytecode, grace, strays);
 
             boolean fast = failFast == null || failFast;
             entries.add(plain(RUNTIME + "fail-fast", fast, true, failFast != null));
-            // Not safety clamps: a negative value is a typo, and quietly using 0 would skip the warm-up proof or cancel in-flight
+            // Not safety clamps: a negative value is a typo, and quietly using 0 would skip the warm-up proof or cancel
+            // in-flight
             // runs at once, so the start stops naming the property.
             if (warmUpRuns != null && warmUpRuns < 0) {
-                throw new DatumConfigurationException(RUNTIME + "warm-up-runs", RUNTIME + "warm-up-runs must be 0 or more, not " + warmUpRuns + ".");
+                throw new DatumConfigurationException(
+                        RUNTIME + "warm-up-runs", RUNTIME + "warm-up-runs must be 0 or more, not " + warmUpRuns + ".");
             }
             int warm = warmUpRuns == null ? DEFAULT_WARM_UP_RUNS : warmUpRuns;
             entries.add(plain(RUNTIME + "warm-up-runs", warm, DEFAULT_WARM_UP_RUNS, warmUpRuns != null));
             Duration startup = startupBudget(entries);
             Duration shutdown = shutdownGrace == null ? DEFAULT_SHUTDOWN_GRACE : shutdownGrace;
             if (shutdown.isNegative()) {
-                throw new DatumConfigurationException(RUNTIME + "shutdown-grace", RUNTIME + "shutdown-grace must not be negative, not " + shutdown + ".");
+                throw new DatumConfigurationException(
+                        RUNTIME + "shutdown-grace",
+                        RUNTIME + "shutdown-grace must not be negative, not " + shutdown + ".");
             }
             entries.add(plain(RUNTIME + "shutdown-grace", shutdown, DEFAULT_SHUTDOWN_GRACE, shutdownGrace != null));
             Lifecycle lifecycle = new Lifecycle(fast, warm, startup, shutdown);
@@ -480,15 +597,26 @@ public final class SandboxSettings {
             Run validationRun = validation.resolve(entries, RUNTIME + "validation.", false);
             Run pdfRun = pdf.resolve(entries, RUNTIME + "pdf.", true);
 
-            entries.add(plain(RUNTIME + "programs.sandbox", sandboxProgram == null ? "packaged" : sandboxProgram.description(), "packaged",
-                sandboxProgram != null));
-            entries.add(plain(RUNTIME + "programs.pdf", pdfProgram == null ? "packaged" : pdfProgram.description(), "packaged", pdfProgram != null));
+            entries.add(plain(
+                    RUNTIME + "programs.sandbox",
+                    sandboxProgram == null ? "packaged" : sandboxProgram.description(),
+                    "packaged",
+                    sandboxProgram != null));
+            entries.add(plain(
+                    RUNTIME + "programs.pdf",
+                    pdfProgram == null ? "packaged" : pdfProgram.description(),
+                    "packaged",
+                    pdfProgram != null));
             Programs programs = new Programs(sandboxProgram, pdfProgram);
 
             Host host = new Host(formulaErrors, riskyPatterns, timeZone, unknownFields, logLevel);
             entries.add(plain(HOST + "formula-errors", host.formulaErrors(), "fail", isSet(formulaErrors)));
             entries.add(plain(HOST + "risky-patterns", host.riskyPatterns(), "refuse", isSet(riskyPatterns)));
-            entries.add(plain(HOST + "time-zone", host.timeZone() == null ? "(the JVM's)" : host.timeZone(), "(the JVM's)", host.timeZone() != null));
+            entries.add(plain(
+                    HOST + "time-zone",
+                    host.timeZone() == null ? "(the JVM's)" : host.timeZone(),
+                    "(the JVM's)",
+                    host.timeZone() != null));
             entries.add(plain(HOST + "unknown-fields", host.unknownFields(), "strip", isSet(unknownFields)));
             entries.add(plain(HOST + "log-level", host.logLevel(), "warn", isSet(logLevel)));
 
@@ -498,7 +626,8 @@ public final class SandboxSettings {
             for (String warning : settingsReport.warnings()) {
                 warnings.accept(warning);
             }
-            return new SandboxSettings(engine, lifecycle, validationRun, pdfRun, programs, host, diagnostics, settingsReport);
+            return new SandboxSettings(
+                    engine, lifecycle, validationRun, pdfRun, programs, host, diagnostics, settingsReport);
         }
 
         /**
@@ -511,8 +640,10 @@ public final class SandboxSettings {
             String traceKey = DIAGNOSTICS + "trace";
             TraceMode mode = isSet(trace) ? TraceMode.of(trace) : TraceMode.OFF;
             if (mode == null) {
-                throw new DatumConfigurationException(traceKey, traceKey + " is '" + trace + "', which is not one of " + TraceMode.WORDS + ".",
-                    "Set " + traceKey + " to one of " + TraceMode.WORDS + ", or leave it unset for off.");
+                throw new DatumConfigurationException(
+                        traceKey,
+                        traceKey + " is '" + trace + "', which is not one of " + TraceMode.WORDS + ".",
+                        "Set " + traceKey + " to one of " + TraceMode.WORDS + ", or leave it unset for off.");
             }
             entries.add(plain(traceKey, mode.word(), TraceMode.OFF.word(), isSet(trace)));
             boolean enabled = captureEnabled != null && captureEnabled;
@@ -522,17 +653,38 @@ public final class SandboxSettings {
                 try {
                     directory = Path.of(captureDirectory).toAbsolutePath();
                 } catch (InvalidPathException e) {
-                    throw new DatumConfigurationException(DIAGNOSTICS + "capture.directory", DIAGNOSTICS + "capture.directory is not a path on this "
-                        + "file system (" + e.getReason() + ").", e);
+                    throw new DatumConfigurationException(
+                            DIAGNOSTICS + "capture.directory",
+                            DIAGNOSTICS + "capture.directory is not a path on this " + "file system (" + e.getReason()
+                                    + ").",
+                            e);
                 }
             }
-            entries.add(plain(DIAGNOSTICS + "capture.directory", directory == null ? "(none)" : directory.toString(), "(none)", directory != null));
-            int runs = atLeastOne(DIAGNOSTICS + "capture.max-runs", captureMaxRuns, CaptureSettings.DEFAULT_MAX_RUNS).intValue();
-            entries.add(plain(DIAGNOSTICS + "capture.max-runs", runs, CaptureSettings.DEFAULT_MAX_RUNS, captureMaxRuns != null));
-            long bytes = atLeastOne(DIAGNOSTICS + "capture.max-bytes", captureMaxBytes, CaptureSettings.DEFAULT_MAX_BYTES).longValue();
-            entries.add(plain(DIAGNOSTICS + "capture.max-bytes", bytes, CaptureSettings.DEFAULT_MAX_BYTES, captureMaxBytes != null));
-            long queue = atLeastOne(DIAGNOSTICS + "capture.queue-bytes", captureQueueBytes, CaptureSettings.DEFAULT_QUEUE_BYTES).longValue();
-            entries.add(plain(DIAGNOSTICS + "capture.queue-bytes", queue, CaptureSettings.DEFAULT_QUEUE_BYTES, captureQueueBytes != null));
+            entries.add(plain(
+                    DIAGNOSTICS + "capture.directory",
+                    directory == null ? "(none)" : directory.toString(),
+                    "(none)",
+                    directory != null));
+            int runs = atLeastOne(DIAGNOSTICS + "capture.max-runs", captureMaxRuns, CaptureSettings.DEFAULT_MAX_RUNS)
+                    .intValue();
+            entries.add(plain(
+                    DIAGNOSTICS + "capture.max-runs", runs, CaptureSettings.DEFAULT_MAX_RUNS, captureMaxRuns != null));
+            long bytes = atLeastOne(
+                            DIAGNOSTICS + "capture.max-bytes", captureMaxBytes, CaptureSettings.DEFAULT_MAX_BYTES)
+                    .longValue();
+            entries.add(plain(
+                    DIAGNOSTICS + "capture.max-bytes",
+                    bytes,
+                    CaptureSettings.DEFAULT_MAX_BYTES,
+                    captureMaxBytes != null));
+            long queue = atLeastOne(
+                            DIAGNOSTICS + "capture.queue-bytes", captureQueueBytes, CaptureSettings.DEFAULT_QUEUE_BYTES)
+                    .longValue();
+            entries.add(plain(
+                    DIAGNOSTICS + "capture.queue-bytes",
+                    queue,
+                    CaptureSettings.DEFAULT_QUEUE_BYTES,
+                    captureQueueBytes != null));
             boolean logged = report == null || report;
             entries.add(plain(DIAGNOSTICS + "report", logged, true, report != null));
             return new Diagnostics(mode, new CaptureSettings(enabled, directory, runs, bytes, queue), logged);
@@ -563,9 +715,15 @@ public final class SandboxSettings {
             if (used.equals(startupBudget)) {
                 entries.add(plain(key, used, DEFAULT_STARTUP_BUDGET, true));
             } else {
-                String range = "whole seconds from " + MIN_STARTUP_BUDGET.toSeconds() + " s to " + MAX_STARTUP_BUDGET.toSeconds() + " s";
-                entries.add(Entry.clamped(key, used, startupBudget, range,
-                    List.of(key + " = " + startupBudget + " is not " + range + "; using " + used.toSeconds() + " s.")));
+                String range = "whole seconds from " + MIN_STARTUP_BUDGET.toSeconds() + " s to "
+                        + MAX_STARTUP_BUDGET.toSeconds() + " s";
+                entries.add(Entry.clamped(
+                        key,
+                        used,
+                        startupBudget,
+                        range,
+                        List.of(key + " = " + startupBudget + " is not " + range + "; using " + used.toSeconds()
+                                + " s.")));
             }
             return used;
         }
@@ -574,10 +732,17 @@ public final class SandboxSettings {
     /** What one program's {@link Run} was set to. */
     private static final class RunValues {
 
-        @Nullable Duration timeLimit;
-        @Nullable Long memory;
-        @Nullable Integer concurrency;
-        @Nullable Duration wait;
+        @Nullable
+        Duration timeLimit;
+
+        @Nullable
+        Long memory;
+
+        @Nullable
+        Integer concurrency;
+
+        @Nullable
+        Duration wait;
 
         Run resolve(List<Entry> entries, String prefix, boolean pdfRun) {
             String name = pdfRun ? "pdf" : "validation";
@@ -588,7 +753,8 @@ public final class SandboxSettings {
             long seconds = wholeSeconds(entries, prefix + "time-limit", timeLimit, name + "Seconds", secondsBounds);
             long bytes = bounded(entries, prefix + "memory", memory, name + "Memory", memoryBounds);
 
-            // A concurrency of 0 or less is "the default": the ProgramLimits rule. Above the bound it is the bound, and a PDF
+            // A concurrency of 0 or less is "the default": the ProgramLimits rule. Above the bound it is the bound, and
+            // a PDF
             // count says so in the words the slot count uses.
             Long askedSlots = concurrency == null ? null : concurrency.longValue();
             long slots = ProgramLimits.concurrency(askedSlots, concurrencyBounds);
@@ -596,14 +762,20 @@ public final class SandboxSettings {
             if (askedSlots != null && askedSlots != slots) {
                 warnings.add(ProgramLimits.clampWarning(name + "Concurrency", askedSlots, slots, concurrencyBounds));
                 if (pdfRun && askedSlots > concurrencyBounds.max()) {
-                    warnings.add(prefix + "concurrency = " + askedSlots + " is above " + concurrencyBounds.max() + "; using " + slots + ".");
+                    warnings.add(prefix + "concurrency = " + askedSlots + " is above " + concurrencyBounds.max()
+                            + "; using " + slots + ".");
                 }
             }
             String key = prefix + "concurrency";
             if (askedSlots == null) {
                 entries.add(Entry.defaulted(key, (int) slots));
             } else if (!warnings.isEmpty()) {
-                entries.add(Entry.clamped(key, (int) slots, askedSlots, "[" + concurrencyBounds.min() + ", " + concurrencyBounds.max() + "]", warnings));
+                entries.add(Entry.clamped(
+                        key,
+                        (int) slots,
+                        askedSlots,
+                        "[" + concurrencyBounds.min() + ", " + concurrencyBounds.max() + "]",
+                        warnings));
             } else {
                 entries.add(plain(key, (int) slots, 0, true));
             }
@@ -613,7 +785,8 @@ public final class SandboxSettings {
         }
 
         /** A time budget in whole seconds; a fraction is dropped with a WARN so 2500ms is never silently 2 s, then the bounds. */
-        private static long wholeSeconds(List<Entry> entries, String key, @Nullable Duration asked, String limitName, Bounds bounds) {
+        private static long wholeSeconds(
+                List<Entry> entries, String key, @Nullable Duration asked, String limitName, Bounds bounds) {
             Duration defaultValue = Duration.ofSeconds(bounds.defaultValue());
             if (asked == null) {
                 entries.add(Entry.defaulted(key, defaultValue));
@@ -629,22 +802,32 @@ public final class SandboxSettings {
                 warnings.add(ProgramLimits.clampWarning(limitName, whole, used, bounds));
             }
             if (used != whole || asked.toNanosPart() != 0) {
-                entries.add(Entry.clamped(key, Duration.ofSeconds(used), asked, "whole seconds in [" + bounds.min() + ", " + bounds.max() + "]", warnings));
+                entries.add(Entry.clamped(
+                        key,
+                        Duration.ofSeconds(used),
+                        asked,
+                        "whole seconds in [" + bounds.min() + ", " + bounds.max() + "]",
+                        warnings));
             } else {
                 entries.add(plain(key, Duration.ofSeconds(used), defaultValue, true));
             }
             return used;
         }
 
-        private static long bounded(List<Entry> entries, String key, @Nullable Long asked, String limitName, Bounds bounds) {
+        private static long bounded(
+                List<Entry> entries, String key, @Nullable Long asked, String limitName, Bounds bounds) {
             long used = ProgramLimits.clamp(asked, bounds);
             if (asked == null) {
                 entries.add(Entry.defaulted(key, used));
             } else if (asked == used) {
                 entries.add(plain(key, used, bounds.defaultValue(), true));
             } else {
-                entries.add(Entry.clamped(key, used, asked, "[" + bounds.min() + ", " + bounds.max() + "] bytes",
-                    List.of(ProgramLimits.clampWarning(limitName, asked, used, bounds))));
+                entries.add(Entry.clamped(
+                        key,
+                        used,
+                        asked,
+                        "[" + bounds.min() + ", " + bounds.max() + "] bytes",
+                        List.of(ProgramLimits.clampWarning(limitName, asked, used, bounds))));
             }
             return used;
         }
@@ -662,9 +845,16 @@ public final class SandboxSettings {
                 if (whole.compareTo(MAX_WAIT) > 0) {
                     whole = MAX_WAIT;
                 }
-                entries.add(whole.equals(wait) ? plain(key, whole, defaultWait, true)
-                    : Entry.clamped(key, whole, wait, "whole seconds from 0 to 10", List.of(key + " = " + wait
-                        + " is not whole seconds from 0 to 10; using " + whole.toSeconds() + " s.")));
+                entries.add(
+                        whole.equals(wait)
+                                ? plain(key, whole, defaultWait, true)
+                                : Entry.clamped(
+                                        key,
+                                        whole,
+                                        wait,
+                                        "whole seconds from 0 to 10",
+                                        List.of(key + " = " + wait + " is not whole seconds from 0 to 10; using "
+                                                + whole.toSeconds() + " s.")));
                 return whole;
             }
             List<String> warnings = new ArrayList<>();
@@ -716,8 +906,10 @@ public final class SandboxSettings {
         if (allowed.contains(value)) {
             return value;
         }
-        throw new DatumConfigurationException(property, property + " is '" + value + "', which is not one of " + allowed + ".",
-            "Set " + property + " to one of " + allowed + ", or leave it unset for the default.");
+        throw new DatumConfigurationException(
+                property,
+                property + " is '" + value + "', which is not one of " + allowed + ".",
+                "Set " + property + " to one of " + allowed + ", or leave it unset for the default.");
     }
 
     private static @Nullable String zone(@Nullable String value) {
@@ -728,7 +920,8 @@ public final class SandboxSettings {
             ZoneId.of(value);
             return value;
         } catch (DateTimeException e) {
-            throw new DatumConfigurationException(HOST + "time-zone", HOST + "time-zone is '" + value + "', which is not a time zone id.", e);
+            throw new DatumConfigurationException(
+                    HOST + "time-zone", HOST + "time-zone is '" + value + "', which is not a time zone id.", e);
         }
     }
 }

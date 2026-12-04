@@ -39,16 +39,27 @@ public interface AnswerCheck {
     /** The dry run's 200 report read: {@code outcome}, {@code stage}, {@code errors}, {@code values}. */
     static CheckedAnswers read(ReceiverAnswer answer) {
         ObjectNode report = answer.body();
-        boolean accepted = "accepted".equals(report.path("outcome").asString("")) && report.path("values").isObject();
+        boolean accepted = "accepted".equals(report.path("outcome").asString(""))
+                && report.path("values").isObject();
         List<SubmissionError> errors = new ArrayList<>();
-        for (JsonNode error : report.path("errors").isArray() ? report.path("errors").values() : List.<JsonNode>of()) {
+        for (JsonNode error :
+                report.path("errors").isArray() ? report.path("errors").values() : List.<JsonNode>of()) {
             if (error.isObject() && error.path("code").isString()) {
-                errors.add(new SubmissionError(text(error.get("field")), error.path("code").stringValue(), text(error.get("message")),
-                    text(error.get("severity")), text(error.get("stage")), text(error.get("source"))));
+                errors.add(new SubmissionError(
+                        text(error.get("field")),
+                        error.path("code").stringValue(),
+                        text(error.get("message")),
+                        text(error.get("severity")),
+                        text(error.get("stage")),
+                        text(error.get("source"))));
             }
         }
         String stage = text(report.get("stage"));
-        return new CheckedAnswers(accepted, stage, errors, accepted ? (ObjectNode) report.get("values").deepCopy() : null);
+        return new CheckedAnswers(
+                accepted,
+                stage,
+                errors,
+                accepted ? (ObjectNode) report.get("values").deepCopy() : null);
     }
 
     private static String text(JsonNode node) {

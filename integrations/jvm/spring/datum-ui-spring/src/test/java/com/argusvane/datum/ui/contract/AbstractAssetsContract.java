@@ -116,7 +116,9 @@ public abstract class AbstractAssetsContract {
     @Test
     void noSpellingOfAWithheldFileGetsThroughTheResourceHandler() {
         if (builderEnabled()) {
-            for (String slashy : new String[] {"datum-builder.js/", "/datum-builder.js", "//datum-builder.js", "sub/../datum-builder.js"}) {
+            for (String slashy : new String[] {
+                "datum-builder.js/", "/datum-builder.js", "//datum-builder.js", "sub/../datum-builder.js"
+            }) {
                 try {
                     assertThat(asset(slashy).status()).as(slashy).isIn(400, 404);
                 } catch (AssertionError | RuntimeException e) {
@@ -125,13 +127,45 @@ public abstract class AbstractAssetsContract {
             }
             return;
         }
-        String[] spellings = {"DATUM-BUILDER.JS", "Datum-Builder.js", "datum-builder.JS", "datum-builder.js;v=1", "datum-builder.js;",
-            ";datum-builder.js", "sub;x=y/../datum-builder.js", "datum-builder.js/", "datum-builder.js%2f", "datum-builder.js%00", "datum-builder.js%2e",
-            "datum-builder.js%2E", "datum-builder.js%20", "datum-builder.js%0a", "datum-builder.js%5c", "datum-builder.js%3a", "datum-builder.js%3b",
-            "%64atum-builder.js", "datum%2dbuilder.js", "datum-builder%2ejs", "%2e/datum-builder.js", "./datum-builder.js", ".//datum-builder.js",
-            "sub/../datum-builder.js", "sub/%2e%2e/datum-builder.js", "%2e%2e/datum-builder.js", "..%2fdatum-builder.js", "%2e%2e%2fdatum-builder.js",
-            "/datum-builder.js", "//datum-builder.js", "%5cdatum-builder.js", "datum-builder.\u212ajs", "datum-builder.%C5%BFs", "%E2%84%AAatum-builder.js",
-            "builder-fonts/GEIST-VARIABLE.WOFF2", "builder-fonts/geist-variable.woff2;x", "builder-fonts/../datum-builder.js"};
+        String[] spellings = {
+            "DATUM-BUILDER.JS",
+            "Datum-Builder.js",
+            "datum-builder.JS",
+            "datum-builder.js;v=1",
+            "datum-builder.js;",
+            ";datum-builder.js",
+            "sub;x=y/../datum-builder.js",
+            "datum-builder.js/",
+            "datum-builder.js%2f",
+            "datum-builder.js%00",
+            "datum-builder.js%2e",
+            "datum-builder.js%2E",
+            "datum-builder.js%20",
+            "datum-builder.js%0a",
+            "datum-builder.js%5c",
+            "datum-builder.js%3a",
+            "datum-builder.js%3b",
+            "%64atum-builder.js",
+            "datum%2dbuilder.js",
+            "datum-builder%2ejs",
+            "%2e/datum-builder.js",
+            "./datum-builder.js",
+            ".//datum-builder.js",
+            "sub/../datum-builder.js",
+            "sub/%2e%2e/datum-builder.js",
+            "%2e%2e/datum-builder.js",
+            "..%2fdatum-builder.js",
+            "%2e%2e%2fdatum-builder.js",
+            "/datum-builder.js",
+            "//datum-builder.js",
+            "%5cdatum-builder.js",
+            "datum-builder.\u212ajs",
+            "datum-builder.%C5%BFs",
+            "%E2%84%AAatum-builder.js",
+            "builder-fonts/GEIST-VARIABLE.WOFF2",
+            "builder-fonts/geist-variable.woff2;x",
+            "builder-fonts/../datum-builder.js"
+        };
         for (String spelling : spellings) {
             Reply reply = null;
             try {
@@ -147,16 +181,30 @@ public abstract class AbstractAssetsContract {
     @Test
     void nothingOutsideTheAssetsIsReadThroughTheResourceHandler() {
         String base = assets.assetsBase();
-        for (String spelling : new String[] {"/../manifest.json", "/%2e%2e/manifest.json", "/sub/../../manifest.json", "/..%2f..%2fmanifest.json",
-            "/%2e%2e%2f%2e%2e%2fmanifest.json", "/..;/manifest.json", "/%2e%2e;/manifest.json", "/..\\manifest.json", "/%252e%252e/manifest.json",
-            "/manifest.json", "/NOTICE", "/../../../../etc/passwd", "/..%00/manifest.json", "/%u002e%u002e/manifest.json"}) {
+        for (String spelling : new String[] {
+            "/../manifest.json",
+            "/%2e%2e/manifest.json",
+            "/sub/../../manifest.json",
+            "/..%2f..%2fmanifest.json",
+            "/%2e%2e%2f%2e%2e%2fmanifest.json",
+            "/..;/manifest.json",
+            "/%2e%2e;/manifest.json",
+            "/..\\manifest.json",
+            "/%252e%252e/manifest.json",
+            "/manifest.json",
+            "/NOTICE",
+            "/../../../../etc/passwd",
+            "/..%00/manifest.json",
+            "/%u002e%u002e/manifest.json"
+        }) {
             Reply reply = null;
             try {
                 reply = get(base + spelling);
             } catch (AssertionError | RuntimeException e) {
                 continue;
             }
-            // The one name that is a real file below the build id: manifest.json and NOTICE sit one level above the files.
+            // The one name that is a real file below the build id: manifest.json and NOTICE sit one level above the
+            // files.
             assertThat(reply.status()).as(spelling).isIn(400, 404);
         }
     }
@@ -168,8 +216,17 @@ public abstract class AbstractAssetsContract {
      */
     @Test
     void everyMissIsTheSameBareNoStore404OnBothStacks() {
-        for (String spelling : new String[] {"not-a-file.js", "datum-form.js.", "datum-form.js/", "/datum-form.js", "datum-form.js;v=1",
-            "feature-files.json", "sub/../datum-form.js", "%64atum-form.js", "pdfjs/"}) {
+        for (String spelling : new String[] {
+            "not-a-file.js",
+            "datum-form.js.",
+            "datum-form.js/",
+            "/datum-form.js",
+            "datum-form.js;v=1",
+            "feature-files.json",
+            "sub/../datum-form.js",
+            "%64atum-form.js",
+            "pdfjs/"
+        }) {
             Reply reply;
             try {
                 reply = asset(spelling);
@@ -178,7 +235,9 @@ public abstract class AbstractAssetsContract {
             }
             assertThat(reply.status()).as(spelling).isEqualTo(404);
             assertThat(reply.body()).as(spelling + " body").isEmpty();
-            assertThat(reply.headers().getFirst("Cache-Control")).as(spelling + " cache").isEqualTo("no-store");
+            assertThat(reply.headers().getFirst("Cache-Control"))
+                    .as(spelling + " cache")
+                    .isEqualTo("no-store");
         }
         Reply wrongBuild = get(assets.assetsRoot() + "/nope/datum-form.js");
         assertThat(wrongBuild.status()).isEqualTo(404);
@@ -194,6 +253,8 @@ public abstract class AbstractAssetsContract {
         Reply wrongBuild = get(assets.assetsRoot() + "/nope/datum-form.js");
         assertThat(wrongBuild.status()).isEqualTo(404);
         assertThat(wrongBuild.headers().getFirst("Cache-Control")).contains("no-store");
-        assertThat(asset("datum-form.js").headers().getFirst("Cache-Control")).contains("immutable").doesNotContain("no-store");
+        assertThat(asset("datum-form.js").headers().getFirst("Cache-Control"))
+                .contains("immutable")
+                .doesNotContain("no-store");
     }
 }

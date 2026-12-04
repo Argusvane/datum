@@ -20,8 +20,9 @@ class FormsSettingsTest {
         assertThat(defaults.tooCostlyMemory()).isEqualTo(Duration.ofSeconds(300));
         assertThat(defaults.definitionCacheControl()).isEqualTo("no-store");
         assertThat(defaults.snapshotCacheControl()).isEqualTo("no-store");
-        assertThat(with(null, null, null)).isEqualTo(new FormsSettings(List.of(), 5, 5, Duration.ofSeconds(1), 1, Duration.ofSeconds(300),
-            "no-store", "no-store"));
+        assertThat(with(null, null, null))
+                .isEqualTo(new FormsSettings(
+                        List.of(), 5, 5, Duration.ofSeconds(1), 1, Duration.ofSeconds(300), "no-store", "no-store"));
     }
 
     @Test
@@ -29,16 +30,22 @@ class FormsSettingsTest {
         assertThat(with(Duration.ofSeconds(1), null, null).tooCostlyMemory()).isEqualTo(Duration.ofSeconds(1));
         assertThat(with(Duration.ofHours(1), null, null).tooCostlyMemory()).isEqualTo(Duration.ofHours(1));
         for (Duration bad : new Duration[] {Duration.ZERO, Duration.ofMillis(900), Duration.ofSeconds(3601)}) {
-            assertThatThrownBy(() -> with(bad, null, null)).as(bad.toString()).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("datum.forms.too-costly-memory");
+            assertThatThrownBy(() -> with(bad, null, null))
+                    .as(bad.toString())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("datum.forms.too-costly-memory");
         }
     }
 
     @Test
     void aCacheControlValueIsNotBlankAndHasNoLineBreak() {
-        assertThat(with(null, " private, max-age=60 ", "no-cache").definitionCacheControl()).isEqualTo("private, max-age=60");
-        assertThatThrownBy(() -> with(null, " ", null)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("datum.forms.cache.definition");
-        assertThatThrownBy(() -> with(null, null, "public\r\nSet-Cookie: x=1")).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("datum.forms.cache.snapshot");
+        assertThat(with(null, " private, max-age=60 ", "no-cache").definitionCacheControl())
+                .isEqualTo("private, max-age=60");
+        assertThatThrownBy(() -> with(null, " ", null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("datum.forms.cache.definition");
+        assertThatThrownBy(() -> with(null, null, "public\r\nSet-Cookie: x=1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("datum.forms.cache.snapshot");
     }
 }

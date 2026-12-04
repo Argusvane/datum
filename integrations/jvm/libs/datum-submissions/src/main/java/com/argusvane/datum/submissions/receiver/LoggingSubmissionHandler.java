@@ -22,16 +22,22 @@ public final class LoggingSubmissionHandler implements SubmissionHandler {
     /** The WARN when {@code handler} is this one (no handler of the application's own), else nothing. */
     public static DatumStartupCheck startupCheck(SubmissionHandler handler) {
         return () -> handler instanceof LoggingSubmissionHandler
-            ? List.of(DatumStartupCheck.Notice.warn(LoggingSubmissionHandler.class, "Datum: no SubmissionHandler bean is defined, so "
-                + "accepted submissions are logged and NOT STORED. Define a SubmissionHandler bean that stores them."))
-            : List.of();
+                ? List.of(
+                        DatumStartupCheck.Notice.warn(
+                                LoggingSubmissionHandler.class,
+                                "Datum: no SubmissionHandler bean is defined, so "
+                                        + "accepted submissions are logged and NOT STORED. Define a SubmissionHandler bean that stores them."))
+                : List.of();
     }
 
     @Override
     public SubmissionReceipt handle(AcceptedSubmission submission) {
         String id = UUID.randomUUID().toString();
-        LOG.info("Datum submission {} to form {} accepted (digest {}), not stored: no SubmissionHandler is defined.", id,
-            submission.formKey(), submission.digest());
+        LOG.info(
+                "Datum submission {} to form {} accepted (digest {}), not stored: no SubmissionHandler is defined.",
+                id,
+                submission.formKey(),
+                submission.digest());
         return new SubmissionReceipt(id, null, null);
     }
 }

@@ -24,10 +24,20 @@ public abstract class BuilderOffContract {
     @Test
     void theWritesAreNotMapped() {
         byte[] body = BuilderWebContract.bytes(BuilderFixtures.base());
-        assertThat(send("PUT", BuilderWebContract.FORM, body, "Content-Type", "application/json").status()).isEqualTo(404);
-        assertThat(send("POST", "/api/forms", body, "Content-Type", "application/json").status()).isEqualTo(404);
-        assertThat(send("PUT", BuilderWebContract.FORM + "/translations", "{}".getBytes(), "Content-Type", "application/json").status())
-            .isIn(404, 405);
+        assertThat(send("PUT", BuilderWebContract.FORM, body, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
+        assertThat(send("POST", "/api/forms", body, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
+        assertThat(send(
+                                "PUT",
+                                BuilderWebContract.FORM + "/translations",
+                                "{}".getBytes(),
+                                "Content-Type",
+                                "application/json")
+                        .status())
+                .isIn(404, 405);
         assertThat(repository.saves()).isZero();
         assertThat(context.getBeanNamesForType(BuilderApi.class)).isEmpty();
         assertThat(send("GET", "/v3/api-docs/datum-ui", null).status()).isEqualTo(404);
@@ -39,11 +49,14 @@ public abstract class BuilderOffContract {
      */
     @Test
     void theAuthorsCopyIsNotServed() {
-        assertThat(context.getBeanNamesForType(com.argusvane.datum.forms.web.AuthorCopy.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(com.argusvane.datum.forms.web.AuthorCopy.class))
+                .isEmpty();
         Http.Reply full = send("GET", BuilderWebContract.FORM + "/definition?public=false", null);
         assertThat(full.status()).isEqualTo(404);
         assertThat(full.header("ETag")).isNull();
         assertThat(full.body() == null ? new byte[0] : full.body()).isEmpty();
-        assertThat(send("GET", BuilderWebContract.FORM + "/definition?public=maybe", null).status()).isEqualTo(400);
+        assertThat(send("GET", BuilderWebContract.FORM + "/definition?public=maybe", null)
+                        .status())
+                .isEqualTo(400);
     }
 }

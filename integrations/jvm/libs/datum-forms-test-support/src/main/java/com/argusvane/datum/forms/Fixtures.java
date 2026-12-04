@@ -13,8 +13,7 @@ public final class Fixtures {
 
     static final JsonMapper MAPPER = com.argusvane.datum.core.contracts.DatumJson.mapper();
 
-    private Fixtures() {
-    }
+    private Fixtures() {}
 
     public static Path root() {
         Path dir = Path.of("").toAbsolutePath();
@@ -24,7 +23,8 @@ public final class Fixtures {
             }
             dir = dir.getParent();
         }
-        throw new IllegalStateException("The Datum monorepo root was not found above " + Path.of("").toAbsolutePath());
+        throw new IllegalStateException(
+                "The Datum monorepo root was not found above " + Path.of("").toAbsolutePath());
     }
 
     /** The security suite's endpoint fixture: a form with text, container, select, checkboxes, a repeating group and a server-secret rule. */

@@ -91,7 +91,7 @@ unless a directory is named, and assumes the installs above are done.
 |---|---|---|
 | `secret-scan` | no credential in the tree | `gitleaks dir . --config .gitleaks.toml --redact` |
 | `process-references` | tracked text names no records of how the code came to be | `cd packages/datum && npx vitest run --root . tests/process-references.test.ts` |
-| `style` | the JavaScript and TypeScript are formatted by Prettier; the Python is formatted and linted by Ruff | `npm run format:check`; `uvx ruff@0.17.6 format --check . && uvx ruff@0.17.6 check .` |
+| `style` | the JavaScript and TypeScript are formatted by Prettier; the Python is formatted and linted by Ruff; the Java is formatted by palantir-java-format | `npm run format:check`; `uvx ruff@0.17.6 format --check . && uvx ruff@0.17.6 check .`; `cd integrations/jvm && ./mvnw spotless:check` |
 | `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests, integration suites, release gates | `cd engine && npm run ci && npm run test:integration && npm run gates` |
 | `feature-coverage` | the feature scenarios on both hosts, in a browser | `cd engine && node feature-coverage/selfcheck.mjs && npm run test:features` |
 | `plugin-<id>` | one plugin: typecheck, tests, bundle | `cd plugins/<id> && npm run typecheck && npm test && npm run build` |
@@ -188,6 +188,10 @@ Ruff formats and lints the Python: `uvx ruff format .` and `uvx ruff check .` at
 `pyproject.toml`; `ruff.toml` at the root covers the rest. Findings older than a rule are listed per file in that
 file's `per-file-ignores`; fixing a file's findings removes its entry. In the FastAPI workspace,
 `uv run mypy packages` checks the types as the `fastapi` job does.
+
+Spotless formats the Java with palantir-java-format: 120 columns and four-space indents, javadoc as written. Run
+`./mvnw spotless:apply` in `integrations/jvm` to format and `./mvnw spotless:check` to check; a build never rewrites
+a file.
 
 A test that reads source text should not depend on how a statement is wrapped: Prettier may break a long call or
 import over several lines. A `@ts-expect-error` goes on the line just above the one TypeScript reports, which for a

@@ -16,8 +16,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -29,10 +29,13 @@ import org.springframework.context.annotation.Bean;
  * and PUT here), so the group keeps only the operations tagged {@code datum-ui}; the {@code datum-forms} group,
  * which matches {@code /forms/**}, lists them beside the reads.
  */
-@AutoConfiguration(after = {DatumOpenApiAutoConfiguration.class, DatumBuilderAutoConfiguration.class}, beforeName = {
-    DatumOpenApi.SPRINGDOC_CONFIGURATION,
-    DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
-    DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE})
+@AutoConfiguration(
+        after = {DatumOpenApiAutoConfiguration.class, DatumBuilderAutoConfiguration.class},
+        beforeName = {
+            DatumOpenApi.SPRINGDOC_CONFIGURATION,
+            DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
+            DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE
+        })
 @ConditionalOnClass(name = DatumOpenApi.GROUPED_OPEN_API)
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnBooleanProperty(name = "datum.builder.enabled")
@@ -77,7 +80,8 @@ public final class DatumBuilderOpenApiAutoConfiguration {
         }
         Paths kept = new Paths();
         paths.forEach((path, item) -> {
-            for (Map.Entry<PathItem.HttpMethod, Operation> entry : item.readOperationsMap().entrySet()) {
+            for (Map.Entry<PathItem.HttpMethod, Operation> entry :
+                    item.readOperationsMap().entrySet()) {
                 List<String> tags = entry.getValue().getTags();
                 if (tags == null || !tags.contains(TAG)) {
                     item.operation(entry.getKey(), null);
@@ -96,8 +100,11 @@ public final class DatumBuilderOpenApiAutoConfiguration {
             return;
         }
         Paths moved = new Paths();
-        paths.forEach((path, item) -> moved.addPathItem(path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
-            ? api + path.substring(ANNOTATED_BASE.length()) : path, item));
+        paths.forEach((path, item) -> moved.addPathItem(
+                path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
+                        ? api + path.substring(ANNOTATED_BASE.length())
+                        : path,
+                item));
         openApi.setPaths(moved);
     }
 }

@@ -24,17 +24,26 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class WebAuthnJdbcSchemaWiringTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumWebAuthnAutoConfiguration.class))
-        .withPropertyValues("datum.webauthn.enabled=true", "datum.webauthn.rp-id=example.org", "datum.webauthn.rp-name=Example",
-            "datum.webauthn.origins=https://forms.example.org", "datum.webauthn.secret=a configured secret of at least 32 bytes!");
+            .withConfiguration(
+                    AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumWebAuthnAutoConfiguration.class))
+            .withPropertyValues(
+                    "datum.webauthn.enabled=true",
+                    "datum.webauthn.rp-id=example.org",
+                    "datum.webauthn.rp-name=Example",
+                    "datum.webauthn.origins=https://forms.example.org",
+                    "datum.webauthn.secret=a configured secret of at least 32 bytes!");
 
     private static DriverManagerDataSource memory(String name) {
-        return new DriverManagerDataSource("jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        return new DriverManagerDataSource(
+                "jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
     }
 
     private static int tables(DataSource dataSource) {
-        return new JdbcTemplate(dataSource).queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN "
-            + "('DATUM_PASSKEY', 'DATUM_PASSKEY_USE', 'DATUM_PASSKEY_CHALLENGE')", Integer.class);
+        return new JdbcTemplate(dataSource)
+                .queryForObject(
+                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN "
+                                + "('DATUM_PASSKEY', 'DATUM_PASSKEY_USE', 'DATUM_PASSKEY_CHALLENGE')",
+                        Integer.class);
     }
 
     @Test
@@ -52,8 +61,9 @@ class WebAuthnJdbcSchemaWiringTest {
     @Test
     void neverLeavesTheTablesToTheApplication() {
         DriverManagerDataSource source = memory("never");
-        runner.withBean("only", DataSource.class, () -> source).withPropertyValues("datum.jdbc.initialize-schema=never")
-            .run(context -> assertThat(tables(source)).isZero());
+        runner.withBean("only", DataSource.class, () -> source)
+                .withPropertyValues("datum.jdbc.initialize-schema=never")
+                .run(context -> assertThat(tables(source)).isZero());
     }
 
     @Configuration(proxyBeanMethods = false)

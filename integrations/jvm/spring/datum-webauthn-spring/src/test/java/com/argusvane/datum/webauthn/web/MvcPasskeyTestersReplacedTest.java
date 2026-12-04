@@ -14,9 +14,12 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** An application with another rule declares one {@code PasskeyTesters}; the default backs off and the API asks the bean. */
-@SpringBootTest(classes = {PasskeysMvcTestApp.class, MvcPasskeyTestersReplacedTest.Mine.class},
-    properties = {"spring.main.web-application-type=servlet", "datum.webauthn.test-roles=TESTER"})
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = "datum.webauthn.allow-memory-stores=true")
+@SpringBootTest(
+        classes = {PasskeysMvcTestApp.class, MvcPasskeyTestersReplacedTest.Mine.class},
+        properties = {"spring.main.web-application-type=servlet", "datum.webauthn.test-roles=TESTER"})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = "datum.webauthn.allow-memory-stores=true")
 class MvcPasskeyTestersReplacedTest {
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -40,6 +43,8 @@ class MvcPasskeyTestersReplacedTest {
         PasskeysApi.Options options = (PasskeysApi.Options) ReflectionTestUtils.getField(api, "options");
         Principal guest = () -> "guest";
         assertThat(options.testers().test(guest)).isTrue();
-        assertThat(options.testers().test(new TestingAuthenticationToken("t", "n/a", "ROLE_TESTER"))).as("the property no longer applies").isFalse();
+        assertThat(options.testers().test(new TestingAuthenticationToken("t", "n/a", "ROLE_TESTER")))
+                .as("the property no longer applies")
+                .isFalse();
     }
 }

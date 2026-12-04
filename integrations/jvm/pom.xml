@@ -112,6 +112,9 @@
     <flatten-maven-plugin.version>1.9.0</flatten-maven-plugin.version>
     <properties-maven-plugin.version>1.4.0</properties-maven-plugin.version>
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+    <!-- The Java formatter (./mvnw spotless:check, spotless:apply); CI's style job runs the check. -->
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
     <!-- The generated assets: the root build runs integrations/jvm/scripts/build-assets.mjs once per reactor build, into
          target/datum-assets, which every module reads (${maven.multiModuleProjectDirectory} is this directory, also for -pl).
          -Ddatum.assets.skip=true reuses what is there; -Ddatum.assets.allowStale=true builds from a dist older than its
@@ -172,6 +175,7 @@
         <plugin><groupId>org.codehaus.mojo</groupId><artifactId>flatten-maven-plugin</artifactId><version>${flatten-maven-plugin.version}</version></plugin>
         <plugin><groupId>org.codehaus.mojo</groupId><artifactId>properties-maven-plugin</artifactId><version>${properties-maven-plugin.version}</version></plugin>
         <plugin><groupId>org.sonatype.central</groupId><artifactId>central-publishing-maven-plugin</artifactId><version>${central-publishing-maven-plugin.version}</version></plugin>
+        <plugin><groupId>com.diffplug.spotless</groupId><artifactId>spotless-maven-plugin</artifactId><version>${spotless-maven-plugin.version}</version></plugin>
       </plugins>
     </pluginManagement>
 
@@ -187,6 +191,22 @@
     </testResources>
 
     <plugins>
+      <plugin>
+        <!-- palantir-java-format formats every module's Java: 120 columns and four-space indents, as the sources were
+             written. Javadoc is left as written. No execution is bound, so a build never rewrites a file: run
+             ./mvnw spotless:apply to format, ./mvnw spotless:check to check. -->
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+              <style>PALANTIR</style>
+              <formatJavadoc>false</formatJavadoc>
+            </palantirJavaFormat>
+          </java>
+        </configuration>
+      </plugin>
       <plugin>
         <!-- The repository root as a plain path (the enforcer's file rule does not resolve a ".." segment), for the dist check below.
              Only the root runs it. -->

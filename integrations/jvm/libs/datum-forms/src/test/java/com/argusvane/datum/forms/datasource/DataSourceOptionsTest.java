@@ -51,7 +51,8 @@ class DataSourceOptionsTest {
         FakeProvider with(String id, String... values) {
             List<OptionItem> items = new ArrayList<>();
             for (String value : values) {
-                items.add(new OptionItem(value, JsonNodeFactory.instance.stringNode(value.toUpperCase()), null, null, null));
+                items.add(new OptionItem(
+                        value, JsonNodeFactory.instance.stringNode(value.toUpperCase()), null, null, null));
             }
             sources.put(id, items);
             return this;
@@ -110,7 +111,10 @@ class DataSourceOptionsTest {
     }
 
     private static FakeProvider provider() {
-        FakeProvider provider = new FakeProvider().with("countries", "ca", "us", "mx").with("provinces", "qc", "on").with("hobbies", "chess");
+        FakeProvider provider = new FakeProvider()
+                .with("countries", "ca", "us", "mx")
+                .with("provinces", "qc", "on")
+                .with("hobbies", "chess");
         provider.freeText.add("hobbies");
         return provider;
     }
@@ -118,12 +122,17 @@ class DataSourceOptionsTest {
     /** A small elastic pool like the binding's: a hung provider can hold at most {@code max} threads. */
     private static ExecutorService newExecutor(int max) {
         java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
-        return new java.util.concurrent.ThreadPoolExecutor(0, max, 30, java.util.concurrent.TimeUnit.SECONDS,
-            new java.util.concurrent.SynchronousQueue<>(), runnable -> {
-                Thread thread = new Thread(runnable, "test-data-source-" + count.incrementAndGet());
-                thread.setDaemon(true);
-                return thread;
-            });
+        return new java.util.concurrent.ThreadPoolExecutor(
+                0,
+                max,
+                30,
+                java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.SynchronousQueue<>(),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "test-data-source-" + count.incrementAndGet());
+                    thread.setDaemon(true);
+                    return thread;
+                });
     }
 
     private DataSourceOptions options(FakeProvider provider, Duration timeout) {
@@ -133,7 +142,8 @@ class DataSourceOptionsTest {
 
     @Test
     void sourceIdsAreFoundAnywhereAndSorted() {
-        assertThat(DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION))).containsExactly("countries", "hobbies", "provinces");
+        assertThat(DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION)))
+                .containsExactly("countries", "hobbies", "provinces");
         assertThat(DataSourceOptions.sourceIds(Fixtures.endpointFixture())).isEmpty();
     }
 
@@ -141,11 +151,18 @@ class DataSourceOptionsTest {
     void choiceKeysAreTheIdTheDataKeyAndAGridColumnsOwnId() {
         JsonNode definition = Fixtures.parse(DEFINITION);
 
-        assertThat(DataSourceOptions.choiceKeys(definition, "countries")).containsExactlyInAnyOrder("country", "x", "c1");
+        assertThat(DataSourceOptions.choiceKeys(definition, "countries"))
+                .containsExactlyInAnyOrder("country", "x", "c1");
         assertThat(DataSourceOptions.choiceKeys(definition, "provinces")).containsExactlyInAnyOrder("province", "prov");
-        assertThat(DataSourceOptions.choiceKeys(definition, "missing")).as("no choice names it").isNull();
+        assertThat(DataSourceOptions.choiceKeys(definition, "missing"))
+                .as("no choice names it")
+                .isNull();
         // A choice with no id and no key to go by makes every text a candidate.
-        assertThat(DataSourceOptions.choiceKeys(Fixtures.node("{\"c\":{\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"s\"}}}}"), "s")).isNull();
+        assertThat(DataSourceOptions.choiceKeys(
+                        Fixtures.node(
+                                "{\"c\":{\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"s\"}}}}"),
+                        "s"))
+                .isNull();
     }
 
     @Test
@@ -171,8 +188,11 @@ class DataSourceOptionsTest {
         }
         assertThat(DataSourceOptions.candidateTexts(many, null)).isNull();
 
-        ObjectNode longText = JsonNodeFactory.instance.objectNode().put("country", "x".repeat(DataSourceOptions.MAX_CANDIDATE_BYTES + 1));
-        assertThat(DataSourceOptions.candidateTexts(longText, Set.of("country"))).isEmpty();
+        ObjectNode longText = JsonNodeFactory.instance
+                .objectNode()
+                .put("country", "x".repeat(DataSourceOptions.MAX_CANDIDATE_BYTES + 1));
+        assertThat(DataSourceOptions.candidateTexts(longText, Set.of("country")))
+                .isEmpty();
     }
 
     @Test
@@ -183,29 +203,45 @@ class DataSourceOptionsTest {
 
         ObjectNode snapshot = options.snapshotFor(Fixtures.parse(DEFINITION), ALICE, true, answers, "fr");
 
-        // countries: asked about ca and zz, allows ca. provinces: nothing was answered, so an empty entry (every answer refused).
+        // countries: asked about ca and zz, allows ca. provinces: nothing was answered, so an empty entry (every answer
+        // refused).
         // hobbies does not validate answers, so it is absent and its choices are marked answersFree instead.
         assertThat(snapshot.toString()).isEqualTo("{\"countries\":[{\"value\":\"ca\"}],\"provinces\":[]}");
         assertThat(provider.asked).contains("allowed:countries:[ca, zz]").doesNotContain("items:hobbies:fr");
-        assertThat(provider.asked.stream().filter(a -> a.startsWith("allowed:provinces"))).as("nothing to ask").isEmpty();
+        assertThat(provider.asked.stream().filter(a -> a.startsWith("allowed:provinces")))
+                .as("nothing to ask")
+                .isEmpty();
         assertThat(provider.principals).as("asked as the person submitting").containsOnly(ALICE);
     }
 
     @Test
     void withoutAnswersOrForAPdfTheItemsAreResolvedInTheLocale() {
         FakeProvider provider = provider();
-        provider.sources.put("provinces", List.of(new OptionItem("qc",
-            Fixtures.node("{\"default\":\"Quebec\",\"locales\":{\"de\":\"Quebeck\",\"fr\":\"Quebec (fr)\"}}"),
-            Fixtures.node("\"the province\""), null, null)));
+        provider.sources.put(
+                "provinces",
+                List.of(new OptionItem(
+                        "qc",
+                        Fixtures.node(
+                                "{\"default\":\"Quebec\",\"locales\":{\"de\":\"Quebeck\",\"fr\":\"Quebec (fr)\"}}"),
+                        Fixtures.node("\"the province\""),
+                        null,
+                        null)));
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
 
         ObjectNode pdf = options.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "fr");
 
-        assertThat(pdf.path("provinces").toString()).isEqualTo("[{\"value\":\"qc\",\"label\":\"Quebec (fr)\",\"description\":\"the province\"}]");
+        assertThat(pdf.path("provinces").toString())
+                .isEqualTo("[{\"value\":\"qc\",\"label\":\"Quebec (fr)\",\"description\":\"the province\"}]");
         assertThat(pdf.path("countries").toString()).startsWith("[{\"value\":\"ca\",\"label\":\"CA\"}");
-        assertThat(pdf.has("hobbies")).as("a PDF lists every source that loads, validating or not").isTrue();
-        assertThat(options.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "de").path("provinces").path(0).path("label").asString())
-            .isEqualTo("Quebeck");
+        assertThat(pdf.has("hobbies"))
+                .as("a PDF lists every source that loads, validating or not")
+                .isTrue();
+        assertThat(options.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "de")
+                        .path("provinces")
+                        .path(0)
+                        .path("label")
+                        .asString())
+                .isEqualTo("Quebeck");
     }
 
     @Test
@@ -215,14 +251,17 @@ class DataSourceOptionsTest {
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
         JsonNode definition = Fixtures.parse(DEFINITION);
 
-        assertThat(options.snapshotFor(definition, null, false, null, "en").has("provinces")).isFalse();
+        assertThat(options.snapshotFor(definition, null, false, null, "en").has("provinces"))
+                .isFalse();
         assertThatThrownBy(() -> options.snapshotFor(definition, null, true, Fixtures.parse("{\"prov\":\"qc\"}"), "en"))
-            .isInstanceOfSatisfying(DataSourceUnavailableException.class, e -> {
-                assertThat(e.httpStatus()).isEqualTo(503);
-                assertThat(e.code()).isEqualTo("data_source.unavailable");
-                assertThat(e.sourceId()).isEqualTo("provinces");
-                assertThat(e.getMessage()).as("never what the provider threw").doesNotContain("boom");
-            });
+                .isInstanceOfSatisfying(DataSourceUnavailableException.class, e -> {
+                    assertThat(e.httpStatus()).isEqualTo(503);
+                    assertThat(e.code()).isEqualTo("data_source.unavailable");
+                    assertThat(e.sourceId()).isEqualTo("provinces");
+                    assertThat(e.getMessage())
+                            .as("never what the provider threw")
+                            .doesNotContain("boom");
+                });
     }
 
     @Test
@@ -231,9 +270,12 @@ class DataSourceOptionsTest {
         provider.sleepMillis = 2000;
         DataSourceOptions options = options(provider, Duration.ofMillis(100));
 
-        assertThatThrownBy(() -> options.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
-            .isInstanceOf(DataSourceUnavailableException.class).hasRootCauseInstanceOf(java.util.concurrent.TimeoutException.class);
-        assertThatThrownBy(() -> options.items("countries", "en", null)).isInstanceOf(DataSourceUnavailableException.class);
+        assertThatThrownBy(() -> options.snapshotFor(
+                        Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
+                .isInstanceOf(DataSourceUnavailableException.class)
+                .hasRootCauseInstanceOf(java.util.concurrent.TimeoutException.class);
+        assertThatThrownBy(() -> options.items("countries", "en", null))
+                .isInstanceOf(DataSourceUnavailableException.class);
     }
 
     @Test
@@ -242,7 +284,8 @@ class DataSourceOptionsTest {
         provider.allowedOverride = List.of("ca", "never-asked", "ca");
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
 
-        ObjectNode snapshot = options.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en");
+        ObjectNode snapshot = options.snapshotFor(
+                Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en");
 
         assertThat(snapshot.path("countries").toString()).isEqualTo("[{\"value\":\"ca\"}]");
     }
@@ -255,17 +298,29 @@ class DataSourceOptionsTest {
 
         ObjectNode marked = options.withAnswersFree(definition);
 
-        assertThat(definition.toString()).as("the definition itself is not changed").isEqualTo(before);
+        assertThat(definition.toString())
+                .as("the definition itself is not changed")
+                .isEqualTo(before);
         JsonNode content = marked.path("root").path("children").path("content");
-        assertThat(content.path(3).path("configuration").path("data").path("answersFree").asBoolean()).as("hobbies does not validate").isTrue();
-        assertThat(content.path(4).path("configuration").path("data").has("answersFree")).as("an author's own mark is removed").isFalse();
-        assertThat(content.path(0).path("configuration").path("data").has("answersFree")).isFalse();
+        assertThat(content.path(3)
+                        .path("configuration")
+                        .path("data")
+                        .path("answersFree")
+                        .asBoolean())
+                .as("hobbies does not validate")
+                .isTrue();
+        assertThat(content.path(4).path("configuration").path("data").has("answersFree"))
+                .as("an author's own mark is removed")
+                .isFalse();
+        assertThat(content.path(0).path("configuration").path("data").has("answersFree"))
+                .isFalse();
     }
 
     @Test
     void withAnswersFreeReturnsTheSameDefinitionWhenNothingIsToBeDone() {
         ObjectNode plain = Fixtures.endpointFixture();
-        assertThat(options(provider(), Duration.ofSeconds(1)).withAnswersFree(plain)).isSameAs(plain);
+        assertThat(options(provider(), Duration.ofSeconds(1)).withAnswersFree(plain))
+                .isSameAs(plain);
     }
 
     @Test
@@ -274,11 +329,20 @@ class DataSourceOptionsTest {
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
         ObjectNode definition = Fixtures.parse(DEFINITION);
 
-        ObjectNode snapshot = options.snapshotFor(definition, null, true, Fixtures.parse("{\"country\":\"ca\",\"hobby\":\"x\"}"), "en");
+        ObjectNode snapshot = options.snapshotFor(
+                definition, null, true, Fixtures.parse("{\"country\":\"ca\",\"hobby\":\"x\"}"), "en");
 
         assertThat(snapshot.propertyNames().stream().toList()).containsExactly("countries");
-        assertThat(options.withAnswersFree(definition).path("root").path("children").path("content").path(3).path("configuration").path("data").has("answersFree"))
-            .as("the author's mark goes and the host does not set one for a source it lacks").isFalse();
+        assertThat(options.withAnswersFree(definition)
+                        .path("root")
+                        .path("children")
+                        .path("content")
+                        .path(3)
+                        .path("configuration")
+                        .path("data")
+                        .has("answersFree"))
+                .as("the author's mark goes and the host does not set one for a source it lacks")
+                .isFalse();
     }
 
     @Test
@@ -286,9 +350,13 @@ class DataSourceOptionsTest {
         DataSourceOptions none = new DataSourceOptions(null, Duration.ofSeconds(1), null);
 
         assertThat(none.available()).isFalse();
-        assertThat(none.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en")).isEmpty();
-        assertThatThrownBy(() -> none.items("countries", "en", null)).isInstanceOfSatisfying(DataSourceNotFoundException.class,
-            e -> assertThat(e.httpStatus()).isEqualTo(404));
+        assertThat(none.snapshotFor(
+                        Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
+                .isEmpty();
+        assertThatThrownBy(() -> none.items("countries", "en", null))
+                .isInstanceOfSatisfying(
+                        DataSourceNotFoundException.class,
+                        e -> assertThat(e.httpStatus()).isEqualTo(404));
     }
 
     @Test
@@ -296,7 +364,9 @@ class DataSourceOptionsTest {
         FakeProvider provider = provider();
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
 
-        assertThat(options.items("countries", null, ALICE)).extracting(OptionItem::value).containsExactly("ca", "us", "mx");
+        assertThat(options.items("countries", null, ALICE))
+                .extracting(OptionItem::value)
+                .containsExactly("ca", "us", "mx");
         assertThat(provider.asked).containsExactly("items:countries:");
         assertThatThrownBy(() -> options.items("nope", "en", null)).isInstanceOf(DataSourceNotFoundException.class);
     }
@@ -353,8 +423,9 @@ class DataSourceOptionsTest {
         executor = newExecutor(2);
         DataSourceOptions options = new DataSourceOptions(nullAllowed, Duration.ofSeconds(2), executor);
 
-        assertThatThrownBy(() -> options.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
-            .isInstanceOf(DataSourceUnavailableException.class);
+        assertThatThrownBy(() -> options.snapshotFor(
+                        Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
+                .isInstanceOf(DataSourceUnavailableException.class);
     }
 
     @Test
@@ -380,11 +451,14 @@ class DataSourceOptionsTest {
         // A PDF snapshot leaves the broken source out and keeps the others, whichever call of the source failed.
         ObjectNode pdf = options.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "en");
         assertThat(pdf.has("provinces")).isFalse();
-        assertThat(pdf.size()).isEqualTo(DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION)).size() - 1);
+        assertThat(pdf.size())
+                .isEqualTo(
+                        DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION)).size() - 1);
 
         // Validation still refuses: an answer cannot be judged against a source that cannot be reached.
-        assertThatThrownBy(() -> options.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
-            .isInstanceOf(DataSourceUnavailableException.class);
+        assertThatThrownBy(() -> options.snapshotFor(
+                        Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
+                .isInstanceOf(DataSourceUnavailableException.class);
     }
 
     @Test
@@ -414,7 +488,8 @@ class DataSourceOptionsTest {
      */
     @Test
     void anyExecutorRunsTheCalls() {
-        java.util.concurrent.atomic.AtomicReference<String> thread = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> thread =
+                new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.Executor named = task -> new Thread(task, "app-pool-thread").start();
         FakeProvider backing = new FakeProvider().with("countries", "ca");
         DataSourceProvider seen = new DataSourceProvider() {
@@ -436,8 +511,9 @@ class DataSourceOptionsTest {
         java.util.concurrent.Executor refusing = task -> {
             throw new java.util.concurrent.RejectedExecutionException("full");
         };
-        assertThatThrownBy(() -> new DataSourceOptions(seen, Duration.ofSeconds(2), refusing).items("countries", "en", null))
-            .isInstanceOf(com.argusvane.datum.forms.DataSourceUnavailableException.class);
+        assertThatThrownBy(() ->
+                        new DataSourceOptions(seen, Duration.ofSeconds(2), refusing).items("countries", "en", null))
+                .isInstanceOf(com.argusvane.datum.forms.DataSourceUnavailableException.class);
     }
 
     @Test
@@ -454,7 +530,9 @@ class DataSourceOptionsTest {
         };
         DataSourceOptions options = new DataSourceOptions(provider, Duration.ofSeconds(2), briefly);
         ObjectNode pdf = options.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "en");
-        assertThat(pdf.size()).isEqualTo(DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION)).size());
+        assertThat(pdf.size())
+                .isEqualTo(
+                        DataSourceOptions.sourceIds(Fixtures.parse(DEFINITION)).size());
         assertThat(rejections.get()).isGreaterThan(3);
 
         // A pool that stays full is the source being unavailable: a PDF snapshot leaves it out, validation refuses.
@@ -464,9 +542,12 @@ class DataSourceOptionsTest {
             throw new java.util.concurrent.RejectedExecutionException("full");
         };
         DataSourceOptions refused = new DataSourceOptions(provider, Duration.ofSeconds(2), full);
-        assertThat(refused.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "en").size()).isZero();
+        assertThat(refused.snapshotFor(Fixtures.parse(DEFINITION), null, false, null, "en")
+                        .size())
+                .isZero();
         assertThat(asked.get()).as("a bounded number of tries per call").isEqualTo(3 * 20);
-        assertThatThrownBy(() -> refused.snapshotFor(Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
-            .isInstanceOf(DataSourceUnavailableException.class);
+        assertThatThrownBy(() -> refused.snapshotFor(
+                        Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
+                .isInstanceOf(DataSourceUnavailableException.class);
     }
 }

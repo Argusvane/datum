@@ -16,13 +16,13 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfSignRequest(
-    String abi,
-    PdfBytes pdf,
-    PdfSignatureSpec signature,
-    List<PdfFont> fonts,
-    PdfEnv env,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        PdfBytes pdf,
+        PdfSignatureSpec signature,
+        List<PdfFont> fonts,
+        PdfEnv env,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfSignRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -163,17 +163,34 @@ public class DatumSandboxProperties {
     /** These properties as the settings builder, the program overrides as resource handles; the settings clamp what they are given. */
     public SandboxSettings.Builder toBuilder() {
         return SandboxSettings.builder()
-            .engine(engine).allowBytecode(allowBytecode).stopGrace(stopGrace).maxStrays(maxStrays)
-            .failFast(failFast).warmUpRuns(warmUpRuns).startupBudget(startupBudget).shutdownGrace(shutdownGrace)
-            .validationTimeLimit(validation.getTimeLimit()).validationMemory(bytes(validation.getMemory()))
-            .validationConcurrency(validation.getConcurrency()).validationWait(validation.getWait())
-            .pdfTimeLimit(pdf.getTimeLimit()).pdfMemory(bytes(pdf.getMemory())).pdfConcurrency(pdf.getConcurrency()).pdfWait(pdf.getWait())
-            .sandboxProgram(SpringResources.handle(programs.getSandbox())).pdfProgram(SpringResources.handle(programs.getPdf()))
-            .trace(diagnostics.getTrace() == null ? null : diagnostics.getTrace().name().toLowerCase(Locale.ROOT))
-            .report(diagnostics.isReport())
-            .captureEnabled(diagnostics.getCapture().isEnabled()).captureDirectory(diagnostics.getCapture().getDirectory())
-            .captureMaxRuns(diagnostics.getCapture().getMaxRuns()).captureMaxBytes(bytes(diagnostics.getCapture().getMaxBytes()))
-            .captureQueueBytes(bytes(diagnostics.getCapture().getQueueBytes()));
+                .engine(engine)
+                .allowBytecode(allowBytecode)
+                .stopGrace(stopGrace)
+                .maxStrays(maxStrays)
+                .failFast(failFast)
+                .warmUpRuns(warmUpRuns)
+                .startupBudget(startupBudget)
+                .shutdownGrace(shutdownGrace)
+                .validationTimeLimit(validation.getTimeLimit())
+                .validationMemory(bytes(validation.getMemory()))
+                .validationConcurrency(validation.getConcurrency())
+                .validationWait(validation.getWait())
+                .pdfTimeLimit(pdf.getTimeLimit())
+                .pdfMemory(bytes(pdf.getMemory()))
+                .pdfConcurrency(pdf.getConcurrency())
+                .pdfWait(pdf.getWait())
+                .sandboxProgram(SpringResources.handle(programs.getSandbox()))
+                .pdfProgram(SpringResources.handle(programs.getPdf()))
+                .trace(
+                        diagnostics.getTrace() == null
+                                ? null
+                                : diagnostics.getTrace().name().toLowerCase(Locale.ROOT))
+                .report(diagnostics.isReport())
+                .captureEnabled(diagnostics.getCapture().isEnabled())
+                .captureDirectory(diagnostics.getCapture().getDirectory())
+                .captureMaxRuns(diagnostics.getCapture().getMaxRuns())
+                .captureMaxBytes(bytes(diagnostics.getCapture().getMaxBytes()))
+                .captureQueueBytes(bytes(diagnostics.getCapture().getQueueBytes()));
     }
 
     /** These properties as the library's settings, with the host's keys at their defaults. */

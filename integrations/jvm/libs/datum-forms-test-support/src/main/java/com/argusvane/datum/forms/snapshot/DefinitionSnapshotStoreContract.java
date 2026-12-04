@@ -13,8 +13,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class DefinitionSnapshotStoreContract {
 
-    private DefinitionSnapshotStoreContract() {
-    }
+    private DefinitionSnapshotStoreContract() {}
 
     /** The endpoint fixture with its {@code version} set. */
     public static ObjectNode definition(String version) {
@@ -34,10 +33,15 @@ public final class DefinitionSnapshotStoreContract {
         store.record("contact", shaTwo, two);
 
         assertThat(store.find("contact", shaOne)).hasValue(one);
-        assertThat(store.find("contact", shaTwo).orElseThrow().path("version").asString()).isEqualTo("2");
+        assertThat(store.find("contact", shaTwo).orElseThrow().path("version").asString())
+                .isEqualTo("2");
         assertThat(store.find("contact", "0".repeat(64))).isEmpty();
-        assertThat(store.find("other", shaOne)).as("the key is part of the name").isEmpty();
+        assertThat(store.find("other", shaOne))
+                .as("the key is part of the name")
+                .isEmpty();
         store.find("contact", shaOne).orElseThrow().put("version", "tampered");
-        assertThat(store.find("contact", shaOne).orElseThrow().path("version").asString()).as("a copy comes back").isEqualTo("1");
+        assertThat(store.find("contact", shaOne).orElseThrow().path("version").asString())
+                .as("a copy comes back")
+                .isEqualTo("1");
     }
 }

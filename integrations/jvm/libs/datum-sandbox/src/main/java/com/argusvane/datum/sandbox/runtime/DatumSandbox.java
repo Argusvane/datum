@@ -3,6 +3,7 @@ package com.argusvane.datum.sandbox.runtime;
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.ProgramUnavailableException;
+import com.argusvane.datum.core.observation.DatumObservations;
 import com.argusvane.datum.sandbox.diagnostics.CaptureSettings;
 import com.argusvane.datum.sandbox.diagnostics.DirectoryCaptureSink;
 import com.argusvane.datum.sandbox.diagnostics.FailedRunCapture;
@@ -13,17 +14,14 @@ import com.argusvane.datum.sandbox.diagnostics.RunFacts;
 import com.argusvane.datum.sandbox.diagnostics.RunRecorder;
 import com.argusvane.datum.sandbox.diagnostics.RunTrace;
 import com.argusvane.datum.sandbox.diagnostics.SandboxReport;
-import com.argusvane.datum.sandbox.diagnostics.TraceMode;
-import com.argusvane.datum.sandbox.diagnostics.TraceRecord;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.core.observation.DatumObservations;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Entry;
-import com.argusvane.datum.sandbox.wasi.EngineSettings;
-import com.argusvane.datum.sandbox.wasi.RunTimings;
+import com.argusvane.datum.sandbox.diagnostics.TraceMode;
+import com.argusvane.datum.sandbox.diagnostics.TraceRecord;
+import com.argusvane.datum.sandbox.events.SandboxReadyEvent;
+import com.argusvane.datum.sandbox.events.SandboxRunInterruptedEvent;
 import com.argusvane.datum.sandbox.observation.GuestRunObservations;
 import com.argusvane.datum.sandbox.protocol.AbiProbe;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.PdfKernelDecorator;
@@ -31,18 +29,20 @@ import com.argusvane.datum.sandbox.protocol.PdfProgram;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.protocol.RunLog;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.protocol.RunScript;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
 import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.sandbox.protocol.SandboxDecorator;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.sandbox.wasi.EngineSettings;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
+import com.argusvane.datum.sandbox.wasi.RunTimings;
 import com.argusvane.datum.sandbox.wasi.Termination;
-import com.argusvane.datum.sandbox.events.SandboxReadyEvent;
-import com.argusvane.datum.sandbox.events.SandboxRunInterruptedEvent;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -166,6 +166,7 @@ public final class DatumSandbox implements AutoCloseable {
 
     /** A tracked run's phases: not started, in the delegate, done, cancelled before it started, abandoned while in it. */
     private static final int NEW = 0;
+
     private static final int RUNNING = 1;
     private static final int ENDED = 2;
     private static final int DROPPED = 3;
@@ -178,6 +179,7 @@ public final class DatumSandbox implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     /** The delegate as the protocol runs it ({@link ProgramRunner#on}), or null when there is no delegate. */
     private final ProgramRunner engineRunner;
+
     private final ProgramStore store;
     private final ProgramLimits limits;
     private final HostOptions hostOptions;
@@ -187,6 +189,7 @@ public final class DatumSandbox implements AutoCloseable {
     private final Supplier<AbiProbe> probes;
     /** Datum's own observation first, then the host's decorators in their order. */
     private final SandboxDecorator sandboxes;
+
     private final PdfKernelDecorator pdfKernels;
     private final RunSlots validationSlots;
     private final RunSlots pdfSlots;
@@ -201,6 +204,7 @@ public final class DatumSandbox implements AutoCloseable {
     private final AtomicInteger stuck = new AtomicInteger();
     /** As many stuck runs as there are slots refuse new runs: the slots' bound on live guests holds. */
     private final int stuckLimit;
+
     private volatile Duration backstop = Duration.ofSeconds(BACKSTOP_SECONDS);
     private volatile Duration stopGrace = STOP_GRACE;
 
@@ -212,6 +216,7 @@ public final class DatumSandbox implements AutoCloseable {
     private volatile Sandbox sandbox;
     /** The gate of the last proof, to notice a supplier that hands the same one back (see {@link #prove()}). */
     private volatile AbiProbe lastProbe;
+
     private volatile boolean sharedProbeWarned;
     private volatile PdfKernel pdf;
     private volatile ProgramStore.Programs programs;
@@ -220,6 +225,7 @@ public final class DatumSandbox implements AutoCloseable {
 
     /** What the runtime was made with, when known: the settings' for an owned engine, the binding's for its own, else null. */
     private final @Nullable EngineSettings engineSettings;
+
     private final RunTrace runTrace;
     private final Consumer<String> reportLog;
     /** The clock a capture's name is stamped from (the builder's, UTC by default). */
@@ -270,11 +276,13 @@ public final class DatumSandbox implements AutoCloseable {
         private @Nullable RunCaptureSink captureSink;
         private @Nullable Consumer<String> reportLog;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** How the sandbox runs; {@link SandboxSettings#defaults()} when not given. */
-        public Builder settings(SandboxSettings value) { this.settings = Objects.requireNonNull(value, "settings"); return this; }
+        public Builder settings(SandboxSettings value) {
+            this.settings = Objects.requireNonNull(value, "settings");
+            return this;
+        }
 
         /**
          * The runtime that runs QuickJS, instead of selecting one by id; the caller keeps ownership and closes it. It is the
@@ -299,52 +307,98 @@ public final class DatumSandbox implements AutoCloseable {
         }
 
         /** No runtime at all: the sandbox stays DOWN, every run answers 503 (what health shows for a missing engine). */
-        public Builder withoutRuntime() { this.runtime = null; this.noRuntime = true; return this; }
+        public Builder withoutRuntime() {
+            this.runtime = null;
+            this.noRuntime = true;
+            return this;
+        }
 
         /** The class loader the engine is looked up in and the packaged programs are read from; the context loader by default. */
-        public Builder classLoader(ClassLoader value) { this.loader = Objects.requireNonNull(value, "classLoader"); return this; }
+        public Builder classLoader(ClassLoader value) {
+            this.loader = Objects.requireNonNull(value, "classLoader");
+            return this;
+        }
 
         /** The clock {@code today()} reads and the PDF failure memory uses; UTC by default. */
-        public Builder clock(Clock value) { this.clock = Objects.requireNonNull(value, "clock"); return this; }
+        public Builder clock(Clock value) {
+            this.clock = Objects.requireNonNull(value, "clock");
+            return this;
+        }
 
         /** Where the programs come from, instead of the settings' overrides over datum-programs. */
-        public Builder store(ProgramStore value) { this.store = Objects.requireNonNull(value, "store"); return this; }
+        public Builder store(ProgramStore value) {
+            this.store = Objects.requireNonNull(value, "store");
+            return this;
+        }
 
         /** The budgets, slots and wait, instead of the settings' own. */
-        public Builder limits(ProgramLimits value) { this.limits = Objects.requireNonNull(value, "limits"); return this; }
+        public Builder limits(ProgramLimits value) {
+            this.limits = Objects.requireNonNull(value, "limits");
+            return this;
+        }
 
         /** The host's context keys, instead of the settings'. */
-        public Builder hostOptions(HostOptions value) { this.hostOptions = Objects.requireNonNull(value, "hostOptions"); return this; }
+        public Builder hostOptions(HostOptions value) {
+            this.hostOptions = Objects.requireNonNull(value, "hostOptions");
+            return this;
+        }
 
         /** Where the ready and interrupted events go, used as given (the host guards its default publisher); none by default. */
-        public Builder events(DatumEventPublisher value) { this.events = Objects.requireNonNull(value, "events"); return this; }
+        public Builder events(DatumEventPublisher value) {
+            this.events = Objects.requireNonNull(value, "events");
+            return this;
+        }
 
         /** Where a real validation's run log goes; the SLF4J logger by default. */
-        public Builder runLog(RunLog value) { this.runLog = Objects.requireNonNull(value, "runLog"); return this; }
+        public Builder runLog(RunLog value) {
+            this.runLog = Objects.requireNonNull(value, "runLog");
+            return this;
+        }
 
         /** A fresh ABI gate per proof (start and every recheck); on the builder's clock by default. */
-        public Builder probes(Supplier<AbiProbe> value) { this.probes = Objects.requireNonNull(value, "probes"); return this; }
+        public Builder probes(Supplier<AbiProbe> value) {
+            this.probes = Objects.requireNonNull(value, "probes");
+            return this;
+        }
 
         /** Wrap the sandbox, the first innermost ({@link SandboxDecorator#compose}). */
-        public Builder sandboxDecorators(List<? extends SandboxDecorator> value) { this.sandboxDecorators = Objects.requireNonNull(value, "sandboxDecorators"); return this; }
+        public Builder sandboxDecorators(List<? extends SandboxDecorator> value) {
+            this.sandboxDecorators = Objects.requireNonNull(value, "sandboxDecorators");
+            return this;
+        }
 
         /** Wrap the PDF program likewise ({@link PdfKernelDecorator#compose}). */
-        public Builder pdfKernelDecorators(List<? extends PdfKernelDecorator> value) { this.pdfKernelDecorators = Objects.requireNonNull(value, "pdfKernelDecorators"); return this; }
+        public Builder pdfKernelDecorators(List<? extends PdfKernelDecorator> value) {
+            this.pdfKernelDecorators = Objects.requireNonNull(value, "pdfKernelDecorators");
+            return this;
+        }
 
         /** Where Datum's observations go. */
-        public Builder observations(DatumObservations value) { this.observations = Objects.requireNonNull(value, "observations"); return this; }
+        public Builder observations(DatumObservations value) {
+            this.observations = Objects.requireNonNull(value, "observations");
+            return this;
+        }
 
         /** Where the run trace goes when {@code datum.runtime.diagnostics.trace} is not off; {@link RunTrace#log()} by default. */
-        public Builder runTrace(RunTrace value) { this.runTrace = Objects.requireNonNull(value, "runTrace"); return this; }
+        public Builder runTrace(RunTrace value) {
+            this.runTrace = Objects.requireNonNull(value, "runTrace");
+            return this;
+        }
 
         /**
          * Where failed runs are kept when {@code datum.runtime.diagnostics.capture.enabled}, instead of the directory sink over
          * {@code capture.directory} (which is then not needed). The capture's bounds and queue apply to it all the same.
          */
-        public Builder captureSink(RunCaptureSink value) { this.captureSink = Objects.requireNonNull(value, "captureSink"); return this; }
+        public Builder captureSink(RunCaptureSink value) {
+            this.captureSink = Objects.requireNonNull(value, "captureSink");
+            return this;
+        }
 
         /** Where the startup report's block goes when {@code datum.runtime.diagnostics.report}; INFO on {@value SandboxReport#LOGGER} by default. */
-        public Builder reportLog(Consumer<String> value) { this.reportLog = Objects.requireNonNull(value, "reportLog"); return this; }
+        public Builder reportLog(Consumer<String> value) {
+            this.reportLog = Objects.requireNonNull(value, "reportLog");
+            return this;
+        }
 
         /**
          * @throws com.argusvane.datum.sandbox.wasi.EngineSelectionException when no runtime was given and no engine has the
@@ -366,7 +420,9 @@ public final class DatumSandbox implements AutoCloseable {
         ClassLoader loader = builder.loader != null ? builder.loader : defaultLoader();
         ProgramStore store = builder.store != null ? builder.store : settings.programStore(loader);
         ProgramLimits limits = builder.limits != null ? builder.limits : settings.limits(null);
-        HostOptions hostOptions = builder.hostOptions != null ? builder.hostOptions : settings.host().hostOptions(builder.clock);
+        HostOptions hostOptions = builder.hostOptions != null
+                ? builder.hostOptions
+                : settings.host().hostOptions(builder.clock);
         DatumEventPublisher events = builder.events;
         RunLog runLog = builder.runLog;
         Clock clock = builder.clock;
@@ -376,18 +432,24 @@ public final class DatumSandbox implements AutoCloseable {
         DatumObservations observations = builder.observations;
         SandboxSettings.Diagnostics diagnostics = settings.diagnostics();
         CaptureSettings captureSettings = diagnostics.capture();
-        // Every input is checked before the engine is created: the sandbox owns the engine it selects, and a build that fails
+        // Every input is checked before the engine is created: the sandbox owns the engine it selects, and a build that
+        // fails
         // after that point would leave it open with no owner to close it.
         if (captureSettings.enabled() && builder.captureSink == null && captureSettings.directory() == null) {
-            throw new DatumConfigurationException(DirectoryCaptureSink.PROPERTY, SandboxSettings.DIAGNOSTICS + "capture.enabled is true and "
-                + DirectoryCaptureSink.PROPERTY + " is not set: there is nowhere to keep the failed runs.",
-                "Set " + DirectoryCaptureSink.PROPERTY + " to a directory only the JVM's user can read (it is created, mode 700, if it is "
-                    + "missing), or set " + SandboxSettings.DIAGNOSTICS + "capture.enabled=false.");
+            throw new DatumConfigurationException(
+                    DirectoryCaptureSink.PROPERTY,
+                    SandboxSettings.DIAGNOSTICS + "capture.enabled is true and " + DirectoryCaptureSink.PROPERTY
+                            + " is not set: there is nowhere to keep the failed runs.",
+                    "Set " + DirectoryCaptureSink.PROPERTY
+                            + " to a directory only the JVM's user can read (it is created, mode 700, if it is "
+                            + "missing), or set " + SandboxSettings.DIAGNOSTICS + "capture.enabled=false.");
         }
         Supplier<AbiProbe> checkedProbes = Objects.requireNonNull(probes, "probes");
         Objects.requireNonNull(observations, "observations");
-        Objects.requireNonNull(sandboxDecorators, "sandboxDecorators").forEach(d -> Objects.requireNonNull(d, "a sandbox decorator"));
-        Objects.requireNonNull(pdfKernelDecorators, "pdfKernelDecorators").forEach(d -> Objects.requireNonNull(d, "a PDF kernel decorator"));
+        Objects.requireNonNull(sandboxDecorators, "sandboxDecorators")
+                .forEach(d -> Objects.requireNonNull(d, "a sandbox decorator"));
+        Objects.requireNonNull(pdfKernelDecorators, "pdfKernelDecorators")
+                .forEach(d -> Objects.requireNonNull(d, "a PDF kernel decorator"));
         Objects.requireNonNull(store, "store");
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(hostOptions, "hostOptions");
@@ -403,7 +465,9 @@ public final class DatumSandbox implements AutoCloseable {
         this.delegate = delegate;
         this.ownsRuntime = owned;
         // A run asks the harness for its timings only when a trace or a capture will read them.
-        this.engineRunner = delegate == null ? null : ProgramRunner.on(delegate, settings.diagnostics().watchesRuns());
+        this.engineRunner = delegate == null
+                ? null
+                : ProgramRunner.on(delegate, settings.diagnostics().watchesRuns());
         this.store = Objects.requireNonNull(store, "store");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.hostOptions = Objects.requireNonNull(hostOptions, "hostOptions");
@@ -417,9 +481,15 @@ public final class DatumSandbox implements AutoCloseable {
         this.engineSettings = owned ? settings.engine().engineSettings() : builder.engineSettings;
         this.runTrace = builder.runTrace;
         this.clock = clock;
-        this.reportLog = builder.reportLog != null ? builder.reportLog : LoggerFactory.getLogger(SandboxReport.LOGGER)::info;
-        this.capture = captureSettings.enabled() ? new FailedRunCapture(captureSettings,
-            builder.captureSink != null ? builder.captureSink : new DirectoryCaptureSink(captureSettings.directory())) : null;
+        this.reportLog =
+                builder.reportLog != null ? builder.reportLog : LoggerFactory.getLogger(SandboxReport.LOGGER)::info;
+        this.capture = captureSettings.enabled()
+                ? new FailedRunCapture(
+                        captureSettings,
+                        builder.captureSink != null
+                                ? builder.captureSink
+                                : new DirectoryCaptureSink(captureSettings.directory()))
+                : null;
         boolean watched = diagnostics.watchesRuns();
         this.watched = watched;
         List<SandboxDecorator> sandboxChain = new ArrayList<>();
@@ -433,9 +503,14 @@ public final class DatumSandbox implements AutoCloseable {
         // Every busy refusal is told to the run observer where it happens, whoever asked: the HTTP routes, a
         // queue consumer, a batch, the definition service.
         // RunSlots.validation's slots and wait; measured (the trace's slotWaitMs) only when runs are watched.
-        this.validationSlots = new RunSlots(limits.validationSlots(), Duration.ofSeconds(limits.validationWait()), "validation",
-            () -> refused(Program.Kind.SANDBOX), watched);
-        this.pdfSlots = new RunSlots(settings.pdfSlots(), settings.pdf().slotWait(), "PDF render", () -> refused(Program.Kind.PDF), watched);
+        this.validationSlots = new RunSlots(
+                limits.validationSlots(),
+                Duration.ofSeconds(limits.validationWait()),
+                "validation",
+                () -> refused(Program.Kind.SANDBOX),
+                watched);
+        this.pdfSlots = new RunSlots(
+                settings.pdfSlots(), settings.pdf().slotWait(), "PDF render", () -> refused(Program.Kind.PDF), watched);
         int id = POOLS.incrementAndGet();
         AtomicInteger threads = new AtomicInteger();
         ThreadFactory factory = runnable -> {
@@ -443,9 +518,11 @@ public final class DatumSandbox implements AutoCloseable {
             thread.setDaemon(true);
             return thread;
         };
-        // One platform thread per run in flight, none kept idle long: the slots bound how many sandbox runs (validations
+        // One platform thread per run in flight, none kept idle long: the slots bound how many sandbox runs
+        // (validations
         // and the inspect ops alike; SandboxService) and PDF runs there are, so the pool needs no bound of its own.
-        this.pool = new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
+        this.pool =
+                new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
         this.stuckLimit = validationSlots.size() + pdfSlots.size();
     }
 
@@ -494,8 +571,10 @@ public final class DatumSandbox implements AutoCloseable {
                     running = false;
                     pool.shutdownNow();
                     stopCapture(settings.lifecycle().shutdownGrace());
-                    throw new IllegalStateException("The Datum runtime cannot start: " + reason
-                        + " Set datum.runtime.fail-fast=false to start without it (health DOWN, every run answers 503).", e);
+                    throw new IllegalStateException(
+                            "The Datum runtime cannot start: " + reason
+                                    + " Set datum.runtime.fail-fast=false to start without it (health DOWN, every run answers 503).",
+                            e);
                 }
                 LOG.error("The Datum runtime is DOWN: {} Every run answers 503 until a recheck passes.", reason, e);
             }
@@ -520,7 +599,8 @@ public final class DatumSandbox implements AutoCloseable {
         }
         EngineBytecodeException refused = new EngineBytecodeException(ALLOW_BYTECODE, engine);
         accepting = false;
-        reason = "The " + engine.id() + " engine runs the programs as JVM bytecode here, and " + ALLOW_BYTECODE + " is false.";
+        reason = "The " + engine.id() + " engine runs the programs as JVM bytecode here, and " + ALLOW_BYTECODE
+                + " is false.";
         state = SandboxStatus.State.DOWN;
         pool.shutdownNow();
         throw refused;
@@ -532,11 +612,15 @@ public final class DatumSandbox implements AutoCloseable {
      */
     private void logReport(ProgramStore.@Nullable Programs loaded, @Nullable RuntimeException unread) {
         try {
-            String why = unread == null ? null : unread.getMessage() == null ? unread.getClass().getSimpleName() : unread.getMessage();
+            String why = unread == null
+                    ? null
+                    : unread.getMessage() == null ? unread.getClass().getSimpleName() : unread.getMessage();
             reportLog.accept(report(loaded, why).toString());
         } catch (Throwable e) {
             Guarded.rethrowFatal(e);
-            LOG.warn("Datum sandbox: the settings report could not be made ({}).", e.getClass().getName());
+            LOG.warn(
+                    "Datum sandbox: the settings report could not be made ({}).",
+                    e.getClass().getName());
         }
     }
 
@@ -552,7 +636,8 @@ public final class DatumSandbox implements AutoCloseable {
             capture.start();
         } catch (RuntimeException e) {
             accepting = false;
-            reason = "The failed-run capture could not start (" + DirectoryCaptureSink.PROPERTY + "; the start log says why).";
+            reason = "The failed-run capture could not start (" + DirectoryCaptureSink.PROPERTY
+                    + "; the start log says why).";
             state = SandboxStatus.State.DOWN;
             pool.shutdownNow();
             throw e;
@@ -590,8 +675,10 @@ public final class DatumSandbox implements AutoCloseable {
                 }
             }
             if (cancelled > 0) {
-                LOG.warn("Datum runtime: {} run(s) still in flight after the {} s shutdown grace were cancelled.", cancelled,
-                    settings.lifecycle().shutdownGrace().toSeconds());
+                LOG.warn(
+                        "Datum runtime: {} run(s) still in flight after the {} s shutdown grace were cancelled.",
+                        cancelled,
+                        settings.lifecycle().shutdownGrace().toSeconds());
             }
             pool.shutdownNow();
             try {
@@ -669,7 +756,7 @@ public final class DatumSandbox implements AutoCloseable {
     public ProgramUnavailableException sandboxUnavailable() {
         String why = reason;
         return new ProgramUnavailableException("Submissions cannot be checked right now: "
-            + (why == null ? "the Datum runtime is between two states; try again." : why));
+                + (why == null ? "the Datum runtime is between two states; try again." : why));
     }
 
     /**
@@ -737,7 +824,8 @@ public final class DatumSandbox implements AutoCloseable {
                 swaps.add(Entry.replaced(rt + "stop-grace", "(the supplied runtime's own)"));
                 swaps.add(Entry.replaced(rt + "max-strays", "(the supplied runtime's own)"));
             } else {
-                if (!SandboxSettings.engineId(engine.id()).equals(settings.engine().id())) {
+                if (!SandboxSettings.engineId(engine.id())
+                        .equals(settings.engine().id())) {
                     swaps.add(Entry.replaced(rt + "engine", engine.id()));
                 }
                 if (!engineSettings.stopGrace().equals(settings.engine().stopGrace())) {
@@ -807,16 +895,29 @@ public final class DatumSandbox implements AutoCloseable {
             lines.add(new SandboxReport.ProgramLine("sandbox", null, null, null, unread));
             lines.add(new SandboxReport.ProgramLine("pdf", null, null, null, unread));
         } else {
-            lines.add(new SandboxReport.ProgramLine("sandbox", loaded.sandbox().sha256(), loaded.sandboxAbi(), loaded.sandboxSource(), null));
-            lines.add(loaded.hasPdf() ? new SandboxReport.ProgramLine("pdf", loaded.pdf().sha256(), loaded.pdfAbi(), loaded.pdfSource(), null)
-                : new SandboxReport.ProgramLine("pdf", null, null, null, loaded.pdfUnavailable()));
+            lines.add(new SandboxReport.ProgramLine(
+                    "sandbox", loaded.sandbox().sha256(), loaded.sandboxAbi(), loaded.sandboxSource(), null));
+            lines.add(
+                    loaded.hasPdf()
+                            ? new SandboxReport.ProgramLine(
+                                    "pdf", loaded.pdf().sha256(), loaded.pdfAbi(), loaded.pdfSource(), null)
+                            : new SandboxReport.ProgramLine("pdf", null, null, null, loaded.pdfUnavailable()));
         }
         SandboxSettings.Diagnostics diagnostics = settings.diagnostics();
         CaptureSettings bounds = diagnostics.capture();
-        return new SandboxReport(explain(), engine, lines,
-            new SandboxReport.Trace(diagnostics.trace().word(), diagnostics.trace() == TraceMode.OFF ? null : Guarded.describe(runTrace)),
-            new SandboxReport.Capture(capture != null, capture == null ? null : capture.describe(), bounds.maxRuns(), bounds.maxBytes(),
-                bounds.queueBytes()));
+        return new SandboxReport(
+                explain(),
+                engine,
+                lines,
+                new SandboxReport.Trace(
+                        diagnostics.trace().word(),
+                        diagnostics.trace() == TraceMode.OFF ? null : Guarded.describe(runTrace)),
+                new SandboxReport.Capture(
+                        capture != null,
+                        capture == null ? null : capture.describe(),
+                        bounds.maxRuns(),
+                        bounds.maxBytes(),
+                        bounds.queueBytes()));
     }
 
     /** The engine's id: {@code endive}, or the class name of an application's runtime that reports none. */
@@ -833,12 +934,23 @@ public final class DatumSandbox implements AutoCloseable {
     public SandboxStatus status() {
         ProgramStore.Programs loaded = programs;
         boolean up = state == SandboxStatus.State.UP;
-        return new SandboxStatus(state, up ? null : reason, engine, pdfRunnable,
-            up && loaded != null ? loaded.sandboxAbi() : null,
-            up && loaded != null && pdf != null ? loaded.pdfAbi() : null,
-            pdf == null ? (pdfUnavailable != null ? pdfUnavailable : (up ? null : reason)) : null,
-            validationSlots.size(), validationSlots.available(), pdfSlots.size(), pdfSlots.available(), inFlight.size(), warmUpMillis,
-            stuck.get(), strayRunsOf(delegate), capture == null ? null : capture.counts());
+        return new SandboxStatus(
+                state,
+                up ? null : reason,
+                engine,
+                pdfRunnable,
+                up && loaded != null ? loaded.sandboxAbi() : null,
+                up && loaded != null && pdf != null ? loaded.pdfAbi() : null,
+                pdf == null ? (pdfUnavailable != null ? pdfUnavailable : (up ? null : reason)) : null,
+                validationSlots.size(),
+                validationSlots.available(),
+                pdfSlots.size(),
+                pdfSlots.available(),
+                inFlight.size(),
+                warmUpMillis,
+                stuck.get(),
+                strayRunsOf(delegate),
+                capture == null ? null : capture.counts());
     }
 
     /**
@@ -880,15 +992,13 @@ public final class DatumSandbox implements AutoCloseable {
          * A run's thread picked it up: how long it sat between the runtime accepting it and starting it (the
          * pool's hand-off). The wait for a slot happens before the runtime is entered and is not seen here.
          */
-        default void started(Program.Kind kind, Duration waited) {
-        }
+        default void started(Program.Kind kind, Duration waited) {}
 
         /**
          * A run was refused because every slot of its program stayed taken (503 {@code server.busy}), told by
          * the slots themselves, so a caller that never reaches an HTTP error mapper (a queue, a batch) is counted too.
          */
-        default void refused(Program.Kind kind) {
-        }
+        default void refused(Program.Kind kind) {}
     }
 
     /** Tells the observer of a busy refusal; one that throws is logged and the refusal stays busy. */
@@ -942,8 +1052,9 @@ public final class DatumSandbox implements AutoCloseable {
 
     private void proveWithin(ProgramStore.@Nullable Programs preloaded, @Nullable RuntimeException unread) {
         if (delegate == null) {
-            throw new ProgramUnavailableException("There is no GuestRuntime: add datum-sandbox-endive (the submissions starter "
-                + "brings it, with datum.runtime.engine=endive) or define a GuestRuntime bean.");
+            throw new ProgramUnavailableException(
+                    "There is no GuestRuntime: add datum-sandbox-endive (the submissions starter "
+                            + "brings it, with datum.runtime.engine=endive) or define a GuestRuntime bean.");
         }
         if (unread != null) {
             throw unread;
@@ -952,19 +1063,30 @@ public final class DatumSandbox implements AutoCloseable {
         // The services of this proof name the ABIs of the programs they run, whatever a later proof loads; nothing is
         // published for the report until the proof has passed.
         Recorder recorder = watched ? new Recorder(settings.diagnostics().trace(), loaded) : null;
-        // A fresh gate: a recheck proves again rather than trusting an earlier proof of the same file. The host supplies it
+        // A fresh gate: a recheck proves again rather than trusting an earlier proof of the same file. The host
+        // supplies it
         // (the binding's is a prototype on the application's clock).
         AbiProbe probe = Objects.requireNonNull(probes.get(), "The AbiProbe supplier answered null.");
         if (probe == lastProbe && !sharedProbeWarned) {
             sharedProbeWarned = true;
-            LOG.warn("Datum runtime: the AbiProbe supplier answered the gate of the previous proof again, so this recheck trusts the "
-                + "proofs it remembers (the same program file is not asked again). Supply a fresh AbiProbe per call (a prototype bean).");
+            LOG.warn(
+                    "Datum runtime: the AbiProbe supplier answered the gate of the previous proof again, so this recheck trusts the "
+                            + "proofs it remembers (the same program file is not asked again). Supply a fresh AbiProbe per call (a prototype bean).");
         }
         lastProbe = probe;
-        // Built here over this runtime's guarded engine, then handed to the decorators (Datum's observation first), so a decorator
+        // Built here over this runtime's guarded engine, then handed to the decorators (Datum's observation first), so
+        // a decorator
         // sees the proof, the warm-ups and every run, and no decorator can build its sandbox over other parts.
-        Sandbox service = sandboxes.decorate(new SandboxService(guarded, loaded.sandbox(), new RunScript(loaded.freezeSnippet()), limits,
-            hostOptions, validationSlots, probe, runLog, recorder));
+        Sandbox service = sandboxes.decorate(new SandboxService(
+                guarded,
+                loaded.sandbox(),
+                new RunScript(loaded.freezeSnippet()),
+                limits,
+                hostOptions,
+                validationSlots,
+                probe,
+                runLog,
+                recorder));
         service.proveAbi();
 
         PdfKernel pdfProgram = null;
@@ -975,9 +1097,11 @@ public final class DatumSandbox implements AutoCloseable {
                 // run itself), so no PDF run is tried. A fixed sentence of the id and mode: the notes can carry a
                 // passed-over runner's exception text (a native library's file path), and pdfUnavailable is on the
                 // actuator read, which strips engineNotes for that reason. The WARN below logs them.
-                pdfReason = "The " + engine.id() + " engine cannot run the PDF program here (mode " + engine.mode() + ").";
+                pdfReason =
+                        "The " + engine.id() + " engine cannot run the PDF program here (mode " + engine.mode() + ").";
             } else {
-                // Built over the guarded engine and decorated as the sandbox is: a decorator sees the PDF program's ABI proof
+                // Built over the guarded engine and decorated as the sandbox is: a decorator sees the PDF program's ABI
+                // proof
                 // (its capabilities run) and every PDF run after it.
                 pdfProgram = pdfKernels.decorate(new PdfProgram(guarded, loaded.pdf(), limits, probe, recorder));
                 pdfProgram.capabilities();
@@ -988,7 +1112,8 @@ public final class DatumSandbox implements AutoCloseable {
         for (int i = 0; i < settings.lifecycle().warmUpRuns(); i++) {
             Sandbox.Smoke smoke = service.smoke();
             if (!smoke.ok()) {
-                throw new ProgramUnavailableException("Warm-up run " + (i + 1) + " did not give the expected verdict: " + smoke.message());
+                throw new ProgramUnavailableException(
+                        "Warm-up run " + (i + 1) + " did not give the expected verdict: " + smoke.message());
             }
         }
         long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
@@ -1002,15 +1127,28 @@ public final class DatumSandbox implements AutoCloseable {
         state = SandboxStatus.State.UP;
         if (pdfProgram == null) {
             // The engine's notes go to the log (an operator's), never into the reason a read answers.
-            LOG.warn("Datum: the PDF program is unavailable: {}{}", pdfReason,
-                engine.notes().isEmpty() || loaded.pdfUnavailable() != null ? "" : " " + Guarded.scrub(engine.notes()));
+            LOG.warn(
+                    "Datum: the PDF program is unavailable: {}{}",
+                    pdfReason,
+                    engine.notes().isEmpty() || loaded.pdfUnavailable() != null
+                            ? ""
+                            : " " + Guarded.scrub(engine.notes()));
         }
-        LOG.info("Datum runtime UP: engine {} {} ({}), sandbox ABI {} ({}), PDF ABI {}, {} warm-up run(s) in {} ms.", engine.id(),
-            engine.version(), engine.mode(), loaded.sandboxAbi(), loaded.sandboxSource(), pdfProgram == null ? "unavailable" : loaded.pdfAbi(),
-            settings.lifecycle().warmUpRuns(), millis);
+        LOG.info(
+                "Datum runtime UP: engine {} {} ({}), sandbox ABI {} ({}), PDF ABI {}, {} warm-up run(s) in {} ms.",
+                engine.id(),
+                engine.version(),
+                engine.mode(),
+                loaded.sandboxAbi(),
+                loaded.sandboxSource(),
+                pdfProgram == null ? "unavailable" : loaded.pdfAbi(),
+                settings.lifecycle().warmUpRuns(),
+                millis);
         // Through the host's guarded default a listener that throws is logged and the runtime stays UP; an
-        // application's own publisher that throws here fails the start (or, without fail-fast, leaves the runtime DOWN).
-        events.publish(new SandboxReadyEvent(engine, loaded.sandboxAbi(), pdfProgram == null ? null : loaded.pdfAbi(), millis));
+        // application's own publisher that throws here fails the start (or, without fail-fast, leaves the runtime
+        // DOWN).
+        events.publish(new SandboxReadyEvent(
+                engine, loaded.sandboxAbi(), pdfProgram == null ? null : loaded.pdfAbi(), millis));
     }
 
     private void markDown(RuntimeException e) {
@@ -1040,14 +1178,21 @@ public final class DatumSandbox implements AutoCloseable {
      */
     static EngineInfo engineOf(GuestRuntime runtime, String configured) {
         if (runtime == null) {
-            return new EngineInfo(configured == null || configured.isBlank() ? "none" : configured, EngineInfo.UNKNOWN, NO_ENGINE,
-                "No GuestRuntime is configured.");
+            return new EngineInfo(
+                    configured == null || configured.isBlank() ? "none" : configured,
+                    EngineInfo.UNKNOWN,
+                    NO_ENGINE,
+                    "No GuestRuntime is configured.");
         }
         try {
             EngineInfo info = runtime.engineInfo();
-            return info != null ? info : EngineInfo.unreported(runtime.getClass().getName());
+            return info != null
+                    ? info
+                    : EngineInfo.unreported(runtime.getClass().getName());
         } catch (RuntimeException e) {
-            LOG.warn("Datum runtime: the GuestRuntime's engineInfo() failed ({}); it is described by its class name.", e.toString());
+            LOG.warn(
+                    "Datum runtime: the GuestRuntime's engineInfo() failed ({}); it is described by its class name.",
+                    e.toString());
             return EngineInfo.unreported(runtime.getClass().getName());
         }
     }
@@ -1099,7 +1244,9 @@ public final class DatumSandbox implements AutoCloseable {
                 if (keep != null) {
                     keep.lost("its record could not be made (" + e.getClass().getName() + ")");
                 }
-                LOG.warn("Datum: the run diagnostics failed ({}); the run's answer is unchanged.", e.getClass().getName());
+                LOG.warn(
+                        "Datum: the run diagnostics failed ({}); the run's answer is unchanged.",
+                        e.getClass().getName());
                 return;
             }
             if (keep != null) {
@@ -1109,7 +1256,8 @@ public final class DatumSandbox implements AutoCloseable {
                 try {
                     kept = keep.offer(RunCapture.of(captureId, facts, meta(queued, facts)));
                 } catch (Throwable e) {
-                    // An OutOfMemoryError building the capture of a run that itself ran out of heap is this capture's loss.
+                    // An OutOfMemoryError building the capture of a run that itself ran out of heap is this capture's
+                    // loss.
                     Guarded.rethrowFatal(e);
                     keep.lost("it could not be assembled (" + e.getClass().getName() + ")");
                     kept = false;
@@ -1121,7 +1269,9 @@ public final class DatumSandbox implements AutoCloseable {
                     runTrace.trace(record);
                 } catch (Throwable e) {
                     Guarded.rethrowFatal(e);
-                    LOG.warn("Datum: the run trace failed ({}); the run's answer is unchanged.", e.getClass().getName());
+                    LOG.warn(
+                            "Datum: the run trace failed ({}); the run's answer is unchanged.",
+                            e.getClass().getName());
                 }
             }
         }
@@ -1132,13 +1282,26 @@ public final class DatumSandbox implements AutoCloseable {
             String runId = HexFormat.of().formatHex(id);
             RunOutput output = facts.output();
             RunTimings timings = output == null ? null : output.timings();
-            return new TraceRecord(runId, facts.program(), facts.op(), abiOf(facts.sha256()), engine.id(), engine.mode(),
-                slotWait, timings == null ? -1 : timings.prepareNanos(), timings == null ? -1 : timings.instantiateNanos(),
-                timings == null ? -1 : timings.startNanos(), facts.totalNanos(),
-                output == null ? null : output.termination().name().toLowerCase(Locale.ROOT),
-                output != null && output.termination() == Termination.EXITED ? output.exitCode() : null, facts.outcome(),
-                facts.stdin().remaining(), output == null ? 0 : output.stdoutLength(), output == null ? 0 : output.stderrLength(), null,
-                facts.failed());
+            return new TraceRecord(
+                    runId,
+                    facts.program(),
+                    facts.op(),
+                    abiOf(facts.sha256()),
+                    engine.id(),
+                    engine.mode(),
+                    slotWait,
+                    timings == null ? -1 : timings.prepareNanos(),
+                    timings == null ? -1 : timings.instantiateNanos(),
+                    timings == null ? -1 : timings.startNanos(),
+                    facts.totalNanos(),
+                    output == null ? null : output.termination().name().toLowerCase(Locale.ROOT),
+                    output != null && output.termination() == Termination.EXITED ? output.exitCode() : null,
+                    facts.outcome(),
+                    facts.stdin().remaining(),
+                    output == null ? 0 : output.stdoutLength(),
+                    output == null ? 0 : output.stderrLength(),
+                    null,
+                    facts.failed());
         }
 
         /** The ABI this proof's store read for the program of this sha256, or null when the run's program is not one of them. */
@@ -1246,7 +1409,8 @@ public final class DatumSandbox implements AutoCloseable {
             }
         }
 
-        private RunOutput guardedRun(Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
+        private RunOutput guardedRun(
+                Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
             ProgramRunner runner = engineRunner;
             if (!accepting || runner == null) {
                 return interrupted();
@@ -1255,7 +1419,7 @@ public final class DatumSandbox implements AutoCloseable {
                 // A fault of the runtime (it did not stop its guests), so 503 server.unavailable, not the retryable
                 // server.busy of slot exhaustion.
                 throw new ProgramUnavailableException("Every run slot's guest is still going after its cancel ("
-                    + stuck.get() + " stuck run(s)); no new run starts until they end.");
+                        + stuck.get() + " stuck run(s)); no new run starts until they end.");
             }
             Tracked task = new Tracked(() -> runner.run(program, runScript, argv, stdin, budget), program.kind());
             // In flight before the pool thread can start it: a stop() that lands between the submit and the
@@ -1271,7 +1435,8 @@ public final class DatumSandbox implements AutoCloseable {
             }
             long started = System.nanoTime();
             try {
-                RunOutput output = run.get(TimeUnit.SECONDS.toNanos(budget.seconds()) + backstop.toNanos(), TimeUnit.NANOSECONDS);
+                RunOutput output =
+                        run.get(TimeUnit.SECONDS.toNanos(budget.seconds()) + backstop.toNanos(), TimeUnit.NANOSECONDS);
                 if (output != null) {
                     reportStopped(program, output.termination(), started);
                 }
@@ -1299,11 +1464,20 @@ public final class DatumSandbox implements AutoCloseable {
                 // The caller's slot is released when this returns: wait for the guest to end first, as Endive does
                 // for its own stopped runs, and count it as stuck if it does not.
                 boolean ended = task.abandon(stopGrace);
-                LOG.error("Datum runtime: a {} run was still going {} past its {} s budget and was cancelled{}; the runtime "
-                    + "({}) does not enforce its budget.", program.kind().fileName(), backstop, budget.seconds(),
-                    ended ? "" : " but its thread has not ended (" + stuck.get() + " stuck of " + stuckLimit + " allowed)", engine.id());
+                LOG.error(
+                        "Datum runtime: a {} run was still going {} past its {} s budget and was cancelled{}; the runtime "
+                                + "({}) does not enforce its budget.",
+                        program.kind().fileName(),
+                        backstop,
+                        budget.seconds(),
+                        ended
+                                ? ""
+                                : " but its thread has not ended (" + stuck.get() + " stuck of " + stuckLimit
+                                        + " allowed)",
+                        engine.id());
                 // It passed its budget either way, so its caller gets the budget answer (503 wasm.execution_error), not
-                // server.unavailable: STUCK when its thread is still going (counted above; the trace and the metrics say
+                // server.unavailable: STUCK when its thread is still going (counted above; the trace and the metrics
+                // say
                 // "stuck"), BUDGET when it ended within the wait. Neither is the guest's own stop: no stdout is kept.
                 return new RunOutput(ended ? Termination.BUDGET : Termination.STUCK, -1, null, null, null);
             } finally {
@@ -1355,7 +1529,9 @@ public final class DatumSandbox implements AutoCloseable {
                         // Counted as stuck by its abandoning caller: it has ended now.
                         phase.set(ENDED);
                         int left = stuck.decrementAndGet();
-                        LOG.warn("Datum runtime: a run cancelled past its budget has ended after all ({} still stuck).", left);
+                        LOG.warn(
+                                "Datum runtime: a run cancelled past its budget has ended after all ({} still stuck).",
+                                left);
                     }
                     ended.countDown();
                 }
@@ -1404,7 +1580,8 @@ public final class DatumSandbox implements AutoCloseable {
             // Through the host's guarded default a listener's failure is logged and the run's own answer goes
             // on; an application's own publisher is used as given, so its failure replaces the run's answer (a budget,
             // memory or trap refusal) with its own exception: it owns that failure.
-            events.publish(new SandboxRunInterruptedEvent(which, reasonWord, Duration.ofNanos(System.nanoTime() - started)));
+            events.publish(
+                    new SandboxRunInterruptedEvent(which, reasonWord, Duration.ofNanos(System.nanoTime() - started)));
         }
     }
 }

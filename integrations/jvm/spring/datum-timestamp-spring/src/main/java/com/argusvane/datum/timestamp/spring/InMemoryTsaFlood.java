@@ -1,7 +1,6 @@
 package com.argusvane.datum.timestamp.spring;
 
 import com.argusvane.datum.timestamp.web.TsaFlood;
-
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.Deque;

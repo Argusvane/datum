@@ -8,5 +8,4 @@ import org.springframework.context.annotation.Import;
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @Import(BuilderTestBeans.class)
-public class BuilderTestApp {
-}
+public class BuilderTestApp {}

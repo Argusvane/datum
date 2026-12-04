@@ -37,17 +37,27 @@ import org.springframework.web.bind.annotation.RestController;
  * reads, and Datum's refusals on Datum's routes only, from {@link DatumSecurityRecipes}. The cookie and header names are
  * the configured {@code datum.web.csrf.*} ones, so a recipe cannot drift from what host.json tells the glue.
  */
-@SpringBootTest(classes = MvcSecurityRecipesTest.App.class, properties = {"spring.main.web-application-type=servlet",
-    "datum.web.csrf.cookie-name=MY-TOKEN", "datum.web.csrf.header-name=X-MY-TOKEN"})
+@SpringBootTest(
+        classes = MvcSecurityRecipesTest.App.class,
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.web.csrf.cookie-name=MY-TOKEN",
+            "datum.web.csrf.header-name=X-MY-TOKEN"
+        })
 @AutoConfigureMockMvc
 class MvcSecurityRecipesTest {
 
     @Autowired
     MockMvc mvc;
 
-    private MockHttpServletResponse send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, String user) throws Exception {
+    private MockHttpServletResponse send(
+            org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, String user)
+            throws Exception {
         if (user != null) {
-            request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
+            request.header(
+                    "Authorization",
+                    "Basic "
+                            + Base64.getEncoder().encodeToString((user + ":" + user).getBytes(StandardCharsets.UTF_8)));
         }
         return mvc.perform(request).andReturn().getResponse();
     }
@@ -57,34 +67,57 @@ class MvcSecurityRecipesTest {
         MockHttpServletResponse first = send(MockMvcRequestBuilders.get("/api/forms/intake/definition"), null);
         assertThat(first.getStatus()).isEqualTo(200);
         Cookie token = first.getCookie("MY-TOKEN");
-        assertThat(token).as("the deferred token is loaded, so the cookie is written").isNotNull();
+        assertThat(token)
+                .as("the deferred token is loaded, so the cookie is written")
+                .isNotNull();
         assertThat(token.isHttpOnly()).as("a script must read it").isFalse();
     }
 
     @Test
     void aWriteNeedsTheTokenInTheConfiguredHeaderAndAMissingOneIsAccessDeniedJson() throws Exception {
-        String token = send(MockMvcRequestBuilders.get("/api/forms/intake/definition"), null).getCookie("MY-TOKEN").getValue();
+        String token = send(MockMvcRequestBuilders.get("/api/forms/intake/definition"), null)
+                .getCookie("MY-TOKEN")
+                .getValue();
 
-        MockHttpServletResponse refused = send(MockMvcRequestBuilders.put("/api/forms/intake").contentType("application/json").content("{}"), "editor");
+        MockHttpServletResponse refused = send(
+                MockMvcRequestBuilders.put("/api/forms/intake")
+                        .contentType("application/json")
+                        .content("{}"),
+                "editor");
         assertThat(refused.getStatus()).isEqualTo(403);
         assertThat(MvcSecurityTest.code(refused)).isEqualTo("access.denied");
 
-        MockHttpServletResponse allowed = send(MockMvcRequestBuilders.put("/api/forms/intake").contentType("application/json").content("{}")
-            .cookie(new Cookie("MY-TOKEN", token)).header("X-MY-TOKEN", token), "editor");
+        MockHttpServletResponse allowed = send(
+                MockMvcRequestBuilders.put("/api/forms/intake")
+                        .contentType("application/json")
+                        .content("{}")
+                        .cookie(new Cookie("MY-TOKEN", token))
+                        .header("X-MY-TOKEN", token),
+                "editor");
         assertThat(allowed.getStatus()).isEqualTo(200);
 
-        MockHttpServletResponse wrongHeader = send(MockMvcRequestBuilders.put("/api/forms/intake").contentType("application/json").content("{}")
-            .cookie(new Cookie("MY-TOKEN", token)).header("X-XSRF-TOKEN", token), "editor");
-        assertThat(wrongHeader.getStatus()).as("the default header name is not the configured one").isEqualTo(403);
+        MockHttpServletResponse wrongHeader = send(
+                MockMvcRequestBuilders.put("/api/forms/intake")
+                        .contentType("application/json")
+                        .content("{}")
+                        .cookie(new Cookie("MY-TOKEN", token))
+                        .header("X-XSRF-TOKEN", token),
+                "editor");
+        assertThat(wrongHeader.getStatus())
+                .as("the default header name is not the configured one")
+                .isEqualTo(403);
     }
 
     @Test
     void datumsRoutesRefuseInTheWireShapeAndOthersKeepSpringsAnswers() throws Exception {
-        MockHttpServletResponse unauthorized = send(MockMvcRequestBuilders.get("/api/forms/intake/definition?public=false"), null);
+        MockHttpServletResponse unauthorized =
+                send(MockMvcRequestBuilders.get("/api/forms/intake/definition?public=false"), null);
         MvcSecurityTest.assertUnauthorized(unauthorized);
         MockHttpServletResponse elsewhere = send(MockMvcRequestBuilders.get("/own/page"), null);
         assertThat(elsewhere.getStatus()).isEqualTo(401);
-        assertThat(elsewhere.getContentAsByteArray()).as("Spring Security's own answer, not Datum's JSON").isEmpty();
+        assertThat(elsewhere.getContentAsByteArray())
+                .as("Spring Security's own answer, not Datum's JSON")
+                .isEmpty();
     }
 
     @SpringBootConfiguration
@@ -94,23 +127,28 @@ class MvcSecurityRecipesTest {
     static class App {
 
         @Bean
-        SecurityFilterChain chain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
+        SecurityFilterChain chain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses)
+                throws Exception {
             DatumSecurityRecipes recipes = responses.recipes();
-            http
-                .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(datum.builderWrites(), datum.builderReads()).hasRole("EDITOR")
-                    .requestMatchers("/own/**").authenticated()
-                    .anyRequest().permitAll())
-                .csrf(recipes.csrfForGlue())
-                .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
-                .httpBasic(Customizer.withDefaults())
-                .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"forms\""));
+            http.authorizeHttpRequests(requests -> requests.requestMatchers(datum.builderWrites(), datum.builderReads())
+                            .hasRole("EDITOR")
+                            .requestMatchers("/own/**")
+                            .authenticated()
+                            .anyRequest()
+                            .permitAll())
+                    .csrf(recipes.csrfForGlue())
+                    .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
+                    .httpBasic(Customizer.withDefaults())
+                    .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"forms\""));
             return http.build();
         }
 
         @Bean
         UserDetailsService users() {
-            return new InMemoryUserDetailsManager(User.withUsername("editor").password("{noop}editor").roles("EDITOR").build());
+            return new InMemoryUserDetailsManager(User.withUsername("editor")
+                    .password("{noop}editor")
+                    .roles("EDITOR")
+                    .build());
         }
 
         @RestController

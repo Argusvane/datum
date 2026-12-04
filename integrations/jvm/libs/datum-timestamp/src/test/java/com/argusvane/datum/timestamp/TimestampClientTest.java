@@ -30,13 +30,19 @@ class TimestampClientTest {
 
     @BeforeEach
     void start() throws IOException {
-        authority = new TimestampAuthority(TsaKeyMaterial.of(Fixtures.key("ec-p256")), null, null, Clock.systemUTC(), new InMemoryTsaLog(Clock.systemUTC()));
+        authority = new TimestampAuthority(
+                TsaKeyMaterial.of(Fixtures.key("ec-p256")),
+                null,
+                null,
+                Clock.systemUTC(),
+                new InMemoryTsaLog(Clock.systemUTC()));
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/tsa", exchange -> {
             seen.put("method", exchange.getRequestMethod());
             seen.put("content-type", String.valueOf(exchange.getRequestHeaders().getFirst("Content-Type")));
             seen.put("accept", String.valueOf(exchange.getRequestHeaders().getFirst("Accept")));
-            seen.put("authorization", String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
+            seen.put(
+                    "authorization", String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
             seen.put("upgrade", String.valueOf(exchange.getRequestHeaders().getFirst("Upgrade")));
             seen.put("protocol", exchange.getProtocol());
             TimestampReply reply = authority.respond(exchange.getRequestBody().readAllBytes(), null);
@@ -59,7 +65,11 @@ class TimestampClientTest {
         // A refusal whose statusString tries to start a new log line.
         server.createContext("/forging", exchange -> {
             exchange.getRequestBody().readAllBytes();
-            send(exchange, 200, new TimestampRefusal(TimestampRefusal.FAIL_UNACCEPTED_POLICY, "No.\nINFO forged line\u001b[2K").toResponse());
+            send(
+                    exchange,
+                    200,
+                    new TimestampRefusal(TimestampRefusal.FAIL_UNACCEPTED_POLICY, "No.\nINFO forged line\u001b[2K")
+                            .toResponse());
         });
         server.createContext("/slow", exchange -> {
             try {
@@ -134,13 +144,21 @@ class TimestampClientTest {
 
     @Test
     void postsATimestampQueryAndTakesAGrantedReply() {
-        byte[] reply = new TimestampClient(url("/tsa"), Duration.ofSeconds(5), new TimestampClient.Bearer("dtsa_key")).stamp(DATA, "sealing");
+        byte[] reply = new TimestampClient(url("/tsa"), Duration.ofSeconds(5), new TimestampClient.Bearer("dtsa_key"))
+                .stamp(DATA, "sealing");
         assertThat(TimestampClient.granted(reply)).isTrue();
-        assertThat(TimestampToken.parse(reply).verifyOver(DATA, List.of()).problem()).isNull();
-        assertThat(seen).containsEntry("method", "POST").containsEntry("content-type", "application/timestamp-query")
-            .containsEntry("accept", "application/timestamp-reply").containsEntry("authorization", "Bearer dtsa_key");
+        assertThat(TimestampToken.parse(reply).verifyOver(DATA, List.of()).problem())
+                .isNull();
+        assertThat(seen)
+                .containsEntry("method", "POST")
+                .containsEntry("content-type", "application/timestamp-query")
+                .containsEntry("accept", "application/timestamp-reply")
+                .containsEntry("authorization", "Bearer dtsa_key");
         new TimestampClient(url("/tsa"), null, new TimestampClient.Basic("anyone", "dtsa_key")).stamp(DATA, "sealing");
-        assertThat(seen.get("authorization")).isEqualTo("Basic " + java.util.Base64.getEncoder().encodeToString("anyone:dtsa_key".getBytes(StandardCharsets.UTF_8)));
+        assertThat(seen.get("authorization"))
+                .isEqualTo("Basic "
+                        + java.util.Base64.getEncoder()
+                                .encodeToString("anyone:dtsa_key".getBytes(StandardCharsets.UTF_8)));
         assertThat(new TimestampClient.Bearer("secret").toString()).doesNotContain("secret");
         // A plain HTTP/1.1 POST (RFC 3161 3.4): no h2c upgrade offered on a request with a body.
         assertThat(seen).containsEntry("protocol", "HTTP/1.1").containsEntry("upgrade", "null");
@@ -150,11 +168,13 @@ class TimestampClientTest {
     void theTimeoutBoundsTheBodyToo() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         long started = System.nanoTime();
-        assertThatThrownBy(() -> new TimestampClient(url("/trickle"), Duration.ofSeconds(1), null).stamp(DATA, "sealing"))
-            .isInstanceOfSatisfying(TimestampClientException.class, e -> {
-                assertThat(e.status()).isZero();
-                assertThat(e.getMessage()).isEqualTo("No timestamp from " + base + "/trickle: it did not answer within 1000 ms.");
-            });
+        assertThatThrownBy(
+                        () -> new TimestampClient(url("/trickle"), Duration.ofSeconds(1), null).stamp(DATA, "sealing"))
+                .isInstanceOfSatisfying(TimestampClientException.class, e -> {
+                    assertThat(e.status()).isZero();
+                    assertThat(e.getMessage())
+                            .isEqualTo("No timestamp from " + base + "/trickle: it did not answer within 1000 ms.");
+                });
         // The server would take 20 s to send its body; the client gave up at its deadline.
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4));
     }
@@ -164,49 +184,67 @@ class TimestampClientTest {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         for (String path : List.of("/huge", "/announced")) {
             long started = System.nanoTime();
-            assertThatThrownBy(() -> new TimestampClient(url(path), Duration.ofSeconds(10), null).stamp(DATA, "sealing"))
-                .isInstanceOfSatisfying(TimestampClientException.class, e -> assertThat(e.status()).isEqualTo(200))
-                .hasMessage("No timestamp from " + base + path + ": it answered with more than " + TimestampClient.MAX_REPLY_BYTES + " bytes.");
+            assertThatThrownBy(
+                            () -> new TimestampClient(url(path), Duration.ofSeconds(10), null).stamp(DATA, "sealing"))
+                    .isInstanceOfSatisfying(
+                            TimestampClientException.class,
+                            e -> assertThat(e.status()).isEqualTo(200))
+                    .hasMessage("No timestamp from " + base + path + ": it answered with more than "
+                            + TimestampClient.MAX_REPLY_BYTES + " bytes.");
             assertThat(Duration.ofNanos(System.nanoTime() - started)).as(path).isLessThan(Duration.ofSeconds(4));
         }
     }
 
     @Test
     void aUrlTheClientCannotPostToIsRefusedWhenConfigured() {
-        for (String url : List.of("ftp://tsa.example/x", "localhost:318/tsa", "http:///x", "tsa.example/x", "file:///etc/hosts")) {
+        for (String url : List.of(
+                "ftp://tsa.example/x", "localhost:318/tsa", "http:///x", "tsa.example/x", "file:///etc/hosts")) {
             assertThatThrownBy(() -> new TimestampClient(URI.create(url)))
-                .as(url)
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(url);
+                    .as(url)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(url);
         }
         // An https URL with a host is taken (no request is made here).
-        assertThat(new TimestampClient(URI.create("HTTPS://tsa.example/tsa")).url().getHost()).isEqualTo("tsa.example");
+        assertThat(new TimestampClient(URI.create("HTTPS://tsa.example/tsa"))
+                        .url()
+                        .getHost())
+                .isEqualTo("tsa.example");
     }
 
     @Test
     void namesTheServerAndTheProblemWhenNoTimestampComes() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         assertThatThrownBy(() -> new TimestampClient(url("/moved")).stamp(DATA, "sealing"))
-            .isInstanceOfSatisfying(TimestampClientException.class, e -> {
-                assertThat(e.status()).isEqualTo(302);
-                assertThat(e.getMessage()).isEqualTo("No timestamp from " + base + "/moved: it answered HTTP 302.");
-                assertThat(e.code()).isEqualTo("timestamp.unavailable");
-            });
+                .isInstanceOfSatisfying(TimestampClientException.class, e -> {
+                    assertThat(e.status()).isEqualTo(302);
+                    assertThat(e.getMessage()).isEqualTo("No timestamp from " + base + "/moved: it answered HTTP 302.");
+                    assertThat(e.code()).isEqualTo("timestamp.unavailable");
+                });
         assertThatThrownBy(() -> new TimestampClient(url("/broken")).stamp(DATA, "sealing"))
-            .hasMessage("No timestamp from " + base + "/broken: it answered HTTP 500.");
+                .hasMessage("No timestamp from " + base + "/broken: it answered HTTP 500.");
         assertThatThrownBy(() -> new TimestampClient(url("/rejecting")).stamp(DATA, "sealing"))
-            .isInstanceOfSatisfying(TimestampClientException.class, e -> assertThat(e.status()).isEqualTo(200))
-            .hasMessage("No timestamp from " + base + "/rejecting: it did not grant a timestamp (rejection, systemFailure: \"Down.\").");
-        // The server refuses a SHA-1 request: 400 with a rejection body, which the JDK transport does not read (it reads a
+                .isInstanceOfSatisfying(
+                        TimestampClientException.class,
+                        e -> assertThat(e.status()).isEqualTo(200))
+                .hasMessage("No timestamp from " + base
+                        + "/rejecting: it did not grant a timestamp (rejection, systemFailure: \"Down.\").");
+        // The server refuses a SHA-1 request: 400 with a rejection body, which the JDK transport does not read (it
+        // reads a
         // 200 reply only), so the message is the status alone.
-        assertThatThrownBy(() -> new TimestampClient(url("/tsa")).request(Der.sequence(Der.integer(1),
-            Der.sequence(Der.sequence(Der.oid("1.3.14.3.2.26"), Der.nul()), Der.octetString(new byte[20])))))
-            .hasMessage("No timestamp from " + base + "/tsa: it answered HTTP 400.");
+        assertThatThrownBy(() -> new TimestampClient(url("/tsa"))
+                        .request(Der.sequence(
+                                Der.integer(1),
+                                Der.sequence(
+                                        Der.sequence(Der.oid("1.3.14.3.2.26"), Der.nul()),
+                                        Der.octetString(new byte[20])))))
+                .hasMessage("No timestamp from " + base + "/tsa: it answered HTTP 400.");
         assertThatThrownBy(() -> new TimestampClient(url("/slow"), Duration.ofSeconds(1), null).stamp(DATA, "sealing"))
-            .isInstanceOfSatisfying(TimestampClientException.class, e -> {
-                assertThat(e.status()).isZero();
-                assertThat(e.getMessage()).startsWith("No timestamp from " + base + "/slow: ").endsWith(".");
-            });
+                .isInstanceOfSatisfying(TimestampClientException.class, e -> {
+                    assertThat(e.status()).isZero();
+                    assertThat(e.getMessage())
+                            .startsWith("No timestamp from " + base + "/slow: ")
+                            .endsWith(".");
+                });
     }
 
     /**
@@ -217,37 +255,49 @@ class TimestampClientTest {
     void theRequestedPolicyIsRefusedByNameAndAGrantUnderAnotherPolicyIsNoToken() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         String issuing = authority.acceptedPolicies().iterator().next();
-        // The in-process authority refuses an unoffered policy with 400 and a rejection body; a transport that returns the
-        // body (the contract allows it; the JDK one reads 200 replies only) lets the message name the failure and the words.
+        // The in-process authority refuses an unoffered policy with 400 and a rejection body; a transport that returns
+        // the
+        // body (the contract allows it; the JDK one reads 200 replies only) lets the message name the failure and the
+        // words.
         TsaTransport carrying = (target, query, headers, timeout) -> {
             TimestampReply reply = authority.respond(query, null);
             return new TsaTransport.Reply(reply.status(), "application/timestamp-reply", reply.body());
         };
-        assertThatThrownBy(() -> new TimestampClient(url("/tsa"), null, null, carrying, "1.2.3.4").stamp(DATA, "sealing"))
-            .isInstanceOf(TimestampClientException.class)
-            .hasMessageStartingWith("No timestamp from " + base + "/tsa: it answered HTTP 400 (rejection, unacceptedPolicy: \"")
-            .hasMessageContaining(issuing);
-        assertThatThrownBy(() -> new TimestampClient(url("/tsa"), null, null, new JdkTsaTransport(), "1.2.3.4").stamp(DATA, "sealing"))
-            .hasMessage("No timestamp from " + base + "/tsa: it answered HTTP 400.");
+        assertThatThrownBy(
+                        () -> new TimestampClient(url("/tsa"), null, null, carrying, "1.2.3.4").stamp(DATA, "sealing"))
+                .isInstanceOf(TimestampClientException.class)
+                .hasMessageStartingWith(
+                        "No timestamp from " + base + "/tsa: it answered HTTP 400 (rejection, unacceptedPolicy: \"")
+                .hasMessageContaining(issuing);
+        assertThatThrownBy(() -> new TimestampClient(url("/tsa"), null, null, new JdkTsaTransport(), "1.2.3.4")
+                        .stamp(DATA, "sealing"))
+                .hasMessage("No timestamp from " + base + "/tsa: it answered HTTP 400.");
         // The policy the server issues under is asked for and granted.
-        byte[] granted = new TimestampClient(url("/tsa"), null, null, new JdkTsaTransport(), issuing).stamp(DATA, "sealing");
+        byte[] granted =
+                new TimestampClient(url("/tsa"), null, null, new JdkTsaTransport(), issuing).stamp(DATA, "sealing");
         assertThat(TimestampToken.fromResponse(granted).policy()).isEqualTo(issuing);
         // A server that ignores reqPolicy: its token names the issuing policy, not the one asked for.
-        assertThatThrownBy(() -> new TimestampClient(url("/ignoring"), null, null, new JdkTsaTransport(), "1.2.3.4").stamp(DATA, "sealing"))
-            .isInstanceOfSatisfying(TimestampClientException.class, e -> assertThat(e.status()).isEqualTo(200))
-            .hasMessage("No timestamp from " + base + "/ignoring: it granted a timestamp under the policy " + issuing
-                + ", not the policy 1.2.3.4 asked for.");
+        assertThatThrownBy(() -> new TimestampClient(url("/ignoring"), null, null, new JdkTsaTransport(), "1.2.3.4")
+                        .stamp(DATA, "sealing"))
+                .isInstanceOfSatisfying(
+                        TimestampClientException.class,
+                        e -> assertThat(e.status()).isEqualTo(200))
+                .hasMessage("No timestamp from " + base + "/ignoring: it granted a timestamp under the policy "
+                        + issuing + ", not the policy 1.2.3.4 asked for.");
         // No policy asked: the same token is taken, as before.
-        assertThat(TimestampClient.granted(new TimestampClient(url("/ignoring")).stamp(DATA, "sealing"))).isTrue();
+        assertThat(TimestampClient.granted(new TimestampClient(url("/ignoring")).stamp(DATA, "sealing")))
+                .isTrue();
     }
 
     /** The server's statusString is its text: it reaches the message on one line, its control characters as spaces. */
     @Test
     void aRefusalsWordsCannotForgeALogLine() {
         assertThatThrownBy(() -> new TimestampClient(url("/forging")).stamp(DATA, "sealing"))
-            .hasMessageEndingWith("it did not grant a timestamp (rejection, unacceptedPolicy: \"No. INFO forged line [2K\").")
-            .satisfies(e -> assertThat(e.getMessage()).doesNotContain("\n").doesNotContain("\u001b"));
-        assertThat(TimestampClient.why("oops".getBytes(StandardCharsets.US_ASCII))).isEmpty();
+                .hasMessageEndingWith(
+                        "it did not grant a timestamp (rejection, unacceptedPolicy: \"No. INFO forged line [2K\").")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("\n").doesNotContain("\u001b"));
+        assertThat(TimestampClient.why("oops".getBytes(StandardCharsets.US_ASCII)))
+                .isEmpty();
         assertThat(TimestampClient.why(new byte[0])).isEmpty();
     }
 
@@ -258,7 +308,8 @@ class TimestampClientTest {
         assertThat(TimestampClient.granted(Fixtures.unhex("30053003020101"))).isTrue();
         assertThat(TimestampClient.granted(Fixtures.unhex("30053003020102"))).isFalse();
         // BER lengths are taken: the token is checked by whoever reads it.
-        assertThat(TimestampClient.granted(Fixtures.unhex("308200053081030201000000"))).isTrue();
+        assertThat(TimestampClient.granted(Fixtures.unhex("308200053081030201000000")))
+                .isTrue();
         assertThat(TimestampClient.granted(new byte[0])).isFalse();
         assertThat(TimestampClient.granted(null)).isFalse();
     }

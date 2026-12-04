@@ -24,8 +24,15 @@ class TimestampRequestCustomizerTest {
     private static final String OTHER = "1.3.6.1.4.1.99999.1";
 
     private static TimestampAuthority authority(AtomicInteger serials, List<TimestampRequestCustomizer> customizers) {
-        return new TimestampAuthority(TsaKeyMaterial.of(Fixtures.key("tsa")), null, Duration.ofSeconds(1),
-            TsaTimeSource.of(Fixtures.clock(Fixtures.OCT_5)), entry -> serials.incrementAndGet(), List.of(OTHER), customizers, DatumObservations.none());
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(Fixtures.key("tsa")),
+                null,
+                Duration.ofSeconds(1),
+                TsaTimeSource.of(Fixtures.clock(Fixtures.OCT_5)),
+                entry -> serials.incrementAndGet(),
+                List.of(OTHER),
+                customizers,
+                DatumObservations.none());
     }
 
     private static TimeStampTokenInfo info(TimestampReply reply) throws Exception {
@@ -36,7 +43,8 @@ class TimestampRequestCustomizerTest {
     void theCustomizersRunInOrderAndChooseThePolicyAndTheAccuracy() throws Exception {
         List<String> seen = new ArrayList<>();
         TimestampRequestCustomizer first = draft -> {
-            seen.add("first:" + draft.client() + ":" + draft.channel() + ":" + draft.algorithm() + ":" + draft.requestedPolicy());
+            seen.add("first:" + draft.client() + ":" + draft.channel() + ":" + draft.algorithm() + ":"
+                    + draft.requestedPolicy());
             draft.policy(OTHER);
             draft.accuracy(Duration.ofMillis(250));
         };
@@ -46,19 +54,23 @@ class TimestampRequestCustomizerTest {
         };
         AtomicInteger serials = new AtomicInteger();
 
-        TimestampReply reply = authority(serials, List.of(first, second)).respond(TimestampQuery.forData("x".getBytes()), "client-1");
+        TimestampReply reply =
+                authority(serials, List.of(first, second)).respond(TimestampQuery.forData("x".getBytes()), "client-1");
 
         assertThat(reply.granted()).isTrue();
         assertThat(seen).containsExactly("first:client-1:http:sha256:null", "second:" + OTHER + ":250");
         TimeStampTokenInfo info = info(reply);
         assertThat(info.getPolicy().getId()).isEqualTo(OTHER);
         assertThat(info.getAccuracy().getSeconds().intValueExact()).isEqualTo(3);
-        assertThat(reply.issued().policy()).as("the issue and the log name the chosen policy").isEqualTo(OTHER);
+        assertThat(reply.issued().policy())
+                .as("the issue and the log name the chosen policy")
+                .isEqualTo(OTHER);
     }
 
     @Test
     void withNoCustomizerTheTokenIsTheConfiguredOne() throws Exception {
-        TimestampReply reply = authority(new AtomicInteger(), List.of()).respond(TimestampQuery.forData("x".getBytes()), null);
+        TimestampReply reply =
+                authority(new AtomicInteger(), List.of()).respond(TimestampQuery.forData("x".getBytes()), null);
         TimeStampTokenInfo info = info(reply);
         assertThat(info.getPolicy().getId()).isEqualTo(TimestampAuthority.DEFAULT_POLICY);
         assertThat(info.getAccuracy().getSeconds().intValueExact()).isEqualTo(1);
@@ -77,12 +89,19 @@ class TimestampRequestCustomizerTest {
         TimestampReply reply = asked.respond(query, null);
 
         assertThat(seen).containsExactly(OTHER);
-        assertThat(reply.status()).as("a draft value outside the bounds is the application's failure").isEqualTo(503);
+        assertThat(reply.status())
+                .as("a draft value outside the bounds is the application's failure")
+                .isEqualTo(503);
         assertThat(reply.refusal().failInfo()).isEqualTo(TimestampRefusal.FAIL_SYSTEM_FAILURE);
         assertThat(serials).hasValue(0);
 
-        TimestampRequestDraft draft = new TimestampRequestDraft(TimestampQuery.parse(TimestampQuery.forData("x".getBytes())), null, "http",
-            java.util.Set.of(TimestampAuthority.DEFAULT_POLICY), TimestampAuthority.DEFAULT_POLICY, Duration.ZERO);
+        TimestampRequestDraft draft = new TimestampRequestDraft(
+                TimestampQuery.parse(TimestampQuery.forData("x".getBytes())),
+                null,
+                "http",
+                java.util.Set.of(TimestampAuthority.DEFAULT_POLICY),
+                TimestampAuthority.DEFAULT_POLICY,
+                Duration.ZERO);
         assertThatThrownBy(() -> draft.policy(OTHER)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> draft.accuracy(Duration.ofSeconds(61))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> draft.accuracy(Duration.ofMillis(-1))).isInstanceOf(IllegalArgumentException.class);
@@ -92,12 +111,17 @@ class TimestampRequestCustomizerTest {
     void aRefusalIsARejectionBeforeAnySerialAndStopsTheLaterCustomizers() throws Exception {
         AtomicInteger serials = new AtomicInteger();
         List<String> ran = new ArrayList<>();
-        TimestampAuthority refusing = authority(serials, List.of(draft -> {
-            ran.add("first");
-            if ("blocked".equals(draft.client())) {
-                throw HookRefusedException.forbidden("tsa.client.blocked", "This client may not ask for tokens.");
-            }
-        }, draft -> ran.add("second")));
+        TimestampAuthority refusing = authority(
+                serials,
+                List.of(
+                        draft -> {
+                            ran.add("first");
+                            if ("blocked".equals(draft.client())) {
+                                throw HookRefusedException.forbidden(
+                                        "tsa.client.blocked", "This client may not ask for tokens.");
+                            }
+                        },
+                        draft -> ran.add("second")));
 
         TimestampReply reply = refusing.respond(TimestampQuery.forData("x".getBytes()), "blocked");
 
@@ -110,11 +134,13 @@ class TimestampRequestCustomizerTest {
         assertThat(serials).hasValue(0);
 
         TimestampAuthority ownBit = authority(serials, List.of(draft -> {
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_UNACCEPTED_POLICY, "Ask for the receipts policy.");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_UNACCEPTED_POLICY, "Ask for the receipts policy.");
         }));
         TimestampReply policy = ownBit.respond(TimestampQuery.forData("x".getBytes()), null);
-        assertThat(new TimeStampResponse(policy.body()).getFailInfo().intValue()).as("the TSA's own refusal passes as thrown")
-            .isEqualTo(PKIFailureInfo.unacceptedPolicy);
+        assertThat(new TimeStampResponse(policy.body()).getFailInfo().intValue())
+                .as("the TSA's own refusal passes as thrown")
+                .isEqualTo(PKIFailureInfo.unacceptedPolicy);
         assertThat(serials).hasValue(0);
     }
 
@@ -132,7 +158,9 @@ class TimestampRequestCustomizerTest {
         assertThat(read.getFailInfo().intValue()).isEqualTo(PKIFailureInfo.systemFailure);
         assertThat(read.getStatusString()).doesNotContain("secret");
         assertThatThrownBy(() -> broken.stamp("x".getBytes(), "sealing"))
-            .isInstanceOfSatisfying(TimestampRefusedException.class, e -> assertThat(e.failInfo()).isEqualTo(TimestampRefusal.FAIL_SYSTEM_FAILURE));
+                .isInstanceOfSatisfying(
+                        TimestampRefusedException.class,
+                        e -> assertThat(e.failInfo()).isEqualTo(TimestampRefusal.FAIL_SYSTEM_FAILURE));
         assertThat(serials).hasValue(0);
     }
 
@@ -150,9 +178,14 @@ class TimestampRequestCustomizerTest {
         };
         TimestampAuthority authority = authority(serials, List.of(clientPolicy));
 
-        assertThat(authority.respond(TimestampQuery.forData("x".getBytes()), null).status()).isEqualTo(400);
+        assertThat(authority
+                        .respond(TimestampQuery.forData("x".getBytes()), null)
+                        .status())
+                .isEqualTo(400);
         byte[] sealed = authority.stamp("x".getBytes(), "sealing");
-        assertThat(new TimeStampResponse(sealed).getStatus()).as("the seal's token is issued").isZero();
+        assertThat(new TimeStampResponse(sealed).getStatus())
+                .as("the seal's token is issued")
+                .isZero();
         assertThat(ran).containsExactly("client:http");
         assertThat(serials).hasValue(1);
 
@@ -163,12 +196,16 @@ class TimestampRequestCustomizerTest {
         })));
         TimeStampResponse receipt = new TimeStampResponse(opted.stamp("x".getBytes(), "receipt"));
         assertThat(every).containsExactly("receipt");
-        assertThat(receipt.getTimeStampToken().getTimeStampInfo().getAccuracy().getSeconds().intValueExact()).isEqualTo(5);
+        assertThat(receipt.getTimeStampToken()
+                        .getTimeStampInfo()
+                        .getAccuracy()
+                        .getSeconds()
+                        .intValueExact())
+                .isEqualTo(5);
 
         TimestampAuthority askedFirst = authority(serials, List.of(new TimestampRequestCustomizer() {
             @Override
-            public void customize(TimestampRequestDraft draft) {
-            }
+            public void customize(TimestampRequestDraft draft) {}
 
             @Override
             public boolean appliesTo(String channel) {
@@ -176,7 +213,9 @@ class TimestampRequestCustomizerTest {
             }
         }));
         assertThatThrownBy(() -> askedFirst.stamp("x".getBytes(), "sealing"))
-            .as("appliesTo throwing is the customizer's failure")
-            .isInstanceOfSatisfying(TimestampRefusedException.class, e -> assertThat(e.failInfo()).isEqualTo(TimestampRefusal.FAIL_SYSTEM_FAILURE));
+                .as("appliesTo throwing is the customizer's failure")
+                .isInstanceOfSatisfying(
+                        TimestampRefusedException.class,
+                        e -> assertThat(e.failInfo()).isEqualTo(TimestampRefusal.FAIL_SYSTEM_FAILURE));
     }
 }

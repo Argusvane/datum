@@ -79,8 +79,11 @@ public final class DatumEndpointCatalog {
             if (headers.stream().noneMatch(header::equalsIgnoreCase)) {
                 return false;
             }
-            return headerCodes.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(header))
-                .findFirst().map(entry -> entry.getValue().contains(code)).orElse(true);
+            return headerCodes.entrySet().stream()
+                    .filter(entry -> entry.getKey().equalsIgnoreCase(header))
+                    .findFirst()
+                    .map(entry -> entry.getValue().contains(code))
+                    .orElse(true);
         }
     }
 
@@ -98,8 +101,17 @@ public final class DatumEndpointCatalog {
      * @param body        whether it reads a request body
      * @param statuses    the statuses it answers itself, beside the {@link #defaultResponses} every route gets
      */
-    public record Endpoint(String capability, List<String> groups, String tag, String operationId, String method, Base base, String path,
-                           String switchKey, boolean body, List<Status> statuses) {
+    public record Endpoint(
+            String capability,
+            List<String> groups,
+            String tag,
+            String operationId,
+            String method,
+            Base base,
+            String path,
+            String switchKey,
+            boolean body,
+            List<Status> statuses) {
 
         public Endpoint {
             groups = List.copyOf(groups);
@@ -127,8 +139,7 @@ public final class DatumEndpointCatalog {
      * @param nullable    whether null is allowed
      * @param example     an example value, or null
      */
-    public record Property(String name, String type, String description, boolean nullable, String example) {
-    }
+    public record Property(String name, String type, String description, boolean nullable, String example) {}
 
     /** One shared schema ({@code #/components/schemas/<name>}). */
     public record SchemaDef(String name, String description, List<Property> properties, List<String> required) {
@@ -147,12 +158,10 @@ public final class DatumEndpointCatalog {
      * @param type      {@code string} or {@code integer}
      * @param minimum   the least value of an integer, or null
      */
-    public record HeaderDef(String component, String header, String description, String type, Long minimum) {
-    }
+    public record HeaderDef(String component, String header, String description, String type, Long minimum) {}
 
     /** One shared request header parameter ({@code #/components/parameters/<component>}). */
-    public record ParameterDef(String component, String name, String description, String type) {
-    }
+    public record ParameterDef(String component, String name, String description, String type) {}
 
     /**
      * One shared error response ({@code #/components/responses/<component>}).
@@ -160,15 +169,21 @@ public final class DatumEndpointCatalog {
      * @param retryAfter      whether it can carry {@code Retry-After}
      * @param retryAfterCodes of its codes, the only ones that send it; empty when every code of the response does
      */
-    public record SharedResponse(String component, int status, String description, List<String> codes, boolean retryAfter,
-                                 List<String> retryAfterCodes) {
+    public record SharedResponse(
+            String component,
+            int status,
+            String description,
+            List<String> codes,
+            boolean retryAfter,
+            List<String> retryAfterCodes) {
 
         public SharedResponse {
             codes = List.copyOf(codes);
             retryAfterCodes = List.copyOf(retryAfterCodes);
         }
 
-        public SharedResponse(String component, int status, String description, List<String> codes, boolean retryAfter) {
+        public SharedResponse(
+                String component, int status, String description, List<String> codes, boolean retryAfter) {
             this(component, status, description, codes, retryAfter, List.of());
         }
     }
@@ -185,137 +200,531 @@ public final class DatumEndpointCatalog {
     private static final String WEBAUTHN_SWITCH = "datum.webauthn.enabled";
 
     private static final List<Endpoint> ENDPOINTS = List.of(
-        // datum-forms: the definition reads and the data sources (a form list is the application's).
-        get("forms", List.of("forms"), "datum-forms", "getFormDefinition", Base.API, "/forms/{key}/definition", API_SWITCH + "definition",
-            s(200, List.of(), List.of(ETAG)), s(304, List.of(), List.of(ETAG)), s(400, "bad_request"), s(403, "access.denied"),
-            s(404, "form.notFound")),
-        get("forms", List.of("forms"), "datum-forms", "getFormTranslations", Base.API, "/forms/{key}/translations", API_SWITCH + "definition",
-            s(200, List.of(), List.of(ETAG)), s(304, List.of(), List.of(ETAG)), s(403, "access.denied"), s(404, "form.notFound")),
-        get("forms", List.of("forms"), "datum-forms", "getDataSourceItems", Base.API, "/data-sources/{id}", API_SWITCH + "data-sources",
-            s(200), s(403, "access.denied"), s(404, "data_source.notFound"), unavailable("data_source.unavailable")),
-        // datum-ui: the builder's writes (documented in the forms group too: they share its paths).
-        withBody("ui", List.of("ui", "forms"), "datum-ui", "createForm", "POST", Base.API, "/forms", BUILDER_SWITCH,
-            s(201, List.of(), List.of(ETAG, LOCATION)), s(403, "access.denied"), s(409, "form.exists"), s(422), s(501, "forms.readOnly")),
-        withBody("ui", List.of("ui", "forms"), "datum-ui", "saveForm", "PUT", Base.API, "/forms/{key}", BUILDER_SWITCH,
-            s(200, List.of(), List.of(ETAG, REMOVED_LOCALES)), s(403, "access.denied"), s(404, "form.notFound"),
-            s(409, List.of("form.outdated"), List.of(ETAG)), s(422), s(501, "forms.readOnly")),
-        withBody("ui", List.of("ui", "forms"), "datum-ui", "saveFormTranslations", "PUT", Base.API, "/forms/{key}/translations", BUILDER_SWITCH,
-            s(200, List.of(), List.of(ETAG)), s(403, "access.denied"), s(404, "form.notFound"), s(409, List.of("form.outdated"), List.of(ETAG)),
-            s(422, "catalog.invalid")),
-        // datum-submissions: story one.
-        withBody("submissions", List.of("submissions"), "datum-submissions", "submitSubmission", "POST", Base.API, "/submissions",
-            API_SWITCH + "submissions", s(200), s(403, "access.denied"), s(404, "form.notFound"), s(409, "form.outdated", "submission.keyConflict"),
-            unavailable("validator_unavailable", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep")),
-        withBody("submissions", List.of("submissions"), "datum-submissions", "validateSubmission", "POST", Base.API, "/submissions/validate",
-            API_SWITCH + "validate", s(200), s(403, "access.denied"), s(404, "form.notFound"), s(409, "form.outdated"),
-            unavailable("validator_unavailable", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep")),
-        withBody("submissions", List.of("submissions"), "datum-submissions", "testSubmission", "POST", Base.API, "/submissions/test",
-            API_SWITCH + "test", s(200), s(403, "access.denied"), s(404, "form.notFound"),
-            unavailable("validator_unavailable", "data_source.unavailable", "wasm.execution_error", "outcome_too_large", "definition.tooDeep")),
-        withBody("submissions", List.of("submissions"), "datum-submissions", "inspectDefinition", "POST", Base.API, "/inspect",
-            API_SWITCH + "inspect", s(200), s(403, "access.denied"), s(404, "form.notFound"),
-            unavailable("wasm.execution_error", "outcome_too_large", "definition.tooDeep")),
-        // datum-pdf: render, fill, sign, verify, the server's chain.
-        withBody("pdf", List.of("pdf"), "datum-pdf", "renderPdf", "POST", Base.API, "/pdf", API_SWITCH + "pdf", pdfStatuses(false)),
-        withBody("pdf", List.of("pdf"), "datum-pdf", "fillPdf", "POST", Base.API, "/pdf/fill", API_SWITCH + "fill", pdfStatuses(true)),
-        withBody("pdf", List.of("pdf"), "datum-pdf", "signPdf", "POST", Base.API, "/pdf/sign", API_SWITCH + "sign", pdfStatuses(false)),
-        withBody("pdf", List.of("pdf"), "datum-pdf", "verifyPdf", "POST", Base.API, "/pdf/verify", API_SWITCH + "verify",
-            s(200), s(400, "pdf.notAPdf", "pdf.unreadable"), s(413, "bad_document"), s(415), s(429, List.of("flood"), List.of(RETRY_AFTER)),
-            unavailable("wasm.execution_error", "outcome_too_large")),
-        get("pdf", List.of("pdf"), "datum-pdf", "serverCertificate", Base.API, "/server/certificate", API_SWITCH + "certificate",
-            s(200), s(404, "certificate.notFound")),
-        // datum-timestamp: the RFC 3161 server (its refusals are TimeStampResp or text, not JSON codes).
-        withBody("timestamp", List.of("tsa"), "datum-tsa", "issueTimestamp", "POST", Base.TSA, "", TSA_SWITCH,
-            s(200), s(400), s(401), s(403), s(413), s(415), s(429, List.of(), List.of(RETRY_AFTER)), s(503, List.of(), List.of(RETRY_AFTER))),
-        get("timestamp", List.of("tsa"), "datum-tsa", "getTimestampCertificate", Base.TSA, "/certificate", TSA_SWITCH, s(200), s(503)),
-        get("timestamp", List.of("tsa"), "datum-tsa", "getTimestampCertificates", Base.TSA, "/certificates", TSA_SWITCH, s(200), s(503)),
-        // datum-webauthn: the passkey ceremony and a person's passkeys.
-        withBody("webauthn", List.of("webauthn"), "datum-webauthn", "passkeyChallenge", "POST", Base.WEBAUTHN, "/challenge", WEBAUTHN_SWITCH,
-            s(200), s(403, "access.denied", "signing.sign_in", "signing.context", "signing.register_off"), s(404, "signing.off"),
-            s(429, List.of("flood"), List.of(RETRY_AFTER)), s(503, "signing.not_set_up")),
-        withBody("webauthn", List.of("webauthn"), "datum-webauthn", "passkeyRegister", "POST", Base.WEBAUTHN, "/register", WEBAUTHN_SWITCH,
-            s(201), s(400, "passkey.bad_request", "passkey.challenge"), s(403), s(404), s(409, "passkey.exists"), s(422, "passkey.invalid"),
-            s(429, List.of("flood"), List.of(RETRY_AFTER)), s(503, "signing.not_set_up")),
-        get("webauthn", List.of("webauthn"), "datum-webauthn", "listPasskeys", Base.WEBAUTHN, "/passkeys", WEBAUTHN_SWITCH,
-            s(200), s(403, "access.denied"), s(404)),
-        new Endpoint("webauthn", List.of("webauthn"), "datum-webauthn", "removePasskey", "DELETE", Base.WEBAUTHN, "/passkeys/{id}", WEBAUTHN_SWITCH,
-            false, List.of(s(200), s(404, "passkey.notFound"))),
-        new Endpoint("webauthn", List.of("webauthn"), "datum-webauthn", "passkeyCheckChallenge", "POST", Base.WEBAUTHN, "/passkeys/{id}/check-challenge",
-            WEBAUTHN_SWITCH, false, List.of(s(200), s(404), s(409, "passkey.revoked"), s(429, List.of("flood"), List.of(RETRY_AFTER)),
-                s(503, "signing.not_set_up"))),
-        withBody("webauthn", List.of("webauthn"), "datum-webauthn", "passkeyCheck", "POST", Base.WEBAUTHN, "/passkeys/{id}/check", WEBAUTHN_SWITCH,
-            s(200), s(400), s(404), s(409), s(422), s(503, "signing.not_set_up")));
+            // datum-forms: the definition reads and the data sources (a form list is the application's).
+            get(
+                    "forms",
+                    List.of("forms"),
+                    "datum-forms",
+                    "getFormDefinition",
+                    Base.API,
+                    "/forms/{key}/definition",
+                    API_SWITCH + "definition",
+                    s(200, List.of(), List.of(ETAG)),
+                    s(304, List.of(), List.of(ETAG)),
+                    s(400, "bad_request"),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound")),
+            get(
+                    "forms",
+                    List.of("forms"),
+                    "datum-forms",
+                    "getFormTranslations",
+                    Base.API,
+                    "/forms/{key}/translations",
+                    API_SWITCH + "definition",
+                    s(200, List.of(), List.of(ETAG)),
+                    s(304, List.of(), List.of(ETAG)),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound")),
+            get(
+                    "forms",
+                    List.of("forms"),
+                    "datum-forms",
+                    "getDataSourceItems",
+                    Base.API,
+                    "/data-sources/{id}",
+                    API_SWITCH + "data-sources",
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404, "data_source.notFound"),
+                    unavailable("data_source.unavailable")),
+            // datum-ui: the builder's writes (documented in the forms group too: they share its paths).
+            withBody(
+                    "ui",
+                    List.of("ui", "forms"),
+                    "datum-ui",
+                    "createForm",
+                    "POST",
+                    Base.API,
+                    "/forms",
+                    BUILDER_SWITCH,
+                    s(201, List.of(), List.of(ETAG, LOCATION)),
+                    s(403, "access.denied"),
+                    s(409, "form.exists"),
+                    s(422),
+                    s(501, "forms.readOnly")),
+            withBody(
+                    "ui",
+                    List.of("ui", "forms"),
+                    "datum-ui",
+                    "saveForm",
+                    "PUT",
+                    Base.API,
+                    "/forms/{key}",
+                    BUILDER_SWITCH,
+                    s(200, List.of(), List.of(ETAG, REMOVED_LOCALES)),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    s(409, List.of("form.outdated"), List.of(ETAG)),
+                    s(422),
+                    s(501, "forms.readOnly")),
+            withBody(
+                    "ui",
+                    List.of("ui", "forms"),
+                    "datum-ui",
+                    "saveFormTranslations",
+                    "PUT",
+                    Base.API,
+                    "/forms/{key}/translations",
+                    BUILDER_SWITCH,
+                    s(200, List.of(), List.of(ETAG)),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    s(409, List.of("form.outdated"), List.of(ETAG)),
+                    s(422, "catalog.invalid")),
+            // datum-submissions: story one.
+            withBody(
+                    "submissions",
+                    List.of("submissions"),
+                    "datum-submissions",
+                    "submitSubmission",
+                    "POST",
+                    Base.API,
+                    "/submissions",
+                    API_SWITCH + "submissions",
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    s(409, "form.outdated", "submission.keyConflict"),
+                    unavailable(
+                            "validator_unavailable",
+                            "data_source.unavailable",
+                            "wasm.execution_error",
+                            "outcome_too_large",
+                            "definition.tooDeep")),
+            withBody(
+                    "submissions",
+                    List.of("submissions"),
+                    "datum-submissions",
+                    "validateSubmission",
+                    "POST",
+                    Base.API,
+                    "/submissions/validate",
+                    API_SWITCH + "validate",
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    s(409, "form.outdated"),
+                    unavailable(
+                            "validator_unavailable",
+                            "data_source.unavailable",
+                            "wasm.execution_error",
+                            "outcome_too_large",
+                            "definition.tooDeep")),
+            withBody(
+                    "submissions",
+                    List.of("submissions"),
+                    "datum-submissions",
+                    "testSubmission",
+                    "POST",
+                    Base.API,
+                    "/submissions/test",
+                    API_SWITCH + "test",
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    unavailable(
+                            "validator_unavailable",
+                            "data_source.unavailable",
+                            "wasm.execution_error",
+                            "outcome_too_large",
+                            "definition.tooDeep")),
+            withBody(
+                    "submissions",
+                    List.of("submissions"),
+                    "datum-submissions",
+                    "inspectDefinition",
+                    "POST",
+                    Base.API,
+                    "/inspect",
+                    API_SWITCH + "inspect",
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404, "form.notFound"),
+                    unavailable("wasm.execution_error", "outcome_too_large", "definition.tooDeep")),
+            // datum-pdf: render, fill, sign, verify, the server's chain.
+            withBody(
+                    "pdf",
+                    List.of("pdf"),
+                    "datum-pdf",
+                    "renderPdf",
+                    "POST",
+                    Base.API,
+                    "/pdf",
+                    API_SWITCH + "pdf",
+                    pdfStatuses(false)),
+            withBody(
+                    "pdf",
+                    List.of("pdf"),
+                    "datum-pdf",
+                    "fillPdf",
+                    "POST",
+                    Base.API,
+                    "/pdf/fill",
+                    API_SWITCH + "fill",
+                    pdfStatuses(true)),
+            withBody(
+                    "pdf",
+                    List.of("pdf"),
+                    "datum-pdf",
+                    "signPdf",
+                    "POST",
+                    Base.API,
+                    "/pdf/sign",
+                    API_SWITCH + "sign",
+                    pdfStatuses(false)),
+            withBody(
+                    "pdf",
+                    List.of("pdf"),
+                    "datum-pdf",
+                    "verifyPdf",
+                    "POST",
+                    Base.API,
+                    "/pdf/verify",
+                    API_SWITCH + "verify",
+                    s(200),
+                    s(400, "pdf.notAPdf", "pdf.unreadable"),
+                    s(413, "bad_document"),
+                    s(415),
+                    s(429, List.of("flood"), List.of(RETRY_AFTER)),
+                    unavailable("wasm.execution_error", "outcome_too_large")),
+            get(
+                    "pdf",
+                    List.of("pdf"),
+                    "datum-pdf",
+                    "serverCertificate",
+                    Base.API,
+                    "/server/certificate",
+                    API_SWITCH + "certificate",
+                    s(200),
+                    s(404, "certificate.notFound")),
+            // datum-timestamp: the RFC 3161 server (its refusals are TimeStampResp or text, not JSON codes).
+            withBody(
+                    "timestamp",
+                    List.of("tsa"),
+                    "datum-tsa",
+                    "issueTimestamp",
+                    "POST",
+                    Base.TSA,
+                    "",
+                    TSA_SWITCH,
+                    s(200),
+                    s(400),
+                    s(401),
+                    s(403),
+                    s(413),
+                    s(415),
+                    s(429, List.of(), List.of(RETRY_AFTER)),
+                    s(503, List.of(), List.of(RETRY_AFTER))),
+            get(
+                    "timestamp",
+                    List.of("tsa"),
+                    "datum-tsa",
+                    "getTimestampCertificate",
+                    Base.TSA,
+                    "/certificate",
+                    TSA_SWITCH,
+                    s(200),
+                    s(503)),
+            get(
+                    "timestamp",
+                    List.of("tsa"),
+                    "datum-tsa",
+                    "getTimestampCertificates",
+                    Base.TSA,
+                    "/certificates",
+                    TSA_SWITCH,
+                    s(200),
+                    s(503)),
+            // datum-webauthn: the passkey ceremony and a person's passkeys.
+            withBody(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "passkeyChallenge",
+                    "POST",
+                    Base.WEBAUTHN,
+                    "/challenge",
+                    WEBAUTHN_SWITCH,
+                    s(200),
+                    s(403, "access.denied", "signing.sign_in", "signing.context", "signing.register_off"),
+                    s(404, "signing.off"),
+                    s(429, List.of("flood"), List.of(RETRY_AFTER)),
+                    s(503, "signing.not_set_up")),
+            withBody(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "passkeyRegister",
+                    "POST",
+                    Base.WEBAUTHN,
+                    "/register",
+                    WEBAUTHN_SWITCH,
+                    s(201),
+                    s(400, "passkey.bad_request", "passkey.challenge"),
+                    s(403),
+                    s(404),
+                    s(409, "passkey.exists"),
+                    s(422, "passkey.invalid"),
+                    s(429, List.of("flood"), List.of(RETRY_AFTER)),
+                    s(503, "signing.not_set_up")),
+            get(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "listPasskeys",
+                    Base.WEBAUTHN,
+                    "/passkeys",
+                    WEBAUTHN_SWITCH,
+                    s(200),
+                    s(403, "access.denied"),
+                    s(404)),
+            new Endpoint(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "removePasskey",
+                    "DELETE",
+                    Base.WEBAUTHN,
+                    "/passkeys/{id}",
+                    WEBAUTHN_SWITCH,
+                    false,
+                    List.of(s(200), s(404, "passkey.notFound"))),
+            new Endpoint(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "passkeyCheckChallenge",
+                    "POST",
+                    Base.WEBAUTHN,
+                    "/passkeys/{id}/check-challenge",
+                    WEBAUTHN_SWITCH,
+                    false,
+                    List.of(
+                            s(200),
+                            s(404),
+                            s(409, "passkey.revoked"),
+                            s(429, List.of("flood"), List.of(RETRY_AFTER)),
+                            s(503, "signing.not_set_up"))),
+            withBody(
+                    "webauthn",
+                    List.of("webauthn"),
+                    "datum-webauthn",
+                    "passkeyCheck",
+                    "POST",
+                    Base.WEBAUTHN,
+                    "/passkeys/{id}/check",
+                    WEBAUTHN_SWITCH,
+                    s(200),
+                    s(400),
+                    s(404),
+                    s(409),
+                    s(422),
+                    s(503, "signing.not_set_up")));
 
     private static final List<SchemaDef> SCHEMAS = List.of(
-        new SchemaDef("ErrorItem", "One error: the component id it belongs to (left out when none), a stable code, and host-worded text for a person.",
-            List.of(new Property("field", "string", "The component id; the member is left out when the error names none.", false, null),
-                new Property("code", "string", "Stable machine code, for example form.outdated.", false, null),
-                new Property("message", "string", "Optional text for a person: the form's own wording for a finding or a hook's; never a guest's stderr.", false, null)),
-            List.of("code")),
-        new SchemaDef("ErrorsBody", "An error answer: {errors:[{field?, code, message?}]}.",
-            List.of(new Property("errors", "array:ErrorItem", null, false, null)), List.of("errors")),
-        new SchemaDef("ProblemDetail", "RFC 9457 problem details with the same codes (datum.web.api.problem-details=true).",
-            List.of(new Property("type", "string", null, false, "about:blank"), new Property("title", "string", null, false, null),
-                new Property("status", "integer", null, false, null), new Property("detail", "string", null, false, null),
-                new Property("code", "string", null, false, null),
-                new Property("correlationId", "string", "Names the log entry of a 500.", false, null),
-                new Property("errors", "array:ErrorItem", null, false, null)),
-            List.of()),
-        // The verify report (POST /pdf/verify, 200): the members a client reads; additive (trustPolicy, trustedAt).
-        // The catalog is shared and describes the wire every host answers, so the two members this host adds
-        // are optional: a report without them, as another host answers it, conforms.
-        new SchemaDef("PdfTrustPolicySummary", "The trust policy a verify report placed its signers and timestamp authorities under "
-            + "(an addition of this host, which other hosts need not send).",
-            List.of(new Property("name", "string", "The policy's name; default for the configured anchors.", false, "default"),
-                new Property("revocationChecking", "boolean", "Whether revocation was checked (the JDK's PKIX revocation checker).", false, null),
-                new Property("validationTime", "string", "When chains were judged: now or signing-time.", false, "now")),
-            List.of("name", "revocationChecking", "validationTime")),
-        new SchemaDef("PdfSignatureVerdict", "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
-            List.of(new Property("field", "string", "The signature field, or empty when no field links it any more.", false, null),
-                new Property("value", "string", "valid, invalid or unchecked: the signature value under the signer's key.", false, "valid"),
-                new Property("digestMatches", "boolean", "The file still hashes to what was signed.", false, null),
-                new Property("certificateMatches", "boolean", "The signed attributes name the signer's certificate.", false, null),
-                new Property("coversDocument", "boolean", "Nothing was appended after it.", false, null),
-                new Property("intact", "boolean", "Digest, binding and value all hold.", false, null),
-                new Property("trust", "string", "site, site_retired, trusted, self_signed or unknown.", false, "site"),
-                new Property("signingTime", "string", "The signed revision's /M, ISO 8601: the signer's claim.", true, null),
-                new Property("trustedAt", "string", "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, "
-                    + "and optional (an addition of this host, which other hosts need not send).",
-                    true, null)),
-            List.of("field", "value", "intact", "trust")),
-        new SchemaDef("PdfVerifyReport", "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings, "
-            + "the embedded files (attachments) and, optionally, the trust policy (an addition of this host, which other hosts need not send).",
-            List.of(new Property("sha256", "string", "The file's SHA-256, lowercase hex.", false, null),
-                new Property("bytes", "integer", "The file's size.", false, null),
-                new Property("signatures", "array:PdfSignatureVerdict", null, false, null),
-                new Property("documentId", "string", "The document key an intact signature signed, else the file's current one.", true, null),
-                new Property("documentIdSource", "string", "signed or current.", true, null),
-                new Property("warnings", "array:string", "The program's warning messages.", false, null),
-                new Property("trustPolicy", "ref:PdfTrustPolicySummary", null, false, null)),
-            List.of("sha256", "bytes", "signatures")));
+            new SchemaDef(
+                    "ErrorItem",
+                    "One error: the component id it belongs to (left out when none), a stable code, and host-worded text for a person.",
+                    List.of(
+                            new Property(
+                                    "field",
+                                    "string",
+                                    "The component id; the member is left out when the error names none.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "code", "string", "Stable machine code, for example form.outdated.", false, null),
+                            new Property(
+                                    "message",
+                                    "string",
+                                    "Optional text for a person: the form's own wording for a finding or a hook's; never a guest's stderr.",
+                                    false,
+                                    null)),
+                    List.of("code")),
+            new SchemaDef(
+                    "ErrorsBody",
+                    "An error answer: {errors:[{field?, code, message?}]}.",
+                    List.of(new Property("errors", "array:ErrorItem", null, false, null)),
+                    List.of("errors")),
+            new SchemaDef(
+                    "ProblemDetail",
+                    "RFC 9457 problem details with the same codes (datum.web.api.problem-details=true).",
+                    List.of(
+                            new Property("type", "string", null, false, "about:blank"),
+                            new Property("title", "string", null, false, null),
+                            new Property("status", "integer", null, false, null),
+                            new Property("detail", "string", null, false, null),
+                            new Property("code", "string", null, false, null),
+                            new Property("correlationId", "string", "Names the log entry of a 500.", false, null),
+                            new Property("errors", "array:ErrorItem", null, false, null)),
+                    List.of()),
+            // The verify report (POST /pdf/verify, 200): the members a client reads; additive (trustPolicy, trustedAt).
+            // The catalog is shared and describes the wire every host answers, so the two members this host adds
+            // are optional: a report without them, as another host answers it, conforms.
+            new SchemaDef(
+                    "PdfTrustPolicySummary",
+                    "The trust policy a verify report placed its signers and timestamp authorities under "
+                            + "(an addition of this host, which other hosts need not send).",
+                    List.of(
+                            new Property(
+                                    "name",
+                                    "string",
+                                    "The policy's name; default for the configured anchors.",
+                                    false,
+                                    "default"),
+                            new Property(
+                                    "revocationChecking",
+                                    "boolean",
+                                    "Whether revocation was checked (the JDK's PKIX revocation checker).",
+                                    false,
+                                    null),
+                            new Property(
+                                    "validationTime",
+                                    "string",
+                                    "When chains were judged: now or signing-time.",
+                                    false,
+                                    "now")),
+                    List.of("name", "revocationChecking", "validationTime")),
+            new SchemaDef(
+                    "PdfSignatureVerdict",
+                    "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
+                    List.of(
+                            new Property(
+                                    "field",
+                                    "string",
+                                    "The signature field, or empty when no field links it any more.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "value",
+                                    "string",
+                                    "valid, invalid or unchecked: the signature value under the signer's key.",
+                                    false,
+                                    "valid"),
+                            new Property(
+                                    "digestMatches",
+                                    "boolean",
+                                    "The file still hashes to what was signed.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "certificateMatches",
+                                    "boolean",
+                                    "The signed attributes name the signer's certificate.",
+                                    false,
+                                    null),
+                            new Property("coversDocument", "boolean", "Nothing was appended after it.", false, null),
+                            new Property("intact", "boolean", "Digest, binding and value all hold.", false, null),
+                            new Property(
+                                    "trust",
+                                    "string",
+                                    "site, site_retired, trusted, self_signed or unknown.",
+                                    false,
+                                    "site"),
+                            new Property(
+                                    "signingTime",
+                                    "string",
+                                    "The signed revision's /M, ISO 8601: the signer's claim.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "trustedAt",
+                                    "string",
+                                    "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, "
+                                            + "and optional (an addition of this host, which other hosts need not send).",
+                                    true,
+                                    null)),
+                    List.of("field", "value", "intact", "trust")),
+            new SchemaDef(
+                    "PdfVerifyReport",
+                    "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings, "
+                            + "the embedded files (attachments) and, optionally, the trust policy (an addition of this host, which other hosts need not send).",
+                    List.of(
+                            new Property("sha256", "string", "The file's SHA-256, lowercase hex.", false, null),
+                            new Property("bytes", "integer", "The file's size.", false, null),
+                            new Property("signatures", "array:PdfSignatureVerdict", null, false, null),
+                            new Property(
+                                    "documentId",
+                                    "string",
+                                    "The document key an intact signature signed, else the file's current one.",
+                                    true,
+                                    null),
+                            new Property("documentIdSource", "string", "signed or current.", true, null),
+                            new Property("warnings", "array:string", "The program's warning messages.", false, null),
+                            new Property("trustPolicy", "ref:PdfTrustPolicySummary", null, false, null)),
+                    List.of("sha256", "bytes", "signatures")));
 
     private static final List<HeaderDef> HEADERS = List.of(
-        new HeaderDef("RetryAfter", RETRY_AFTER, "Seconds to wait before trying again. On a 503 only server.busy sends it.", "integer", 0L),
-        new HeaderDef("ETag", ETAG, "The sha256 of the definition or catalog the answer carries; send it back as If-Match on a write.", "string", null),
-        new HeaderDef("XDatumRemovedLocales", REMOVED_LOCALES, "The locales a save removed, comma separated.", "string", null),
-        new HeaderDef("XPageCount", PAGE_COUNT, "The number of pages of the PDF.", "integer", null),
-        new HeaderDef("Location", LOCATION, "Where the created form's full definition is read.", "string", null));
+            new HeaderDef(
+                    "RetryAfter",
+                    RETRY_AFTER,
+                    "Seconds to wait before trying again. On a 503 only server.busy sends it.",
+                    "integer",
+                    0L),
+            new HeaderDef(
+                    "ETag",
+                    ETAG,
+                    "The sha256 of the definition or catalog the answer carries; send it back as If-Match on a write.",
+                    "string",
+                    null),
+            new HeaderDef(
+                    "XDatumRemovedLocales",
+                    REMOVED_LOCALES,
+                    "The locales a save removed, comma separated.",
+                    "string",
+                    null),
+            new HeaderDef("XPageCount", PAGE_COUNT, "The number of pages of the PDF.", "integer", null),
+            new HeaderDef("Location", LOCATION, "Where the created form's full definition is read.", "string", null));
 
-    private static final List<ParameterDef> PARAMETERS = List.of(
-        new ParameterDef("IfMatch", "If-Match", "The ETag of the version being replaced; a stale one answers 409.", "string"));
+    private static final List<ParameterDef> PARAMETERS = List.of(new ParameterDef(
+            "IfMatch", "If-Match", "The ETag of the version being replaced; a stale one answers 409.", "string"));
 
     private static final List<SharedResponse> RESPONSES = List.of(
-        new SharedResponse("BadRequest", 400, "The body is not usable JSON (bad_document).", List.of("bad_document"), false),
-        new SharedResponse("PayloadTooLarge", 413, "The body is larger than datum.web.api.max-body-size (bad_document).", List.of("bad_document"), false),
-        new SharedResponse("UnsupportedMediaType", 415, "The Content-Type is not JSON (unsupported_media_type).", List.of("unsupported_media_type"), false),
-        new SharedResponse("Unprocessable", 422, "Rejected: the errors name the codes and fields.", List.of(), false),
-        new SharedResponse("TooManyRequests", 429, "Throttled (flood); wait Retry-After seconds.", List.of("flood"), true),
-        new SharedResponse("Unavailable", 503, "The sandbox is busy or unavailable (server.busy with Retry-After, server.unavailable without); "
-            + "try again.", List.of("server.busy", "server.unavailable"), true, List.of("server.busy")),
-        new SharedResponse("InternalError", 500, "An unexpected failure (internal); the correlation id is in the log.", List.of("internal"), false));
+            new SharedResponse(
+                    "BadRequest", 400, "The body is not usable JSON (bad_document).", List.of("bad_document"), false),
+            new SharedResponse(
+                    "PayloadTooLarge",
+                    413,
+                    "The body is larger than datum.web.api.max-body-size (bad_document).",
+                    List.of("bad_document"),
+                    false),
+            new SharedResponse(
+                    "UnsupportedMediaType",
+                    415,
+                    "The Content-Type is not JSON (unsupported_media_type).",
+                    List.of("unsupported_media_type"),
+                    false),
+            new SharedResponse(
+                    "Unprocessable", 422, "Rejected: the errors name the codes and fields.", List.of(), false),
+            new SharedResponse(
+                    "TooManyRequests", 429, "Throttled (flood); wait Retry-After seconds.", List.of("flood"), true),
+            new SharedResponse(
+                    "Unavailable",
+                    503,
+                    "The sandbox is busy or unavailable (server.busy with Retry-After, server.unavailable without); "
+                            + "try again.",
+                    List.of("server.busy", "server.unavailable"),
+                    true,
+                    List.of("server.busy")),
+            new SharedResponse(
+                    "InternalError",
+                    500,
+                    "An unexpected failure (internal); the correlation id is in the log.",
+                    List.of("internal"),
+                    false));
 
-    private DatumEndpointCatalog() {
-    }
+    private DatumEndpointCatalog() {}
 
     private static Status s(int status, String... codes) {
         return new Status(status, List.of(codes), List.of());
@@ -325,14 +734,31 @@ public final class DatumEndpointCatalog {
         return new Status(status, codes, headers);
     }
 
-    private static Endpoint get(String capability, List<String> groups, String tag, String operationId, Base base, String path, String switchKey,
-                                Status... statuses) {
-        return new Endpoint(capability, groups, tag, operationId, "GET", base, path, switchKey, false, List.of(statuses));
+    private static Endpoint get(
+            String capability,
+            List<String> groups,
+            String tag,
+            String operationId,
+            Base base,
+            String path,
+            String switchKey,
+            Status... statuses) {
+        return new Endpoint(
+                capability, groups, tag, operationId, "GET", base, path, switchKey, false, List.of(statuses));
     }
 
-    private static Endpoint withBody(String capability, List<String> groups, String tag, String operationId, String method, Base base, String path,
-                                     String switchKey, Status... statuses) {
-        return new Endpoint(capability, groups, tag, operationId, method, base, path, switchKey, true, List.of(statuses));
+    private static Endpoint withBody(
+            String capability,
+            List<String> groups,
+            String tag,
+            String operationId,
+            String method,
+            Base base,
+            String path,
+            String switchKey,
+            Status... statuses) {
+        return new Endpoint(
+                capability, groups, tag, operationId, method, base, path, switchKey, true, List.of(statuses));
     }
 
     /**
@@ -355,10 +781,20 @@ public final class DatumEndpointCatalog {
     }
 
     private static Status[] pdfStatuses(boolean fill) {
-        List<String> bad = fill ? List.of("bad_request", "bad_document", "layout.notTemplate") : List.of("bad_request", "bad_document");
-        return new Status[] {s(200, List.of(), List.of(PAGE_COUNT)), s(400, bad, List.of()), s(403, "access.denied"),
-            s(404, "form.notFound", "layout.notFound"), s(413, "bad_document"), s(415), s(422), s(429, List.of("flood"), List.of(RETRY_AFTER)),
-            unavailable("wasm.execution_error", "outcome_too_large", "definition.tooDeep")};
+        List<String> bad = fill
+                ? List.of("bad_request", "bad_document", "layout.notTemplate")
+                : List.of("bad_request", "bad_document");
+        return new Status[] {
+            s(200, List.of(), List.of(PAGE_COUNT)),
+            s(400, bad, List.of()),
+            s(403, "access.denied"),
+            s(404, "form.notFound", "layout.notFound"),
+            s(413, "bad_document"),
+            s(415),
+            s(422),
+            s(429, List.of("flood"), List.of(RETRY_AFTER)),
+            unavailable("wasm.execution_error", "outcome_too_large", "definition.tooDeep")
+        };
     }
 
     /** Every Datum route. */
@@ -368,13 +804,17 @@ public final class DatumEndpointCatalog {
 
     /** The route with this operation id. */
     public static Optional<Endpoint> endpoint(String operationId) {
-        return ENDPOINTS.stream().filter(endpoint -> endpoint.operationId().equals(operationId)).findFirst();
+        return ENDPOINTS.stream()
+                .filter(endpoint -> endpoint.operationId().equals(operationId))
+                .findFirst();
     }
 
     /** The routes an OpenAPI group documents ({@code forms}, {@code ui}, ...; with or without {@code datum-}). */
     public static List<Endpoint> group(String group) {
         String name = group.startsWith("datum-") ? group.substring("datum-".length()) : group;
-        return ENDPOINTS.stream().filter(endpoint -> endpoint.groups().contains(name)).toList();
+        return ENDPOINTS.stream()
+                .filter(endpoint -> endpoint.groups().contains(name))
+                .toList();
     }
 
     public static List<SchemaDef> schemas() {
@@ -387,7 +827,9 @@ public final class DatumEndpointCatalog {
 
     /** The header component of an HTTP header, if there is one. */
     public static Optional<HeaderDef> header(String name) {
-        return HEADERS.stream().filter(header -> header.header().equalsIgnoreCase(name)).findFirst();
+        return HEADERS.stream()
+                .filter(header -> header.header().equalsIgnoreCase(name))
+                .findFirst();
     }
 
     public static List<ParameterDef> parameters() {
@@ -441,7 +883,8 @@ public final class DatumEndpointCatalog {
         for (String path : paths.propertyNames()) {
             JsonNode item = paths.path(path);
             for (String method : item.propertyNames()) {
-                if (!Set.of("get", "put", "post", "delete", "patch", "head", "options").contains(method)) {
+                if (!Set.of("get", "put", "post", "delete", "patch", "head", "options")
+                        .contains(method)) {
                     continue;
                 }
                 JsonNode operation = item.path(method);
@@ -496,7 +939,8 @@ public final class DatumEndpointCatalog {
      *
      * @param on which routes this configuration serves (by its switch, or by the route itself)
      */
-    public static List<String> missing(JsonNode document, String group, Map<Base, String> bases, Predicate<Endpoint> on) {
+    public static List<String> missing(
+            JsonNode document, String group, Map<Base, String> bases, Predicate<Endpoint> on) {
         List<String> out = new ArrayList<>();
         Set<String> documented = new LinkedHashSet<>();
         JsonNode paths = document.path("paths");
@@ -551,10 +995,12 @@ public final class DatumEndpointCatalog {
                 }
                 status.headerCodes().forEach((header, only) -> {
                     if (status.headers().stream().noneMatch(header::equalsIgnoreCase)) {
-                        out.add(endpoint.operationId() + " " + status.status() + " limits the header " + header + " which the status does not list");
+                        out.add(endpoint.operationId() + " " + status.status() + " limits the header " + header
+                                + " which the status does not list");
                     }
                     if (only.isEmpty() || !status.codes().containsAll(only)) {
-                        out.add(endpoint.operationId() + " " + status.status() + " limits " + header + " to codes it does not carry: " + only);
+                        out.add(endpoint.operationId() + " " + status.status() + " limits " + header
+                                + " to codes it does not carry: " + only);
                     }
                 });
             }
@@ -564,11 +1010,17 @@ public final class DatumEndpointCatalog {
         for (SchemaDef schema : SCHEMAS) {
             for (Property property : schema.properties()) {
                 String type = property.type();
-                String named = type.startsWith("ref:") ? type.substring("ref:".length())
-                    : type.startsWith("array:") && !type.equals("array:string") ? type.substring("array:".length()) : null;
+                String named = type.startsWith("ref:")
+                        ? type.substring("ref:".length())
+                        : type.startsWith("array:") && !type.equals("array:string")
+                                ? type.substring("array:".length())
+                                : null;
                 if (named != null && !schemaNames.contains(named)) {
-                    out.add(schema.name() + "." + property.name() + " names the schema " + named + " which is not shared");
-                } else if (named == null && !Set.of("string", "integer", "boolean", "array:string").contains(type)) {
+                    out.add(schema.name() + "." + property.name() + " names the schema " + named
+                            + " which is not shared");
+                } else if (named == null
+                        && !Set.of("string", "integer", "boolean", "array:string")
+                                .contains(type)) {
                     out.add(schema.name() + "." + property.name() + " has the type " + type + " no writer knows");
                 }
             }

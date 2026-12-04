@@ -22,7 +22,8 @@ import java.util.Map;
  * @param credentialId the credential id that signed, or null when the verdict names none
  * @param checks each WebAuthn check by name (see {@code WebAuthnVerifier.REASONS}); empty when none ran
  */
-public record SubmissionSignatureVerifiedEvent(String formKey, String status, String credentialId, Map<String, Boolean> checks) {
+public record SubmissionSignatureVerifiedEvent(
+        String formKey, String status, String credentialId, Map<String, Boolean> checks) {
 
     public SubmissionSignatureVerifiedEvent {
         checks = checks == null ? Map.of() : Map.copyOf(checks);

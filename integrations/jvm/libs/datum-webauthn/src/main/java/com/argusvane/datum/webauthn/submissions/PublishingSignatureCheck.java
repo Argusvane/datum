@@ -9,7 +9,6 @@ import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
 import com.argusvane.datum.submissions.spi.SubmissionSignatureCheck;
 import com.argusvane.datum.webauthn.events.SubmissionSignatureVerifiedEvent;
-import com.argusvane.datum.webauthn.submissions.PasskeySignatureCheck;
 import java.util.Map;
 import java.util.Objects;
 
@@ -65,7 +64,8 @@ public final class PublishingSignatureCheck implements SubmissionSignatureCheck 
         } catch (DatumException e) {
             // The claim was refused (a replay that raced, a passkey revoked meanwhile, a counter that moved).
             if (submission.signature() != null && submission.signature().status() == SignatureVerdict.Status.VALID) {
-                Map<String, Object> refused = new java.util.LinkedHashMap<>(submission.signature().details());
+                Map<String, Object> refused =
+                        new java.util.LinkedHashMap<>(submission.signature().details());
                 refused.put("status", "invalid");
                 publish(submission.formKey(), refused);
             }
@@ -89,7 +89,8 @@ public final class PublishingSignatureCheck implements SubmissionSignatureCheck 
 
     private void publish(String formKey, Map<String, Object> details) {
         Object status = details.get("status");
-        if (status instanceof String word && (word.equals("valid") || word.equals("invalid") || word.equals("unverifiable"))) {
+        if (status instanceof String word
+                && (word.equals("valid") || word.equals("invalid") || word.equals("unverifiable"))) {
             Object credential = details.get("credentialId");
             Object checks = details.get("checks");
             @SuppressWarnings("unchecked")

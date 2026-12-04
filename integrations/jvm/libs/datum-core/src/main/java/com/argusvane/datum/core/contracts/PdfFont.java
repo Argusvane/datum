@@ -16,14 +16,13 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfFont(
-    String id,
-    String family,
-    Integer weight,
-    String style,
-    String data,
-    List<String> coverage,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String id,
+        String family,
+        Integer weight,
+        String style,
+        String data,
+        List<String> coverage,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfFont {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

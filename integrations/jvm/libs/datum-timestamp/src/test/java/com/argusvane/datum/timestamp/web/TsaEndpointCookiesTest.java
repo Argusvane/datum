@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
 class TsaEndpointCookiesTest {
 
     private static int status(TsaEndpoint endpoint, String... cookies) {
-        TsaEndpoint.Admission admission = endpoint.admit(
-            new TsaRequest("application/timestamp-query", null, List.of(cookies), "192.0.2.1", 10));
+        TsaEndpoint.Admission admission =
+                endpoint.admit(new TsaRequest("application/timestamp-query", null, List.of(cookies), "192.0.2.1", 10));
         return admission.admitted() ? 200 : admission.refusal().status();
     }
 
@@ -42,17 +42,21 @@ class TsaEndpointCookiesTest {
 
     @Test
     void aNamedListRefusesOnlyThoseNamesWhateverTheCase() {
-        TsaEndpoint endpoint = endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "Sid")), Set.of());
+        TsaEndpoint endpoint =
+                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "Sid")), Set.of());
         assertThat(status(endpoint, "jsessionid")).isEqualTo(403);
         assertThat(status(endpoint, "SID")).isEqualTo(403);
-        assertThat(status(endpoint, "theme", "sid")).as("one named cookie among others").isEqualTo(403);
+        assertThat(status(endpoint, "theme", "sid"))
+                .as("one named cookie among others")
+                .isEqualTo(403);
         assertThat(status(endpoint, "theme")).as("an unnamed cookie").isEqualTo(200);
         assertThat(status(endpoint)).isEqualTo(200);
     }
 
     @Test
     void aStarInAConfiguredListMeansAny() {
-        TsaEndpoint endpoint = endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "*")), Set.of());
+        TsaEndpoint endpoint =
+                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "*")), Set.of());
         assertThat(status(endpoint, "a")).isEqualTo(403);
         assertThat(status(endpoint)).isEqualTo(200);
     }
@@ -65,7 +69,8 @@ class TsaEndpointCookiesTest {
 
     @Test
     void theHostsRenamedCookieAddsToAListAndIsRedundantBesideAStar() {
-        TsaEndpoint named = endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID")), Set.of("MVCSESSION"));
+        TsaEndpoint named =
+                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID")), Set.of("MVCSESSION"));
         assertThat(status(named, "mvcsession")).isEqualTo(403);
         assertThat(status(named, "theme")).isEqualTo(200);
         TsaEndpoint any = endpoint(TsaSettings.defaults(), Set.of("MVCSESSION"));
@@ -85,12 +90,17 @@ class TsaEndpointCookiesTest {
             }
 
             @Override
-            public void register(String event, long windowSeconds, String identifier) {
-            }
+            public void register(String event, long windowSeconds, String identifier) {}
         };
         TsaClient client = new TsaClient("c-1", "Client one");
         // OPEN access so a request that gets past the cookie check is admitted without a key.
-        return new TsaEndpoint(authority, key -> Optional.of(client), open, new TsaCertificates(keys, List.of()),
-            settings.withAccess(TsaSettings.Access.OPEN), event -> { }, extra);
+        return new TsaEndpoint(
+                authority,
+                key -> Optional.of(client),
+                open,
+                new TsaCertificates(keys, List.of()),
+                settings.withAccess(TsaSettings.Access.OPEN),
+                event -> {},
+                extra);
     }
 }

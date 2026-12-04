@@ -67,8 +67,8 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
         signing = signing == null ? Signing.defaults() : signing;
         seal = seal == null ? Seal.defaults() : seal;
         if (verifyMaxBytes < VERIFY_MIN_BYTES || verifyMaxBytes > VERIFY_MAX_BYTES) {
-            throw new IllegalArgumentException("verifyMaxBytes = " + verifyMaxBytes + " is outside [" + VERIFY_MIN_BYTES + ", "
-                + VERIFY_MAX_BYTES + "]: make it with PdfSettings.clampVerifyMaxBytes.");
+            throw new IllegalArgumentException("verifyMaxBytes = " + verifyMaxBytes + " is outside [" + VERIFY_MIN_BYTES
+                    + ", " + VERIFY_MAX_BYTES + "]: make it with PdfSettings.clampVerifyMaxBytes.");
         }
     }
 
@@ -110,10 +110,12 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
         if (configured == null) {
             return VERIFY_DEFAULT_BYTES;
         }
-        long used = configured <= 0 ? VERIFY_DEFAULT_BYTES : Math.max(VERIFY_MIN_BYTES, Math.min(VERIFY_MAX_BYTES, configured));
+        long used = configured <= 0
+                ? VERIFY_DEFAULT_BYTES
+                : Math.max(VERIFY_MIN_BYTES, Math.min(VERIFY_MAX_BYTES, configured));
         if (used != configured) {
-            warnings.accept("datum limit verifyMaxBytes = " + configured + " is outside [" + VERIFY_MIN_BYTES + ", " + VERIFY_MAX_BYTES
-                + "]; using " + used + ".");
+            warnings.accept("datum limit verifyMaxBytes = " + configured + " is outside [" + VERIFY_MIN_BYTES + ", "
+                    + VERIFY_MAX_BYTES + "]; using " + used + ".");
         }
         return used;
     }
@@ -133,20 +135,20 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      */
     public record Signing(ResourceHandle retiredCertificates, ResourceHandle trustAnchors, Tsa tsa) {
 
-    /** A copy with {@code retiredCertificates} replaced and every other component kept. */
-    public Signing withRetiredCertificates(ResourceHandle value) {
-        return new Signing(value, trustAnchors, tsa);
-    }
+        /** A copy with {@code retiredCertificates} replaced and every other component kept. */
+        public Signing withRetiredCertificates(ResourceHandle value) {
+            return new Signing(value, trustAnchors, tsa);
+        }
 
-    /** A copy with {@code trustAnchors} replaced and every other component kept. */
-    public Signing withTrustAnchors(ResourceHandle value) {
-        return new Signing(retiredCertificates, value, tsa);
-    }
+        /** A copy with {@code trustAnchors} replaced and every other component kept. */
+        public Signing withTrustAnchors(ResourceHandle value) {
+            return new Signing(retiredCertificates, value, tsa);
+        }
 
-    /** A copy with {@code tsa} replaced and every other component kept. */
-    public Signing withTsa(Tsa value) {
-        return new Signing(retiredCertificates, trustAnchors, value);
-    }
+        /** A copy with {@code tsa} replaced and every other component kept. */
+        public Signing withTsa(Tsa value) {
+            return new Signing(retiredCertificates, trustAnchors, value);
+        }
 
         public Signing {
             tsa = tsa == null ? Tsa.defaults() : tsa;
@@ -167,40 +169,42 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      * @param basicPassword its password, or null
      * @param policy        the {@code reqPolicy} object identifier every request carries (dotted); null or blank asks for none
      */
-    public record Tsa(String url, Duration timeout, String bearerToken, String basicUser, String basicPassword, String policy) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+    public record Tsa(
+            String url, Duration timeout, String bearerToken, String basicUser, String basicPassword, String policy) {
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code url} replaced and every other component kept. */
-    public Tsa withUrl(String value) {
-        return new Tsa(value, timeout, bearerToken, basicUser, basicPassword, policy);
-    }
+        /** A copy with {@code url} replaced and every other component kept. */
+        public Tsa withUrl(String value) {
+            return new Tsa(value, timeout, bearerToken, basicUser, basicPassword, policy);
+        }
 
-    /** A copy with {@code timeout} replaced and every other component kept. */
-    public Tsa withTimeout(Duration value) {
-        return new Tsa(url, value, bearerToken, basicUser, basicPassword, policy);
-    }
+        /** A copy with {@code timeout} replaced and every other component kept. */
+        public Tsa withTimeout(Duration value) {
+            return new Tsa(url, value, bearerToken, basicUser, basicPassword, policy);
+        }
 
-    /** A copy with {@code bearerToken} replaced and every other component kept. */
-    public Tsa withBearerToken(String value) {
-        return new Tsa(url, timeout, value, basicUser, basicPassword, policy);
-    }
+        /** A copy with {@code bearerToken} replaced and every other component kept. */
+        public Tsa withBearerToken(String value) {
+            return new Tsa(url, timeout, value, basicUser, basicPassword, policy);
+        }
 
-    /** A copy with {@code basicUser} replaced and every other component kept. */
-    public Tsa withBasicUser(String value) {
-        return new Tsa(url, timeout, bearerToken, value, basicPassword, policy);
-    }
+        /** A copy with {@code basicUser} replaced and every other component kept. */
+        public Tsa withBasicUser(String value) {
+            return new Tsa(url, timeout, bearerToken, value, basicPassword, policy);
+        }
 
-    /** A copy with {@code basicPassword} replaced and every other component kept. */
-    public Tsa withBasicPassword(String value) {
-        return new Tsa(url, timeout, bearerToken, basicUser, value, policy);
-    }
+        /** A copy with {@code basicPassword} replaced and every other component kept. */
+        public Tsa withBasicPassword(String value) {
+            return new Tsa(url, timeout, bearerToken, basicUser, value, policy);
+        }
 
-    /** A copy with {@code policy} replaced and every other component kept. */
-    public Tsa withPolicy(String value) {
-        return new Tsa(url, timeout, bearerToken, basicUser, basicPassword, value);
-    }
+        /** A copy with {@code policy} replaced and every other component kept. */
+        public Tsa withPolicy(String value) {
+            return new Tsa(url, timeout, bearerToken, basicUser, basicPassword, value);
+        }
 
         public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
@@ -208,7 +212,9 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
         public Tsa {
             timeout = timeout == null ? DEFAULT_TIMEOUT : timeout;
             if (timeout.compareTo(Duration.ofSeconds(1)) < 0) {
-                throw new DatumConfigurationException("datum.pdf.signing.tsa.timeout", "datum.pdf.signing.tsa.timeout must be at least 1s, not " + timeout + ".");
+                throw new DatumConfigurationException(
+                        "datum.pdf.signing.tsa.timeout",
+                        "datum.pdf.signing.tsa.timeout must be at least 1s, not " + timeout + ".");
             }
         }
 
@@ -229,51 +235,59 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      * @param visible       false for an invisible signature, null for the default
      * @param postedAnswers whether the PDFs of posted, unstored answers are sealed with the server's key
      */
-    public record Seal(boolean enabled, List<String> layouts, String certify, boolean timestamp, String reason, String location,
-                       Boolean visible, boolean postedAnswers) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+    public record Seal(
+            boolean enabled,
+            List<String> layouts,
+            String certify,
+            boolean timestamp,
+            String reason,
+            String location,
+            Boolean visible,
+            boolean postedAnswers) {
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public Seal withEnabled(boolean value) {
-        return new Seal(value, layouts, certify, timestamp, reason, location, visible, postedAnswers);
-    }
+        /** A copy with {@code enabled} replaced and every other component kept. */
+        public Seal withEnabled(boolean value) {
+            return new Seal(value, layouts, certify, timestamp, reason, location, visible, postedAnswers);
+        }
 
-    /** A copy with {@code layouts} replaced and every other component kept. */
-    public Seal withLayouts(List<String> value) {
-        return new Seal(enabled, value, certify, timestamp, reason, location, visible, postedAnswers);
-    }
+        /** A copy with {@code layouts} replaced and every other component kept. */
+        public Seal withLayouts(List<String> value) {
+            return new Seal(enabled, value, certify, timestamp, reason, location, visible, postedAnswers);
+        }
 
-    /** A copy with {@code certify} replaced and every other component kept. */
-    public Seal withCertify(String value) {
-        return new Seal(enabled, layouts, value, timestamp, reason, location, visible, postedAnswers);
-    }
+        /** A copy with {@code certify} replaced and every other component kept. */
+        public Seal withCertify(String value) {
+            return new Seal(enabled, layouts, value, timestamp, reason, location, visible, postedAnswers);
+        }
 
-    /** A copy with {@code timestamp} replaced and every other component kept. */
-    public Seal withTimestamp(boolean value) {
-        return new Seal(enabled, layouts, certify, value, reason, location, visible, postedAnswers);
-    }
+        /** A copy with {@code timestamp} replaced and every other component kept. */
+        public Seal withTimestamp(boolean value) {
+            return new Seal(enabled, layouts, certify, value, reason, location, visible, postedAnswers);
+        }
 
-    /** A copy with {@code reason} replaced and every other component kept. */
-    public Seal withReason(String value) {
-        return new Seal(enabled, layouts, certify, timestamp, value, location, visible, postedAnswers);
-    }
+        /** A copy with {@code reason} replaced and every other component kept. */
+        public Seal withReason(String value) {
+            return new Seal(enabled, layouts, certify, timestamp, value, location, visible, postedAnswers);
+        }
 
-    /** A copy with {@code location} replaced and every other component kept. */
-    public Seal withLocation(String value) {
-        return new Seal(enabled, layouts, certify, timestamp, reason, value, visible, postedAnswers);
-    }
+        /** A copy with {@code location} replaced and every other component kept. */
+        public Seal withLocation(String value) {
+            return new Seal(enabled, layouts, certify, timestamp, reason, value, visible, postedAnswers);
+        }
 
-    /** A copy with {@code visible} replaced and every other component kept. */
-    public Seal withVisible(Boolean value) {
-        return new Seal(enabled, layouts, certify, timestamp, reason, location, value, postedAnswers);
-    }
+        /** A copy with {@code visible} replaced and every other component kept. */
+        public Seal withVisible(Boolean value) {
+            return new Seal(enabled, layouts, certify, timestamp, reason, location, value, postedAnswers);
+        }
 
-    /** A copy with {@code postedAnswers} replaced and every other component kept. */
-    public Seal withPostedAnswers(boolean value) {
-        return new Seal(enabled, layouts, certify, timestamp, reason, location, visible, value);
-    }
+        /** A copy with {@code postedAnswers} replaced and every other component kept. */
+        public Seal withPostedAnswers(boolean value) {
+            return new Seal(enabled, layouts, certify, timestamp, reason, location, visible, value);
+        }
 
         public Seal {
             // The certification word is checked when the settings are built: a typo never seals weaker than asked.
@@ -300,7 +314,8 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
     private static PdfFonts.Pack fontPackOf(String fonts) {
         PdfFonts.Pack pack = PdfFonts.Pack.parse(fonts);
         if (pack == null) {
-            throw new DatumConfigurationException("datum.pdf.fonts", "datum.pdf.fonts is default, standard or all, not \"" + fonts + "\".");
+            throw new DatumConfigurationException(
+                    "datum.pdf.fonts", "datum.pdf.fonts is default, standard or all, not \"" + fonts + "\".");
         }
         return pack;
     }
@@ -312,8 +327,14 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      *     weaker than asked)
      */
     public SealPreset sealPreset() {
-        return new SealPreset(seal.enabled(), seal.layouts(), SealPreset.Certify.parse(seal.certify()), seal.timestamp(), blank(seal.reason()),
-            blank(seal.location()), seal.visible());
+        return new SealPreset(
+                seal.enabled(),
+                seal.layouts(),
+                SealPreset.Certify.parse(seal.certify()),
+                seal.timestamp(),
+                blank(seal.reason()),
+                blank(seal.location()),
+                seal.visible());
     }
 
     /** Certificates from an optional PEM resource, the property named when it cannot be read or holds none. */

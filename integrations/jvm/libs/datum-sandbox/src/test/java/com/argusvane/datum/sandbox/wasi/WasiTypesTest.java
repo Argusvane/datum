@@ -16,16 +16,20 @@ class WasiTypesTest {
 
     @Test
     void everyRefusalOfTheLayerIsAnUncheckedWasiException() {
-        assertThat(new GuestUnavailableException("down")).isInstanceOf(WasiException.class).isInstanceOf(RuntimeException.class)
-            .isNotInstanceOf(IllegalArgumentException.class);
+        assertThat(new GuestUnavailableException("down"))
+                .isInstanceOf(WasiException.class)
+                .isInstanceOf(RuntimeException.class)
+                .isNotInstanceOf(IllegalArgumentException.class);
         assertThat(new EngineConfigurationException("no")).isInstanceOf(WasiException.class);
-        assertThat(new MemoryFloorException(1, 2, "module")).isInstanceOf(EngineConfigurationException.class)
-            .isNotInstanceOf(IllegalArgumentException.class);
+        assertThat(new MemoryFloorException(1, 2, "module"))
+                .isInstanceOf(EngineConfigurationException.class)
+                .isNotInstanceOf(IllegalArgumentException.class);
         assertThat(WasiException.class).isAssignableFrom(EngineSelectionException.class);
         Throwable cause = new LinkageError("no native library");
         assertThat(new GuestUnavailableException("down", cause)).hasCause(cause).hasMessage("down");
         // The cap's stop is not a refusal: it is thrown through the guest's write and read as OUTPUT_CAP.
-        assertThat(WasiException.class.isAssignableFrom(OutputCapExceededException.class)).isFalse();
+        assertThat(WasiException.class.isAssignableFrom(OutputCapExceededException.class))
+                .isFalse();
     }
 
     @Test
@@ -34,8 +38,10 @@ class WasiTypesTest {
         assertThat(floor.bytes()).isEqualTo(1024);
         assertThat(floor.least()).isEqualTo(8_388_608);
         assertThat(floor.engine()).isEqualTo("QuickJS module");
-        assertThat(floor.getMessage()).contains("1024 bytes").contains("QuickJS module's initial memory, 8388608 bytes")
-            .doesNotContain("datum.");
+        assertThat(floor.getMessage())
+                .contains("1024 bytes")
+                .contains("QuickJS module's initial memory, 8388608 bytes")
+                .doesNotContain("datum.");
     }
 
     @Test
@@ -54,14 +60,17 @@ class WasiTypesTest {
         assertThat(unreported.id()).isEqualTo("com.example.Mine");
         assertThat(unreported.mode()).isEqualTo(EngineInfo.UNKNOWN);
         assertThat(unreported.isBytecode()).isFalse();
-        assertThat(EngineInfo.class.getRecordComponents()).extracting(component -> component.getName())
-            .as("what an engine says, never what may run on it").containsExactly("id", "version", "mode", "notes");
+        assertThat(EngineInfo.class.getRecordComponents())
+                .extracting(component -> component.getName())
+                .as("what an engine says, never what may run on it")
+                .containsExactly("id", "version", "mode", "notes");
     }
 
     /** The protocol reads the output through views, not copies of up to the cap on every run. */
     @Test
     void theOutputViewsAreReadOnlyAndSayWhatWasWritten() {
-        RunOutput output = RunOutput.exited(0, "out".getBytes(StandardCharsets.UTF_8), "err!".getBytes(StandardCharsets.UTF_8));
+        RunOutput output =
+                RunOutput.exited(0, "out".getBytes(StandardCharsets.UTF_8), "err!".getBytes(StandardCharsets.UTF_8));
         ByteBuffer stdout = output.stdoutView();
         ByteBuffer stderr = output.stderrView();
         assertThat(stdout.isReadOnly()).isTrue();

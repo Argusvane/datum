@@ -22,10 +22,15 @@ class RuntimeTckAssetsTest {
         }
         JsonNode hashes = RuntimeTckAssets.fixture("documents/hashes.json");
         assertThat(hashes.size()).as("the parity documents").isGreaterThan(0);
-        hashes.propertyNames().forEach(theme ->
-            assertThat(RuntimeTckAssets.fixture("documents/" + theme + ".json").isObject()).as(theme).isTrue());
-        assertThat(RuntimeTckAssets.fixture("golden.json").path("controls").has("CTL-01")).isTrue();
-        assertThat(RuntimeTckAssets.fixture("fixture-form.json").path("root").isObject()).isTrue();
+        hashes.propertyNames()
+                .forEach(theme -> assertThat(RuntimeTckAssets.fixture("documents/" + theme + ".json")
+                                .isObject())
+                        .as(theme)
+                        .isTrue());
+        assertThat(RuntimeTckAssets.fixture("golden.json").path("controls").has("CTL-01"))
+                .isTrue();
+        assertThat(RuntimeTckAssets.fixture("fixture-form.json").path("root").isObject())
+                .isTrue();
     }
 
     @Test

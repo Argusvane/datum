@@ -60,8 +60,15 @@ public final class ProgramStore {
     private static final String FREEZE = "freeze-intrinsics.js";
 
     /** What one load found. */
-    public record Programs(Program sandbox, String freezeSnippet, String sandboxAbi, String sandboxSource,
-                           Program pdf, String pdfAbi, String pdfSource, String pdfUnavailable) {
+    public record Programs(
+            Program sandbox,
+            String freezeSnippet,
+            String sandboxAbi,
+            String sandboxSource,
+            Program pdf,
+            String pdfAbi,
+            String pdfSource,
+            String pdfUnavailable) {
 
         /** Whether the PDF program is there. */
         public boolean hasPdf() {
@@ -97,7 +104,8 @@ public final class ProgramStore {
     }
 
     /** A store over any lookup of classpath names (tests). */
-    public ProgramStore(Function<String, InputStream> classpath, ResourceHandle sandboxOverride, ResourceHandle pdfOverride) {
+    public ProgramStore(
+            Function<String, InputStream> classpath, ResourceHandle sandboxOverride, ResourceHandle pdfOverride) {
         this.classpath = Objects.requireNonNull(classpath, "classpath");
         this.sandboxOverride = sandboxOverride;
         this.pdfOverride = pdfOverride;
@@ -115,18 +123,21 @@ public final class ProgramStore {
 
         // Presence first, in the order the operator fixes them: the freeze snippet (always packaged), then the
         // packaged sandbox program when there is no override. Then every packaged file read here goes through
-        // verify() in one call, the same library check a Quarkus binding would make at build (integrations/jvm/README.md
+        // verify() in one call, the same library check a Quarkus binding would make at build
+        // (integrations/jvm/README.md
         // "Libraries and bindings"), so the start and a build could not drift apart. An override is not listed in
         // programs.json and is never given to verify(); the ABI probe proves it before any run.
         byte[] freeze = classpathBytes(BASE + FREEZE);
         if (freeze == null) {
-            throw new ProgramUnavailableException("The freeze snippet (" + BASE + FREEZE + ") is not on the classpath: add "
-                + "datum-programs (the submissions starter brings it) or rebuild the program assets (npm run jvm:assets).");
+            throw new ProgramUnavailableException(
+                    "The freeze snippet (" + BASE + FREEZE + ") is not on the classpath: add "
+                            + "datum-programs (the submissions starter brings it) or rebuild the program assets (npm run jvm:assets).");
         }
-        byte[] sandboxPackaged = sandboxOverride != null ? null : classpathBytes(BASE + Program.Kind.SANDBOX.fileName());
+        byte[] sandboxPackaged =
+                sandboxOverride != null ? null : classpathBytes(BASE + Program.Kind.SANDBOX.fileName());
         if (sandboxOverride == null && sandboxPackaged == null) {
             throw new ProgramUnavailableException("The sandbox program (" + BASE + Program.Kind.SANDBOX.fileName()
-                + ") is not on the classpath: add datum-programs or set datum.runtime.programs.sandbox.");
+                    + ") is not on the classpath: add datum-programs or set datum.runtime.programs.sandbox.");
         }
         byte[] pdfPackaged = pdfOverride != null ? null : classpathBytes(BASE + Program.Kind.PDF.fileName());
 
@@ -144,7 +155,8 @@ public final class ProgramStore {
         String sandboxAbi;
         String sandboxSource;
         if (sandboxOverride != null) {
-            sandbox = Program.of(Program.Kind.SANDBOX, resourceBytes(sandboxOverride, "datum.runtime.programs.sandbox"));
+            sandbox =
+                    Program.of(Program.Kind.SANDBOX, resourceBytes(sandboxOverride, "datum.runtime.programs.sandbox"));
             sandboxAbi = SandboxAbi.MIN;
             sandboxSource = sandboxOverride.description();
         } else {
@@ -168,8 +180,15 @@ public final class ProgramStore {
             pdfAbi = verified.pdfAbi() != null ? verified.pdfAbi() : PdfAbi.MIN;
             pdfSource = "classpath:" + BASE + Program.Kind.PDF.fileName();
         }
-        return new Programs(sandbox, new String(freeze, StandardCharsets.UTF_8), sandboxAbi, sandboxSource, pdf, pdfAbi, pdfSource,
-            pdfUnavailable);
+        return new Programs(
+                sandbox,
+                new String(freeze, StandardCharsets.UTF_8),
+                sandboxAbi,
+                sandboxSource,
+                pdf,
+                pdfAbi,
+                pdfSource,
+                pdfUnavailable);
     }
 
     /**
@@ -200,16 +219,19 @@ public final class ProgramStore {
      */
     public static Verified verify(Map<String, byte[]> programs, byte[] programsJson, byte[] pins) {
         if (programsJson == null) {
-            throw new ProgramUnavailableException(MANIFEST + " is not on the classpath, so the packaged programs cannot be"
-                + " checked: the datum-programs jar is damaged or was not built by Datum's build (npm run jvm:assets).");
+            throw new ProgramUnavailableException(
+                    MANIFEST + " is not on the classpath, so the packaged programs cannot be"
+                            + " checked: the datum-programs jar is damaged or was not built by Datum's build (npm run jvm:assets).");
         }
         if (pins == null) {
-            throw new ProgramUnavailableException(PINS + " is not in datum-sandbox, so the packaged programs cannot be checked:"
-                + " datum-sandbox was built without the program assets (npm run jvm:assets, then the reactor build).");
+            throw new ProgramUnavailableException(
+                    PINS + " is not in datum-sandbox, so the packaged programs cannot be checked:"
+                            + " datum-sandbox was built without the program assets (npm run jvm:assets, then the reactor build).");
         }
         JsonNode manifest = manifest(programsJson, MANIFEST + " is not JSON: the datum-programs jar is damaged.");
         JsonNode files = manifest.path("files");
-        JsonNode pinned = manifest(pins, PINS + " is not JSON: the datum-sandbox jar is damaged.").path("files");
+        JsonNode pinned = manifest(pins, PINS + " is not JSON: the datum-sandbox jar is damaged.")
+                .path("files");
         Map<String, byte[]> ordered = new LinkedHashMap<>();
         for (String first : new String[] {FREEZE, Program.Kind.SANDBOX.fileName(), Program.Kind.PDF.fileName()}) {
             if (programs.containsKey(first)) {
@@ -221,8 +243,9 @@ public final class ProgramStore {
         ordered.forEach((name, bytes) -> {
             String expected = expectedSha(files, name);
             if (expected == null) {
-                throw new ProgramUnavailableException(BASE + name + " is not listed in " + MANIFEST
-                    + ", so it cannot be checked: the datum-programs jar is damaged or was not built by Datum's build.");
+                throw new ProgramUnavailableException(
+                        BASE + name + " is not listed in " + MANIFEST
+                                + ", so it cannot be checked: the datum-programs jar is damaged or was not built by Datum's build.");
             }
             String actual = Program.of(Program.Kind.SANDBOX, bytes).sha256();
             if (!expected.equalsIgnoreCase(actual)) {
@@ -230,9 +253,11 @@ public final class ProgramStore {
             }
             String pin = expectedSha(pinned, name);
             if (pin == null || !pin.equalsIgnoreCase(actual)) {
-                throw new ProgramUnavailableException(BASE + name + " does not have the sha256 this datum-sandbox was built"
-                    + " with (" + PINS + "): datum-programs and datum-sandbox come from different builds or releases, or the"
-                    + " datum-programs jar was changed. Use the datum-programs of the same release (the BOM pins it).");
+                throw new ProgramUnavailableException(
+                        BASE + name + " does not have the sha256 this datum-sandbox was built"
+                                + " with (" + PINS
+                                + "): datum-programs and datum-sandbox come from different builds or releases, or the"
+                                + " datum-programs jar was changed. Use the datum-programs of the same release (the BOM pins it).");
             }
             checked.put(name, actual);
         });
@@ -249,7 +274,7 @@ public final class ProgramStore {
 
     private static ProgramUnavailableException mismatch(String name) {
         return new ProgramUnavailableException(BASE + name + " does not have the sha256 " + MANIFEST
-            + " gives it: the datum-programs jar is damaged, or two of its releases are on the classpath.");
+                + " gives it: the datum-programs jar is damaged, or two of its releases are on the classpath.");
     }
 
     private static String expectedSha(JsonNode files, String name) {
@@ -278,7 +303,8 @@ public final class ProgramStore {
 
     private static byte[] resourceBytes(ResourceHandle resource, String property) {
         if (!resource.exists()) {
-            throw new ProgramUnavailableException(property + " names " + resource.description() + ", which does not exist.");
+            throw new ProgramUnavailableException(
+                    property + " names " + resource.description() + ", which does not exist.");
         }
         try (InputStream in = resource.open()) {
             return in.readAllBytes();

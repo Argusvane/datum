@@ -15,15 +15,14 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfSignatureSigner(
-    String certificate,
-    String publicKey,
-    String subject,
-    String issuer,
-    String serialNumber,
-    String notBefore,
-    String notAfter,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String certificate,
+        String publicKey,
+        String subject,
+        String issuer,
+        String serialNumber,
+        String notBefore,
+        String notAfter,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfSignatureSigner {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

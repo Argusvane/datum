@@ -19,8 +19,7 @@ public final class InMemorySubmissionIdempotencyStore implements SubmissionIdemp
     /** The default bound on remembered attempts. */
     public static final int DEFAULT_MAX_ENTRIES = 10_000;
 
-    private record Key(String formKey, String version, String submissionKey) {
-    }
+    private record Key(String formKey, String version, String submissionKey) {}
 
     private final int maxEntries;
     private final Map<Key, Remembered> receipts;
@@ -38,7 +37,8 @@ public final class InMemorySubmissionIdempotencyStore implements SubmissionIdemp
     }
 
     @Override
-    public synchronized void remember(String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
+    public synchronized void remember(
+            String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
         Remembered remembered = new Remembered(digest, receipt);
         Key key = new Key(formKey, version, submissionKey);
         if (receipts.containsKey(key)) {

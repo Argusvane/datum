@@ -13,7 +13,8 @@ class PemCertificatesTest {
     @Test
     void readsEveryCertificateAndIgnoresOtherBlocks() {
         String key = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n";
-        assertThat(PemCertificates.read(key + cert + "-----BEGIN FOO BAR-----\nAAAA\n-----END FOO BAR-----\n" + cert)).hasSize(2);
+        assertThat(PemCertificates.read(key + cert + "-----BEGIN FOO BAR-----\nAAAA\n-----END FOO BAR-----\n" + cert))
+                .hasSize(2);
         assertThat(PemCertificates.read(null)).isEmpty();
         assertThat(PemCertificates.read("no pem here")).isEmpty();
     }
@@ -27,8 +28,8 @@ class PemCertificatesTest {
     @Test
     void aDamagedOrUnterminatedBlockFails() {
         assertThatThrownBy(() -> PemCertificates.read("-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n"))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> PemCertificates.read(cert + "-----BEGIN CERTIFICATE-----\nAAAA\n"))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

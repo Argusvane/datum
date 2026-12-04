@@ -19,8 +19,14 @@ import java.util.Locale;
  *     unverifiable one
  * @param unavailable refuse or accept a required form's submission from a browser without passkeys
  */
-public record FormSigning(Mode mode, String scope, String placement, String userVerification, String statement, boolean verify,
-                          String unavailable) {
+public record FormSigning(
+        Mode mode,
+        String scope,
+        String placement,
+        String userVerification,
+        String statement,
+        boolean verify,
+        String unavailable) {
 
     /** The form's signing mode. */
     public enum Mode {
@@ -61,8 +67,10 @@ public record FormSigning(Mode mode, String scope, String placement, String user
         if (allowed.contains(value)) {
             return value;
         }
-        throw new DatumConfigurationException(null, "The signing word '" + value + "' is not one of " + allowed + ".",
-            "Use one of " + allowed + " (lower case), or leave the word unset for the default (" + fallback + ").");
+        throw new DatumConfigurationException(
+                null,
+                "The signing word '" + value + "' is not one of " + allowed + ".",
+                "Use one of " + allowed + " (lower case), or leave the word unset for the default (" + fallback + ").");
     }
 
     /** Whether the form requires user verification of its signers. */
@@ -84,16 +92,42 @@ public record FormSigning(Mode mode, String scope, String placement, String user
         private boolean verify = true;
         private String unavailable = "refuse";
 
-        private Builder() {
+        private Builder() {}
+
+        public Builder mode(Mode value) {
+            mode = value;
+            return this;
         }
 
-        public Builder mode(Mode value) { mode = value; return this; }
-        public Builder scope(String value) { scope = value; return this; }
-        public Builder placement(String value) { placement = value; return this; }
-        public Builder userVerification(String value) { userVerification = value; return this; }
-        public Builder statement(String value) { statement = value; return this; }
-        public Builder verify(boolean value) { verify = value; return this; }
-        public Builder unavailable(String value) { unavailable = value; return this; }
+        public Builder scope(String value) {
+            scope = value;
+            return this;
+        }
+
+        public Builder placement(String value) {
+            placement = value;
+            return this;
+        }
+
+        public Builder userVerification(String value) {
+            userVerification = value;
+            return this;
+        }
+
+        public Builder statement(String value) {
+            statement = value;
+            return this;
+        }
+
+        public Builder verify(boolean value) {
+            verify = value;
+            return this;
+        }
+
+        public Builder unavailable(String value) {
+            unavailable = value;
+            return this;
+        }
 
         public FormSigning build() {
             return new FormSigning(mode, scope, placement, userVerification, statement, verify, unavailable);

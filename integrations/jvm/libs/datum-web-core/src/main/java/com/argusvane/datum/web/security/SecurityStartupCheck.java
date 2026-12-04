@@ -33,11 +33,9 @@ public final class SecurityStartupCheck {
      * @param tsaClientMode  the timestamp routes are registered and {@code datum.tsa.access} is not {@code open}
      * @param chain          the application declares a security filter chain for its web stack
      */
-    public record Facts(boolean builderWrites, boolean passkeys, boolean tsaClientMode, boolean chain) {
-    }
+    public record Facts(boolean builderWrites, boolean passkeys, boolean tsaClientMode, boolean chain) {}
 
-    private SecurityStartupCheck() {
-    }
+    private SecurityStartupCheck() {}
 
     /**
      * The check.
@@ -54,10 +52,12 @@ public final class SecurityStartupCheck {
     }
 
     /** The WARN for these facts, or none. */
-    public static java.util.Optional<DatumStartupCheck.Notice> notice(Facts facts, String chain, String matchers, String remedy) {
+    public static java.util.Optional<DatumStartupCheck.Notice> notice(
+            Facts facts, String chain, String matchers, String remedy) {
         List<String> open = new ArrayList<>();
         if (facts.builderWrites()) {
-            open.add("the builder's writes (datum.builder.enabled; " + matchers + ".builderWrites() and builderReads())");
+            open.add("the builder's writes (datum.builder.enabled; " + matchers
+                    + ".builderWrites() and builderReads())");
         }
         if (facts.passkeys()) {
             open.add("the passkey endpoints (datum.webauthn.enabled; " + matchers + ".passkeys())");
@@ -68,7 +68,9 @@ public final class SecurityStartupCheck {
         if (open.isEmpty() || facts.chain()) {
             return java.util.Optional.empty();
         }
-        return java.util.Optional.of(DatumStartupCheck.Notice.warn(CATEGORY, "Datum serves " + String.join(", ", open)
-            + " and the application declares no " + chain + ": these routes are open: " + remedy + "."));
+        return java.util.Optional.of(DatumStartupCheck.Notice.warn(
+                CATEGORY,
+                "Datum serves " + String.join(", ", open) + " and the application declares no " + chain
+                        + ": these routes are open: " + remedy + "."));
     }
 }

@@ -80,13 +80,18 @@ class ReadOnlyFileSystemTest {
         Path run = app.resolve("run.js");
         assertThat(run.getParent()).isEqualTo(app);
         assertThat(run.startsWith(app)).isTrue();
-        assertThat(run.startsWith(jimfs.getPath("/app"))).as("a path of another file system").isFalse();
+        assertThat(run.startsWith(jimfs.getPath("/app")))
+                .as("a path of another file system")
+                .isFalse();
         assertThat(app.resolve("x/../run.js").normalize()).isEqualTo(run);
         assertThat(run.toRealPath().getFileSystem()).isSameAs(app.getFileSystem());
         assertThat(app.relativize(run).toString()).isEqualTo("run.js");
         assertThatThrownBy(() -> app.resolve(jimfs.getPath("run.js"))).isInstanceOf(ProviderMismatchException.class);
-        assertThatThrownBy(() -> app.getFileSystem().provider().newFileChannel(jimfs.getPath("/app/run.js"),
-            java.util.Set.of(StandardOpenOption.READ))).as("a path from outside the view").isInstanceOf(ProviderMismatchException.class);
+        assertThatThrownBy(() -> app.getFileSystem()
+                        .provider()
+                        .newFileChannel(jimfs.getPath("/app/run.js"), java.util.Set.of(StandardOpenOption.READ)))
+                .as("a path from outside the view")
+                .isInstanceOf(ProviderMismatchException.class);
     }
 
     @Test
@@ -94,35 +99,43 @@ class ReadOnlyFileSystemTest {
         Path run = app.resolve("run.js");
         Path other = app.resolve("other");
         assertThatThrownBy(() -> Files.createDirectory(app.resolve("d"))).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> Files.createDirectory(app.resolve("a".repeat(200_000)))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> Files.createDirectory(app.resolve("a".repeat(200_000))))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.writeString(other, "x")).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.newByteChannel(other, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))
-            .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> FileChannel.open(run, StandardOpenOption.APPEND)).isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> FileChannel.open(run, StandardOpenOption.APPEND))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> FileChannel.open(run, StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING))
-            .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> FileChannel.open(run, StandardOpenOption.READ, StandardOpenOption.DELETE_ON_CLOSE))
-            .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.delete(run)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.move(run, other)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.copy(run, other)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.createSymbolicLink(other, run)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.createLink(other, run)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> Files.setLastModifiedTime(run, FileTime.fromMillis(0))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> Files.setLastModifiedTime(run, FileTime.fromMillis(0)))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> Files.setAttribute(run, "basic:lastModifiedTime", FileTime.fromMillis(0)))
-            .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> app.getFileSystem().provider().checkAccess(run, AccessMode.WRITE))
-            .isInstanceOf(AccessDeniedException.class);
-        assertThat(Files.getFileAttributeView(run, PosixFileAttributeView.class)).as("only the basic view, read-only").isNull();
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(Files.getFileAttributeView(run, PosixFileAttributeView.class))
+                .as("only the basic view, read-only")
+                .isNull();
 
         // Through a descriptor opened for reading: write, truncate and transfers in are refused as IOExceptions,
         // which Endive's WASI handlers map to an errno.
         try (FileChannel channel = FileChannel.open(run, StandardOpenOption.READ)) {
-            assertThatThrownBy(() -> channel.write(ByteBuffer.wrap(new byte[] {1}))).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> channel.write(ByteBuffer.wrap(new byte[] {1}), 100)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> channel.write(ByteBuffer.wrap(new byte[] {1})))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> channel.write(ByteBuffer.wrap(new byte[] {1}), 100))
+                    .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> channel.truncate(0)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> channel.lock()).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> channel.map(FileChannel.MapMode.READ_WRITE, 0, 1)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> channel.map(FileChannel.MapMode.READ_WRITE, 0, 1))
+                    .isInstanceOf(AccessDeniedException.class);
         }
 
         // Nothing reached the real file system.

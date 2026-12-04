@@ -2,7 +2,6 @@ package com.argusvane.datum.pdf.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.pdf.verify.Certificates;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Set;
@@ -56,7 +55,8 @@ abstract class PdfWebContract {
         Reply reply = post("/pdf", print(",\"layoutId\":\"copy\""));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).isEqualTo("application/pdf");
-        assertThat(reply.headers().getFirst("Content-Disposition")).isEqualTo("attachment; filename=\"intake-copy.pdf\"");
+        assertThat(reply.headers().getFirst("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"intake-copy.pdf\"");
         assertThat(reply.headers().getFirst("Cache-Control")).isEqualTo("no-store");
         assertThat(reply.headers().getFirst("X-Page-Count")).isEqualTo("1");
         assertThat(reply.headers().getFirst("X-Datum-Layout")).isEqualTo("copy");
@@ -65,13 +65,18 @@ abstract class PdfWebContract {
         assertThat(reply.headers().getFirst("X-Signature-Field")).isNotBlank();
         assertThat(reply.headers().getFirst("X-Timestamped")).isEqualTo("false");
         assertThat(reply.text()).startsWith("%PDF-");
-        assertThat(probe().requests("document")).singleElement()
-            .satisfies(sent -> assertThat(sent.path("values").path("name").asString()).as("the sanitized values print").isEqualTo("x"));
+        assertThat(probe().requests("document"))
+                .singleElement()
+                .satisfies(sent -> assertThat(sent.path("values").path("name").asString())
+                        .as("the sanitized values print")
+                        .isEqualTo("x"));
     }
 
     @Test
     void pdfRefusesInTheOrderTheFacadeDecides() {
-        assertThat(send("POST", api() + "/pdf", "text/plain", "{}".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(415);
+        assertThat(send("POST", api() + "/pdf", "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(415);
         Reply big = send("POST", api() + "/pdf", JSON, new byte[16 * 1024 + 1]);
         assertThat(big.status()).isEqualTo(413);
         assertThat(big.code()).isEqualTo("bad_document");
@@ -99,15 +104,23 @@ abstract class PdfWebContract {
 
     /** The JSON routes the address limit counts: print, fill and, where it is on, sign (its own MVC controller). */
     private String[] jsonRoutes() {
-        return signAndCertificateOff() ? new String[] {"/pdf", "/pdf/fill"} : new String[] {"/pdf", "/pdf/fill", "/pdf/sign"};
+        return signAndCertificateOff()
+                ? new String[] {"/pdf", "/pdf/fill"}
+                : new String[] {"/pdf", "/pdf/fill", "/pdf/sign"};
     }
 
     @Test
     void aBodyThatDoesNotParseIsCountedByTheAddressLimitAndOverItIs429Unread() {
         assertThat(post("/pdf", "{").status()).isEqualTo(400);
-        assertThat(send("POST", api() + "/pdf/verify", "application/pdf", "not a pdf".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(400);
-        assertThat(probe().addressesCounted).as("counted before the parse, on a print and a verify").hasSize(2);
-        assertThat(send("POST", api() + "/pdf", "text/plain", "{".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(415);
+        assertThat(send("POST", api() + "/pdf/verify", "application/pdf", "not a pdf".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(400);
+        assertThat(probe().addressesCounted)
+                .as("counted before the parse, on a print and a verify")
+                .hasSize(2);
+        assertThat(send("POST", api() + "/pdf", "text/plain", "{".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(415);
         assertThat(probe().addressesCounted).as("415 before the address limit").hasSize(2);
         probe().addressThrottled = java.time.Duration.ofSeconds(9);
         for (String path : jsonRoutes()) {
@@ -116,10 +129,13 @@ abstract class PdfWebContract {
             assertThat(reply.code()).isEqualTo("flood");
             assertThat(reply.headers().getFirst("Retry-After")).isEqualTo("9");
         }
-        Reply verify = send("POST", api() + "/pdf/verify", "application/pdf", "not a pdf".getBytes(StandardCharsets.UTF_8));
+        Reply verify =
+                send("POST", api() + "/pdf/verify", "application/pdf", "not a pdf".getBytes(StandardCharsets.UTF_8));
         assertThat(verify.status()).as(verify.text()).isEqualTo(429);
         assertThat(verify.code()).isEqualTo("flood");
-        assertThat(probe().addressesCounted).as("a refused request is not counted").hasSize(2);
+        assertThat(probe().addressesCounted)
+                .as("a refused request is not counted")
+                .hasSize(2);
         assertThat(probe().requests()).as("nothing was printed").isEmpty();
     }
 
@@ -135,7 +151,9 @@ abstract class PdfWebContract {
         Reply verify = send("POST", api() + "/pdf/verify", "application/pdf", new byte[2049]);
         assertThat(verify.status()).as(verify.text()).isEqualTo(429);
         assertThat(verify.code()).isEqualTo("flood");
-        assertThat(probe().addressesCounted).as("a refused request is not counted").isEmpty();
+        assertThat(probe().addressesCounted)
+                .as("a refused request is not counted")
+                .isEmpty();
         assertThat(probe().requests()).as("nothing was printed").isEmpty();
     }
 
@@ -169,7 +187,11 @@ abstract class PdfWebContract {
         assertThat(print.code()).isEqualTo("wasm.execution_error");
         assertThat(print.headers().getFirst("Retry-After")).isNull();
         assertThat(print.text()).doesNotContain("SECRET", "\"field\"");
-        Reply verify = send("POST", api() + "/pdf/verify", "application/pdf", "%PDF-1.7\n%%EOF\n".getBytes(StandardCharsets.US_ASCII));
+        Reply verify = send(
+                "POST",
+                api() + "/pdf/verify",
+                "application/pdf",
+                "%PDF-1.7\n%%EOF\n".getBytes(StandardCharsets.US_ASCII));
         assertThat(verify.status()).as(verify.text()).isEqualTo(503);
         assertThat(verify.code()).isEqualTo("wasm.execution_error");
         assertThat(verify.headers().getFirst("Retry-After")).isNull();
@@ -191,9 +213,13 @@ abstract class PdfWebContract {
         Reply refused = post("/pdf", print(",\"layoutId\":\"copy\""));
         assertThat(refused.status()).as(refused.text()).isEqualTo(422);
         assertThat(refused.code()).isEqualTo("pdf.tooManyPages");
-        assertThat(refused.json().path("errors").path(0).path("field").asString()).isEqualTo("pages");
-        assertThat(refused.json().path("errors").path(1).path("code").asString()).isEqualTo("pdf.tooLarge");
-        assertThat(refused.headers().getFirst("X-Signed-By")).as("no seal on a refused PDF").isNull();
+        assertThat(refused.json().path("errors").path(0).path("field").asString())
+                .isEqualTo("pages");
+        assertThat(refused.json().path("errors").path(1).path("code").asString())
+                .isEqualTo("pdf.tooLarge");
+        assertThat(refused.headers().getFirst("X-Signed-By"))
+                .as("no seal on a refused PDF")
+                .isNull();
         assertThat(refused.text()).doesNotStartWith("%PDF-");
 
         probe().verdict = "forbid";
@@ -224,9 +250,17 @@ abstract class PdfWebContract {
         Reply reply = post("/pdf/fill", print(",\"layoutId\":\"form-a\",\"template\":{\"data\":\"" + template + "\"}"));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).isEqualTo("application/pdf");
-        assertThat(reply.headers().getFirst("Content-Disposition")).isEqualTo("attachment; filename=\"intake-form-a-filled.pdf\"");
-        assertThat(reply.headers().getFirst("X-Signed-By")).as("a posted template is never sealed with the server's key").isNull();
-        assertThat(probe().requests("document").get(0).path("template").path("data").asString()).isEqualTo(template);
+        assertThat(reply.headers().getFirst("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"intake-form-a-filled.pdf\"");
+        assertThat(reply.headers().getFirst("X-Signed-By"))
+                .as("a posted template is never sealed with the server's key")
+                .isNull();
+        assertThat(probe().requests("document")
+                        .get(0)
+                        .path("template")
+                        .path("data")
+                        .asString())
+                .isEqualTo(template);
     }
 
     @Test
@@ -251,7 +285,8 @@ abstract class PdfWebContract {
         Reply reply = post("/pdf/sign", print(",\"layoutId\":\"copy\""));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).isEqualTo("application/pdf");
-        assertThat(reply.headers().getFirst("Content-Disposition")).isEqualTo("attachment; filename=\"intake-copy-signed.pdf\"");
+        assertThat(reply.headers().getFirst("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"intake-copy-signed.pdf\"");
         assertThat(reply.headers().getFirst("X-Signed-By")).contains("Datum test seal");
         assertThat(reply.headers().getFirst("X-Timestamped")).isEqualTo("false");
         assertThat(probe().requests("complete").size()).isEqualTo(1);
@@ -262,7 +297,11 @@ abstract class PdfWebContract {
 
     @Test
     void verifyAnswersTheReportOfAPostedPdf() {
-        Reply reply = send("POST", api() + "/pdf/verify", "application/pdf", "%PDF-1.7\n%%EOF\n".getBytes(StandardCharsets.US_ASCII));
+        Reply reply = send(
+                "POST",
+                api() + "/pdf/verify",
+                "application/pdf",
+                "%PDF-1.7\n%%EOF\n".getBytes(StandardCharsets.US_ASCII));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).startsWith(JSON);
         assertThat(reply.headers().getFirst("Cache-Control")).isEqualTo("no-store");
@@ -272,15 +311,24 @@ abstract class PdfWebContract {
 
     @Test
     void verifyRefusesWhatIsNotAPdfOrIsTooBig() {
-        assertThat(send("POST", api() + "/pdf/verify", JSON, "{}".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(415);
+        assertThat(send("POST", api() + "/pdf/verify", JSON, "{}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(415);
         Reply big = send("POST", api() + "/pdf/verify", "application/pdf", new byte[2049]);
         assertThat(big.status()).isEqualTo(413);
         assertThat(big.code()).isEqualTo("bad_document");
-        Reply text = send("POST", api() + "/pdf/verify", "application/pdf", "hello".getBytes(StandardCharsets.US_ASCII));
+        Reply text =
+                send("POST", api() + "/pdf/verify", "application/pdf", "hello".getBytes(StandardCharsets.US_ASCII));
         assertThat(text.status()).isEqualTo(400);
         assertThat(text.code()).isEqualTo("pdf.notAPdf");
         probe().throttled = java.time.Duration.ofSeconds(5);
-        assertThat(send("POST", api() + "/pdf/verify", "application/pdf", "%PDF-1.7".getBytes(StandardCharsets.US_ASCII)).status()).isEqualTo(429);
+        assertThat(send(
+                                "POST",
+                                api() + "/pdf/verify",
+                                "application/pdf",
+                                "%PDF-1.7".getBytes(StandardCharsets.US_ASCII))
+                        .status())
+                .isEqualTo(429);
     }
 
     // ------------------------------------------------------------------ GET /server/certificate
@@ -288,14 +336,16 @@ abstract class PdfWebContract {
     @Test
     void theServersChainIsServedAsPem() {
         if (signAndCertificateOff()) {
-            assertThat(send("GET", api() + "/server/certificate", null, null).status()).isEqualTo(404);
+            assertThat(send("GET", api() + "/server/certificate", null, null).status())
+                    .isEqualTo(404);
             return;
         }
         Reply reply = send("GET", api() + "/server/certificate", null, null);
         assertThat(reply.status()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).startsWith("application/x-pem-file");
         assertThat(reply.headers().getFirst("Content-Disposition")).contains("server-certificate.pem");
-        assertThat(com.argusvane.datum.timestamp.PemCertificates.read(reply.text())).hasSize(2);
+        assertThat(com.argusvane.datum.timestamp.PemCertificates.read(reply.text()))
+                .hasSize(2);
         // HEAD answers as GET does on both stacks (the WebFlux router maps it by hand).
         Reply head = send("HEAD", api() + "/server/certificate", null, null);
         assertThat(head.status()).isEqualTo(200);
@@ -305,7 +355,8 @@ abstract class PdfWebContract {
 
     @Test
     void aNumberJsonCannotWriteBackIs400BeforeTheDryRun() {
-        // 1e999 re-serialises as the string "Infinity" and a text field would print it: the receiver's own 400 stands here.
+        // 1e999 re-serialises as the string "Infinity" and a text field would print it: the receiver's own 400 stands
+        // here.
         String envelope = PdfWebTestBeans.ENVELOPE.replace("\"<b>x</b>\"", "1e999");
         Reply reply = post("/pdf", "{\"document\":" + envelope + "}");
         assertThat(reply.status()).as(reply.text()).isEqualTo(400);
@@ -341,10 +392,18 @@ abstract class PdfWebContract {
         assertThat(pdf.get("operationId").asString()).isEqualTo("renderPdf");
         assertThat(pdf.get("tags").get(0).asString()).isEqualTo("datum-pdf");
         assertThat(pdf.get("requestBody").isMissingNode()).isFalse();
-        assertThat(pdf.get("responses").propertyNames()).contains("200", "400", "403", "404", "413", "415", "422", "429", "503");
+        assertThat(pdf.get("responses").propertyNames())
+                .contains("200", "400", "403", "404", "413", "415", "422", "429", "503");
         assertThat(pdf.at("/responses/200/content").propertyNames()).contains("application/pdf");
-        assertThat(pdf.get("description").asString()).as("the PDF reply's headers, on both stacks")
-            .contains("X-Page-Count", "X-Datum-Layout", "X-Datum-Pdf-Theme", "X-Signed-By", "X-Signature-Field", "X-Timestamped");
+        assertThat(pdf.get("description").asString())
+                .as("the PDF reply's headers, on both stacks")
+                .contains(
+                        "X-Page-Count",
+                        "X-Datum-Layout",
+                        "X-Datum-Pdf-Theme",
+                        "X-Signed-By",
+                        "X-Signature-Field",
+                        "X-Timestamped");
         assertThat(doc.at("/components/schemas").propertyNames()).contains("ErrorsBody");
     }
 
@@ -355,26 +414,44 @@ abstract class PdfWebContract {
     @Test
     void theVerifyReportIsDocumentedWithItsTrustPolicyAndTrustedAt() {
         JsonNode doc = send("GET", "/v3/api-docs/datum-pdf", null, null).json();
-        JsonNode verify = doc.at("/paths/" + api().replace("/", "~1") + "~1pdf~1verify/post/responses/200/content/application~1json/schema");
+        JsonNode verify = doc.at("/paths/" + api().replace("/", "~1")
+                + "~1pdf~1verify/post/responses/200/content/application~1json/schema");
         assertThat(verify.path("$ref").asString()).isEqualTo("#/components/schemas/PdfVerifyReport");
         JsonNode report = doc.at("/components/schemas/PdfVerifyReport/properties");
         assertThat(report.at("/trustPolicy/$ref").asString()).isEqualTo("#/components/schemas/PdfTrustPolicySummary");
         // Optional in the shared catalog: another host's report without it conforms.
-        assertThat(doc.at("/components/schemas/PdfVerifyReport/required").valueStream().map(JsonNode::asString).toList())
-            .contains("sha256", "bytes", "signatures").doesNotContain("trustPolicy");
-        assertThat(report.at("/signatures/items/$ref").asString()).isEqualTo("#/components/schemas/PdfSignatureVerdict");
+        assertThat(doc.at("/components/schemas/PdfVerifyReport/required")
+                        .valueStream()
+                        .map(JsonNode::asString)
+                        .toList())
+                .contains("sha256", "bytes", "signatures")
+                .doesNotContain("trustPolicy");
+        assertThat(report.at("/signatures/items/$ref").asString())
+                .isEqualTo("#/components/schemas/PdfSignatureVerdict");
         assertThat(report.at("/warnings/items/type").asString()).isEqualTo("string");
-        assertThat(doc.at("/components/schemas/PdfTrustPolicySummary/properties/revocationChecking/type").asString()).isEqualTo("boolean");
-        assertThat(doc.at("/components/schemas/PdfSignatureVerdict/properties/trustedAt/type").asString()).isEqualTo("string");
+        assertThat(doc.at("/components/schemas/PdfTrustPolicySummary/properties/revocationChecking/type")
+                        .asString())
+                .isEqualTo("boolean");
+        assertThat(doc.at("/components/schemas/PdfSignatureVerdict/properties/trustedAt/type")
+                        .asString())
+                .isEqualTo("string");
     }
 
     /** The document holds to the library's endpoint catalog (integrations/jvm/README.md "Libraries and bindings"), on this stack. */
     @Test
     void theDocumentHoldsToTheEndpointCatalog() {
         JsonNode doc = send("GET", "/v3/api-docs/datum-pdf", null, null).json();
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "pdf", bases, endpoint -> !signAndCertificateOff()
-            || !(endpoint.operationId().equals("signPdf") || endpoint.operationId().equals("serverCertificate")))).isEmpty();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(
+                        doc,
+                        "pdf",
+                        bases,
+                        endpoint -> !signAndCertificateOff()
+                                || !(endpoint.operationId().equals("signPdf")
+                                        || endpoint.operationId().equals("serverCertificate"))))
+                .isEmpty();
     }
 }

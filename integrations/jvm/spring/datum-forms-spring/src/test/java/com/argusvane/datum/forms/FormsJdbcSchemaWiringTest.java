@@ -29,22 +29,28 @@ class FormsJdbcSchemaWiringTest {
 
     private static DriverManagerDataSource memory(String name) {
         // DB_CLOSE_DELAY keeps the in-memory database alive between the initializer's connection and the store's.
-        return new DriverManagerDataSource("jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        return new DriverManagerDataSource(
+                "jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
     }
 
     private static boolean hasTable(DataSource dataSource) {
-        return new JdbcTemplate(dataSource).queryForObject(
-            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DATUM_DEFINITION_SNAPSHOT'", Integer.class) > 0;
+        return new JdbcTemplate(dataSource)
+                        .queryForObject(
+                                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DATUM_DEFINITION_SNAPSHOT'",
+                                Integer.class)
+                > 0;
     }
 
     private static ObjectNode definition() {
-        ObjectNode node = tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode();
+        ObjectNode node =
+                tools.jackson.databind.json.JsonMapper.builder().build().createObjectNode();
         node.put("id", "contact");
         return node;
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumFormsAutoConfiguration.class));
+            .withConfiguration(
+                    AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumFormsAutoConfiguration.class));
 
     @Configuration(proxyBeanMethods = false)
     static class Single {
@@ -89,21 +95,27 @@ class FormsJdbcSchemaWiringTest {
     @Test
     void neverLeavesTheSchemaToTheApplicationSoTheTableIsMissing() {
         DriverManagerDataSource source = memory("never");
-        runner.withBean("only", DataSource.class, () -> source).withPropertyValues("datum.jdbc.initialize-schema=never").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(hasTable(source)).isFalse();
-            assertThatThrownBy(() -> context.getBean(DefinitionSnapshotStore.class).record("contact", "b".repeat(64), definition()))
-                .isInstanceOf(DataAccessException.class);
-        });
+        runner.withBean("only", DataSource.class, () -> source)
+                .withPropertyValues("datum.jdbc.initialize-schema=never")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(hasTable(source)).isFalse();
+                    assertThatThrownBy(() -> context.getBean(DefinitionSnapshotStore.class)
+                                    .record("contact", "b".repeat(64), definition()))
+                            .isInstanceOf(DataAccessException.class);
+                });
     }
 
     @Test
     void aTableTheApplicationsOwnMigrationMadeIsNotMadeTwice() {
         DriverManagerDataSource source = memory("migrated");
-        new JdbcTemplate(source).execute("CREATE TABLE datum_definition_snapshot (form_key VARCHAR(128) NOT NULL, sha256 CHAR(64) NOT NULL, "
-            + "version VARCHAR(64) NOT NULL DEFAULT '', definition CLOB NOT NULL, created BIGINT NOT NULL, PRIMARY KEY (form_key, sha256))");
-        runner.withBean("only", DataSource.class, () -> source).withPropertyValues("datum.jdbc.initialize-schema=always")
-            .run(context -> assertThat(context).hasNotFailed());
+        new JdbcTemplate(source)
+                .execute(
+                        "CREATE TABLE datum_definition_snapshot (form_key VARCHAR(128) NOT NULL, sha256 CHAR(64) NOT NULL, "
+                                + "version VARCHAR(64) NOT NULL DEFAULT '', definition CLOB NOT NULL, created BIGINT NOT NULL, PRIMARY KEY (form_key, sha256))");
+        runner.withBean("only", DataSource.class, () -> source)
+                .withPropertyValues("datum.jdbc.initialize-schema=always")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
@@ -111,12 +123,19 @@ class FormsJdbcSchemaWiringTest {
         runner.withUserConfiguration(TwoWithAMarked.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(DefinitionSnapshotStore.class)).isInstanceOf(JdbcDefinitionSnapshotStore.class);
-            assertThat(hasTable(TwoWithAMarked.DATUM)).as("the marked database got the table").isTrue();
-            assertThat(new JdbcTemplate(TwoWithAMarked.APPLICATION).queryForObject(
-                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DATUM_DEFINITION_SNAPSHOT'", Integer.class))
-                .as("the primary database was left alone").isZero();
+            assertThat(hasTable(TwoWithAMarked.DATUM))
+                    .as("the marked database got the table")
+                    .isTrue();
+            assertThat(new JdbcTemplate(TwoWithAMarked.APPLICATION)
+                            .queryForObject(
+                                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DATUM_DEFINITION_SNAPSHOT'",
+                                    Integer.class))
+                    .as("the primary database was left alone")
+                    .isZero();
             context.getBean(DefinitionSnapshotStore.class).record("contact", "c".repeat(64), definition());
-            assertThat(new JdbcTemplate(TwoWithAMarked.DATUM).queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class)).isEqualTo(1);
+            assertThat(new JdbcTemplate(TwoWithAMarked.DATUM)
+                            .queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class))
+                    .isEqualTo(1);
         });
     }
 
@@ -124,11 +143,14 @@ class FormsJdbcSchemaWiringTest {
     void twoPlainDataSourcesStillFallBackToMemoryWithoutTouchingEither() {
         DriverManagerDataSource one = memory("one");
         DriverManagerDataSource two = memory("two");
-        runner.withBean("one", DataSource.class, () -> one).withBean("two", DataSource.class, () -> two).run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(DefinitionSnapshotStore.class)).isInstanceOf(InMemoryDefinitionSnapshotStore.class);
-            assertThat(hasTable(one)).isFalse();
-            assertThat(hasTable(two)).isFalse();
-        });
+        runner.withBean("one", DataSource.class, () -> one)
+                .withBean("two", DataSource.class, () -> two)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(DefinitionSnapshotStore.class))
+                            .isInstanceOf(InMemoryDefinitionSnapshotStore.class);
+                    assertThat(hasTable(one)).isFalse();
+                    assertThat(hasTable(two)).isFalse();
+                });
     }
 }

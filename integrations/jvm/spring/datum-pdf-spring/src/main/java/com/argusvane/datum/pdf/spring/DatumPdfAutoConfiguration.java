@@ -1,60 +1,50 @@
 package com.argusvane.datum.pdf.spring;
 
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.argusvane.datum.core.DatumEventPublisher;
+import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.pdf.KeyStorePdfSigner;
+import com.argusvane.datum.pdf.PdfFonts;
 import com.argusvane.datum.pdf.PdfRequestCustomizer;
 import com.argusvane.datum.pdf.PdfResultValidator;
 import com.argusvane.datum.pdf.PdfRuntime;
-import com.argusvane.datum.pdf.PdfFonts;
 import com.argusvane.datum.pdf.PdfService;
 import com.argusvane.datum.pdf.PdfSigner;
 import com.argusvane.datum.pdf.SealPreset;
 import com.argusvane.datum.pdf.config.PdfSettings;
 import com.argusvane.datum.pdf.verify.PdfTrust;
-import com.argusvane.datum.timestamp.web.TsaCertificates;
-import com.argusvane.datum.timestamp.web.TsaSettings;
 import com.argusvane.datum.pdf.verify.PdfTrustPolicy;
 import com.argusvane.datum.pdf.verify.PdfVerifier;
-import com.argusvane.datum.core.DatumEventPublisher;
-import com.argusvane.datum.core.contracts.DatumJson;
+import com.argusvane.datum.sandbox.runtime.DatumSandbox;
+import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
 import com.argusvane.datum.springweb.spring.SigningBundles;
 import com.argusvane.datum.springweb.spring.SpringEventPublisher;
 import com.argusvane.datum.springweb.spring.SpringResources;
-import com.argusvane.datum.sandbox.runtime.DatumSandbox;
-import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
 import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
+import com.argusvane.datum.timestamp.JdkTsaTransport;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.TimestampClient;
 import com.argusvane.datum.timestamp.Timestamper;
 import com.argusvane.datum.timestamp.TsaKey;
 import com.argusvane.datum.timestamp.TsaKeyException;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import com.argusvane.datum.timestamp.TsaTransport;
+import com.argusvane.datum.timestamp.web.TsaCertificates;
+import com.argusvane.datum.timestamp.web.TsaSettings;
 import com.argusvane.datum.web.monitoring.DatumCapability;
 import com.argusvane.datum.web.monitoring.DatumHealthCheck;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpClient;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.argusvane.datum.timestamp.JdkTsaTransport;
-import com.argusvane.datum.timestamp.TsaTransport;
-import java.net.http.HttpClient;
-import java.time.Duration;
-import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.HttpClientSettings;
-import org.springframework.boot.http.client.HttpRedirects;
-import org.springframework.boot.ssl.NoSuchSslBundleException;
-import org.springframework.boot.ssl.SslBundle;
-import org.springframework.web.client.RestClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -68,16 +58,21 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.HttpRedirects;
+import org.springframework.boot.ssl.NoSuchSslBundleException;
+import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.task.SimpleAsyncTaskExecutorBuilder;
-import org.springframework.core.task.TaskDecorator;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.core.task.TaskDecorator;
+import org.springframework.web.client.RestClient;
 
 /**
  * The PDF capability: {@link PdfService} over datum-sandbox-spring's runtime (its PDF slots and program), the server's
@@ -91,13 +86,20 @@ import org.springframework.core.io.ResourceLoader;
  * module off. A setting that cannot be used (an unknown font pack or certify word, an unreadable signing bundle) stops the
  * start naming the property, never a password.
  */
-@AutoConfiguration(after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class, DatumSandboxAutoConfiguration.class,
-    DatumSubmissionsAutoConfiguration.class},
-    afterName = {"com.argusvane.datum.timestamp.spring.DatumTimestampAutoConfiguration",
-        // The TSA transport's REST client branch is a condition on RestClient.Builder and reads the request-factory
-        // beans, so Boot's two auto-configurations that make them run first.
-        "org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration",
-        "org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration"})
+@AutoConfiguration(
+        after = {
+            DatumWebAutoConfiguration.class,
+            DatumFormsAutoConfiguration.class,
+            DatumSandboxAutoConfiguration.class,
+            DatumSubmissionsAutoConfiguration.class
+        },
+        afterName = {
+            "com.argusvane.datum.timestamp.spring.DatumTimestampAutoConfiguration",
+            // The TSA transport's REST client branch is a condition on RestClient.Builder and reads the request-factory
+            // beans, so Boot's two auto-configurations that make them run first.
+            "org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration",
+            "org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration"
+        })
 @ConditionalOnClass(PdfService.class)
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "datum.pdf", name = "enabled", matchIfMissing = true)
@@ -156,7 +158,10 @@ public final class DatumPdfAutoConfiguration {
         try {
             return KeyStorePdfSigner.fromKeyStore(key.store(), key.alias(), key.password());
         } catch (IllegalArgumentException e) {
-            throw new DatumConfigurationException("datum.pdf.signing.ssl-bundle", "datum.pdf.signing.ssl-bundle (the bundle \"" + bundle + "\"): " + e.getMessage(), e);
+            throw new DatumConfigurationException(
+                    "datum.pdf.signing.ssl-bundle",
+                    "datum.pdf.signing.ssl-bundle (the bundle \"" + bundle + "\"): " + e.getMessage(),
+                    e);
         }
     }
 
@@ -175,12 +180,19 @@ public final class DatumPdfAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    PdfTrust datumPdfTrust(PdfSettings settings, ObjectProvider<Clock> clock, ObjectProvider<TsaKeyMaterial> tsaKeys,
-                           ObjectProvider<TsaCertificates> tsaCertificates, ObjectProvider<TsaSettings> tsaSettings,
-                           Environment environment, ResourceLoader resources) {
+    PdfTrust datumPdfTrust(
+            PdfSettings settings,
+            ObjectProvider<Clock> clock,
+            ObjectProvider<TsaKeyMaterial> tsaKeys,
+            ObjectProvider<TsaCertificates> tsaCertificates,
+            ObjectProvider<TsaSettings> tsaSettings,
+            Environment environment,
+            ResourceLoader resources) {
         PdfSettings.Signing signing = settings.signing();
-        List<X509Certificate> retired = PdfSettings.certificates("datum.pdf.signing.retired-certificates", signing.retiredCertificates());
-        List<X509Certificate> anchors = PdfSettings.certificates("datum.pdf.signing.trust-anchors", signing.trustAnchors());
+        List<X509Certificate> retired =
+                PdfSettings.certificates("datum.pdf.signing.retired-certificates", signing.retiredCertificates());
+        List<X509Certificate> anchors =
+                PdfSettings.certificates("datum.pdf.signing.trust-anchors", signing.trustAnchors());
         List<X509Certificate> retiredTsa = new ArrayList<>();
         TsaCertificates published = tsaCertificates.getIfAvailable();
         if (published != null) {
@@ -188,26 +200,37 @@ public final class DatumPdfAutoConfiguration {
         } else {
             // A PEM resource per entry, as the timestamp server's /tsa/certificates serves them.
             TsaSettings tsa = tsaSettings.getIfAvailable();
-            List<String> locations = tsa != null ? tsa.retiredCertificates()
-                : Binder.get(environment).bind("datum.tsa.retired-certificates", Bindable.listOf(String.class)).orElse(List.of());
+            List<String> locations = tsa != null
+                    ? tsa.retiredCertificates()
+                    : Binder.get(environment)
+                            .bind("datum.tsa.retired-certificates", Bindable.listOf(String.class))
+                            .orElse(List.of());
             for (String location : locations) {
-                retiredTsa.addAll(PdfSettings.certificates("datum.tsa.retired-certificates", SpringResources.handle(SpringResources.location(resources, location))));
+                retiredTsa.addAll(PdfSettings.certificates(
+                        "datum.tsa.retired-certificates",
+                        SpringResources.handle(SpringResources.location(resources, location))));
             }
         }
         TsaKeyMaterial keys = tsaKeys.getIfAvailable();
-        return new PdfTrust(List::of, retired, anchors, () -> {
-            List<X509Certificate> site = new ArrayList<>(retiredTsa);
-            if (keys != null) {
-                try {
-                    TsaKey key = keys.load();
-                    site.add(0, key.leaf());
-                } catch (TsaKeyException e) {
-                    // The authority has no usable key now: its older certificates still place the tokens it made.
-                    LOG.debug("Datum PDF: the timestamp authority has no usable key ({}).", e.getMessage());
-                }
-            }
-            return site;
-        }, clock.getIfAvailable(Clock::systemUTC));
+        return new PdfTrust(
+                List::of,
+                retired,
+                anchors,
+                () -> {
+                    List<X509Certificate> site = new ArrayList<>(retiredTsa);
+                    if (keys != null) {
+                        try {
+                            TsaKey key = keys.load();
+                            site.add(0, key.leaf());
+                        } catch (TsaKeyException e) {
+                            // The authority has no usable key now: its older certificates still place the tokens it
+                            // made.
+                            LOG.debug("Datum PDF: the timestamp authority has no usable key ({}).", e.getMessage());
+                        }
+                    }
+                    return site;
+                },
+                clock.getIfAvailable(Clock::systemUTC));
     }
 
     /**
@@ -231,7 +254,8 @@ public final class DatumPdfAutoConfiguration {
     @ConditionalOnMissingBean
     PdfVerifier datumPdfVerifier(PdfTrust trust, PdfTrustPolicy policy, ObjectProvider<PdfSigner> signer) {
         PdfSigner server = signer.getIfAvailable();
-        return new PdfVerifier(server == null ? trust : trust.withSiteSigner(server.leaf()), policy, DatumJson.mapper());
+        return new PdfVerifier(
+                server == null ? trust : trust.withSiteSigner(server.leaf()), policy, DatumJson.mapper());
     }
 
     /**
@@ -276,43 +300,58 @@ public final class DatumPdfAutoConfiguration {
         if (!verify.wasSet() || verify.getVerifyMaxBytes() == null) {
             return settings.verifyMaxBytes();
         }
-        long bounded = PdfSettings.clampVerifyMaxBytes(verify.getVerifyMaxBytes().toBytes(), message -> { });
+        long bounded =
+                PdfSettings.clampVerifyMaxBytes(verify.getVerifyMaxBytes().toBytes(), message -> {});
         return bounded == settings.verifyMaxBytes() ? bounded : verify.toBytes();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    PdfService datumPdfService(PdfRuntime runtime, PdfSettings settings, DatumPdfVerifyProperties verify, ObjectProvider<PdfSigner> signer, PdfVerifier verifier, PdfFonts fonts,
-                               ObjectProvider<Timestamper> timestampers, ObjectProvider<TimestampAuthority> authority,
-                               ObjectProvider<PdfRequestCustomizer> customizers, ObjectProvider<PdfResultValidator> validators,
-                               ObjectProvider<Clock> clock, ObjectProvider<DatumEventPublisher> publisher, ApplicationEventPublisher events,
-                               ObjectProvider<com.argusvane.datum.core.observation.DatumObservations> observations,
-                               ObjectProvider<com.argusvane.datum.core.assets.HostBindings> bindings) {
+    PdfService datumPdfService(
+            PdfRuntime runtime,
+            PdfSettings settings,
+            DatumPdfVerifyProperties verify,
+            ObjectProvider<PdfSigner> signer,
+            PdfVerifier verifier,
+            PdfFonts fonts,
+            ObjectProvider<Timestamper> timestampers,
+            ObjectProvider<TimestampAuthority> authority,
+            ObjectProvider<PdfRequestCustomizer> customizers,
+            ObjectProvider<PdfResultValidator> validators,
+            ObjectProvider<Clock> clock,
+            ObjectProvider<DatumEventPublisher> publisher,
+            ApplicationEventPublisher events,
+            ObjectProvider<com.argusvane.datum.core.observation.DatumObservations> observations,
+            ObjectProvider<com.argusvane.datum.core.assets.HostBindings> bindings) {
         PdfSigner server = signer.getIfAvailable();
         SealPreset preset = settings.sealPreset();
         PdfService.Builder builder = PdfService.builder()
-            .runtime(runtime)
-            .fonts(fonts)
-            .defaultFonts(settings.fontPack())
-            // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
-            .customizers(customizers.orderedStream().toList())
-            // The application's PdfResultValidator beans, in the same order rule.
-            .validators(validators.orderedStream().toList())
-            // datum.bindings.*: a form's binding suggests the PDF theme its PDF carries as the request's host theme; none, none.
-            .bindings(bindings.getIfAvailable())
-            .signer(server)
-            .seal(preset)
-            .verifier(verifier)
-            .verifyMaxBytes(verifyMaxBytes(settings, verify))
-            .events(SpringEventPublisher.of(publisher, events))
-            // datum.pdf per operation, under the HTTP request's observation; none without a registry.
-            .observations(observations.getIfAvailable(com.argusvane.datum.core.observation.DatumObservations::none))
-            .clock(clock.getIfAvailable(Clock::systemUTC));
-        // The application's own Timestamper first (a qualified or custom authority), else the named server's client (a bean
+                .runtime(runtime)
+                .fonts(fonts)
+                .defaultFonts(settings.fontPack())
+                // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
+                .customizers(customizers.orderedStream().toList())
+                // The application's PdfResultValidator beans, in the same order rule.
+                .validators(validators.orderedStream().toList())
+                // datum.bindings.*: a form's binding suggests the PDF theme its PDF carries as the request's host
+                // theme; none, none.
+                .bindings(bindings.getIfAvailable())
+                .signer(server)
+                .seal(preset)
+                .verifier(verifier)
+                .verifyMaxBytes(verifyMaxBytes(settings, verify))
+                .events(SpringEventPublisher.of(publisher, events))
+                // datum.pdf per operation, under the HTTP request's observation; none without a registry.
+                .observations(observations.getIfAvailable(com.argusvane.datum.core.observation.DatumObservations::none))
+                .clock(clock.getIfAvailable(Clock::systemUTC));
+        // The application's own Timestamper first (a qualified or custom authority), else the named server's client (a
+        // bean
         // made only when there is none of the application's), else the in-process authority.
         Timestamper chosen = timestamper(timestampers);
         if (chosen != null) {
-            builder.timestamper(chosen, chosen instanceof TimestampClient client ? client.url().toString() : "custom");
+            builder.timestamper(
+                    chosen,
+                    chosen instanceof TimestampClient client ? client.url().toString() : "custom");
             if (!(chosen instanceof TimestampClient)) {
                 unusedTimestampSettings(settings.signing().tsa());
             }
@@ -321,8 +360,9 @@ public final class DatumPdfAutoConfiguration {
         }
         PdfService service = builder.build();
         if (preset.timestamp() && service.timestampSource().isEmpty()) {
-            LOG.warn("Datum PDF: datum.pdf.seal.timestamp is on but no timestamp source is configured (datum.pdf.signing.tsa.url or a "
-                + "TimestampAuthority bean): seals are made without a timestamp.");
+            LOG.warn(
+                    "Datum PDF: datum.pdf.seal.timestamp is on but no timestamp source is configured (datum.pdf.signing.tsa.url or a "
+                            + "TimestampAuthority bean): seals are made without a timestamp.");
         }
         if (!preset.enabled()) {
             LOG.info("Datum PDF: issued PDFs are not sealed (datum.pdf.seal.enabled is off).");
@@ -340,14 +380,14 @@ public final class DatumPdfAutoConfiguration {
     @Bean
     DatumCapability datumPdfCapability(PdfService service) {
         return DatumCapability.of("pdf")
-            .withDetail("signing", () -> service.signer() != null)
-            .withDetail("seal", () -> service.sealPreset().enabled())
-            .withDetail("timestamp", () -> switch (service.timestampSource()) {
-                case "" -> "none";
-                case "site" -> "site";
-                case "custom" -> "custom";
-                default -> "server";
-            });
+                .withDetail("signing", () -> service.signer() != null)
+                .withDetail("seal", () -> service.sealPreset().enabled())
+                .withDetail("timestamp", () -> switch (service.timestampSource()) {
+                    case "" -> "none";
+                    case "site" -> "site";
+                    case "custom" -> "custom";
+                    default -> "server";
+                });
     }
 
     /**
@@ -367,12 +407,15 @@ public final class DatumPdfAutoConfiguration {
             unused.add("basic-user/basic-password");
         }
         if (named(tsa.policy())) {
-            LOG.warn("Datum PDF: seals are timestamped by the application's Timestamper bean, which does not use "
-                + "datum.pdf.signing.tsa.policy ({}): the tokens carry the policy that bean asks for, if any.", tsa.policy());
+            LOG.warn(
+                    "Datum PDF: seals are timestamped by the application's Timestamper bean, which does not use "
+                            + "datum.pdf.signing.tsa.policy ({}): the tokens carry the policy that bean asks for, if any.",
+                    tsa.policy());
         }
         if (!unused.isEmpty()) {
-            LOG.info("Datum PDF: seals are timestamped by the application's Timestamper bean; datum.pdf.signing.tsa.{} not used.",
-                String.join(", datum.pdf.signing.tsa.", unused) + (unused.size() == 1 ? " is" : " are"));
+            LOG.info(
+                    "Datum PDF: seals are timestamped by the application's Timestamper bean; datum.pdf.signing.tsa.{} not used.",
+                    String.join(", datum.pdf.signing.tsa.", unused) + (unused.size() == 1 ? " is" : " are"));
         }
     }
 
@@ -386,7 +429,10 @@ public final class DatumPdfAutoConfiguration {
      * a guess.
      */
     private static Timestamper timestamper(ObjectProvider<Timestamper> timestampers) {
-        List<Timestamper> named = timestampers.orderedStream().filter(one -> !(one instanceof TimestampAuthority)).toList();
+        List<Timestamper> named = timestampers
+                .orderedStream()
+                .filter(one -> !(one instanceof TimestampAuthority))
+                .toList();
         if (named.size() <= 1) {
             return named.isEmpty() ? null : named.get(0);
         }
@@ -394,7 +440,8 @@ public final class DatumPdfAutoConfiguration {
         if (primary != null && !(primary instanceof TimestampAuthority)) {
             return primary;
         }
-        throw new IllegalStateException("Datum PDF: " + named.size() + " Timestamper beans could seal PDFs; define one, or mark one @Primary.");
+        throw new IllegalStateException(
+                "Datum PDF: " + named.size() + " Timestamper beans could seal PDFs; define one, or mark one @Primary.");
     }
 
     /**
@@ -418,17 +465,26 @@ public final class DatumPdfAutoConfiguration {
 
             @Bean
             @ConditionalOnMissingBean(TsaTransport.class)
-            TsaTransport datumPdfTsaTransport(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles,
-                                              RestClient.Builder builder, ObjectProvider<ClientHttpRequestFactoryBuilder<?>> factories,
-                                              ObjectProvider<HttpClientSettings> settings,
-                                              ObjectProvider<SimpleAsyncTaskExecutorBuilder> executors,
-                                              ObjectProvider<TaskDecorator> taskDecorators,
-                                              ObjectProvider<io.micrometer.observation.ObservationRegistry> observations) {
+            TsaTransport datumPdfTsaTransport(
+                    DatumPdfProperties properties,
+                    ObjectProvider<SslBundles> bundles,
+                    RestClient.Builder builder,
+                    ObjectProvider<ClientHttpRequestFactoryBuilder<?>> factories,
+                    ObjectProvider<HttpClientSettings> settings,
+                    ObjectProvider<SimpleAsyncTaskExecutorBuilder> executors,
+                    ObjectProvider<TaskDecorator> taskDecorators,
+                    ObjectProvider<io.micrometer.observation.ObservationRegistry> observations) {
                 SslBundle bundle = sslBundle(properties, bundles);
-                return restClientTransport(builder, factories.getIfAvailable(ClientHttpRequestFactoryBuilder::detect),
-                    settings.getIfAvailable(HttpClientSettings::defaults), bundle, properties.getSigning().getTsa().getTimeout(),
-                    transportExecutor(executors.getIfAvailable(SimpleAsyncTaskExecutorBuilder::new), taskDecorators.orderedStream().toList(),
-                        observations.getIfAvailable()));
+                return restClientTransport(
+                        builder,
+                        factories.getIfAvailable(ClientHttpRequestFactoryBuilder::detect),
+                        settings.getIfAvailable(HttpClientSettings::defaults),
+                        bundle,
+                        properties.getSigning().getTsa().getTimeout(),
+                        transportExecutor(
+                                executors.getIfAvailable(SimpleAsyncTaskExecutorBuilder::new),
+                                taskDecorators.orderedStream().toList(),
+                                observations.getIfAvailable()));
             }
         }
 
@@ -442,9 +498,10 @@ public final class DatumPdfAutoConfiguration {
          * current observation to the call ({@link TsaCallContext}), so RestClient's observation of the call is a child of the
          * seal that asked.
          */
-        static org.springframework.core.task.SimpleAsyncTaskExecutor transportExecutor(SimpleAsyncTaskExecutorBuilder builder,
-                                                                                    List<TaskDecorator> applications,
-                                                                                    io.micrometer.observation.ObservationRegistry registry) {
+        static org.springframework.core.task.SimpleAsyncTaskExecutor transportExecutor(
+                SimpleAsyncTaskExecutorBuilder builder,
+                List<TaskDecorator> applications,
+                io.micrometer.observation.ObservationRegistry registry) {
             List<TaskDecorator> decorators = new ArrayList<>();
             decorators.add(new TsaCallContext(registry));
             decorators.addAll(applications);
@@ -452,8 +509,10 @@ public final class DatumPdfAutoConfiguration {
             executor.setThreadNamePrefix(RestClientTsaTransport.THREAD_PREFIX);
             executor.setDaemon(true);
             executor.setConcurrencyLimit(org.springframework.util.ConcurrencyThrottleSupport.UNBOUNDED_CONCURRENCY);
-            executor.setTaskDecorator(decorators.size() == 1 ? decorators.get(0)
-                : new org.springframework.core.task.support.CompositeTaskDecorator(decorators));
+            executor.setTaskDecorator(
+                    decorators.size() == 1
+                            ? decorators.get(0)
+                            : new org.springframework.core.task.support.CompositeTaskDecorator(decorators));
             return executor;
         }
 
@@ -461,7 +520,9 @@ public final class DatumPdfAutoConfiguration {
         @ConditionalOnMissingBean(TsaTransport.class)
         TsaTransport datumPdfJdkTsaTransport(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles) {
             SslBundle bundle = sslBundle(properties, bundles);
-            HttpClient.Builder http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5));
+            HttpClient.Builder http = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .connectTimeout(Duration.ofSeconds(5));
             if (bundle != null) {
                 http.sslContext(bundle.createSslContext());
             }
@@ -475,14 +536,19 @@ public final class DatumPdfAutoConfiguration {
             }
             SslBundles registry = bundles.getIfAvailable();
             if (registry == null) {
-                throw new DatumConfigurationException("datum.pdf.signing.tsa.ssl-bundle", "datum.pdf.signing.tsa.ssl-bundle names the SSL bundle \"" + bundleName
-                    + "\", but this application has no SSL bundles: define it under spring.ssl.bundle.jks.<name> or .pem.<name>.");
+                throw new DatumConfigurationException(
+                        "datum.pdf.signing.tsa.ssl-bundle",
+                        "datum.pdf.signing.tsa.ssl-bundle names the SSL bundle \"" + bundleName
+                                + "\", but this application has no SSL bundles: define it under spring.ssl.bundle.jks.<name> or .pem.<name>.");
             }
             try {
                 return registry.getBundle(bundleName);
             } catch (NoSuchSslBundleException e) {
-                throw new DatumConfigurationException("datum.pdf.signing.tsa.ssl-bundle", "datum.pdf.signing.tsa.ssl-bundle names the SSL bundle \"" + bundleName
-                    + "\", which is not defined under spring.ssl.bundle.*.", e);
+                throw new DatumConfigurationException(
+                        "datum.pdf.signing.tsa.ssl-bundle",
+                        "datum.pdf.signing.tsa.ssl-bundle names the SSL bundle \"" + bundleName
+                                + "\", which is not defined under spring.ssl.bundle.*.",
+                        e);
             }
         }
 
@@ -494,15 +560,21 @@ public final class DatumPdfAutoConfiguration {
          * application declares its own prototype {@code RestClient.Builder} bean to opt in, and the factory comes from
          * {@code ClientHttpRequestFactoryBuilder.detect()} with default settings.
          */
-        private static TsaTransport restClientTransport(RestClient.Builder builder, ClientHttpRequestFactoryBuilder<?> factories,
-                                                        HttpClientSettings base, SslBundle bundle, Duration timeout,
-                                                        java.util.concurrent.Executor executor) {
+        private static TsaTransport restClientTransport(
+                RestClient.Builder builder,
+                ClientHttpRequestFactoryBuilder<?> factories,
+                HttpClientSettings base,
+                SslBundle bundle,
+                Duration timeout,
+                java.util.concurrent.Executor executor) {
             HttpClientSettings settings = base.withRedirects(HttpRedirects.DONT_FOLLOW);
             if (bundle != null) {
                 settings = settings.withSslBundle(bundle);
             }
-            // The transport abandons a call at the TSA timeout, but only the factory's read timeout ends the thread and frees
-            // the pooled connection, so a stalled server must never leave a read unbounded: the TSA timeout is the ceiling
+            // The transport abandons a call at the TSA timeout, but only the factory's read timeout ends the thread and
+            // frees
+            // the pooled connection, so a stalled server must never leave a read unbounded: the TSA timeout is the
+            // ceiling
             // (a shorter spring.http.client.read-timeout wins), and a connect timeout is always set.
             Duration read = settings.readTimeout();
             if (timeout != null && (read == null || read.compareTo(timeout) > 0)) {
@@ -512,7 +584,8 @@ public final class DatumPdfAutoConfiguration {
                 settings = settings.withConnectTimeout(Duration.ofSeconds(5));
             }
             // A clone, so an application's own (singleton) builder bean is never switched to the TSA's factory.
-            return new RestClientTsaTransport(builder.clone().requestFactory(factories.build(settings)).build(), executor);
+            return new RestClientTsaTransport(
+                    builder.clone().requestFactory(factories.build(settings)).build(), executor);
         }
     }
 
@@ -520,8 +593,7 @@ public final class DatumPdfAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication
     @Import(PdfWebConfiguration.class)
-    static class WebEndpointsConfiguration {
-    }
+    static class WebEndpointsConfiguration {}
 
     // ------------------------------------------------------------------------------------------------- helpers
 
@@ -544,7 +616,8 @@ public final class DatumPdfAutoConfiguration {
         try {
             service.requireAvailable();
         } catch (RuntimeException e) {
-            return DatumHealthContributors.Status.down(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            return DatumHealthContributors.Status.down(
+                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
         details.put("available", true);
         details.put("signing", service.signer() != null);
@@ -557,13 +630,19 @@ public final class DatumPdfAutoConfiguration {
         if (tsa.bearerToken() != null && !tsa.bearerToken().isBlank()) {
             credentials = new TimestampClient.Bearer(tsa.bearerToken());
         } else if (tsa.basicUser() != null && !tsa.basicUser().isBlank()) {
-            credentials = new TimestampClient.Basic(tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
+            credentials =
+                    new TimestampClient.Basic(tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
         }
         try {
-            return new TimestampClient(URI.create(tsa.url().strip()), tsa.timeout(), credentials, transport == null ? new JdkTsaTransport() : transport,
-                tsa.policy());
+            return new TimestampClient(
+                    URI.create(tsa.url().strip()),
+                    tsa.timeout(),
+                    credentials,
+                    transport == null ? new JdkTsaTransport() : transport,
+                    tsa.policy());
         } catch (IllegalArgumentException e) {
-            throw new DatumConfigurationException("datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
+            throw new DatumConfigurationException(
+                    "datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
         }
     }
 }

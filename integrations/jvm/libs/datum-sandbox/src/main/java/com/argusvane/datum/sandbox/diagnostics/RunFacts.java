@@ -26,8 +26,16 @@ import org.jspecify.annotations.Nullable;
  * @param failed whether the run is a failed run in the sense of {@link RunWatch}: no answer the protocol could take
  * @param totalNanos from handing the run to the runtime to the protocol's judgement
  */
-public record RunFacts(String program, String op, String sha256, String runScript, ByteBuffer stdin, @Nullable RunOutput output,
-                       String outcome, boolean failed, long totalNanos) {
+public record RunFacts(
+        String program,
+        String op,
+        String sha256,
+        String runScript,
+        ByteBuffer stdin,
+        @Nullable RunOutput output,
+        String outcome,
+        boolean failed,
+        long totalNanos) {
 
     public RunFacts {
         Objects.requireNonNull(program, "program");

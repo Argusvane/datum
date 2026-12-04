@@ -15,15 +15,14 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EffectiveState(
-    Boolean visible,
-    Boolean disabled,
-    Boolean readonly,
-    Boolean runValidation,
-    Boolean requiredApplies,
-    Boolean submitValue,
-    Boolean clearValue,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Boolean visible,
+        Boolean disabled,
+        Boolean readonly,
+        Boolean runValidation,
+        Boolean requiredApplies,
+        Boolean submitValue,
+        Boolean clearValue,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public EffectiveState {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

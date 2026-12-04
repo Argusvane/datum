@@ -23,13 +23,21 @@ class DatumTestFormsRepositoryTest {
     void theConditionalSaveRefusesAVersionThatIsNotTheStoredOne() {
         DatumTestForms.Repository repository = new DatumTestForms.Repository(List.of());
         SavedForm first = repository.save(form("a", "One"), null);
-        assertThatThrownBy(() -> repository.save(form("a", "Again"), null)).as("null: the form must not exist")
-            .isInstanceOfSatisfying(FormOutdatedException.class, e -> assertThat(e.currentSha256()).isEqualTo(first.sha256()));
+        assertThatThrownBy(() -> repository.save(form("a", "Again"), null))
+                .as("null: the form must not exist")
+                .isInstanceOfSatisfying(
+                        FormOutdatedException.class,
+                        e -> assertThat(e.currentSha256()).isEqualTo(first.sha256()));
         assertThatThrownBy(() -> repository.save(form("a", "Two"), "not-the-hash"))
-            .isInstanceOfSatisfying(FormOutdatedException.class, e -> assertThat(e.currentSha256()).isEqualTo(first.sha256()));
+                .isInstanceOfSatisfying(
+                        FormOutdatedException.class,
+                        e -> assertThat(e.currentSha256()).isEqualTo(first.sha256()));
         SavedForm second = repository.save(form("a", "Two"), first.sha256());
         assertThat(second.sha256()).isNotEqualTo(first.sha256());
-        assertThatThrownBy(() -> repository.save(form("b", "New"), "some-hash")).as("a hash for a form that does not exist")
-            .isInstanceOfSatisfying(FormOutdatedException.class, e -> assertThat(e.currentSha256()).isEmpty());
+        assertThatThrownBy(() -> repository.save(form("b", "New"), "some-hash"))
+                .as("a hash for a form that does not exist")
+                .isInstanceOfSatisfying(
+                        FormOutdatedException.class,
+                        e -> assertThat(e.currentSha256()).isEmpty());
     }
 }

@@ -109,8 +109,7 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
      * One key's window: when it opened, the attempts in it, the caller it counts for (the key less its form), and its place
      * in the order windows opened in (two windows of one clock instant still have a newer one).
      */
-    private record Window(long start, int count, String caller, long sequence) {
-    }
+    private record Window(long start, int count, String caller, long sequence) {}
 
     private final int limit;
     private final int addressLimit;
@@ -128,8 +127,13 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
     }
 
     /** With the {@link #DEFAULT_ADDRESS_LIMIT}. */
-    public InMemorySubmissionThrottle(int limit, Map<ThrottleKey.Kind, Integer> kindLimits, Duration window, List<By> by, Clock clock,
-                                      int maxKeys) {
+    public InMemorySubmissionThrottle(
+            int limit,
+            Map<ThrottleKey.Kind, Integer> kindLimits,
+            Duration window,
+            List<By> by,
+            Clock clock,
+            int maxKeys) {
         this(limit, kindLimits, DEFAULT_ADDRESS_LIMIT, window, by, clock, maxKeys);
     }
 
@@ -139,8 +143,14 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
      * @param addressLimit the requests one address may send per window to every throttled route together, before their
      *     bodies are read; 0 keeps no address limit
      */
-    public InMemorySubmissionThrottle(int limit, Map<ThrottleKey.Kind, Integer> kindLimits, int addressLimit, Duration window, List<By> by,
-                                      Clock clock, int maxKeys) {
+    public InMemorySubmissionThrottle(
+            int limit,
+            Map<ThrottleKey.Kind, Integer> kindLimits,
+            int addressLimit,
+            Duration window,
+            List<By> by,
+            Clock clock,
+            int maxKeys) {
         if (limit < 1) {
             throw new IllegalArgumentException("The limit is at least one attempt per window.");
         }
@@ -178,25 +188,37 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
      * @param kindLimits limits by kind name ({@code submit}, {@code validate}, {@code test}, {@code pdf}, {@code register})
      * @param addressLimit requests per window per address, before the body is read; 0 keeps no address limit
      */
-    public static InMemorySubmissionThrottle fromSettings(WebSettings.Throttle settings, Map<String, Integer> kindLimits, int maxKeys,
-                                                          int addressLimit, Clock clock) {
+    public static InMemorySubmissionThrottle fromSettings(
+            WebSettings.Throttle settings,
+            Map<String, Integer> kindLimits,
+            int maxKeys,
+            int addressLimit,
+            Clock clock) {
         if (addressLimit < 0) {
-            throw new DatumConfigurationException("datum.web.throttle.address-limit", "datum.web.throttle.address-limit is " + addressLimit
-                + "; it must be at least 1, or 0 to keep no address limit.");
+            throw new DatumConfigurationException(
+                    "datum.web.throttle.address-limit",
+                    "datum.web.throttle.address-limit is " + addressLimit
+                            + "; it must be at least 1, or 0 to keep no address limit.");
         }
         if (maxKeys < 16 || maxKeys > MAX_MAX_KEYS) {
-            throw new DatumConfigurationException("datum.web.throttle.max-keys", "datum.web.throttle.max-keys is " + maxKeys + "; it must be from 16 to " + MAX_MAX_KEYS + ".");
+            throw new DatumConfigurationException(
+                    "datum.web.throttle.max-keys",
+                    "datum.web.throttle.max-keys is " + maxKeys + "; it must be from 16 to " + MAX_MAX_KEYS + ".");
         }
         Map<ThrottleKey.Kind, Integer> perKind = new java.util.EnumMap<>(ThrottleKey.Kind.class);
         for (Map.Entry<String, Integer> entry : kindLimits.entrySet()) {
             ThrottleKey.Kind kind = kindOf(entry.getKey());
             if (kind == null) {
-                throw new DatumConfigurationException("datum.web.throttle.limits", "datum.web.throttle.limits has the key '" + entry.getKey()
-                    + "', which is not submit, validate, test, pdf or register.");
+                throw new DatumConfigurationException(
+                        "datum.web.throttle.limits",
+                        "datum.web.throttle.limits has the key '" + entry.getKey()
+                                + "', which is not submit, validate, test, pdf or register.");
             }
             if (entry.getValue() == null || entry.getValue() < 1) {
-                throw new DatumConfigurationException("datum.web.throttle.limits", "datum.web.throttle.limits." + entry.getKey() + " is " + entry.getValue()
-                    + "; it must be at least 1.");
+                throw new DatumConfigurationException(
+                        "datum.web.throttle.limits",
+                        "datum.web.throttle.limits." + entry.getKey() + " is " + entry.getValue()
+                                + "; it must be at least 1.");
             }
             perKind.put(kind, entry.getValue());
         }
@@ -204,7 +226,9 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
         for (String word : settings.by()) {
             By part = By.of(word);
             if (part == null) {
-                throw new DatumConfigurationException("datum.web.throttle.by", "datum.web.throttle.by contains '" + word + "', which is not ip, form or principal.");
+                throw new DatumConfigurationException(
+                        "datum.web.throttle.by",
+                        "datum.web.throttle.by contains '" + word + "', which is not ip, form or principal.");
             }
             if (!by.contains(part)) {
                 by.add(part);
@@ -212,14 +236,22 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
         }
         int limit = settings.limit();
         if (limit < 1) {
-            throw new DatumConfigurationException("datum.web.throttle.limit", "datum.web.throttle.limit is " + limit + "; it must be at least 1.");
+            throw new DatumConfigurationException(
+                    "datum.web.throttle.limit", "datum.web.throttle.limit is " + limit + "; it must be at least 1.");
         }
         Duration window = settings.window();
         if (window == null || window.isZero() || window.isNegative()) {
-            throw new DatumConfigurationException("datum.web.throttle.window", "datum.web.throttle.window is " + window + "; it must be longer than zero.");
+            throw new DatumConfigurationException(
+                    "datum.web.throttle.window",
+                    "datum.web.throttle.window is " + window + "; it must be longer than zero.");
         }
-        LOG.warn("Datum: the submission throttle is in memory ({} per {} by {}, {} per address): each application instance counts on its own. "
-            + "Supply a SubmissionThrottle bean for one limit across instances.", limit, window, by, addressLimit == 0 ? "no limit" : addressLimit);
+        LOG.warn(
+                "Datum: the submission throttle is in memory ({} per {} by {}, {} per address): each application instance counts on its own. "
+                        + "Supply a SubmissionThrottle bean for one limit across instances.",
+                limit,
+                window,
+                by,
+                addressLimit == 0 ? "no limit" : addressLimit);
         return new InMemorySubmissionThrottle(limit, perKind, addressLimit, window, by, clock, maxKeys);
     }
 
@@ -277,8 +309,12 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
         if (windows.size() >= maxKeys && !windows.containsKey(id)) {
             makeRoom(now);
         }
-        windows.merge(id, new Window(now, 1, caller, opened.incrementAndGet()),
-            (old, fresh) -> expired(old, now) ? fresh : new Window(old.start(), old.count() + 1, old.caller(), old.sequence()));
+        windows.merge(
+                id,
+                new Window(now, 1, caller, opened.incrementAndGet()),
+                (old, fresh) -> expired(old, now)
+                        ? fresh
+                        : new Window(old.start(), old.count() + 1, old.caller(), old.sequence()));
     }
 
     /** An address window's key: the address as {@link CountedAddress} counts it, whoever passed it, after a prefix no kind holds. */
@@ -317,28 +353,40 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
             return;
         }
         int drop = Math.max(1, maxKeys / 16);
-        // The live windows by caller, each caller's cheapest first: the fewest attempts, then the newest (by start, then by
-        // the order they opened in). Newest first among equals: a caller that pads windows it sprayed up to the limit loses
+        // The live windows by caller, each caller's cheapest first: the fewest attempts, then the newest (by start,
+        // then by
+        // the order they opened in). Newest first among equals: a caller that pads windows it sprayed up to the limit
+        // loses
         // those, never the older real window it wants reset.
         Map<String, ArrayDeque<Map.Entry<String, Window>>> byCaller = new HashMap<>();
         for (Map.Entry<String, Window> entry : windows.entrySet()) {
-            byCaller.computeIfAbsent(entry.getValue().caller(), caller -> new ArrayDeque<>()).add(Map.entry(entry.getKey(), entry.getValue()));
+            byCaller.computeIfAbsent(entry.getValue().caller(), caller -> new ArrayDeque<>())
+                    .add(Map.entry(entry.getKey(), entry.getValue()));
         }
-        Comparator<Map.Entry<String, Window>> cheapest = Comparator.<Map.Entry<String, Window>>comparingInt(entry -> entry.getValue().count())
-            .thenComparing(Comparator.<Map.Entry<String, Window>>comparingLong(entry -> entry.getValue().start()).reversed())
-            .thenComparing(Comparator.<Map.Entry<String, Window>>comparingLong(entry -> entry.getValue().sequence()).reversed());
-        // Among callers holding as many, the one whose cheapest window goes first by the same order: the fewest attempts,
-        // then the newest (many callers of one window each: the window a flood from fresh addresses just opened makes room,
+        Comparator<Map.Entry<String, Window>> cheapest = Comparator.<Map.Entry<String, Window>>comparingInt(
+                        entry -> entry.getValue().count())
+                .thenComparing(Comparator.<Map.Entry<String, Window>>comparingLong(
+                                entry -> entry.getValue().start())
+                        .reversed())
+                .thenComparing(Comparator.<Map.Entry<String, Window>>comparingLong(
+                                entry -> entry.getValue().sequence())
+                        .reversed());
+        // Among callers holding as many, the one whose cheapest window goes first by the same order: the fewest
+        // attempts,
+        // then the newest (many callers of one window each: the window a flood from fresh addresses just opened makes
+        // room,
         // and the counters already running keep counting).
-        PriorityQueue<ArrayDeque<Map.Entry<String, Window>>> heaviest = new PriorityQueue<>(
-            Comparator.<ArrayDeque<Map.Entry<String, Window>>>comparingInt(ArrayDeque::size).reversed()
-                .thenComparing(ArrayDeque::peekFirst, cheapest));
+        PriorityQueue<ArrayDeque<Map.Entry<String, Window>>> heaviest =
+                new PriorityQueue<>(Comparator.<ArrayDeque<Map.Entry<String, Window>>>comparingInt(ArrayDeque::size)
+                        .reversed()
+                        .thenComparing(ArrayDeque::peekFirst, cheapest));
         for (ArrayDeque<Map.Entry<String, Window>> held : byCaller.values()) {
             List<Map.Entry<String, Window>> sorted = new ArrayList<>(held);
             sorted.sort(cheapest);
             heaviest.add(new ArrayDeque<>(sorted));
         }
-        // One window at a time from the caller holding the most, so a caller that floods the map pays for the room it takes.
+        // One window at a time from the caller holding the most, so a caller that floods the map pays for the room it
+        // takes.
         for (int i = 0; i < drop && !heaviest.isEmpty(); i++) {
             ArrayDeque<Map.Entry<String, Window>> held = heaviest.poll();
             windows.remove(held.pollFirst().getKey());
@@ -353,7 +401,8 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
     }
 
     private long now() {
-        // The clock's instant as nanoseconds since the epoch: monotonic enough for a window, and a test clock can move it.
+        // The clock's instant as nanoseconds since the epoch: monotonic enough for a window, and a test clock can move
+        // it.
         java.time.Instant instant = clock.instant();
         return instant.getEpochSecond() * 1_000_000_000L + instant.getNano();
     }
@@ -365,8 +414,7 @@ public final class InMemorySubmissionThrottle implements SubmissionThrottle {
             switch (part) {
                 case IP -> id.append('\u0000').append(address(key));
                 case PRINCIPAL -> id.append('\u0000').append(key.principal() == null ? "-" : key.principal());
-                case FORM -> {
-                }
+                case FORM -> {}
             }
         }
         return id.toString();

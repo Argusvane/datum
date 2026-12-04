@@ -48,21 +48,29 @@ class TsaServerIT implements TsaContract {
     private static void needsOpenssl() {
         boolean present;
         try {
-            Process process = new ProcessBuilder("openssl", "version").redirectErrorStream(true).start();
+            Process process = new ProcessBuilder("openssl", "version")
+                    .redirectErrorStream(true)
+                    .start();
             present = process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0;
         } catch (IOException | InterruptedException e) {
             present = false;
         }
-        assumeTrue(present, "No openssl command to make and check timestamp requests: the openssl round trip is skipped.");
+        assumeTrue(
+                present, "No openssl command to make and check timestamp requests: the openssl round trip is skipped.");
     }
 
     private String openssl(String... arguments) throws Exception {
         List<String> command = new java.util.ArrayList<>(List.of("openssl"));
         command.addAll(List.of(arguments));
-        Process process = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start();
+        Process process = new ProcessBuilder(command)
+                .directory(dir.toFile())
+                .redirectErrorStream(true)
+                .start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
-        assertThat(process.exitValue()).as(String.join(" ", arguments) + ": " + output).isZero();
+        assertThat(process.exitValue())
+                .as(String.join(" ", arguments) + ": " + output)
+                .isZero();
         return output;
     }
 
@@ -78,18 +86,25 @@ class TsaServerIT implements TsaContract {
         openssl("ts", "-query", "-data", "file.txt", "-sha256", "-cert", "-out", "file.tsq");
 
         HttpResponse<byte[]> stamped = call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa"))
-            .header("Content-Type", "application/timestamp-query")
-            .POST(HttpRequest.BodyPublishers.ofFile(dir.resolve("file.tsq"))).build());
+                .header("Content-Type", "application/timestamp-query")
+                .POST(HttpRequest.BodyPublishers.ofFile(dir.resolve("file.tsq")))
+                .build());
         assertThat(stamped.statusCode()).isEqualTo(200);
         assertThat(stamped.headers().firstValue("Content-Type")).contains("application/timestamp-reply");
         Files.write(dir.resolve("file.tsr"), stamped.body());
 
-        HttpResponse<byte[]> certificates = call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa/certificates")).GET().build());
+        HttpResponse<byte[]> certificates =
+                call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa/certificates"))
+                        .GET()
+                        .build());
         assertThat(certificates.statusCode()).isEqualTo(200);
         Files.write(dir.resolve("tsa.pem"), certificates.body());
 
-        assertThat(openssl("ts", "-verify", "-data", "file.txt", "-in", "file.tsr", "-CAfile", "tsa.pem")).contains("Verification: OK");
-        assertThat(openssl("ts", "-reply", "-in", "file.tsr", "-text")).contains("Status: Granted").contains("Hash Algorithm: sha256");
+        assertThat(openssl("ts", "-verify", "-data", "file.txt", "-in", "file.tsr", "-CAfile", "tsa.pem"))
+                .contains("Verification: OK");
+        assertThat(openssl("ts", "-reply", "-in", "file.tsr", "-text"))
+                .contains("Status: Granted")
+                .contains("Hash Algorithm: sha256");
     }
 
     @Test
@@ -99,15 +114,23 @@ class TsaServerIT implements TsaContract {
         Files.writeString(dir.resolve("file.txt"), "one document");
         openssl("ts", "-query", "-data", "file.txt", "-sha256", "-cert", "-out", "file.tsq");
         HttpResponse<byte[]> stamped = call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa"))
-            .header("Content-Type", "application/timestamp-query")
-            .POST(HttpRequest.BodyPublishers.ofFile(dir.resolve("file.tsq"))).build());
+                .header("Content-Type", "application/timestamp-query")
+                .POST(HttpRequest.BodyPublishers.ofFile(dir.resolve("file.tsq")))
+                .build());
         Files.write(dir.resolve("file.tsr"), stamped.body());
-        Files.write(dir.resolve("tsa.pem"),
-            call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa/certificates")).GET().build()).body());
+        Files.write(
+                dir.resolve("tsa.pem"),
+                call(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/tsa/certificates"))
+                                .GET()
+                                .build())
+                        .body());
         Files.writeString(dir.resolve("other.txt"), "another document");
 
-        Process process = new ProcessBuilder("openssl", "ts", "-verify", "-data", "other.txt", "-in", "file.tsr", "-CAfile", "tsa.pem")
-            .directory(dir.toFile()).redirectErrorStream(true).start();
+        Process process = new ProcessBuilder(
+                        "openssl", "ts", "-verify", "-data", "other.txt", "-in", "file.tsr", "-CAfile", "tsa.pem")
+                .directory(dir.toFile())
+                .redirectErrorStream(true)
+                .start();
         process.getInputStream().readAllBytes();
         assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
         assertThat(process.exitValue()).isNotZero();

@@ -39,10 +39,13 @@ class ResourceFormDefinitionRepositoryTest {
         return location -> {
             if (!location.contains("/missing/")) {
                 try (java.util.stream.Stream<Path> files = Files.list(dir)) {
-                    return files.filter(file -> file.getFileName().toString().endsWith(".json")).sorted()
-                        .map(file -> new FormSources.Source(file.getFileName().toString(), "file:" + file.toAbsolutePath(),
-                            () -> Files.readAllBytes(file)))
-                        .toList();
+                    return files.filter(file -> file.getFileName().toString().endsWith(".json"))
+                            .sorted()
+                            .map(file -> new FormSources.Source(
+                                    file.getFileName().toString(),
+                                    "file:" + file.toAbsolutePath(),
+                                    () -> Files.readAllBytes(file)))
+                            .toList();
                 }
             }
             return List.of();
@@ -57,7 +60,9 @@ class ResourceFormDefinitionRepositoryTest {
     void theFileNameIsTheKeyUnlessTheIdDiffers() throws IOException {
         // The security suite's fixture has id "datum-security-suite": the id wins over the file name.
         write("contact.json", Fixtures.endpointFixture().toString());
-        write("survey.json", "{\"id\":\"survey\",\"root\":{\"id\":\"form\",\"type\":\"form\",\"configuration\":{\"label\":\"Customer survey\"}}}");
+        write(
+                "survey.json",
+                "{\"id\":\"survey\",\"root\":{\"id\":\"form\",\"type\":\"form\",\"configuration\":{\"label\":\"Customer survey\"}}}");
         write("no-id.json", "{\"root\":{\"id\":\"form\",\"type\":\"form\",\"configuration\":{}}}");
 
         ResourceFormDefinitionRepository repository = repository();
@@ -79,14 +84,26 @@ class ResourceFormDefinitionRepositoryTest {
 
         assertThat(current.sha256()).isEqualTo(CanonicalJson.digest(fixture)).hasSize(64);
         current.definition().put("version", "tampered");
-        assertThat(repository.current("datum-security-suite").definition().path("version").asString()).isEqualTo("1");
-        assertThat(repository.find("datum-security-suite").orElseThrow().path("version").asString()).isEqualTo("1");
+        assertThat(repository
+                        .current("datum-security-suite")
+                        .definition()
+                        .path("version")
+                        .asString())
+                .isEqualTo("1");
+        assertThat(repository
+                        .find("datum-security-suite")
+                        .orElseThrow()
+                        .path("version")
+                        .asString())
+                .isEqualTo("1");
     }
 
     @Test
     void anUnknownKeyIsNotFound() {
-        assertThatThrownBy(() -> repository().current("nope")).isInstanceOf(FormNotFoundException.class)
-            .satisfies(e -> assertThat(((FormNotFoundException) e).httpStatus()).isEqualTo(404));
+        assertThatThrownBy(() -> repository().current("nope"))
+                .isInstanceOf(FormNotFoundException.class)
+                .satisfies(e ->
+                        assertThat(((FormNotFoundException) e).httpStatus()).isEqualTo(404));
     }
 
     @Test
@@ -94,39 +111,49 @@ class ResourceFormDefinitionRepositoryTest {
         write("a.json", "{\"id\":\"same\",\"root\":{}}");
         write("b.json", "{\"id\":\"same\",\"root\":{}}");
 
-        assertThatThrownBy(this::repository).isInstanceOf(IllegalStateException.class).hasMessageContaining("\"same\"");
+        assertThatThrownBy(this::repository)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("\"same\"");
     }
 
     @Test
     void aFileThatIsNotAnObjectOrNotJsonFailsTheStart() throws IOException {
         write("list.json", "[1,2]");
-        assertThatThrownBy(this::repository).isInstanceOf(IllegalStateException.class).hasMessageContaining("list.json");
+        assertThatThrownBy(this::repository)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("list.json");
     }
 
     @Test
     void savingAnswers501() throws IOException {
         write("a.json", "{\"id\":\"a\",\"root\":{}}");
         assertThatThrownBy(() -> repository().save(Fixtures.parse("{\"id\":\"a\"}")))
-            .isInstanceOfSatisfying(FormStoreReadOnlyException.class, e -> {
-                assertThat(e.httpStatus()).isEqualTo(501);
-                assertThat(e.code()).isEqualTo("forms.readOnly");
-            });
-        assertThatThrownBy(() -> repository().save(Fixtures.parse("{\"id\":\"a\"}"), null)).isInstanceOf(FormStoreReadOnlyException.class);
+                .isInstanceOfSatisfying(FormStoreReadOnlyException.class, e -> {
+                    assertThat(e.httpStatus()).isEqualTo(501);
+                    assertThat(e.code()).isEqualTo("forms.readOnly");
+                });
+        assertThatThrownBy(() -> repository().save(Fixtures.parse("{\"id\":\"a\"}"), null))
+                .isInstanceOf(FormStoreReadOnlyException.class);
     }
 
     @Test
     void aLocationThatMatchesNothingFindsNothing() {
-        ResourceFormDefinitionRepository repository = new ResourceFormDefinitionRepository(resolver(dir),
-            List.of("file:" + dir.toAbsolutePath() + "/missing/*.json"));
+        ResourceFormDefinitionRepository repository = new ResourceFormDefinitionRepository(
+                resolver(dir), List.of("file:" + dir.toAbsolutePath() + "/missing/*.json"));
         assertThat(repository.size()).isZero();
     }
 
     @Test
     void aKeyThatIsNotAURLSegmentOrIsTooLongFailsTheStartNamingTheFile() throws IOException {
         write("bad.json", "{\"id\":\"a/b\",\"root\":{}}");
-        assertThatThrownBy(this::repository).isInstanceOf(IllegalStateException.class).hasMessageContaining("a/b").hasMessageContaining("bad.json");
+        assertThatThrownBy(this::repository)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("a/b")
+                .hasMessageContaining("bad.json");
         Files.delete(dir.resolve("bad.json"));
         write("long.json", "{\"id\":\"" + "k".repeat(129) + "\",\"root\":{}}");
-        assertThatThrownBy(this::repository).isInstanceOf(IllegalStateException.class).hasMessageContaining("128");
+        assertThatThrownBy(this::repository)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("128");
     }
 }

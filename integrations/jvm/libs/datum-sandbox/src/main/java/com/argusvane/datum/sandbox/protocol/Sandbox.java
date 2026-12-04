@@ -22,8 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
 public interface Sandbox {
 
     /** What {@link #smoke()} found. */
-    record Smoke(boolean ok, double ms, String message) {
-    }
+    record Smoke(boolean ok, double ms, String message) {}
 
     /** The program this sandbox runs. */
     Program program();
@@ -36,7 +35,12 @@ public interface Sandbox {
     SandboxResult validate(ObjectNode context, List<RuleModule> rules, boolean real);
 
     /** Asks the program about a definition, {@code __datum_inspect} ({@link SandboxService#inspect(String, ObjectNode, String, Map, List)}). */
-    ObjectNode inspect(String op, ObjectNode definition, @Nullable String formulaErrors, @Nullable Map<String, JsonNode> extra, List<RuleModule> rules);
+    ObjectNode inspect(
+            String op,
+            ObjectNode definition,
+            @Nullable String formulaErrors,
+            @Nullable Map<String, JsonNode> extra,
+            List<RuleModule> rules);
 
     /** {@link #inspect(String, ObjectNode, String, Map, List)} with no policy, no extra members and no rules. */
     default ObjectNode inspect(String op, ObjectNode definition) {

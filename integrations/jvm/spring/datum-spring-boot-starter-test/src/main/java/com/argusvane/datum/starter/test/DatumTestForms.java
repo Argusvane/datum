@@ -1,10 +1,10 @@
 package com.argusvane.datum.starter.test;
 
 import com.argusvane.datum.core.canonical.CanonicalJson;
-import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.FormOutdatedException;
 import com.argusvane.datum.forms.SavedForm;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +25,7 @@ public final class DatumTestForms {
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
-    private DatumTestForms() {
-    }
+    private DatumTestForms() {}
 
     /** Parses definition text; a test fixture that is not JSON is a bug, not a case. */
     public static ObjectNode json(String text) {
@@ -39,31 +38,35 @@ public final class DatumTestForms {
 
     /** A form with a required name and an optional city, version "1". */
     public static ObjectNode contact() {
-        return json("{\"id\":\"contact\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Contact\"},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}},"
-            + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{\"label\":\"City\"}}]}}}");
+        return json(
+                "{\"id\":\"contact\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Contact\"},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}},"
+                        + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{\"label\":\"City\"}}]}}}");
     }
 
     /** A form with one journey "main" of two pages (p1: name, p2: city) and an exit page, version "2". */
     public static ObjectNode trip() {
-        return json("{\"id\":\"trip\",\"version\":\"2\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Trip\"},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"required\":true}},"
-            + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}},"
-            + "\"journey\":{\"journeys\":[{\"id\":\"main\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]},"
-            + "{\"id\":\"p2\",\"components\":[\"city\"]},{\"id\":\"stop\",\"kind\":\"exit\",\"components\":[]}]}]}}");
+        return json(
+                "{\"id\":\"trip\",\"version\":\"2\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Trip\"},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"required\":true}},"
+                        + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}},"
+                        + "\"journey\":{\"journeys\":[{\"id\":\"main\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]},"
+                        + "{\"id\":\"p2\",\"components\":[\"city\"]},{\"id\":\"stop\",\"kind\":\"exit\",\"components\":[]}]}]}}");
     }
 
     /** A form whose choice names the data source "colours", version "1". */
     public static ObjectNode sourced() {
-        return json("{\"id\":\"sourced\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Sourced\"},"
-            + "\"children\":{\"content\":[{\"id\":\"colour\",\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"colours\"}}}]}}}");
+        return json(
+                "{\"id\":\"sourced\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Sourced\"},"
+                        + "\"children\":{\"content\":[{\"id\":\"colour\",\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"colours\"}}}]}}}");
     }
 
     /** A form with a server-secret rule, version "1": the public copy a browser gets has no {@code rules}. */
     public static ObjectNode secret() {
-        return json("{\"id\":\"secret\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Secret\"},"
-            + "\"children\":{\"content\":[{\"id\":\"code\",\"type\":\"text\",\"configuration\":{\"label\":\"Code\"}}]}},"
-            + "\"rules\":{\"codeKnown\":{\"run\":\"server-secret\",\"when\":\"code = 1\"}}}");
+        return json(
+                "{\"id\":\"secret\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{\"title\":\"Secret\"},"
+                        + "\"children\":{\"content\":[{\"id\":\"code\",\"type\":\"text\",\"configuration\":{\"label\":\"Code\"}}]}},"
+                        + "\"rules\":{\"codeKnown\":{\"run\":\"server-secret\",\"when\":\"code = 1\"}}}");
     }
 
     /** All the fixtures, in key order. */

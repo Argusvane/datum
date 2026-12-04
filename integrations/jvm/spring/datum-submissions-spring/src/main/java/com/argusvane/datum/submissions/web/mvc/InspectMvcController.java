@@ -34,15 +34,36 @@ public class InspectMvcController {
     }
 
     @PostMapping("inspect")
-    @Operation(operationId = "inspectDefinition", summary = "The kernel's inspection of a definition (for operators)", description = "{form: key} inspects the current full definition, {definition: object} the one given; op is inspect (default) or public. Needs permission to build. Off by default.",
-        requestBody = @RequestBody(required = true, content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        responses = {
-            @ApiResponse(responseCode = "200", description = "The kernel's answer {ok, op, ...}.",
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-            @ApiResponse(responseCode = "404", description = "No such form (form.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody")))})
+    @Operation(
+            operationId = "inspectDefinition",
+            summary = "The kernel's inspection of a definition (for operators)",
+            description =
+                    "{form: key} inspects the current full definition, {definition: object} the one given; op is inspect (default) or public. Needs permission to build. Off by default.",
+            requestBody =
+                    @RequestBody(
+                            required = true,
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "The kernel's answer {ok, op, ...}.",
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such form (form.notFound).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
+            })
     public ResponseEntity<byte[]> inspect(HttpServletRequest request) {
         byte[] body = MvcBodies.readJsonBytes(request, api.maxBodyBytes());
         return SubmissionsMvcSupport.entity(api.inspect(body, SubmissionsMvcSupport.view(request)));

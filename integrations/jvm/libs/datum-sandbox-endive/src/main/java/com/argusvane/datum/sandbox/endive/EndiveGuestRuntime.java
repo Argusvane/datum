@@ -82,8 +82,12 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
      * The module's own initial memory in pages: the least a limit may keep. Endive neither clamps nor refuses a
      * maximum below it at build, and the run then traps or cannot allocate its context.
      */
-    static final int QJS_PAGES = Qjs.load().memorySection().orElseThrow(() -> new IllegalStateException("qjs-wasi.wasm declares no memory"))
-        .getMemory(0).limits().initialPages();
+    static final int QJS_PAGES = Qjs.load()
+            .memorySection()
+            .orElseThrow(() -> new IllegalStateException("qjs-wasi.wasm declares no memory"))
+            .getMemory(0)
+            .limits()
+            .initialPages();
 
     /** How long a stopped run's thread is given to end and close its instance before its output is read anyway. */
     public static final Duration STOP_GRACE = EngineSettings.DEFAULT_STOP_GRACE;
@@ -139,14 +143,22 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
         this.engineInfo = engineInfo(selection, info, stackGuard);
         this.harness = new RunHarness(new Engine(), settings);
         if (selection.runner().isNative()) {
-            LOG.info("Datum Endive runtime: QuickJS {} runs native on the {} runner: {}.", info.qjsVersion(), selection.runner().id(),
-                selection.reason());
+            LOG.info(
+                    "Datum Endive runtime: QuickJS {} runs native on the {} runner: {}.",
+                    info.qjsVersion(),
+                    selection.runner().id(),
+                    selection.reason());
         } else {
-            LOG.warn("Datum Endive runtime: QuickJS {} runs as JVM bytecode on {}: {}. Validation is several times slower "
-                + "and the PDF program is not usable; add datum-sandbox-endive-jffi (Java 17+) or -panama (Java 25+) on a "
-                + "supported platform.", info.qjsVersion(), ProviderSelector.platform(), selection.reason());
+            LOG.warn(
+                    "Datum Endive runtime: QuickJS {} runs as JVM bytecode on {}: {}. Validation is several times slower "
+                            + "and the PDF program is not usable; add datum-sandbox-endive-jffi (Java 17+) or -panama (Java 25+) on a "
+                            + "supported platform.",
+                    info.qjsVersion(),
+                    ProviderSelector.platform(),
+                    selection.reason());
         }
-        warnIfNativeAccessDisabled(selection.runner(), ProviderSelector.nativeAccessBeforeSelection(), NATIVE_ACCESS_WARNED);
+        warnIfNativeAccessDisabled(
+                selection.runner(), ProviderSelector.nativeAccessBeforeSelection(), NATIVE_ACCESS_WARNED);
     }
 
     /**
@@ -156,11 +168,13 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
     static EngineInfo engineInfo(ProviderSelector.Selection selection, RuntimeInfo info, StackGuard stackGuard) {
         String quickJs = "QuickJS " + info.qjsVersion() + " (qjs-wasi.wasm sha256 " + info.qjsSha256() + ")";
         String notes = selection.runner().isNative()
-            ? quickJs + " on the " + selection.runner().id() + " runner: " + selection.reason() + "."
-            : quickJs + " runs as JVM bytecode on " + ProviderSelector.platform() + ": " + selection.reason() + ". Validation is several "
-                + "times slower and the PDF program cannot run in its budget; add datum-sandbox-endive-jffi (Java 17+) or -panama "
-                + "(Java 25+) on a supported platform.";
-        return new EngineInfo(ID, info.endiveVersion(), selection.runner().id(), notes + " " + stackGuard.describe() + ".");
+                ? quickJs + " on the " + selection.runner().id() + " runner: " + selection.reason() + "."
+                : quickJs + " runs as JVM bytecode on " + ProviderSelector.platform() + ": " + selection.reason()
+                        + ". Validation is several "
+                        + "times slower and the PDF program cannot run in its budget; add datum-sandbox-endive-jffi (Java 17+) or -panama "
+                        + "(Java 25+) on a supported platform.";
+        return new EngineInfo(
+                ID, info.endiveVersion(), selection.runner().id(), notes + " " + stackGuard.describe() + ".");
     }
 
     @Override
@@ -201,7 +215,7 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
         long pages = Math.min(budget.memoryBytes() / PAGE_BYTES, MemoryLimits.MAX_PAGES);
         if (pages < QJS_PAGES) {
             throw new IllegalArgumentException("A run's memory budget is at least the QuickJS module's initial memory, "
-                + minimumMemoryBytes() + " bytes; this one is " + budget.memoryBytes() + ".");
+                    + minimumMemoryBytes() + " bytes; this one is " + budget.memoryBytes() + ".");
         }
         return new MemoryLimits(QJS_PAGES, (int) pages);
     }
@@ -215,7 +229,8 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
     }
 
     private static boolean endiveOutOfHeap(Throwable link) {
-        return link instanceof WasmEngineException && String.valueOf(link.getMessage()).contains("out of memory");
+        return link instanceof WasmEngineException
+                && String.valueOf(link.getMessage()).contains("out of memory");
     }
 
     /** Stopped runs whose thread is still alive past the grace (health reports it; tests read it). */
@@ -257,10 +272,11 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
             return false;
         }
         if (Boolean.FALSE.equals(enabled) && warned.compareAndSet(false, true)) {
-            LOG.warn("Datum: QuickJS runs on the Panama runner without native access enabled, so the JVM warns on its restricted "
-                + "calls and a stricter JVM (--illegal-native-access=deny) refuses them. Add 'Enable-Native-Access: ALL-UNNAMED' "
-                + "to the executable jar's manifest (Spring Boot's repackage keeps it), or start the JVM with "
-                + "--enable-native-access=ALL-UNNAMED (spring-boot:run: jvmArguments or JAVA_TOOL_OPTIONS).");
+            LOG.warn(
+                    "Datum: QuickJS runs on the Panama runner without native access enabled, so the JVM warns on its restricted "
+                            + "calls and a stricter JVM (--illegal-native-access=deny) refuses them. Add 'Enable-Native-Access: ALL-UNNAMED' "
+                            + "to the executable jar's manifest (Spring Boot's repackage keeps it), or start the JVM with "
+                            + "--enable-native-access=ALL-UNNAMED (spring-boot:run: jvmArguments or JAVA_TOOL_OPTIONS).");
             return true;
         }
         return false;
@@ -301,19 +317,21 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
         public Prepared prepare(GuestIo io, Budget budget) {
             MemoryLimits limits = limits(budget);
             WasiOptions options = WasiOptions.builder()
-                .withArguments(io.argv())
-                .withDirectory(GuestIo.GUEST_APP, io.app())
-                .withRandom(io.random())
-                .withClock(io.clock())
-                // Pipes, as a wasmtime host gives them: QuickJS's own print flushes each line.
-                .withStdin(io.stdin(), false)
-                .withStdout(io.stdout(), false)
-                .withStderr(io.stderr(), false)
-                .build();
+                    .withArguments(io.argv())
+                    .withDirectory(GuestIo.GUEST_APP, io.app())
+                    .withRandom(io.random())
+                    .withClock(io.clock())
+                    // Pipes, as a wasmtime host gives them: QuickJS's own print flushes each line.
+                    .withStdin(io.stdin(), false)
+                    .withStdout(io.stdout(), false)
+                    .withStderr(io.stderr(), false)
+                    .build();
             WasiPreview1 wasi = WasiPreview1.builder().withOptions(options).build();
             ImportValues imports;
             try {
-                imports = ImportValues.builder().addFunction(wasi.toHostFunctions()).build();
+                imports = ImportValues.builder()
+                        .addFunction(wasi.toHostFunctions())
+                        .build();
             } catch (RuntimeException | Error e) {
                 wasi.close();
                 throw e;
@@ -323,10 +341,11 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
                 public GuestEngine.Instance instantiate() {
                     List<Memory> made = new ArrayList<>(1);
                     // Endive's own Instance, named in full: inside this class the simple name is GuestEngine's.
-                    run.endive.runtime.Instance.Builder builder = selection.builder()
-                        .withImportValues(imports)
-                        .withMemoryLimits(limits)
-                        .withStart(false);
+                    run.endive.runtime.Instance.Builder builder = selection
+                            .builder()
+                            .withImportValues(imports)
+                            .withMemoryLimits(limits)
+                            .withStart(false);
                     Runnable hook = beforeBuildForTests;
                     if (hook != null) {
                         hook.run();
@@ -431,8 +450,8 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
                 instance.export("_start").apply();
             } catch (RuntimeException | StackOverflowError failure) {
                 if (stackGuard.overran(memory)) {
-                    StackGuard.OverrunException overrun = new StackGuard.OverrunException(StackGuard.OVERRUN + "; the guest then ended with "
-                        + failure);
+                    StackGuard.OverrunException overrun = new StackGuard.OverrunException(
+                            StackGuard.OVERRUN + "; the guest then ended with " + failure);
                     overrun.addSuppressed(failure);
                     throw overrun;
                 }

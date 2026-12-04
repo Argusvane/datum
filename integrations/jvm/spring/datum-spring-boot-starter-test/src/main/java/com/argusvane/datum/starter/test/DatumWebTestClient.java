@@ -63,7 +63,11 @@ public final class DatumWebTestClient {
 
     /** Posts a JSON object to any path. */
     public WebTestClient.ResponseSpec post(String path, ObjectNode body) {
-        return client.post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue(DatumTestForms.bytes(body)).exchange();
+        return client.post()
+                .uri(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(DatumTestForms.bytes(body))
+                .exchange();
     }
 
     /** Gets any path. */
@@ -83,7 +87,14 @@ public final class DatumWebTestClient {
 
     private String apiDocs(String group) {
         String name = group.startsWith("datum-") ? group : "datum-" + group;
-        byte[] body = client.get().uri(DatumApiDocs.url(name)).exchange().expectStatus().isOk().expectBody().returnResult().getResponseBody();
+        byte[] body = client.get()
+                .uri(DatumApiDocs.url(name))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .returnResult()
+                .getResponseBody();
         return new String(body, StandardCharsets.UTF_8);
     }
 }

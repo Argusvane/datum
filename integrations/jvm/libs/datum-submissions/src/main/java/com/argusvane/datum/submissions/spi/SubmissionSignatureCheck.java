@@ -27,16 +27,14 @@ public interface SubmissionSignatureCheck {
     SignatureVerdict check(CandidateSubmission submission);
 
     /** Records the use of an accepted submission's signature; nothing by default. */
-    default void recordUse(AcceptedSubmission submission) {
-    }
+    default void recordUse(AcceptedSubmission submission) {}
 
     /**
      * Undoes {@link #recordUse} for a submission the handler did not store; nothing by default. Called at most
      * once, only after {@code recordUse} returned normally; a failure here is logged and does not replace the
      * handler's.
      */
-    default void releaseUse(AcceptedSubmission submission) {
-    }
+    default void releaseUse(AcceptedSubmission submission) {}
 
     /**
      * Hears that the handler stored {@code submission} under {@code receipt}; nothing by default. Called at
@@ -45,6 +43,5 @@ public interface SubmissionSignatureCheck {
      * {@link LinkageError}, an {@link AssertionError}, a {@link StackOverflowError}) is logged and changes neither the
      * answer nor the stored record, and the use is not released.
      */
-    default void stored(AcceptedSubmission submission, SubmissionReceipt receipt) {
-    }
+    default void stored(AcceptedSubmission submission, SubmissionReceipt receipt) {}
 }

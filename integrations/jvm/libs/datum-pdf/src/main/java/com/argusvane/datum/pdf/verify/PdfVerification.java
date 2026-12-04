@@ -18,8 +18,15 @@ import java.util.List;
  * @param trustPolicy the trust policy the signers and timestamp authorities were placed under: its name,
  *     whether revocation was checked, and when chains were judged ({@code now} or {@code signing-time})
  */
-public record PdfVerification(String sha256, long bytes, List<SignatureVerdict> signatures, String documentId, String documentIdSource,
-                              List<String> warnings, List<PdfAttachmentReport> attachments, PdfTrustPolicy.Summary trustPolicy) {
+public record PdfVerification(
+        String sha256,
+        long bytes,
+        List<SignatureVerdict> signatures,
+        String documentId,
+        String documentIdSource,
+        List<String> warnings,
+        List<PdfAttachmentReport> attachments,
+        PdfTrustPolicy.Summary trustPolicy) {
 
     public PdfVerification {
         signatures = List.copyOf(signatures);

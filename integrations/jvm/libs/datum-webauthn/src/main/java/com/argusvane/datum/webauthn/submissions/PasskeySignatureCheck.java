@@ -77,8 +77,11 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
      * @param forms each form's signing settings
      * @param subjects who a request is
      */
-    public PasskeySignatureCheck(SubmissionSignatureVerifier verifier, WebAuthnSettings settings,
-                                 FormSigningSource forms, PasskeySubjectResolver subjects) {
+    public PasskeySignatureCheck(
+            SubmissionSignatureVerifier verifier,
+            WebAuthnSettings settings,
+            FormSigningSource forms,
+            PasskeySubjectResolver subjects) {
         this.verifier = Objects.requireNonNull(verifier, "verifier");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.forms = Objects.requireNonNull(forms, "forms");
@@ -93,32 +96,51 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         }
         boolean real = submission.mode() == SubmissionMode.SUBMIT;
         PasskeySubject subject = subjects.resolve(submission.submissionContext().principal());
-        SignatureVerification verification = verifier.verify(submission.formKey(), form,
-            submission.document() != null ? submission.document() : submission.envelope(), submission.envelope(), subject,
-            submission.submissionContext().channel());
+        SignatureVerification verification = verifier.verify(
+                submission.formKey(),
+                form,
+                submission.document() != null ? submission.document() : submission.envelope(),
+                submission.envelope(),
+                subject,
+                submission.submissionContext().channel());
         if (!settings.maySign(subject)) {
             // An anonymous visitor while visitors' passkeys are off: an optional form takes their submission
             // unsigned, a required one asks them to sign in, and a signature they send anyway is never judged.
-            if (form.mode() != FormSigning.Mode.REQUIRED && verification.status() == SignatureVerification.Status.NONE) {
+            if (form.mode() != FormSigning.Mode.REQUIRED
+                    && verification.status() == SignatureVerification.Status.NONE) {
                 return verdict(SignatureVerdict.Status.ABSENT, verification, "none", List.of());
             }
-            return verdict(SignatureVerdict.Status.ABSENT, verification, "none", List.of(SubmissionError.error(null, "signature.sign_in",
-                form.mode() == FormSigning.Mode.REQUIRED
-                    ? "Sign in to send this form: it must be signed with a passkey, and only people who are signed in can sign on this site."
-                    : "Only people who are signed in can sign on this site. Sign in to sign this form, or send it without signing.")));
+            return verdict(
+                    SignatureVerdict.Status.ABSENT,
+                    verification,
+                    "none",
+                    List.of(
+                            SubmissionError.error(
+                                    null,
+                                    "signature.sign_in",
+                                    form.mode() == FormSigning.Mode.REQUIRED
+                                            ? "Sign in to send this form: it must be signed with a passkey, and only people who are signed in can sign on this site."
+                                            : "Only people who are signed in can sign on this site. Sign in to sign this form, or send it without signing.")));
         }
         if (verification.status() == SignatureVerification.Status.VALID) {
             return verdict(SignatureVerdict.Status.VALID, verification, "valid", List.of());
         }
-        boolean unavailable = "unavailable".equals(submission.submissionContext().header(UNAVAILABLE_HEADER));
+        boolean unavailable =
+                "unavailable".equals(submission.submissionContext().header(UNAVAILABLE_HEADER));
         if (form.mode() == FormSigning.Mode.REQUIRED && !settings.ready()) {
             // Nothing can be signed or checked here: the form's policy for a browser without passkeys decides.
             if (form.unavailable().equals("accept")) {
                 return verdict(SignatureVerdict.Status.ABSENT, verification, "unavailable", List.of());
             }
-            return verdict(status(verification), verification, verification.status().wire(), List.of(SubmissionError.error(null,
-                "signature.unavailable",
-                "This form must be signed with a passkey, and passkeys are not set up on this site, so it cannot be sent now. Contact us.")));
+            return verdict(
+                    status(verification),
+                    verification,
+                    verification.status().wire(),
+                    List.of(
+                            SubmissionError.error(
+                                    null,
+                                    "signature.unavailable",
+                                    "This form must be signed with a passkey, and passkeys are not set up on this site, so it cannot be sent now. Contact us.")));
         }
         if (verification.status() == SignatureVerification.Status.NONE) {
             if (form.mode() != FormSigning.Mode.REQUIRED) {
@@ -127,19 +149,35 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
             if (unavailable && form.unavailable().equals("accept")) {
                 return verdict(SignatureVerdict.Status.ABSENT, verification, "unavailable", List.of());
             }
-            return verdict(SignatureVerdict.Status.ABSENT, verification, "none", List.of(SubmissionError.error(null, "signature.required",
-                "This form must be signed with a passkey: send it again, and approve the passkey prompt.")));
+            return verdict(
+                    SignatureVerdict.Status.ABSENT,
+                    verification,
+                    "none",
+                    List.of(
+                            SubmissionError.error(
+                                    null,
+                                    "signature.required",
+                                    "This form must be signed with a passkey: send it again, and approve the passkey prompt.")));
         }
         String code = verification.code() == null ? "" : verification.code();
         // A signed document sent again is refused whatever the form says; an invalid one always is (fail closed).
-        boolean refuse = form.verify() || code.equals("replay") || verification.status() == SignatureVerification.Status.INVALID;
+        boolean refuse =
+                form.verify() || code.equals("replay") || verification.status() == SignatureVerification.Status.INVALID;
         if (real) {
-            LOG.atInfo().addKeyValue("form", submission.formKey()).addKeyValue("key", verification.credentialId())
-                .log("signature.{} form={} key={} detail={}{}", verification.status().wire(), submission.formKey(), verification.credentialId(),
-                verification.reason(), refuse ? "" : " (accepted unverified: the form does not verify signatures on arrival)");
+            LOG.atInfo()
+                    .addKeyValue("form", submission.formKey())
+                    .addKeyValue("key", verification.credentialId())
+                    .log(
+                            "signature.{} form={} key={} detail={}{}",
+                            verification.status().wire(),
+                            submission.formKey(),
+                            verification.credentialId(),
+                            verification.reason(),
+                            refuse ? "" : " (accepted unverified: the form does not verify signatures on arrival)");
         }
         if (!refuse) {
-            return verdict(status(verification), verification, verification.status().wire(), List.of());
+            return verdict(
+                    status(verification), verification, verification.status().wire(), List.of());
         }
         Refusal refusal = refusal(code);
         if (refusal.status() != 422 && !submission.mode().dryRun()) {
@@ -147,8 +185,11 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
             // receiver to answer as it is. A dry run reports it in its 200 report instead (below).
             throw new DatumException(refusal.code(), refusal.status(), refusal.message());
         }
-        return verdict(status(verification), verification, verification.status().wire(), List.of(SubmissionError.error(null, refusal.code(),
-            refusal.message())));
+        return verdict(
+                status(verification),
+                verification,
+                verification.status().wire(),
+                List.of(SubmissionError.error(null, refusal.code(), refusal.message())));
     }
 
     @Override
@@ -162,9 +203,14 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         } catch (SignatureReplayException e) {
             String code = List.of("replay", "revoked", "counter").contains(e.reason()) ? e.reason() : "replay";
             Map<String, Object> details = submission.signature().details();
-            LOG.atInfo().addKeyValue("form", submission.formKey()).addKeyValue("key", details.get("credentialId"))
-                .log("signature.invalid form={} key={} detail={}", submission.formKey(), details.get("credentialId"),
-                SubmissionSignatureVerifier.REASONS.get(code));
+            LOG.atInfo()
+                    .addKeyValue("form", submission.formKey())
+                    .addKeyValue("key", details.get("credentialId"))
+                    .log(
+                            "signature.invalid form={} key={} detail={}",
+                            submission.formKey(),
+                            details.get("credentialId"),
+                            SubmissionSignatureVerifier.REASONS.get(code));
             Refusal refusal = refusal(code);
             throw new DatumException(refusal.code(), refusal.status(), refusal.message(), e);
         }
@@ -188,14 +234,20 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         }
         Map<String, Object> details = verdict.details();
         // Whole numbers of any boxed type (a copy of the details may have turned a Long into an Integer).
-        if (!(details.get("keySha256") instanceof String key) || !(details.get("digest") instanceof String digest)
-            || !(details.get("passkeyId") instanceof Number passkeyId) || !whole(passkeyId)
-            || !(details.get("signCount") instanceof Number signCount) || !whole(signCount)
-            || !(details.get("judgedAt") instanceof Instant judgedAt)) {
-            LOG.error("A valid signature for {} carries no use to record (keySha256, digest, passkeyId, signCount, judgedAt): refused.",
-                submission.formKey());
-            throw new DatumException("server.unavailable", 503,
-                "The signature's use could not be recorded, so the submission was not taken. Try again later.");
+        if (!(details.get("keySha256") instanceof String key)
+                || !(details.get("digest") instanceof String digest)
+                || !(details.get("passkeyId") instanceof Number passkeyId)
+                || !whole(passkeyId)
+                || !(details.get("signCount") instanceof Number signCount)
+                || !whole(signCount)
+                || !(details.get("judgedAt") instanceof Instant judgedAt)) {
+            LOG.error(
+                    "A valid signature for {} carries no use to record (keySha256, digest, passkeyId, signCount, judgedAt): refused.",
+                    submission.formKey());
+            throw new DatumException(
+                    "server.unavailable",
+                    503,
+                    "The signature's use could not be recorded, so the submission was not taken. Try again later.");
         }
         return new PasskeyUseStore.PasskeyUse(key, digest, passkeyId.longValue(), "", signCount.longValue(), judgedAt);
     }
@@ -214,10 +266,14 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         };
     }
 
-    private SignatureVerdict verdict(SignatureVerdict.Status status, SignatureVerification verification, String recorded,
-                                     List<SubmissionError> errors) {
+    private SignatureVerdict verdict(
+            SignatureVerdict.Status status,
+            SignatureVerification verification,
+            String recorded,
+            List<SubmissionError> errors) {
         Map<String, Object> details = new LinkedHashMap<>();
-        // What a record keeps of the signature: its status (none, valid, invalid, unverifiable, unavailable) and the rest.
+        // What a record keeps of the signature: its status (none, valid, invalid, unverifiable, unavailable) and the
+        // rest.
         details.put("status", recorded);
         put(details, "code", verification.code());
         put(details, "reason", verification.reason());
@@ -247,30 +303,56 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         }
     }
 
-    private record Refusal(int status, String code, String message) {
-    }
+    private record Refusal(int status, String code, String message) {}
 
     /** The refusal for a signature that is not valid, by its reason's code (the wire's codes and statuses). */
     static Refusal refusal(String code) {
         return switch (code) {
-            case "scope", "statement", "format" -> new Refusal(409, "signature.stale",
-                "This form's signing settings changed while you had it open, so it cannot be signed as it is. Reload it to sign: your answers are kept.");
-            case "unknown" -> new Refusal(422, "signature.unknown",
-                "The passkey you chose is not registered on this site. Make a new passkey for this site when offered, or send the form again and choose another of yours.");
-            case "revoked", "form", "owner", "handle" -> new Refusal(422, "signature.unusable",
-                "The passkey you chose cannot sign this form. Make a new passkey for this site when offered, or send the form again and choose another of yours.");
-            case "userVerified" -> new Refusal(422, "signature.invalid",
-                "This form needs your device to check it is you (fingerprint, face or PIN) when you sign. Send the form again, and allow the check.");
-            case "window" -> new Refusal(422, "signature.invalid",
-                "The signature arrived too long after it was made. Send the form again to sign it again; if this happens again, check your device's date and time.");
-            case "replay" -> new Refusal(422, "signature.invalid",
-                "This signed submission was already received. The same passkey signs the same answers once: change an answer to send them again.");
-            case "counter" -> new Refusal(422, "signature.invalid",
-                "Your passkey reported a signature count that did not go up, which happens when a passkey is copied. Sign with another passkey, or contact us.");
-            case "not_set_up" -> new Refusal(422, "signature.unavailable",
-                "Passkeys are not set up on this site, so a signature cannot be checked. Send the form without signing, or contact us.");
-            default -> new Refusal(422, "signature.invalid",
-                "Your signature could not be checked. Send the form again to sign it again; if this happens again, contact us.");
+            case "scope", "statement", "format" ->
+                new Refusal(
+                        409,
+                        "signature.stale",
+                        "This form's signing settings changed while you had it open, so it cannot be signed as it is. Reload it to sign: your answers are kept.");
+            case "unknown" ->
+                new Refusal(
+                        422,
+                        "signature.unknown",
+                        "The passkey you chose is not registered on this site. Make a new passkey for this site when offered, or send the form again and choose another of yours.");
+            case "revoked", "form", "owner", "handle" ->
+                new Refusal(
+                        422,
+                        "signature.unusable",
+                        "The passkey you chose cannot sign this form. Make a new passkey for this site when offered, or send the form again and choose another of yours.");
+            case "userVerified" ->
+                new Refusal(
+                        422,
+                        "signature.invalid",
+                        "This form needs your device to check it is you (fingerprint, face or PIN) when you sign. Send the form again, and allow the check.");
+            case "window" ->
+                new Refusal(
+                        422,
+                        "signature.invalid",
+                        "The signature arrived too long after it was made. Send the form again to sign it again; if this happens again, check your device's date and time.");
+            case "replay" ->
+                new Refusal(
+                        422,
+                        "signature.invalid",
+                        "This signed submission was already received. The same passkey signs the same answers once: change an answer to send them again.");
+            case "counter" ->
+                new Refusal(
+                        422,
+                        "signature.invalid",
+                        "Your passkey reported a signature count that did not go up, which happens when a passkey is copied. Sign with another passkey, or contact us.");
+            case "not_set_up" ->
+                new Refusal(
+                        422,
+                        "signature.unavailable",
+                        "Passkeys are not set up on this site, so a signature cannot be checked. Send the form without signing, or contact us.");
+            default ->
+                new Refusal(
+                        422,
+                        "signature.invalid",
+                        "Your signature could not be checked. Send the form again to sign it again; if this happens again, contact us.");
         };
     }
 }

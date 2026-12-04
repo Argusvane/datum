@@ -70,7 +70,12 @@ public interface SubmissionsContract extends HostContract {
             assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
             JsonNode verdict = reply.json();
             assertThat(verdict.path("accepted").asBoolean())
-                .as(control).isEqualTo(TckFixtures.golden().path("controls").path(control).path("accepted").asBoolean());
+                    .as(control)
+                    .isEqualTo(TckFixtures.golden()
+                            .path("controls")
+                            .path(control)
+                            .path("accepted")
+                            .asBoolean());
             if (control.equals("CTL-02")) {
                 assertThat(codes(verdict.path("errors"))).contains("required@name");
             }
@@ -89,19 +94,27 @@ public interface SubmissionsContract extends HostContract {
         for (JsonNode error : verdict.path("errors")) {
             assertThat(error.propertyNames()).as(error.toString()).isSubsetOf("field", "code", "message");
             assertThat(error.path("code").isString()).as(error.toString()).isTrue();
-            assertThat(error.has("field") && error.get("field").isNull()).as("field is left out, not null: " + error).isFalse();
+            assertThat(error.has("field") && error.get("field").isNull())
+                    .as("field is left out, not null: " + error)
+                    .isFalse();
         }
         if (verdict.has("notes")) {
             assertThat(verdict.get("notes").isArray()).as(verdict.toString()).isTrue();
-            assertThat(verdict.get("notes").size()).as("notes is left out when empty").isPositive();
+            assertThat(verdict.get("notes").size())
+                    .as("notes is left out when empty")
+                    .isPositive();
             for (JsonNode note : verdict.get("notes")) {
                 assertThat(note.propertyNames()).as(note.toString()).isSubsetOf("field", "code", "severity", "message");
                 assertThat(note.path("severity").asString()).as(note.toString()).isIn("warning", "info");
-                assertThat(note.has("field") && note.get("field").isNull()).as("field is left out, not null: " + note).isFalse();
+                assertThat(note.has("field") && note.get("field").isNull())
+                        .as("field is left out, not null: " + note)
+                        .isFalse();
             }
         }
         if (verdict.path("accepted").asBoolean()) {
-            assertThat(verdict.path("errors").size()).as("an accepted verdict has no blocking error").isZero();
+            assertThat(verdict.path("errors").size())
+                    .as("an accepted verdict has no blocking error")
+                    .isZero();
         }
     }
 
@@ -135,14 +148,18 @@ public interface SubmissionsContract extends HostContract {
         withPage.put("scope", "journey");
         withPage.put("pageId", "p1");
         Reply pageBesideJourney = http().postJson(url, withPage.toString());
-        assertThat(pageBesideJourney.status()).as("pageId with scope journey: " + pageBesideJourney).isEqualTo(400);
+        assertThat(pageBesideJourney.status())
+                .as("pageId with scope journey: " + pageBesideJourney)
+                .isEqualTo(400);
         assertThat(pageBesideJourney.json().has("accepted")).isFalse();
 
         ObjectNode noPage = TckFixtures.JSON.createObjectNode();
         noPage.set("document", document);
         noPage.put("scope", "page");
         Reply pageWithoutId = http().postJson(url, noPage.toString());
-        assertThat(pageWithoutId.status()).as("scope page with no pageId: " + pageWithoutId).isEqualTo(400);
+        assertThat(pageWithoutId.status())
+                .as("scope page with no pageId: " + pageWithoutId)
+                .isEqualTo(400);
     }
 
     @Test
@@ -152,7 +169,8 @@ public interface SubmissionsContract extends HostContract {
         assertThat(stale.status()).as(stale.toString()).isEqualTo(409);
         assertThat(stale.code()).isEqualTo("form.outdated");
 
-        Reply wrongType = http().post(target().api("/submissions"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8));
+        Reply wrongType =
+                http().post(target().api("/submissions"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8));
         assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
         assertThat(wrongType.code()).isEqualTo("unsupported_media_type");
 
@@ -190,15 +208,19 @@ public interface SubmissionsContract extends HostContract {
         assertThat(first.json().path("handled").asBoolean(true)).isFalse();
         assertThat(again.json().path("handled").asBoolean(false)).isTrue();
         // The first receipt again: the handler did not run.
-        assertThat(again.json().path("id").asString()).isEqualTo(first.json().path("id").asString());
-        assertThat(again.json().path("reference").asString()).isEqualTo(first.json().path("reference").asString());
-        assertThat(again.json().path("digest").asString()).isEqualTo(first.json().path("digest").asString());
+        assertThat(again.json().path("id").asString())
+                .isEqualTo(first.json().path("id").asString());
+        assertThat(again.json().path("reference").asString())
+                .isEqualTo(first.json().path("reference").asString());
+        assertThat(again.json().path("digest").asString())
+                .isEqualTo(first.json().path("digest").asString());
 
         // Another person with the same answers: another attempt, another record.
         Reply other = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
         assertThat(other.status()).as(other.toString()).isEqualTo(200);
         assertThat(other.json().path("handled").asBoolean(true)).isFalse();
-        assertThat(other.json().path("id").asString()).isNotEqualTo(first.json().path("id").asString());
+        assertThat(other.json().path("id").asString())
+                .isNotEqualTo(first.json().path("id").asString());
 
         // The first key with another document: refused, never answered with the first receipt.
         ObjectNode changed = values.deepCopy();

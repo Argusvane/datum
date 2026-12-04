@@ -61,8 +61,13 @@ public final class JdbcDefinitionSnapshotStore implements DefinitionSnapshotStor
             versionText = versionText.substring(0, 64);
         }
         try {
-            jdbc.update("INSERT INTO " + TABLE + " (form_key, sha256, version, definition, created) VALUES (?, ?, ?, ?, ?)",
-                key, sha256, versionText, CanonicalJson.serialize(definition), clock.millis());
+            jdbc.update(
+                    "INSERT INTO " + TABLE + " (form_key, sha256, version, definition, created) VALUES (?, ?, ?, ?, ?)",
+                    key,
+                    sha256,
+                    versionText,
+                    CanonicalJson.serialize(definition),
+                    clock.millis());
         } catch (DuplicateKeyException raced) {
             // Another node recorded the same hash between the check and the insert: the same bytes, so done.
         }
@@ -70,8 +75,11 @@ public final class JdbcDefinitionSnapshotStore implements DefinitionSnapshotStor
 
     @Override
     public Optional<ObjectNode> find(String key, String sha256) {
-        List<String> rows = jdbc.query("SELECT definition FROM " + TABLE + " WHERE form_key = ? AND sha256 = ?", (found, row) -> found.getString(1),
-            key, sha256);
+        List<String> rows = jdbc.query(
+                "SELECT definition FROM " + TABLE + " WHERE form_key = ? AND sha256 = ?",
+                (found, row) -> found.getString(1),
+                key,
+                sha256);
         if (rows.isEmpty() || rows.get(0) == null) {
             return Optional.empty();
         }

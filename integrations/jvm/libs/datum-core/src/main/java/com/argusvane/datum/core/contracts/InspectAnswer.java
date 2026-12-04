@@ -11,8 +11,8 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * {@link InspectFailure}. Chosen by the deserializer from {@code ok} and {@code op}.
  */
 @JsonDeserialize(using = InspectAnswer.Reader.class)
-public sealed interface InspectAnswer permits InspectPublicAnswer, InspectCheckAnswer, InspectInventoryAnswer,
-    InspectFailure {
+public sealed interface InspectAnswer
+        permits InspectPublicAnswer, InspectCheckAnswer, InspectInventoryAnswer, InspectFailure {
 
     /** Whether the program answered the op. */
     boolean ok();

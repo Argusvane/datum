@@ -16,8 +16,8 @@ public record EngineLimits(long minMemoryBytes, long maxMemoryBytes) {
             throw new IllegalArgumentException("The least memory budget is above zero: " + minMemoryBytes);
         }
         if (maxMemoryBytes < minMemoryBytes) {
-            throw new IllegalArgumentException("The largest memory budget (" + maxMemoryBytes + ") is not below the least ("
-                + minMemoryBytes + ").");
+            throw new IllegalArgumentException("The largest memory budget (" + maxMemoryBytes
+                    + ") is not below the least (" + minMemoryBytes + ").");
         }
     }
 }

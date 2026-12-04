@@ -27,9 +27,12 @@ class PasskeyChallengesTest {
         assertThat(issued.expires()).isEqualTo(clock.instant().getEpochSecond() + 300);
         // A token for another form, another account or another purpose is refused, and claims nothing.
         assertThat(challenges.claim(issued.token(), "register", "other", "")).isEmpty();
-        assertThat(challenges.claim(issued.token(), "register", "petition", "5")).isEmpty();
-        assertThat(challenges.claim(issued.token(), "register:amend", "petition", "")).isEmpty();
-        Optional<PasskeyChallenges.ClaimedChallenge> claimed = challenges.claim(issued.token(), "register", "petition", "");
+        assertThat(challenges.claim(issued.token(), "register", "petition", "5"))
+                .isEmpty();
+        assertThat(challenges.claim(issued.token(), "register:amend", "petition", ""))
+                .isEmpty();
+        Optional<PasskeyChallenges.ClaimedChallenge> claimed =
+                challenges.claim(issued.token(), "register", "petition", "");
         assertThat(claimed).isPresent();
         assertThat(claimed.get().challenge()).isEqualTo(Base64Url.decode(issued.challenge()));
         assertThat(claimed.get().userHandle()).isEqualTo("aGFuZGxl");
@@ -75,7 +78,10 @@ class PasskeyChallengesTest {
             reordered.set(name, original.get(name));
         }
         Optional<PasskeyChallenges.ClaimedChallenge> same = challenges.claim(
-            Base64Url.encode(JSON.writeValueAsString(reordered).getBytes(StandardCharsets.UTF_8)), "register", "petition", "");
+                Base64Url.encode(JSON.writeValueAsString(reordered).getBytes(StandardCharsets.UTF_8)),
+                "register",
+                "petition",
+                "");
         assertThat(same).isPresent();
         assertThat(same.get().challenge()).isEqualTo(Base64Url.decode(issued.challenge()));
     }
@@ -83,23 +89,38 @@ class PasskeyChallengesTest {
     @Test
     void anotherSecretMakesAnotherChallenge() {
         PasskeyChallenges.IssuedChallenge issued = challenges.issue("register", "petition", "", "h");
-        PasskeyChallenges other = new PasskeyChallenges("another host secret, thirty-two bytes".getBytes(StandardCharsets.UTF_8), clock,
-            new InMemoryChallengeClaims());
-        assertThat(other.claim(issued.token(), "register", "petition", "").orElseThrow().challenge())
-            .isNotEqualTo(Base64Url.decode(issued.challenge()));
+        PasskeyChallenges other = new PasskeyChallenges(
+                "another host secret, thirty-two bytes".getBytes(StandardCharsets.UTF_8),
+                clock,
+                new InMemoryChallengeClaims());
+        assertThat(other.claim(issued.token(), "register", "petition", "")
+                        .orElseThrow()
+                        .challenge())
+                .isNotEqualTo(Base64Url.decode(issued.challenge()));
     }
 
     @Test
     void tokensOfAnotherShapeAreRefused() {
-        for (String token : new String[] {"", "!!", Base64Url.encode("not json".getBytes(StandardCharsets.UTF_8)),
+        for (String token : new String[] {
+            "",
+            "!!",
+            Base64Url.encode("not json".getBytes(StandardCharsets.UTF_8)),
             Base64Url.encode("[]".getBytes(StandardCharsets.UTF_8)),
             json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\"}"),
-            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":\"" + clock.instant().getEpochSecond() + "\"}"),
-            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":" + clock.instant().getEpochSecond() + ".5}"),
-            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":0,\"h\":\"h\",\"n\":\"n\",\"t\":" + clock.instant().getEpochSecond() + "}"),
-            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":1,\"n\":\"n\",\"t\":" + clock.instant().getEpochSecond() + "}"),
-            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":99999999999999999999999}")}) {
-            assertThat(challenges.claim(token, "register", "petition", "")).as(token).isEmpty();
+            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":\""
+                    + clock.instant().getEpochSecond() + "\"}"),
+            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":"
+                    + clock.instant().getEpochSecond() + ".5}"),
+            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":0,\"h\":\"h\",\"n\":\"n\",\"t\":"
+                    + clock.instant().getEpochSecond() + "}"),
+            json("{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":1,\"n\":\"n\",\"t\":"
+                    + clock.instant().getEpochSecond() + "}"),
+            json(
+                    "{\"p\":\"register\",\"f\":\"petition\",\"u\":\"\",\"h\":\"h\",\"n\":\"n\",\"t\":99999999999999999999999}")
+        }) {
+            assertThat(challenges.claim(token, "register", "petition", ""))
+                    .as(token)
+                    .isEmpty();
         }
         assertThat(challenges.claim(null, "register", "petition", "")).isEmpty();
     }
@@ -107,15 +128,17 @@ class PasskeyChallengesTest {
     @Test
     void theSecretMustBeLongEnough() {
         assertThatThrownBy(() -> new PasskeyChallenges(new byte[31], clock, new InMemoryChallengeClaims()))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void inMemoryClaimsExpire() {
         InMemoryChallengeClaims claims = new InMemoryChallengeClaims();
         assertThat(claims.claim("n", clock.instant(), Duration.ofSeconds(360))).isTrue();
-        assertThat(claims.claim("n", clock.instant().plusSeconds(359), Duration.ofSeconds(360))).isFalse();
-        assertThat(claims.claim("n", clock.instant().plusSeconds(360), Duration.ofSeconds(360))).isTrue();
+        assertThat(claims.claim("n", clock.instant().plusSeconds(359), Duration.ofSeconds(360)))
+                .isFalse();
+        assertThat(claims.claim("n", clock.instant().plusSeconds(360), Duration.ofSeconds(360)))
+                .isTrue();
     }
 
     private static String json(String text) {

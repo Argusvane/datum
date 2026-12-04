@@ -64,7 +64,9 @@ public final class DatumMockMvc {
 
     /** Posts a JSON object to any path. */
     public ResultActions post(String path, ObjectNode body) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.post(path).contentType(MediaType.APPLICATION_JSON).content(DatumTestForms.bytes(body)));
+        return mvc.perform(MockMvcRequestBuilders.post(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(DatumTestForms.bytes(body)));
     }
 
     /** Gets any path. */
@@ -86,7 +88,8 @@ public final class DatumMockMvc {
         String name = group.startsWith("datum-") ? group : "datum-" + group;
         var response = get(DatumApiDocs.url(name)).andReturn().getResponse();
         if (response.getStatus() != 200) {
-            throw new AssertionError("GET " + DatumApiDocs.url(name) + " answered " + response.getStatus() + ": is springdoc on the class path and the group defined?");
+            throw new AssertionError("GET " + DatumApiDocs.url(name) + " answered " + response.getStatus()
+                    + ": is springdoc on the class path and the group defined?");
         }
         return response.getContentAsString();
     }

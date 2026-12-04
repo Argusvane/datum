@@ -30,7 +30,10 @@ final class SingleFlight<V> {
         // Maintenance (the eviction that keeps the bound) runs on the writing thread, not on the common pool:
         // a bound a reader cannot observe until some other thread gets around to it is no bound, and a test
         // that fills the cache past it would see every key still present on a one-core runner.
-        this.cache = Caffeine.newBuilder().maximumSize(maxEntries).executor(Runnable::run).buildAsync();
+        this.cache = Caffeine.newBuilder()
+                .maximumSize(maxEntries)
+                .executor(Runnable::run)
+                .buildAsync();
     }
 
     /** The cached value, else the one {@code compute} makes (once for all concurrent callers). */

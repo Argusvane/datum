@@ -33,6 +33,7 @@ class StackGuardRewriteTest {
 
     /** A stack of {@code STACK_SIZE} bytes from TOP down, above one small {@code .rodata} segment at 1024. */
     private static final int TOP = 70656;
+
     private static final int FLOOR = TOP - StackGuardRewrite.STACK_SIZE;
     private static final int LOW = FLOOR + StackGuardRewrite.LEAF_ROOM;
 
@@ -42,27 +43,40 @@ class StackGuardRewriteTest {
     @BeforeAll
     void rewriteThePinnedGuest() throws IOException {
         String configured = System.getProperty("qjs.wasm.file");
-        pinned = Files.readAllBytes(configured != null && !configured.isBlank() ? Path.of(configured) : Path.of("target/qjs/qjs-wasi.wasm"));
+        pinned = Files.readAllBytes(
+                configured != null && !configured.isBlank()
+                        ? Path.of(configured)
+                        : Path.of("target/qjs/qjs-wasi.wasm"));
         guarded = StackGuardRewrite.rewrite(pinned);
     }
 
-    // -- the pinned guest ------------------------------------------------------------------------------------------------
+    // -- the pinned guest
+    // ------------------------------------------------------------------------------------------------
 
     @Test
     void thePinnedGuestIsRewrittenIntoTheModuleTheBuildCompiled() throws IOException {
         String configured = System.getProperty("qjs.guarded.file");
-        Path compiled = configured != null && !configured.isBlank() ? Path.of(configured) : Path.of("target/qjs/qjs-wasi-guarded.wasm");
-        assertThat(Files.readAllBytes(compiled)).as("the build compiles exactly the rewrite of the pinned bytes").isEqualTo(guarded.module());
-        assertThat(StackGuardRewrite.rewrite(pinned).module()).as("the rewrite depends on its input alone").isEqualTo(guarded.module());
+        Path compiled = configured != null && !configured.isBlank()
+                ? Path.of(configured)
+                : Path.of("target/qjs/qjs-wasi-guarded.wasm");
+        assertThat(Files.readAllBytes(compiled))
+                .as("the build compiles exactly the rewrite of the pinned bytes")
+                .isEqualTo(guarded.module());
+        assertThat(StackGuardRewrite.rewrite(pinned).module())
+                .as("the rewrite depends on its input alone")
+                .isEqualTo(guarded.module());
         Parser.parse(guarded.module());
     }
 
     @Test
     void thePinnedGuestsStackIsAWhole64KiBAboveItsStatics() {
         assertThat(guarded.top() - guarded.floor()).isEqualTo(64 * 1024);
-        assertThat(guarded.checks()).as("every function with a frame moves the stack pointer").isGreaterThan(1000);
+        assertThat(guarded.checks())
+                .as("every function with a frame moves the stack pointer")
+                .isGreaterThan(1000);
         assertThat(guarded.rodata()).isNotEmpty();
-        assertThat(guarded.rodata()).allSatisfy(segment -> assertThat(segment[0] + segment[1]).isLessThanOrEqualTo(guarded.floor()));
+        assertThat(guarded.rodata())
+                .allSatisfy(segment -> assertThat(segment[0] + segment[1]).isLessThanOrEqualTo(guarded.floor()));
     }
 
     @Test
@@ -96,7 +110,9 @@ class StackGuardRewriteTest {
                 assertThat(after.get(i)[0]).isEqualTo((byte) 10);
                 assertThat(after.get(i)).isNotEqualTo(kept.get(i));
             } else {
-                assertThat(after.get(i)).as("section %d is kept byte for byte", kept.get(i)[0]).isEqualTo(kept.get(i));
+                assertThat(after.get(i))
+                        .as("section %d is kept byte for byte", kept.get(i)[0])
+                        .isEqualTo(kept.get(i));
             }
         }
         assertThat(kept).anySatisfy(section -> assertThat(customName(section)).isEqualTo("name"));
@@ -109,18 +125,30 @@ class StackGuardRewriteTest {
         other[other.length - 1] ^= 1;
         Files.write(in, other);
         String sha256 = RuntimeTckAssets.sha256(pinned);
-        assertThatThrownBy(() -> StackGuardRewrite.main(new String[] {in.toString(), sha256, Integer.toString(pinned.length),
-            dir.resolve("out.wasm").toString(), dir.resolve("facts.properties").toString()}))
-            .isInstanceOf(IllegalStateException.class).hasMessageContaining("is not the pinned qjs-wasi.wasm");
+        assertThatThrownBy(() -> StackGuardRewrite.main(new String[] {
+                    in.toString(),
+                    sha256,
+                    Integer.toString(pinned.length),
+                    dir.resolve("out.wasm").toString(),
+                    dir.resolve("facts.properties").toString()
+                }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is not the pinned qjs-wasi.wasm");
         assertThat(dir.resolve("out.wasm")).doesNotExist();
 
         Files.write(in, pinned);
-        StackGuardRewrite.main(new String[] {in.toString(), sha256, Integer.toString(pinned.length), dir.resolve("out.wasm").toString(),
-            dir.resolve("facts.properties").toString()});
+        StackGuardRewrite.main(new String[] {
+            in.toString(),
+            sha256,
+            Integer.toString(pinned.length),
+            dir.resolve("out.wasm").toString(),
+            dir.resolve("facts.properties").toString()
+        });
         assertThat(Files.readAllBytes(dir.resolve("out.wasm"))).isEqualTo(guarded.module());
     }
 
-    // -- small modules ---------------------------------------------------------------------------------------------------
+    // -- small modules
+    // ---------------------------------------------------------------------------------------------------
 
     @Test
     void theLayoutAndTheCheckedWritesAreReadFromTheModule() {
@@ -128,14 +156,18 @@ class StackGuardRewriteTest {
         assertThat(small.floor()).isEqualTo(FLOOR);
         assertThat(small.top()).isEqualTo(TOP);
         assertThat(small.checks()).isEqualTo(4);
-        assertThat(small.rodata()).singleElement().satisfies(segment -> assertThat(segment).containsExactly(1024, 8));
+        assertThat(small.rodata())
+                .singleElement()
+                .satisfies(segment -> assertThat(segment).containsExactly(1024, 8));
     }
 
     @Test
     void aMoveInsideTheStackIsKept() {
         Instance instance = instantiate(new Small().build());
         assertThat(call(instance, "push", 1000)).isEqualTo(TOP - 1000);
-        assertThat(call(instance, "push", TOP - 1000 - LOW)).as("down to the leaf room exactly").isEqualTo(LOW);
+        assertThat(call(instance, "push", TOP - 1000 - LOW))
+                .as("down to the leaf room exactly")
+                .isEqualTo(LOW);
         call(instance, "set", TOP);
         assertThat(call(instance, "push", 0)).isEqualTo(TOP);
         assertThat(instance.memory().read(FLOOR)).as("the canary is untouched").isEqualTo((byte) 0xA5);
@@ -151,9 +183,12 @@ class StackGuardRewriteTest {
     })
     void aMoveOutOfTheStackTrapsAndMarksTheCanary(String name, String function, int argument) {
         Instance instance = instantiate(new Small().build());
-        assertThatThrownBy(() -> call(instance, function, argument)).isInstanceOf(WasmEngineException.class)
-            .hasMessageContaining("unreachable");
-        assertThat(instance.memory().read(FLOOR)).as("the check marks the canary before it traps").isZero();
+        assertThatThrownBy(() -> call(instance, function, argument))
+                .isInstanceOf(WasmEngineException.class)
+                .hasMessageContaining("unreachable");
+        assertThat(instance.memory().read(FLOOR))
+                .as("the check marks the canary before it traps")
+                .isZero();
         assertThat(call(instance, "push", 0)).as("the pointer was never moved").isEqualTo(TOP);
     }
 
@@ -166,7 +201,8 @@ class StackGuardRewriteTest {
     @Test
     void aModuleTheRewriteCannotReadExactlyIsRefused() {
         assertThatThrownBy(() -> StackGuardRewrite.rewrite("not wasm".getBytes(StandardCharsets.UTF_8)))
-            .isInstanceOf(StackGuardRewrite.UnguardableException.class).hasMessageContaining("not a wasm module");
+                .isInstanceOf(StackGuardRewrite.UnguardableException.class)
+                .hasMessageContaining("not a wasm module");
         Small unnamed = new Small();
         unnamed.names = false;
         assertRefused(unnamed, "no global is named __stack_pointer");
@@ -180,7 +216,8 @@ class StackGuardRewriteTest {
         crowded.dataAt = FLOOR - 4;
         assertRefused(crowded, "below the end of the static data");
         Small simd = new Small();
-        simd.extra = new byte[] {(byte) 0xFD, 0x0C, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x1A}; // v128.const 0, drop
+        simd.extra = new byte[] {(byte) 0xFD, 0x0C, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x1A
+        }; // v128.const 0, drop
         assertRefused(simd, "an instruction the rewrite does not know: 0xfd");
         Small trailing = new Small();
         trailing.trailing = true;
@@ -191,12 +228,15 @@ class StackGuardRewriteTest {
     }
 
     private static void assertRefused(Small module, String why) {
-        assertThatThrownBy(() -> StackGuardRewrite.rewrite(module.build())).isInstanceOf(StackGuardRewrite.UnguardableException.class)
-            .hasMessageContaining(why);
+        assertThatThrownBy(() -> StackGuardRewrite.rewrite(module.build()))
+                .isInstanceOf(StackGuardRewrite.UnguardableException.class)
+                .hasMessageContaining(why);
     }
 
     private static Instance instantiate(byte[] module) {
-        Instance instance = Instance.builder(Parser.parse(StackGuardRewrite.rewrite(module).module())).build();
+        Instance instance = Instance.builder(
+                        Parser.parse(StackGuardRewrite.rewrite(module).module()))
+                .build();
         Memory memory = instance.memory();
         for (int at = FLOOR; at < FLOOR + 4096; at++) {
             memory.writeByte(at, (byte) 0xA5);
@@ -227,41 +267,101 @@ class StackGuardRewriteTest {
             Out module = new Out();
             module.raw(0, 'a', 's', 'm', 1, 0, 0, 0);
             // types: (i32)->(i32), (i32)->(), ()->(), (i32)->(i64)
-            module.section(1, new Out().u(4).raw(0x60, 1, 0x7F, 1, 0x7F).raw(0x60, 1, 0x7F, 0).raw(0x60, 0, 0).raw(0x60, 1, 0x7F, 1, 0x7E));
+            module.section(
+                    1,
+                    new Out()
+                            .u(4)
+                            .raw(0x60, 1, 0x7F, 1, 0x7F)
+                            .raw(0x60, 1, 0x7F, 0)
+                            .raw(0x60, 0, 0)
+                            .raw(0x60, 1, 0x7F, 1, 0x7E));
             module.section(3, new Out().u(4).u(0).u(1).u(2).u(3));
             module.section(5, new Out().u(1).raw(0).u(2));
-            module.section(6, new Out().u(1).raw(0x7F, mutable ? 1 : 0, 0x41).s(TOP).raw(0x0B));
-            Out exports = new Out().u(exportPointer ? 6 : 5).name("push").raw(0).u(0).name("set").raw(0).u(1).name("_start").raw(0).u(2)
-                .name("framed").raw(0).u(3).name("memory").raw(2).u(0);
+            module.section(
+                    6, new Out().u(1).raw(0x7F, mutable ? 1 : 0, 0x41).s(TOP).raw(0x0B));
+            Out exports = new Out()
+                    .u(exportPointer ? 6 : 5)
+                    .name("push")
+                    .raw(0)
+                    .u(0)
+                    .name("set")
+                    .raw(0)
+                    .u(1)
+                    .name("_start")
+                    .raw(0)
+                    .u(2)
+                    .name("framed")
+                    .raw(0)
+                    .u(3)
+                    .name("memory")
+                    .raw(2)
+                    .u(0);
             if (exportPointer) {
                 exports.name("sp").raw(3).u(0);
             }
             module.section(7, exports);
             int set = setsPointer ? 0x24 : 0x1A; // global.set 0, or drop
-            Out push = new Out().u(0).raw(0x23, 0, 0x20, 0, 0x6B, set).raw(setsPointer ? new int[] {0} : new int[0]).raw(0x23, 0);
+            Out push = new Out()
+                    .u(0)
+                    .raw(0x23, 0, 0x20, 0, 0x6B, set)
+                    .raw(setsPointer ? new int[] {0} : new int[0])
+                    .raw(0x23, 0);
             push.raw(extra).raw(0x0B);
             if (trailing) {
                 push.raw(0x01);
             }
-            Out setter = new Out().u(0).raw(0x20, 0).raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A}).raw(0x0B);
+            Out setter = new Out()
+                    .u(0)
+                    .raw(0x20, 0)
+                    .raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A})
+                    .raw(0x0B);
             Out start = new Out().u(0).raw(0x0B);
-            Out framed = new Out().u(2).u(1).raw(0x7E).u(1).raw(0x7D)
-                .raw(0x42, 7, 0x21, 1) // local.set 1 (i64.const 7)
-                .raw(0x43, 0, 0, 0xC0, 0x3F, 0x21, 2) // local.set 2 (f32.const 1.5)
-                .raw(0x23, 0, 0x41).s(64).raw(0x6B).raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A})
-                .raw(0x23, 0, 0x41).s(64).raw(0x6A).raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A})
-                .raw(0x20, 1, 0x20, 0, 0x20, 2, 0xA9, 0x6A, 0xAD, 0x7C, 0x0B);
+            Out framed = new Out()
+                    .u(2)
+                    .u(1)
+                    .raw(0x7E)
+                    .u(1)
+                    .raw(0x7D)
+                    .raw(0x42, 7, 0x21, 1) // local.set 1 (i64.const 7)
+                    .raw(0x43, 0, 0, 0xC0, 0x3F, 0x21, 2) // local.set 2 (f32.const 1.5)
+                    .raw(0x23, 0, 0x41)
+                    .s(64)
+                    .raw(0x6B)
+                    .raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A})
+                    .raw(0x23, 0, 0x41)
+                    .s(64)
+                    .raw(0x6A)
+                    .raw(setsPointer ? new int[] {0x24, 0} : new int[] {0x1A})
+                    .raw(0x20, 1, 0x20, 0, 0x20, 2, 0xA9, 0x6A, 0xAD, 0x7C, 0x0B);
             Out code = new Out().u(4);
             for (Out body : List.of(push, setter, start, framed)) {
                 code.u(body.size()).raw(body.bytes());
             }
             module.section(10, code);
             byte[] constant = "constant".getBytes(StandardCharsets.UTF_8);
-            module.section(11, new Out().u(1).u(0).raw(0x41).s(dataAt).raw(0x0B).u(constant.length).raw(constant));
+            module.section(
+                    11,
+                    new Out()
+                            .u(1)
+                            .u(0)
+                            .raw(0x41)
+                            .s(dataAt)
+                            .raw(0x0B)
+                            .u(constant.length)
+                            .raw(constant));
             if (names) {
                 Out globals = new Out().u(1).u(0).name("__stack_pointer");
                 Out data = new Out().u(1).u(0).name(".rodata");
-                module.section(0, new Out().name("name").raw(7).u(globals.size()).raw(globals.bytes()).raw(9).u(data.size()).raw(data.bytes()));
+                module.section(
+                        0,
+                        new Out()
+                                .name("name")
+                                .raw(7)
+                                .u(globals.size())
+                                .raw(globals.bytes())
+                                .raw(9)
+                                .u(data.size())
+                                .raw(data.bytes()));
             }
             module.section(0, new Out().name(".debug_info").raw(1, 2, 3));
             return module.bytes();

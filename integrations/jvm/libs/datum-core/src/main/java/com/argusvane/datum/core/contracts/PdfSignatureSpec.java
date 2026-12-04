@@ -16,22 +16,21 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfSignatureSpec(
-    String subFilter,
-    String digestAlgorithm,
-    JsonNode certify,
-    String field,
-    String name,
-    String reason,
-    String location,
-    String contactInfo,
-    JsonNode appearance,
-    Boolean timestamp,
-    Boolean required,
-    Integer placeholderBytes,
-    PdfSignatureCommitment commitment,
-    List<String> certificates,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String subFilter,
+        String digestAlgorithm,
+        JsonNode certify,
+        String field,
+        String name,
+        String reason,
+        String location,
+        String contactInfo,
+        JsonNode appearance,
+        Boolean timestamp,
+        Boolean required,
+        Integer placeholderBytes,
+        PdfSignatureCommitment commitment,
+        List<String> certificates,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfSignatureSpec {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

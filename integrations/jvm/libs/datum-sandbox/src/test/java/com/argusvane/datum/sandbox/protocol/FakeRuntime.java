@@ -2,7 +2,6 @@ package com.argusvane.datum.sandbox.protocol;
 
 import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +23,9 @@ final class FakeRuntime implements ProgramRunner {
 
         /** The nonce run.js would read, or null when stdin has none (a PDF run). */
         String nonce() {
-            return stdin.length() > 32 && stdin.charAt(32) == '\n' && Nonce.isValid(stdin.substring(0, 32)) ? stdin.substring(0, 32) : null;
+            return stdin.length() > 32 && stdin.charAt(32) == '\n' && Nonce.isValid(stdin.substring(0, 32))
+                    ? stdin.substring(0, 32)
+                    : null;
         }
 
         /** What the entry point reads. */
@@ -42,7 +43,8 @@ final class FakeRuntime implements ProgramRunner {
         }
     }
 
-    static final String PROBE_OK = "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
+    static final String PROBE_OK =
+            "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
 
     final List<Call> calls = new ArrayList<>();
     private final Function<Call, RunOutput> guest;
@@ -57,11 +59,15 @@ final class FakeRuntime implements ProgramRunner {
     }
 
     static boolean isProbe(Call call) {
-        return call.nonce() != null && call.inspect() && "datum-abi-probe".equals(call.input().path("definition").path("id").asString(""));
+        return call.nonce() != null
+                && call.inspect()
+                && "datum-abi-probe"
+                        .equals(call.input().path("definition").path("id").asString(""));
     }
 
     @Override
-    public synchronized RunOutput run(Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
+    public synchronized RunOutput run(
+            Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
         Call call = new Call(program, runScript, argv, new String(stdin, StandardCharsets.UTF_8), budget);
         calls.add(call);
         return guest.apply(call);

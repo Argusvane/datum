@@ -15,11 +15,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record IndexRow(
-    String path,
-    String delta,
-    JsonNode value,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String path,
+        String delta,
+        JsonNode value,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public IndexRow {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

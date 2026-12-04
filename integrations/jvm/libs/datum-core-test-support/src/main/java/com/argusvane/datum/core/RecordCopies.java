@@ -17,8 +17,7 @@ import java.util.Objects;
  */
 public final class RecordCopies {
 
-    private RecordCopies() {
-    }
+    private RecordCopies() {}
 
     /**
      * @param original a record with at least one component (usually {@code defaults()})
@@ -30,7 +29,8 @@ public final class RecordCopies {
         int changed = 0;
         for (RecordComponent component : type.getRecordComponents()) {
             String name = component.getName();
-            Method with = type.getMethod("with" + Character.toUpperCase(name.charAt(0)) + name.substring(1), component.getType());
+            Method with = type.getMethod(
+                    "with" + Character.toUpperCase(name.charAt(0)) + name.substring(1), component.getType());
             Object value = component.getAccessor().invoke(original);
             Object same = with.invoke(original, value);
             assertSameComponents(original, same, null);
@@ -47,7 +47,9 @@ public final class RecordCopies {
             } catch (InvocationTargetException refused) {
                 continue;
             }
-            assertThat(Objects.deepEquals(component.getAccessor().invoke(copy), other)).as(type.getSimpleName() + "." + name + " holds the new value").isTrue();
+            assertThat(Objects.deepEquals(component.getAccessor().invoke(copy), other))
+                    .as(type.getSimpleName() + "." + name + " holds the new value")
+                    .isTrue();
             assertSameComponents(original, copy, name);
             changed++;
         }
@@ -68,13 +70,17 @@ public final class RecordCopies {
         }
     }
 
-    private static void assertSameComponents(Object original, Object copy, String except) throws ReflectiveOperationException {
+    private static void assertSameComponents(Object original, Object copy, String except)
+            throws ReflectiveOperationException {
         for (RecordComponent component : original.getClass().getRecordComponents()) {
             if (component.getName().equals(except)) {
                 continue;
             }
-            assertThat(Objects.deepEquals(component.getAccessor().invoke(copy), component.getAccessor().invoke(original)))
-                .as(original.getClass().getSimpleName() + "." + component.getName() + " is kept").isTrue();
+            assertThat(Objects.deepEquals(
+                            component.getAccessor().invoke(copy),
+                            component.getAccessor().invoke(original)))
+                    .as(original.getClass().getSimpleName() + "." + component.getName() + " is kept")
+                    .isTrue();
         }
     }
 

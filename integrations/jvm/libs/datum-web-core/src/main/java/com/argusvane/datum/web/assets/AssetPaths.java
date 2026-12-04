@@ -14,8 +14,7 @@ import java.util.Optional;
  */
 final class AssetPaths {
 
-    private AssetPaths() {
-    }
+    private AssetPaths() {}
 
     /** The cleaned relative path, or empty for anything but plain {@code a/b/c.ext} segments. */
     static Optional<String> clean(String raw) {
@@ -33,8 +32,10 @@ final class AssetPaths {
             }
         }
         for (String segment : path.split("/", -1)) {
-            // A segment ending in a dot is refused too: a Windows file system (an exploded class path in a dev run) reads
-            // "x.js." as "x.js", which would slip past the exact-name checks of omitted and withheld files. Generated names never end in one.
+            // A segment ending in a dot is refused too: a Windows file system (an exploded class path in a dev run)
+            // reads
+            // "x.js." as "x.js", which would slip past the exact-name checks of omitted and withheld files. Generated
+            // names never end in one.
             if (segment.isEmpty() || segment.endsWith(".")) {
                 return Optional.empty();
             }

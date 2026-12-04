@@ -38,6 +38,7 @@ public class DatumPdfVerifyProperties {
 
     /** The cap in force: the property clamped to its bounds (the default when it was not set). Logs a WARN when it is moved. */
     public long toBytes() {
-        return PdfSettings.clampVerifyMaxBytes(configured && verifyMaxBytes != null ? Long.valueOf(verifyMaxBytes.toBytes()) : null);
+        return PdfSettings.clampVerifyMaxBytes(
+                configured && verifyMaxBytes != null ? Long.valueOf(verifyMaxBytes.toBytes()) : null);
     }
 }

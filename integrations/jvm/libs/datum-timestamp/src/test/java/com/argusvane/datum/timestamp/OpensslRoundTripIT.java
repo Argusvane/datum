@@ -42,7 +42,9 @@ class OpensslRoundTripIT {
     static void needsOpenssl() {
         boolean present;
         try {
-            Process process = new ProcessBuilder("openssl", "version").redirectErrorStream(true).start();
+            Process process = new ProcessBuilder("openssl", "version")
+                    .redirectErrorStream(true)
+                    .start();
             present = process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0;
         } catch (IOException | InterruptedException e) {
             present = false;
@@ -59,17 +61,21 @@ class OpensslRoundTripIT {
 
     // ---- helpers ----------------------------------------------------------------------------------------------
 
-    private record Run(int exit, String output) {
-    }
+    private record Run(int exit, String output) {}
 
     private Run openssl(boolean succeed, String... arguments) throws Exception {
         List<String> command = new ArrayList<>(List.of("openssl"));
         command.addAll(List.of(arguments));
-        Process process = new ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start();
+        Process process = new ProcessBuilder(command)
+                .directory(dir.toFile())
+                .redirectErrorStream(true)
+                .start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
         if (succeed) {
-            assertThat(process.exitValue()).as(String.join(" ", arguments) + ": " + output).isZero();
+            assertThat(process.exitValue())
+                    .as(String.join(" ", arguments) + ": " + output)
+                    .isZero();
         }
         return new Run(process.exitValue(), output);
     }
@@ -82,24 +88,41 @@ class OpensslRoundTripIT {
     private TsaKey tsaKey(String type, String extendedKeyUsage) throws Exception {
         String name = type + "-" + Integer.toHexString(extendedKeyUsage.hashCode());
         List<String> arguments = new ArrayList<>(List.of("req", "-x509", "-newkey"));
-        arguments.addAll(type.equals("rsa") ? List.of("rsa:2048") : List.of("ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"));
-        arguments.addAll(List.of("-nodes", "-keyout", name + ".key", "-out", name + ".crt", "-days", "30",
-            "-subj", "/O=Datum tests/CN=Datum test TSA " + type,
-            "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "extendedKeyUsage=" + extendedKeyUsage));
+        arguments.addAll(
+                type.equals("rsa") ? List.of("rsa:2048") : List.of("ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"));
+        arguments.addAll(List.of(
+                "-nodes",
+                "-keyout",
+                name + ".key",
+                "-out",
+                name + ".crt",
+                "-days",
+                "30",
+                "-subj",
+                "/O=Datum tests/CN=Datum test TSA " + type,
+                "-addext",
+                "basicConstraints=critical,CA:FALSE",
+                "-addext",
+                "extendedKeyUsage=" + extendedKeyUsage));
         openssl(arguments.toArray(String[]::new));
-        Files.copy(dir.resolve(name + ".crt"), dir.resolve("tsa.crt"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        return TsaKey.fromPem(Files.readString(dir.resolve(name + ".key")) + Files.readString(dir.resolve(name + ".crt")));
+        Files.copy(
+                dir.resolve(name + ".crt"), dir.resolve("tsa.crt"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return TsaKey.fromPem(
+                Files.readString(dir.resolve(name + ".key")) + Files.readString(dir.resolve(name + ".crt")));
     }
 
     private TimestampAuthority authority(TsaKey key, String policy, Duration accuracy) {
-        return new TimestampAuthority(TsaKeyMaterial.checked(key, Clock.systemUTC()), policy, accuracy, Clock.systemUTC(), log);
+        return new TimestampAuthority(
+                TsaKeyMaterial.checked(key, Clock.systemUTC()), policy, accuracy, Clock.systemUTC(), log);
     }
 
     /** Writes a request with openssl: -sha384, -no_nonce, -tspolicy ...; -cert unless "-nocert". */
     private byte[] query(String... options) throws Exception {
         List<String> list = new ArrayList<>(List.of(options));
         boolean cert = !list.remove("-nocert");
-        List<String> digest = new ArrayList<>(list.stream().filter(o -> List.of("-sha1", "-sha384", "-sha512").contains(o)).toList());
+        List<String> digest = new ArrayList<>(list.stream()
+                .filter(o -> List.of("-sha1", "-sha384", "-sha512").contains(o))
+                .toList());
         list.removeAll(digest);
         if (digest.isEmpty()) {
             digest.add("-sha256");
@@ -117,7 +140,8 @@ class OpensslRoundTripIT {
 
     private String verify(byte[] reply, boolean untrusted) throws Exception {
         Files.write(dir.resolve("r.tsr"), reply);
-        List<String> arguments = new ArrayList<>(List.of("ts", "-verify", "-in", "r.tsr", "-queryfile", "q.tsq", "-CAfile", "tsa.crt"));
+        List<String> arguments =
+                new ArrayList<>(List.of("ts", "-verify", "-in", "r.tsr", "-queryfile", "q.tsq", "-CAfile", "tsa.crt"));
         if (untrusted) {
             arguments.addAll(List.of("-untrusted", "tsa.crt"));
         }
@@ -164,18 +188,24 @@ class OpensslRoundTripIT {
         assertThat(text).contains("Serial number: 0x01");
         assertThat(text).containsPattern("Accuracy: 0x01 seconds");
         assertThat(text).contains("CN=Datum test TSA ec");
-        Matcher nonce = Pattern.compile("Nonce: (0x[0-9A-F]+)").matcher(openssl("ts", "-query", "-in", "q.tsq", "-text"));
+        Matcher nonce =
+                Pattern.compile("Nonce: (0x[0-9A-F]+)").matcher(openssl("ts", "-query", "-in", "q.tsq", "-text"));
         assertThat(nonce.find()).isTrue();
         assertThat(text).as("The nonce is echoed.").contains("Nonce: " + nonce.group(1));
 
         // Serials increase; every token is in the log, with no document.
         authority.respond(query("-sha384"), null);
-        assertThat(verify(authority.respond(query("-sha512"), null).body(), false)).contains("Verification: OK");
+        assertThat(verify(authority.respond(query("-sha512"), null).body(), false))
+                .contains("Verification: OK");
         authority.respond(query(), null);
         assertThat(text(authority.respond(query(), null).body())).contains("Serial number: 0x05");
         assertThat(log.recent(50)).extracting(TsaLogRecord::serial).containsExactly(5L, 4L, 3L, 2L, 1L);
-        assertThat(log.recent(50)).extracting(r -> r.entry().algorithm()).containsExactly("sha256", "sha256", "sha512", "sha384", "sha256");
-        assertThat(log.recent(1).get(0).entry().imprint()).isEqualTo(Fixtures.hex(TimestampQuery.digest("sha256", OPENSSL_DATA.getBytes(StandardCharsets.UTF_8))));
+        assertThat(log.recent(50))
+                .extracting(r -> r.entry().algorithm())
+                .containsExactly("sha256", "sha256", "sha512", "sha384", "sha256");
+        assertThat(log.recent(1).get(0).entry().imprint())
+                .isEqualTo(
+                        Fixtures.hex(TimestampQuery.digest("sha256", OPENSSL_DATA.getBytes(StandardCharsets.UTF_8))));
 
         // No certificate asked for: the token carries none, and verifies with the certificate given apart.
         reply = authority.respond(query("-nocert", "-no_nonce"), null).body();
@@ -195,7 +225,8 @@ class OpensslRoundTripIT {
     @Test
     void rsaKeysAndTheSelfSignedCertificate() throws Exception {
         TsaKey rsa = tsaKey("rsa", "critical,timeStamping");
-        assertThat(verify(authority(rsa, null, null).respond(query(), null).body(), false)).contains("Verification: OK");
+        assertThat(verify(authority(rsa, null, null).respond(query(), null).body(), false))
+                .contains("Verification: OK");
 
         TsaKey self = SelfSignedTsaCertificate.create("Example timestamp server (test)");
         assertThat(TsaCertificateRules.problem(self.leaf(), Instant.now())).isEmpty();
@@ -210,15 +241,21 @@ class OpensslRoundTripIT {
         // The PDF kernel's fixture certificate (RSA-2048, CN=Datum demo TSA).
         Files.write(dir.resolve("tsa.crt"), Fixtures.bytes("tsa.cert.pem"));
         TimestampAuthority authority = authority(Fixtures.key("tsa"), null, null);
-        for (String[] options : List.of(new String[] {}, new String[] {"-sha384"}, new String[] {"-sha512"}, new String[] {"-no_nonce"},
-            new String[] {"-sha384", "-no_nonce", "-nocert"}, new String[] {"-tspolicy", TimestampAuthority.DEFAULT_POLICY})) {
+        for (String[] options : List.of(
+                new String[] {},
+                new String[] {"-sha384"},
+                new String[] {"-sha512"},
+                new String[] {"-no_nonce"},
+                new String[] {"-sha384", "-no_nonce", "-nocert"},
+                new String[] {"-tspolicy", TimestampAuthority.DEFAULT_POLICY})) {
             byte[] reply = authority.respond(query(options), null).body();
             boolean untrusted = List.of(options).contains("-nocert");
             assertThat(verify(reply, untrusted)).as(String.join(" ", options)).contains("Verification: OK");
         }
         // The request openssl writes with -sha256 -cert -no_nonce is the one TimestampQuery writes (and the kernel).
         byte[] openssl = query("-no_nonce");
-        assertThat(Fixtures.hex(TimestampQuery.forData(OPENSSL_DATA.getBytes(StandardCharsets.UTF_8)))).isEqualTo(Fixtures.hex(openssl));
+        assertThat(Fixtures.hex(TimestampQuery.forData(OPENSSL_DATA.getBytes(StandardCharsets.UTF_8))))
+                .isEqualTo(Fixtures.hex(openssl));
     }
 
     @Test
@@ -243,21 +280,34 @@ class OpensslRoundTripIT {
         assertThat(text(garbage.body())).contains("Rejected");
 
         // An extension: none is accepted.
-        byte[] withExtension = Der.sequence(Der.integer(1),
-            Der.sequence(Der.sequence(Der.oid("2.16.840.1.101.3.4.2.1"), Der.nul()), Der.octetString(Fixtures.repeat(1, 32))),
-            Der.tlv(0xa0, Der.sequence(Der.oid("1.2.3.4"), Der.octetString(new byte[0]))));
-        assertThat(replyStatus(authority.respond(withExtension, null).body())).containsExactly(2, TimestampRefusal.FAIL_UNACCEPTED_EXTENSION);
+        byte[] withExtension = Der.sequence(
+                Der.integer(1),
+                Der.sequence(
+                        Der.sequence(Der.oid("2.16.840.1.101.3.4.2.1"), Der.nul()),
+                        Der.octetString(Fixtures.repeat(1, 32))),
+                Der.tlv(0xa0, Der.sequence(Der.oid("1.2.3.4"), Der.octetString(new byte[0]))));
+        assertThat(replyStatus(authority.respond(withExtension, null).body()))
+                .containsExactly(2, TimestampRefusal.FAIL_UNACCEPTED_EXTENSION);
         assertThat(text(authority.respond(withExtension, null).body())).contains("Rejected");
         // A digest of the wrong length.
-        byte[] shortDigest = Der.sequence(Der.integer(1), Der.sequence(Der.sequence(Der.oid("2.16.840.1.101.3.4.2.1")),
-            Der.octetString("short".getBytes(StandardCharsets.US_ASCII))));
-        assertThat(replyStatus(authority.respond(shortDigest, null).body())).containsExactly(2, TimestampRefusal.FAIL_BAD_DATA_FORMAT);
+        byte[] shortDigest = Der.sequence(
+                Der.integer(1),
+                Der.sequence(
+                        Der.sequence(Der.oid("2.16.840.1.101.3.4.2.1")),
+                        Der.octetString("short".getBytes(StandardCharsets.US_ASCII))));
+        assertThat(replyStatus(authority.respond(shortDigest, null).body()))
+                .containsExactly(2, TimestampRefusal.FAIL_BAD_DATA_FORMAT);
         assertThat(log.count()).as("No serial was taken for a refusal.").isZero();
 
         // No usable key: a system failure, 503.
-        TimestampAuthority keyless = new TimestampAuthority(() -> {
-            throw new TsaKeyException("The key store holds no private key.");
-        }, null, null, Clock.systemUTC(), log);
+        TimestampAuthority keyless = new TimestampAuthority(
+                () -> {
+                    throw new TsaKeyException("The key store holds no private key.");
+                },
+                null,
+                null,
+                Clock.systemUTC(),
+                log);
         TimestampReply failure = keyless.respond(query(), null);
         assertThat(failure.status()).isEqualTo(503);
         assertThat(replyStatus(failure.body())).containsExactly(2, TimestampRefusal.FAIL_SYSTEM_FAILURE);
@@ -269,14 +319,23 @@ class OpensslRoundTripIT {
     @Test
     void anUnavailableTimeSourceIsARejectionOpensslReads() throws Exception {
         TsaKey key = tsaKey("ec", "critical,timeStamping");
-        TimestampAuthority drifting = new TimestampAuthority(TsaKeyMaterial.checked(key, Clock.systemUTC()), null, null,
-            () -> TsaTimeSource.Reading.unavailable("the system clock is 5 s from the reference"), log, List.of(), List.of(),
-            DatumObservations.none());
+        TimestampAuthority drifting = new TimestampAuthority(
+                TsaKeyMaterial.checked(key, Clock.systemUTC()),
+                null,
+                null,
+                () -> TsaTimeSource.Reading.unavailable("the system clock is 5 s from the reference"),
+                log,
+                List.of(),
+                List.of(),
+                DatumObservations.none());
         byte[] query = query();
         TimestampReply reply = drifting.respond(query, null);
         assertThat(reply.status()).isEqualTo(503);
         assertThat(replyStatus(reply.body())).containsExactly(2, TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);
-        assertThat(text(reply.body())).contains("Rejected").contains("the TSA's time source is not available").contains("5 s from the reference");
+        assertThat(text(reply.body()))
+                .contains("Rejected")
+                .contains("the TSA's time source is not available")
+                .contains("5 s from the reference");
         assertThat(verify(reply.body(), false)).doesNotContain("Verification: OK");
         assertThat(log.count()).as("no serial for a refusal").isZero();
     }
@@ -291,8 +350,9 @@ class OpensslRoundTripIT {
         Files.write(dir.resolve("q.tsq"), TimestampQuery.forData(signature));
         for (String alg : List.of("sha256", "sha1")) {
             Files.writeString(dir.resolve("tsa.serial"), "01\n");
-            String config = Fixtures.text("tsa.cnf").replaceAll("(?m)^dir = .*$", "dir = .").replaceAll("(?m)^ess_cert_id_alg = .*$",
-                "ess_cert_id_alg = " + alg);
+            String config = Fixtures.text("tsa.cnf")
+                    .replaceAll("(?m)^dir = .*$", "dir = .")
+                    .replaceAll("(?m)^ess_cert_id_alg = .*$", "ess_cert_id_alg = " + alg);
             Files.writeString(dir.resolve("ts.cnf"), config);
             openssl("ts", "-reply", "-config", "ts.cnf", "-queryfile", "q.tsq", "-out", "r.tsr");
             TimestampToken token = TimestampToken.fromResponse(Files.readAllBytes(dir.resolve("r.tsr")));
@@ -308,8 +368,9 @@ class OpensslRoundTripIT {
         ReceiptStatement statement = new ReceiptStatement("petition", "PET-1", 1, Instant.now(), "sha256:abc", null);
         Files.write(dir.resolve("statement.json"), statement.bytes());
         Files.write(dir.resolve("r.tsr"), authority(key, null, null).stamp(statement.bytes(), "receipt"));
-        assertThat(openssl(false, "ts", "-verify", "-data", "statement.json", "-in", "r.tsr", "-CAfile", "tsa.crt").output())
-            .contains("Verification: OK");
+        assertThat(openssl(false, "ts", "-verify", "-data", "statement.json", "-in", "r.tsr", "-CAfile", "tsa.crt")
+                        .output())
+                .contains("Verification: OK");
     }
 
     @Test
@@ -322,13 +383,27 @@ class OpensslRoundTripIT {
         TimestampAuthority authority = authority(chain.key(), null, null);
         byte[] reply = authority.respond(query(), null).body();
         assertThat(TimestampToken.parse(reply).certificates()).hasSize(3);
-        assertThat(openssl(false, "ts", "-verify", "-in", write(reply), "-queryfile", "q.tsq", "-CAfile", "root.crt").output())
-            .contains("Verification: OK");
+        assertThat(openssl(false, "ts", "-verify", "-in", write(reply), "-queryfile", "q.tsq", "-CAfile", "root.crt")
+                        .output())
+                .contains("Verification: OK");
         reply = authority.respond(query("-nocert"), null).body();
-        assertThat(openssl(false, "ts", "-verify", "-in", write(reply), "-queryfile", "q.tsq", "-CAfile", "root.crt").output())
-            .doesNotContain("Verification: OK");
-        assertThat(openssl(false, "ts", "-verify", "-in", write(reply), "-queryfile", "q.tsq", "-CAfile", "root.crt", "-untrusted", "apart.crt").output())
-            .contains("Verification: OK");
+        assertThat(openssl(false, "ts", "-verify", "-in", write(reply), "-queryfile", "q.tsq", "-CAfile", "root.crt")
+                        .output())
+                .doesNotContain("Verification: OK");
+        assertThat(openssl(
+                                false,
+                                "ts",
+                                "-verify",
+                                "-in",
+                                write(reply),
+                                "-queryfile",
+                                "q.tsq",
+                                "-CAfile",
+                                "root.crt",
+                                "-untrusted",
+                                "apart.crt")
+                        .output())
+                .contains("Verification: OK");
     }
 
     @Test
@@ -337,7 +412,8 @@ class OpensslRoundTripIT {
         TsaKey key = TestCertificates.berBoolean();
         Files.writeString(dir.resolve("tsa.crt"), key.chainPem());
         byte[] reply = authority(key, null, null).respond(query(), null).body();
-        assertThat(TimestampToken.parse(reply).certificates().get(0).getEncoded()).isEqualTo(key.leaf().getEncoded());
+        assertThat(TimestampToken.parse(reply).certificates().get(0).getEncoded())
+                .isEqualTo(key.leaf().getEncoded());
         assertThat(verify(reply, false)).contains("Verification: OK");
     }
 
@@ -349,10 +425,13 @@ class OpensslRoundTripIT {
     @Test
     void certificatesRfc3161DoesNotAllowAreRefused() throws Exception {
         TsaKey extra = tsaKey("ec", "critical,timeStamping,codeSigning");
-        assertThat(TsaCertificateRules.problem(extra.leaf(), Instant.now())).hasValueSatisfying(p -> assertThat(p).contains("its only extended key usage"));
+        assertThat(TsaCertificateRules.problem(extra.leaf(), Instant.now()))
+                .hasValueSatisfying(p -> assertThat(p).contains("its only extended key usage"));
         TsaKey notCritical = tsaKey("ec", "timeStamping");
-        assertThat(TsaCertificateRules.problem(notCritical.leaf(), Instant.now())).hasValueSatisfying(p -> assertThat(p).contains("critical"));
+        assertThat(TsaCertificateRules.problem(notCritical.leaf(), Instant.now()))
+                .hasValueSatisfying(p -> assertThat(p).contains("critical"));
         // Held to the rules at every use: refused as no usable key.
-        assertThat(authority(notCritical, null, null).respond(query(), null).status()).isEqualTo(503);
+        assertThat(authority(notCritical, null, null).respond(query(), null).status())
+                .isEqualTo(503);
     }
 }

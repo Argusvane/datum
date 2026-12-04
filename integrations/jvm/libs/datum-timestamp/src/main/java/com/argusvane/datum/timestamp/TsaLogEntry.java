@@ -14,8 +14,14 @@ import java.util.Objects;
  * @param client the client that asked (a {@link TsaClient#id()}), or {@code null} for an open request or the host itself
  * @param channel who asked: {@code http} (a client of the server) or the host itself ({@code sealing}, {@code receipt}, ...)
  */
-public record TsaLogEntry(String genTime, String algorithm, String imprint, String policy, String fingerprint, String client,
-    String channel) {
+public record TsaLogEntry(
+        String genTime,
+        String algorithm,
+        String imprint,
+        String policy,
+        String fingerprint,
+        String client,
+        String channel) {
 
     public TsaLogEntry {
         Objects.requireNonNull(genTime, "genTime");

@@ -36,15 +36,37 @@ public class TestMvcController {
     }
 
     @PostMapping("submissions/test")
-    @Operation(operationId = "testSubmission", summary = "Dry run of a submission (for people who build)", description = "Runs every step but calls no handler, publishes no event and records no use; 200 carries the report whether the outcome is accepted or rejected. Off by default.",
-        requestBody = @RequestBody(required = true, content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        responses = {
-            @ApiResponse(responseCode = "200", description = "The report. Besides the verdict, the errors and the kept values it names four lists of component ids, each always present and empty when none apply: visibilitySkipped (fields whose own visibleWhen the server could not replay, treated as hidden for requiredness), clientDerived (answers worked out in the browser and kept as sent), clockDependent (components and pages whose rules read the clock) and serverRules (components whose server or server-secret rules the run applied).",
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-            @ApiResponse(responseCode = "404", description = "No such form (form.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody")))})
+    @Operation(
+            operationId = "testSubmission",
+            summary = "Dry run of a submission (for people who build)",
+            description =
+                    "Runs every step but calls no handler, publishes no event and records no use; 200 carries the report whether the outcome is accepted or rejected. Off by default.",
+            requestBody =
+                    @RequestBody(
+                            required = true,
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description =
+                                "The report. Besides the verdict, the errors and the kept values it names four lists of component ids, each always present and empty when none apply: visibilitySkipped (fields whose own visibleWhen the server could not replay, treated as hidden for requiredness), clientDerived (answers worked out in the browser and kept as sent), clockDependent (components and pages whose rules read the clock) and serverRules (components whose server or server-secret rules the run applied).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such form (form.notFound).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
+            })
     public ResponseEntity<byte[]> test(HttpServletRequest request) {
         SubmissionRequest view = SubmissionsMvcSupport.view(request);
         // 415, then the address limit, before a byte of the body is read: a body that never parses is counted too.

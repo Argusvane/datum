@@ -24,7 +24,9 @@ public class NullabilityTest {
     void theSpiPackagesAreNullMarked() {
         for (Class<?> inPackage : List.of(SandboxException.class, EngineInfo.class)) {
             Package spi = inPackage.getPackage();
-            assertThat(spi.isAnnotationPresent(NullMarked.class)).as("%s is @NullMarked", spi.getName()).isTrue();
+            assertThat(spi.isAnnotationPresent(NullMarked.class))
+                    .as("%s is @NullMarked", spi.getName())
+                    .isTrue();
         }
     }
 
@@ -43,10 +45,14 @@ public class NullabilityTest {
                 urls.add(Path.of(entry).toUri().toURL());
             }
         }
-        try (URLClassLoader isolated = new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
+        try (URLClassLoader isolated =
+                new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
             assertThatThrownBy(() -> isolated.loadClass("org.jspecify.annotations.Nullable"))
-                .as("the loader really has no JSpecify").isInstanceOf(ClassNotFoundException.class);
-            Object answer = isolated.loadClass(NullabilityTest.class.getName()).getMethod("withoutJspecify").invoke(null);
+                    .as("the loader really has no JSpecify")
+                    .isInstanceOf(ClassNotFoundException.class);
+            Object answer = isolated.loadClass(NullabilityTest.class.getName())
+                    .getMethod("withoutJspecify")
+                    .invoke(null);
             assertThat(answer).isEqualTo("BUSY/null");
         }
     }

@@ -28,8 +28,15 @@ class DatumSandboxLifecycleTest {
     }
 
     private DatumSandbox runtime(boolean failFast) {
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", failFast, 2, Duration.ofSeconds(1), 1, Duration.ZERO)).events(event -> { }).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", failFast, 2, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(event -> {})
+                .runLog(RunLog.slf4j())
+                .build();
         return runtime;
     }
 
@@ -38,8 +45,7 @@ class DatumSandboxLifecycleTest {
         // WebServerStartStopLifecycle is DEFAULT_PHASE - 2048, graceful shutdown DEFAULT_PHASE - 1024; Spring stops
         // the highest phase first.
         // The runtime is a plain class; the Spring lifecycle adapter carries the phase.
-        DatumSandboxLifecycle lifecycle =
-            new DatumSandboxLifecycle(runtime(true));
+        DatumSandboxLifecycle lifecycle = new DatumSandboxLifecycle(runtime(true));
         assertThat(lifecycle.getPhase()).isLessThan(SmartLifecycle.DEFAULT_PHASE - 2048);
         assertThat(lifecycle.isAutoStartup()).isTrue();
         assertThat(lifecycle.isRunning()).isFalse();
@@ -48,5 +54,4 @@ class DatumSandboxLifecycleTest {
         lifecycle.stop();
         assertThat(runtime.isRunning()).isFalse();
     }
-
 }

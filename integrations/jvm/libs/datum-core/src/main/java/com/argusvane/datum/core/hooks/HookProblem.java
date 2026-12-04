@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  *     digits, {@code . _ : -}, starting with a letter, at most 128
  * @param message host-worded text for a person, or null; never anything a guest printed
  */
-public record HookProblem(@Nullable String field, String code, @Nullable String message) {
+public record HookProblem(
+        @Nullable String field, String code, @Nullable String message) {
 
     /** What a code may hold: it is written into JSON bodies, logs and meter tags. */
     private static final Pattern CODE = Pattern.compile("[A-Za-z][A-Za-z0-9._:-]{0,127}");
@@ -20,8 +21,9 @@ public record HookProblem(@Nullable String field, String code, @Nullable String 
     public HookProblem {
         Objects.requireNonNull(code, "code");
         if (!CODE.matcher(code).matches()) {
-            throw new IllegalArgumentException("A hook's code holds letters, digits and . _ : - (starting with a letter, at most 128), not \""
-                + code + "\".");
+            throw new IllegalArgumentException(
+                    "A hook's code holds letters, digits and . _ : - (starting with a letter, at most 128), not \""
+                            + code + "\".");
         }
     }
 

@@ -65,7 +65,8 @@ public final class DatumHealthContributors {
                     Map<String, DatumHealthCheck> byName = new TreeMap<>();
                     for (DatumHealthCheck check : contributions.get()) {
                         if (byName.putIfAbsent(check.name(), check) != null) {
-                            throw new IllegalStateException("Two Datum health checks are named '" + check.name() + "': a name has one check.");
+                            throw new IllegalStateException(
+                                    "Two Datum health checks are named '" + check.name() + "': a name has one check.");
                         }
                     }
                     current = Collections.unmodifiableMap(byName);

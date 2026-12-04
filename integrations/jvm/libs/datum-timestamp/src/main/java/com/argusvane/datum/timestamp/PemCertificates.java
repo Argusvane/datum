@@ -20,12 +20,12 @@ import org.bouncycastle.openssl.PEMParser;
  */
 public final class PemCertificates {
 
-    private PemCertificates() {
-    }
+    private PemCertificates() {}
 
     private static final java.util.regex.Pattern BLOCK = java.util.regex.Pattern.compile(
-        "-----BEGIN ((?:X509 |TRUSTED )?CERTIFICATE)-----.*?-----END \\1-----", java.util.regex.Pattern.DOTALL);
-    private static final java.util.regex.Pattern BEGIN = java.util.regex.Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
+            "-----BEGIN ((?:X509 |TRUSTED )?CERTIFICATE)-----.*?-----END \\1-----", java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern BEGIN =
+            java.util.regex.Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
 
     /**
      * Every certificate in the text, in order; none for a null or certificate-free text.
@@ -37,8 +37,10 @@ public final class PemCertificates {
         if (pem == null) {
             return out;
         }
-        // Only certificate blocks are read; a block of any other type (a key, a CSR) is not this reader's concern and is
-        // skipped, as the old trust reader did. Lines are stripped first so an indented block is read, not dropped, and a
+        // Only certificate blocks are read; a block of any other type (a key, a CSR) is not this reader's concern and
+        // is
+        // skipped, as the old trust reader did. Lines are stripped first so an indented block is read, not dropped, and
+        // a
         // BEGIN line without its END (or a damaged body) fails rather than trusting fewer certificates in silence.
         String text = pem.lines().map(String::strip).collect(java.util.stream.Collectors.joining("\n"));
         java.util.regex.Matcher blocks = BLOCK.matcher(text);
@@ -50,9 +52,11 @@ public final class PemCertificates {
                 try (PEMParser parser = new PEMParser(new StringReader(blocks.group()))) {
                     Object item = parser.readObject();
                     if (!(item instanceof X509CertificateHolder holder)) {
-                        throw new IllegalArgumentException("The PEM text cannot be read: a certificate block is not a certificate.");
+                        throw new IllegalArgumentException(
+                                "The PEM text cannot be read: a certificate block is not a certificate.");
                     }
-                    out.add((X509Certificate) factory.generateCertificate(new ByteArrayInputStream(holder.getEncoded())));
+                    out.add((X509Certificate)
+                            factory.generateCertificate(new ByteArrayInputStream(holder.getEncoded())));
                 }
             }
         } catch (IOException | CertificateException e) {
@@ -64,7 +68,8 @@ public final class PemCertificates {
             begun++;
         }
         if (begun != found) {
-            throw new IllegalArgumentException("The PEM text cannot be read: a certificate block has no matching END line.");
+            throw new IllegalArgumentException(
+                    "The PEM text cannot be read: a certificate block has no matching END line.");
         }
         return out;
     }

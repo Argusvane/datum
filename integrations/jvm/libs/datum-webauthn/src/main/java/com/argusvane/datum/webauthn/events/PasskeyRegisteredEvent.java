@@ -17,5 +17,4 @@ import java.time.Instant;
  * @param origin how it was made: form or account
  * @param at when
  */
-public record PasskeyRegisteredEvent(String credentialId, String owner, String formKey, String origin, Instant at) {
-}
+public record PasskeyRegisteredEvent(String credentialId, String owner, String formKey, String origin, Instant at) {}

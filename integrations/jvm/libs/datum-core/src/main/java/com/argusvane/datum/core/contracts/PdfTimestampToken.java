@@ -15,9 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTimestampToken(
-    String token,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String token, @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfTimestampToken {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

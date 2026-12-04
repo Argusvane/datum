@@ -59,8 +59,7 @@ public final class DefinitionShape {
     /** A PDF layout id is part of its PDF's address (the layout a PDF request names), so it is a URL-safe word. */
     private static final Pattern LAYOUT_ID = Pattern.compile("^[A-Za-z0-9_.:-]{1,128}$");
 
-    private DefinitionShape() {
-    }
+    private DefinitionShape() {}
 
     /**
      * One finding: a stable code, where it is, a sentence for the author, and the limit when a cap was passed.
@@ -81,27 +80,37 @@ public final class DefinitionShape {
      */
     public static List<Finding> problemList(JsonNode definition) {
         if (definition == null || !definition.isObject()) {
-            return List.of(new Finding("definition.notRecord", "definition", "A form definition is a JSON object.", null));
+            return List.of(
+                    new Finding("definition.notRecord", "definition", "A form definition is a JSON object.", null));
         }
         List<Finding> problems = new ArrayList<>();
         for (String key : List.of("id", "version", "schemaVersion")) {
             JsonNode value = definition.get(key);
             if (value == null || !value.isString() || value.stringValue().isBlank()) {
-                problems.add(new Finding("definition." + key + ".invalid", "definition",
-                    "The definition needs a \"" + key + "\" string.", null));
+                problems.add(new Finding(
+                        "definition." + key + ".invalid",
+                        "definition",
+                        "The definition needs a \"" + key + "\" string.",
+                        null));
             }
         }
         JsonNode version = definition.get("version");
-        if (version != null && version.isString()
-            && version.stringValue().codePointCount(0, version.stringValue().length()) > MAX_VERSION_LENGTH) {
-            problems.add(new Finding("definition.version.tooLong", "definition",
-                "The version may be at most " + MAX_VERSION_LENGTH + " characters.", MAX_VERSION_LENGTH));
+        if (version != null
+                && version.isString()
+                && version.stringValue().codePointCount(0, version.stringValue().length()) > MAX_VERSION_LENGTH) {
+            problems.add(new Finding(
+                    "definition.version.tooLong",
+                    "definition",
+                    "The version may be at most " + MAX_VERSION_LENGTH + " characters.",
+                    MAX_VERSION_LENGTH));
         }
         JsonNode root = definition.get("root");
         if (root == null || !root.isObject()) {
-            problems.add(new Finding("definition.root.missing", "definition", "The definition needs a \"root\" component.", null));
+            problems.add(new Finding(
+                    "definition.root.missing", "definition", "The definition needs a \"root\" component.", null));
         } else if (!"form".equals(textOrNull(root.get("type")))) {
-            problems.add(new Finding("definition.root.type", "root", "The root component must have type \"form\".", null));
+            problems.add(
+                    new Finding("definition.root.type", "root", "The root component must have type \"form\".", null));
         } else {
             Capped components = new Capped(problems);
             walk(root, Where.root("root"), (node, where) -> {
@@ -116,7 +125,8 @@ public final class DefinitionShape {
                 if (type == null || !type.isString() || type.stringValue().isEmpty()) {
                     components.add(() -> {
                         String at = where.text();
-                        return new Finding("component.type.invalid", at, "A component at " + at + " has no type.", null);
+                        return new Finding(
+                                "component.type.invalid", at, "A component at " + at + " has no type.", null);
                     });
                 }
             });
@@ -138,8 +148,12 @@ public final class DefinitionShape {
             for (JsonNode layout : layouts.values()) {
                 String id = layout.isObject() ? textOrNull(layout.get("id")) : null;
                 if (id != null && !id.isEmpty() && !LAYOUT_ID.matcher(id).matches()) {
-                    layoutProblems.add(() -> new Finding("pdf.layout.invalid", "pdf", "The PDF layout id \"" + codePoints(id, LABEL_MAX)
-                        + "\" may hold only letters, digits, \"_\", \".\", \":\" and \"-\", at most 128: it is part of the PDF's address.", null));
+                    layoutProblems.add(() -> new Finding(
+                            "pdf.layout.invalid",
+                            "pdf",
+                            "The PDF layout id \"" + codePoints(id, LABEL_MAX)
+                                    + "\" may hold only letters, digits, \"_\", \".\", \":\" and \"-\", at most 128: it is part of the PDF's address.",
+                            null));
                 }
             }
         }
@@ -224,20 +238,26 @@ public final class DefinitionShape {
             case "definition.id.invalid" -> "The definition needs a \"id\" string.";
             case "definition.version.invalid" -> "The definition needs a \"version\" string.";
             case "definition.schemaVersion.invalid" -> "The definition needs a \"schemaVersion\" string.";
-            case "definition.version.tooLong" -> "The version may be at most " + (limit != null ? limit : MAX_VERSION_LENGTH) + " characters.";
+            case "definition.version.tooLong" ->
+                "The version may be at most " + (limit != null ? limit : MAX_VERSION_LENGTH) + " characters.";
             case "definition.root.type" -> "The root component must have type \"form\".";
-            case "definition.tooDeep" -> "Components nest more than " + DefinitionDepth.MAX_COMPONENT_DEPTH + " levels deep (at " + at
-                + "): the validator reads at most " + DefinitionDepth.MAX_COMPONENT_DEPTH + ".";
+            case "definition.tooDeep" ->
+                "Components nest more than " + DefinitionDepth.MAX_COMPONENT_DEPTH + " levels deep (at " + at
+                        + "): the validator reads at most " + DefinitionDepth.MAX_COMPONENT_DEPTH + ".";
             case "definition.tooManyComponents" -> {
                 int cap = limit != null ? limit : MAX_COMPONENTS;
                 yield "The definition has more than " + cap + " components: a form may have at most " + cap + ".";
             }
-            case "option.tooMany" -> "The component at " + at + " has more than " + (limit != null ? limit : MAX_OPTIONS_PER_COMPONENT)
-                + " inline options: put long lists in a data source.";
-            case "option.total.tooMany" -> "The definition has more than " + (limit != null ? limit : MAX_OPTIONS_TOTAL) + " inline options in all.";
+            case "option.tooMany" ->
+                "The component at " + at + " has more than " + (limit != null ? limit : MAX_OPTIONS_PER_COMPONENT)
+                        + " inline options: put long lists in a data source.";
+            case "option.total.tooMany" ->
+                "The definition has more than " + (limit != null ? limit : MAX_OPTIONS_TOTAL)
+                        + " inline options in all.";
             // A host-only code: the kernel's sentence.
             case "definition.problemsTruncated" -> "More problems were found than are listed.";
-            default -> (message != null && !message.isEmpty() ? message : code) + (at.isEmpty() ? "" : " (at " + at + ")");
+            default ->
+                (message != null && !message.isEmpty() ? message : code) + (at.isEmpty() ? "" : " (at " + at + ")");
         };
     }
 
@@ -271,7 +291,9 @@ public final class DefinitionShape {
     /** The types a definition uses that nothing this host knows draws, sorted. */
     public static List<String> unknownTypes(JsonNode definition, List<String> known) {
         Set<String> knownSet = Set.copyOf(known);
-        return types(definition).stream().filter(type -> !knownSet.contains(type)).toList();
+        return types(definition).stream()
+                .filter(type -> !knownSet.contains(type))
+                .toList();
     }
 
     /**
@@ -338,7 +360,8 @@ public final class DefinitionShape {
             int index = 0;
             for (JsonNode child : slot.getValue().values()) {
                 if (child.isObject()) {
-                    Step step = new Step(child, where.child(slot.getKey(), textOrNull(child.get("id")), index), level + 1);
+                    Step step =
+                            new Step(child, where.child(slot.getKey(), textOrNull(child.get("id")), index), level + 1);
                     if (reversed) {
                         next.add(step);
                     } else {
@@ -356,8 +379,7 @@ public final class DefinitionShape {
     }
 
     /** What {@link #depth} found: the first component past the depth limit, or null. */
-    record Depth(Where tooDeep) {
-    }
+    record Depth(Where tooDeep) {}
 
     /**
      * datum-core's {@code DefinitionDepth.tooDeep}: the first component, in its stack order (the last child first)
@@ -391,8 +413,7 @@ public final class DefinitionShape {
     }
 
     /** A component waiting in a walk: the node, where it is, and its level (the root is 1 where levels count). */
-    record Step(JsonNode node, Where where, int level) {
-    }
+    record Step(JsonNode node, Where where, int level) {}
 
     /**
      * A component's location, {@code root > slot > id > slot > #index}, kept as a link to its parent and written
@@ -458,8 +479,11 @@ public final class DefinitionShape {
                 kept++;
             } else if (!truncated) {
                 truncated = true;
-                into.add(new Finding("definition.problemsTruncated", "definition",
-                    describe("definition.problemsTruncated", "", MAX_PROBLEMS, null), MAX_PROBLEMS));
+                into.add(new Finding(
+                        "definition.problemsTruncated",
+                        "definition",
+                        describe("definition.problemsTruncated", "", MAX_PROBLEMS, null),
+                        MAX_PROBLEMS));
             }
         }
     }

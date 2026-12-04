@@ -24,8 +24,7 @@ public final class TestAssets {
 
     public static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private TestAssets() {
-    }
+    private TestAssets() {}
 
     /** The monorepo root: {@code -Ddatum.repo}, else the first directory up from the working directory that holds packages/pdf-kernel. */
     public static Path repo() {
@@ -45,7 +44,8 @@ public final class TestAssets {
     /** A file of {@code packages/pdf-kernel/tests/fixtures/}. */
     public static byte[] kernelFixture(String relative) {
         try {
-            return Files.readAllBytes(repo().resolve("packages/pdf-kernel/tests/fixtures").resolve(relative));
+            return Files.readAllBytes(
+                    repo().resolve("packages/pdf-kernel/tests/fixtures").resolve(relative));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -84,7 +84,8 @@ public final class TestAssets {
 
     /** The PDF program datum-programs ships, or null when the assets are not built. */
     public static Program pdfProgram() {
-        try (InputStream in = TestAssets.class.getClassLoader().getResourceAsStream("META-INF/datum/programs/datum-pdf-program.js")) {
+        try (InputStream in =
+                TestAssets.class.getClassLoader().getResourceAsStream("META-INF/datum/programs/datum-pdf-program.js")) {
             return in == null ? null : Program.of(Program.Kind.PDF, in.readAllBytes());
         } catch (IOException e) {
             throw new UncheckedIOException(e);

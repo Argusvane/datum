@@ -3,8 +3,10 @@ package com.argusvane.datum.forms.web;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = FormsFluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = FormsFluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"spring.main.web-application-type=reactive"})
 class FluxFormsOffTest extends FormsOffContract {
 
     @LocalServerPort

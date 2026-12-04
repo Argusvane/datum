@@ -29,14 +29,16 @@ public abstract class JdbcPasskeysContract extends PasskeysContract {
         assertThat(context.getBean(PasskeyRepository.class)).isInstanceOf(JdbcPasskeyRepository.class);
         assertThat(context.getBean(PasskeyUseStore.class)).isInstanceOf(JdbcPasskeyUseStore.class);
         assertThat(context.getBean(ChallengeClaims.class)).isInstanceOf(JdbcChallengeClaims.class);
-        assertThat(context.getEnvironment().getProperty("datum.webauthn.allow-memory-stores", "false")).isEqualTo("false");
+        assertThat(context.getEnvironment().getProperty("datum.webauthn.allow-memory-stores", "false"))
+                .isEqualTo("false");
     }
 
     @Test
     void aTestMovesWhenThePasskeyWasLastUsed() {
         Authenticator authenticator = new Authenticator();
         String id = registered(authenticator, "petition", "shafi");
-        var challenge = post("/passkeys/" + id + "/check-challenge", new byte[0], "shafi").json();
+        var challenge = post("/passkeys/" + id + "/check-challenge", new byte[0], "shafi")
+                .json();
         var posted = JSON.createObjectNode();
         posted.put("token", challenge.get("token").asString());
         posted.set("assertion", authenticator.assertionFor(challenge, java.util.Map.of("counter", 7L)));
@@ -45,6 +47,12 @@ public abstract class JdbcPasskeysContract extends PasskeysContract {
         var stored = context.getBean(PasskeyRepository.class).find(id).orElseThrow();
         assertThat(stored.lastUsed()).isNotNull();
         assertThat(stored.signCount()).isEqualTo(7);
-        assertThat(get("/passkeys", "shafi").json().get("passkeys").get(0).get("lastUsed").asString()).isNotEmpty();
+        assertThat(get("/passkeys", "shafi")
+                        .json()
+                        .get("passkeys")
+                        .get(0)
+                        .get("lastUsed")
+                        .asString())
+                .isNotEmpty();
     }
 }

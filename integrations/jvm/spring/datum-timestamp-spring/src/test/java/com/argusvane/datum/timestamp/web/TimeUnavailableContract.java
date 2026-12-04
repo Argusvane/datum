@@ -36,8 +36,12 @@ public abstract class TimeUnavailableContract extends TsaContract {
         assertThat(reply.type()).isEqualTo("application/timestamp-reply");
         TimeStampResponse response = parse(reply);
         assertThat(response.getStatus()).isEqualTo(2);
-        assertThat(response.getFailInfo().intValue()).isEqualTo(PKIFailureInfo.timeNotAvailable).isEqualTo(bcMask(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE));
-        assertThat(response.getStatusString()).contains("time source is not available").contains("4 s from the reference");
+        assertThat(response.getFailInfo().intValue())
+                .isEqualTo(PKIFailureInfo.timeNotAvailable)
+                .isEqualTo(bcMask(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE));
+        assertThat(response.getStatusString())
+                .contains("time source is not available")
+                .contains("4 s from the reference");
         assertThat(events.refused).isNotEmpty();
         TimestampRefusedEvent event = events.refused.get(events.refused.size() - 1);
         assertThat(event.failInfo()).isEqualTo(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);

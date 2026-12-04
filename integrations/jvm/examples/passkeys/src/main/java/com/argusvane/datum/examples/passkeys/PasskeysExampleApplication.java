@@ -36,8 +36,13 @@ public class PasskeysExampleApplication {
     SubmissionHandler petitionHandler() {
         AtomicInteger sequence = new AtomicInteger();
         return (AcceptedSubmission submission) -> {
-            String reference = "%s-%04d".formatted(submission.formKey().toUpperCase(Locale.ROOT), sequence.incrementAndGet());
-            LOG.info("Accepted {} (digest {}, signature {}).", reference, submission.digest(), submission.signature().status());
+            String reference =
+                    "%s-%04d".formatted(submission.formKey().toUpperCase(Locale.ROOT), sequence.incrementAndGet());
+            LOG.info(
+                    "Accepted {} (digest {}, signature {}).",
+                    reference,
+                    submission.digest(),
+                    submission.signature().status());
             return new SubmissionReceipt(UUID.randomUUID().toString(), reference, null);
         };
     }

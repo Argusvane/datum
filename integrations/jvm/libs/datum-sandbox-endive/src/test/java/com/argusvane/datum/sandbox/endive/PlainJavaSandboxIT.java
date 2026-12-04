@@ -21,8 +21,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class PlainJavaSandboxIT {
 
-    private static final String GOOD = "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
-        + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
+    private static final String GOOD =
+            "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
+                    + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
 
     /** The same answer with the required name left empty. */
     private static final String BAD = GOOD.replace("\"name\":\"Ada Lovelace\"", "\"name\":\"\"");
@@ -38,32 +39,43 @@ class PlainJavaSandboxIT {
 
     private static List<String> blocking(SandboxResult result) {
         return result.outcome().path("errors").values().stream()
-            .filter(error -> "error".equals(error.path("severity").asString("error")))
-            .map(error -> error.path("code").asString() + "@" + error.path("componentId").asString()).toList();
+                .filter(error -> "error".equals(error.path("severity").asString("error")))
+                .map(error -> error.path("code").asString() + "@"
+                        + error.path("componentId").asString())
+                .toList();
     }
 
     private static Set<String> liveDatumThreads() {
-        return Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.isAlive() && thread.getName().startsWith("datum-"))
-            .map(Thread::getName).collect(Collectors.toSet());
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.isAlive() && thread.getName().startsWith("datum-"))
+                .map(Thread::getName)
+                .collect(Collectors.toSet());
     }
 
     @Test
     void aPlainJavaHostValidatesWithNoFramework() throws Exception {
-        assertThatThrownBy(() -> Class.forName("org.springframework.context.ApplicationContext")).as("no Spring here")
-            .isInstanceOf(ClassNotFoundException.class);
+        assertThatThrownBy(() -> Class.forName("org.springframework.context.ApplicationContext"))
+                .as("no Spring here")
+                .isInstanceOf(ClassNotFoundException.class);
         Set<String> before = liveDatumThreads();
         JsonNode form = RuntimeTckAssets.fixture("fixture-form.json");
 
         try (DatumSandbox sandbox = DatumSandbox.builder().build()) {
             sandbox.start();
-            assertThat(blocking(sandbox.sandbox().validate(context(form, GOOD), List.of(), false))).isEmpty();
-            assertThat(blocking(sandbox.sandbox().validate(context(form, BAD), List.of(), false))).containsExactly("required@name");
+            assertThat(blocking(sandbox.sandbox().validate(context(form, GOOD), List.of(), false)))
+                    .isEmpty();
+            assertThat(blocking(sandbox.sandbox().validate(context(form, BAD), List.of(), false)))
+                    .containsExactly("required@name");
 
             assertThat(sandbox.status().isUp()).isTrue();
             assertThat(sandbox.status().details()).containsEntry("state", "UP").containsEntry("engine", "endive");
-            assertThat(sandbox.explain().toString()).startsWith("Datum sandbox settings:").contains("datum.runtime.engine = endive (default)");
+            assertThat(sandbox.explain().toString())
+                    .startsWith("Datum sandbox settings:")
+                    .contains("datum.runtime.engine = endive (default)");
         }
 
-        assertThat(liveDatumThreads()).as("the sandbox left no thread of its own").isSubsetOf(before);
+        assertThat(liveDatumThreads())
+                .as("the sandbox left no thread of its own")
+                .isSubsetOf(before);
     }
 }

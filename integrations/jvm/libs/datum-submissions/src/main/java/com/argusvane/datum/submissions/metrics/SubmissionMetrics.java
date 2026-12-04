@@ -29,7 +29,12 @@ public final class SubmissionMetrics {
     }
 
     public void rejected(SubmissionRejectedEvent event) {
-        meters.increment("datum.submissions", "form", event.formKey() == null ? "unknown" : event.formKey(), "status", "rejected");
+        meters.increment(
+                "datum.submissions",
+                "form",
+                event.formKey() == null ? "unknown" : event.formKey(),
+                "status",
+                "rejected");
     }
 
     public void throttled(SubmissionThrottledEvent event) {

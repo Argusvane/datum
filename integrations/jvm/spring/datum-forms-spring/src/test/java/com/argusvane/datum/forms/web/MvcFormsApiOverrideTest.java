@@ -16,16 +16,21 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /** An application's {@code FormsApi} bean replaces the binding's and keeps the forms capability. */
-@SpringBootTest(classes = {FormsMvcTestApp.class, MvcFormsApiOverrideTest.Mine.class}, properties = {
-    "datum.web.api.endpoints.definition=true", "spring.main.web-application-type=servlet"})
+@SpringBootTest(
+        classes = {FormsMvcTestApp.class, MvcFormsApiOverrideTest.Mine.class},
+        properties = {"datum.web.api.endpoints.definition=true", "spring.main.web-application-type=servlet"})
 class MvcFormsApiOverrideTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Mine {
 
         @Bean
-        FormsApi applicationApi(DefinitionService definitions, FormDefinitionRepository repository, TranslationCatalogStore translations,
-                                DataSourceOptions dataSources, DatumJsonMapper json) {
+        FormsApi applicationApi(
+                DefinitionService definitions,
+                FormDefinitionRepository repository,
+                TranslationCatalogStore translations,
+                DataSourceOptions dataSources,
+                DatumJsonMapper json) {
             return new FormsApi(definitions, repository, translations, dataSources, json, "private", "public");
         }
     }

@@ -29,8 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class SignedText {
 
-    private SignedText() {
-    }
+    private SignedText() {}
 
     /**
      * The signed text.

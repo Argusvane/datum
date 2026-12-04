@@ -16,5 +16,4 @@ package com.argusvane.datum.submissions.events;
  * @param accepted whether nothing in scope blocks
  * @param channel how the check came in ({@code http} for the route)
  */
-public record JourneyCheckedEvent(String formKey, String journeyId, String pageId, boolean accepted, String channel) {
-}
+public record JourneyCheckedEvent(String formKey, String journeyId, String pageId, boolean accepted, String channel) {}

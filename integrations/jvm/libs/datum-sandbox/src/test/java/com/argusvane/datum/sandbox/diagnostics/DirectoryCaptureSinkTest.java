@@ -57,7 +57,8 @@ class DirectoryCaptureSinkTest {
 
     private Path ownerOnly(String name) throws IOException {
         Path directory = temp.resolve(name);
-        Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        Files.createDirectory(
+                directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         return directory;
     }
 
@@ -69,7 +70,9 @@ class DirectoryCaptureSinkTest {
         DirectoryCaptureSink sink = new DirectoryCaptureSink(directory);
         assertThat(sink.open()).isEmpty();
         assertThat(mode(directory)).isEqualTo("rwx------");
-        assertThat(mode(directory.getParent())).as("a parent made for it is the user's alone too").isEqualTo("rwx------");
+        assertThat(mode(directory.getParent()))
+                .as("a parent made for it is the user's alone too")
+                .isEqualTo("rwx------");
 
         String id = Captures.id(1);
         long stored = sink.write(Captures.of(id, 1000));
@@ -88,7 +91,9 @@ class DirectoryCaptureSinkTest {
             onDisk += Files.size(capture.resolve(file));
         }
         assertThat(stored).isEqualTo(onDisk);
-        assertThat(names(directory)).as("no probe, partial or temporary file is left").containsExactly(id);
+        assertThat(names(directory))
+                .as("no probe, partial or temporary file is left")
+                .containsExactly(id);
     }
 
     @Test
@@ -104,7 +109,8 @@ class DirectoryCaptureSinkTest {
         Files.writeString(directory.resolve("notes.txt"), "the operator's");
 
         DirectoryCaptureSink second = new DirectoryCaptureSink(directory);
-        assertThat(second.open()).containsExactlyInAnyOrder(new RunCaptureSink.Stored(a, aBytes), new RunCaptureSink.Stored(b, bBytes));
+        assertThat(second.open())
+                .containsExactlyInAnyOrder(new RunCaptureSink.Stored(a, aBytes), new RunCaptureSink.Stored(b, bBytes));
         assertThat(second.incomplete()).isEqualTo(1);
     }
 
@@ -114,11 +120,15 @@ class DirectoryCaptureSinkTest {
     void aGroupReadableDirectoryIsRefused() throws IOException {
         Path directory = ownerOnly("group");
         Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwxr-x---"));
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
-            assertThat(e.property()).isEqualTo(DirectoryCaptureSink.PROPERTY);
-            assertThat(e.problem()).contains("rwxr-x---").contains("personal").doesNotContain("Exception");
-            assertThat(e.action()).contains("chmod 700");
-        });
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                .isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
+                    assertThat(e.property()).isEqualTo(DirectoryCaptureSink.PROPERTY);
+                    assertThat(e.problem())
+                            .contains("rwxr-x---")
+                            .contains("personal")
+                            .doesNotContain("Exception");
+                    assertThat(e.action()).contains("chmod 700");
+                });
         assertThat(names(directory)).as("nothing was written into it").isEmpty();
     }
 
@@ -127,8 +137,10 @@ class DirectoryCaptureSinkTest {
         for (String loose : List.of("rwx---r--", "rwx-----x", "rwx----w-", "rwxrwxrwx")) {
             Path directory = ownerOnly("world-" + loose.replace('-', '_'));
             Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString(loose));
-            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).as(loose).isInstanceOf(DatumConfigurationException.class)
-                .hasMessageContaining(loose);
+            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                    .as(loose)
+                    .isInstanceOf(DatumConfigurationException.class)
+                    .hasMessageContaining(loose);
             Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
             assertThat(names(directory)).isEmpty();
         }
@@ -138,20 +150,27 @@ class DirectoryCaptureSinkTest {
     void aSymlinkedDirectoryIsRefusedEvenWhenItPointsAtAGoodOne() throws IOException {
         Path real = ownerOnly("real");
         Path link = Files.createSymbolicLink(temp.resolve("link"), real);
-        assertThatThrownBy(() -> new DirectoryCaptureSink(link).open()).isInstanceOfSatisfying(DatumConfigurationException.class,
-            e -> assertThat(e.problem()).contains("symbolic link"));
+        assertThatThrownBy(() -> new DirectoryCaptureSink(link).open())
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        e -> assertThat(e.problem()).contains("symbolic link"));
         Path dangling = Files.createSymbolicLink(temp.resolve("dangling"), temp.resolve("nowhere"));
-        assertThatThrownBy(() -> new DirectoryCaptureSink(dangling).open()).isInstanceOf(DatumConfigurationException.class)
-            .hasMessageContaining("symbolic link");
-        assertThat(Files.exists(temp.resolve("nowhere"))).as("a dangling link is not followed to create its target").isFalse();
+        assertThatThrownBy(() -> new DirectoryCaptureSink(dangling).open())
+                .isInstanceOf(DatumConfigurationException.class)
+                .hasMessageContaining("symbolic link");
+        assertThat(Files.exists(temp.resolve("nowhere")))
+                .as("a dangling link is not followed to create its target")
+                .isFalse();
         assertThat(names(real)).isEmpty();
     }
 
     @Test
     void aFileInPlaceOfTheDirectoryIsRefused() throws IOException {
         Path file = Files.writeString(temp.resolve("a-file"), "not a directory");
-        assertThatThrownBy(() -> new DirectoryCaptureSink(file).open()).isInstanceOfSatisfying(DatumConfigurationException.class,
-            e -> assertThat(e.problem()).contains("is not a directory"));
+        assertThatThrownBy(() -> new DirectoryCaptureSink(file).open())
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        e -> assertThat(e.problem()).contains("is not a directory"));
         assertThat(Files.readString(file)).isEqualTo("not a directory");
     }
 
@@ -161,8 +180,10 @@ class DirectoryCaptureSinkTest {
         Path directory = ownerOnly("read-only");
         Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));
         try {
-            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class,
-                e -> assertThat(e.problem()).contains("not writable"));
+            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                    .isInstanceOfSatisfying(
+                            DatumConfigurationException.class,
+                            e -> assertThat(e.problem()).contains("not writable"));
         } finally {
             Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
         }
@@ -173,11 +194,14 @@ class DirectoryCaptureSinkTest {
     void aFileSystemWithoutPosixPermissionsIsRefusedSayingThereIsNoAclSupport() throws IOException {
         try (FileSystem windows = Jimfs.newFileSystem(Configuration.windows())) {
             Path directory = windows.getPath("C:\\captures");
-            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
-                assertThat(e.problem()).contains("without POSIX permissions");
-                assertThat(e.action()).contains("Windows ACL").contains("RunCaptureSink");
-            });
-            assertThat(Files.exists(directory)).as("nothing is created before the refusal").isFalse();
+            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                    .isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
+                        assertThat(e.problem()).contains("without POSIX permissions");
+                        assertThat(e.action()).contains("Windows ACL").contains("RunCaptureSink");
+                    });
+            assertThat(Files.exists(directory))
+                    .as("nothing is created before the refusal")
+                    .isFalse();
         }
     }
 
@@ -194,8 +218,9 @@ class DirectoryCaptureSinkTest {
         Path moved = temp.resolve("changed-original");
         Files.move(directory, moved);
         ownerOnly("changed");
-        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(2), 10))).as("another directory under the same name")
-            .isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(2), 10)))
+                .as("another directory under the same name")
+                .isInstanceOf(IOException.class);
         assertThat(names(directory)).isEmpty();
     }
 
@@ -208,8 +233,16 @@ class DirectoryCaptureSinkTest {
         sink.open();
         Set<String> around = names(temp);
         String hostile = "../../escape/../../etc/passwd\n/tmp/x\u0000 ~/.ssh";
-        RunFacts facts = new RunFacts("sandbox", "../../" + hostile, "ab".repeat(32), "// " + hostile + "\n",
-            ByteBuffer.wrap(hostile.getBytes(StandardCharsets.UTF_8)), Captures.trapped(hostile, 5).output(), "trap", true, 1);
+        RunFacts facts = new RunFacts(
+                "sandbox",
+                "../../" + hostile,
+                "ab".repeat(32),
+                "// " + hostile + "\n",
+                ByteBuffer.wrap(hostile.getBytes(StandardCharsets.UTF_8)),
+                Captures.trapped(hostile, 5).output(),
+                "trap",
+                true,
+                1);
         String id = Captures.id(1);
         sink.write(RunCapture.of(id, facts, Map.of("op", facts.op())));
 
@@ -219,10 +252,13 @@ class DirectoryCaptureSinkTest {
         assertThat(Files.readString(directory.resolve(id).resolve("stdin.bin"))).isEqualTo(hostile);
 
         for (String bad : List.of("../" + id, id + "/x", "x", id + "0", "20261123-100001-ABCDEF012345", "")) {
-            assertThatThrownBy(() -> RunCapture.of(bad, facts, Map.of())).as(bad).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> RunCapture.of(bad, facts, Map.of()))
+                    .as(bad)
+                    .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> sink.remove(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
         }
-        assertThatThrownBy(() -> new RunCapture(id, Map.of("../stdin.bin", ByteBuffer.allocate(1)))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new RunCapture(id, Map.of("../stdin.bin", ByteBuffer.allocate(1))))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---------------------------------------------------------------------------------------------- atomic visibility
@@ -244,7 +280,10 @@ class DirectoryCaptureSinkTest {
                             // Visible under its name: then every file is there, at its full size.
                             Set<String> files = names(entry);
                             long out = Files.size(entry.resolve("stdout.bin"));
-                            seen.add(files.equals(Set.copyOf(RunCapture.FILES)) && out == stdout ? "whole" : "partial: " + files + " " + out);
+                            seen.add(
+                                    files.equals(Set.copyOf(RunCapture.FILES)) && out == stdout
+                                            ? "whole"
+                                            : "partial: " + files + " " + out);
                         }
                     }
                 } catch (NoSuchFileException e) {
@@ -269,7 +308,9 @@ class DirectoryCaptureSinkTest {
         }
         assertThat(seen).as("the watcher saw captures at all").isNotEmpty();
         assertThat(seen).as("never a half capture under a capture's name").allMatch("whole"::equals);
-        assertThat(names(directory)).hasSize(3).allMatch(name -> RunCapture.ID.matcher(name).matches());
+        assertThat(names(directory))
+                .hasSize(3)
+                .allMatch(name -> RunCapture.ID.matcher(name).matches());
     }
 
     @Test
@@ -282,7 +323,9 @@ class DirectoryCaptureSinkTest {
         Files.writeString(directory.resolve(id).resolve("theirs.txt"), "kept");
         assertThatThrownBy(() -> sink.write(Captures.of(id, 100))).isInstanceOf(FileAlreadyExistsException.class);
         assertThat(names(directory)).as("the partial directory is gone").containsExactly(id);
-        assertThat(names(directory.resolve(id))).as("what was there is not written over").containsExactly("theirs.txt");
+        assertThat(names(directory.resolve(id)))
+                .as("what was there is not written over")
+                .containsExactly("theirs.txt");
     }
 
     // ---------------------------------------------------------------------------------------------- remove
@@ -320,14 +363,17 @@ class DirectoryCaptureSinkTest {
         String id = Captures.id(1);
         sink.write(Captures.of(id, 10));
         sink.remove(id);
-        assertThat(names(directory)).as("neither the capture nor its .evict- name is left").isEmpty();
+        assertThat(names(directory))
+                .as("neither the capture nor its .evict- name is left")
+                .isEmpty();
 
         // A rename that cannot be made (an .evict- already there) leaves the capture whole under its name.
         String kept = Captures.id(2);
         sink.write(Captures.of(kept, 10));
         Files.createDirectory(directory.resolve(DirectoryCaptureSink.EVICT + kept));
-        assertThatThrownBy(() -> sink.remove(kept)).isInstanceOf(FileAlreadyExistsException.class)
-            .isNotInstanceOf(RunCaptureSink.PartlyRemovedException.class);
+        assertThatThrownBy(() -> sink.remove(kept))
+                .isInstanceOf(FileAlreadyExistsException.class)
+                .isNotInstanceOf(RunCaptureSink.PartlyRemovedException.class);
         assertThat(names(directory.resolve(kept))).containsExactlyInAnyOrderElementsOf(RunCapture.FILES);
 
         // A leftover .evict-<id> is counted at the next start and never removed.
@@ -350,9 +396,13 @@ class DirectoryCaptureSinkTest {
         Files.setPosixFilePermissions(inner, PosixFilePermissions.fromString("r-x------"));
         try {
             assertThatThrownBy(() -> sink.remove(id)).isInstanceOf(RunCaptureSink.PartlyRemovedException.class);
-            assertThat(names(directory)).as("out of the capture names").containsExactly(DirectoryCaptureSink.EVICT + id);
+            assertThat(names(directory))
+                    .as("out of the capture names")
+                    .containsExactly(DirectoryCaptureSink.EVICT + id);
         } finally {
-            Files.setPosixFilePermissions(directory.resolve(DirectoryCaptureSink.EVICT + id).resolve("locked"), PosixFilePermissions.fromString("rwx------"));
+            Files.setPosixFilePermissions(
+                    directory.resolve(DirectoryCaptureSink.EVICT + id).resolve("locked"),
+                    PosixFilePermissions.fromString("rwx------"));
         }
     }
 
@@ -360,17 +410,23 @@ class DirectoryCaptureSinkTest {
 
     @Test
     void aDirectoryOwnedByAnotherUserIsRefused() throws IOException {
-        try (FileSystem unix = Jimfs.newFileSystem(Configuration.unix().toBuilder().setAttributeViews("basic", "owner", "posix", "unix").build())) {
+        try (FileSystem unix = Jimfs.newFileSystem(Configuration.unix().toBuilder()
+                .setAttributeViews("basic", "owner", "posix", "unix")
+                .build())) {
             Path directory = unix.getPath("/captures");
-            Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            Files.createDirectory(
+                    directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             new DirectoryCaptureSink(directory).open();
             Files.setOwner(directory, unix.getUserPrincipalLookupService().lookupPrincipalByName("mallory"));
-            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
-                assertThat(e.property()).isEqualTo(DirectoryCaptureSink.PROPERTY);
-                assertThat(e.problem()).contains("is owned by mallory").contains("not by the JVM's user");
-            });
+            assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                    .isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
+                        assertThat(e.property()).isEqualTo(DirectoryCaptureSink.PROPERTY);
+                        assertThat(e.problem()).contains("is owned by mallory").contains("not by the JVM's user");
+                    });
             try (Stream<Path> entries = Files.list(directory)) {
-                assertThat(entries.toList()).as("the probe is gone, nothing else written").isEmpty();
+                assertThat(entries.toList())
+                        .as("the probe is gone, nothing else written")
+                        .isEmpty();
             }
         }
     }
@@ -382,25 +438,38 @@ class DirectoryCaptureSinkTest {
     @Test
     void theAclListingIsReadStrictly() {
         assertThat(DirectoryCaptureSink.aclVerdict(CLEAN)).isEqualTo(DirectoryCaptureSink.AclVerdict.NONE);
-        assertThat(DirectoryCaptureSink.aclVerdict("drwx------@ 2 ada  staff  64 Nov 23 10:00 /x\n")).as("extended attributes alone")
-            .isEqualTo(DirectoryCaptureSink.AclVerdict.NONE);
-        assertThat(DirectoryCaptureSink.aclVerdict("drwx------+ 2 ada  staff  64 Nov 23 10:00 /x\n")).isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
+        assertThat(DirectoryCaptureSink.aclVerdict("drwx------@ 2 ada  staff  64 Nov 23 10:00 /x\n"))
+                .as("extended attributes alone")
+                .isEqualTo(DirectoryCaptureSink.AclVerdict.NONE);
+        assertThat(DirectoryCaptureSink.aclVerdict("drwx------+ 2 ada  staff  64 Nov 23 10:00 /x\n"))
+                .isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
         assertThat(DirectoryCaptureSink.aclVerdict("drwx------+ 2 ada  staff  64 Nov 23 10:00 /x\n"
-            + " 0: group:everyone allow list,search,read,file_inherit,directory_inherit\n")).isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
+                        + " 0: group:everyone allow list,search,read,file_inherit,directory_inherit\n"))
+                .isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
         // With extended attributes too, ls prints @ rather than +: the entry lines are what tell.
-        assertThat(DirectoryCaptureSink.aclVerdict("drwx------@ 2 ada  staff  64 Nov 23 10:00 /x\n 0: user:mallory allow read\n"))
-            .isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
-        for (String unreadable : List.of("", "\n", "-rwx------  1 ada  staff  0 Nov 23 10:00 /x\n", "total 0\n",
-            "drwx------  2 ada  staff  64 Nov 23 10:00 /x\ny\n", "drwx------ 2\nnot an entry\n", "drwxrwx---- 2 ada staff 64 /x\n",
-            "ls: /x: No such file or directory\n")) {
-            assertThat(DirectoryCaptureSink.aclVerdict(unreadable)).as(unreadable).isEqualTo(DirectoryCaptureSink.AclVerdict.UNREADABLE);
+        assertThat(DirectoryCaptureSink.aclVerdict(
+                        "drwx------@ 2 ada  staff  64 Nov 23 10:00 /x\n 0: user:mallory allow read\n"))
+                .isEqualTo(DirectoryCaptureSink.AclVerdict.ACL);
+        for (String unreadable : List.of(
+                "",
+                "\n",
+                "-rwx------  1 ada  staff  0 Nov 23 10:00 /x\n",
+                "total 0\n",
+                "drwx------  2 ada  staff  64 Nov 23 10:00 /x\ny\n",
+                "drwx------ 2\nnot an entry\n",
+                "drwxrwx---- 2 ada staff 64 /x\n",
+                "ls: /x: No such file or directory\n")) {
+            assertThat(DirectoryCaptureSink.aclVerdict(unreadable))
+                    .as(unreadable)
+                    .isEqualTo(DirectoryCaptureSink.AclVerdict.UNREADABLE);
         }
     }
 
     @Test
     void anAclOrAListingThatCannotBeHadRefusesTheStartAndANewAclRefusesTheWrite() throws IOException {
         Path directory = ownerOnly("acl-seam");
-        String[] listing = {"drwx------+ 2 ada staff 64 Nov 23 10:00 " + directory + "\n 0: group:everyone allow read\n"};
+        String[] listing = {"drwx------+ 2 ada staff 64 Nov 23 10:00 " + directory + "\n 0: group:everyone allow read\n"
+        };
         DirectoryCaptureSink.AclListing fake = path -> {
             assertThat(path).isEqualTo(directory);
             if (listing[0] == null) {
@@ -408,15 +477,24 @@ class DirectoryCaptureSinkTest {
             }
             return listing[0];
         };
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open()).isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
-            assertThat(e.problem()).contains("access control list").contains("personal data");
-            assertThat(e.action()).contains("chmod -N " + directory).contains("parent").contains(directory.getParent().toString());
-        });
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open())
+                .isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
+                    assertThat(e.problem()).contains("access control list").contains("personal data");
+                    assertThat(e.action())
+                            .contains("chmod -N " + directory)
+                            .contains("parent")
+                            .contains(directory.getParent().toString());
+                });
         listing[0] = null;
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open()).as("fail closed").isInstanceOfSatisfying(
-            DatumConfigurationException.class, e -> assertThat(e.problem()).contains("could not be checked for an access control list"));
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open())
+                .as("fail closed")
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        e -> assertThat(e.problem()).contains("could not be checked for an access control list"));
         listing[0] = "drwx------ 2 ada staff 64 Nov 23 10:00 /x\nsomething else\n";
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open()).as("unreadable").isInstanceOf(DatumConfigurationException.class);
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory, fake).open())
+                .as("unreadable")
+                .isInstanceOf(DatumConfigurationException.class);
         assertThat(names(directory)).as("no probe was made before the refusal").isEmpty();
 
         listing[0] = CLEAN;
@@ -424,9 +502,13 @@ class DirectoryCaptureSinkTest {
         sink.open();
         sink.write(Captures.of(Captures.id(1), 10));
         listing[0] = "drwx------+ 2 ada staff 64 Nov 23 10:00 /x\n";
-        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(2), 10))).as("an ACL added after the start").isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(2), 10)))
+                .as("an ACL added after the start")
+                .isInstanceOf(IOException.class);
         listing[0] = null;
-        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(3), 10))).as("a check that cannot run").isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> sink.write(Captures.of(Captures.id(3), 10)))
+                .as("a check that cannot run")
+                .isInstanceOf(IOException.class);
         assertThat(names(directory)).hasSize(1);
     }
 
@@ -445,21 +527,28 @@ class DirectoryCaptureSinkTest {
         new DirectoryCaptureSink(directory).open();
         chmod("+a", "group:everyone allow list,search,read", directory.toString());
         assertThat(mode(directory)).as("the mode alone says owner-only").isEqualTo("rwx------");
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class,
-            e -> assertThat(e.action()).contains("chmod -N " + directory));
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        e -> assertThat(e.action()).contains("chmod -N " + directory));
         chmod("-N", directory.toString());
         new DirectoryCaptureSink(directory).open();
     }
 
     @Test
     @EnabledOnOs(OS.MAC)
-    void onMacOsADirectoryMadeUnderAParentWithAnInheritableAclIsRefusedAndAnAclAddedLaterStopsTheWrites() throws Exception {
+    void onMacOsADirectoryMadeUnderAParentWithAnInheritableAclIsRefusedAndAnAclAddedLaterStopsTheWrites()
+            throws Exception {
         Path parent = ownerOnly("acl-parent");
         chmod("+a", "group:everyone allow list,search,read,add_file,file_inherit,directory_inherit", parent.toString());
         Path directory = parent.resolve("captures");
-        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open()).isInstanceOfSatisfying(DatumConfigurationException.class,
-            e -> assertThat(e.action()).contains("parent"));
-        assertThat(names(directory)).as("the inherited ACL refused it before anything was written").isEmpty();
+        assertThatThrownBy(() -> new DirectoryCaptureSink(directory).open())
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        e -> assertThat(e.action()).contains("parent"));
+        assertThat(names(directory))
+                .as("the inherited ACL refused it before anything was written")
+                .isEmpty();
         chmod("-N", parent.toString());
         chmod("-N", directory.toString());
 

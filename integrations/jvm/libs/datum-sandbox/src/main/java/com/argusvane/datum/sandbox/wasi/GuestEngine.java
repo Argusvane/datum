@@ -29,8 +29,7 @@ public interface GuestEngine {
      * @param run the run, its files, arguments and stdin
      * @param budget the run's budget, {@code run.budget()}
      */
-    default void admit(GuestRun run, Budget budget) {
-    }
+    default void admit(GuestRun run, Budget budget) {}
 
     /**
      * Wires one run's streams, arguments, entropy and directory into the engine's WASI layer, on the caller's thread.
@@ -94,11 +93,13 @@ public interface GuestEngine {
      * @param exitCode the exit code of an exit
      * @param trapMessage the trap's description, for the log
      */
-    record Ending(Termination termination, int exitCode, @Nullable String trapMessage) {
+    record Ending(
+            Termination termination, int exitCode, @Nullable String trapMessage) {
 
         public Ending {
             if (termination != Termination.EXITED && termination != Termination.TRAP) {
-                throw new IllegalArgumentException("An engine reports an exit or a trap; the harness reports the rest: " + termination);
+                throw new IllegalArgumentException(
+                        "An engine reports an exit or a trap; the harness reports the rest: " + termination);
             }
         }
 

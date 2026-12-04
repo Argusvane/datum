@@ -45,8 +45,7 @@ public final class AbiProbe {
     private final Map<String, PdfFailure> pdfFailures = new ConcurrentHashMap<>();
 
     /** A failed capabilities answer: until when it stands, and the host's message to refuse with. */
-    private record PdfFailure(Instant until, String message) {
-    }
+    private record PdfFailure(Instant until, String message) {}
 
     /** A gate on the system clock. */
     public AbiProbe() {
@@ -138,11 +137,16 @@ public final class AbiProbe {
         } catch (StrictJson.NotJsonException e) {
             parsed = null;
         }
-        if (parsed == null || !parsed.isObject() || !parsed.path("ok").isBoolean() || !parsed.path("ok").booleanValue()) {
-            JsonNode code = parsed != null && parsed.isObject() ? parsed.path("error").path("code") : null;
-            throw new ProgramUnavailableException("The sandbox program does not answer for ABI " + SandboxAbi.MIN + " ("
-                + (code != null && code.isString() ? code.stringValue() : "unknown")
-                + "). Rebuild the program assets (npm run jvm:assets) or use a datum-programs release that ships them.");
+        if (parsed == null
+                || !parsed.isObject()
+                || !parsed.path("ok").isBoolean()
+                || !parsed.path("ok").booleanValue()) {
+            JsonNode code =
+                    parsed != null && parsed.isObject() ? parsed.path("error").path("code") : null;
+            throw new ProgramUnavailableException(
+                    "The sandbox program does not answer for ABI " + SandboxAbi.MIN + " ("
+                            + (code != null && code.isString() ? code.stringValue() : "unknown")
+                            + "). Rebuild the program assets (npm run jvm:assets) or use a datum-programs release that ships them.");
         }
     }
 
@@ -161,21 +165,28 @@ public final class AbiProbe {
      * @throws ProgramUnavailableException when the program does not answer for {@link PdfAbi#MIN}
      */
     public static PdfCapabilitiesResponse requirePdfCapabilities(JsonNode answer) {
-        if (answer == null || !answer.isObject() || !answer.path("ok").isBoolean() || !answer.path("ok").booleanValue()) {
-            JsonNode code = answer != null && answer.isObject() ? answer.path("error").path("code") : null;
+        if (answer == null
+                || !answer.isObject()
+                || !answer.path("ok").isBoolean()
+                || !answer.path("ok").booleanValue()) {
+            JsonNode code =
+                    answer != null && answer.isObject() ? answer.path("error").path("code") : null;
             throw new ProgramUnavailableException("The PDF program does not answer for ABI " + PdfAbi.MIN + " ("
-                + (code != null && code.isString() ? code.stringValue() : "unknown") + "). Rebuild the program assets (npm run jvm:assets).");
+                    + (code != null && code.isString() ? code.stringValue() : "unknown")
+                    + "). Rebuild the program assets (npm run jvm:assets).");
         }
         JsonNode abi = answer.path("abi");
         String reported = abi.isString() ? abi.stringValue() : null;
         if (!PdfAbi.speaks(reported)) {
-            throw new ProgramUnavailableException("The PDF program speaks ABI " + (reported == null ? "(none)" : reported)
-                + "; the host needs " + PdfAbi.MIN + " or a later " + PdfAbi.MIN.substring(0, PdfAbi.MIN.indexOf('.')) + ".x.");
+            throw new ProgramUnavailableException(
+                    "The PDF program speaks ABI " + (reported == null ? "(none)" : reported) + "; the host needs "
+                            + PdfAbi.MIN + " or a later " + PdfAbi.MIN.substring(0, PdfAbi.MIN.indexOf('.')) + ".x.");
         }
         JsonNode kernelVersion = answer.path("kernelVersion");
         if (!kernelVersion.isString()) {
-            throw new ProgramUnavailableException("The PDF program's capabilities answer names no kernelVersion; the host needs one. "
-                + "Rebuild the program assets (npm run jvm:assets).");
+            throw new ProgramUnavailableException(
+                    "The PDF program's capabilities answer names no kernelVersion; the host needs one. "
+                            + "Rebuild the program assets (npm run jvm:assets).");
         }
         return new PdfCapabilitiesResponse(reported, kernelVersion.stringValue(), null);
     }

@@ -53,7 +53,9 @@ public abstract class OpenContract extends TsaContract {
 
         byte[] sealed = authority.stamp(TsaTestBeans.REFUSED, "sealing");
         try {
-            assertThat(new TimeStampResponse(sealed).getStatus()).as("the host's own seal is not the endpoint's policy").isZero();
+            assertThat(new TimeStampResponse(sealed).getStatus())
+                    .as("the host's own seal is not the endpoint's policy")
+                    .isZero();
         } catch (Exception e) {
             throw new AssertionError(e);
         }
@@ -71,7 +73,11 @@ public abstract class OpenContract extends TsaContract {
         assertThat(response.getTimeStampToken()).isNotNull();
         assertThat(events.issued).isNotEmpty();
         TimestampIssuedEvent event = events.issued.get(events.issued.size() - 1);
-        assertThat(event.serial()).isEqualTo(response.getTimeStampToken().getTimeStampInfo().getSerialNumber().longValueExact());
+        assertThat(event.serial())
+                .isEqualTo(response.getTimeStampToken()
+                        .getTimeStampInfo()
+                        .getSerialNumber()
+                        .longValueExact());
         assertThat(event.imprintAlgorithm()).isEqualTo("sha256");
         assertThat(event.client()).isNull();
     }
@@ -104,8 +110,16 @@ public abstract class OpenContract extends TsaContract {
 
     @Test
     void serialsOnlyGoUp() throws Exception {
-        long first = parse(stamp()).getTimeStampToken().getTimeStampInfo().getSerialNumber().longValueExact();
-        long second = parse(stamp()).getTimeStampToken().getTimeStampInfo().getSerialNumber().longValueExact();
+        long first = parse(stamp())
+                .getTimeStampToken()
+                .getTimeStampInfo()
+                .getSerialNumber()
+                .longValueExact();
+        long second = parse(stamp())
+                .getTimeStampToken()
+                .getTimeStampInfo()
+                .getSerialNumber()
+                .longValueExact();
 
         assertThat(second).isGreaterThan(first);
     }
@@ -114,8 +128,12 @@ public abstract class OpenContract extends TsaContract {
     void theAlternateRequestTypeAndAParameterAreTaken() {
         byte[] query = com.argusvane.datum.timestamp.TimestampQuery.forData("x".getBytes(StandardCharsets.UTF_8));
 
-        assertThat(send("POST", path(), query, "Content-Type", "application/timestamp-request").status()).isEqualTo(200);
-        assertThat(send("POST", path(), query, "Content-Type", "Application/Timestamp-Query; charset=utf-8").status()).isEqualTo(200);
+        assertThat(send("POST", path(), query, "Content-Type", "application/timestamp-request")
+                        .status())
+                .isEqualTo(200);
+        assertThat(send("POST", path(), query, "Content-Type", "Application/Timestamp-Query; charset=utf-8")
+                        .status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -151,14 +169,17 @@ public abstract class OpenContract extends TsaContract {
 
     @Test
     void aSessionCookieIs403PlainTextBeforeAnythingElse() {
-        Reply reply = send("POST", path(), new byte[] {1}, "Content-Type", "application/json", "Cookie", "JSESSIONID=abc");
+        Reply reply =
+                send("POST", path(), new byte[] {1}, "Content-Type", "application/json", "Cookie", "JSESSIONID=abc");
 
         assertThat(reply.status()).isEqualTo(403);
         assertThat(reply.type()).startsWith("text/plain");
         assertThat(reply.headers().getFirst("Cache-Control")).isEqualTo("no-store");
         assertThat(reply.text()).startsWith("This timestamp server takes no browser session");
         assertThat(stamp("Cookie", "SESSION=abc").status()).isEqualTo(403);
-        assertThat(stamp("Cookie", "a=b").status()).as("by default any cookie is refused").isEqualTo(403);
+        assertThat(stamp("Cookie", "a=b").status())
+                .as("by default any cookie is refused")
+                .isEqualTo(403);
         assertThat(stamp("Cookie", "theme=dark").status()).isEqualTo(403);
         assertThat(stamp().status()).as("no cookie passes").isEqualTo(200);
     }
@@ -184,7 +205,8 @@ public abstract class OpenContract extends TsaContract {
 
     @Test
     void aPolicyOtherThanTheServersIsAnUnacceptedPolicyRejection() throws Exception {
-        byte[] query = com.argusvane.datum.timestamp.TimestampQuery.forData("x".getBytes(StandardCharsets.UTF_8), "sha256", true, null, "1.2.3.4");
+        byte[] query = com.argusvane.datum.timestamp.TimestampQuery.forData(
+                "x".getBytes(StandardCharsets.UTF_8), "sha256", true, null, "1.2.3.4");
         Reply reply = post(query);
 
         assertThat(reply.status()).isEqualTo(400);
@@ -213,7 +235,8 @@ public abstract class OpenContract extends TsaContract {
         Reply reply = stamp("Authorization", "Bearer dtsa_not-a-key");
 
         assertThat(reply.status()).isEqualTo(401);
-        assertThat(reply.headers().getFirst("WWW-Authenticate")).isEqualTo("Bearer realm=\"timestamp server\", Basic realm=\"timestamp server\"");
+        assertThat(reply.headers().getFirst("WWW-Authenticate"))
+                .isEqualTo("Bearer realm=\"timestamp server\", Basic realm=\"timestamp server\"");
     }
 
     // ------------------------------------------------------------------ certificates
@@ -223,7 +246,8 @@ public abstract class OpenContract extends TsaContract {
         Reply pem = get(path() + "/certificate");
         assertThat(pem.status()).isEqualTo(200);
         assertThat(pem.type()).isEqualTo("application/pem-certificate-chain");
-        assertThat(pem.headers().getFirst("Content-Disposition")).isEqualTo("inline; filename=\"timestamp-server.pem\"");
+        assertThat(pem.headers().getFirst("Content-Disposition"))
+                .isEqualTo("inline; filename=\"timestamp-server.pem\"");
         assertThat(pem.headers().getFirst("Cache-Control")).isEqualTo("no-cache");
         assertThat(pem.headers().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(pem.text()).startsWith("-----BEGIN CERTIFICATE-----\n");
@@ -231,9 +255,11 @@ public abstract class OpenContract extends TsaContract {
         Reply der = get(path() + "/certificate?format=der");
         assertThat(der.status()).isEqualTo(200);
         assertThat(der.type()).isEqualTo("application/pkix-cert");
-        assertThat(der.headers().getFirst("Content-Disposition")).isEqualTo("inline; filename=\"timestamp-server.cer\"");
-        java.security.cert.X509Certificate leaf = (java.security.cert.X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509")
-            .generateCertificate(new java.io.ByteArrayInputStream(der.body()));
+        assertThat(der.headers().getFirst("Content-Disposition"))
+                .isEqualTo("inline; filename=\"timestamp-server.cer\"");
+        java.security.cert.X509Certificate leaf =
+                (java.security.cert.X509Certificate) java.security.cert.CertificateFactory.getInstance("X.509")
+                        .generateCertificate(new java.io.ByteArrayInputStream(der.body()));
         assertThat(leaf.getSubjectX500Principal().getName()).contains("Datum development timestamp server");
     }
 
@@ -245,9 +271,13 @@ public abstract class OpenContract extends TsaContract {
         assertThat(reply.type()).isEqualTo("application/x-pem-file");
         String text = reply.text();
         assertThat(text).startsWith("# CN=Datum development timestamp server\n# SHA-256 ");
-        assertThat(text).contains("\n# Current\n-----BEGIN CERTIFICATE-----").contains("\n# Retired\n-----BEGIN CERTIFICATE-----");
+        assertThat(text)
+                .contains("\n# Current\n-----BEGIN CERTIFICATE-----")
+                .contains("\n# Retired\n-----BEGIN CERTIFICATE-----");
         assertThat(text.split("-----BEGIN CERTIFICATE-----", -1)).hasSize(3);
-        assertThat(text).containsPattern("# Valid \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d to \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d UTC\n");
+        assertThat(text)
+                .containsPattern(
+                        "# Valid \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d to \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d UTC\n");
         assertThat(text).containsPattern("# SHA-256 ([0-9A-F]{2}:){31}[0-9A-F]{2}\n");
     }
 
@@ -259,7 +289,10 @@ public abstract class OpenContract extends TsaContract {
 
         assertThat(status).isNotNull();
         assertThat(status.up()).isTrue();
-        assertThat(status.details()).containsEntry("serialAllocator", "memory").containsEntry("access", "open").containsEntry("key", "present");
+        assertThat(status.details())
+                .containsEntry("serialAllocator", "memory")
+                .containsEntry("access", "open")
+                .containsEntry("key", "present");
     }
 
     @Test
@@ -269,21 +302,27 @@ public abstract class OpenContract extends TsaContract {
         JsonNode root = new JsonMapper().readTree(doc.body());
         Set<String> paths = new TreeSet<>();
         root.path("paths").propertyNames().forEach(paths::add);
-        assertThat(paths).isEqualTo(new TreeSet<>(Arrays.asList(path(), path() + "/certificate", path() + "/certificates")));
+        assertThat(paths)
+                .isEqualTo(new TreeSet<>(Arrays.asList(path(), path() + "/certificate", path() + "/certificates")));
 
         JsonNode post = root.path("paths").path(path()).path("post");
         assertThat(post.path("operationId").asString()).isEqualTo("issueTimestamp");
         assertThat(post.path("requestBody").path("content").propertyNames()).contains("application/timestamp-query");
-        assertThat(post.path("responses").path("200").path("content").propertyNames()).contains("application/timestamp-reply");
-        assertThat(post.path("responses").propertyNames()).contains("200", "400", "401", "403", "413", "415", "429", "503");
+        assertThat(post.path("responses").path("200").path("content").propertyNames())
+                .contains("application/timestamp-reply");
+        assertThat(post.path("responses").propertyNames())
+                .contains("200", "400", "401", "403", "413", "415", "429", "503");
     }
 
     /** The document holds to the library's endpoint catalog (integrations/jvm/README.md "Libraries and bindings"), on this stack. */
     @Test
     void theDocumentHoldsToTheEndpointCatalog() throws Exception {
         JsonNode doc = new JsonMapper().readTree(get("/v3/api-docs/datum-tsa").body());
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, path());
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "tsa", bases, endpoint -> true)).isEmpty();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, path());
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "tsa", bases, endpoint -> true))
+                .isEmpty();
     }
 }

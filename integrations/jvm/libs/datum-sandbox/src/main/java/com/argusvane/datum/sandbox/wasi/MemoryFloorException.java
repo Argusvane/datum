@@ -20,7 +20,7 @@ public final class MemoryFloorException extends EngineConfigurationException {
      */
     public MemoryFloorException(long bytes, long least, String engine) {
         super("A memory budget of " + bytes + " bytes is below the " + engine + "'s initial memory, " + least
-            + " bytes; the engine cannot run within it.");
+                + " bytes; the engine cannot run within it.");
         this.bytes = bytes;
         this.least = least;
         this.engine = engine;

@@ -26,8 +26,7 @@ final class EcmaNumber {
     private static final double TWO_POW_53 = 9007199254740992.0;
     private static final BigDecimal HALF = new BigDecimal("0.5");
 
-    private EcmaNumber() {
-    }
+    private EcmaNumber() {}
 
     /** {@code value} as JavaScript writes it; NaN and the infinities as {@code null}, both zeros as {@code 0}. */
     static String format(double value) {
@@ -58,7 +57,8 @@ final class EcmaNumber {
             text = "0." + "0".repeat(-n) + digits;
         } else {
             int e = n - 1;
-            text = (k == 1 ? digits : digits.charAt(0) + "." + digits.substring(1)) + "e" + (e < 0 ? "-" : "+") + Math.abs(e);
+            text = (k == 1 ? digits : digits.charAt(0) + "." + digits.substring(1)) + "e" + (e < 0 ? "-" : "+")
+                    + Math.abs(e);
         }
         return sign + text;
     }

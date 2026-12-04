@@ -33,10 +33,12 @@ class JdbcSubmissionIdempotencyStoreTest {
 
     private JdbcTemplate database(String mode, String script) throws Exception {
         DriverManagerDataSource source = new DriverManagerDataSource(
-            "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=" + mode + ";DB_CLOSE_DELAY=-1", "sa", "");
+                "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=" + mode + ";DB_CLOSE_DELAY=-1", "sa", "");
         JdbcTemplate jdbc = new JdbcTemplate(source);
-        String sql = new String(new ClassPathResource("META-INF/datum/db/migration/" + script + "/V200__datum_submissions.sql")
-            .getContentAsByteArray(), StandardCharsets.UTF_8);
+        String sql = new String(
+                new ClassPathResource("META-INF/datum/db/migration/" + script + "/V200__datum_submissions.sql")
+                        .getContentAsByteArray(),
+                StandardCharsets.UTF_8);
         for (String statement : sql.replaceAll("(?m)^--.*$", "").split(";")) {
             if (!statement.isBlank()) {
                 jdbc.execute(statement);
@@ -47,17 +49,20 @@ class JdbcSubmissionIdempotencyStoreTest {
 
     @Test
     void keepsTheContractOnTheH2Script() throws Exception {
-        SubmissionIdempotencyStoreContract.check(new JdbcSubmissionIdempotencyStore(database("REGULAR", "h2").getDataSource(), Clock.systemUTC()));
+        SubmissionIdempotencyStoreContract.check(
+                new JdbcSubmissionIdempotencyStore(database("REGULAR", "h2").getDataSource(), Clock.systemUTC()));
     }
 
     @Test
     void keepsTheContractOnThePostgresqlScript() throws Exception {
-        SubmissionIdempotencyStoreContract.check(new JdbcSubmissionIdempotencyStore(database("PostgreSQL", "postgresql").getDataSource(), Clock.systemUTC()));
+        SubmissionIdempotencyStoreContract.check(new JdbcSubmissionIdempotencyStore(
+                database("PostgreSQL", "postgresql").getDataSource(), Clock.systemUTC()));
     }
 
     @Test
     void keepsTheContractOnTheMysqlScript() throws Exception {
-        SubmissionIdempotencyStoreContract.check(new JdbcSubmissionIdempotencyStore(database("MySQL", "mysql").getDataSource(), Clock.systemUTC()));
+        SubmissionIdempotencyStoreContract.check(
+                new JdbcSubmissionIdempotencyStore(database("MySQL", "mysql").getDataSource(), Clock.systemUTC()));
     }
 
     /**
@@ -69,10 +74,11 @@ class JdbcSubmissionIdempotencyStoreTest {
     void aReceiptIsRememberedWhateverTheCallersTransactionDoes() throws Exception {
         JdbcTemplate jdbc = database("REGULAR", "h2");
         javax.sql.DataSource source = jdbc.getDataSource();
-        org.springframework.transaction.PlatformTransactionManager application = new org.springframework.jdbc.support.JdbcTransactionManager(source);
+        org.springframework.transaction.PlatformTransactionManager application =
+                new org.springframework.jdbc.support.JdbcTransactionManager(source);
         jdbc.execute("CREATE TABLE app_submission (id VARCHAR(64) PRIMARY KEY)");
         JdbcSubmissionIdempotencyStore store = new JdbcSubmissionIdempotencyStore(
-            com.argusvane.datum.springweb.spring.DatumStoreJdbc.of(source, application), Clock.systemUTC());
+                com.argusvane.datum.springweb.spring.DatumStoreJdbc.of(source, application), Clock.systemUTC());
 
         new org.springframework.transaction.support.TransactionTemplate(application).executeWithoutResult(status -> {
             jdbc.update("INSERT INTO app_submission (id) VALUES ('s1')");
@@ -81,7 +87,9 @@ class JdbcSubmissionIdempotencyStoreTest {
         });
 
         assertThat(store.find("contact", "1", K1).orElseThrow().receipt().id()).isEqualTo("first");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app_submission", Integer.class)).as("the application's row is rolled back").isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app_submission", Integer.class))
+                .as("the application's row is rolled back")
+                .isZero();
     }
 
     /** A second remember of one document, after the first committed, is Spring's DuplicateKeyException and ignored. */
@@ -93,7 +101,8 @@ class JdbcSubmissionIdempotencyStoreTest {
         JdbcSubmissionIdempotencyStore other = new JdbcSubmissionIdempotencyStore(jdbc.getDataSource());
         one.remember("contact", "1", K1, D1, receipt("one"));
         other.remember("contact", "1", K1, D2, receipt("other"));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class))
+                .isEqualTo(1);
         assertThat(other.find("contact", "1", K1).orElseThrow().receipt().id()).isEqualTo("one");
         assertThat(other.find("contact", "1", K1).orElseThrow().digest()).isEqualTo(D1);
     }
@@ -131,18 +140,30 @@ class JdbcSubmissionIdempotencyStoreTest {
                 for (Future<?> run : runs) {
                     run.get();
                 }
-                String kept = new JdbcSubmissionIdempotencyStore(jdbc.getDataSource()).find("contact", "1", key).orElseThrow().receipt().id();
+                String kept = new JdbcSubmissionIdempotencyStore(jdbc.getDataSource())
+                        .find("contact", "1", key)
+                        .orElseThrow()
+                        .receipt()
+                        .id();
                 assertThat(racers).contains(kept);
-                assertThat(jdbc.queryForObject("SELECT receipt_id FROM datum_submission_digest WHERE submission_key = ?", String.class, key))
-                    .isEqualTo(kept);
-                for (int t = 0; t < threads; t++) {
-                    assertThat(new JdbcSubmissionIdempotencyStore(jdbc.getDataSource()).find("contact", "1", key).orElseThrow().receipt().id())
+                assertThat(jdbc.queryForObject(
+                                "SELECT receipt_id FROM datum_submission_digest WHERE submission_key = ?",
+                                String.class,
+                                key))
                         .isEqualTo(kept);
+                for (int t = 0; t < threads; t++) {
+                    assertThat(new JdbcSubmissionIdempotencyStore(jdbc.getDataSource())
+                                    .find("contact", "1", key)
+                                    .orElseThrow()
+                                    .receipt()
+                                    .id())
+                            .isEqualTo(kept);
                 }
             }
         } finally {
             pool.shutdownNow();
         }
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class)).isEqualTo(rounds);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class))
+                .isEqualTo(rounds);
     }
 }

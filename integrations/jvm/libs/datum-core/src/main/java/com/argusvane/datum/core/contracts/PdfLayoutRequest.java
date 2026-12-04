@@ -16,12 +16,12 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfLayoutRequest(
-    String abi,
-    JsonNode document,
-    List<PdfFont> fonts,
-    PdfEnv env,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        JsonNode document,
+        List<PdfFont> fonts,
+        PdfEnv env,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfLayoutRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

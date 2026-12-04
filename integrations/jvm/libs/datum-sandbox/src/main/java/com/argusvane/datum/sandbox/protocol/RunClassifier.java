@@ -33,8 +33,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class RunClassifier {
 
-    private RunClassifier() {
-    }
+    private RunClassifier() {}
 
     /**
      * The framed answer of a sandbox run, or the reason there is none.
@@ -53,16 +52,23 @@ public final class RunClassifier {
         boolean started = Frame.started(stdout, nonce);
         switch (output.termination()) {
             case OUTPUT_CAP -> throw outputCap(budget, stderr);
-            case BUDGET -> throw new SandboxException(Reason.BUDGET,
-                "The sandbox run passed its " + budget.seconds() + " s budget.", stderr, started);
+            case BUDGET ->
+                throw new SandboxException(
+                        Reason.BUDGET,
+                        "The sandbox run passed its " + budget.seconds() + " s budget.",
+                        stderr,
+                        started);
             // Past its budget and the host's backstop, and still going after the cancel: a budget stop all the same,
             // but the runtime's failure to stop it proves nothing about the definition, so never the guest's own.
-            case STUCK -> throw new SandboxException(Reason.BUDGET,
-                "The sandbox run passed its " + budget.seconds() + " s budget and did not stop.", stderr);
-            case INTERRUPTED -> throw new SandboxException(Reason.INTERRUPTED,
-                "The sandbox run was cancelled by the host before it answered.", stderr);
-            default -> {
-            }
+            case STUCK ->
+                throw new SandboxException(
+                        Reason.BUDGET,
+                        "The sandbox run passed its " + budget.seconds() + " s budget and did not stop.",
+                        stderr);
+            case INTERRUPTED ->
+                throw new SandboxException(
+                        Reason.INTERRUPTED, "The sandbox run was cancelled by the host before it answered.", stderr);
+            default -> {}
         }
         if (output.stdoutLength() > budget.stdoutCap() || output.stderrLength() > budget.stderrCap()) {
             throw outputCap(budget, stderr);
@@ -77,8 +83,9 @@ public final class RunClassifier {
             }
             return answer;
         }
-        if (!started && output.termination() == Termination.EXITED
-            && (output.exitCode() == 127 || stderr.contains("No such file"))) {
+        if (!started
+                && output.termination() == Termination.EXITED
+                && (output.exitCode() == 127 || stderr.contains("No such file"))) {
             throw new ProgramUnavailableException("The runtime could not start the sandbox program.");
         }
         return failed(output, stderr, started, budget, "sandbox run", "sandbox program");
@@ -97,19 +104,27 @@ public final class RunClassifier {
     public static byte[] pdfAnswer(RunOutput output, Budget budget) {
         String stderr = stderrText(output);
         switch (output.termination()) {
-            case OUTPUT_CAP -> throw new SandboxException(Reason.OUTPUT_CAP,
-                "The PDF render wrote more than its output limit (" + budget.stdoutCap() + " bytes to stdout, "
-                    + budget.stderrCap() + " to stderr).", stderr);
-            case BUDGET -> throw new SandboxException(Reason.BUDGET,
-                "The PDF render passed its " + budget.seconds() + " s budget.", stderr);
-            case STUCK -> throw new SandboxException(Reason.BUDGET,
-                "The PDF render passed its " + budget.seconds() + " s budget and did not stop.", stderr);
-            case INTERRUPTED -> throw new SandboxException(Reason.INTERRUPTED,
-                "The PDF render was cancelled by the host before it answered.", stderr);
-            case MEMORY -> throw new SandboxException(Reason.MEMORY, "The PDF render passed its memory budget.", stderr);
+            case OUTPUT_CAP ->
+                throw new SandboxException(
+                        Reason.OUTPUT_CAP,
+                        "The PDF render wrote more than its output limit (" + budget.stdoutCap() + " bytes to stdout, "
+                                + budget.stderrCap() + " to stderr).",
+                        stderr);
+            case BUDGET ->
+                throw new SandboxException(
+                        Reason.BUDGET, "The PDF render passed its " + budget.seconds() + " s budget.", stderr);
+            case STUCK ->
+                throw new SandboxException(
+                        Reason.BUDGET,
+                        "The PDF render passed its " + budget.seconds() + " s budget and did not stop.",
+                        stderr);
+            case INTERRUPTED ->
+                throw new SandboxException(
+                        Reason.INTERRUPTED, "The PDF render was cancelled by the host before it answered.", stderr);
+            case MEMORY ->
+                throw new SandboxException(Reason.MEMORY, "The PDF render passed its memory budget.", stderr);
             case TRAP -> throw new SandboxException(Reason.TRAP, "The PDF program trapped.", stderr);
-            default -> {
-            }
+            default -> {}
         }
         if (output.stdoutLength() > budget.stdoutCap() || output.stderrLength() > budget.stderrCap()) {
             throw new SandboxException(Reason.OUTPUT_CAP, "The PDF render wrote more than its output limit.", stderr);
@@ -118,7 +133,8 @@ public final class RunClassifier {
             return output.stdout();
         }
         if (stderr.contains("wasm trap: interrupt")) {
-            throw new SandboxException(Reason.BUDGET, "The PDF render passed its " + budget.seconds() + " s budget.", stderr);
+            throw new SandboxException(
+                    Reason.BUDGET, "The PDF render passed its " + budget.seconds() + " s budget.", stderr);
         }
         if (stderr.contains("out of memory") || stderr.contains("memory size")) {
             throw new SandboxException(Reason.MEMORY, "The PDF render passed its memory budget.", stderr);
@@ -130,7 +146,8 @@ public final class RunClassifier {
     }
 
     /** A run that did not exit 0 and could start: a limit or a failure, labelled. */
-    private static byte[] failed(RunOutput output, String stderr, boolean started, Budget budget, String run, String program) {
+    private static byte[] failed(
+            RunOutput output, String stderr, boolean started, Budget budget, String run, String program) {
         if (output.termination() == Termination.MEMORY) {
             throw new SandboxException(Reason.MEMORY, "The " + run + " passed its memory budget.", stderr, started);
         }
@@ -140,7 +157,8 @@ public final class RunClassifier {
         // The guest ran into the limit only when it had started: before that the words are the runtime's own
         // and prove nothing about what was asked of it.
         if (stderr.contains("wasm trap: interrupt")) {
-            throw new SandboxException(Reason.BUDGET, "The " + run + " passed its " + budget.seconds() + " s budget.", stderr, started);
+            throw new SandboxException(
+                    Reason.BUDGET, "The " + run + " passed its " + budget.seconds() + " s budget.", stderr, started);
         }
         if (stderr.contains("out of memory") || stderr.contains("memory size")) {
             throw new SandboxException(Reason.MEMORY, "The " + run + " passed its memory budget.", stderr, started);
@@ -149,8 +167,11 @@ public final class RunClassifier {
     }
 
     private static SandboxException outputCap(Budget budget, String stderr) {
-        return new SandboxException(Reason.OUTPUT_CAP, "The sandbox run wrote more than its output limit ("
-            + budget.stdoutCap() + " bytes to stdout, " + budget.stderrCap() + " to stderr).", stderr);
+        return new SandboxException(
+                Reason.OUTPUT_CAP,
+                "The sandbox run wrote more than its output limit (" + budget.stdoutCap() + " bytes to stdout, "
+                        + budget.stderrCap() + " to stderr).",
+                stderr);
     }
 
     /**

@@ -15,18 +15,17 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WebAuthnAssertion(
-    String credentialId,
-    String authenticatorData,
-    String clientDataJSON,
-    String signature,
-    JsonNode userHandle,
-    String publicKey,
-    Integer algorithm,
-    String rpId,
-    String origin,
-    String signedAt,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String credentialId,
+        String authenticatorData,
+        String clientDataJSON,
+        String signature,
+        JsonNode userHandle,
+        String publicKey,
+        Integer algorithm,
+        String rpId,
+        String origin,
+        String signedAt,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public WebAuthnAssertion {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

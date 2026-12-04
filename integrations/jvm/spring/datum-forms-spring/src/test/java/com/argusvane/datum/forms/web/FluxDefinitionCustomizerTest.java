@@ -3,10 +3,10 @@ package com.argusvane.datum.forms.web;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = {FormsFluxTestApp.class, DefinitionCustomizerBeans.class}, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-        "datum.web.api.endpoints.definition=true",
-        "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = {FormsFluxTestApp.class, DefinitionCustomizerBeans.class},
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"datum.web.api.endpoints.definition=true", "spring.main.web-application-type=reactive"})
 class FluxDefinitionCustomizerTest extends DefinitionCustomizerContract {
 
     @LocalServerPort

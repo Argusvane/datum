@@ -141,8 +141,13 @@ public final class PdfApi {
     /** {@code POST /pdf}: the form's PDF of the posted answers, once the server accepts them. */
     public PdfReply pdf(byte[] body, SubmissionRequest request) {
         Printed printed = judge(body, request, false);
-        PdfResult result = pdf.renderSubmission(printed.definition(), printed.values(), printed.locale(), printed.layoutId(), printed.options(),
-            serverKey ? PdfService.SealMode.PRESET : PdfService.SealMode.TEST);
+        PdfResult result = pdf.renderSubmission(
+                printed.definition(),
+                printed.values(),
+                printed.locale(),
+                printed.layoutId(),
+                printed.options(),
+                serverKey ? PdfService.SealMode.PRESET : PdfService.SealMode.TEST);
         return pdfReply(result, printed.formKey(), printed.layoutId(), "", pdf.pdfThemeId(printed.formKey()));
     }
 
@@ -164,8 +169,15 @@ public final class PdfApi {
         }
         byte[] own = templates.template(printed.formKey(), printed.layoutId(), layout);
         byte[] template = own != null ? own : printed.template();
-        PdfResult result = pdf.fillSubmission(printed.definition(), printed.values(), printed.locale(), printed.layoutId(), template,
-            own == null && printed.template() != null, printed.options(), serverKey ? PdfService.SealMode.PRESET : PdfService.SealMode.TEST);
+        PdfResult result = pdf.fillSubmission(
+                printed.definition(),
+                printed.values(),
+                printed.locale(),
+                printed.layoutId(),
+                template,
+                own == null && printed.template() != null,
+                printed.options(),
+                serverKey ? PdfService.SealMode.PRESET : PdfService.SealMode.TEST);
         return pdfReply(result, printed.formKey(), printed.layoutId(), "-filled", pdf.pdfThemeId(printed.formKey()));
     }
 
@@ -177,11 +189,17 @@ public final class PdfApi {
     public PdfReply sign(byte[] body, SubmissionRequest request) {
         if (pdf.signer() == null) {
             // Before the body is judged: no sandbox run for a request this server cannot answer.
-            throw new com.argusvane.datum.pdf.PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
+            throw new com.argusvane.datum.pdf.PdfUnavailableException(
+                    "This server has no PDF signing key (datum.pdf.signing.*).");
         }
         Printed printed = judge(body, request, false);
-        PdfResult result = pdf.renderSubmission(printed.definition(), printed.values(), printed.locale(), printed.layoutId(), printed.options(),
-            serverKey ? PdfService.SealMode.FORCE : PdfService.SealMode.TEST_FORCE);
+        PdfResult result = pdf.renderSubmission(
+                printed.definition(),
+                printed.values(),
+                printed.locale(),
+                printed.layoutId(),
+                printed.options(),
+                serverKey ? PdfService.SealMode.FORCE : PdfService.SealMode.TEST_FORCE);
         return pdfReply(result, printed.formKey(), printed.layoutId(), "-signed", pdf.pdfThemeId(printed.formKey()));
     }
 
@@ -199,7 +217,11 @@ public final class PdfApi {
         }
         throttle(request, null);
         PdfVerification report = pdf.verify(body);
-        return new PdfReply(200, "application/json", Map.of("Cache-Control", "no-store"), json.mapper().writeValueAsBytes(report));
+        return new PdfReply(
+                200,
+                "application/json",
+                Map.of("Cache-Control", "no-store"),
+                json.mapper().writeValueAsBytes(report));
     }
 
     /**
@@ -240,7 +262,8 @@ public final class PdfApi {
 
     /** The 413 for a posted PDF past {@link #maxPdfBytes()}. */
     public RequestTooLargeException fileTooLarge() {
-        return new RequestTooLargeException(pdf.verifyMaxBytes(), "The file is larger than " + pdf.verifyMaxBytes() + " bytes.");
+        return new RequestTooLargeException(
+                pdf.verifyMaxBytes(), "The file is larger than " + pdf.verifyMaxBytes() + " bytes.");
     }
 
     /**
@@ -260,15 +283,21 @@ public final class PdfApi {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Content-Disposition", "attachment; filename=\"server-certificate.pem\"");
         headers.put("Cache-Control", "no-cache");
-        return new PdfReply(200, "application/x-pem-file", headers, pem.toString().getBytes(StandardCharsets.US_ASCII));
+        return new PdfReply(
+                200, "application/x-pem-file", headers, pem.toString().getBytes(StandardCharsets.US_ASCII));
     }
 
     // ------------------------------------------------------------------------------------------------- judging
 
     /** A print request after its checks: the form, the sanitized answers, the layout, the locale, the options. */
-    record Printed(String formKey, ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options,
-                   byte[] template) {
-    }
+    record Printed(
+            String formKey,
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            PdfOptions options,
+            byte[] template) {}
 
     /** The checks every print endpoint makes, in order, then the receiver's dry run. */
     private Printed judge(byte[] body, SubmissionRequest request, boolean allowTemplate) {
@@ -294,10 +323,12 @@ public final class PdfApi {
         if (document == null || !document.isObject()) {
             throw new BadRequestException("bad_request", "The request carries the submission as document.");
         }
-        // The dry run judges a re-serialised copy, and Jackson writes 1e999 back as the string "Infinity": refuse a number
+        // The dry run judges a re-serialised copy, and Jackson writes 1e999 back as the string "Infinity": refuse a
+        // number
         // JSON cannot write back here, with the receiver's own 400, before the copy hides it.
         if (SubmissionReceiver.hasNonFiniteNumber(document)) {
-            throw new BadRequestException("bad_request", "The submission holds a number outside the range of a number.");
+            throw new BadRequestException(
+                    "bad_request", "The submission holds a number outside the range of a number.");
         }
         String layoutId = optionalText(parsed, "layoutId");
         if (allowTemplate && layoutId == null) {
@@ -322,7 +353,8 @@ public final class PdfApi {
         if (!checked.accepted() || checked.values() == null) {
             // Only answers the server accepts are rendered; the browser maps the 422's errors as a delivery's.
             // Every finding listed, warnings included, as the receiver's own 422 lists them.
-            throw new SubmissionRejectedException(checked.stage() == null ? "sandbox" : checked.stage(), checked.errors());
+            throw new SubmissionRejectedException(
+                    checked.stage() == null ? "sandbox" : checked.stage(), checked.errors());
         }
         if (formKey == null) {
             throw new BadRequestException("bad_request", "The document names no form.");
@@ -330,9 +362,12 @@ public final class PdfApi {
         ObjectNode definition = definitions.apply(formKey);
         String chosenLocale = locale != null ? locale : envelopeLocale(envelope);
         JsonNode translations = sources.translations(formKey);
-        ObjectNode snapshot = sources.optionSnapshot(formKey, definition, checked.values(), chosenLocale, request.principal());
-        PdfOptions full = options.withFormKey(formKey).withTranslations(translations).withOptionSnapshot(snapshot)
-            .withHostContext(hostContextOf(formKey, definition, request));
+        ObjectNode snapshot =
+                sources.optionSnapshot(formKey, definition, checked.values(), chosenLocale, request.principal());
+        PdfOptions full = options.withFormKey(formKey)
+                .withTranslations(translations)
+                .withOptionSnapshot(snapshot)
+                .withHostContext(hostContextOf(formKey, definition, request));
         return new Printed(formKey, definition, checked.values(), chosenLocale, layoutId, full, template);
     }
 
@@ -348,8 +383,13 @@ public final class PdfApi {
         }
         JsonNode version = definition.path("version");
         try {
-            return HostContexts.ask(hostContext, new HostContextRequest(formKey, version.isString() ? version.stringValue() : "",
-                SubmissionMode.PDF, request.toContext(null)));
+            return HostContexts.ask(
+                    hostContext,
+                    new HostContextRequest(
+                            formKey,
+                            version.isString() ? version.stringValue() : "",
+                            SubmissionMode.PDF,
+                            request.toContext(null)));
         } catch (HostContexts.Failed e) {
             LOG.error("{}", e.getMessage(), e.getCause());
             throw new ProgramUnavailableException("The host context provider failed.", e);
@@ -361,7 +401,8 @@ public final class PdfApi {
             return;
         }
         // Counted as the submission routes count an address (an IPv6 client by its /64), under the PDF kind.
-        ThrottleKey key = new ThrottleKey(CountedAddress.of(request.remoteAddress()), formKey, request.principalName(), ThrottleKey.Kind.PDF);
+        ThrottleKey key = new ThrottleKey(
+                CountedAddress.of(request.remoteAddress()), formKey, request.principalName(), ThrottleKey.Kind.PDF);
         ThrottleDecision decision = throttle.check(key);
         if (decision instanceof ThrottleDecision.Deny deny) {
             throw new ThrottledException(deny.retryAfter());
@@ -380,7 +421,9 @@ public final class PdfApi {
         if (value == null || value.isNull()) {
             return null;
         }
-        if (!value.isString() || value.stringValue().isEmpty() || value.stringValue().length() > 128) {
+        if (!value.isString()
+                || value.stringValue().isEmpty()
+                || value.stringValue().length() > 128) {
             throw new BadRequestException("bad_request", name + " is a non-empty string.");
         }
         if (name.equals("locale") && !value.stringValue().matches("^[A-Za-z0-9-]{1,32}$")) {
@@ -452,7 +495,9 @@ public final class PdfApi {
     private static ObjectNode layoutOf(ObjectNode definition, String layoutId) {
         JsonNode layouts = definition.path("pdf").path("layouts");
         for (JsonNode layout : layouts.isArray() ? layouts.values() : List.<JsonNode>of()) {
-            if (layout.isObject() && layout.path("id").isString() && layout.path("id").stringValue().equals(layoutId)) {
+            if (layout.isObject()
+                    && layout.path("id").isString()
+                    && layout.path("id").stringValue().equals(layoutId)) {
                 return (ObjectNode) layout;
             }
         }
@@ -482,8 +527,10 @@ public final class PdfApi {
      */
     static PdfReply pdfReply(PdfResult result, String formKey, String asked, String suffix, String pdfThemeId) {
         Map<String, String> headers = new LinkedHashMap<>();
-        String layout = !result.layoutId().isEmpty() ? result.layoutId() : (asked != null ? asked : PdfService.DEFAULT_LAYOUT);
-        headers.put("Content-Disposition", "attachment; filename=\"" + filename(formKey + "-" + layout + suffix) + "\"");
+        String layout =
+                !result.layoutId().isEmpty() ? result.layoutId() : (asked != null ? asked : PdfService.DEFAULT_LAYOUT);
+        headers.put(
+                "Content-Disposition", "attachment; filename=\"" + filename(formKey + "-" + layout + suffix) + "\"");
         headers.put("Cache-Control", "no-store");
         headers.put("X-Page-Count", String.valueOf(result.pageCount()));
         // The layout id comes from the definition: printable ASCII only, so both web stacks can write it as given.
@@ -498,7 +545,9 @@ public final class PdfApi {
         }
         for (JsonNode warning : result.warnings()) {
             if ("sealing.unavailable".equals(warning.path("code").asString(""))) {
-                headers.put("X-Datum-Seal-Note", java.net.URLEncoder.encode(warning.path("message").asString(""), StandardCharsets.UTF_8));
+                headers.put(
+                        "X-Datum-Seal-Note",
+                        java.net.URLEncoder.encode(warning.path("message").asString(""), StandardCharsets.UTF_8));
             }
         }
         return new PdfReply(200, "application/pdf", headers, result.bytes());
@@ -540,8 +589,7 @@ public final class PdfApi {
         private boolean serverKey;
         private HostContextProvider hostContext;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         public Builder pdf(PdfService pdf) {
             this.pdf = pdf;

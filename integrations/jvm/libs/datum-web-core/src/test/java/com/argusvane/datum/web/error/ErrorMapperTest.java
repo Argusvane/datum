@@ -37,7 +37,8 @@ class ErrorMapperTest {
             case "interrupted" -> new SandboxException(Reason.INTERRUPTED, "cancelled");
             case "budget" -> new SandboxException(Reason.BUDGET, "ran too long", "SECRET GUEST STDERR");
             case "outcomeTooLarge" -> new SandboxException(Reason.OUTCOME_TOO_LARGE, "outcome");
-            case "tooCostly" -> SandboxException.checkTooCostly(new SandboxException(Reason.BUDGET, "ran too long", "SECRET"));
+            case "tooCostly" ->
+                SandboxException.checkTooCostly(new SandboxException(Reason.BUDGET, "ran too long", "SECRET"));
             case "rejected" -> new Rejected();
             case "unknown" -> new IllegalStateException("secret detail the client must not see");
             default -> new IllegalArgumentException(kind);
@@ -80,20 +81,26 @@ class ErrorMapperTest {
     /** A hook's refusal: its kind's status, one entry per problem with its field, no-store, and the code in problem details. */
     @Test
     void aHookRefusalAnswersItsKindWithEveryProblem() {
-        ErrorResponse forbidden = mapper.map(com.argusvane.datum.core.hooks.HookRefusedException.forbidden("tenant.closed", "Closed."));
+        ErrorResponse forbidden =
+                mapper.map(com.argusvane.datum.core.hooks.HookRefusedException.forbidden("tenant.closed", "Closed."));
         assertThat(forbidden.status()).isEqualTo(403);
         assertThat(forbidden.headers()).containsEntry("Cache-Control", "no-store");
-        assertThat(body(forbidden).toString()).isEqualTo("{\"errors\":[{\"code\":\"tenant.closed\",\"message\":\"Closed.\"}]}");
+        assertThat(body(forbidden).toString())
+                .isEqualTo("{\"errors\":[{\"code\":\"tenant.closed\",\"message\":\"Closed.\"}]}");
 
-        ErrorResponse invalid = new ErrorMapper(true, List.of()).map(com.argusvane.datum.core.hooks.HookRefusedException.invalid(List.of(
-            com.argusvane.datum.core.hooks.HookProblem.at("pages", "pdf.pages", "At most 2 pages."),
-            com.argusvane.datum.core.hooks.HookProblem.of("pdf.size", null))));
+        ErrorResponse invalid = new ErrorMapper(true, List.of())
+                .map(com.argusvane.datum.core.hooks.HookRefusedException.invalid(List.of(
+                        com.argusvane.datum.core.hooks.HookProblem.at("pages", "pdf.pages", "At most 2 pages."),
+                        com.argusvane.datum.core.hooks.HookProblem.of("pdf.size", null))));
         assertThat(invalid.status()).isEqualTo(422);
         JsonNode problem = body(invalid);
         assertThat(problem.get("code").asString()).isEqualTo("pdf.pages");
         assertThat(problem.get("errors").toString())
-            .isEqualTo("[{\"field\":\"pages\",\"code\":\"pdf.pages\",\"message\":\"At most 2 pages.\"},{\"code\":\"pdf.size\"}]");
-        assertThat(mapper.map(com.argusvane.datum.core.hooks.HookRefusedException.conflict("tenant.moved", null)).status()).isEqualTo(409);
+                .isEqualTo(
+                        "[{\"field\":\"pages\",\"code\":\"pdf.pages\",\"message\":\"At most 2 pages.\"},{\"code\":\"pdf.size\"}]");
+        assertThat(mapper.map(com.argusvane.datum.core.hooks.HookRefusedException.conflict("tenant.moved", null))
+                        .status())
+                .isEqualTo(409);
     }
 
     /** One rule for every error body, problem details included: {@code field} is present only when the error names one. */
@@ -101,8 +108,15 @@ class ErrorMapperTest {
     void fieldIsLeftOutOfEveryErrorEntryThatNamesNone() {
         ErrorMapper details = new ErrorMapper(true, List.of());
         for (ErrorMapper each : List.of(mapper, details)) {
-            for (ErrorResponse answer : List.of(each.map(failure("busy")), each.map(failure("unknown")), each.map(failure("budget")),
-                each.map(failure("tooDeep")), each.forStatus(404, Map.of()), each.accessDenied(), each.unauthorized(null), each.badDocument("no"))) {
+            for (ErrorResponse answer : List.of(
+                    each.map(failure("busy")),
+                    each.map(failure("unknown")),
+                    each.map(failure("budget")),
+                    each.map(failure("tooDeep")),
+                    each.forStatus(404, Map.of()),
+                    each.accessDenied(),
+                    each.unauthorized(null),
+                    each.badDocument("no"))) {
                 String text = new String(answer.bodyBytes(JSON));
                 assertThat(text).as(text).doesNotContain("\"field\"");
             }
@@ -115,12 +129,17 @@ class ErrorMapperTest {
     /** {@code datum.web.api.busy-retry-after}: the busy answer's Retry-After is the configured whole seconds. */
     @Test
     void theBusyRetryAfterIsConfigurable() {
-        ErrorMapper slow = new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofSeconds(30));
+        ErrorMapper slow =
+                new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofSeconds(30));
         assertThat(slow.map(failure("busy")).headers()).containsEntry("Retry-After", "30");
-        assertThat(new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, null).map(failure("busy")).headers())
-            .as("unset: 5 s").containsEntry("Retry-After", "5");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE,
-            java.time.Duration.ofMillis(400))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, null)
+                        .map(failure("busy"))
+                        .headers())
+                .as("unset: 5 s")
+                .containsEntry("Retry-After", "5");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ErrorMapper(
+                        false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofMillis(400)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -130,7 +149,9 @@ class ErrorMapperTest {
         assertThat(answer.headers()).containsEntry("Retry-After", "5").containsEntry("Cache-Control", "no-store");
         JsonNode first = body(answer).get("errors").get(0);
         assertThat(first.get("code").asString()).isEqualTo("server.busy");
-        assertThat(first.has("field")).as("a form-level error names no field, so the member is left out").isFalse();
+        assertThat(first.has("field"))
+                .as("a form-level error names no field, so the member is left out")
+                .isFalse();
         assertThat(first.get("message").asString()).contains("busy");
     }
 
@@ -141,13 +162,16 @@ class ErrorMapperTest {
             assertThat(answer.status()).as(kind).isEqualTo(503);
             assertThat(code(answer)).isEqualTo("server.unavailable");
             // The runtime's own words stay in the log.
-            assertThat(new String(answer.bodyBytes(JSON))).doesNotContain("secret").doesNotContain("cancelled");
+            assertThat(new String(answer.bodyBytes(JSON)))
+                    .doesNotContain("secret")
+                    .doesNotContain("cancelled");
         }
     }
 
     @Test
     void aFailedRunIs503WithoutAnyGuestTextOrRetryAfter() {
-        // A run that gave no answer is the server's failure, never a judgement of the answers: 503, and only server.busy
+        // A run that gave no answer is the server's failure, never a judgement of the answers: 503, and only
+        // server.busy
         // carries Retry-After.
         ErrorResponse budget = mapper.map(failure("budget"));
         assertThat(budget.status()).isEqualTo(503);
@@ -170,8 +194,8 @@ class ErrorMapperTest {
         assertThat(code(mapper.map(failure("tooLarge")))).isEqualTo("bad_document");
         assertThat(mapper.map(failure("tooDeep")).status()).isEqualTo(422);
         // A registered form too deep is the server's fault: 503, no Retry-After.
-        ErrorResponse registered = mapper.map(DefinitionTooDeepException.registered(
-            new DefinitionTooDeepException(32, "deep")));
+        ErrorResponse registered =
+                mapper.map(DefinitionTooDeepException.registered(new DefinitionTooDeepException(32, "deep")));
         assertThat(registered.status()).isEqualTo(503);
         assertThat(code(registered)).isEqualTo("definition.tooDeep");
         assertThat(registered.headers()).doesNotContainKey("Retry-After");
@@ -200,10 +224,14 @@ class ErrorMapperTest {
         ErrorResponse method = mapper.forStatus(405, Map.of("allow", "GET, HEAD", "X-Other", "dropped"));
         assertThat(method.status()).isEqualTo(405);
         assertThat(code(method)).isEqualTo("method_not_allowed");
-        assertThat(method.headers()).containsEntry("Allow", "GET, HEAD").doesNotContainKey("X-Other").containsEntry("Cache-Control", "no-store");
+        assertThat(method.headers())
+                .containsEntry("Allow", "GET, HEAD")
+                .doesNotContainKey("X-Other")
+                .containsEntry("Cache-Control", "no-store");
         ErrorResponse media = mapper.forStatus(415, Map.of("Accept", "application/json"));
         assertThat(code(media)).isEqualTo("unsupported_media_type");
-        assertThat(body(media).get("errors").get(0).get("message").asString()).isEqualTo(new UnsupportedMediaTypeException().getMessage());
+        assertThat(body(media).get("errors").get(0).get("message").asString())
+                .isEqualTo(new UnsupportedMediaTypeException().getMessage());
         assertThat(media.headers()).containsEntry("Accept", "application/json");
         assertThat(code(mapper.forStatus(406, Map.of()))).isEqualTo("not_acceptable");
         assertThat(code(mapper.forStatus(400, null))).isEqualTo("bad_request");
@@ -233,11 +261,13 @@ class ErrorMapperTest {
         ErrorResponse unauthorized = mapper.unauthorized("Basic realm=\"datum\"");
         assertThat(unauthorized.status()).isEqualTo(401);
         assertThat(code(unauthorized)).isEqualTo("unauthorized");
-        assertThat(unauthorized.headers()).containsEntry("WWW-Authenticate", "Basic realm=\"datum\"").containsEntry("Cache-Control", "no-store");
+        assertThat(unauthorized.headers())
+                .containsEntry("WWW-Authenticate", "Basic realm=\"datum\"")
+                .containsEntry("Cache-Control", "no-store");
         assertThat(mapper.unauthorized(null).headers()).doesNotContainKey("WWW-Authenticate");
         assertThat(mapper.unauthorized("  ").headers()).doesNotContainKey("WWW-Authenticate");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> mapper.unauthorized("Basic\r\nSet-Cookie: x=1"))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
 
         ErrorMapper problems = new ErrorMapper(true, List.of());
         ErrorResponse problem = problems.accessDenied();
@@ -274,12 +304,14 @@ class ErrorMapperTest {
     @Test
     void translatorsAreAskedFirstAndABrokenOneFallsBackToInternal() {
         ErrorTranslator teapot = failure -> failure instanceof IllegalArgumentException
-            ? Optional.of(new ErrorResponse(418, null, ErrorResponse.JSON, Map.of("errors", List.of())))
-            : Optional.empty();
-        assertThat(new ErrorMapper(false, List.of(teapot)).map(failure("other")).status()).isEqualTo(418);
+                ? Optional.of(new ErrorResponse(418, null, ErrorResponse.JSON, Map.of("errors", List.of())))
+                : Optional.empty();
+        assertThat(new ErrorMapper(false, List.of(teapot)).map(failure("other")).status())
+                .isEqualTo(418);
         ErrorTranslator broken = failure -> {
             throw new IllegalStateException("translator bug");
         };
-        assertThat(new ErrorMapper(false, List.of(broken)).map(failure("busy")).status()).isEqualTo(500);
+        assertThat(new ErrorMapper(false, List.of(broken)).map(failure("busy")).status())
+                .isEqualTo(500);
     }
 }

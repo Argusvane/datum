@@ -22,9 +22,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** The server over an H2 database with the shipped migration: serials are row ids, clients are rows. */
-@SpringBootTest(classes = {TsaMvcTestApp.class, JdbcWebTest.Database.class}, properties = {
-    "datum.tsa.enabled=true", "datum.tsa.access=clients", "datum.tsa.client-store=jdbc", "datum.tsa.signer.self-signed=true",
-    "spring.main.web-application-type=servlet"})
+@SpringBootTest(
+        classes = {TsaMvcTestApp.class, JdbcWebTest.Database.class},
+        properties = {
+            "datum.tsa.enabled=true",
+            "datum.tsa.access=clients",
+            "datum.tsa.client-store=jdbc",
+            "datum.tsa.signer.self-signed=true",
+            "spring.main.web-application-type=servlet"
+        })
 @AutoConfigureMockMvc
 class JdbcWebTest {
 
@@ -59,8 +65,9 @@ class JdbcWebTest {
     DatumHealthContributors health;
 
     private MockHttpServletResponse post(String key) throws Exception {
-        var request = MockMvcRequestBuilders.request(HttpMethod.POST, "/tsa").contentType("application/timestamp-query")
-            .content(TimestampQuery.forData("a document".getBytes(StandardCharsets.UTF_8)));
+        var request = MockMvcRequestBuilders.request(HttpMethod.POST, "/tsa")
+                .contentType("application/timestamp-query")
+                .content(TimestampQuery.forData("a document".getBytes(StandardCharsets.UTF_8)));
         if (key != null) {
             request.header("Authorization", "Bearer " + key);
         }
@@ -76,15 +83,21 @@ class JdbcWebTest {
         MockHttpServletResponse granted = post(acme.key());
         assertThat(granted.getStatus()).isEqualTo(200);
 
-        long serial = new TimeStampResponse(granted.getContentAsByteArray()).getTimeStampToken().getTimeStampInfo().getSerialNumber().longValueExact();
-        Map<String, Object> row = jdbc.queryForMap("SELECT id, algorithm, channel, client, policy, fingerprint FROM datum_tsa_log");
+        long serial = new TimeStampResponse(granted.getContentAsByteArray())
+                .getTimeStampToken()
+                .getTimeStampInfo()
+                .getSerialNumber()
+                .longValueExact();
+        Map<String, Object> row =
+                jdbc.queryForMap("SELECT id, algorithm, channel, client, policy, fingerprint FROM datum_tsa_log");
         assertThat(((Number) row.get("id")).longValue()).isEqualTo(serial);
         assertThat(row.get("algorithm")).isEqualTo("sha256");
         assertThat(row.get("channel")).isEqualTo("http");
         assertThat(row.get("client")).isEqualTo(acme.client().id());
         assertThat(row.get("fingerprint").toString()).hasSize(64);
         assertThat(log.count()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT uses FROM datum_tsa_client", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT uses FROM datum_tsa_client", Long.class))
+                .isEqualTo(1);
 
         assertThat(clients.revoke(acme.client().id())).isTrue();
         assertThat(post(acme.key()).getStatus()).isEqualTo(401);

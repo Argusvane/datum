@@ -28,8 +28,7 @@ public class FormAuditEntry {
     @Column(name = "saved_at", nullable = false)
     private Instant savedAt;
 
-    protected FormAuditEntry() {
-    }
+    protected FormAuditEntry() {}
 
     public FormAuditEntry(String formKey, String sha256, String previousSha256, Instant savedAt) {
         this.formKey = formKey;

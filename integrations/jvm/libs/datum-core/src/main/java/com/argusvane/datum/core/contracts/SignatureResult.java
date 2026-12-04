@@ -15,15 +15,14 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SignatureResult(
-    String signature,
-    String algorithm,
-    Long signedAt,
-    JsonNode participantId,
-    SigningFormat format,
-    WebAuthnAssertion webauthn,
-    String statement,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String signature,
+        String algorithm,
+        Long signedAt,
+        JsonNode participantId,
+        SigningFormat format,
+        WebAuthnAssertion webauthn,
+        String statement,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SignatureResult {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

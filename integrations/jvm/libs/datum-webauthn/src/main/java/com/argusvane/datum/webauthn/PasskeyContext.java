@@ -19,8 +19,16 @@ import java.util.List;
  * @param defaultLabel its name when none is given
  * @param context the form context: submit, amend or test ("" ahead of time)
  */
-public record PasskeyContext(String purpose, String subject, String owner, String origin, String userVerification, String restrictTo,
-                             String madeOn, String defaultLabel, String context) {
+public record PasskeyContext(
+        String purpose,
+        String subject,
+        String owner,
+        String origin,
+        String userVerification,
+        String restrictTo,
+        String madeOn,
+        String defaultLabel,
+        String context) {
 
     /** How a passkey can be made. */
     public static final List<String> ORIGINS = List.of("form", "account", "invitation");
@@ -46,15 +54,29 @@ public record PasskeyContext(String purpose, String subject, String owner, Strin
      * @param form the form's signing settings (its user verification)
      * @param defaultLabel its name when none is given
      */
-    public static PasskeyContext forForm(String formKey, PasskeySubject account, String context, boolean perForm, FormSigning form,
-                                         String defaultLabel) {
+    public static PasskeyContext forForm(
+            String formKey,
+            PasskeySubject account,
+            String context,
+            boolean perForm,
+            FormSigning form,
+            String defaultLabel) {
         String chosen = FORM_CONTEXTS.contains(context) ? context : "submit";
-        return new PasskeyContext(chosen.equals("submit") ? "register" : "register:" + chosen, formKey, account.uid(), "form",
-            form.userVerification(), perForm ? formKey : "", formKey, defaultLabel, chosen);
+        return new PasskeyContext(
+                chosen.equals("submit") ? "register" : "register:" + chosen,
+                formKey,
+                account.uid(),
+                "form",
+                form.userVerification(),
+                perForm ? formKey : "",
+                formKey,
+                defaultLabel,
+                chosen);
     }
 
     /** A passkey a signed-in person adds ahead of time, for any form. */
     public static PasskeyContext forAccount(PasskeySubject account, String defaultLabel) {
-        return new PasskeyContext("account", "user:" + account.uid(), account.uid(), "account", "preferred", "", "", defaultLabel, "");
+        return new PasskeyContext(
+                "account", "user:" + account.uid(), account.uid(), "account", "preferred", "", "", defaultLabel, "");
     }
 }

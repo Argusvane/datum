@@ -35,8 +35,7 @@ public final class CborGate {
     /** How deep a structure may nest (the attestation object, its statement, the COSE key: three levels in practice). */
     public static final int MAX_DEPTH = 16;
 
-    private CborGate() {
-    }
+    private CborGate() {}
 
     /**
      * Checks bytes that hold exactly one CBOR item (an attestation object).
@@ -201,11 +200,12 @@ public final class CborGate {
 
     private static String utf8(byte[] bytes, int offset, int length) {
         try {
-            return StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(bytes, offset, length))
-                .toString();
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, offset, length))
+                    .toString();
         } catch (CharacterCodingException e) {
             throw new IllegalArgumentException("CBOR: a text string is not UTF-8.", e);
         }

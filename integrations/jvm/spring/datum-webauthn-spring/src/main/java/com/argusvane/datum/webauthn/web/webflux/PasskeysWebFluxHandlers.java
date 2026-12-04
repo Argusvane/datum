@@ -1,6 +1,7 @@
 package com.argusvane.datum.webauthn.web.webflux;
 
 import com.argusvane.datum.springweb.webflux.WebFluxBodies;
+import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.webauthn.web.PasskeysApi;
 import com.argusvane.datum.webauthn.web.PasskeysReply;
 import com.argusvane.datum.webauthn.web.PasskeysRequest;
@@ -12,7 +13,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -70,31 +70,37 @@ public final class PasskeysWebFluxHandlers {
         return withBody(request, (body, view) -> api.check(id, body, view));
     }
 
-    private Mono<ServerResponse> withBody(ServerRequest request, BiFunction<byte[], PasskeysRequest, PasskeysReply> work) {
+    private Mono<ServerResponse> withBody(
+            ServerRequest request, BiFunction<byte[], PasskeysRequest, PasskeysReply> work) {
         return WebFluxBodies.readJsonBytes(request.exchange().getRequest(), api.maxBodyBytes())
-            .flatMap(body -> principal(request)
-                .flatMap(principal -> Mono.fromCallable(() -> work.apply(body, view(request, principal.orElse(null))))
-                    .subscribeOn(scheduler)))
-            .flatMap(PasskeysWebFluxHandlers::response);
+                .flatMap(body -> principal(request)
+                        .flatMap(principal -> Mono.fromCallable(
+                                        () -> work.apply(body, view(request, principal.orElse(null))))
+                                .subscribeOn(scheduler)))
+                .flatMap(PasskeysWebFluxHandlers::response);
     }
 
     /** A route the throttle counts: the admission (415, the address limit) on the scheduler, then the body, then the work. */
-    private Mono<ServerResponse> counted(ServerRequest request, BiFunction<byte[], PasskeysRequest, PasskeysReply> work) {
+    private Mono<ServerResponse> counted(
+            ServerRequest request, BiFunction<byte[], PasskeysRequest, PasskeysReply> work) {
         return principal(request)
-            .flatMap(principal -> {
-                PasskeysRequest view = view(request, principal.orElse(null));
-                return Mono.<Void>fromRunnable(() -> api.admit(view)).subscribeOn(scheduler)
-                    .then(Mono.defer(() -> WebFluxBodies.readJsonBytes(request.exchange().getRequest(), api.maxBodyBytes())))
-                    .flatMap(body -> Mono.fromCallable(() -> work.apply(body, view)).subscribeOn(scheduler));
-            })
-            .flatMap(PasskeysWebFluxHandlers::response);
+                .flatMap(principal -> {
+                    PasskeysRequest view = view(request, principal.orElse(null));
+                    return Mono.<Void>fromRunnable(() -> api.admit(view))
+                            .subscribeOn(scheduler)
+                            .then(Mono.defer(() -> WebFluxBodies.readJsonBytes(
+                                    request.exchange().getRequest(), api.maxBodyBytes())))
+                            .flatMap(body -> Mono.fromCallable(() -> work.apply(body, view))
+                                    .subscribeOn(scheduler));
+                })
+                .flatMap(PasskeysWebFluxHandlers::response);
     }
 
     private Mono<ServerResponse> noBody(ServerRequest request, Function<PasskeysRequest, PasskeysReply> work) {
         return principal(request)
-            .flatMap(principal -> Mono.fromCallable(() -> work.apply(view(request, principal.orElse(null))))
-                .subscribeOn(scheduler))
-            .flatMap(PasskeysWebFluxHandlers::response);
+                .flatMap(principal -> Mono.fromCallable(() -> work.apply(view(request, principal.orElse(null))))
+                        .subscribeOn(scheduler))
+                .flatMap(PasskeysWebFluxHandlers::response);
     }
 
     private static Mono<Optional<Principal>> principal(ServerRequest request) {
@@ -102,13 +108,17 @@ public final class PasskeysWebFluxHandlers {
     }
 
     private static PasskeysRequest view(ServerRequest request, Principal principal) {
-        return new PasskeysRequest(WebFluxRequestViews.contentType(request), WebFluxRequestViews.headers(request),
-            WebFluxRequestViews.remoteAddress(request), principal);
+        return new PasskeysRequest(
+                WebFluxRequestViews.contentType(request),
+                WebFluxRequestViews.headers(request),
+                WebFluxRequestViews.remoteAddress(request),
+                principal);
     }
 
     private static Mono<ServerResponse> response(PasskeysReply reply) {
         ServerResponse.BodyBuilder builder = ServerResponse.status(HttpStatusCode.valueOf(reply.status()));
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(PasskeysApi.contentType())).bodyValue(reply.body());
+        return builder.contentType(MediaType.parseMediaType(PasskeysApi.contentType()))
+                .bodyValue(reply.body());
     }
 }

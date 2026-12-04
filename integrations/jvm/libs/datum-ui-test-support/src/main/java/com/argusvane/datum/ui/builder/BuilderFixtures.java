@@ -33,8 +33,7 @@ public final class BuilderFixtures {
     /** The copy, a class-path resource beside this class. */
     static final String COPY = "endpoint-fixture.definition.json";
 
-    private BuilderFixtures() {
-    }
+    private BuilderFixtures() {}
 
     /** A fresh copy of the suite fixture. */
     public static ObjectNode base() {
@@ -89,7 +88,8 @@ public final class BuilderFixtures {
     static byte[] resource(String name) {
         try (InputStream in = BuilderFixtures.class.getResourceAsStream(name)) {
             if (in == null) {
-                throw new IllegalStateException("The test resource " + name + " is missing beside " + BuilderFixtures.class.getName());
+                throw new IllegalStateException(
+                        "The test resource " + name + " is missing beside " + BuilderFixtures.class.getName());
             }
             return in.readAllBytes();
         } catch (IOException e) {

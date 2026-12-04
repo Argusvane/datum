@@ -17,8 +17,15 @@ import java.util.Properties;
  * @param endiveVersion the Endive release that compiled it
  * @param initialMemoryBytes the module's own initial memory: the least memory budget a run can take
  */
-public record RuntimeInfo(String runner, String providerClass, String selection, String qjsVersion, String qjsSha256,
-                          long qjsSize, String endiveVersion, long initialMemoryBytes) {
+public record RuntimeInfo(
+        String runner,
+        String providerClass,
+        String selection,
+        String qjsVersion,
+        String qjsSha256,
+        long qjsSize,
+        String endiveVersion,
+        long initialMemoryBytes) {
 
     /** Where the build writes the pin ({@code src/main/resources}, filtered). */
     public static final String RESOURCE = "META-INF/datum/runtime.properties";
@@ -49,8 +56,16 @@ public record RuntimeInfo(String runner, String providerClass, String selection,
         } catch (NumberFormatException e) {
             size = -1;
         }
-        return new RuntimeInfo(selection.runner().id(), selection.provider() == null ? null : selection.provider().getClass().getName(),
-            selection.reason(), pin.getProperty("qjs.version", "unknown"), pin.getProperty("qjs.sha256", "unknown"), size,
-            pin.getProperty("endive.version", "unknown"), initialMemoryBytes);
+        return new RuntimeInfo(
+                selection.runner().id(),
+                selection.provider() == null
+                        ? null
+                        : selection.provider().getClass().getName(),
+                selection.reason(),
+                pin.getProperty("qjs.version", "unknown"),
+                pin.getProperty("qjs.sha256", "unknown"),
+                size,
+                pin.getProperty("endive.version", "unknown"),
+                initialMemoryBytes);
     }
 }

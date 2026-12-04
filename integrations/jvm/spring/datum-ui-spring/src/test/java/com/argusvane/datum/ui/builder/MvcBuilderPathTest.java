@@ -6,8 +6,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Spring MVC under another API path. */
-@SpringBootTest(classes = BuilderTestApp.class, properties = {
-    "spring.main.web-application-type=servlet", "datum.builder.enabled=true", "datum.web.api.endpoints.definition=true", "datum.web.api.path=/v2"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.builder.enabled=true",
+            "datum.web.api.endpoints.definition=true",
+            "datum.web.api.path=/v2"
+        })
 @AutoConfigureMockMvc
 class MvcBuilderPathTest extends BuilderPathContract {
 

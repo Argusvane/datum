@@ -14,7 +14,9 @@ public abstract class NotSetUpContract extends PasskeysSupport {
         assertThat(challenge.status()).isEqualTo(503);
         assertThat(challenge.code()).isEqualTo("signing.not_set_up");
         assertThat(challenge.message()).isEqualTo("Passkeys are not set up on this site.");
-        assertThat(post("/challenge", body(null, null), "ada").code()).as("ahead of time too").isEqualTo("signing.not_set_up");
+        assertThat(post("/challenge", body(null, null), "ada").code())
+                .as("ahead of time too")
+                .isEqualTo("signing.not_set_up");
         assertThat(post("/register", body("petition", "submit"), null).code()).isEqualTo("signing.not_set_up");
     }
 
@@ -28,7 +30,9 @@ public abstract class NotSetUpContract extends PasskeysSupport {
         assertThat(reply.json().get("signing").get("ready").asBoolean()).isFalse();
         assertThat(reply.json().get("signing").get("mode").asString()).isEqualTo("required");
         assertThat(reply.json().get("passkeys").size()).isZero();
-        assertThat(get("/passkeys?form=survey", "ada").code()).as("an unsigned form is still not found").isEqualTo("signing.off");
+        assertThat(get("/passkeys?form=survey", "ada").code())
+                .as("an unsigned form is still not found")
+                .isEqualTo("signing.off");
     }
 
     @Test
@@ -44,7 +48,8 @@ public abstract class NotSetUpContract extends PasskeysSupport {
 
     @Test
     void healthIsDownAndSaysWhy() {
-        DatumHealthContributors.Status status = context.getBean(DatumHealthContributors.class).evaluate().get("datum-webauthn");
+        DatumHealthContributors.Status status =
+                context.getBean(DatumHealthContributors.class).evaluate().get("datum-webauthn");
 
         assertThat(status.up()).isFalse();
         assertThat(status.details().get("reason").toString()).contains("datum.webauthn.rp-id");

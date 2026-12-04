@@ -20,8 +20,12 @@ import java.util.List;
  * @param signatures each signature as the report places it (the signer's certificate summary, never its key or the bytes)
  * @param trustPolicy the trust policy the signers were placed under
  */
-public record PdfVerifiedEvent(String sha256, long size, String documentId, List<SignatureVerdict> signatures,
-                               PdfTrustPolicy.Summary trustPolicy) {
+public record PdfVerifiedEvent(
+        String sha256,
+        long size,
+        String documentId,
+        List<SignatureVerdict> signatures,
+        PdfTrustPolicy.Summary trustPolicy) {
 
     public PdfVerifiedEvent {
         signatures = List.copyOf(signatures);

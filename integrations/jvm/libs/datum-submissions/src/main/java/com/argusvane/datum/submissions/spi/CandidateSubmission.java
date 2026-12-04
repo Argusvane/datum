@@ -28,9 +28,18 @@ import tools.jackson.databind.node.ObjectNode;
  * @param submissionContext who sent it and through what (the transport-neutral context replaced the HTTP
  *     request view {@code request}; its principal, headers and client facts read as the request's did)
  */
-public record CandidateSubmission(String formKey, SubmissionMode mode, ObjectNode definition, String definitionSha256,
-                                  @Nullable JsonNode document, ObjectNode envelope, ObjectNode values, String locale,
-                                  ValidationScope scope, ObjectNode context, SubmissionContext submissionContext) {
+public record CandidateSubmission(
+        String formKey,
+        SubmissionMode mode,
+        ObjectNode definition,
+        String definitionSha256,
+        @Nullable JsonNode document,
+        ObjectNode envelope,
+        ObjectNode values,
+        String locale,
+        ValidationScope scope,
+        ObjectNode context,
+        SubmissionContext submissionContext) {
 
     public CandidateSubmission {
         Objects.requireNonNull(formKey, "formKey");

@@ -15,9 +15,12 @@ import org.springframework.boot.test.web.server.LocalServerPort;
  * engine run at all. The assertion is the host test kit's runtime-down contract.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.runtime.fail-fast=false",
-    "datum.runtime.programs.sandbox=file:/definitely/not/a/program.js"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.runtime.fail-fast=false",
+            "datum.runtime.programs.sandbox=file:/definitely/not/a/program.js"
+        })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SubmissionsExampleDownIT implements RuntimeDownContract {
 

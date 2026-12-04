@@ -28,7 +28,9 @@ public abstract class DefinitionCustomizerContract {
         Reply reply = get("/api/forms/endpoint/definition");
 
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
-        assertThat(reply.json().get("locale").asString()).isNotEmpty().isEqualTo(noHeaderLocale().toLanguageTag());
+        assertThat(reply.json().get("locale").asString())
+                .isNotEmpty()
+                .isEqualTo(noHeaderLocale().toLanguageTag());
     }
 
     @Test
@@ -42,7 +44,9 @@ public abstract class DefinitionCustomizerContract {
         assertThat(reply.headers().getFirst("ETag")).isEqualTo("\"" + DefinitionService.hash(reply.json()) + "\"");
 
         Reply full = get("/api/forms/endpoint/definition?public=false", "Accept-Language", "fr-CA");
-        assertThat(full.json().has("stamp")).as("the author's copy is never customized").isFalse();
+        assertThat(full.json().has("stamp"))
+                .as("the author's copy is never customized")
+                .isFalse();
     }
 
     @Test
@@ -50,7 +54,8 @@ public abstract class DefinitionCustomizerContract {
         Reply refused = get("/api/forms/endpoint/definition", "Accept-Language", "xx");
         assertThat(refused.status()).isEqualTo(403);
         assertThat(refused.code()).isEqualTo("tenant.closed");
-        assertThat(refused.json().get("errors").get(0).get("message").asString()).isEqualTo("This form is closed for your organization.");
+        assertThat(refused.json().get("errors").get(0).get("message").asString())
+                .isEqualTo("This form is closed for your organization.");
 
         Reply failed = get("/api/forms/endpoint/definition", "Accept-Language", "yy");
         assertThat(failed.status()).isEqualTo(500);

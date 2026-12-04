@@ -54,8 +54,10 @@ public interface FloodContract extends HostContract {
             }
         }
         assertThat(last.status())
-            .as("after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time): " + last)
-            .isEqualTo(429);
+                .as(
+                        "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time): "
+                                + last)
+                .isEqualTo(429);
         assertThat(last.header("Retry-After")).isPresent();
         assertThat(last.code()).isEqualTo("flood");
     }

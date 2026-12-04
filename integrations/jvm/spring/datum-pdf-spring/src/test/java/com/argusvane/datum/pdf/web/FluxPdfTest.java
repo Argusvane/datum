@@ -4,9 +4,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = PdfWebTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.web-application-type=reactive",
-        "datum.web.api.endpoints.pdf=true", "datum.web.api.endpoints.fill=true", "datum.web.api.endpoints.sign=true", "datum.web.api.endpoints.verify=true", "datum.web.api.endpoints.certificate=true"})
+@SpringBootTest(
+        classes = PdfWebTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.main.web-application-type=reactive",
+            "datum.web.api.endpoints.pdf=true",
+            "datum.web.api.endpoints.fill=true",
+            "datum.web.api.endpoints.sign=true",
+            "datum.web.api.endpoints.verify=true",
+            "datum.web.api.endpoints.certificate=true"
+        })
 class FluxPdfTest extends PdfWebContract {
 
     @LocalServerPort

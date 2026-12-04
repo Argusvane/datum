@@ -13,8 +13,7 @@ final class Fixtures {
 
     static final String NONCE = "0123456789abcdef0123456789abcdef";
 
-    private Fixtures() {
-    }
+    private Fixtures() {}
 
     static JsonNode json(String resource) {
         try (InputStream in = Fixtures.class.getClassLoader().getResourceAsStream("sandbox/" + resource)) {
@@ -62,6 +61,7 @@ final class Fixtures {
 
     /** The stdout of a run that answered {@code answer}, framed as run.js frames it. */
     static String frame(String nonce, String answer) {
-        return Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n" + Frame.marker(nonce, "end") + "\n";
+        return Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n"
+                + Frame.marker(nonce, "end") + "\n";
     }
 }

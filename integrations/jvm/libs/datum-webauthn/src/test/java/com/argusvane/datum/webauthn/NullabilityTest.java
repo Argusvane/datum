@@ -13,7 +13,8 @@ class NullabilityTest {
 
     @Test
     void thePackageIsNullMarked() {
-        assertThat(WebAuthnVerdict.class.getPackage().isAnnotationPresent(NullMarked.class)).isTrue();
+        assertThat(WebAuthnVerdict.class.getPackage().isAnnotationPresent(NullMarked.class))
+                .isTrue();
     }
 
     private static Set<String> nullableComponents(Class<? extends Record> type) {
@@ -28,9 +29,12 @@ class NullabilityTest {
 
     @Test
     void aVerdictThatPassedHasNoFailureAndAPerFormSettingMayBeLeftToTheSite() {
-        assertThat(nullableComponents(WebAuthnVerdict.class)).containsExactlyInAnyOrder("failed", "reason", "credential");
-        assertThat(nullableComponents(PasskeySettings.FormSettings.class)).containsExactlyInAnyOrder("mode", "scope", "placement", "userVerification",
-            "statement", "verify", "unavailable");
-        assertThat(nullableComponents(PasskeyRecord.class)).containsExactlyInAnyOrder("id", "lastUsed", "revoked", "revokedBy", "removed");
+        assertThat(nullableComponents(WebAuthnVerdict.class))
+                .containsExactlyInAnyOrder("failed", "reason", "credential");
+        assertThat(nullableComponents(PasskeySettings.FormSettings.class))
+                .containsExactlyInAnyOrder(
+                        "mode", "scope", "placement", "userVerification", "statement", "verify", "unavailable");
+        assertThat(nullableComponents(PasskeyRecord.class))
+                .containsExactlyInAnyOrder("id", "lastUsed", "revoked", "revokedBy", "removed");
     }
 }

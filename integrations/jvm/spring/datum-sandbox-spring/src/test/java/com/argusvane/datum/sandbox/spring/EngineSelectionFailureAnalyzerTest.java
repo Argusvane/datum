@@ -27,7 +27,8 @@ class EngineSelectionFailureAnalyzerTest {
     /** What the spring.factories files of the class path name as failure analyzers (the way Boot finds them), read without instantiating Boot's own. */
     private static List<String> registered() throws IOException {
         List<String> names = new ArrayList<>();
-        Enumeration<URL> files = EngineSelectionFailureAnalyzerTest.class.getClassLoader().getResources("META-INF/spring.factories");
+        Enumeration<URL> files =
+                EngineSelectionFailureAnalyzerTest.class.getClassLoader().getResources("META-INF/spring.factories");
         while (files.hasMoreElements()) {
             Properties factories = new Properties();
             try (InputStream in = files.nextElement().openStream()) {
@@ -54,9 +55,11 @@ class EngineSelectionFailureAnalyzerTest {
 
     @Test
     void anEngineThatIsNotThereIsDescribedWithTheIdAskedForAndTheWaysOut() {
-        // A class loader with no providers, as a class path without the engine jar: the id asked for stays in the Description.
+        // A class loader with no providers, as a class path without the engine jar: the id asked for stays in the
+        // Description.
         URLClassLoader empty = new URLClassLoader(new URL[0], null);
-        EngineSelectionException refusal = assertThrows(EngineSelectionException.class, () -> GuestRuntimes.select("endvie", empty));
+        EngineSelectionException refusal =
+                assertThrows(EngineSelectionException.class, () -> GuestRuntimes.select("endvie", empty));
         FailureAnalysis analysis = analyse(new BeanCreationException("datumGuestRuntime", "Failed", refusal));
         assertThat(analysis).isNotNull();
         assertThat(analysis.getDescription()).contains("\"endvie\"").contains(refusal.getMessage());
@@ -66,7 +69,8 @@ class EngineSelectionFailureAnalyzerTest {
     @Test
     void anEngineIdThatIsNotSetIsDescribedAsNotSet() {
         URLClassLoader empty = new URLClassLoader(new URL[0], null);
-        EngineSelectionException refusal = assertThrows(EngineSelectionException.class, () -> GuestRuntimes.select("", empty));
+        EngineSelectionException refusal =
+                assertThrows(EngineSelectionException.class, () -> GuestRuntimes.select("", empty));
         assertThat(analyse(refusal).getDescription()).startsWith("datum.runtime.engine is not set");
     }
 }

@@ -68,8 +68,11 @@ public class DatumHostProperties {
 
     /** These properties set on the settings builder, which names a word it does not read. */
     public SandboxSettings.Builder applyTo(SandboxSettings.Builder settings) {
-        return settings.formulaErrors(word(formulaErrors)).riskyPatterns(word(riskyPatterns)).timeZone(timeZone)
-            .unknownFields(word(unknownFields)).logLevel(word(logLevel));
+        return settings.formulaErrors(word(formulaErrors))
+                .riskyPatterns(word(riskyPatterns))
+                .timeZone(timeZone)
+                .unknownFields(word(unknownFields))
+                .logLevel(word(logLevel));
     }
 
     private static String word(Enum<?> value) {

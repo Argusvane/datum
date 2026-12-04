@@ -39,12 +39,10 @@ final class TestCertificates {
     static final Instant NOT_BEFORE = Instant.parse("2020-01-01T00:00:00Z");
     static final Instant NOT_AFTER = Instant.parse("2100-01-01T00:00:00Z");
 
-    private TestCertificates() {
-    }
+    private TestCertificates() {}
 
     /** A chain: the timestamp key (leaf, intermediate, root as {@link TsaKey#chain()}), and the root and intermediate apart. */
-    record Chain(TsaKey key, X509Certificate root, X509Certificate intermediate) {
-    }
+    record Chain(TsaKey key, X509Certificate root, X509Certificate intermediate) {}
 
     static Chain rsaChain() throws Exception {
         KeyPair rootKeys = rsa();
@@ -54,13 +52,18 @@ final class TestCertificates {
         X500Name intermediateName = new X500Name("CN=Datum test intermediate,O=Datum tests");
         X500Name leafName = new X500Name("CN=Datum test chained TSA,O=Datum tests");
         X509Certificate root = ca(rootName, rootName, rootKeys.getPublic(), rootKeys.getPrivate(), 1);
-        X509Certificate intermediate = ca(intermediateName, rootName, intermediateKeys.getPublic(), rootKeys.getPrivate(), 2);
+        X509Certificate intermediate =
+                ca(intermediateName, rootName, intermediateKeys.getPublic(), rootKeys.getPrivate(), 2);
         JcaX509v3CertificateBuilder leaf = builder(intermediateName, leafName, leafKeys.getPublic(), 3);
         leaf.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
         leaf.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
-        X509Certificate leafCertificate = x509(leaf.build(new JcaContentSignerBuilder("SHA256withRSA").build(intermediateKeys.getPrivate())).getEncoded());
+        X509Certificate leafCertificate =
+                x509(leaf.build(new JcaContentSignerBuilder("SHA256withRSA").build(intermediateKeys.getPrivate()))
+                        .getEncoded());
         // Handed over in no particular order; the chain is rebuilt leaf first.
-        TsaKey key = new TsaKey(leafKeys.getPrivate(), KeyChecks.chain(leafKeys.getPrivate(), List.of(root, leafCertificate, intermediate)));
+        TsaKey key = new TsaKey(
+                leafKeys.getPrivate(),
+                KeyChecks.chain(leafKeys.getPrivate(), List.of(root, leafCertificate, intermediate)));
         return new Chain(key, root, intermediate);
     }
 
@@ -73,8 +76,10 @@ final class TestCertificates {
         X500Name name = new X500Name("CN=Datum BER TSA,O=Datum tests");
         JcaX509v3CertificateBuilder builder = builder(name, name, keys.getPublic(), 10);
         builder.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
-        byte[] tbs = builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate())).toASN1Structure()
-            .getTBSCertificate().getEncoded("DER");
+        byte[] tbs = builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate()))
+                .toASN1Structure()
+                .getTBSCertificate()
+                .getEncoded("DER");
         String hex = HexFormat.of().formatHex(tbs);
         int at = unique(hex, "0101ff");
         byte[] altered = HexFormat.of().parseHex(hex.substring(0, at) + "010101" + hex.substring(at + 6));
@@ -89,20 +94,28 @@ final class TestCertificates {
         KeyPair keys = ec();
         ASN1ObjectIdentifier[] types = {BCStyle.O, BCStyle.CN};
         String[] values = {"Datum tests", "Datum unsorted TSA"};
-        X500Name name = new X500NameBuilder(BCStyle.INSTANCE).addMultiValuedRDN(types, values).build();
+        X500Name name = new X500NameBuilder(BCStyle.INSTANCE)
+                .addMultiValuedRDN(types, values)
+                .build();
         JcaX509v3CertificateBuilder builder = builder(name, name, keys.getPublic(), 11);
         builder.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
-        byte[] tbs = builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate())).toASN1Structure()
-            .getTBSCertificate().getEncoded("DER");
-        String o = HexFormat.of().formatHex(new AttributeTypeAndValue(BCStyle.O, new DERUTF8String(values[0])).getEncoded("DER"));
-        String cn = HexFormat.of().formatHex(new AttributeTypeAndValue(BCStyle.CN, new DERUTF8String(values[1])).getEncoded("DER"));
+        byte[] tbs = builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(keys.getPrivate()))
+                .toASN1Structure()
+                .getTBSCertificate()
+                .getEncoded("DER");
+        String o = HexFormat.of()
+                .formatHex(new AttributeTypeAndValue(BCStyle.O, new DERUTF8String(values[0])).getEncoded("DER"));
+        String cn = HexFormat.of()
+                .formatHex(new AttributeTypeAndValue(BCStyle.CN, new DERUTF8String(values[1])).getEncoded("DER"));
         String hex = HexFormat.of().formatHex(tbs);
         String sorted = hex.contains(o + cn) ? o + cn : cn + o;
         String swapped = sorted.equals(o + cn) ? cn + o : o + cn;
         if (hex.split(sorted, -1).length != 3) {
             throw new IllegalStateException("expected the RDN SET twice (issuer and subject)");
         }
-        return new TsaKey(keys.getPrivate(), List.of(resign(HexFormat.of().parseHex(hex.replace(sorted, swapped)), keys.getPrivate())));
+        return new TsaKey(
+                keys.getPrivate(),
+                List.of(resign(HexFormat.of().parseHex(hex.replace(sorted, swapped)), keys.getPrivate())));
     }
 
     private static int unique(String hex, String pattern) {
@@ -124,8 +137,9 @@ final class TestCertificates {
         return x509(Der.sequence(tbs, Der.sequence(Der.oid("1.2.840.10045.4.3.2")), Der.tlv(0x03, bits)));
     }
 
-    private static X509Certificate ca(X500Name subject, X500Name issuer, java.security.PublicKey publicKey, PrivateKey signer, long serial)
-        throws Exception {
+    private static X509Certificate ca(
+            X500Name subject, X500Name issuer, java.security.PublicKey publicKey, PrivateKey signer, long serial)
+            throws Exception {
         JcaX509v3CertificateBuilder builder = builder(issuer, subject, publicKey, serial);
         builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(true));
         builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.keyCertSign | KeyUsage.cRLSign));
@@ -133,12 +147,15 @@ final class TestCertificates {
         return x509(holder.getEncoded());
     }
 
-    private static JcaX509v3CertificateBuilder builder(X500Name issuer, X500Name subject, java.security.PublicKey publicKey, long serial) {
-        return new JcaX509v3CertificateBuilder(issuer, BigInteger.valueOf(serial), Date.from(NOT_BEFORE), Date.from(NOT_AFTER), subject, publicKey);
+    private static JcaX509v3CertificateBuilder builder(
+            X500Name issuer, X500Name subject, java.security.PublicKey publicKey, long serial) {
+        return new JcaX509v3CertificateBuilder(
+                issuer, BigInteger.valueOf(serial), Date.from(NOT_BEFORE), Date.from(NOT_AFTER), subject, publicKey);
     }
 
     static X509Certificate x509(byte[] der) throws Exception {
-        return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+        return (X509Certificate)
+                CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
     }
 
     private static KeyPair rsa() throws Exception {

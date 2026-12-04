@@ -91,12 +91,21 @@ public final class SandboxService implements Sandbox {
      * @param runLog where a run's log goes
      * @param recorder told of every judged run ({@link RunRecorder}), or null for none
      */
-    public SandboxService(ProgramRunner runtime, Program program, RunScript scripts, ProgramLimits limits,
-                          HostOptions hostOptions, RunSlots slots, AbiProbe probe, RunLog runLog, @Nullable RunRecorder recorder) {
+    public SandboxService(
+            ProgramRunner runtime,
+            Program program,
+            RunScript scripts,
+            ProgramLimits limits,
+            HostOptions hostOptions,
+            RunSlots slots,
+            AbiProbe probe,
+            RunLog runLog,
+            @Nullable RunRecorder recorder) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.program = Objects.requireNonNull(program, "program");
         if (program.kind() != Program.Kind.SANDBOX) {
-            throw new IllegalArgumentException("The sandbox service runs the sandbox program, not " + program.kind().fileName() + ".");
+            throw new IllegalArgumentException("The sandbox service runs the sandbox program, not "
+                    + program.kind().fileName() + ".");
         }
         this.scripts = Objects.requireNonNull(scripts, "scripts");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -108,8 +117,18 @@ public final class SandboxService implements Sandbox {
     }
 
     /** A service with validation slots from the limits, a fresh ABI gate and the SLF4J run log. */
-    public static SandboxService create(ProgramRunner runtime, Program program, RunScript scripts, ProgramLimits limits, HostOptions hostOptions) {
-        return new SandboxService(runtime, program, scripts, limits, hostOptions, RunSlots.validation(limits), new AbiProbe(), RunLog.slf4j(), null);
+    public static SandboxService create(
+            ProgramRunner runtime, Program program, RunScript scripts, ProgramLimits limits, HostOptions hostOptions) {
+        return new SandboxService(
+                runtime,
+                program,
+                scripts,
+                limits,
+                hostOptions,
+                RunSlots.validation(limits),
+                new AbiProbe(),
+                RunLog.slf4j(),
+                null);
     }
 
     /** The program this service runs. */
@@ -124,7 +143,8 @@ public final class SandboxService implements Sandbox {
     }
 
     /** The recorder its runs are handed to, or null: the diagnostics' tests read it. */
-    @Nullable RunRecorder recorder() {
+    @Nullable
+    RunRecorder recorder() {
         return recorder;
     }
 
@@ -190,7 +210,12 @@ public final class SandboxService implements Sandbox {
      *     {@link Reason#REFUSED} with the program's code
      */
     @Override
-    public ObjectNode inspect(String op, ObjectNode definition, @Nullable String formulaErrors, @Nullable Map<String, JsonNode> extra, List<RuleModule> rules) {
+    public ObjectNode inspect(
+            String op,
+            ObjectNode definition,
+            @Nullable String formulaErrors,
+            @Nullable Map<String, JsonNode> extra,
+            List<RuleModule> rules) {
         return inspect(op, definition, formulaErrors, extra, rules, null);
     }
 
@@ -198,8 +223,13 @@ public final class SandboxService implements Sandbox {
      * {@link #inspect(String, ObjectNode, String, Map, List)} with the caller's own last check of an {@code ok: true} answer,
      * made before the run is judged a verdict: it answers the failure to throw (and the run ends with it), or null.
      */
-    private ObjectNode inspect(String op, ObjectNode definition, @Nullable String formulaErrors, @Nullable Map<String, JsonNode> extra,
-                               List<RuleModule> rules, @Nullable Function<JsonNode, @Nullable SandboxException> lastCheck) {
+    private ObjectNode inspect(
+            String op,
+            ObjectNode definition,
+            @Nullable String formulaErrors,
+            @Nullable Map<String, JsonNode> extra,
+            List<RuleModule> rules,
+            @Nullable Function<JsonNode, @Nullable SandboxException> lastCheck) {
         Objects.requireNonNull(op, "op");
         Objects.requireNonNull(definition, "definition");
         DefinitionDepth.assertShallow(definition);
@@ -215,27 +245,38 @@ public final class SandboxService implements Sandbox {
         }
         // The slot is taken after the depth guard and held until the answer is judged, as a validation's is.
         try (RunSlots.Permit ignored = slots.acquire()) {
-            return judgeInspect(op, execute(scripts.sandbox(rules, RunScript.Entry.INSPECT), request, true, op), lastCheck);
+            return judgeInspect(
+                    op, execute(scripts.sandbox(rules, RunScript.Entry.INSPECT), request, true, op), lastCheck);
         }
     }
 
     /** An inspect run's answer read strictly and judged, inside the run's slot. */
-    private static ObjectNode judgeInspect(String op, Executed run, @Nullable Function<JsonNode, @Nullable SandboxException> lastCheck) {
+    private static ObjectNode judgeInspect(
+            String op, Executed run, @Nullable Function<JsonNode, @Nullable SandboxException> lastCheck) {
         JsonNode answer;
         try {
             answer = StrictJson.decode(run.answer());
         } catch (StrictJson.NotJsonException e) {
-            throw run.ended(new SandboxException(Reason.NOT_JSON, "The sandbox printed something that is not JSON.", run.stderr()));
+            throw run.ended(new SandboxException(
+                    Reason.NOT_JSON, "The sandbox printed something that is not JSON.", run.stderr()));
         }
         if (!answer.isObject() || !answer.path("ok").isBoolean()) {
-            throw run.ended(new SandboxException(Reason.NO_OUTCOME, "The sandbox printed no inspect answer.", run.stderr()));
+            throw run.ended(
+                    new SandboxException(Reason.NO_OUTCOME, "The sandbox printed no inspect answer.", run.stderr()));
         }
         if (!answer.path("ok").booleanValue()) {
             JsonNode code = answer.path("error").path("code");
             JsonNode message = answer.path("error").path("message");
             String programCode = code.isString() ? code.stringValue() : "unknown";
-            throw run.ended(new SandboxException(Reason.REFUSED, "The sandbox refused the " + op + " request (" + programCode + ").",
-                run.stderr(), false, null, programCode, message.isString() ? message.stringValue() : "", null));
+            throw run.ended(new SandboxException(
+                    Reason.REFUSED,
+                    "The sandbox refused the " + op + " request (" + programCode + ").",
+                    run.stderr(),
+                    false,
+                    null,
+                    programCode,
+                    message.isString() ? message.stringValue() : "",
+                    null));
         }
         if (lastCheck != null) {
             SandboxException refused = lastCheck.apply(answer);
@@ -290,7 +331,8 @@ public final class SandboxService implements Sandbox {
         ObjectNode answer;
         try {
             // The structure is checked inside the watched run, so a run that listed none is traced as no outcome.
-            answer = inspect("check", definition, keys.get("formulaErrors"), extra, rules, SandboxService::listsNoStructure);
+            answer = inspect(
+                    "check", definition, keys.get("formulaErrors"), extra, rules, SandboxService::listsNoStructure);
         } catch (SandboxException e) {
             if (e.reason() == Reason.BUSY) {
                 // Every slot was taken: the same busy answer as any other run, which a retry may pass; never the
@@ -308,16 +350,20 @@ public final class SandboxService implements Sandbox {
 
     /** A check answer that lists no structure: the gate proves the ABI, so this is a program that lied or a broken answer. */
     private static @Nullable SandboxException listsNoStructure(JsonNode answer) {
-        if (!answer.path("structure").isArray() || !answer.path("structureWarnings").isArray()) {
-            return new SandboxException(Reason.NO_OUTCOME, "The sandbox program listed no structure for the definition.");
+        if (!answer.path("structure").isArray()
+                || !answer.path("structureWarnings").isArray()) {
+            return new SandboxException(
+                    Reason.NO_OUTCOME, "The sandbox program listed no structure for the definition.");
         }
         return null;
     }
 
     /** A check that gave no verdict for a reason that is not the definition's: the save route's 503. */
     private static ProgramUnavailableException checkUnavailable(SandboxException cause) {
-        return new ProgramUnavailableException("The form could not be checked because the server runtime is not available ("
-            + cause.reason() + "), so it was not saved. Try again later.", cause);
+        return new ProgramUnavailableException(
+                "The form could not be checked because the server runtime is not available (" + cause.reason()
+                        + "), so it was not saved. Try again later.",
+                cause);
     }
 
     /**
@@ -346,8 +392,10 @@ public final class SandboxService implements Sandbox {
         }
         ObjectNode answer = inspect("public", definition, null, null, List.of(), reply -> {
             JsonNode copy = reply.get("definition");
-            return copy == null || !copy.isObject() ? new SandboxException(Reason.NO_OUTCOME, "The sandbox answered the public request with no definition.")
-                : null;
+            return copy == null || !copy.isObject()
+                    ? new SandboxException(
+                            Reason.NO_OUTCOME, "The sandbox answered the public request with no definition.")
+                    : null;
         });
         return (ObjectNode) answer.get("definition");
     }
@@ -360,9 +408,10 @@ public final class SandboxService implements Sandbox {
     public Smoke smoke() {
         ObjectNode context;
         try {
-            context = (ObjectNode) StrictJson.decode("{\"formId\":\"datum-smoke\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-                + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}}]}},"
-                + "\"values\":{},\"locale\":\"en\"}");
+            context = (ObjectNode) StrictJson.decode(
+                    "{\"formId\":\"datum-smoke\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}}]}},"
+                            + "\"values\":{},\"locale\":\"en\"}");
         } catch (StrictJson.NotJsonException e) {
             throw new IllegalStateException(e);
         }
@@ -370,9 +419,15 @@ public final class SandboxService implements Sandbox {
             // Not a submission: its log is not relayed.
             SandboxResult result = validate(context, List.of(), false);
             JsonNode errors = result.outcome().path("errors");
-            boolean ok = errors.size() == 1 && "required".equals(errors.get(0).path("code").asString(""))
-                && "name".equals(errors.get(0).path("componentId").asString(""));
-            return new Smoke(ok, result.elapsedMs(), ok ? "The sandbox answered as expected." : "The sandbox answered, but not with the expected verdict.");
+            boolean ok = errors.size() == 1
+                    && "required".equals(errors.get(0).path("code").asString(""))
+                    && "name".equals(errors.get(0).path("componentId").asString(""));
+            return new Smoke(
+                    ok,
+                    result.elapsedMs(),
+                    ok
+                            ? "The sandbox answered as expected."
+                            : "The sandbox answered, but not with the expected verdict.");
         } catch (SandboxException | ProgramUnavailableException e) {
             return new Smoke(false, 0.0, e.getMessage());
         }
@@ -388,7 +443,8 @@ public final class SandboxService implements Sandbox {
         if (probe.sandboxProved(program)) {
             return;
         }
-        Executed run = execute(scripts.sandbox(List.of(), RunScript.Entry.INSPECT), AbiProbe.sandboxRequest(), false, "abi");
+        Executed run =
+                execute(scripts.sandbox(List.of(), RunScript.Entry.INSPECT), AbiProbe.sandboxRequest(), false, "abi");
         try {
             AbiProbe.requireSandboxAnswer(run.answer());
         } catch (RuntimeException e) {
@@ -403,7 +459,11 @@ public final class SandboxService implements Sandbox {
      * One run's framed answer, its stderr (for the log) and its wall time; and its watch, which the caller ends once it has
      * judged the answer (null without a recorder, and then ending it does nothing).
      */
-    private record Executed(byte[] answer, String stderr, double elapsedMs, @Nullable RunWatch watch) {
+    private record Executed(
+            byte[] answer,
+            String stderr,
+            double elapsedMs,
+            @Nullable RunWatch watch) {
 
         void end(String outcome) {
             if (watch != null) {
@@ -492,8 +552,11 @@ public final class SandboxService implements Sandbox {
         if (answer.length > MAX_OUTCOME_LENGTH) {
             long length = utf16Length(answer, stderr);
             if (length > MAX_OUTCOME_LENGTH) {
-                throw new SandboxException(Reason.OUTCOME_TOO_LARGE, "outcome.tooLarge: the sandbox answered with " + length
-                    + " characters; a run's outcome is at most " + MAX_OUTCOME_LENGTH + ".", stderr);
+                throw new SandboxException(
+                        Reason.OUTCOME_TOO_LARGE,
+                        "outcome.tooLarge: the sandbox answered with " + length
+                                + " characters; a run's outcome is at most " + MAX_OUTCOME_LENGTH + ".",
+                        stderr);
             }
         }
         String text;
@@ -519,9 +582,10 @@ public final class SandboxService implements Sandbox {
     }
 
     private static CharsetDecoder strictUtf8() {
-        return StandardCharsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT);
+        return StandardCharsets.UTF_8
+                .newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
     }
 
     /**
@@ -598,16 +662,21 @@ public final class SandboxService implements Sandbox {
             JsonNode level = entry.get("level");
             JsonNode message = entry.get("message");
             try {
-                runLog.entry(form, level != null && level.isString() ? level.stringValue() : null,
-                    message != null && message.isString() ? message.stringValue() : "", entry.get("data"));
+                runLog.entry(
+                        form,
+                        level != null && level.isString() ? level.stringValue() : null,
+                        message != null && message.isString() ? message.stringValue() : "",
+                        entry.get("data"));
             } catch (RuntimeException e) {
                 failed = failed == null ? e : failed;
                 failures++;
             }
         }
         if (failed != null) {
-            LOG.warn("Datum: the run log refused {} of this run's entries ({}); the submission's verdict stands.", failures,
-                failed.getClass().getName());
+            LOG.warn(
+                    "Datum: the run log refused {} of this run's entries ({}); the submission's verdict stands.",
+                    failures,
+                    failed.getClass().getName());
         }
     }
 }

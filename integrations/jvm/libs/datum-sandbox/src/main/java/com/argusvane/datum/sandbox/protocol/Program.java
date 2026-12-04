@@ -73,7 +73,8 @@ public record Program(Kind kind, byte[] bytes, String sha256) {
         bytes = bytes.clone();
         String actual = digest(bytes);
         if (sha256 != null && !sha256.equalsIgnoreCase(actual)) {
-            throw new IllegalArgumentException("The " + kind.fileName() + " bytes do not match the sha256 given for them.");
+            throw new IllegalArgumentException(
+                    "The " + kind.fileName() + " bytes do not match the sha256 given for them.");
         }
         sha256 = actual;
     }

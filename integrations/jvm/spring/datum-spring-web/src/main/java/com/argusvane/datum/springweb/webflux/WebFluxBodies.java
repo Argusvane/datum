@@ -15,8 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class WebFluxBodies {
 
-    private WebFluxBodies() {
-    }
+    private WebFluxBodies() {}
 
     /** The raw body, after the Content-Type and size checks; errors are Datum exceptions in the Mono. */
     public static Mono<byte[]> readJsonBytes(ServerHttpRequest request, long cap) {
@@ -31,17 +30,17 @@ public final class WebFluxBodies {
         }
         int limit = (int) Math.min(Integer.MAX_VALUE - 8, cap);
         return DataBufferUtils.join(request.getBody(), limit)
-            .map(buffer -> {
-                try {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    return bytes;
-                } finally {
-                    DataBufferUtils.release(buffer);
-                }
-            })
-            .onErrorMap(DataBufferLimitException.class, e -> JsonBodies.tooLarge(cap))
-            .defaultIfEmpty(new byte[0]);
+                .map(buffer -> {
+                    try {
+                        byte[] bytes = new byte[buffer.readableByteCount()];
+                        buffer.read(bytes);
+                        return bytes;
+                    } finally {
+                        DataBufferUtils.release(buffer);
+                    }
+                })
+                .onErrorMap(DataBufferLimitException.class, e -> JsonBodies.tooLarge(cap))
+                .defaultIfEmpty(new byte[0]);
     }
 
     /** The parsed body. */

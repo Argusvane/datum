@@ -33,7 +33,8 @@ class ErrorMapperTest {
 
     @Test
     void springRequestErrorsUseTheSameShape() {
-        ErrorResponse media = mapper.map(new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)));
+        ErrorResponse media = mapper.map(
+                new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)));
         assertThat(media.status()).isEqualTo(415);
         assertThat(code(media)).isEqualTo("unsupported_media_type");
         ErrorResponse method = mapper.map(new HttpRequestMethodNotSupportedException("PUT", List.of("GET")));
@@ -41,7 +42,8 @@ class ErrorMapperTest {
         assertThat(code(method)).isEqualTo("method_not_allowed");
         assertThat(method.headers()).containsKey("Allow");
         assertThat(code(mapper.map(Failures.of("notFound")))).isEqualTo("not_found");
-        assertThat(code(mapper.map(new HttpMessageNotReadableException("x", new MockHttpInputMessage(new byte[0]))))).isEqualTo("bad_document");
+        assertThat(code(mapper.map(new HttpMessageNotReadableException("x", new MockHttpInputMessage(new byte[0])))))
+                .isEqualTo("bad_document");
         // The binding's answers are the library's forStatus answers.
         assertThat(code(media)).isEqualTo(code(mapper.forStatus(415, java.util.Map.of())));
         assertThat(code(method)).isEqualTo(code(mapper.forStatus(405, java.util.Map.of())));
@@ -50,7 +52,9 @@ class ErrorMapperTest {
     @Test
     void withoutTheBindingASpringExceptionIsInternal() {
         ErrorMapper library = new ErrorMapper(false, List.of());
-        assertThat(library.map(new HttpRequestMethodNotSupportedException("PUT", List.of("GET"))).status()).isEqualTo(500);
+        assertThat(library.map(new HttpRequestMethodNotSupportedException("PUT", List.of("GET")))
+                        .status())
+                .isEqualTo(500);
     }
 
     /**
@@ -59,8 +63,10 @@ class ErrorMapperTest {
      */
     @Test
     void anUnhandledFailureLogsItsCorrelationIdAsAKeyValuePair() {
-        ch.qos.logback.classic.Logger log = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("datum.web");
-        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> events = new ch.qos.logback.core.read.ListAppender<>();
+        ch.qos.logback.classic.Logger log =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("datum.web");
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> events =
+                new ch.qos.logback.core.read.ListAppender<>();
         events.start();
         log.addAppender(events);
         try {

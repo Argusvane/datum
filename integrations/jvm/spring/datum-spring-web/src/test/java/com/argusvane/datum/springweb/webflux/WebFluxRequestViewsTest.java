@@ -20,8 +20,10 @@ class WebFluxRequestViewsTest {
 
     @Test
     void headersAddressAndContentTypeComeFromTheRequest() throws Exception {
-        ServerRequest request = request(MockServerHttpRequest.post("/x").header("X-Probe", "one", "two").header("Content-Type", "application/json")
-            .remoteAddress(new InetSocketAddress(InetAddress.getByName("203.0.113.7"), 5000)));
+        ServerRequest request = request(MockServerHttpRequest.post("/x")
+                .header("X-Probe", "one", "two")
+                .header("Content-Type", "application/json")
+                .remoteAddress(new InetSocketAddress(InetAddress.getByName("203.0.113.7"), 5000)));
         assertThat(WebFluxRequestViews.headers(request).get("X-Probe")).containsExactly("one", "two");
         assertThat(WebFluxRequestViews.contentType(request)).isEqualTo("application/json");
         assertThat(WebFluxRequestViews.remoteAddress(request)).isEqualTo("203.0.113.7");
@@ -38,7 +40,11 @@ class WebFluxRequestViewsTest {
     void aPrincipalIsPassedThroughAsAnOptional() {
         Principal ada = () -> "ada";
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/x"));
-        ServerRequest request = ServerRequest.create(exchange.mutate().principal(reactor.core.publisher.Mono.just(ada)).build(), List.of());
+        ServerRequest request = ServerRequest.create(
+                exchange.mutate()
+                        .principal(reactor.core.publisher.Mono.just(ada))
+                        .build(),
+                List.of());
         assertThat(WebFluxRequestViews.principal(request).block()).containsSame(ada);
     }
 }

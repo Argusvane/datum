@@ -5,9 +5,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(classes = {BuilderTestApp.class, BuilderHookBeans.class}, properties = {
-    "spring.main.web-application-type=servlet",
-    "datum.builder.enabled=true", "datum.web.api.endpoints.definition=true"})
+@SpringBootTest(
+        classes = {BuilderTestApp.class, BuilderHookBeans.class},
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.builder.enabled=true",
+            "datum.web.api.endpoints.definition=true"
+        })
 @AutoConfigureMockMvc
 class MvcBuilderHooksTest extends BuilderHooksContract {
 

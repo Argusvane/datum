@@ -77,11 +77,13 @@ import org.springframework.transaction.PlatformTransactionManager;
  * transaction manager when that is its only one and a JDBC manager of the data source ({@link DatumStoreJdbc}), and
  * events go through the {@code datumEventPublisher} bean ({@link SpringEventPublisher#of}).
  */
-@AutoConfiguration(after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class}, afterName = {
-    "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
-    "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
-    "com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration"
-})
+@AutoConfiguration(
+        after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class},
+        afterName = {
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
+            "com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration"
+        })
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "datum.webauthn", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(DatumWebAuthnProperties.class)
@@ -132,10 +134,13 @@ public final class DatumWebAuthnAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(PasskeyRepository.class)
         @DependsOnDatabaseInitialization
-        JdbcPasskeyRepository datumJdbcPasskeyRepository(@DatumDataSource ObjectProvider<DataSource> datumDataSource,
-                                                         ObjectProvider<DataSource> dataSource, ObjectProvider<JdbcSchemaInitializer> schema,
-                                                         ObjectProvider<PlatformTransactionManager> transactions) {
-            DataSource chosen = DatumDataSources.prepare(datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
+        JdbcPasskeyRepository datumJdbcPasskeyRepository(
+                @DatumDataSource ObjectProvider<DataSource> datumDataSource,
+                ObjectProvider<DataSource> dataSource,
+                ObjectProvider<JdbcSchemaInitializer> schema,
+                ObjectProvider<PlatformTransactionManager> transactions) {
+            DataSource chosen = DatumDataSources.prepare(
+                    datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
             return new JdbcPasskeyRepository(DatumStoreJdbc.forApplication(chosen, transactions));
         }
 
@@ -150,25 +155,34 @@ public final class DatumWebAuthnAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(PasskeyUseStore.class)
         @DependsOnDatabaseInitialization
-        JdbcPasskeyUseStore datumJdbcPasskeyUseStore(@DatumDataSource ObjectProvider<DataSource> datumDataSource,
-                                                     ObjectProvider<DataSource> dataSource, ObjectProvider<JdbcSchemaInitializer> schema,
-                                                     ObjectProvider<PlatformTransactionManager> transactions, PasskeyRepository repository) {
+        JdbcPasskeyUseStore datumJdbcPasskeyUseStore(
+                @DatumDataSource ObjectProvider<DataSource> datumDataSource,
+                ObjectProvider<DataSource> dataSource,
+                ObjectProvider<JdbcSchemaInitializer> schema,
+                ObjectProvider<PlatformTransactionManager> transactions,
+                PasskeyRepository repository) {
             if (!(repository instanceof JdbcPasskeyRepository)) {
-                throw new DatumConfigurationException(null, "The SQL replay guard works over the SQL passkey store (datum_passkey) only, and this "
-                    + "application defines its own PasskeyRepository. Define a PasskeyUseStore bean that goes with your PasskeyRepository.",
-                    "Define a PasskeyUseStore bean that goes with your PasskeyRepository.");
+                throw new DatumConfigurationException(
+                        null,
+                        "The SQL replay guard works over the SQL passkey store (datum_passkey) only, and this "
+                                + "application defines its own PasskeyRepository. Define a PasskeyUseStore bean that goes with your PasskeyRepository.",
+                        "Define a PasskeyUseStore bean that goes with your PasskeyRepository.");
             }
-            DataSource chosen = DatumDataSources.prepare(datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
+            DataSource chosen = DatumDataSources.prepare(
+                    datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
             return new JdbcPasskeyUseStore(DatumStoreJdbc.forApplication(chosen, transactions));
         }
 
         @Bean
         @ConditionalOnMissingBean(ChallengeClaims.class)
         @DependsOnDatabaseInitialization
-        JdbcChallengeClaims datumJdbcChallengeClaims(@DatumDataSource ObjectProvider<DataSource> datumDataSource,
-                                                     ObjectProvider<DataSource> dataSource, ObjectProvider<JdbcSchemaInitializer> schema,
-                                                     ObjectProvider<PlatformTransactionManager> transactions) {
-            DataSource chosen = DatumDataSources.prepare(datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
+        JdbcChallengeClaims datumJdbcChallengeClaims(
+                @DatumDataSource ObjectProvider<DataSource> datumDataSource,
+                ObjectProvider<DataSource> dataSource,
+                ObjectProvider<JdbcSchemaInitializer> schema,
+                ObjectProvider<PlatformTransactionManager> transactions) {
+            DataSource chosen = DatumDataSources.prepare(
+                    datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.WEBAUTHN);
             return new JdbcChallengeClaims(DatumStoreJdbc.forApplication(chosen, transactions));
         }
     }
@@ -180,20 +194,24 @@ public final class DatumWebAuthnAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(PasskeyRepository.class)
     InMemoryPasskeyRepository datumInMemoryPasskeyRepository(PasskeySettings settings) {
-        settings.acknowledgeMemoryStore("passkey store (datum_passkey)", "passkeys are lost at every restart and one per instance");
+        settings.acknowledgeMemoryStore(
+                "passkey store (datum_passkey)", "passkeys are lost at every restart and one per instance");
         return new InMemoryPasskeyRepository();
     }
 
     @Bean
     @ConditionalOnMissingBean(PasskeyUseStore.class)
     PasskeyUseStore datumInMemoryPasskeyUseStore(PasskeySettings settings, PasskeyRepository repository) {
-        settings.acknowledgeMemoryStore("replay guard (datum_passkey_use)",
-            "a second instance accepts the same signed document again, and a restart forgets every signed digest");
+        settings.acknowledgeMemoryStore(
+                "replay guard (datum_passkey_use)",
+                "a second instance accepts the same signed document again, and a restart forgets every signed digest");
         if (!(repository instanceof InMemoryPasskeyRepository memory)) {
-            throw new DatumConfigurationException(null, "The in-memory replay guard works over the in-memory passkey store only. Define a "
-                + "PasskeyUseStore bean that goes with your PasskeyRepository, or use the SQL stores (a DataSource bean and V400__datum_webauthn.sql).",
-                "Define a PasskeyUseStore bean that goes with your PasskeyRepository, or use the SQL stores (a DataSource bean; "
-                    + "datum.jdbc.initialize-schema or V400__datum_webauthn.sql makes the tables).");
+            throw new DatumConfigurationException(
+                    null,
+                    "The in-memory replay guard works over the in-memory passkey store only. Define a "
+                            + "PasskeyUseStore bean that goes with your PasskeyRepository, or use the SQL stores (a DataSource bean and V400__datum_webauthn.sql).",
+                    "Define a PasskeyUseStore bean that goes with your PasskeyRepository, or use the SQL stores (a DataSource bean; "
+                            + "datum.jdbc.initialize-schema or V400__datum_webauthn.sql makes the tables).");
         }
         return new InMemoryPasskeyUseStore(memory);
     }
@@ -201,7 +219,9 @@ public final class DatumWebAuthnAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ChallengeClaims.class)
     ChallengeClaims datumInMemoryChallengeClaims(PasskeySettings settings) {
-        settings.acknowledgeMemoryStore("challenge claims (datum_passkey_challenge)", "a second instance lets a registration challenge be used again");
+        settings.acknowledgeMemoryStore(
+                "challenge claims (datum_passkey_challenge)",
+                "a second instance lets a registration challenge be used again");
         return new InMemoryChallengeClaims();
     }
 
@@ -209,12 +229,14 @@ public final class DatumWebAuthnAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    PasskeyChallenges datumPasskeyChallenges(PasskeySettings settings, WebAuthnSettings ceremony, ChallengeClaims claims,
-                                             ObjectProvider<Clock> clock) {
+    PasskeyChallenges datumPasskeyChallenges(
+            PasskeySettings settings, WebAuthnSettings ceremony, ChallengeClaims claims, ObjectProvider<Clock> clock) {
         byte[] secret = settings.secretBytes();
         java.time.Duration ttl = settings.checkedChallengeTtl();
-        // The checked settings (WebAuthnSettings), so a challenge skew outside its bounds stops the start naming the property.
-        return new PasskeyChallenges(secret, clock.getIfAvailable(Clock::systemUTC), claims, ttl, ceremony.challengeSkew());
+        // The checked settings (WebAuthnSettings), so a challenge skew outside its bounds stops the start naming the
+        // property.
+        return new PasskeyChallenges(
+                secret, clock.getIfAvailable(Clock::systemUTC), claims, ttl, ceremony.challengeSkew());
     }
 
     /**
@@ -223,11 +245,22 @@ public final class DatumWebAuthnAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    RegistrationCeremony datumRegistrationCeremony(WebAuthnSettings settings, PasskeyChallenges challenges, PasskeyRepository passkeys,
-                                                   WebAuthnVerifier verifier, ObjectProvider<Clock> clock,
-                                                   ObjectProvider<RegistrationCustomizer> customizers, ObjectProvider<RegistrationValidator> validators) {
-        return new RegistrationCeremony(settings, challenges, passkeys, verifier, clock.getIfAvailable(Clock::systemUTC),
-            customizers.orderedStream().toList(), validators.orderedStream().toList());
+    RegistrationCeremony datumRegistrationCeremony(
+            WebAuthnSettings settings,
+            PasskeyChallenges challenges,
+            PasskeyRepository passkeys,
+            WebAuthnVerifier verifier,
+            ObjectProvider<Clock> clock,
+            ObjectProvider<RegistrationCustomizer> customizers,
+            ObjectProvider<RegistrationValidator> validators) {
+        return new RegistrationCeremony(
+                settings,
+                challenges,
+                passkeys,
+                verifier,
+                clock.getIfAvailable(Clock::systemUTC),
+                customizers.orderedStream().toList(),
+                validators.orderedStream().toList());
     }
 
     /**
@@ -236,11 +269,20 @@ public final class DatumWebAuthnAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    SubmissionSignatureVerifier datumSubmissionSignatureVerifier(WebAuthnSettings settings, PasskeyRepository passkeys, PasskeyUseStore uses,
-                                                                 WebAuthnVerifier verifier, ObjectProvider<Clock> clock,
-                                                                 ObjectProvider<SignatureCheckCustomizer> customizers) {
-        return new SubmissionSignatureVerifier(settings, passkeys, uses, verifier, clock.getIfAvailable(Clock::systemUTC),
-            customizers.orderedStream().toList());
+    SubmissionSignatureVerifier datumSubmissionSignatureVerifier(
+            WebAuthnSettings settings,
+            PasskeyRepository passkeys,
+            PasskeyUseStore uses,
+            WebAuthnVerifier verifier,
+            ObjectProvider<Clock> clock,
+            ObjectProvider<SignatureCheckCustomizer> customizers) {
+        return new SubmissionSignatureVerifier(
+                settings,
+                passkeys,
+                uses,
+                verifier,
+                clock.getIfAvailable(Clock::systemUTC),
+                customizers.orderedStream().toList());
     }
 
     // ============================================================================================ who is asking
@@ -282,8 +324,9 @@ public final class DatumWebAuthnAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(PasskeyThrottle.class)
     PasskeyThrottle datumNoPasskeyThrottle() {
-        LOG.warn("datum.webauthn has no throttle (datum-submissions' SubmissionThrottle is not here and no PasskeyThrottle bean is defined): "
-            + "challenges and registrations are not limited per address.");
+        LOG.warn(
+                "datum.webauthn has no throttle (datum-submissions' SubmissionThrottle is not here and no PasskeyThrottle bean is defined): "
+                        + "challenges and registrations are not limited per address.");
         return PasskeyThrottle.NONE;
     }
 
@@ -297,9 +340,15 @@ public final class DatumWebAuthnAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(com.argusvane.datum.submissions.spi.SubmissionSignatureCheck.class)
         com.argusvane.datum.submissions.spi.SubmissionSignatureCheck datumPasskeySignatureCheck(
-            SubmissionSignatureVerifier verifier, WebAuthnSettings settings, FormSigningSource forms, PasskeySubjectResolver subjects,
-            ObjectProvider<DatumEventPublisher> publisher, org.springframework.context.ApplicationEventPublisher events) {
-            return new PublishingSignatureCheck(new PasskeySignatureCheck(verifier, settings, forms, subjects), SpringEventPublisher.of(publisher, events));
+                SubmissionSignatureVerifier verifier,
+                WebAuthnSettings settings,
+                FormSigningSource forms,
+                PasskeySubjectResolver subjects,
+                ObjectProvider<DatumEventPublisher> publisher,
+                org.springframework.context.ApplicationEventPublisher events) {
+            return new PublishingSignatureCheck(
+                    new PasskeySignatureCheck(verifier, settings, forms, subjects),
+                    SpringEventPublisher.of(publisher, events));
         }
     }
 
@@ -312,13 +361,18 @@ public final class DatumWebAuthnAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    WebAuthnHealth datumWebAuthnHealth(WebAuthnSettings settings, PasskeyRepository passkeys, PasskeyUseStore uses, ChallengeClaims claims,
-                                       PasskeySettings passkeySettings) {
-        return new WebAuthnHealth(settings,
-            store(passkeys instanceof InMemoryPasskeyRepository, passkeys instanceof JdbcPasskeyRepository),
-            store(uses instanceof InMemoryPasskeyUseStore, uses instanceof JdbcPasskeyUseStore),
-            store(claims instanceof InMemoryChallengeClaims, claims instanceof JdbcChallengeClaims),
-            passkeySettings.passkeys().name().toLowerCase(Locale.ROOT));
+    WebAuthnHealth datumWebAuthnHealth(
+            WebAuthnSettings settings,
+            PasskeyRepository passkeys,
+            PasskeyUseStore uses,
+            ChallengeClaims claims,
+            PasskeySettings passkeySettings) {
+        return new WebAuthnHealth(
+                settings,
+                store(passkeys instanceof InMemoryPasskeyRepository, passkeys instanceof JdbcPasskeyRepository),
+                store(uses instanceof InMemoryPasskeyUseStore, uses instanceof JdbcPasskeyUseStore),
+                store(claims instanceof InMemoryChallengeClaims, claims instanceof JdbcChallengeClaims),
+                passkeySettings.passkeys().name().toLowerCase(Locale.ROOT));
     }
 
     /** The {@code datum-webauthn} health check ({@code datum/datum-webauthn}), over the {@link WebAuthnHealth} bean. */

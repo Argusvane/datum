@@ -15,10 +15,9 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfErrorBody(
-    String code,
-    String message,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String code,
+        String message,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfErrorBody {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

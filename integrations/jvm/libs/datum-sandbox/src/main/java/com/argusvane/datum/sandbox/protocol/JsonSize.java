@@ -25,8 +25,7 @@ public final class JsonSize {
     /** Just under log10(2), so the digits counted for an integer's bit length never exceed its real digits. */
     private static final long LOG10_2_E5 = 30_102;
 
-    private JsonSize() {
-    }
+    private JsonSize() {}
 
     /** Whether the tree takes more than {@code maxBytes} as JSON text, by {@link #atLeast}. */
     public static boolean exceeds(JsonNode value, long maxBytes) {
@@ -78,7 +77,8 @@ public final class JsonSize {
                 // Written as a base64 string.
                 total += 2 + ((node.binaryValue().length + 2L) / 3) * 4;
             } else {
-                // A node no JSON text reads as (a POJO, a missing node): at least one byte, so the walk always advances.
+                // A node no JSON text reads as (a POJO, a missing node): at least one byte, so the walk always
+                // advances.
                 total += 1;
             }
             if (total > stopAbove) {

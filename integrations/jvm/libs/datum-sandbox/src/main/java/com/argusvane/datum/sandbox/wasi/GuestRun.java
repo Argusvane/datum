@@ -32,7 +32,8 @@ import org.jspecify.annotations.Nullable;
  * @param timed whether the harness measures where the run's time goes ({@link RunOutput#timings()}): asked only by a host
  *     that traces or captures its runs, so a run nobody reads the timings of pays for no clock read
  */
-public record GuestRun(Map<String, ByteBuffer> appFiles, List<String> argv, ByteBuffer stdin, Budget budget, boolean timed) {
+public record GuestRun(
+        Map<String, ByteBuffer> appFiles, List<String> argv, ByteBuffer stdin, Budget budget, boolean timed) {
 
     /** What a file name under {@code /app} may be. */
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,254}");
@@ -43,8 +44,9 @@ public record GuestRun(Map<String, ByteBuffer> appFiles, List<String> argv, Byte
         for (Map.Entry<String, ByteBuffer> file : appFiles.entrySet()) {
             String name = Objects.requireNonNull(file.getKey(), "a file name");
             if (!NAME.matcher(name).matches()) {
-                throw new IllegalArgumentException("A file under /app has a plain name (a letter or digit, then letters, digits, '.', "
-                    + "'_' or '-', at most 255 characters): \"" + name + "\"");
+                throw new IllegalArgumentException(
+                        "A file under /app has a plain name (a letter or digit, then letters, digits, '.', "
+                                + "'_' or '-', at most 255 characters): \"" + name + "\"");
             }
             files.put(name, Objects.requireNonNull(file.getValue(), name).asReadOnlyBuffer());
         }
@@ -63,8 +65,13 @@ public record GuestRun(Map<String, ByteBuffer> appFiles, List<String> argv, Byte
     public static GuestRun of(Map<String, byte[]> appFiles, List<String> argv, byte[] stdin, Budget budget) {
         Objects.requireNonNull(appFiles, "appFiles");
         Map<String, ByteBuffer> files = new LinkedHashMap<>();
-        appFiles.forEach((name, bytes) -> files.put(name, ByteBuffer.wrap(Objects.requireNonNull(bytes, name).clone())));
-        return new GuestRun(files, argv, ByteBuffer.wrap(Objects.requireNonNull(stdin, "stdin").clone()), budget);
+        appFiles.forEach((name, bytes) -> files.put(
+                name, ByteBuffer.wrap(Objects.requireNonNull(bytes, name).clone())));
+        return new GuestRun(
+                files,
+                argv,
+                ByteBuffer.wrap(Objects.requireNonNull(stdin, "stdin").clone()),
+                budget);
     }
 
     /** The files under {@code /app}, in order, each a fresh read-only view. */
@@ -117,9 +124,13 @@ public record GuestRun(Map<String, ByteBuffer> appFiles, List<String> argv, Byte
     @Override
     public String toString() {
         StringBuilder files = new StringBuilder();
-        appFiles.forEach((name, content) -> files.append(files.length() == 0 ? "" : ", ").append(name).append(" (")
-            .append(content.remaining()).append(" bytes)"));
-        return "GuestRun[/app: " + files + "; argv " + argv + "; stdin " + stdin.remaining() + " bytes; " + budget + (timed ? "; timed" : "") + "]";
+        appFiles.forEach((name, content) -> files.append(files.length() == 0 ? "" : ", ")
+                .append(name)
+                .append(" (")
+                .append(content.remaining())
+                .append(" bytes)"));
+        return "GuestRun[/app: " + files + "; argv " + argv + "; stdin " + stdin.remaining() + " bytes; " + budget
+                + (timed ? "; timed" : "") + "]";
     }
 
     /** An input stream over a buffer's remaining bytes, read in place. */

@@ -47,9 +47,11 @@ class UiExampleIT implements AssetsContract {
     @Order(2)
     void aSubmissionIsAnsweredWithTheHandlersReference() {
         String envelope = "{\"versionContext\":{\"form\":{\"id\":\"contact\",\"version\":\"1\"},"
-            + "\"client\":{\"runtimeVersion\":\"x\",\"rendererVersion\":\"x\",\"schemaVersion\":\"1\"}},"
-            + "\"submission\":{\"locale\":\"en\",\"values\":{\"name\":\"Ada\",\"email\":\"ada@example.org\",\"message\":\"Hello\"}}}";
-        Reply reply = http().postJson(target().api("/submissions"), "{\"document\":" + envelope + ",\"submissionKey\":\"" + java.util.UUID.randomUUID() + "\"}");
+                + "\"client\":{\"runtimeVersion\":\"x\",\"rendererVersion\":\"x\",\"schemaVersion\":\"1\"}},"
+                + "\"submission\":{\"locale\":\"en\",\"values\":{\"name\":\"Ada\",\"email\":\"ada@example.org\",\"message\":\"Hello\"}}}";
+        Reply reply = http().postJson(
+                        target().api("/submissions"),
+                        "{\"document\":" + envelope + ",\"submissionKey\":\"" + java.util.UUID.randomUUID() + "\"}");
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         assertThat(reply.json().get("reference").asString()).isEqualTo("CONTACT-0001");
     }

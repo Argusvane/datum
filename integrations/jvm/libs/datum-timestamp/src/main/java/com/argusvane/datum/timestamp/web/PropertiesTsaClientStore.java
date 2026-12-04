@@ -22,8 +22,7 @@ public final class PropertiesTsaClientStore implements TsaClientStore {
 
     private static final Pattern HASH = Pattern.compile("[0-9a-fA-F]{64}");
 
-    private record Entry(TsaClient client, String hash) {
-    }
+    private record Entry(TsaClient client, String hash) {}
 
     private final List<Entry> entries = new ArrayList<>();
 
@@ -39,9 +38,12 @@ public final class PropertiesTsaClientStore implements TsaClientStore {
             String text = raw.strip();
             int equals = text.indexOf('=');
             String label = equals > 0 ? text.substring(0, equals).strip() : null;
-            String hash = (equals > 0 ? text.substring(equals + 1) : text).strip().toLowerCase(Locale.ROOT);
+            String hash =
+                    (equals > 0 ? text.substring(equals + 1) : text).strip().toLowerCase(Locale.ROOT);
             if (!HASH.matcher(hash).matches()) {
-                throw new DatumConfigurationException("datum.tsa.clients", "datum.tsa.clients holds an entry that is not the SHA-256 (64 hex digits) of a client key.");
+                throw new DatumConfigurationException(
+                        "datum.tsa.clients",
+                        "datum.tsa.clients holds an entry that is not the SHA-256 (64 hex digits) of a client key.");
             }
             String id = hash.substring(0, 12);
             entries.add(new Entry(new TsaClient(id, label == null || label.isEmpty() ? "client " + id : label), hash));

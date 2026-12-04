@@ -13,8 +13,7 @@ public final class DatumDataSources {
     /** The qualifier value of {@link DatumDataSource}, and the bean name that stands in for it. */
     public static final String QUALIFIER = "datumDataSource";
 
-    private DatumDataSources() {
-    }
+    private DatumDataSources() {}
 
     /**
      * @param qualified the providers' {@code @DatumDataSource ObjectProvider<DataSource>} parameter
@@ -35,8 +34,11 @@ public final class DatumDataSources {
      * @param schema the shared initializer, which is absent without Boot's SQL initialisation (the schema is then the application's)
      * @param module which module's tables the store needs
      */
-    public static DataSource prepare(ObjectProvider<DataSource> qualified, ObjectProvider<DataSource> any,
-                                     ObjectProvider<JdbcSchemaInitializer> schema, JdbcSchemaInitializer.Schema module) {
+    public static DataSource prepare(
+            ObjectProvider<DataSource> qualified,
+            ObjectProvider<DataSource> any,
+            ObjectProvider<JdbcSchemaInitializer> schema,
+            JdbcSchemaInitializer.Schema module) {
         DataSource dataSource = choose(qualified, any);
         schema.ifAvailable(initializer -> initializer.initialize(dataSource, module));
         return dataSource;

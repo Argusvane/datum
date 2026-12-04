@@ -16,8 +16,8 @@ import com.argusvane.datum.core.assets.AssetManifest;
  * @param apiBase    the JSON endpoints' base ({@code /api})
  * @param manifest   the manifest the ids come from ({@link AssetManifest#absent()} when none)
  */
-public record DatumAssets(boolean enabled, String buildId, String assetsRoot, String assetsBase, String apiBase,
-                          AssetManifest manifest) {
+public record DatumAssets(
+        boolean enabled, String buildId, String assetsRoot, String assetsBase, String apiBase, AssetManifest manifest) {
 
     /** The URL of a versioned file, for example {@code assetUrl("datum-form.js")}. */
     public String assetUrl(String file) {

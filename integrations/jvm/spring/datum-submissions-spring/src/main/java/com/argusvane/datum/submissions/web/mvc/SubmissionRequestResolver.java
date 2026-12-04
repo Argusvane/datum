@@ -22,14 +22,20 @@ public final class SubmissionRequestResolver implements HandlerMethodArgumentRes
     }
 
     @Override
-    public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer, NativeWebRequest webRequest,
-                                  WebDataBinderFactory binderFactory) {
+    public Object resolveArgument(
+            MethodParameter parameter,
+            ModelAndViewContainer mavContainer,
+            NativeWebRequest webRequest,
+            WebDataBinderFactory binderFactory) {
         return view(webRequest.getNativeRequest(HttpServletRequest.class));
     }
 
     /** The request view of a servlet request: content type, headers, remote address, principal. */
     public static SubmissionRequest view(HttpServletRequest request) {
-        return new SubmissionRequest(request.getContentType(), MvcRequestViews.headers(request), MvcRequestViews.remoteAddress(request),
-            MvcRequestViews.principal(request));
+        return new SubmissionRequest(
+                request.getContentType(),
+                MvcRequestViews.headers(request),
+                MvcRequestViews.remoteAddress(request),
+                MvcRequestViews.principal(request));
     }
 }

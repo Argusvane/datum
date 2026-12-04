@@ -29,28 +29,36 @@ import org.springframework.security.web.csrf.CsrfFilter;
 public class SecurityConfiguration {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
         DatumSecurityRecipes recipes = responses.recipes();
-        http
-            .authorizeHttpRequests(requests -> requests
-                .requestMatchers("/account.html").authenticated()
-                .requestMatchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect()).denyAll()
-                .requestMatchers(datum.formsRead(), datum.dataSources(), datum.submissions(), datum.validate(), datum.passkeys(),
-                    datum.assets()).permitAll()
-                .anyRequest().permitAll())
-            // The cookie CSRF recipe the glue reads and the token cookie on every response: one line each.
-            .csrf(recipes.csrfForGlue())
-            .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
-            .formLogin(login -> login.defaultSuccessUrl("/", false))
-            .httpBasic(Customizer.withDefaults())
-            .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"Petition\""));
+        http.authorizeHttpRequests(requests -> requests.requestMatchers("/account.html")
+                        .authenticated()
+                        .requestMatchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect())
+                        .denyAll()
+                        .requestMatchers(
+                                datum.formsRead(),
+                                datum.dataSources(),
+                                datum.submissions(),
+                                datum.validate(),
+                                datum.passkeys(),
+                                datum.assets())
+                        .permitAll()
+                        .anyRequest()
+                        .permitAll())
+                // The cookie CSRF recipe the glue reads and the token cookie on every response: one line each.
+                .csrf(recipes.csrfForGlue())
+                .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
+                .formLogin(login -> login.defaultSuccessUrl("/", false))
+                .httpBasic(Customizer.withDefaults())
+                .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"Petition\""));
         return http.build();
     }
 
     @Bean
     UserDetailsService users() {
         return new InMemoryUserDetailsManager(
-            User.withUsername("ada").password("{noop}ada").roles("USER").build(),
-            User.withUsername("grace").password("{noop}grace").roles("USER").build());
+                User.withUsername("ada").password("{noop}ada").roles("USER").build(),
+                User.withUsername("grace").password("{noop}grace").roles("USER").build());
     }
 }

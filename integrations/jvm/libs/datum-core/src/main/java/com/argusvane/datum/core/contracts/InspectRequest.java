@@ -16,14 +16,13 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record InspectRequest(
-    String abi,
-    String op,
-    JsonNode definition,
-    String formulaErrors,
-    String riskyPatterns,
-    List<String> types,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String abi,
+        String op,
+        JsonNode definition,
+        String formulaErrors,
+        String riskyPatterns,
+        List<String> types,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public InspectRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

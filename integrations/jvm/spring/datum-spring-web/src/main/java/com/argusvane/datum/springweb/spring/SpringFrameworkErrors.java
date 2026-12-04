@@ -23,8 +23,7 @@ public final class SpringFrameworkErrors implements ErrorMapper.FrameworkErrors 
 
     private static final List<String> CARRIED = List.of(HttpHeaders.ALLOW, HttpHeaders.ACCEPT, HttpHeaders.RETRY_AFTER);
 
-    private SpringFrameworkErrors() {
-    }
+    private SpringFrameworkErrors() {}
 
     @Override
     public Optional<ErrorResponse> map(Throwable failure, ErrorMapper mapper) {

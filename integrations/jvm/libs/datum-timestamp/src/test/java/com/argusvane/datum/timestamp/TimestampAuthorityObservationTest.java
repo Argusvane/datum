@@ -23,22 +23,38 @@ class TimestampAuthorityObservationTest {
     private final RecordingObservations recording = new RecordingObservations();
 
     private TimestampAuthority authority() {
-        return new TimestampAuthority(TsaKeyMaterial.of(Fixtures.key("tsa")), null, null, TsaTimeSource.of(Fixtures.clock(Fixtures.OCT_5)),
-            new InMemoryTsaLog(Fixtures.clock(Fixtures.OCT_5), 1000, 1), List.of(), List.of(), recording.observations());
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(Fixtures.key("tsa")),
+                null,
+                null,
+                TsaTimeSource.of(Fixtures.clock(Fixtures.OCT_5)),
+                new InMemoryTsaLog(Fixtures.clock(Fixtures.OCT_5), 1000, 1),
+                List.of(),
+                List.of(),
+                recording.observations());
     }
 
     @Test
     void eachTokenIsOneObservationWithItsChannelAndOutcome() {
         TimestampAuthority authority = authority();
-        assertThat(authority.respond(TimestampQuery.forData(DATA), "c-1").granted()).isTrue();
+        assertThat(authority.respond(TimestampQuery.forData(DATA), "c-1").granted())
+                .isTrue();
         authority.stamp(DATA, "receipt");
-        assertThat(authority.respond("not a TimeStampReq".getBytes(StandardCharsets.US_ASCII), null).granted()).isFalse();
-        assertThatThrownBy(() -> authority.issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", true, null, "1.2.3.4")), null, "sealing"))
-            .isInstanceOf(TimestampRefusedException.class);
+        assertThat(authority
+                        .respond("not a TimeStampReq".getBytes(StandardCharsets.US_ASCII), null)
+                        .granted())
+                .isFalse();
+        assertThatThrownBy(() -> authority.issue(
+                        TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", true, null, "1.2.3.4")),
+                        null,
+                        "sealing"))
+                .isInstanceOf(TimestampRefusedException.class);
 
         List<RecordingObservations.Recorded> issued = recording.named(DatumObservationNames.TSA_ISSUE);
         assertThat(issued).extracting(one -> one.low("channel")).containsExactly("http", "receipt", "http", "sealing");
-        assertThat(issued).extracting(one -> one.low("outcome")).containsExactly("granted", "granted", "badDataFormat", "unacceptedPolicy");
+        assertThat(issued)
+                .extracting(one -> one.low("outcome"))
+                .containsExactly("granted", "granted", "badDataFormat", "unacceptedPolicy");
         assertThat(issued.get(2).error()).isInstanceOf(TimestampRefusedException.class);
         assertThat(issued).allSatisfy(one -> {
             assertThat(one.low().keySet()).containsExactlyInAnyOrder("channel", "outcome");
@@ -54,7 +70,8 @@ class TimestampAuthorityObservationTest {
             authority.stamp(DATA, "sealing");
         }
         seal.stop();
-        assertThat(recording.named(DatumObservationNames.TSA_ISSUE)).singleElement()
-            .satisfies(one -> assertThat(one.parent()).isEqualTo("datum.pdf"));
+        assertThat(recording.named(DatumObservationNames.TSA_ISSUE))
+                .singleElement()
+                .satisfies(one -> assertThat(one.parent()).isEqualTo("datum.pdf"));
     }
 }

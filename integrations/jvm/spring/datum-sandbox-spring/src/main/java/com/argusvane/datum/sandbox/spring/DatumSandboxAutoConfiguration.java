@@ -31,9 +31,9 @@ import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.actuate.autoconfigure.endpoint.condition.ConditionalOnAvailableEndpoint;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -61,7 +61,8 @@ import org.springframework.core.io.ResourceLoader;
 @EnableConfigurationProperties({DatumSandboxProperties.class, DatumHostProperties.class})
 public final class DatumSandboxAutoConfiguration {
 
-    // =========================================================================================== limits and host options
+    // =========================================================================================== limits and host
+    // options
 
     /** {@code datum.runtime.*} and {@code datum.host.*} as the library reads them: one value, clamped and explainable. */
     @Bean
@@ -104,10 +105,16 @@ public final class DatumSandboxAutoConfiguration {
      */
     @Bean(GUEST_RUNTIME)
     @ConditionalOnMissingBean(GuestRuntime.class)
-    GuestRuntime datumGuestRuntime(SandboxSettings settings, ProgramLimits limits, EngineSettings engineSettings, ResourceLoader resourceLoader) {
-        ClassLoader loader = resourceLoader.getClassLoader() != null ? resourceLoader.getClassLoader()
-            : DatumSandboxAutoConfiguration.class.getClassLoader();
-        // The EngineSelectionException is not wrapped: it carries the id asked for and every engine found, and this module's
+    GuestRuntime datumGuestRuntime(
+            SandboxSettings settings,
+            ProgramLimits limits,
+            EngineSettings engineSettings,
+            ResourceLoader resourceLoader) {
+        ClassLoader loader = resourceLoader.getClassLoader() != null
+                ? resourceLoader.getClassLoader()
+                : DatumSandboxAutoConfiguration.class.getClassLoader();
+        // The EngineSelectionException is not wrapped: it carries the id asked for and every engine found, and this
+        // module's
         // FailureAnalyzer turns it into the one Description and Action that stops the start.
         GuestRuntimeProvider provider = GuestRuntimes.select(settings.engine().id(), loader);
         return Engines.create(provider, limits, engineSettings);
@@ -173,25 +180,34 @@ public final class DatumSandboxAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    DatumSandbox datumSandboxRuntime(ObjectProvider<GuestRuntime> guestRuntime, ProgramStore store, ProgramLimits limits,
-                                     HostOptions hostOptions, SandboxSettings settings, ObjectProvider<DatumEventPublisher> publisher,
-                                     ApplicationEventPublisher events, RunLog runLog, ObjectProvider<AbiProbe> probes,
-                                     ObjectProvider<SandboxDecorator> sandboxDecorators,
-                                     ObjectProvider<PdfKernelDecorator> pdfKernelDecorators,
-                                     ObjectProvider<DatumObservations> observations, ObjectProvider<RunTrace> runTrace,
-                                     ObjectProvider<RunCaptureSink> captureSink, ObjectProvider<EngineSettings> engineSettings,
-                                     ConfigurableListableBeanFactory beans) {
+    DatumSandbox datumSandboxRuntime(
+            ObjectProvider<GuestRuntime> guestRuntime,
+            ProgramStore store,
+            ProgramLimits limits,
+            HostOptions hostOptions,
+            SandboxSettings settings,
+            ObjectProvider<DatumEventPublisher> publisher,
+            ApplicationEventPublisher events,
+            RunLog runLog,
+            ObjectProvider<AbiProbe> probes,
+            ObjectProvider<SandboxDecorator> sandboxDecorators,
+            ObjectProvider<PdfKernelDecorator> pdfKernelDecorators,
+            ObjectProvider<DatumObservations> observations,
+            ObjectProvider<RunTrace> runTrace,
+            ObjectProvider<RunCaptureSink> captureSink,
+            ObjectProvider<EngineSettings> engineSettings,
+            ConfigurableListableBeanFactory beans) {
         DatumSandbox.Builder builder = DatumSandbox.builder()
-            .store(store)
-            .limits(limits)
-            .hostOptions(hostOptions)
-            .settings(settings)
-            .events(SpringEventPublisher.of(publisher, events))
-            .runLog(runLog)
-            .probes(probes::getObject)
-            .sandboxDecorators(sandboxDecorators.orderedStream().toList())
-            .pdfKernelDecorators(pdfKernelDecorators.orderedStream().toList())
-            .observations(observations.getIfAvailable(DatumObservations::none));
+                .store(store)
+                .limits(limits)
+                .hostOptions(hostOptions)
+                .settings(settings)
+                .events(SpringEventPublisher.of(publisher, events))
+                .runLog(runLog)
+                .probes(probes::getObject)
+                .sandboxDecorators(sandboxDecorators.orderedStream().toList())
+                .pdfKernelDecorators(pdfKernelDecorators.orderedStream().toList())
+                .observations(observations.getIfAvailable(DatumObservations::none));
         RunTrace trace = runTrace.getIfUnique();
         if (trace != null) {
             builder.runTrace(trace);
@@ -200,16 +216,19 @@ public final class DatumSandboxAutoConfiguration {
         if (sink != null) {
             builder.captureSink(sink);
         }
-        // The engine bean, the application's own included; none leaves the sandbox DOWN with its reason (the bean is always
-        // there unless the application removed it). The binding's own was made with the EngineSettings bean; an application's
+        // The engine bean, the application's own included; none leaves the sandbox DOWN with its reason (the bean is
+        // always
+        // there unless the application removed it). The binding's own was made with the EngineSettings bean; an
+        // application's
         // own runtime was made however the application made it.
         GuestRuntime engine = guestRuntime.getIfAvailable();
         if (engine == null) {
             return builder.withoutRuntime().build();
         }
         EngineSettings madeWith = engineSettings.getIfUnique();
-        boolean ours = List.of(beans.getBeanNamesForType(GuestRuntime.class, true, false)).equals(List.of(GUEST_RUNTIME))
-            && madeByThisConfiguration(beans, GUEST_RUNTIME);
+        boolean ours = List.of(beans.getBeanNamesForType(GuestRuntime.class, true, false))
+                        .equals(List.of(GUEST_RUNTIME))
+                && madeByThisConfiguration(beans, GUEST_RUNTIME);
         return (ours && madeWith != null ? builder.runtime(engine, madeWith) : builder.runtime(engine)).build();
     }
 
@@ -223,10 +242,13 @@ public final class DatumSandboxAutoConfiguration {
         }
         BeanDefinition definition = beans.getBeanDefinition(name);
         if (definition instanceof org.springframework.beans.factory.annotation.AnnotatedBeanDefinition annotated
-            && annotated.getFactoryMethodMetadata() != null) {
-            return DatumSandboxAutoConfiguration.class.getName().equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
+                && annotated.getFactoryMethodMetadata() != null) {
+            return DatumSandboxAutoConfiguration.class
+                    .getName()
+                    .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
         }
-        if (definition instanceof org.springframework.beans.factory.support.RootBeanDefinition root && root.getResolvedFactoryMethod() != null) {
+        if (definition instanceof org.springframework.beans.factory.support.RootBeanDefinition root
+                && root.getResolvedFactoryMethod() != null) {
             // An ahead-of-time context's definitions carry the method itself.
             return root.getResolvedFactoryMethod().getDeclaringClass() == DatumSandboxAutoConfiguration.class;
         }
@@ -295,11 +317,14 @@ public final class DatumSandboxAutoConfiguration {
      * bean exists by datum-spring-web's runner: the WARN when the slots do not fit the container's memory beside the heap.
      */
     @Bean
-    DatumStartupCheck datumMemoryBudgetStartupCheck(ObjectProvider<DatumSandbox> sandbox, ObjectProvider<ProgramLimits> limits) {
+    DatumStartupCheck datumMemoryBudgetStartupCheck(
+            ObjectProvider<DatumSandbox> sandbox, ObjectProvider<ProgramLimits> limits) {
         return () -> {
             DatumSandbox one = sandbox.getIfUnique();
             ProgramLimits set = limits.getIfUnique();
-            return one == null || set == null ? List.of() : MemoryBudget.startupCheck(one, set).check();
+            return one == null || set == null
+                    ? List.of()
+                    : MemoryBudget.startupCheck(one, set).check();
         };
     }
 

@@ -15,12 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SigningFormat(
-    String scope,
-    String placement,
-    String digest,
-    String canonicalization,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String scope,
+        String placement,
+        String digest,
+        String canonicalization,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SigningFormat {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -23,8 +23,7 @@ import org.bouncycastle.asn1.x500.style.BCStyle;
  */
 public final class Certificates {
 
-    private Certificates() {
-    }
+    private Certificates() {}
 
     /** A DER certificate, or null when the bytes are not one. */
     public static X509Certificate fromDer(byte[] der) {
@@ -32,7 +31,8 @@ public final class Certificates {
             return null;
         }
         try {
-            return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+            return (X509Certificate)
+                    CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
         } catch (CertificateException | RuntimeException e) {
             return null;
         }
@@ -73,7 +73,8 @@ public final class Certificates {
 
     /** The subject's common name, or the whole subject when it has none (the last CN in DER order, the most specific). */
     public static String commonName(X509Certificate certificate) {
-        X500Name name = X500Name.getInstance(certificate.getSubjectX500Principal().getEncoded());
+        X500Name name =
+                X500Name.getInstance(certificate.getSubjectX500Principal().getEncoded());
         String cn = null;
         for (RDN rdn : name.getRDNs(BCStyle.CN)) {
             for (AttributeTypeAndValue value : rdn.getTypesAndValues()) {

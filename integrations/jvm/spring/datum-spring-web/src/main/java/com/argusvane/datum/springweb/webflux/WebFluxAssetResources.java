@@ -7,16 +7,16 @@ import java.util.Optional;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.web.server.WebFilter;
-import org.springframework.web.server.WebFilterChain;
-import org.springframework.http.CacheControl;
 import org.springframework.web.reactive.config.ResourceHandlerRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 import org.springframework.web.reactive.resource.ResourceResolver;
 import org.springframework.web.reactive.resource.ResourceResolverChain;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -56,10 +56,11 @@ public final class WebFluxAssetResources implements WebFluxConfigurer, WebFilter
             return;
         }
         registry.addResourceHandler(service.routePath() + "/**")
-            .addResourceLocations(AssetService.RESOURCE_LOCATION)
-            .setCacheControl(CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
-            .resourceChain(false)
-            .addResolver(new Gate(service, scheduler));
+                .addResourceLocations(AssetService.RESOURCE_LOCATION)
+                .setCacheControl(
+                        CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
+                .resourceChain(false)
+                .addResolver(new Gate(service, scheduler));
     }
 
     @Override
@@ -86,14 +87,15 @@ public final class WebFluxAssetResources implements WebFluxConfigurer, WebFilter
             return refuse(exchange);
         }
         return Mono.fromCallable(() -> new ClassPathResource(AssetService.LOCATION + file.get()).isReadable())
-            .subscribeOn(scheduler)
-            .flatMap(found -> found ? chain.filter(exchange) : refuse(exchange));
+                .subscribeOn(scheduler)
+                .flatMap(found -> found ? chain.filter(exchange) : refuse(exchange));
     }
 
     private Mono<Void> refuse(ServerWebExchange exchange) {
         AssetReply refusal = service.notFoundReply();
         exchange.getResponse().setStatusCode(HttpStatusCode.valueOf(refusal.status()));
-        refusal.headers().forEach((name, value) -> exchange.getResponse().getHeaders().set(name, value));
+        refusal.headers()
+                .forEach((name, value) -> exchange.getResponse().getHeaders().set(name, value));
         return exchange.getResponse().setComplete();
     }
 
@@ -109,15 +111,20 @@ public final class WebFluxAssetResources implements WebFluxConfigurer, WebFilter
         }
 
         @Override
-        public Mono<Resource> resolveResource(ServerWebExchange exchange, String requestPath, List<? extends Resource> locations,
-                                              ResourceResolverChain chain) {
+        public Mono<Resource> resolveResource(
+                ServerWebExchange exchange,
+                String requestPath,
+                List<? extends Resource> locations,
+                ResourceResolverChain chain) {
             return service.gate(requestPath)
-                .map(file -> Mono.defer(() -> chain.resolveResource(exchange, file, locations)).subscribeOn(scheduler))
-                .orElse(Mono.empty());
+                    .map(file -> Mono.defer(() -> chain.resolveResource(exchange, file, locations))
+                            .subscribeOn(scheduler))
+                    .orElse(Mono.empty());
         }
 
         @Override
-        public Mono<String> resolveUrlPath(String resourcePath, List<? extends Resource> locations, ResourceResolverChain chain) {
+        public Mono<String> resolveUrlPath(
+                String resourcePath, List<? extends Resource> locations, ResourceResolverChain chain) {
             // Datum builds no URLs through the framework's resource URL provider; nothing is offered.
             return Mono.empty();
         }

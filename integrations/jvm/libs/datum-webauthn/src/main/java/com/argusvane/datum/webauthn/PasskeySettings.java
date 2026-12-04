@@ -41,112 +41,529 @@ import org.slf4j.LoggerFactory;
  * @param signedAtSkew      {@code datum.webauthn.signed-at-skew}: how far apart a signature's two signing times may be (60 s)
  * @param anonymousGrace    {@code datum.webauthn.anonymous-grace}: how long an unused anonymous passkey is kept (24 h)
  */
-public record PasskeySettings(boolean enabled, String rpId, String rpName, List<String> origins, boolean anonymous, boolean registerAtSubmit,
-                              Duration window, Duration challengeTtl, String path, Passkeys passkeys, String secret, String labelPath, int keepYears,
-                              FormSettings siteSigning, Map<String, FormSettings> forms, boolean allowMemoryStores,
-                              String residentKey, Duration challengeSkew, Duration signedAtSkew, Duration anonymousGrace) {
+public record PasskeySettings(
+        boolean enabled,
+        String rpId,
+        String rpName,
+        List<String> origins,
+        boolean anonymous,
+        boolean registerAtSubmit,
+        Duration window,
+        Duration challengeTtl,
+        String path,
+        Passkeys passkeys,
+        String secret,
+        String labelPath,
+        int keepYears,
+        FormSettings siteSigning,
+        Map<String, FormSettings> forms,
+        boolean allowMemoryStores,
+        String residentKey,
+        Duration challengeSkew,
+        Duration signedAtSkew,
+        Duration anonymousGrace) {
     // Copies: one component changed, the rest kept; the canonical constructor
     // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
     // breaks whenever a component is added.
 
     /** A copy with {@code enabled} replaced and every other component kept. */
     public PasskeySettings withEnabled(boolean value) {
-        return new PasskeySettings(value, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                value,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code rpId} replaced and every other component kept. */
     public PasskeySettings withRpId(String value) {
-        return new PasskeySettings(enabled, value, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                value,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code rpName} replaced and every other component kept. */
     public PasskeySettings withRpName(String value) {
-        return new PasskeySettings(enabled, rpId, value, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                value,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code origins} replaced and every other component kept. */
     public PasskeySettings withOrigins(List<String> value) {
-        return new PasskeySettings(enabled, rpId, rpName, value, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                value,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code anonymous} replaced and every other component kept. */
     public PasskeySettings withAnonymous(boolean value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, value, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                value,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code registerAtSubmit} replaced and every other component kept. */
     public PasskeySettings withRegisterAtSubmit(boolean value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, value, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                value,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code window} replaced and every other component kept. */
     public PasskeySettings withWindow(Duration value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, value, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                value,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code challengeTtl} replaced and every other component kept. */
     public PasskeySettings withChallengeTtl(Duration value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, value, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                value,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code path} replaced and every other component kept. */
     public PasskeySettings withPath(String value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, value, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                value,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code passkeys} replaced and every other component kept. */
     public PasskeySettings withPasskeys(Passkeys value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, value, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                value,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code secret} replaced and every other component kept. */
     public PasskeySettings withSecret(String value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, value, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                value,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code labelPath} replaced and every other component kept. */
     public PasskeySettings withLabelPath(String value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, value, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                value,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code keepYears} replaced and every other component kept. */
     public PasskeySettings withKeepYears(int value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, value, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                value,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code siteSigning} replaced and every other component kept. */
     public PasskeySettings withSiteSigning(FormSettings value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, value, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                value,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code forms} replaced and every other component kept. */
     public PasskeySettings withForms(Map<String, FormSettings> value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, value, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                value,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code allowMemoryStores} replaced and every other component kept. */
     public PasskeySettings withAllowMemoryStores(boolean value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, value, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                value,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code residentKey} replaced and every other component kept. */
     public PasskeySettings withResidentKey(String value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, value, challengeSkew, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                value,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code challengeSkew} replaced and every other component kept. */
     public PasskeySettings withChallengeSkew(Duration value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, value, signedAtSkew, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                value,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     /** A copy with {@code signedAtSkew} replaced and every other component kept. */
     public PasskeySettings withSignedAtSkew(Duration value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, value, anonymousGrace);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                value,
+                anonymousGrace);
     }
 
     /** A copy with {@code anonymousGrace} replaced and every other component kept. */
     public PasskeySettings withAnonymousGrace(Duration value) {
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret, labelPath, keepYears, siteSigning, forms, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, value);
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                siteSigning,
+                forms,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                value);
     }
 
     private static final Logger LOG = LoggerFactory.getLogger("datum.webauthn");
@@ -164,46 +581,53 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
      * One form's signing settings: at the site level every member is set, per form a member left null keeps the
      * site's value.
      */
-    public record FormSettings(@Nullable String mode, @Nullable String scope, @Nullable String placement, @Nullable String userVerification,
-                               @Nullable String statement, @Nullable Boolean verify, @Nullable String unavailable) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+    public record FormSettings(
+            @Nullable String mode,
+            @Nullable String scope,
+            @Nullable String placement,
+            @Nullable String userVerification,
+            @Nullable String statement,
+            @Nullable Boolean verify,
+            @Nullable String unavailable) {
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code mode} replaced and every other component kept. */
-    public FormSettings withMode(@Nullable String value) {
-        return new FormSettings(value, scope, placement, userVerification, statement, verify, unavailable);
-    }
+        /** A copy with {@code mode} replaced and every other component kept. */
+        public FormSettings withMode(@Nullable String value) {
+            return new FormSettings(value, scope, placement, userVerification, statement, verify, unavailable);
+        }
 
-    /** A copy with {@code scope} replaced and every other component kept. */
-    public FormSettings withScope(@Nullable String value) {
-        return new FormSettings(mode, value, placement, userVerification, statement, verify, unavailable);
-    }
+        /** A copy with {@code scope} replaced and every other component kept. */
+        public FormSettings withScope(@Nullable String value) {
+            return new FormSettings(mode, value, placement, userVerification, statement, verify, unavailable);
+        }
 
-    /** A copy with {@code placement} replaced and every other component kept. */
-    public FormSettings withPlacement(@Nullable String value) {
-        return new FormSettings(mode, scope, value, userVerification, statement, verify, unavailable);
-    }
+        /** A copy with {@code placement} replaced and every other component kept. */
+        public FormSettings withPlacement(@Nullable String value) {
+            return new FormSettings(mode, scope, value, userVerification, statement, verify, unavailable);
+        }
 
-    /** A copy with {@code userVerification} replaced and every other component kept. */
-    public FormSettings withUserVerification(@Nullable String value) {
-        return new FormSettings(mode, scope, placement, value, statement, verify, unavailable);
-    }
+        /** A copy with {@code userVerification} replaced and every other component kept. */
+        public FormSettings withUserVerification(@Nullable String value) {
+            return new FormSettings(mode, scope, placement, value, statement, verify, unavailable);
+        }
 
-    /** A copy with {@code statement} replaced and every other component kept. */
-    public FormSettings withStatement(@Nullable String value) {
-        return new FormSettings(mode, scope, placement, userVerification, value, verify, unavailable);
-    }
+        /** A copy with {@code statement} replaced and every other component kept. */
+        public FormSettings withStatement(@Nullable String value) {
+            return new FormSettings(mode, scope, placement, userVerification, value, verify, unavailable);
+        }
 
-    /** A copy with {@code verify} replaced and every other component kept. */
-    public FormSettings withVerify(@Nullable Boolean value) {
-        return new FormSettings(mode, scope, placement, userVerification, statement, value, unavailable);
-    }
+        /** A copy with {@code verify} replaced and every other component kept. */
+        public FormSettings withVerify(@Nullable Boolean value) {
+            return new FormSettings(mode, scope, placement, userVerification, statement, value, unavailable);
+        }
 
-    /** A copy with {@code unavailable} replaced and every other component kept. */
-    public FormSettings withUnavailable(@Nullable String value) {
-        return new FormSettings(mode, scope, placement, userVerification, statement, verify, value);
-    }
+        /** A copy with {@code unavailable} replaced and every other component kept. */
+        public FormSettings withUnavailable(@Nullable String value) {
+            return new FormSettings(mode, scope, placement, userVerification, statement, verify, value);
+        }
 
         /** The site defaults: off, envelope, embedded, preferred, no statement, verify, refuse. */
         public static FormSettings siteDefaults() {
@@ -223,7 +647,9 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
         window = window == null ? WebAuthnSettings.WINDOW : window;
         // 0 means "retention decides", so a negative typo must not quietly become it: the evidence floor would vanish.
         if (keepYears < 0 || keepYears > 100) {
-            throw new DatumConfigurationException("datum.webauthn.keep-years", "datum.webauthn.keep-years must be between 0 and 100, not " + keepYears + ".");
+            throw new DatumConfigurationException(
+                    "datum.webauthn.keep-years",
+                    "datum.webauthn.keep-years must be between 0 and 100, not " + keepYears + ".");
         }
         challengeTtl = challengeTtl == null ? PasskeyChallenges.LIFETIME : challengeTtl;
         path = normalisePath(path);
@@ -240,9 +666,27 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
 
     /** What a host that set nothing runs with: passkeys off and not set up. */
     public static PasskeySettings defaults() {
-        return new PasskeySettings(false, "", "", List.of(), false, true, WebAuthnSettings.WINDOW, PasskeyChallenges.LIFETIME, DEFAULT_PATH,
-            Passkeys.SITE, "", "", 0, FormSettings.siteDefaults(), Map.of(), false, WebAuthnSettings.DEFAULT_RESIDENT_KEY,
-            WebAuthnSettings.DEFAULT_CHALLENGE_SKEW, WebAuthnSettings.DEFAULT_SIGNED_AT_SKEW, WebAuthnSettings.DEFAULT_ANONYMOUS_GRACE);
+        return new PasskeySettings(
+                false,
+                "",
+                "",
+                List.of(),
+                false,
+                true,
+                WebAuthnSettings.WINDOW,
+                PasskeyChallenges.LIFETIME,
+                DEFAULT_PATH,
+                Passkeys.SITE,
+                "",
+                "",
+                0,
+                FormSettings.siteDefaults(),
+                Map.of(),
+                false,
+                WebAuthnSettings.DEFAULT_RESIDENT_KEY,
+                WebAuthnSettings.DEFAULT_CHALLENGE_SKEW,
+                WebAuthnSettings.DEFAULT_SIGNED_AT_SKEW,
+                WebAuthnSettings.DEFAULT_ANONYMOUS_GRACE);
     }
 
     /**
@@ -271,11 +715,21 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
     public WebAuthnSettings webAuthnSettings(String applicationName) {
         OriginChecks.validate(rpId, origins);
         String name = rpName.isEmpty() ? (applicationName == null ? "" : applicationName) : rpName;
-        WebAuthnSettings settings = new WebAuthnSettings(rpId, name.isEmpty() ? rpId : name, origins, window, anonymous, passkeys == Passkeys.FORM,
-            residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        WebAuthnSettings settings = new WebAuthnSettings(
+                rpId,
+                name.isEmpty() ? rpId : name,
+                origins,
+                window,
+                anonymous,
+                passkeys == Passkeys.FORM,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
         if (!settings.ready()) {
-            LOG.warn("Passkeys are not set up: set datum.webauthn.rp-id and datum.webauthn.origins. Until then the passkey endpoints answer "
-                + "503 signing.not_set_up, a required form cannot be signed, and datum-webauthn health is DOWN.");
+            LOG.warn(
+                    "Passkeys are not set up: set datum.webauthn.rp-id and datum.webauthn.origins. Until then the passkey endpoints answer "
+                            + "503 signing.not_set_up, a required form cannot be signed, and datum-webauthn health is DOWN.");
         }
         return settings;
     }
@@ -290,14 +744,17 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
         if (secret.isBlank()) {
             byte[] made = new byte[48];
             new SecureRandom().nextBytes(made);
-            LOG.warn("datum.webauthn.secret is not set, so this process made one: a registration challenge can be verified only by the "
-                + "instance that issued it, and none survives a restart. Set datum.webauthn.secret (32 bytes or more, the same on every "
-                + "instance) from your secret store.");
+            LOG.warn(
+                    "datum.webauthn.secret is not set, so this process made one: a registration challenge can be verified only by the "
+                            + "instance that issued it, and none survives a restart. Set datum.webauthn.secret (32 bytes or more, the same on every "
+                            + "instance) from your secret store.");
             return made;
         }
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
-            throw new DatumConfigurationException("datum.webauthn.secret", "datum.webauthn.secret must be at least 32 bytes (it is " + bytes.length + ").");
+            throw new DatumConfigurationException(
+                    "datum.webauthn.secret",
+                    "datum.webauthn.secret must be at least 32 bytes (it is " + bytes.length + ").");
         }
         return bytes;
     }
@@ -308,9 +765,13 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
      * @throws IllegalStateException outside 10 seconds to an hour
      */
     public Duration checkedChallengeTtl() {
-        if (challengeTtl.compareTo(PasskeyChallenges.MIN_LIFETIME) < 0 || challengeTtl.compareTo(PasskeyChallenges.MAX_LIFETIME) > 0) {
-            throw new DatumConfigurationException("datum.webauthn.challenge-ttl", "datum.webauthn.challenge-ttl must be between " + PasskeyChallenges.MIN_LIFETIME.toSeconds()
-                + " seconds and " + PasskeyChallenges.MAX_LIFETIME.toMinutes() + " minutes (it is " + challengeTtl + ").");
+        if (challengeTtl.compareTo(PasskeyChallenges.MIN_LIFETIME) < 0
+                || challengeTtl.compareTo(PasskeyChallenges.MAX_LIFETIME) > 0) {
+            throw new DatumConfigurationException(
+                    "datum.webauthn.challenge-ttl",
+                    "datum.webauthn.challenge-ttl must be between " + PasskeyChallenges.MIN_LIFETIME.toSeconds()
+                            + " seconds and " + PasskeyChallenges.MAX_LIFETIME.toMinutes() + " minutes (it is "
+                            + challengeTtl + ").");
         }
         return challengeTtl;
     }
@@ -325,14 +786,19 @@ public record PasskeySettings(boolean enabled, String rpId, String rpName, List<
      */
     public void acknowledgeMemoryStore(String store, String consequence) {
         if (!allowMemoryStores) {
-            throw new DatumConfigurationException("datum.webauthn", "datum.webauthn has no SQL store for its " + store + ", and the in-memory one is refused because "
-                + consequence + ". Add one DataSource and run "
-                + "META-INF/datum/db/migration/<dialect>/V400__datum_webauthn.sql, define your own bean, or set "
-                + "datum.webauthn.allow-memory-stores=true to acknowledge a single instance.",
-                "Give the application a DataSource (datum.jdbc.initialize-schema makes the tables in an embedded database; "
-                    + "V400__datum_webauthn.sql elsewhere), define your own store beans, or set datum.webauthn.allow-memory-stores=true "
-                    + "to run a single instance on memory.");
+            throw new DatumConfigurationException(
+                    "datum.webauthn",
+                    "datum.webauthn has no SQL store for its " + store + ", and the in-memory one is refused because "
+                            + consequence + ". Add one DataSource and run "
+                            + "META-INF/datum/db/migration/<dialect>/V400__datum_webauthn.sql, define your own bean, or set "
+                            + "datum.webauthn.allow-memory-stores=true to acknowledge a single instance.",
+                    "Give the application a DataSource (datum.jdbc.initialize-schema makes the tables in an embedded database; "
+                            + "V400__datum_webauthn.sql elsewhere), define your own store beans, or set datum.webauthn.allow-memory-stores=true "
+                            + "to run a single instance on memory.");
         }
-        LOG.warn("datum.webauthn keeps its {} in memory (datum.webauthn.allow-memory-stores=true): {}. Single-instance use only.", store, consequence);
+        LOG.warn(
+                "datum.webauthn keeps its {} in memory (datum.webauthn.allow-memory-stores=true): {}. Single-instance use only.",
+                store,
+                consequence);
     }
 }

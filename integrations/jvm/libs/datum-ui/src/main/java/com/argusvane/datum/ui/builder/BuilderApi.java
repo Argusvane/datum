@@ -3,7 +3,6 @@ package com.argusvane.datum.ui.builder;
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
-import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.FormKeys;
@@ -13,6 +12,7 @@ import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.forms.web.FormsReply;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.web.EntityTags;
 import com.argusvane.datum.web.error.BadRequestException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
@@ -105,10 +105,27 @@ public final class BuilderApi {
      * @param maxDefinitionBytes {@code datum.builder.max-definition-size}, for definitions and catalogs alike
      * @param apiBase the API base as a browser sees it (context path included), for the {@code Location} of a create
      */
-    public BuilderApi(FormDefinitionRepository repository, DefinitionService definitions, TranslationCatalogStore translations,
-                      List<String> types, long maxDefinitionBytes, String apiBase, Clock clock) {
-        this(BuilderService.builder().repository(repository).definitions(definitions).translations(translations).types(types)
-            .maxDefinitionBytes(maxDefinitionBytes).clock(clock).build(), repository, translations, maxDefinitionBytes, apiBase);
+    public BuilderApi(
+            FormDefinitionRepository repository,
+            DefinitionService definitions,
+            TranslationCatalogStore translations,
+            List<String> types,
+            long maxDefinitionBytes,
+            String apiBase,
+            Clock clock) {
+        this(
+                BuilderService.builder()
+                        .repository(repository)
+                        .definitions(definitions)
+                        .translations(translations)
+                        .types(types)
+                        .maxDefinitionBytes(maxDefinitionBytes)
+                        .clock(clock)
+                        .build(),
+                repository,
+                translations,
+                maxDefinitionBytes,
+                apiBase);
     }
 
     /**
@@ -117,13 +134,19 @@ public final class BuilderApi {
      * @param repository the repository the service writes, read here for the admission's existence check
      * @param translations the catalog store the service writes, read here for a catalog save's {@code If-Match}
      */
-    public BuilderApi(BuilderService service, FormDefinitionRepository repository, TranslationCatalogStore translations,
-                      long maxDefinitionBytes, String apiBase) {
+    public BuilderApi(
+            BuilderService service,
+            FormDefinitionRepository repository,
+            TranslationCatalogStore translations,
+            long maxDefinitionBytes,
+            String apiBase) {
         this.service = Objects.requireNonNull(service, "service");
         this.repository = Objects.requireNonNull(repository, "repository");
         this.translations = Objects.requireNonNull(translations, "translations");
         if (maxDefinitionBytes < 1) {
-            throw new DatumConfigurationException("datum.builder.max-definition-size", "datum.builder.max-definition-size must be at least one byte.");
+            throw new DatumConfigurationException(
+                    "datum.builder.max-definition-size",
+                    "datum.builder.max-definition-size must be at least one byte.");
         }
         this.maxBytes = maxDefinitionBytes;
         // A mapper of its own: the web module's is capped at datum.web.api.max-body-size, and a definition may be
@@ -178,7 +201,8 @@ public final class BuilderApi {
      * @param localeChanges the {@code X-Datum-Locale-Changes} header, or null
      * @param principal who saves (the request's principal), or null
      */
-    public FormsReply update(Admission admission, byte[] body, String ifMatch, String localeChanges, Principal principal) {
+    public FormsReply update(
+            Admission admission, byte[] body, String ifMatch, String localeChanges, Principal principal) {
         expect(admission, Admission.Operation.UPDATE);
         String key = admission.key();
         requireWithinCap(body);
@@ -189,7 +213,8 @@ public final class BuilderApi {
             throw refusal(refused);
         }
         JsonNode decoded = decode(body, "The definition is not JSON.");
-        return reply(service.saveAdmitted(key, decoded, precondition, () -> LocaleChanges.read(localeChanges), principal));
+        return reply(
+                service.saveAdmitted(key, decoded, precondition, () -> LocaleChanges.read(localeChanges), principal));
     }
 
     /** {@link #create(Admission, byte[], String, Principal)} for nobody in particular. */
@@ -296,17 +321,25 @@ public final class BuilderApi {
                 case "definition.refused" -> BuilderRefusedException.refused(refused.errors());
                 case "catalog.invalid" -> BuilderRefusedException.catalog(refused.errors());
                 // A too-deep definition is listed under kernel too (the kernel's own code); a too-costly one is not.
-                case "definition.tooDeep" -> BuilderRefusedException.typed(refused.code(), 422, refused.errors().get(0).message(), true, refused.cause());
-                default -> BuilderRefusedException.typed(refused.code(), 422, refused.errors().get(0).message(), false, refused.cause());
+                case "definition.tooDeep" ->
+                    BuilderRefusedException.typed(
+                            refused.code(), 422, refused.errors().get(0).message(), true, refused.cause());
+                default ->
+                    BuilderRefusedException.typed(
+                            refused.code(), 422, refused.errors().get(0).message(), false, refused.cause());
             };
         }
         if (outcome instanceof BuilderOutcome.ReadOnly readOnly) {
             return readOnly.cause() != null ? readOnly.cause() : new FormStoreReadOnlyException();
         }
         if (outcome instanceof BuilderOutcome.Exists exists) {
-            return BuilderRefusedException.typed("form.exists", 409,
-                "A form with the id \"" + exists.key() + "\" exists already: open it to change it, or give this one another id.",
-                Map.of("ETag", EntityTags.of(exists.currentSha256())), null);
+            return BuilderRefusedException.typed(
+                    "form.exists",
+                    409,
+                    "A form with the id \"" + exists.key()
+                            + "\" exists already: open it to change it, or give this one another id.",
+                    Map.of("ETag", EntityTags.of(exists.currentSha256())),
+                    null);
         }
         if (outcome instanceof BuilderOutcome.NotFound notFound) {
             return new FormNotFoundException(notFound.key());
@@ -315,15 +348,18 @@ public final class BuilderApi {
             return new BadRequestException(malformed.reason());
         }
         if (outcome instanceof BuilderOutcome.TooLarge tooLarge) {
-            // Not reached from these routes, which cap the bytes and take the steps after the size; mapped as their 413.
+            // Not reached from these routes, which cap the bytes and take the steps after the size; mapped as their
+            // 413.
             return JsonBodies.tooLarge(tooLarge.maxBytes());
         }
         if (outcome instanceof BuilderOutcome.Unavailable unavailable) {
-            return BuilderRefusedException.typed(unavailable.code(), 503, unavailable.reason(), false, unavailable.cause());
+            return BuilderRefusedException.typed(
+                    unavailable.code(), 503, unavailable.reason(), false, unavailable.cause());
         }
         if (outcome instanceof BuilderOutcome.Declined declined) {
             // An application hook's refusal. The content kind is the builder's own 422 definition.refused, each
-            // problem a finding under the author's boxes (its field is the where); a forbidden or conflicting save is the
+            // problem a finding under the author's boxes (its field is the where); a forbidden or conflicting save is
+            // the
             // hook's refusal as it is, which the error mapper answers 403 or 409 with the errors body.
             HookRefusedException refusal = declined.refusal();
             if (refusal.kind() != HookRefusedException.Kind.INVALID) {
@@ -331,12 +367,16 @@ public final class BuilderApi {
             }
             List<DefinitionShape.Finding> findings = new java.util.ArrayList<>();
             for (HookProblem problem : refusal.problems()) {
-                findings.add(new DefinitionShape.Finding(problem.code(), problem.field() == null ? "definition" : problem.field(),
-                    problem.message() != null ? problem.message() : problem.code(), null));
+                findings.add(new DefinitionShape.Finding(
+                        problem.code(),
+                        problem.field() == null ? "definition" : problem.field(),
+                        problem.message() != null ? problem.message() : problem.code(),
+                        null));
             }
             return BuilderRefusedException.refused(findings);
         }
-        return new IllegalStateException("An outcome the builder's routes do not answer: " + outcome.getClass().getName());
+        return new IllegalStateException("An outcome the builder's routes do not answer: "
+                + outcome.getClass().getName());
     }
 
     // ------------------------------------------------------------------ helpers

@@ -1,13 +1,13 @@
 package com.argusvane.datum.pdf;
 
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
 import com.argusvane.datum.sandbox.runtime.DatumSandbox;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import java.util.Map;
 import java.util.Objects;
 
@@ -54,8 +54,9 @@ public interface PdfRuntime {
      */
     default String permanentlyUnavailable() {
         EngineInfo engine = engine();
-        return ProgramRunner.canRunPdf(engine) ? null : "The PDF program cannot run on the " + engine.id() + " engine here (mode "
-            + engine.mode() + ").";
+        return ProgramRunner.canRunPdf(engine)
+                ? null
+                : "The PDF program cannot run on the " + engine.id() + " engine here (mode " + engine.mode() + ").";
     }
 
     /** The sandbox runtime, asked afresh on every call (a recheck may swap the program). */
@@ -91,13 +92,16 @@ public interface PdfRuntime {
             public String permanentlyUnavailable() {
                 com.argusvane.datum.sandbox.runtime.SandboxStatus status = runtime.status();
                 // Up, yet the PDF program is not usable: the runner cannot run it or the build ships none.
-                if (status.state() == com.argusvane.datum.sandbox.runtime.SandboxStatus.State.UP && status.pdfUnavailable() != null) {
+                if (status.state() == com.argusvane.datum.sandbox.runtime.SandboxStatus.State.UP
+                        && status.pdfUnavailable() != null) {
                     return status.pdfUnavailable();
                 }
-                // An engine that cannot run the PDF program here is a permanent fact only while the runtime is up: after a failed recheck the
+                // An engine that cannot run the PDF program here is a permanent fact only while the runtime is up:
+                // after a failed recheck the
                 // runtime is down, which is an outage and must show as DOWN, not as a settled available:false.
                 return status.state() == com.argusvane.datum.sandbox.runtime.SandboxStatus.State.UP
-                    ? PdfRuntime.super.permanentlyUnavailable() : null;
+                        ? PdfRuntime.super.permanentlyUnavailable()
+                        : null;
             }
         };
     }
@@ -111,7 +115,8 @@ public interface PdfRuntime {
     static PdfRuntime decorating(PdfRuntime delegate, java.util.function.UnaryOperator<PdfKernel> decorate) {
         Objects.requireNonNull(delegate, "delegate");
         Objects.requireNonNull(decorate, "decorate");
-        java.util.concurrent.atomic.AtomicReference<PdfKernel[]> last = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<PdfKernel[]> last =
+                new java.util.concurrent.atomic.AtomicReference<>();
         return new PdfRuntime() {
             @Override
             public PdfKernel program() {
@@ -120,7 +125,8 @@ public interface PdfRuntime {
                 if (seen != null && seen[0] == kernel) {
                     return seen[1];
                 }
-                PdfKernel wrapped = Objects.requireNonNull(decorate.apply(kernel), "a PdfKernelDecorator answered null");
+                PdfKernel wrapped =
+                        Objects.requireNonNull(decorate.apply(kernel), "a PdfKernelDecorator answered null");
                 last.set(new PdfKernel[] {kernel, wrapped});
                 return wrapped;
             }
@@ -153,7 +159,8 @@ public interface PdfRuntime {
     }
 
     /** A fixed program and slots (tests, a host without the sandbox's lifecycle). */
-    static PdfRuntime of(PdfKernel program, RunSlots slots, EngineInfo engine, HostOptions hostOptions, ProgramLimits limits) {
+    static PdfRuntime of(
+            PdfKernel program, RunSlots slots, EngineInfo engine, HostOptions hostOptions, ProgramLimits limits) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(slots, "slots");
         Objects.requireNonNull(engine, "engine");

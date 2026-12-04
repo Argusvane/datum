@@ -41,15 +41,25 @@ class ReceiptPdfController {
             return Mono.just(ResponseEntity.notFound().build());
         }
         return Mono.fromCallable(() -> {
-            // The form as it is now; a real application prints the version the record names (the definition snapshot).
-            PdfResult result = pdf.renderSubmission(definitions.current(submission.formKey()).definition(), submission.values(),
-                submission.locale(), null, PdfOptions.defaults().withFormKey(submission.formKey()));
-            ResponseEntity.BodyBuilder reply = ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"receipt.pdf\"")
-                .header("X-Page-Count", String.valueOf(result.pageCount()))
-                .header("X-Sealed", String.valueOf(result.signed()))
-                .header("X-Timestamped", String.valueOf(result.seal() != null && result.seal().timestamped()));
-            return reply.body(result.bytes());
-        }).subscribeOn(Schedulers.boundedElastic());
+                    // The form as it is now; a real application prints the version the record names (the definition
+                    // snapshot).
+                    PdfResult result = pdf.renderSubmission(
+                            definitions.current(submission.formKey()).definition(),
+                            submission.values(),
+                            submission.locale(),
+                            null,
+                            PdfOptions.defaults().withFormKey(submission.formKey()));
+                    ResponseEntity.BodyBuilder reply = ResponseEntity.ok()
+                            .contentType(MediaType.APPLICATION_PDF)
+                            .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"receipt.pdf\"")
+                            .header("X-Page-Count", String.valueOf(result.pageCount()))
+                            .header("X-Sealed", String.valueOf(result.signed()))
+                            .header(
+                                    "X-Timestamped",
+                                    String.valueOf(result.seal() != null
+                                            && result.seal().timestamped()));
+                    return reply.body(result.bytes());
+                })
+                .subscribeOn(Schedulers.boundedElastic());
     }
 }

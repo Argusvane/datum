@@ -83,16 +83,22 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
             if (definition.minimum() != null) {
                 schema.minimum(BigDecimal.valueOf(definition.minimum()));
             }
-            components.addHeaders(definition.component(), new Header().description(definition.description()).schema(schema));
+            components.addHeaders(
+                    definition.component(),
+                    new Header().description(definition.description()).schema(schema));
         }
         for (ParameterDef definition : DatumEndpointCatalog.parameters()) {
-            components.addParameters(definition.component(), new HeaderParameter()
-                .name(definition.name())
-                .description(definition.description())
-                .schema(new StringSchema()));
+            components.addParameters(
+                    definition.component(),
+                    new HeaderParameter()
+                            .name(definition.name())
+                            .description(definition.description())
+                            .schema(new StringSchema()));
         }
         for (SharedResponse definition : DatumEndpointCatalog.sharedResponses()) {
-            components.addResponses(definition.component(), error(definition.description(), definition.retryAfter() ? "RetryAfter" : null));
+            components.addResponses(
+                    definition.component(),
+                    error(definition.description(), definition.retryAfter() ? "RetryAfter" : null));
         }
     }
 
@@ -101,7 +107,8 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
         if ("array:string".equals(property.type())) {
             schema = new ArraySchema().items(new StringSchema());
         } else if (property.type().startsWith("array:")) {
-            schema = new ArraySchema().items(new Schema<>().$ref(SCHEMAS + property.type().substring("array:".length())));
+            schema = new ArraySchema()
+                    .items(new Schema<>().$ref(SCHEMAS + property.type().substring("array:".length())));
         } else if (property.type().startsWith("ref:")) {
             schema = new Schema<>().$ref(SCHEMAS + property.type().substring("ref:".length()));
         } else if ("integer".equals(property.type())) {
@@ -127,8 +134,9 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
         ApiResponse response = new ApiResponse().description(description);
         Content content = new Content();
         String schema = problemDetails ? "ProblemDetail" : "ErrorsBody";
-        content.addMediaType(problemDetails ? "application/problem+json" : "application/json",
-            new MediaType().schema(new Schema<>().$ref(SCHEMAS + schema)));
+        content.addMediaType(
+                problemDetails ? "application/problem+json" : "application/json",
+                new MediaType().schema(new Schema<>().$ref(SCHEMAS + schema)));
         response.setContent(content);
         if (retryAfterHeader != null) {
             response.addHeaderObject("Retry-After", new Header().$ref(HEADERS + retryAfterHeader));
@@ -141,10 +149,13 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
             if (operation.getResponses() == null) {
                 operation.setResponses(new ApiResponses());
             }
-            Optional<Endpoint> route = operation.getOperationId() == null ? Optional.empty() : DatumEndpointCatalog.endpoint(operation.getOperationId());
+            Optional<Endpoint> route = operation.getOperationId() == null
+                    ? Optional.empty()
+                    : DatumEndpointCatalog.endpoint(operation.getOperationId());
             route.ifPresent(endpoint -> addRouteStatuses(operation, endpoint));
             boolean body = operation.getRequestBody() != null;
-            for (Map.Entry<Integer, String> shared : DatumEndpointCatalog.defaultResponses(body, method.name()).entrySet()) {
+            for (Map.Entry<Integer, String> shared :
+                    DatumEndpointCatalog.defaultResponses(body, method.name()).entrySet()) {
                 add(operation, String.valueOf(shared.getKey()), shared.getValue());
             }
         });
@@ -157,7 +168,9 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
             String key = String.valueOf(status.status());
             ApiResponse written = responses.get(key);
             if (written == null) {
-                String described = status.codes().isEmpty() ? "See the route's documentation." : "(" + String.join(", ", status.codes()) + ")";
+                String described = status.codes().isEmpty()
+                        ? "See the route's documentation."
+                        : "(" + String.join(", ", status.codes()) + ")";
                 written = new ApiResponse().description(described);
                 responses.addApiResponse(key, written);
             }
@@ -166,9 +179,11 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
             }
             ApiResponse response = written;
             for (String name : status.headers()) {
-                if (response.getHeaders() == null || response.getHeaders().keySet().stream().noneMatch(name::equalsIgnoreCase)) {
-                    DatumEndpointCatalog.header(name).ifPresent(header ->
-                        response.addHeaderObject(header.header(), new Header().$ref(HEADERS + header.component())));
+                if (response.getHeaders() == null
+                        || response.getHeaders().keySet().stream().noneMatch(name::equalsIgnoreCase)) {
+                    DatumEndpointCatalog.header(name)
+                            .ifPresent(header -> response.addHeaderObject(
+                                    header.header(), new Header().$ref(HEADERS + header.component())));
                 }
             }
         }

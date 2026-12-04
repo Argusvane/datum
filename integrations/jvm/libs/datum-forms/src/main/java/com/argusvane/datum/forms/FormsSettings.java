@@ -19,50 +19,121 @@ import java.util.List;
  * @param snapshotCacheControl the {@code Cache-Control} of a PUBLIC COPY asked by hash ({@code ?sha256=}): the bytes of a hash never
  *                             change, so the default lets a CDN keep them for a year. A full (non-public) copy is never answered with it
  */
-public record FormsSettings(List<String> locations, int snapshotMaxEntries, int publicCopyCacheSize, Duration dataSourceTimeout,
-                            int dataSourceMaxThreads, Duration tooCostlyMemory, String definitionCacheControl, String snapshotCacheControl) {
+public record FormsSettings(
+        List<String> locations,
+        int snapshotMaxEntries,
+        int publicCopyCacheSize,
+        Duration dataSourceTimeout,
+        int dataSourceMaxThreads,
+        Duration tooCostlyMemory,
+        String definitionCacheControl,
+        String snapshotCacheControl) {
     // Copies: one component changed, the rest kept; the canonical constructor
     // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
     // breaks whenever a component is added.
 
     /** A copy with {@code locations} replaced and every other component kept. */
     public FormsSettings withLocations(List<String> value) {
-        return new FormsSettings(value, snapshotMaxEntries, publicCopyCacheSize, dataSourceTimeout, dataSourceMaxThreads, tooCostlyMemory, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                value,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code snapshotMaxEntries} replaced and every other component kept. */
     public FormsSettings withSnapshotMaxEntries(int value) {
-        return new FormsSettings(locations, value, publicCopyCacheSize, dataSourceTimeout, dataSourceMaxThreads, tooCostlyMemory, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                value,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code publicCopyCacheSize} replaced and every other component kept. */
     public FormsSettings withPublicCopyCacheSize(int value) {
-        return new FormsSettings(locations, snapshotMaxEntries, value, dataSourceTimeout, dataSourceMaxThreads, tooCostlyMemory, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                value,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code dataSourceTimeout} replaced and every other component kept. */
     public FormsSettings withDataSourceTimeout(Duration value) {
-        return new FormsSettings(locations, snapshotMaxEntries, publicCopyCacheSize, value, dataSourceMaxThreads, tooCostlyMemory, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                value,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code dataSourceMaxThreads} replaced and every other component kept. */
     public FormsSettings withDataSourceMaxThreads(int value) {
-        return new FormsSettings(locations, snapshotMaxEntries, publicCopyCacheSize, dataSourceTimeout, value, tooCostlyMemory, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                value,
+                tooCostlyMemory,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code tooCostlyMemory} replaced and every other component kept. */
     public FormsSettings withTooCostlyMemory(Duration value) {
-        return new FormsSettings(locations, snapshotMaxEntries, publicCopyCacheSize, dataSourceTimeout, dataSourceMaxThreads, value, definitionCacheControl, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                value,
+                definitionCacheControl,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code definitionCacheControl} replaced and every other component kept. */
     public FormsSettings withDefinitionCacheControl(String value) {
-        return new FormsSettings(locations, snapshotMaxEntries, publicCopyCacheSize, dataSourceTimeout, dataSourceMaxThreads, tooCostlyMemory, value, snapshotCacheControl);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                value,
+                snapshotCacheControl);
     }
 
     /** A copy with {@code snapshotCacheControl} replaced and every other component kept. */
     public FormsSettings withSnapshotCacheControl(String value) {
-        return new FormsSettings(locations, snapshotMaxEntries, publicCopyCacheSize, dataSourceTimeout, dataSourceMaxThreads, tooCostlyMemory, definitionCacheControl, value);
+        return new FormsSettings(
+                locations,
+                snapshotMaxEntries,
+                publicCopyCacheSize,
+                dataSourceTimeout,
+                dataSourceMaxThreads,
+                tooCostlyMemory,
+                definitionCacheControl,
+                value);
     }
 
     public static final List<String> DEFAULT_LOCATIONS = List.of("classpath:/datum/forms/*.json");
@@ -82,17 +153,29 @@ public record FormsSettings(List<String> locations, int snapshotMaxEntries, int 
         requirePositive("datum.forms.data-sources.timeout", dataSourceTimeout);
         requireAtLeastOne("datum.forms.data-sources.max-threads", dataSourceMaxThreads);
         tooCostlyMemory = tooCostlyMemory == null ? DEFAULT_TOO_COSTLY_MEMORY : tooCostlyMemory;
-        if (tooCostlyMemory.compareTo(Duration.ofSeconds(1)) < 0 || tooCostlyMemory.compareTo(MAX_TOO_COSTLY_MEMORY) > 0) {
-            throw new DatumConfigurationException("datum.forms.too-costly-memory", "datum.forms.too-costly-memory is " + tooCostlyMemory + "; it must be from 1 s to 1 h.");
+        if (tooCostlyMemory.compareTo(Duration.ofSeconds(1)) < 0
+                || tooCostlyMemory.compareTo(MAX_TOO_COSTLY_MEMORY) > 0) {
+            throw new DatumConfigurationException(
+                    "datum.forms.too-costly-memory",
+                    "datum.forms.too-costly-memory is " + tooCostlyMemory + "; it must be from 1 s to 1 h.");
         }
-        definitionCacheControl = requireHeaderValue("datum.forms.cache.definition", definitionCacheControl, DEFAULT_DEFINITION_CACHE_CONTROL);
-        snapshotCacheControl = requireHeaderValue("datum.forms.cache.snapshot", snapshotCacheControl, definitionCacheControl);
+        definitionCacheControl = requireHeaderValue(
+                "datum.forms.cache.definition", definitionCacheControl, DEFAULT_DEFINITION_CACHE_CONTROL);
+        snapshotCacheControl =
+                requireHeaderValue("datum.forms.cache.snapshot", snapshotCacheControl, definitionCacheControl);
     }
 
     /** What an application that set nothing runs with. */
     public static FormsSettings defaults() {
-        return new FormsSettings(DEFAULT_LOCATIONS, DEFAULT_SNAPSHOT_MAX_ENTRIES, DEFAULT_PUBLIC_COPY_CACHE_SIZE, DEFAULT_DATA_SOURCE_TIMEOUT,
-            DEFAULT_DATA_SOURCE_MAX_THREADS, DEFAULT_TOO_COSTLY_MEMORY, DEFAULT_DEFINITION_CACHE_CONTROL, null);
+        return new FormsSettings(
+                DEFAULT_LOCATIONS,
+                DEFAULT_SNAPSHOT_MAX_ENTRIES,
+                DEFAULT_PUBLIC_COPY_CACHE_SIZE,
+                DEFAULT_DATA_SOURCE_TIMEOUT,
+                DEFAULT_DATA_SOURCE_MAX_THREADS,
+                DEFAULT_TOO_COSTLY_MEMORY,
+                DEFAULT_DEFINITION_CACHE_CONTROL,
+                null);
     }
 
     /**
@@ -105,7 +188,8 @@ public record FormsSettings(List<String> locations, int snapshotMaxEntries, int 
         }
         String stripped = value.strip();
         if (stripped.isEmpty() || stripped.chars().anyMatch(c -> c < 0x20 || c == 0x7f)) {
-            throw new IllegalArgumentException(name + " must be a Cache-Control value without line breaks, not \"" + value + "\".");
+            throw new IllegalArgumentException(
+                    name + " must be a Cache-Control value without line breaks, not \"" + value + "\".");
         }
         return stripped;
     }

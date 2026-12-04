@@ -19,8 +19,7 @@ import java.util.List;
  */
 public final class EntityTags {
 
-    private EntityTags() {
-    }
+    private EntityTags() {}
 
     /** The hash as an entity tag: in quotes. */
     public static String of(String hash) {
@@ -36,8 +35,7 @@ public final class EntityTags {
     }
 
     /** A tag's opaque value, and whether it is the wildcard: only a bare {@code *}; a quoted one is an ordinary tag. */
-    private record Tag(String value, boolean wildcard) {
-    }
+    private record Tag(String value, boolean wildcard) {}
 
     private static List<Tag> tagsOf(String header) {
         List<Tag> tags = new ArrayList<>();
@@ -104,7 +102,8 @@ public final class EntityTags {
         boolean holds = false;
         for (Tag tag : tags) {
             // No short circuit: how many tags matched is not a timing signal worth leaking, and the list is short.
-            holds |= tag.wildcard() | MessageDigest.isEqual(expected, tag.value().getBytes(StandardCharsets.UTF_8));
+            holds |=
+                    tag.wildcard() | MessageDigest.isEqual(expected, tag.value().getBytes(StandardCharsets.UTF_8));
         }
         return holds;
     }

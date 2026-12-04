@@ -15,15 +15,14 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ValidationError(
-    String code,
-    String componentId,
-    String path,
-    String stage,
-    String source,
-    String severity,
-    JsonNode parameters,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String code,
+        String componentId,
+        String path,
+        String stage,
+        String source,
+        String severity,
+        JsonNode parameters,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public ValidationError {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

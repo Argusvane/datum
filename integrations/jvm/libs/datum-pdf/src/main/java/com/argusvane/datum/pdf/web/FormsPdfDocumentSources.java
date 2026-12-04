@@ -33,7 +33,8 @@ public final class FormsPdfDocumentSources implements PdfDocumentSources {
     }
 
     @Override
-    public ObjectNode optionSnapshot(String formKey, ObjectNode definition, ObjectNode values, String locale, Principal principal) {
+    public ObjectNode optionSnapshot(
+            String formKey, ObjectNode definition, ObjectNode values, String locale, Principal principal) {
         // Item labels are host data resolved by locale alone, never through the catalog.
         ObjectNode snapshot = options.snapshotFor(definition, principal, false, null, locale);
         return snapshot == null || snapshot.isEmpty() ? null : snapshot;

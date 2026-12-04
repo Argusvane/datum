@@ -12,9 +12,12 @@ class NullabilityTest {
 
     @Test
     void thePackageIsNullMarkedAndAnEntryMayNameNoFieldOrMessage() {
-        assertThat(ErrorMapper.class.getPackage().isAnnotationPresent(NullMarked.class)).isTrue();
+        assertThat(ErrorMapper.class.getPackage().isAnnotationPresent(NullMarked.class))
+                .isTrue();
         for (RecordComponent component : ErrorItem.class.getRecordComponents()) {
-            assertThat(component.getAnnotatedType().isAnnotationPresent(Nullable.class)).as(component.getName()).isEqualTo(!component.getName().equals("code"));
+            assertThat(component.getAnnotatedType().isAnnotationPresent(Nullable.class))
+                    .as(component.getName())
+                    .isEqualTo(!component.getName().equals("code"));
         }
     }
 }

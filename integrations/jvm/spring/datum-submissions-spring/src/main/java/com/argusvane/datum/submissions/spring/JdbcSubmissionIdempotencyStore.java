@@ -65,23 +65,38 @@ public final class JdbcSubmissionIdempotencyStore implements SubmissionIdempoten
 
     @Override
     public Optional<Remembered> find(String formKey, String version, String submissionKey) {
-        List<Remembered> rows = jdbc.query("SELECT digest, receipt_id, reference, receipt FROM " + TABLE
-            + " WHERE form_key = ? AND version = ? AND submission_key = ?", (rs, row) -> {
-                String json = rs.getString(4);
-                JsonNode receipt = json == null ? null : DatumJson.mapper().readTree(json);
-                return new Remembered(rs.getString(1).trim(), new SubmissionReceipt(rs.getString(2), rs.getString(3), receipt));
-            }, formKey, versionKey(version), submissionKey);
+        List<Remembered> rows = jdbc.query(
+                "SELECT digest, receipt_id, reference, receipt FROM " + TABLE
+                        + " WHERE form_key = ? AND version = ? AND submission_key = ?",
+                (rs, row) -> {
+                    String json = rs.getString(4);
+                    JsonNode receipt = json == null ? null : DatumJson.mapper().readTree(json);
+                    return new Remembered(
+                            rs.getString(1).trim(), new SubmissionReceipt(rs.getString(2), rs.getString(3), receipt));
+                },
+                formKey,
+                versionKey(version),
+                submissionKey);
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
 
     @Override
-    public void remember(String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
+    public void remember(
+            String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
         JsonNode notice = receipt.receipt();
         try {
-            jdbc.update("INSERT INTO " + TABLE + " (form_key, version, submission_key, digest, receipt_id, reference, receipt, created)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                formKey, versionKey(version), submissionKey, digest, receipt.id(), receipt.reference(),
-                notice == null || notice.isNull() ? null : CanonicalJson.serialize(notice), clock.millis());
+            jdbc.update(
+                    "INSERT INTO " + TABLE
+                            + " (form_key, version, submission_key, digest, receipt_id, reference, receipt, created)"
+                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    formKey,
+                    versionKey(version),
+                    submissionKey,
+                    digest,
+                    receipt.id(),
+                    receipt.reference(),
+                    notice == null || notice.isNull() ? null : CanonicalJson.serialize(notice),
+                    clock.millis());
         } catch (DuplicateKeyException raced) {
             // Another delivery (or node) remembered the same attempt first: its receipt is the one kept.
         }

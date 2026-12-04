@@ -59,7 +59,8 @@ public final class DatumStoreJdbc {
     private final TransactionTemplate transactions;
 
     /** {@code connections} is the key the manager binds its connection under and the client asks for it by. */
-    private DatumStoreJdbc(DataSource dataSource, DataSource connections, PlatformTransactionManager transactionManager) {
+    private DatumStoreJdbc(
+            DataSource dataSource, DataSource connections, PlatformTransactionManager transactionManager) {
         this.dataSource = dataSource;
         this.ownTransactions = connections != dataSource;
         this.transactionManager = transactionManager;
@@ -79,9 +80,11 @@ public final class DatumStoreJdbc {
     public static DatumStoreJdbc of(DataSource dataSource, PlatformTransactionManager transactionManager) {
         Objects.requireNonNull(dataSource, "dataSource");
         Objects.requireNonNull(transactionManager, "transactionManager");
-        Assert.isTrue(manages(transactionManager, dataSource), "The transaction manager does not manage the stores' DataSource as a JDBC "
-            + "transaction manager, so the stores' statements would run outside its transactions (or, under JPA, flush the "
-            + "application's persistence context).");
+        Assert.isTrue(
+                manages(transactionManager, dataSource),
+                "The transaction manager does not manage the stores' DataSource as a JDBC "
+                        + "transaction manager, so the stores' statements would run outside its transactions (or, under JPA, flush the "
+                        + "application's persistence context).");
         return new DatumStoreJdbc(dataSource, dataSource, transactionManager);
     }
 
@@ -90,7 +93,8 @@ public final class DatumStoreJdbc {
      * one and a JDBC manager of {@code dataSource}, else one of the stores' own (see the class). Not {@code getIfUnique}:
      * a {@code @Primary} among several may sit beside a JPA manager of the same data source.
      */
-    public static DatumStoreJdbc forApplication(DataSource dataSource, ObjectProvider<PlatformTransactionManager> managers) {
+    public static DatumStoreJdbc forApplication(
+            DataSource dataSource, ObjectProvider<PlatformTransactionManager> managers) {
         List<PlatformTransactionManager> all = managers.stream().limit(2).toList();
         PlatformTransactionManager application = all.size() == 1 ? all.get(0) : null;
         return application != null && manages(application, dataSource) ? of(dataSource, application) : of(dataSource);
@@ -156,10 +160,13 @@ public final class DatumStoreJdbc {
 
     /** A single number ({@code SELECT COUNT(*) ...}); 0 for no row or a NULL. */
     public long number(String sql, Object... args) {
-        List<Long> found = query(sql, (rs, row) -> {
-            long value = rs.getLong(1);
-            return rs.wasNull() ? 0L : value;
-        }, args);
+        List<Long> found = query(
+                sql,
+                (rs, row) -> {
+                    long value = rs.getLong(1);
+                    return rs.wasNull() ? 0L : value;
+                },
+                args);
         return found.isEmpty() ? 0 : found.get(0);
     }
 

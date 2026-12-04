@@ -15,11 +15,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTimestampAccuracy(
-    Integer seconds,
-    Integer millis,
-    Integer micros,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Integer seconds,
+        Integer millis,
+        Integer micros,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfTimestampAccuracy {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

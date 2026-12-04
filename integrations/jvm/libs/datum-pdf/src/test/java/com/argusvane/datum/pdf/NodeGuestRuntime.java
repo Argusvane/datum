@@ -1,8 +1,8 @@
 package com.argusvane.datum.pdf;
 
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.sandbox.wasi.GuestRun;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -26,18 +25,20 @@ final class NodeGuestRuntime implements GuestRuntime {
     /** Node is no engine of Datum's: it reports itself as the test runtime it is, able to run the PDF program. */
     @Override
     public EngineInfo engineInfo() {
-        return new EngineInfo("node", EngineInfo.UNKNOWN, "node", "The PDF program evaluated by Node (a test runtime).");
+        return new EngineInfo(
+                "node", EngineInfo.UNKNOWN, "node", "The PDF program evaluated by Node (a test runtime).");
     }
 
-    private static final String RUNNER = String.join("\n",
-        "import { readFileSync } from \"node:fs\";",
-        "import vm from \"node:vm\";",
-        "const log = (...a) => process.stderr.write(a.join(\" \") + \"\\n\");",
-        "const context = vm.createContext({ console: { log, warn: log, error: log, info: log, debug: log } });",
-        "vm.runInContext(readFileSync(process.argv[2], \"utf8\"), context);",
-        "const answer = await context.__datum_pdf(readFileSync(0, \"utf8\"));",
-        "process.stdout.write(answer + \"\\n\");",
-        "");
+    private static final String RUNNER = String.join(
+            "\n",
+            "import { readFileSync } from \"node:fs\";",
+            "import vm from \"node:vm\";",
+            "const log = (...a) => process.stderr.write(a.join(\" \") + \"\\n\");",
+            "const context = vm.createContext({ console: { log, warn: log, error: log, info: log, debug: log } });",
+            "vm.runInContext(readFileSync(process.argv[2], \"utf8\"), context);",
+            "const answer = await context.__datum_pdf(readFileSync(0, \"utf8\"));",
+            "process.stdout.write(answer + \"\\n\");",
+            "");
 
     private final Path dir;
     private final Path runner;
@@ -55,8 +56,10 @@ final class NodeGuestRuntime implements GuestRuntime {
     /** Whether a {@code node} of version 18 or later is on the PATH. */
     static boolean available() {
         try {
-            Process process = new ProcessBuilder("node", "-e", "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)")
-                .redirectErrorStream(true).start();
+            Process process = new ProcessBuilder(
+                            "node", "-e", "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)")
+                    .redirectErrorStream(true)
+                    .start();
             return process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0;
         } catch (IOException e) {
             return false;
@@ -71,8 +74,9 @@ final class NodeGuestRuntime implements GuestRuntime {
         Budget budget = run.budget();
         byte[] stdin = run.stdinBytes();
         // The program the protocol put under /app (ProgramRunner.guestRun), written once per content.
-        Program program = Program.of(Program.Kind.PDF, java.util.Objects.requireNonNull(run.file(Program.Kind.PDF.fileName()),
-            "a PDF program run"));
+        Program program = Program.of(
+                Program.Kind.PDF,
+                java.util.Objects.requireNonNull(run.file(Program.Kind.PDF.fileName()), "a PDF program run"));
         try {
             Path programFile = dir.resolve(program.sha256() + ".js");
             if (!Files.exists(programFile)) {
@@ -83,7 +87,10 @@ final class NodeGuestRuntime implements GuestRuntime {
             Path err = Files.createTempFile(dir, "err-", ".txt");
             Files.write(in, stdin);
             Process process = new ProcessBuilder("node", runner.toString(), programFile.toString())
-                .redirectInput(in.toFile()).redirectOutput(out.toFile()).redirectError(err.toFile()).start();
+                    .redirectInput(in.toFile())
+                    .redirectOutput(out.toFile())
+                    .redirectError(err.toFile())
+                    .start();
             boolean done = process.waitFor(budget.seconds(), TimeUnit.SECONDS);
             if (!done) {
                 process.destroyForcibly();

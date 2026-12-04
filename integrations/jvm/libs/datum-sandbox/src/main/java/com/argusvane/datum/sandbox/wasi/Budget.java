@@ -37,11 +37,11 @@ public record Budget(int seconds, long memoryBytes, long stdoutCap, long stderrC
     public Budget {
         if (seconds <= 0 || memoryBytes <= 0 || stdoutCap <= 0 || stderrCap <= 0) {
             throw new IllegalArgumentException("Every part of a budget is above zero: " + seconds + " s, " + memoryBytes
-                + " bytes, stdout " + stdoutCap + ", stderr " + stderrCap);
+                    + " bytes, stdout " + stdoutCap + ", stderr " + stderrCap);
         }
         if (stdoutCap > MAX_OUTPUT_CAP || stderrCap > MAX_OUTPUT_CAP) {
-            throw new IllegalArgumentException("An output cap is at most " + MAX_OUTPUT_CAP + " bytes: stdout " + stdoutCap
-                + ", stderr " + stderrCap);
+            throw new IllegalArgumentException("An output cap is at most " + MAX_OUTPUT_CAP + " bytes: stdout "
+                    + stdoutCap + ", stderr " + stderrCap);
         }
     }
 }

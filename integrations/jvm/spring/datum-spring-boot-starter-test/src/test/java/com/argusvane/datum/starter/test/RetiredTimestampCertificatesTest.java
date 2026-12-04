@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration;
-import com.argusvane.datum.pdf.verify.PdfTrust;
 import com.argusvane.datum.pdf.spring.DatumPdfAutoConfiguration;
-import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
+import com.argusvane.datum.pdf.verify.PdfTrust;
 import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
+import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
 import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
 import com.argusvane.datum.timestamp.SelfSignedTsaCertificate;
 import com.argusvane.datum.timestamp.TsaKey;
@@ -35,13 +35,21 @@ class RetiredTimestampCertificatesTest {
     @TempDir
     Path dir;
 
-    private static final Class<?>[] PDF = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class,
-        DatumFormsWebAutoConfiguration.class, DatumSandboxAutoConfiguration.class, DatumSubmissionsAutoConfiguration.class, DatumPdfAutoConfiguration.class};
+    private static final Class<?>[] PDF = {
+        DatumWebAutoConfiguration.class,
+        DatumFormsAutoConfiguration.class,
+        DatumFormsWebAutoConfiguration.class,
+        DatumSandboxAutoConfiguration.class,
+        DatumSubmissionsAutoConfiguration.class,
+        DatumPdfAutoConfiguration.class
+    };
 
     private WebApplicationContextRunner runner(Class<?>... configurations) {
-        return new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
-            .withPropertyValues("datum.test.forms=true")
-            .withConfiguration(AutoConfigurations.of(configurations));
+        return new WebApplicationContextRunner()
+                .withConfiguration(
+                        AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
+                .withPropertyValues("datum.test.forms=true")
+                .withConfiguration(AutoConfigurations.of(configurations));
     }
 
     private static Class<?>[] withTimestamp() {
@@ -61,11 +69,19 @@ class RetiredTimestampCertificatesTest {
         X509Certificate old = retired("old-tsa");
         String bare = dir.resolve("old-tsa.pem").toAbsolutePath().toString();
         assertThat(bare).doesNotContain(":");
-        runner(withTimestamp()).withPropertyValues("datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true", "datum.tsa.signer.self-signed=true",
-            "datum.tsa.retired-certificates=" + bare).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBean(PdfTrust.class).siteTimestampCertificates().get()).contains(old);
-            });
+        runner(withTimestamp())
+                .withPropertyValues(
+                        "datum.tsa.enabled=true",
+                        "datum.tsa.allow-memory-stores=true",
+                        "datum.tsa.signer.self-signed=true",
+                        "datum.tsa.retired-certificates=" + bare)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(PdfTrust.class)
+                                    .siteTimestampCertificates()
+                                    .get())
+                            .contains(old);
+                });
     }
 
     @Test
@@ -74,24 +90,37 @@ class RetiredTimestampCertificatesTest {
         String bare = dir.resolve("pdf-only.pem").toAbsolutePath().toString();
         runner(PDF).withPropertyValues("datum.tsa.retired-certificates=" + bare).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(PdfTrust.class).siteTimestampCertificates().get()).containsExactly(old);
+            assertThat(context.getBean(PdfTrust.class)
+                            .siteTimestampCertificates()
+                            .get())
+                    .containsExactly(old);
         });
     }
 
     @Test
     void anApplicationsTsaSettingsBeanDecidesForThePdfModuleToo() throws Exception {
         X509Certificate mine = retired("mine");
-        com.argusvane.datum.timestamp.spring.DatumTsaProperties properties = new com.argusvane.datum.timestamp.spring.DatumTsaProperties();
+        com.argusvane.datum.timestamp.spring.DatumTsaProperties properties =
+                new com.argusvane.datum.timestamp.spring.DatumTsaProperties();
         properties.setEnabled(true);
         properties.setAllowMemoryStores(true);
         properties.getSigner().setSelfSigned(true);
-        properties.setRetiredCertificates(java.util.List.of(dir.resolve("mine.pem").toString()));
+        properties.setRetiredCertificates(
+                java.util.List.of(dir.resolve("mine.pem").toString()));
         TsaSettings settings = properties.toSettings();
-        runner(withTimestamp()).withBean(TsaSettings.class, () -> settings)
-            .withPropertyValues("datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true", "datum.tsa.signer.self-signed=true",
-                "datum.tsa.retired-certificates=" + dir.resolve("absent.pem")).run(context -> {
+        runner(withTimestamp())
+                .withBean(TsaSettings.class, () -> settings)
+                .withPropertyValues(
+                        "datum.tsa.enabled=true",
+                        "datum.tsa.allow-memory-stores=true",
+                        "datum.tsa.signer.self-signed=true",
+                        "datum.tsa.retired-certificates=" + dir.resolve("absent.pem"))
+                .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(PdfTrust.class).siteTimestampCertificates().get()).contains(mine);
+                    assertThat(context.getBean(PdfTrust.class)
+                                    .siteTimestampCertificates()
+                                    .get())
+                            .contains(mine);
                 });
     }
 
@@ -114,14 +143,26 @@ class RetiredTimestampCertificatesTest {
      */
     @Test
     void anApplicationsCertificateListIsWhatThePdfVerifierPlaces() {
-        runner(withTimestamp()).withUserConfiguration(VaultCertificates.class)
-            .withPropertyValues("datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true", "datum.tsa.signer.self-signed=true")
-            .run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBeansOfType(TsaCertificates.class)).containsOnlyKeys("applicationTsaCertificates");
-                String published = new String(context.getBean(TsaCertificates.class).certificates().body(), java.nio.charset.StandardCharsets.US_ASCII);
-                assertThat(published).contains(TsaKey.pem(VaultCertificates.VAULT.leaf()));
-                assertThat(context.getBean(PdfTrust.class).siteTimestampCertificates().get()).contains(VaultCertificates.VAULT.leaf());
-            });
+        runner(withTimestamp())
+                .withUserConfiguration(VaultCertificates.class)
+                .withPropertyValues(
+                        "datum.tsa.enabled=true",
+                        "datum.tsa.allow-memory-stores=true",
+                        "datum.tsa.signer.self-signed=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeansOfType(TsaCertificates.class))
+                            .containsOnlyKeys("applicationTsaCertificates");
+                    String published = new String(
+                            context.getBean(TsaCertificates.class)
+                                    .certificates()
+                                    .body(),
+                            java.nio.charset.StandardCharsets.US_ASCII);
+                    assertThat(published).contains(TsaKey.pem(VaultCertificates.VAULT.leaf()));
+                    assertThat(context.getBean(PdfTrust.class)
+                                    .siteTimestampCertificates()
+                                    .get())
+                            .contains(VaultCertificates.VAULT.leaf());
+                });
     }
 }

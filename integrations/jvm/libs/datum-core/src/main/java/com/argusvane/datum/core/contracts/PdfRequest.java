@@ -21,9 +21,18 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = PdfTimestampRequestRequest.class, name = "timestampRequest"),
     @JsonSubTypes.Type(value = PdfVerifyRequest.class, name = "verify")
 })
-public sealed interface PdfRequest permits PdfCapabilitiesRequest, PdfDocumentRequest, PdfBuildRequest,
-    PdfRenderRequest, PdfLayoutRequest, PdfFillRequest, PdfInspectRequest, PdfSignRequest, PdfCompleteRequest,
-    PdfTimestampRequestRequest, PdfVerifyRequest {
+public sealed interface PdfRequest
+        permits PdfCapabilitiesRequest,
+                PdfDocumentRequest,
+                PdfBuildRequest,
+                PdfRenderRequest,
+                PdfLayoutRequest,
+                PdfFillRequest,
+                PdfInspectRequest,
+                PdfSignRequest,
+                PdfCompleteRequest,
+                PdfTimestampRequestRequest,
+                PdfVerifyRequest {
 
     /** The ABI version the host speaks (major-only compatible, see {@code pdfAbiCompatible}). */
     String abi();

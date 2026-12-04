@@ -12,10 +12,11 @@ import java.util.List;
 public final class Der {
 
     /** {@code AlgorithmIdentifier} of SHA-256 (2.16.840.1.101.3.4.2.1) with NULL parameters. */
-    private static final byte[] SHA256 = {0x30, 0x0d, 0x06, 0x09, 0x60, (byte) 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00};
+    private static final byte[] SHA256 = {
+        0x30, 0x0d, 0x06, 0x09, 0x60, (byte) 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00
+    };
 
-    private Der() {
-    }
+    private Der() {}
 
     /** One element: its tag, and its content bytes. */
     public record Element(int tag, byte[] content) {
@@ -40,8 +41,7 @@ public final class Der {
         }
     }
 
-    private record Read(Element element, int next) {
-    }
+    private record Read(Element element, int next) {}
 
     /** The outermost element of {@code der}. */
     public static Element parse(byte[] der) {
@@ -96,7 +96,12 @@ public final class Der {
      */
     public static byte[] timeStampRequest(byte[] sha256, BigInteger nonce) {
         byte[] imprint = tlv(0x30, SHA256, tlv(0x04, sha256));
-        return tlv(0x30, tlv(0x02, BigInteger.ONE.toByteArray()), imprint, tlv(0x02, nonce.toByteArray()), tlv(0x01, new byte[] {(byte) 0xff}));
+        return tlv(
+                0x30,
+                tlv(0x02, BigInteger.ONE.toByteArray()),
+                imprint,
+                tlv(0x02, nonce.toByteArray()),
+                tlv(0x01, new byte[] {(byte) 0xff}));
     }
 
     /** The {@code PKIStatus} of a {@code TimeStampResp} (0 granted, 1 granted with modifications, 2 rejection, ...). */

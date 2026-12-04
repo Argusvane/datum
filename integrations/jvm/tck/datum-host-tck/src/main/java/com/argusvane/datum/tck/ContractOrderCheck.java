@@ -20,9 +20,11 @@ public final class ContractOrderCheck implements BeforeAllCallback {
             TestMethodOrder order = type.getDeclaredAnnotation(TestMethodOrder.class);
             if (order != null) {
                 if (order.value() != MethodOrderer.OrderAnnotation.class) {
-                    throw new ExtensionConfigurationException(testClass.getName() + " implements a Datum host contract and orders its"
-                        + " methods by " + order.value().getSimpleName() + "; the contracts need MethodOrderer.OrderAnnotation"
-                        + " (remove the annotation: HostContract declares it)");
+                    throw new ExtensionConfigurationException(
+                            testClass.getName() + " implements a Datum host contract and orders its"
+                                    + " methods by " + order.value().getSimpleName()
+                                    + "; the contracts need MethodOrderer.OrderAnnotation"
+                                    + " (remove the annotation: HostContract declares it)");
                 }
                 return;
             }

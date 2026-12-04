@@ -2,9 +2,9 @@ package com.argusvane.datum.submissions.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import com.argusvane.datum.submissions.Fixtures;
-import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -74,7 +74,9 @@ public abstract class SubmissionsWebContract {
         assertThat(body.path("reference").asString()).isEqualTo("CONTACT-1");
         assertThat(body.path("receipt").path("title").asString()).isEqualTo("Thanks");
         assertThat(body.path("handled").asBoolean(true)).isFalse();
-        assertThat(probe().handled).singleElement().satisfies(s -> assertThat(s.formKey()).isEqualTo("contact"));
+        assertThat(probe().handled)
+                .singleElement()
+                .satisfies(s -> assertThat(s.formKey()).isEqualTo("contact"));
     }
 
     @Test
@@ -84,8 +86,10 @@ public abstract class SubmissionsWebContract {
         Reply second = post("/submissions", attempt);
         assertThat(second.status()).as(second.text()).isEqualTo(200);
         assertThat(second.json().path("handled").asBoolean(false)).isTrue();
-        assertThat(second.json().path("id").asString()).isEqualTo(first.json().path("id").asString());
-        assertThat(second.json().path("digest").asString()).isEqualTo(first.json().path("digest").asString());
+        assertThat(second.json().path("id").asString())
+                .isEqualTo(first.json().path("id").asString());
+        assertThat(second.json().path("digest").asString())
+                .isEqualTo(first.json().path("digest").asString());
         assertThat(second.json().path("receipt").path("title").asString()).isEqualTo("Thanks");
         assertThat(probe().handled).hasSize(1);
     }
@@ -93,7 +97,9 @@ public abstract class SubmissionsWebContract {
     @Test
     void aKnownKeyWithAnotherDocumentIs409AndADeliveryWithoutAKeyIs400() {
         post("/submissions", Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"), "attempt-1"));
-        Reply conflict = post("/submissions", Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Grace\"}"), "attempt-1"));
+        Reply conflict = post(
+                "/submissions",
+                Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Grace\"}"), "attempt-1"));
         assertThat(conflict.status()).as(conflict.text()).isEqualTo(409);
         assertThat(conflict.code()).isEqualTo("submission.keyConflict");
         Reply bare = post("/submissions", Fixtures.bytes(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}")));
@@ -108,7 +114,8 @@ public abstract class SubmissionsWebContract {
         Reply reply = send("POST", api() + "/submissions", "text/plain", contactDelivery());
         assertThat(reply.status()).isEqualTo(415);
         assertThat(reply.code()).isEqualTo("unsupported_media_type");
-        assertThat(send("POST", api() + "/submissions", null, contactDelivery()).status()).isEqualTo(415);
+        assertThat(send("POST", api() + "/submissions", null, contactDelivery()).status())
+                .isEqualTo(415);
         assertThat(probe().runtime.validations()).isEqualTo(before);
     }
 
@@ -135,7 +142,10 @@ public abstract class SubmissionsWebContract {
         Reply reply = post("/submissions", contactDelivery(), "X-Deny", "submit");
         assertThat(reply.status()).isEqualTo(403);
         assertThat(reply.code()).isEqualTo("access.denied");
-        assertThat(post("/submissions", contactDelivery(), "X-Deny", "validate,test,build").status()).as("other operations are not submit").isEqualTo(200);
+        assertThat(post("/submissions", contactDelivery(), "X-Deny", "validate,test,build")
+                        .status())
+                .as("other operations are not submit")
+                .isEqualTo(200);
         assertThat(probe().handled).hasSize(1);
     }
 
@@ -147,17 +157,27 @@ public abstract class SubmissionsWebContract {
         Reply refused = post("/submissions", contactDelivery(), "X-User", "outsider");
         assertThat(refused.status()).as(refused.text()).isEqualTo(403);
         assertThat(refused.code()).isEqualTo("access.denied");
-        Reply checked = post("/submissions/validate", Fixtures.check(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"), "journey", null),
-            "X-User", "outsider");
+        Reply checked = post(
+                "/submissions/validate",
+                Fixtures.check(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"), "journey", null),
+                "X-User",
+                "outsider");
         assertThat(checked.status()).as(checked.text()).isEqualTo(403);
         assertThat(checked.code()).isEqualTo("access.denied");
         assertThat(probe().handled).isEmpty();
-        assertThat(probe().runtime.validations()).as("a refused request costs no run").isEqualTo(before);
-        Reply otherForm = post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), "X-User", "outsider");
+        assertThat(probe().runtime.validations())
+                .as("a refused request costs no run")
+                .isEqualTo(before);
+        Reply otherForm = post(
+                "/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), "X-User", "outsider");
         assertThat(otherForm.status()).as("another form: " + otherForm.text()).isEqualTo(200);
         Reply otherPerson = post("/submissions", contactDelivery(), "X-User", "ada");
-        assertThat(otherPerson.status()).as("another person: " + otherPerson.text()).isEqualTo(200);
-        assertThat(probe().handled).singleElement().satisfies(s -> assertThat(s.principal().getName()).isEqualTo("ada"));
+        assertThat(otherPerson.status())
+                .as("another person: " + otherPerson.text())
+                .isEqualTo(200);
+        assertThat(probe().handled)
+                .singleElement()
+                .satisfies(s -> assertThat(s.principal().getName()).isEqualTo("ada"));
     }
 
     /** A pre-check names a code and words; the route answers the status the application's mapping names. */
@@ -188,7 +208,8 @@ public abstract class SubmissionsWebContract {
 
     @Test
     void theKernelsErrorsAreA422WithTheirFieldsAndCodes() {
-        probe().runtime.outcome = context -> TestRuntime.described(Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}]}"), context);
+        probe().runtime.outcome = context -> TestRuntime.described(
+                Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}]}"), context);
         Reply reply = post("/submissions", contactDelivery());
         assertThat(reply.status()).as(reply.text()).isEqualTo(422);
         JsonNode error = reply.json().get("errors").get(0);
@@ -213,18 +234,23 @@ public abstract class SubmissionsWebContract {
         Reply reply = post("/submissions", Fixtures.bytes("{"));
         assertThat(reply.status()).as(reply.text()).isEqualTo(400);
         assertThat(reply.code()).isEqualTo("bad_document");
-        assertThat(probe().addressesCounted).as("counted though the body never parsed").hasSize(1);
-        assertThat(probe().formsChecked).as("the per-form throttle needs the parse").isEmpty();
+        assertThat(probe().addressesCounted)
+                .as("counted though the body never parsed")
+                .hasSize(1);
+        assertThat(probe().formsChecked)
+                .as("the per-form throttle needs the parse")
+                .isEmpty();
         assertThat(post("/submissions/validate", Fixtures.bytes("{")).status()).isEqualTo(400);
         assertThat(probe().addressesCounted).as("every throttled route counts").hasSize(2);
-        assertThat(probe().addressesCounted.get(0)).isEqualTo(probe().addressesCounted.get(1));
+        assertThat(probe().addressesCounted.get(0))
+                .isEqualTo(probe().addressesCounted.get(1));
     }
 
     /** The routes the address limit counts: submit, validate and, where the operator endpoints are on, the dry run. */
     private String[] countedRoutes() {
         return operatorEndpoints()
-            ? new String[] {"/submissions", "/submissions/validate", "/submissions/test"}
-            : new String[] {"/submissions", "/submissions/validate"};
+                ? new String[] {"/submissions", "/submissions/validate", "/submissions/test"}
+                : new String[] {"/submissions", "/submissions/validate"};
     }
 
     @Test
@@ -241,7 +267,9 @@ public abstract class SubmissionsWebContract {
             assertThat(other.status()).as(path + " " + other.text()).isEqualTo(429);
             assertThat(other.code()).isEqualTo("flood");
         }
-        assertThat(probe().addressesCounted).as("a refused request is not counted").isEmpty();
+        assertThat(probe().addressesCounted)
+                .as("a refused request is not counted")
+                .isEmpty();
         assertThat(probe().formsChecked).isEmpty();
         assertThat(probe().runtime.validations()).isEqualTo(before);
         assertThat(probe().handled).isEmpty();
@@ -258,7 +286,9 @@ public abstract class SubmissionsWebContract {
             assertThat(reply.status()).as(path + " " + reply.text()).isEqualTo(429);
             assertThat(reply.code()).isEqualTo("flood");
         }
-        assertThat(probe().addressesCounted).as("a refused request is not counted").isEmpty();
+        assertThat(probe().addressesCounted)
+                .as("a refused request is not counted")
+                .isEmpty();
         assertThat(probe().runtime.validations()).isEqualTo(before);
     }
 
@@ -293,7 +323,9 @@ public abstract class SubmissionsWebContract {
         assertThat(stuck.status()).as(stuck.text()).isEqualTo(503).isEqualTo(budget.status());
         assertThat(stuck.code()).isEqualTo("wasm.execution_error").isEqualTo(budget.code());
         assertThat(stuck.headers().getFirst("Retry-After")).isNull();
-        assertThat(stuck.json().path("errors").get(0).has("message")).as(stuck.text()).isFalse();
+        assertThat(stuck.json().path("errors").get(0).has("message"))
+                .as(stuck.text())
+                .isFalse();
         assertThat(stuck.text()).isEqualTo(budget.text()).doesNotContain("Try again later");
         assertThat(probe().handled).isEmpty();
     }
@@ -307,7 +339,9 @@ public abstract class SubmissionsWebContract {
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
             Future<Reply> first = pool.submit(() -> post("/submissions", contactDelivery()));
-            assertThat(holding.await(10, TimeUnit.SECONDS)).as("the first run started").isTrue();
+            assertThat(holding.await(10, TimeUnit.SECONDS))
+                    .as("the first run started")
+                    .isTrue();
             Reply busy = post("/submissions", contactDelivery());
             assertThat(busy.status()).isEqualTo(503);
             assertThat(busy.code()).isEqualTo("server.busy");
@@ -333,9 +367,12 @@ public abstract class SubmissionsWebContract {
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
             Future<Reply> first = pool.submit(() -> post("/submissions", contactDelivery()));
-            assertThat(holding.await(10, TimeUnit.SECONDS)).as("the first run started").isTrue();
-            for (String body : List.of("{\"form\":\"contact\"}",
-                "{\"definition\":{\"id\":\"mine\",\"root\":{\"id\":\"r\",\"type\":\"form\"}},\"op\":\"public\"}")) {
+            assertThat(holding.await(10, TimeUnit.SECONDS))
+                    .as("the first run started")
+                    .isTrue();
+            for (String body : List.of(
+                    "{\"form\":\"contact\"}",
+                    "{\"definition\":{\"id\":\"mine\",\"root\":{\"id\":\"r\",\"type\":\"form\"}},\"op\":\"public\"}")) {
                 Reply busy = post("/inspect", Fixtures.bytes(body));
                 assertThat(busy.status()).as(busy.text()).isEqualTo(503);
                 assertThat(busy.code()).isEqualTo("server.busy");
@@ -343,7 +380,9 @@ public abstract class SubmissionsWebContract {
             }
             release.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).status()).isEqualTo(200);
-            assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}")).status()).isEqualTo(200);
+            assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"))
+                            .status())
+                    .isEqualTo(200);
         } finally {
             release.countDown();
             pool.shutdownNow();
@@ -355,7 +394,8 @@ public abstract class SubmissionsWebContract {
         Reply reply = send("GET", api() + "/submissions", null, null);
         assertThat(reply.status()).isEqualTo(405);
         assertThat(reply.headers().getFirst("Allow")).contains("POST");
-        assertThat(send("GET", api() + "/submissions/validate", null, null).status()).isEqualTo(405);
+        assertThat(send("GET", api() + "/submissions/validate", null, null).status())
+                .isEqualTo(405);
     }
 
     // ------------------------------------------------------------------ validate
@@ -375,8 +415,10 @@ public abstract class SubmissionsWebContract {
         assertThat(reply.json().get("errors").size()).isZero();
         assertThat(probe().handled).as("a check stores nothing").isEmpty();
 
-        probe().runtime.outcome = context -> TestRuntime.described(Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}],"
-            + "\"pageComponentIds\":[\"name\"]}"), context);
+        probe().runtime.outcome = context -> TestRuntime.described(
+                Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}],"
+                        + "\"pageComponentIds\":[\"name\"]}"),
+                context);
         Reply rejected = post("/submissions/validate", tripCheck("2", "{}", "page", "p1"));
         assertThat(rejected.status()).as(rejected.text()).isEqualTo(200);
         assertThat(rejected.json().get("accepted").asBoolean()).isFalse();
@@ -387,17 +429,22 @@ public abstract class SubmissionsWebContract {
     /** The verdict's one wire shape: errors block and name no severity, notes carry the rest, no member is null. */
     @Test
     void aVerdictKeepsBlockingFindingsInErrorsAndTheRestInNotes() {
-        probe().runtime.outcome = context -> TestRuntime.described(Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"},"
-            + "{\"code\":\"form.level\"},{\"componentId\":\"city\",\"code\":\"hint\",\"severity\":\"warning\"}],"
-            + "\"pageComponentIds\":[\"name\"]}"), context);
+        probe().runtime.outcome = context -> TestRuntime.described(
+                Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"},"
+                        + "{\"code\":\"form.level\"},{\"componentId\":\"city\",\"code\":\"hint\",\"severity\":\"warning\"}],"
+                        + "\"pageComponentIds\":[\"name\"]}"),
+                context);
         Reply reply = post("/submissions/validate", tripCheck("2", "{}", "journey", null));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.json().get("accepted").asBoolean()).isFalse();
         JsonNode errors = reply.json().get("errors");
         assertThat(errors.size()).isEqualTo(2);
         assertThat(errors.get(0).toString()).isEqualTo("{\"field\":\"name\",\"code\":\"required\"}");
-        assertThat(errors.get(1).toString()).as("no field member when the finding names none").isEqualTo("{\"code\":\"form.level\"}");
-        assertThat(reply.json().get("notes").toString()).isEqualTo("[{\"field\":\"city\",\"code\":\"hint\",\"severity\":\"warning\"}]");
+        assertThat(errors.get(1).toString())
+                .as("no field member when the finding names none")
+                .isEqualTo("{\"code\":\"form.level\"}");
+        assertThat(reply.json().get("notes").toString())
+                .isEqualTo("[{\"field\":\"city\",\"code\":\"hint\",\"severity\":\"warning\"}]");
 
         // Nothing to say: no notes member at all.
         probe().runtime.outcome = TestRuntime::accepting;
@@ -414,18 +461,24 @@ public abstract class SubmissionsWebContract {
      */
     @Test
     void theSandboxsMessageIsRelayedOnAVerdictAndOnARejectionAndNoFieldIsNull() {
-        probe().runtime.outcome = context -> TestRuntime.described(Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\","
-            + "\"message\":\"Say your name.\"},{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"componentId\":\"city\",\"code\":\"min\"}],"
-            + "\"pageComponentIds\":[\"name\"]}"), context);
+        probe().runtime.outcome = context -> TestRuntime.described(
+                Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\","
+                        + "\"message\":\"Say your name.\"},{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"componentId\":\"city\",\"code\":\"min\"}],"
+                        + "\"pageComponentIds\":[\"name\"]}"),
+                context);
         Reply verdict = post("/submissions/validate", tripCheck("2", "{}", "journey", null));
         assertThat(verdict.status()).as(verdict.text()).isEqualTo(200);
-        assertThat(verdict.json().get("errors").toString()).isEqualTo("[{\"field\":\"name\",\"code\":\"required\",\"message\":\"Say your name.\"},"
-            + "{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"field\":\"city\",\"code\":\"min\"}]");
+        assertThat(verdict.json().get("errors").toString())
+                .isEqualTo(
+                        "[{\"field\":\"name\",\"code\":\"required\",\"message\":\"Say your name.\"},"
+                                + "{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"field\":\"city\",\"code\":\"min\"}]");
 
         Reply rejected = post("/submissions", Fixtures.delivered(Fixtures.envelope("trip", "2", "{}")));
         assertThat(rejected.status()).as(rejected.text()).isEqualTo(422);
-        assertThat(rejected.json().get("errors").toString()).isEqualTo("[{\"field\":\"name\",\"code\":\"required\",\"message\":\"Say your name.\"},"
-            + "{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"field\":\"city\",\"code\":\"min\"}]");
+        assertThat(rejected.json().get("errors").toString())
+                .isEqualTo(
+                        "[{\"field\":\"name\",\"code\":\"required\",\"message\":\"Say your name.\"},"
+                                + "{\"code\":\"form.level\",\"message\":\"Fix the form.\"},{\"field\":\"city\",\"code\":\"min\"}]");
 
         // A failure names no field either: one rule for every error body.
         probe().runtime.terminate = Termination.TRAP;
@@ -478,27 +531,37 @@ public abstract class SubmissionsWebContract {
         assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);
         assertThat(lastRunContext().get("hostContext").toString()).isEqualTo("{\"role\":\"editor\"}");
 
-        Reply checked = post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), "X-User", "admin");
+        Reply checked =
+                post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), "X-User", "admin");
         assertThat(checked.status()).as(checked.text()).isEqualTo(200);
         assertThat(lastRunContext().get("hostContext").toString()).isEqualTo("{\"role\":\"admin\"}");
-        assertThat(probe().hostContextAsked).extracting(request -> request.mode().name()).containsExactly("SUBMIT", "VALIDATE");
+        assertThat(probe().hostContextAsked)
+                .extracting(request -> request.mode().name())
+                .containsExactly("SUBMIT", "VALIDATE");
         assertThat(probe().hostContextAsked.get(1).formKey()).isEqualTo("trip");
         assertThat(probe().hostContextAsked.get(1).formVersion()).isEqualTo("2");
 
         probe().hostContext = "off";
         post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null));
-        assertThat(lastRunContext().has("hostContext")).as("no context: the lenient reading").isFalse();
+        assertThat(lastRunContext().has("hostContext"))
+                .as("no context: the lenient reading")
+                .isFalse();
 
         probe().hostContext = "throws";
         int runs = probe().runtime.validations();
-        for (Reply refused : List.of(post("/submissions", contactDelivery()),
-            post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null)))) {
+        for (Reply refused : List.of(
+                post("/submissions", contactDelivery()),
+                post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null)))) {
             assertThat(refused.status()).as(refused.text()).isEqualTo(503);
             assertThat(refused.code()).isEqualTo("server.unavailable");
-            assertThat(refused.headers().getFirst("Retry-After")).as("only server.busy carries Retry-After").isNull();
+            assertThat(refused.headers().getFirst("Retry-After"))
+                    .as("only server.busy carries Retry-After")
+                    .isNull();
             assertThat(refused.text()).doesNotContain("directory");
         }
-        assertThat(probe().runtime.validations()).as("no run without the context").isEqualTo(runs);
+        assertThat(probe().runtime.validations())
+                .as("no run without the context")
+                .isEqualTo(runs);
     }
 
     /** The last validation context the program read. */
@@ -517,22 +580,45 @@ public abstract class SubmissionsWebContract {
         Reply bare = post("/submissions/validate", Fixtures.bytes(document));
         assertThat(bare.status()).as(bare.text()).isEqualTo(400);
         // No scope, or one that is neither word.
-        assertThat(post("/submissions/validate", Fixtures.wrapped(document)).status()).as("no scope").isEqualTo(400);
-        assertThat(post("/submissions/validate", Fixtures.check(document, "all", null)).status()).as("another scope").isEqualTo(400);
+        assertThat(post("/submissions/validate", Fixtures.wrapped(document)).status())
+                .as("no scope")
+                .isEqualTo(400);
+        assertThat(post("/submissions/validate", Fixtures.check(document, "all", null))
+                        .status())
+                .as("another scope")
+                .isEqualTo(400);
         // A page beside a whole-journey check is refused, and a page check without its page is too.
         Reply withPage = post("/submissions/validate", Fixtures.check(document, "journey", "p1"));
         assertThat(withPage.status()).as(withPage.text()).isEqualTo(400);
-        assertThat(post("/submissions/validate", Fixtures.check(document, "page", null)).status()).as("page without pageId").isEqualTo(400);
-        assertThat(probe().runtime.validations()).as("a refused request costs no run").isEqualTo(before);
+        assertThat(post("/submissions/validate", Fixtures.check(document, "page", null))
+                        .status())
+                .as("page without pageId")
+                .isEqualTo(400);
+        assertThat(probe().runtime.validations())
+                .as("a refused request costs no run")
+                .isEqualTo(before);
     }
 
     @Test
     void aCheckRefusesWhatTheReceiverRefusesWithTheSameCodes() {
-        assertThat(post("/submissions/validate", Fixtures.wrapped(Fixtures.envelope("trip", "2", "{}"))).status()).as("no scope").isEqualTo(400);
-        assertThat(send("POST", api() + "/submissions/validate", "text/plain", Fixtures.bytes("{}")).status()).isEqualTo(415);
-        assertThat(post("/submissions/validate", tripCheck("2", "{}", "journey", null), "X-Deny", "validate").status()).isEqualTo(403);
-        assertThat(post("/submissions/validate", tripCheck("1", "{}", "journey", null)).status()).isEqualTo(409);
-        assertThat(post("/submissions/validate", Fixtures.check(Fixtures.envelope("nobody-home", "1", "{}"), "journey", null)).status()).isEqualTo(404);
+        assertThat(post("/submissions/validate", Fixtures.wrapped(Fixtures.envelope("trip", "2", "{}")))
+                        .status())
+                .as("no scope")
+                .isEqualTo(400);
+        assertThat(send("POST", api() + "/submissions/validate", "text/plain", Fixtures.bytes("{}"))
+                        .status())
+                .isEqualTo(415);
+        assertThat(post("/submissions/validate", tripCheck("2", "{}", "journey", null), "X-Deny", "validate")
+                        .status())
+                .isEqualTo(403);
+        assertThat(post("/submissions/validate", tripCheck("1", "{}", "journey", null))
+                        .status())
+                .isEqualTo(409);
+        assertThat(post(
+                                "/submissions/validate",
+                                Fixtures.check(Fixtures.envelope("nobody-home", "1", "{}"), "journey", null))
+                        .status())
+                .isEqualTo(404);
     }
 
     // ------------------------------------------------------------------ test and inspect
@@ -563,19 +649,34 @@ public abstract class SubmissionsWebContract {
         if (!operatorEndpoints()) {
             return;
         }
-        Reply byDefinition = post("/inspect", Fixtures.bytes("{\"definition\":{\"id\":\"mine\",\"root\":{\"id\":\"r\",\"type\":\"form\"}},\"op\":\"public\"}"));
+        Reply byDefinition = post(
+                "/inspect",
+                Fixtures.bytes(
+                        "{\"definition\":{\"id\":\"mine\",\"root\":{\"id\":\"r\",\"type\":\"form\"}},\"op\":\"public\"}"));
         assertThat(byDefinition.status()).as(byDefinition.text()).isEqualTo(200);
         assertThat(byDefinition.json().get("op").asString()).isEqualTo("public");
         assertThat(byDefinition.json().get("inspected").asString()).isEqualTo("mine");
 
-        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"), "X-Deny", "build").status()).isEqualTo(403);
-        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"nobody-home\"}")).status()).isEqualTo(404);
-        for (String bad : List.of("[]", "{}", "{\"form\":\"contact\",\"definition\":{}}", "{\"form\":3}", "{\"definition\":[]}", "{\"form\":\"contact\",\"op\":\"check\"}")) {
+        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"), "X-Deny", "build")
+                        .status())
+                .isEqualTo(403);
+        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"nobody-home\"}"))
+                        .status())
+                .isEqualTo(404);
+        for (String bad : List.of(
+                "[]",
+                "{}",
+                "{\"form\":\"contact\",\"definition\":{}}",
+                "{\"form\":3}",
+                "{\"definition\":[]}",
+                "{\"form\":\"contact\",\"op\":\"check\"}")) {
             Reply reply = post("/inspect", Fixtures.bytes(bad));
             assertThat(reply.status()).as(bad).isEqualTo(400);
             assertThat(reply.code()).as(bad).isIn("bad_request", "bad_document");
         }
-        assertThat(send("POST", api() + "/inspect", "text/plain", Fixtures.bytes("{}")).status()).isEqualTo(415);
+        assertThat(send("POST", api() + "/inspect", "text/plain", Fixtures.bytes("{}"))
+                        .status())
+                .isEqualTo(415);
     }
 
     @Test
@@ -583,7 +684,10 @@ public abstract class SubmissionsWebContract {
         if (!operatorEndpoints()) {
             return;
         }
-        Reply refused = post("/inspect", Fixtures.bytes("{\"definition\":{\"id\":\"inspect-throws\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}}"));
+        Reply refused = post(
+                "/inspect",
+                Fixtures.bytes(
+                        "{\"definition\":{\"id\":\"inspect-throws\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}}"));
         // A program that threw gave no answer: the server's 503 with the run's code, never a 500.
         assertThat(refused.status()).as(refused.text()).isEqualTo(503);
         assertThat(refused.code()).isEqualTo("wasm.execution_error");
@@ -624,7 +728,8 @@ public abstract class SubmissionsWebContract {
         assertThat(submit.get("operationId").asString()).isEqualTo("submitSubmission");
         assertThat(submit.get("tags").get(0).asString()).isEqualTo("datum-submissions");
         assertThat(submit.get("requestBody").isMissingNode()).isFalse();
-        assertThat(submit.get("responses").propertyNames()).contains("200", "403", "404", "409", "400", "413", "415", "422", "429", "500", "503");
+        assertThat(submit.get("responses").propertyNames())
+                .contains("200", "403", "404", "409", "400", "413", "415", "422", "429", "500", "503");
         assertThat(doc.at("/components/schemas").propertyNames()).contains("ErrorsBody");
     }
 
@@ -632,9 +737,17 @@ public abstract class SubmissionsWebContract {
     @Test
     void theDocumentHoldsToTheEndpointCatalog() {
         JsonNode doc = send("GET", "/v3/api-docs/datum-submissions", null, null).json();
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "submissions", bases, endpoint -> operatorEndpoints()
-            || endpoint.operationId().equals("submitSubmission") || endpoint.operationId().equals("validateSubmission"))).isEmpty();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(
+                        doc,
+                        "submissions",
+                        bases,
+                        endpoint -> operatorEndpoints()
+                                || endpoint.operationId().equals("submitSubmission")
+                                || endpoint.operationId().equals("validateSubmission")))
+                .isEmpty();
     }
 }

@@ -16,11 +16,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record JourneyTrace(
-    List<String> pages,
-    String end,
-    List<JourneyDecision> decisions,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        List<String> pages,
+        String end,
+        List<JourneyDecision> decisions,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public JourneyTrace {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

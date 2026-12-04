@@ -4,15 +4,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = SubmissionsFluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.main.web-application-type=reactive",
-    "datum.web.api.endpoints.submissions=true",
-    "datum.web.api.endpoints.validate=true",
-    "datum.forms.locations=classpath:/datum-test-forms/*.json",
-    "datum.runtime.warm-up-runs=1",
-    "datum.runtime.validation.concurrency=1",
-    "datum.runtime.validation.wait=0s",
-    "datum.web.api.max-body-size=16KB"})
+@SpringBootTest(
+        classes = SubmissionsFluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.main.web-application-type=reactive",
+            "datum.web.api.endpoints.submissions=true",
+            "datum.web.api.endpoints.validate=true",
+            "datum.forms.locations=classpath:/datum-test-forms/*.json",
+            "datum.runtime.warm-up-runs=1",
+            "datum.runtime.validation.concurrency=1",
+            "datum.runtime.validation.wait=0s",
+            "datum.web.api.max-body-size=16KB"
+        })
 class FluxSubmissionsTest extends SubmissionsWebContract {
 
     @LocalServerPort

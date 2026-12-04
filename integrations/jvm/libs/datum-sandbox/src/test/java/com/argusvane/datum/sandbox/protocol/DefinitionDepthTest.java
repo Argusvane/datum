@@ -53,16 +53,19 @@ class DefinitionDepthTest {
         String where = DefinitionDepth.tooDeep(nested(33)).orElseThrow();
         assertThat(where).startsWith("root > content > g1 > content > g2").endsWith("> leaf");
         assertThatThrownBy(() -> DefinitionDepth.assertShallow(nested(33)))
-            .isInstanceOfSatisfying(DefinitionTooDeepException.class, e -> {
-                assertThat(e.code()).isEqualTo("definition.tooDeep");
-                // A caller's definition (a save, an inspect): the caller's 422; the submission service makes a registered
-                // form's refusal its 503 (DefinitionTooDeepException.registered).
-                assertThat(e.httpStatus()).isEqualTo(422);
-                assertThat(DefinitionTooDeepException.registered(e).httpStatus()).isEqualTo(503);
-                assertThat(DefinitionTooDeepException.registered(e).code()).isEqualTo("definition.tooDeep");
-                assertThat(e.limit()).isEqualTo(32);
-                assertThat(e.getMessage()).isEqualTo("The definition nests components too deeply (at " + where + ").");
-            });
+                .isInstanceOfSatisfying(DefinitionTooDeepException.class, e -> {
+                    assertThat(e.code()).isEqualTo("definition.tooDeep");
+                    // A caller's definition (a save, an inspect): the caller's 422; the submission service makes a
+                    // registered
+                    // form's refusal its 503 (DefinitionTooDeepException.registered).
+                    assertThat(e.httpStatus()).isEqualTo(422);
+                    assertThat(DefinitionTooDeepException.registered(e).httpStatus())
+                            .isEqualTo(503);
+                    assertThat(DefinitionTooDeepException.registered(e).code()).isEqualTo("definition.tooDeep");
+                    assertThat(e.limit()).isEqualTo(32);
+                    assertThat(e.getMessage())
+                            .isEqualTo("The definition nests components too deeply (at " + where + ").");
+                });
         // The JSON decode depth (256, three brackets a level) is not a bound on its own: it lets 83 levels in,
         // and the program traps from about 81.
         assertThat(DefinitionDepth.tooDeep(nested(70))).isPresent();
@@ -157,7 +160,8 @@ class DefinitionDepthTest {
         tail.set("children", children);
         ObjectNode definition = F.objectNode();
         definition.set("root", root);
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        com.sun.management.ThreadMXBean threads =
+                (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
         assumeTrue(threads.isThreadAllocatedMemorySupported(), "This JVM does not count thread allocation.");
         long thread = Thread.currentThread().getId();
         long before = threads.getThreadAllocatedBytes(thread);
@@ -167,7 +171,8 @@ class DefinitionDepthTest {
         assertThat(allocated).as("bytes allocated by the walk").isLessThan(20L * 1024 * 1024);
 
         ObjectNode deep = nested(33);
-        ObjectNode g = (ObjectNode) deep.get("root").get("children").get("content").get(0);
+        ObjectNode g =
+                (ObjectNode) deep.get("root").get("children").get("content").get(0);
         g.put("id", longId);
         ObjectNode slots = (ObjectNode) g.get("children");
         slots.set("s".repeat(40), slots.get("content"));
@@ -186,10 +191,13 @@ class DefinitionDepthTest {
         assertThat(DefinitionDepth.jsonDepth(arrays(255))).isEqualTo(256);
         DefinitionDepth.assertRawDepth(arrays(255), "definition");
         assertThatThrownBy(() -> DefinitionDepth.assertRawDepth(arrays(256), "definition"))
-            .isInstanceOfSatisfying(DefinitionTooDeepException.class, e -> assertThat(e.limit()).isEqualTo(256));
+                .isInstanceOfSatisfying(
+                        DefinitionTooDeepException.class,
+                        e -> assertThat(e.limit()).isEqualTo(256));
         ObjectNode definition = nested(3);
         ((ObjectNode) definition.get("root").get("configuration")).set("deep", arrays(254));
-        assertThatThrownBy(() -> DefinitionDepth.assertShallow(definition)).isInstanceOf(DefinitionTooDeepException.class);
+        assertThatThrownBy(() -> DefinitionDepth.assertShallow(definition))
+                .isInstanceOf(DefinitionTooDeepException.class);
     }
 
     private static ArrayNode arrays(int count) {

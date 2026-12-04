@@ -71,22 +71,28 @@ public class BuilderTestBeans {
     static class ServletSecurity {
 
         @Bean
-        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
-            return http
-                .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(datum.builderWrites(), datum.builderReads()).hasAuthority("build")
-                    .anyRequest().permitAll())
-                .csrf(csrf -> csrf.disable())
-                .addFilterBefore(new OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                        throws jakarta.servlet.ServletException, java.io.IOException {
-                        SecurityContextHolder.setContext(new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
-                        chain.doFilter(request, response);
-                    }
-                }, AuthorizationFilter.class)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses)
+                throws Exception {
+            return http.authorizeHttpRequests(
+                            requests -> requests.requestMatchers(datum.builderWrites(), datum.builderReads())
+                                    .hasAuthority("build")
+                                    .anyRequest()
+                                    .permitAll())
+                    .csrf(csrf -> csrf.disable())
+                    .addFilterBefore(
+                            new OncePerRequestFilter() {
+                                @Override
+                                protected void doFilterInternal(
+                                        HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                                        throws jakarta.servlet.ServletException, java.io.IOException {
+                                    SecurityContextHolder.setContext(
+                                            new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
+                                    chain.doFilter(request, response);
+                                }
+                            },
+                            AuthorizationFilter.class)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 
@@ -96,17 +102,20 @@ public class BuilderTestBeans {
     static class ReactiveSecurity {
 
         @Bean
-        SecurityWebFilterChain testChain(ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
+        SecurityWebFilterChain testChain(
+                ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
             WebFilter caller = (exchange, chain) -> chain.filter(exchange)
-                .contextWrite(ReactiveSecurityContextHolder.withAuthentication(caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
-            return http
-                .authorizeExchange(exchanges -> exchanges
-                    .matchers(datum.builderWrites(), datum.builderReads()).hasAuthority("build")
-                    .anyExchange().permitAll())
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+                    .contextWrite(ReactiveSecurityContextHolder.withAuthentication(
+                            caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
+            return http.authorizeExchange(exchanges -> exchanges
+                            .matchers(datum.builderWrites(), datum.builderReads())
+                            .hasAuthority("build")
+                            .anyExchange()
+                            .permitAll())
+                    .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                    .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 }

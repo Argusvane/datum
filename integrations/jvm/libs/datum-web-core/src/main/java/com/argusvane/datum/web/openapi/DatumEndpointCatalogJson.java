@@ -36,15 +36,14 @@ public final class DatumEndpointCatalogJson {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-    private DatumEndpointCatalogJson() {
-    }
+    private DatumEndpointCatalogJson() {}
 
     /** Jackson's default printer with "name": value, LF lines, two-space indent for objects and arrays, empty containers bare. */
     private static DefaultPrettyPrinter printer() {
         DefaultPrettyPrinter printer = new DefaultPrettyPrinter(Separators.createDefaultInstance()
-            .withObjectNameValueSpacing(Separators.Spacing.AFTER)
-            .withObjectEmptySeparator("")
-            .withArrayEmptySeparator(""));
+                .withObjectNameValueSpacing(Separators.Spacing.AFTER)
+                .withObjectEmptySeparator("")
+                .withArrayEmptySeparator(""));
         DefaultIndenter indenter = new DefaultIndenter("  ", "\n");
         printer.indentObjectsWith(indenter);
         printer.indentArraysWith(indenter);
@@ -164,8 +163,11 @@ public final class DatumEndpointCatalogJson {
         Map<Integer, String> withBody = DatumEndpointCatalog.defaultResponses(true, "GET");
         Map<Integer, String> post = DatumEndpointCatalog.defaultResponses(false, "POST");
         List<Object> out = new ArrayList<>();
-        for (Map.Entry<Integer, String> entry : DatumEndpointCatalog.defaultResponses(true, "POST").entrySet()) {
-            String when = always.containsKey(entry.getKey()) ? "always" : withBody.containsKey(entry.getKey()) ? "body" : post.containsKey(entry.getKey()) ? "post" : "?";
+        for (Map.Entry<Integer, String> entry :
+                DatumEndpointCatalog.defaultResponses(true, "POST").entrySet()) {
+            String when = always.containsKey(entry.getKey())
+                    ? "always"
+                    : withBody.containsKey(entry.getKey()) ? "body" : post.containsKey(entry.getKey()) ? "post" : "?";
             Map<String, Object> rule = new LinkedHashMap<>();
             rule.put("status", entry.getKey());
             rule.put("component", entry.getValue());

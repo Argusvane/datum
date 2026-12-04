@@ -11,10 +11,13 @@ class HookRefusedExceptionTest {
 
     @Test
     void eachKindCarriesItsStatusAndTheFirstProblemsCode() {
-        assertThat(HookRefusedException.forbidden("tenant.closed", "Closed.").httpStatus()).isEqualTo(403);
-        assertThat(HookRefusedException.conflict("tenant.moved", null).httpStatus()).isEqualTo(409);
-        HookRefusedException invalid = HookRefusedException.invalid(List.of(HookProblem.at("name", "naming.prefix", "Start with acme-."),
-            HookProblem.of("naming.length", "Too long.")));
+        assertThat(HookRefusedException.forbidden("tenant.closed", "Closed.").httpStatus())
+                .isEqualTo(403);
+        assertThat(HookRefusedException.conflict("tenant.moved", null).httpStatus())
+                .isEqualTo(409);
+        HookRefusedException invalid = HookRefusedException.invalid(List.of(
+                HookProblem.at("name", "naming.prefix", "Start with acme-."),
+                HookProblem.of("naming.length", "Too long.")));
         assertThat(invalid.httpStatus()).isEqualTo(422);
         assertThat(invalid.kind()).isEqualTo(HookRefusedException.Kind.INVALID);
         assertThat(invalid.code()).isEqualTo("naming.prefix");
@@ -25,7 +28,8 @@ class HookRefusedExceptionTest {
     @Test
     void aCodeIsAMachineWordAndARefusalNamesAProblem() {
         assertThatThrownBy(() -> HookProblem.of("has space", null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> HookProblem.of("1starts.with.digit", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> HookProblem.of("1starts.with.digit", null))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> HookProblem.of("line\nbreak", null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> HookProblem.of("x".repeat(129), null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> HookRefusedException.invalid(List.of())).isInstanceOf(IllegalArgumentException.class);

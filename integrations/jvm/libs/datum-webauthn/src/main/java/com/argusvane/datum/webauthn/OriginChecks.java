@@ -1,7 +1,7 @@
 package com.argusvane.datum.webauthn;
 
-import com.webauthn4j.data.client.Origin;
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.webauthn4j.data.client.Origin;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -15,8 +15,7 @@ import java.util.Locale;
  */
 final class OriginChecks {
 
-    private OriginChecks() {
-    }
+    private OriginChecks() {}
 
     /**
      * @throws IllegalStateException naming the property and the value when one is not usable
@@ -41,8 +40,11 @@ final class OriginChecks {
             if (!scheme.equals("https") && !scheme.equals("http")) {
                 throw bad(raw, "an origin is https://host[:port] (http only for localhost)");
             }
-            if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
-                || (uri.getPath() != null && !uri.getPath().isEmpty())) {
+            if (uri.getHost() == null
+                    || uri.getUserInfo() != null
+                    || uri.getQuery() != null
+                    || uri.getFragment() != null
+                    || (uri.getPath() != null && !uri.getPath().isEmpty())) {
                 throw bad(raw, "an origin is a scheme, a host and an optional port, with no path, query or user");
             }
             String host = uri.getHost().toLowerCase(Locale.ROOT);
@@ -52,12 +54,16 @@ final class OriginChecks {
             // The verifier compares the client's origin exactly, and a browser serialises it lower-case, without
             // the scheme's default port and without a trailing dot. An origin written any other way passes every
             // start check and then fails every ceremony as if the authenticator were broken.
-            String canonical = scheme + "://" + host + (uri.getPort() == -1 || uri.getPort() == defaultPort(scheme) ? "" : ":" + uri.getPort());
+            String canonical = scheme + "://" + host
+                    + (uri.getPort() == -1 || uri.getPort() == defaultPort(scheme) ? "" : ":" + uri.getPort());
             if (host.endsWith(".")) {
                 throw bad(raw, "write the host without a trailing dot, as the browser sends it");
             }
             if (!origin.equals(canonical)) {
-                throw bad(raw, "write it the way a browser sends it: lower-case scheme and host, no default port (" + canonical + ")");
+                throw bad(
+                        raw,
+                        "write it the way a browser sends it: lower-case scheme and host, no default port (" + canonical
+                                + ")");
             }
             try {
                 new Origin(origin);
@@ -65,8 +71,10 @@ final class OriginChecks {
                 throw bad(raw, "the WebAuthn library cannot read it");
             }
             if (!id.isEmpty() && !host.equals(id) && !host.endsWith("." + id)) {
-                throw new DatumConfigurationException("datum.webauthn.origins", "datum.webauthn.origins has " + raw + ", which is not under datum.webauthn.rp-id " + rpId
-                    + ": the relying-party id must be the origin's host or a parent domain of it.");
+                throw new DatumConfigurationException(
+                        "datum.webauthn.origins",
+                        "datum.webauthn.origins has " + raw + ", which is not under datum.webauthn.rp-id " + rpId
+                                + ": the relying-party id must be the origin's host or a parent domain of it.");
             }
         }
     }
@@ -76,6 +84,7 @@ final class OriginChecks {
     }
 
     private static IllegalStateException bad(String origin, String why) {
-        return new IllegalStateException("datum.webauthn.origins has \"" + origin + "\", which cannot be used: " + why + ".");
+        return new IllegalStateException(
+                "datum.webauthn.origins has \"" + origin + "\", which cannot be used: " + why + ".");
     }
 }

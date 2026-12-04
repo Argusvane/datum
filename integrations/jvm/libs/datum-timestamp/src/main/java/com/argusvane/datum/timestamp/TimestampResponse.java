@@ -18,8 +18,18 @@ import java.util.Objects;
  * @param client the client that asked, or {@code null}
  * @param channel who asked: {@code http}, {@code sealing}, ...
  */
-public record TimestampResponse(byte[] response, byte[] token, long serial, Instant genTime, String genTimeText, String algorithm,
-    byte[] imprint, String policy, String fingerprint, String client, String channel) {
+public record TimestampResponse(
+        byte[] response,
+        byte[] token,
+        long serial,
+        Instant genTime,
+        String genTimeText,
+        String algorithm,
+        byte[] imprint,
+        String policy,
+        String fingerprint,
+        String client,
+        String channel) {
 
     public TimestampResponse {
         response = Objects.requireNonNull(response, "response").clone();

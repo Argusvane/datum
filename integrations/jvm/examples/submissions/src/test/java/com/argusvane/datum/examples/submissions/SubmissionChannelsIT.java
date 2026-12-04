@@ -44,9 +44,9 @@ import tools.jackson.databind.node.ObjectNode;
  * first, and every event carries the channel it came in on, with the client facts only for HTTP.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.api.endpoints.test=true",
-    "datum.runtime.warm-up-runs=1"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"datum.web.api.endpoints.test=true", "datum.runtime.warm-up-runs=1"})
 class SubmissionChannelsIT implements HostContract {
 
     private static final List<Object> EVENTS = new CopyOnWriteArrayList<>();
@@ -140,27 +140,34 @@ class SubmissionChannelsIT implements HostContract {
         Reply again = http().postJson(target().api("/submissions"), TckFixtures.delivered(document, attempt));
         assertThat(again.status()).as(again.toString()).isEqualTo(200);
         assertThat(again.json().path("handled").booleanValue()).isTrue();
-        assertThat(again.json().path("id").asString()).isEqualTo(accepted.receipt().id());
-        assertThat(again.json().path("reference").asString()).isEqualTo(accepted.receipt().reference());
-        assertThat(again.json().path("digest").asString()).isEqualTo(accepted.submission().digest());
+        assertThat(again.json().path("id").asString())
+                .isEqualTo(accepted.receipt().id());
+        assertThat(again.json().path("reference").asString())
+                .isEqualTo(accepted.receipt().reference());
+        assertThat(again.json().path("digest").asString())
+                .isEqualTo(accepted.submission().digest());
 
         assertThat(HANDLED).as("the handler ran once for both channels").hasValue(1);
-        assertThat(eventsOf(SubmissionValidatedEvent.class)).singleElement()
-            .satisfies(event -> assertThat(event.channel()).isEqualTo("bus"));
-        assertThat(eventsOf(SubmissionRedeliveredEvent.class)).singleElement()
-            .satisfies(event -> assertThat(event.channel()).isEqualTo("http"));
+        assertThat(eventsOf(SubmissionValidatedEvent.class))
+                .singleElement()
+                .satisfies(event -> assertThat(event.channel()).isEqualTo("bus"));
+        assertThat(eventsOf(SubmissionRedeliveredEvent.class))
+                .singleElement()
+                .satisfies(event -> assertThat(event.channel()).isEqualTo("http"));
 
         // The same answers under another key are another attempt: another record.
         Reply other = http().postJson(target().api("/submissions"), TckFixtures.delivered(document));
         assertThat(other.status()).as(other.toString()).isEqualTo(200);
         assertThat(other.json().path("handled").booleanValue()).isFalse();
-        assertThat(other.json().path("id").asString()).isNotEqualTo(accepted.receipt().id());
+        assertThat(other.json().path("id").asString())
+                .isNotEqualTo(accepted.receipt().id());
         assertThat(HANDLED).hasValue(2);
 
         // The first key with another document, off the queue: a conflict, never the first receipt.
-        ObjectNode changed = TckFixtures.envelope(TckFixtures.VERSION, values.deepCopy().put("name", "Grace Brewster Hopper"));
+        ObjectNode changed =
+                TckFixtures.envelope(TckFixtures.VERSION, values.deepCopy().put("name", "Grace Brewster Hopper"));
         assertThat(queue.offer(changed, attempt).get(60, TimeUnit.SECONDS))
-            .isInstanceOf(SubmissionOutcome.KeyConflict.class);
+                .isInstanceOf(SubmissionOutcome.KeyConflict.class);
         assertThat(HANDLED).hasValue(2);
     }
 
@@ -183,8 +190,12 @@ class SubmissionChannelsIT implements HostContract {
         }
         assertThat(HANDLED).hasValue(0);
         List<SubmissionRejectedEvent> rejected = eventsOf(SubmissionRejectedEvent.class);
-        assertThat(rejected).extracting(SubmissionRejectedEvent::channel).containsExactly("http", "bus", "http", "bus", "http", "bus");
-        assertThat(rejected.get(0).remoteAddress()).as("the route's client facts").isNotNull();
+        assertThat(rejected)
+                .extracting(SubmissionRejectedEvent::channel)
+                .containsExactly("http", "bus", "http", "bus", "http", "bus");
+        assertThat(rejected.get(0).remoteAddress())
+                .as("the route's client facts")
+                .isNotNull();
         assertThat(rejected.get(1).remoteAddress()).as("the queue has none").isNull();
     }
 
@@ -205,12 +216,13 @@ class SubmissionChannelsIT implements HostContract {
         assertThat(queued(document)).isEqualTo(new SubmissionOutcome.TooLarge(1024 * 1024));
         assertThat(queued(bytes)).isEqualTo(new SubmissionOutcome.TooLarge(1024 * 1024));
         assertThat(queued("{".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
-            .isEqualTo(new SubmissionOutcome.Malformed("The submission is not JSON."));
+                .isEqualTo(new SubmissionOutcome.Malformed("The submission is not JSON."));
 
         // Under the cap, the same bytes off the queue are judged as the route judges them.
-        ObjectNode fits = TckFixtures.envelope(TckFixtures.VERSION, TckFixtures.validValues().put("name", "Katherine Johnson"));
+        ObjectNode fits = TckFixtures.envelope(
+                TckFixtures.VERSION, TckFixtures.validValues().put("name", "Katherine Johnson"));
         assertThat(queued(fits.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)))
-            .isInstanceOf(SubmissionOutcome.Accepted.class);
+                .isInstanceOf(SubmissionOutcome.Accepted.class);
         assertThat(HANDLED).hasValue(1);
     }
 
@@ -221,17 +233,23 @@ class SubmissionChannelsIT implements HostContract {
         assertThat(overHttp.status()).as(overHttp.toString()).isEqualTo(409);
         assertThat(overHttp.code()).isEqualTo("form.outdated");
         SubmissionOutcome overBus = queued(stale);
-        assertThat(overBus).isInstanceOfSatisfying(SubmissionOutcome.Outdated.class,
-            outdated -> assertThat(outdated.currentVersion()).isEqualTo(TckFixtures.VERSION));
+        assertThat(overBus)
+                .isInstanceOfSatisfying(
+                        SubmissionOutcome.Outdated.class,
+                        outdated -> assertThat(outdated.currentVersion()).isEqualTo(TckFixtures.VERSION));
 
         // The dry run judges without storing: the route's report and the service's carry the same outcome and digest.
         ObjectNode valid = TckFixtures.envelope("CTL-01");
         Reply report = http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(valid));
         assertThat(report.status()).as(report.toString()).isEqualTo(200);
-        SubmissionOutcome dryRun = service.test(FormRef.fromDocument(), valid, SubmissionContext.of(SubmissionContext.OTHER));
+        SubmissionOutcome dryRun =
+                service.test(FormRef.fromDocument(), valid, SubmissionContext.of(SubmissionContext.OTHER));
         assertThat(dryRun).isInstanceOfSatisfying(SubmissionOutcome.DryRun.class, run -> {
-            assertThat(run.report().path("outcome").asString()).isEqualTo(report.json().path("outcome").asString()).isEqualTo("accepted");
-            assertThat(run.report().path("digest").asString()).isEqualTo(report.json().path("digest").asString());
+            assertThat(run.report().path("outcome").asString())
+                    .isEqualTo(report.json().path("outcome").asString())
+                    .isEqualTo("accepted");
+            assertThat(run.report().path("digest").asString())
+                    .isEqualTo(report.json().path("digest").asString());
             assertThat(run.report().path("values")).isEqualTo(report.json().path("values"));
         });
         assertThat(HANDLED).hasValue(0);

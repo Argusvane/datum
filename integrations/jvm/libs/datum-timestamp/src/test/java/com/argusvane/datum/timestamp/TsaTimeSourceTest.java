@@ -18,8 +18,15 @@ class TsaTimeSourceTest {
     private static final Instant NOW = Fixtures.OCT_5;
 
     private static TimestampAuthority authority(TsaTimeSource source, AtomicInteger serials) {
-        return new TimestampAuthority(TsaKeyMaterial.of(Fixtures.key("tsa")), null, null, source, entry -> serials.incrementAndGet(), List.of(), List.of(),
-            DatumObservations.none());
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(Fixtures.key("tsa")),
+                null,
+                null,
+                source,
+                entry -> serials.incrementAndGet(),
+                List.of(),
+                List.of(),
+                DatumObservations.none());
     }
 
     @Test
@@ -27,21 +34,24 @@ class TsaTimeSourceTest {
         assertThat(TsaTimeSource.of(Fixtures.clock(NOW)).read()).isEqualTo(TsaTimeSource.Reading.available(NOW));
         AtomicInteger serials = new AtomicInteger();
         TimestampResponse issued = authority(TsaTimeSource.of(Fixtures.clock(NOW)), serials)
-            .issue(TimestampQuery.parse(TimestampQuery.forData("x".getBytes())));
+                .issue(TimestampQuery.parse(TimestampQuery.forData("x".getBytes())));
         assertThat(issued.serial()).isEqualTo(1);
     }
 
     @Test
     void anUnavailableSourceRefusesWithTimeNotAvailableBeforeAKeyIsLoadedOrASerialTaken() throws Exception {
         AtomicInteger serials = new AtomicInteger();
-        TimestampAuthority authority = authority(() -> TsaTimeSource.Reading.unavailable("the system clock drifted 4.2 s from the reference"), serials);
+        TimestampAuthority authority = authority(
+                () -> TsaTimeSource.Reading.unavailable("the system clock drifted 4.2 s from the reference"), serials);
 
         assertThatThrownBy(() -> authority.issue(TimestampQuery.parse(TimestampQuery.forData("x".getBytes()))))
-            .isInstanceOfSatisfying(TimestampRefusedException.class, refused -> {
-                assertThat(refused.failInfo()).isEqualTo(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);
-                assertThat(refused.httpStatus()).isEqualTo(503);
-                assertThat(refused.getMessage()).contains("time source is not available").contains("drifted 4.2 s");
-            });
+                .isInstanceOfSatisfying(TimestampRefusedException.class, refused -> {
+                    assertThat(refused.failInfo()).isEqualTo(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);
+                    assertThat(refused.httpStatus()).isEqualTo(503);
+                    assertThat(refused.getMessage())
+                            .contains("time source is not available")
+                            .contains("drifted 4.2 s");
+                });
         assertThat(serials).hasValue(0);
 
         TimestampReply reply = authority.respond(TimestampQuery.forData("x".getBytes()), null);
@@ -54,28 +64,33 @@ class TsaTimeSourceTest {
 
     @Test
     void aReasonWithAnUnpairedSurrogateStillAnswersWithTheRefusal() throws Exception {
-        TimestampAuthority authority = authority(() -> TsaTimeSource.Reading.unavailable("cut off \ud800"), new AtomicInteger());
+        TimestampAuthority authority =
+                authority(() -> TsaTimeSource.Reading.unavailable("cut off \ud800"), new AtomicInteger());
         TimestampReply reply = authority.respond(TimestampQuery.forData("x".getBytes()), null);
         assertThat(reply.status()).isEqualTo(503);
         assertThat(new TimeStampResponse(reply.body()).getStatusString()).contains("cut off ?");
-        assertThat(((TsaTimeSource.Unavailable) TsaTimeSource.Reading.unavailable("x".repeat(500))).reason()).hasSize(200);
+        assertThat(((TsaTimeSource.Unavailable) TsaTimeSource.Reading.unavailable("x".repeat(500))).reason())
+                .hasSize(200);
     }
 
     @Test
     void aSourceThatThrowsIsUnavailableAndItsMessageStaysOutOfTheReply() {
-        TimestampAuthority authority = authority(() -> {
-            throw new IllegalStateException("ntp.internal.example:123 unreachable");
-        }, new AtomicInteger());
+        TimestampAuthority authority = authority(
+                () -> {
+                    throw new IllegalStateException("ntp.internal.example:123 unreachable");
+                },
+                new AtomicInteger());
         assertThatThrownBy(() -> authority.issue(TimestampQuery.parse(TimestampQuery.forData("x".getBytes()))))
-            .isInstanceOfSatisfying(TimestampRefusedException.class, refused -> {
-                assertThat(refused.failInfo()).isEqualTo(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);
-                assertThat(refused.getMessage()).doesNotContain("ntp.internal.example");
-            });
+                .isInstanceOfSatisfying(TimestampRefusedException.class, refused -> {
+                    assertThat(refused.failInfo()).isEqualTo(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE);
+                    assertThat(refused.getMessage()).doesNotContain("ntp.internal.example");
+                });
     }
 
     @Test
     void theSourceRecoversAndTokensFlowAgain() {
-        AtomicReference<TsaTimeSource.Reading> reading = new AtomicReference<>(TsaTimeSource.Reading.unavailable("drift"));
+        AtomicReference<TsaTimeSource.Reading> reading =
+                new AtomicReference<>(TsaTimeSource.Reading.unavailable("drift"));
         AtomicInteger serials = new AtomicInteger();
         TimestampAuthority authority = authority(reading::get, serials);
         TimestampQuery query = TimestampQuery.parse(TimestampQuery.forData("x".getBytes()));
@@ -86,7 +101,8 @@ class TsaTimeSourceTest {
 
     @Test
     void healthIsDownWithTheReasonWhileTheSourceIsUnavailableAndUpOtherwise() {
-        AtomicReference<TsaTimeSource.Reading> reading = new AtomicReference<>(TsaTimeSource.Reading.unavailable("drift 4 s"));
+        AtomicReference<TsaTimeSource.Reading> reading =
+                new AtomicReference<>(TsaTimeSource.Reading.unavailable("drift 4 s"));
         TsaHealth health = new TsaHealth(TsaKeyMaterial.of(Fixtures.key("tsa")), reading::get, "jdbc", "open");
 
         var down = health.status();

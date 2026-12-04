@@ -47,24 +47,47 @@ public class BuilderMvcController {
     }
 
     @PostMapping("/forms")
-    @Operation(operationId = "createForm", summary = "Create a form from a definition",
-        description = "The form key is the definition's id. The definition is checked by the sandbox kernel before it is stored.",
-        requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "The form definition.",
-            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        parameters = @Parameter(name = LocaleChanges.HEADER, in = ParameterIn.HEADER,
-            description = "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}."),
-        responses = {
-            @ApiResponse(responseCode = "201", description = "Created: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
-                headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "409", description = "A form has this id already (form.exists).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "422", description = "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "501", description = "The form repository is read-only (forms.readOnly).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))})
+    @Operation(
+            operationId = "createForm",
+            summary = "Create a form from a definition",
+            description =
+                    "The form key is the definition's id. The definition is checked by the sandbox kernel before it is stored.",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            description = "The form definition.",
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            parameters =
+                    @Parameter(
+                            name = LocaleChanges.HEADER,
+                            in = ParameterIn.HEADER,
+                            description =
+                                    "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}."),
+            responses = {
+                @ApiResponse(
+                        responseCode = "201",
+                        description = "Created: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
+                        headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "A form has this id already (form.exists).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "422",
+                        description =
+                                "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "501",
+                        description = "The form repository is read-only (forms.readOnly).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
+            })
     public ResponseEntity<byte[]> create(HttpServletRequest request) {
         Admission admission = api.admitCreate();
         byte[] body = MvcBodies.readJsonBytes(request, api.maxDefinitionBytes());
@@ -72,58 +95,116 @@ public class BuilderMvcController {
     }
 
     @PutMapping("/forms/{key}")
-    @Operation(operationId = "saveForm", summary = "Save a form's definition",
-        description = "Order of refusals: the application's security (401/403), 404, 415, 413, 409 (If-Match is not the current hash), 400 (not JSON), 422 (shape, id, kernel verdict), 503 (the sandbox could not check it). Nothing is stored on any refusal.",
-        requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "The form definition; its id must be the key.",
-            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        parameters = {
-            @Parameter(name = "key", in = ParameterIn.PATH, required = true, description = "The form key."),
-            @Parameter(name = "If-Match", in = ParameterIn.HEADER, description = "The ETag of the definition this save builds on (GET .../definition?public=false)."),
-            @Parameter(name = LocaleChanges.HEADER, in = ParameterIn.HEADER,
-                description = "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}.")},
-        responses = {
-            @ApiResponse(responseCode = "200", description = "Saved: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
-                headers = {
-                    @Header(name = "ETag", ref = "#/components/headers/ETag"),
-                    @Header(name = BuilderApi.REMOVED_LOCALES_HEADER, ref = "#/components/headers/XDatumRemovedLocales")},
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "404", description = "No such form (form.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "409", description = "The form changed since it was loaded (form.outdated); currentSha256 and the ETag name the current one.",
-                headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "422", description = "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "501", description = "The form repository is read-only (forms.readOnly).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))})
+    @Operation(
+            operationId = "saveForm",
+            summary = "Save a form's definition",
+            description =
+                    "Order of refusals: the application's security (401/403), 404, 415, 413, 409 (If-Match is not the current hash), 400 (not JSON), 422 (shape, id, kernel verdict), 503 (the sandbox could not check it). Nothing is stored on any refusal.",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            description = "The form definition; its id must be the key.",
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            parameters = {
+                @Parameter(name = "key", in = ParameterIn.PATH, required = true, description = "The form key."),
+                @Parameter(
+                        name = "If-Match",
+                        in = ParameterIn.HEADER,
+                        description =
+                                "The ETag of the definition this save builds on (GET .../definition?public=false)."),
+                @Parameter(
+                        name = LocaleChanges.HEADER,
+                        in = ParameterIn.HEADER,
+                        description = "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}.")
+            },
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Saved: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
+                        headers = {
+                            @Header(name = "ETag", ref = "#/components/headers/ETag"),
+                            @Header(
+                                    name = BuilderApi.REMOVED_LOCALES_HEADER,
+                                    ref = "#/components/headers/XDatumRemovedLocales")
+                        },
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such form (form.notFound).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description =
+                                "The form changed since it was loaded (form.outdated); currentSha256 and the ETag name the current one.",
+                        headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "422",
+                        description =
+                                "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "501",
+                        description = "The form repository is read-only (forms.readOnly).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
+            })
     public ResponseEntity<byte[]> update(@PathVariable String key, HttpServletRequest request) {
         Admission admission = api.admitUpdate(key);
         byte[] body = MvcBodies.readJsonBytes(request, api.maxDefinitionBytes());
-        return entity(api.update(admission, body, header(request, "If-Match"), header(request, LocaleChanges.HEADER), request.getUserPrincipal()));
+        return entity(api.update(
+                admission,
+                body,
+                header(request, "If-Match"),
+                header(request, LocaleChanges.HEADER),
+                request.getUserPrincipal()));
     }
 
     @PutMapping("/forms/{key}/translations")
-    @Operation(operationId = "saveFormTranslations", summary = "Save a form's host translation catalog",
-        requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "{catalog: {locale: {kind: {owner: tree}}}}, or the catalog itself.",
-            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        parameters = {
-            @Parameter(name = "key", in = ParameterIn.PATH, required = true, description = "The form key."),
-            @Parameter(name = "If-Match", in = ParameterIn.HEADER, description = "The ETag of the catalog this save builds on (GET .../translations).")},
-        responses = {
-            @ApiResponse(responseCode = "200", description = "Saved: {catalog, entries, savedAt}.",
-                headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "404", description = "No such form (form.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "409", description = "The catalog changed since it was loaded (form.outdated).",
-                headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
-            @ApiResponse(responseCode = "422", description = "Not a catalog (catalog.invalid).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))})
+    @Operation(
+            operationId = "saveFormTranslations",
+            summary = "Save a form's host translation catalog",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            required = true,
+                            description = "{catalog: {locale: {kind: {owner: tree}}}}, or the catalog itself.",
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            parameters = {
+                @Parameter(name = "key", in = ParameterIn.PATH, required = true, description = "The form key."),
+                @Parameter(
+                        name = "If-Match",
+                        in = ParameterIn.HEADER,
+                        description = "The ETag of the catalog this save builds on (GET .../translations).")
+            },
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Saved: {catalog, entries, savedAt}.",
+                        headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such form (form.notFound).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "The catalog changed since it was loaded (form.outdated).",
+                        headers = @Header(name = "ETag", ref = "#/components/headers/ETag"),
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "422",
+                        description = "Not a catalog (catalog.invalid).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
+            })
     public ResponseEntity<byte[]> translations(@PathVariable String key, HttpServletRequest request) {
         Admission admission = api.admitTranslations(key);
         byte[] body = MvcBodies.readJsonBytes(request, api.maxDefinitionBytes());
@@ -142,6 +223,7 @@ public class BuilderMvcController {
     private static ResponseEntity<byte[]> entity(FormsReply reply) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(reply.status());
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType())).body(reply.body());
+        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType()))
+                .body(reply.body());
     }
 }

@@ -16,11 +16,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfVerifyRequest(
-    String abi,
-    PdfBytes pdf,
-    List<String> knownCertificates,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        PdfBytes pdf,
+        List<String> knownCertificates,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfVerifyRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

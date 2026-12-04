@@ -26,8 +26,15 @@ class PdfObservationTest {
     private final RecordingObservations recording = new RecordingObservations();
 
     private TimestampAuthority authority() {
-        return new TimestampAuthority(TsaKeyMaterial.of(TestAssets.identity("tsa")), null, null, TsaTimeSource.of(Clock.systemUTC()),
-            new InMemoryTsaLog(Clock.systemUTC()), List.of(), List.of(), recording.observations());
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(TestAssets.identity("tsa")),
+                null,
+                null,
+                TsaTimeSource.of(Clock.systemUTC()),
+                new InMemoryTsaLog(Clock.systemUTC()),
+                List.of(),
+                List.of(),
+                recording.observations());
     }
 
     private List<RecordingObservations.Recorded> pdf() {
@@ -37,45 +44,78 @@ class PdfObservationTest {
     @Test
     void aSealedSubmissionIsOneObservationWithItsSealTimestampAndFormAndTheTokenIsItsChild() {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
-        PdfService service = PdfService.builder().runtime(runtime.pdfRuntime()).signer(TestAssets.signer("p256")).seal(SealPreset.on())
-            .timestamper(authority(), "site").observations(recording.observations()).build();
+        PdfService service = PdfService.builder()
+                .runtime(runtime.pdfRuntime())
+                .signer(TestAssets.signer("p256"))
+                .seal(SealPreset.on())
+                .timestamper(authority(), "site")
+                .observations(recording.observations())
+                .build();
 
-        PdfResult result = service.renderSubmission(SealingTest.definition(), SealingTest.values(), "en", "copy",
-            PdfOptions.defaults().withFormKey("intake"));
+        PdfResult result = service.renderSubmission(
+                SealingTest.definition(),
+                SealingTest.values(),
+                "en",
+                "copy",
+                PdfOptions.defaults().withFormKey("intake"));
 
         assertThat(result.signed()).isTrue();
         assertThat(pdf()).singleElement().satisfies(one -> {
-            assertThat(one.low()).containsEntry("op", "render_submission").containsEntry("outcome", "ok").containsEntry("seal", "server")
-                .containsEntry("timestamp", result.timestamped() ? "site" : "none");
+            assertThat(one.low())
+                    .containsEntry("op", "render_submission")
+                    .containsEntry("outcome", "ok")
+                    .containsEntry("seal", "server")
+                    .containsEntry("timestamp", result.timestamped() ? "site" : "none");
             assertThat(one.high()).containsEntry("form", "intake");
             assertThat(one.low().keySet()).containsExactlyInAnyOrder("op", "outcome", "seal", "timestamp");
         });
         if (runtime.requests("complete").get(0).path("signing").has("timestamp")) {
-            assertThat(recording.named(DatumObservationNames.TSA_ISSUE)).singleElement().satisfies(token -> {
-                assertThat(token.parent()).isEqualTo(DatumObservationNames.PDF);
-                assertThat(token.low("channel")).isEqualTo("sealing");
-                assertThat(token.low("outcome")).isEqualTo("granted");
-            });
+            assertThat(recording.named(DatumObservationNames.TSA_ISSUE))
+                    .singleElement()
+                    .satisfies(token -> {
+                        assertThat(token.parent()).isEqualTo(DatumObservationNames.PDF);
+                        assertThat(token.low("channel")).isEqualTo("sealing");
+                        assertThat(token.low("outcome")).isEqualTo("granted");
+                    });
         }
     }
 
     @Test
     void anOperationAnotherCallsIsPartOfItAndAFailureIsItsOutcome() {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
-        PdfService signing = PdfService.builder().runtime(runtime.pdfRuntime()).signer(TestAssets.signer("p256"))
-            .observations(recording.observations()).build();
-        signing.signSubmission(SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults().withFormKey("not a key"));
+        PdfService signing = PdfService.builder()
+                .runtime(runtime.pdfRuntime())
+                .signer(TestAssets.signer("p256"))
+                .observations(recording.observations())
+                .build();
+        signing.signSubmission(
+                SealingTest.definition(),
+                SealingTest.values(),
+                "en",
+                "copy",
+                PdfOptions.defaults().withFormKey("not a key"));
         assertThat(pdf()).singleElement().satisfies(one -> {
-            assertThat(one.low("op")).as("the render inside the sign is not one of its own").isEqualTo("sign_submission");
-            assertThat(one.high()).as("a key that is not well-formed is never a tag").doesNotContainKey("form");
+            assertThat(one.low("op"))
+                    .as("the render inside the sign is not one of its own")
+                    .isEqualTo("sign_submission");
+            assertThat(one.high())
+                    .as("a key that is not well-formed is never a tag")
+                    .doesNotContainKey("form");
         });
 
         recording.clear();
-        PdfService unsigned = PdfService.builder().runtime(runtime.pdfRuntime()).observations(recording.observations()).build();
-        assertThatThrownBy(() -> unsigned.signSubmission(SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults()))
-            .isInstanceOf(PdfUnavailableException.class);
+        PdfService unsigned = PdfService.builder()
+                .runtime(runtime.pdfRuntime())
+                .observations(recording.observations())
+                .build();
+        assertThatThrownBy(() -> unsigned.signSubmission(
+                        SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults()))
+                .isInstanceOf(PdfUnavailableException.class);
         assertThat(pdf()).singleElement().satisfies(one -> {
-            assertThat(one.low()).containsEntry("outcome", "unavailable").containsEntry("seal", "none").containsEntry("timestamp", "none");
+            assertThat(one.low())
+                    .containsEntry("outcome", "unavailable")
+                    .containsEntry("seal", "none")
+                    .containsEntry("timestamp", "none");
             assertThat(one.error()).isInstanceOf(PdfUnavailableException.class);
         });
     }
@@ -95,13 +135,22 @@ class PdfObservationTest {
             }
             return real.start(name, contextualName, low);
         };
-        PdfService service = PdfService.builder().runtime(new ScriptedPdfRuntime().pdfRuntime()).observations(flaky).build();
+        PdfService service = PdfService.builder()
+                .runtime(new ScriptedPdfRuntime().pdfRuntime())
+                .observations(flaky)
+                .build();
 
-        assertThatThrownBy(() -> service.renderSubmission(SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults()))
-            .isInstanceOf(IllegalStateException.class).hasMessage("handler failed in onStart");
+        assertThatThrownBy(() -> service.renderSubmission(
+                        SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("handler failed in onStart");
         service.renderSubmission(SealingTest.definition(), SealingTest.values(), "en", "copy", PdfOptions.defaults());
 
-        assertThat(pdf()).as("the next operation on the same thread is observed").singleElement()
-            .satisfies(one -> assertThat(one.low()).containsEntry("op", "render_submission").containsEntry("outcome", "ok"));
+        assertThat(pdf())
+                .as("the next operation on the same thread is observed")
+                .singleElement()
+                .satisfies(one -> assertThat(one.low())
+                        .containsEntry("op", "render_submission")
+                        .containsEntry("outcome", "ok"));
     }
 }

@@ -20,8 +20,7 @@ public final class Nonce {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private Nonce() {
-    }
+    private Nonce() {}
 
     /** 16 bytes from {@link SecureRandom}, as 32 lowercase hex characters. */
     public static String generate() {

@@ -4,8 +4,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** WebFlux, builder off (the default). */
-@SpringBootTest(classes = BuilderTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.web-application-type=reactive", "datum.web.api.endpoints.definition=true"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"spring.main.web-application-type=reactive", "datum.web.api.endpoints.definition=true"})
 class FluxBuilderOffTest extends BuilderOffContract {
 
     @LocalServerPort

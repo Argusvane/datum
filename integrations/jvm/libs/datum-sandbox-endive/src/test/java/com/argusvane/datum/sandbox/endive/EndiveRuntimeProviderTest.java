@@ -36,14 +36,17 @@ class EndiveRuntimeProviderTest {
 
     @Test
     void anyOtherIdIsRefusedNamingEndiveAsTheOnlyEngine() {
-        assertThatThrownBy(() -> GuestRuntimes.select("nope", loader)).isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("\"nope\"").hasMessageContaining("engines found: endive (available).");
+        assertThatThrownBy(() -> GuestRuntimes.select("nope", loader))
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("\"nope\"")
+                .hasMessageContaining("engines found: endive (available).");
     }
 
     @Test
     void createMakesARuntimeWithTheSettingsGivenAndTheSameRunner() throws Exception {
         GuestRuntimeProvider provider = GuestRuntimes.select("endive", loader);
-        GuestRuntime runtime = provider.create(Engines.limits(ProgramLimits.defaults()), new EngineSettings(Duration.ofSeconds(2), 3));
+        GuestRuntime runtime =
+                provider.create(Engines.limits(ProgramLimits.defaults()), new EngineSettings(Duration.ofSeconds(2), 3));
         try {
             assertThat(runtime).isInstanceOf(EndiveGuestRuntime.class);
             assertThat(runtime.engineInfo().id()).isEqualTo("endive");
@@ -60,11 +63,14 @@ class EndiveRuntimeProviderTest {
     void aMemoryBudgetBelowTheModulesOwnIsRefusedAtStart() {
         long least = EndiveGuestRuntime.minimumMemoryBytes();
         EndiveRuntimeProvider.requireMemory(least);
-        assertThatThrownBy(() -> EndiveRuntimeProvider.requireMemory(least - 1)).isInstanceOf(MemoryFloorException.class)
-            .hasMessageContaining("QuickJS module").hasMessageContaining(String.valueOf(least));
+        assertThatThrownBy(() -> EndiveRuntimeProvider.requireMemory(least - 1))
+                .isInstanceOf(MemoryFloorException.class)
+                .hasMessageContaining("QuickJS module")
+                .hasMessageContaining(String.valueOf(least));
         // At creation, before any runtime is made: the least budget of the limits is what is held to the floor.
-        assertThatThrownBy(() -> new EndiveRuntimeProvider().create(new EngineLimits(least - 1, 1L << 30), EngineSettings.defaults()))
-            .isInstanceOf(MemoryFloorException.class);
+        assertThatThrownBy(() -> new EndiveRuntimeProvider()
+                        .create(new EngineLimits(least - 1, 1L << 30), EngineSettings.defaults()))
+                .isInstanceOf(MemoryFloorException.class);
     }
 
     /**
@@ -75,12 +81,15 @@ class EndiveRuntimeProviderTest {
     void theMemoryFloorRefusalIsATypedConfigurationFailureNamingTheBudgetsProperty() {
         long least = EndiveGuestRuntime.minimumMemoryBytes();
         assertThatThrownBy(() -> EndiveRuntimeProvider.requireMemory(least - 1))
-            .isInstanceOfSatisfying(MemoryFloorException.class, refusal -> {
-                assertThat(refusal.bytes()).isEqualTo(least - 1);
-                assertThat(refusal.least()).isEqualTo(least);
-                assertThat(refusal.engine()).isEqualTo("QuickJS module");
-            });
-        assertThatThrownBy(() -> EndiveRuntimeProvider.requireMemory(1)).isInstanceOf(com.argusvane.datum.sandbox.wasi.EngineConfigurationException.class);
-        assertThat(ProgramLimits.VALIDATION_MEMORY.min()).as("the protocol's floor is above the module's own memory").isGreaterThanOrEqualTo(least);
+                .isInstanceOfSatisfying(MemoryFloorException.class, refusal -> {
+                    assertThat(refusal.bytes()).isEqualTo(least - 1);
+                    assertThat(refusal.least()).isEqualTo(least);
+                    assertThat(refusal.engine()).isEqualTo("QuickJS module");
+                });
+        assertThatThrownBy(() -> EndiveRuntimeProvider.requireMemory(1))
+                .isInstanceOf(com.argusvane.datum.sandbox.wasi.EngineConfigurationException.class);
+        assertThat(ProgramLimits.VALIDATION_MEMORY.min())
+                .as("the protocol's floor is above the module's own memory")
+                .isGreaterThanOrEqualTo(least);
     }
 }

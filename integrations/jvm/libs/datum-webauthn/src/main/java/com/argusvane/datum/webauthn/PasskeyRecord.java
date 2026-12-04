@@ -40,11 +40,32 @@ import org.jspecify.annotations.Nullable;
  * @param revokedBy who revoked it ("" the system), or null
  * @param removed when its owner removed it while a submission it signed was kept, or null
  */
-public record PasskeyRecord(@Nullable Long id, String owner, String credentialId, String label, String formId, byte[] publicKey, int algorithm,
-                            List<String> transports, long signCount, boolean userVerified, boolean backupEligible, boolean backedUp,
-                            String userHandle, String origin, String madeOn, String aaguid, String attestation, String rpId, String webOrigin,
-                            String browser, Instant created, @Nullable Instant lastUsed, @Nullable Instant revoked, @Nullable String revokedBy,
-                            @Nullable Instant removed) {
+public record PasskeyRecord(
+        @Nullable Long id,
+        String owner,
+        String credentialId,
+        String label,
+        String formId,
+        byte[] publicKey,
+        int algorithm,
+        List<String> transports,
+        long signCount,
+        boolean userVerified,
+        boolean backupEligible,
+        boolean backedUp,
+        String userHandle,
+        String origin,
+        String madeOn,
+        String aaguid,
+        String attestation,
+        String rpId,
+        String webOrigin,
+        String browser,
+        Instant created,
+        @Nullable Instant lastUsed,
+        @Nullable Instant revoked,
+        @Nullable String revokedBy,
+        @Nullable Instant removed) {
 
     public PasskeyRecord {
         owner = owner == null ? "" : owner;
@@ -151,39 +172,160 @@ public record PasskeyRecord(@Nullable Long id, String owner, String credentialId
         private String revokedBy;
         private Instant removed;
 
-        private Builder() {
+        private Builder() {}
+
+        public Builder id(Long value) {
+            id = value;
+            return this;
         }
 
-        public Builder id(Long value) { id = value; return this; }
-        public Builder owner(String value) { owner = value; return this; }
-        public Builder credentialId(String value) { credentialId = value; return this; }
-        public Builder label(String value) { label = value; return this; }
-        public Builder formId(String value) { formId = value; return this; }
-        public Builder publicKey(byte[] value) { publicKey = value; return this; }
-        public Builder algorithm(int value) { algorithm = value; return this; }
-        public Builder transports(List<String> value) { transports = value; return this; }
-        public Builder signCount(long value) { signCount = value; return this; }
-        public Builder userVerified(boolean value) { userVerified = value; return this; }
-        public Builder backupEligible(boolean value) { backupEligible = value; return this; }
-        public Builder backedUp(boolean value) { backedUp = value; return this; }
-        public Builder userHandle(String value) { userHandle = value; return this; }
-        public Builder origin(String value) { origin = value; return this; }
-        public Builder madeOn(String value) { madeOn = value; return this; }
-        public Builder aaguid(String value) { aaguid = value; return this; }
-        public Builder attestation(String value) { attestation = value; return this; }
-        public Builder rpId(String value) { rpId = value; return this; }
-        public Builder webOrigin(String value) { webOrigin = value; return this; }
-        public Builder browser(String value) { browser = value; return this; }
-        public Builder created(Instant value) { created = value; return this; }
-        public Builder lastUsed(Instant value) { lastUsed = value; return this; }
-        public Builder revoked(Instant value) { revoked = value; return this; }
-        public Builder revokedBy(String value) { revokedBy = value; return this; }
-        public Builder removed(Instant value) { removed = value; return this; }
+        public Builder owner(String value) {
+            owner = value;
+            return this;
+        }
+
+        public Builder credentialId(String value) {
+            credentialId = value;
+            return this;
+        }
+
+        public Builder label(String value) {
+            label = value;
+            return this;
+        }
+
+        public Builder formId(String value) {
+            formId = value;
+            return this;
+        }
+
+        public Builder publicKey(byte[] value) {
+            publicKey = value;
+            return this;
+        }
+
+        public Builder algorithm(int value) {
+            algorithm = value;
+            return this;
+        }
+
+        public Builder transports(List<String> value) {
+            transports = value;
+            return this;
+        }
+
+        public Builder signCount(long value) {
+            signCount = value;
+            return this;
+        }
+
+        public Builder userVerified(boolean value) {
+            userVerified = value;
+            return this;
+        }
+
+        public Builder backupEligible(boolean value) {
+            backupEligible = value;
+            return this;
+        }
+
+        public Builder backedUp(boolean value) {
+            backedUp = value;
+            return this;
+        }
+
+        public Builder userHandle(String value) {
+            userHandle = value;
+            return this;
+        }
+
+        public Builder origin(String value) {
+            origin = value;
+            return this;
+        }
+
+        public Builder madeOn(String value) {
+            madeOn = value;
+            return this;
+        }
+
+        public Builder aaguid(String value) {
+            aaguid = value;
+            return this;
+        }
+
+        public Builder attestation(String value) {
+            attestation = value;
+            return this;
+        }
+
+        public Builder rpId(String value) {
+            rpId = value;
+            return this;
+        }
+
+        public Builder webOrigin(String value) {
+            webOrigin = value;
+            return this;
+        }
+
+        public Builder browser(String value) {
+            browser = value;
+            return this;
+        }
+
+        public Builder created(Instant value) {
+            created = value;
+            return this;
+        }
+
+        public Builder lastUsed(Instant value) {
+            lastUsed = value;
+            return this;
+        }
+
+        public Builder revoked(Instant value) {
+            revoked = value;
+            return this;
+        }
+
+        public Builder revokedBy(String value) {
+            revokedBy = value;
+            return this;
+        }
+
+        public Builder removed(Instant value) {
+            removed = value;
+            return this;
+        }
 
         public PasskeyRecord build() {
-            return new PasskeyRecord(id, owner, credentialId, label, formId, publicKey, algorithm, transports, signCount, userVerified,
-                backupEligible, backedUp, userHandle, origin, madeOn, aaguid, attestation, rpId, webOrigin, browser, created, lastUsed,
-                revoked, revokedBy, removed);
+            return new PasskeyRecord(
+                    id,
+                    owner,
+                    credentialId,
+                    label,
+                    formId,
+                    publicKey,
+                    algorithm,
+                    transports,
+                    signCount,
+                    userVerified,
+                    backupEligible,
+                    backedUp,
+                    userHandle,
+                    origin,
+                    madeOn,
+                    aaguid,
+                    attestation,
+                    rpId,
+                    webOrigin,
+                    browser,
+                    created,
+                    lastUsed,
+                    revoked,
+                    revokedBy,
+                    removed);
         }
     }
 }

@@ -15,8 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class VerdictMapper {
 
-    private VerdictMapper() {
-    }
+    private VerdictMapper() {}
 
     /** The HTTP status a service refusal's code maps to; 500 for a code the table does not name. A failed run is a 503. */
     public static int statusOf(@Nullable String code) {
@@ -29,7 +28,8 @@ public final class VerdictMapper {
             case "payload_too_large" -> 413;
             case "version_superseded", "submission.keyConflict" -> 409;
             case "not_extractable", "invalid_definition" -> 422;
-            // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the answers.
+            // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the
+            // answers.
             case "wasm.execution_error", "outcome_too_large", "definition.tooDeep" -> 503;
             case "pdf_unavailable", "keys_unavailable", "validator_unavailable", "server.unavailable" -> 503;
             default -> 500;
@@ -55,8 +55,9 @@ public final class VerdictMapper {
             for (JsonNode error : errors.values()) {
                 JsonNode componentId = error.get("componentId");
                 JsonNode code = error.get("code");
-                body.add(new FieldError(componentId != null && componentId.isString() ? componentId.stringValue() : null,
-                    code != null && code.isString() ? code.stringValue() : null));
+                body.add(new FieldError(
+                        componentId != null && componentId.isString() ? componentId.stringValue() : null,
+                        code != null && code.isString() ? code.stringValue() : null));
             }
         }
         return new ErrorsBody(body);

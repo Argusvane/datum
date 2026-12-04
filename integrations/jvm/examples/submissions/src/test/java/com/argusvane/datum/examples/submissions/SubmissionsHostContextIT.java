@@ -21,9 +21,12 @@ import org.springframework.context.annotation.Bean;
  * the example's own configuration: a real host derives the role from its session.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.api.endpoints.test=true",
-    "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.HOST_CONTEXT_FORM_LOCATION})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.web.api.endpoints.test=true",
+            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.HOST_CONTEXT_FORM_LOCATION
+        })
 class SubmissionsHostContextIT implements HostContextContract {
 
     /** The kit's TEST-ONLY provider: for the fixture form only, {@code {"role": <header>}} when the header is sent, else none. */

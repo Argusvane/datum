@@ -17,9 +17,17 @@ import java.util.List;
  * @param pubKeyCredParams the algorithms taken: ES256 then RS256
  * @param attestation "none": who made the authenticator is not asked
  */
-public record RegistrationOptions(String challenge, String token, long expires, RelyingParty rp, User user, String userVerification,
-                                  String residentKey, List<CredentialReference> excludeCredentials, List<CredentialParameter> pubKeyCredParams,
-                                  String attestation) {
+public record RegistrationOptions(
+        String challenge,
+        String token,
+        long expires,
+        RelyingParty rp,
+        User user,
+        String userVerification,
+        String residentKey,
+        List<CredentialReference> excludeCredentials,
+        List<CredentialParameter> pubKeyCredParams,
+        String attestation) {
 
     public RegistrationOptions {
         excludeCredentials = List.copyOf(excludeCredentials);
@@ -27,12 +35,10 @@ public record RegistrationOptions(String challenge, String token, long expires, 
     }
 
     /** The relying party: the passkey domain and the site's name. */
-    public record RelyingParty(String id, String name) {
-    }
+    public record RelyingParty(String id, String name) {}
 
     /** The user entity of the passkey. */
-    public record User(String id, String name, String displayName) {
-    }
+    public record User(String id, String name, String displayName) {}
 
     /** A passkey as the browser names it: its credential id and transports. */
     public record CredentialReference(String id, List<String> transports) {
@@ -43,10 +49,9 @@ public record RegistrationOptions(String challenge, String token, long expires, 
     }
 
     /** One algorithm taken. */
-    public record CredentialParameter(String type, int alg) {
-    }
+    public record CredentialParameter(String type, int alg) {}
 
     /** ES256 then RS256, the only two taken. */
-    public static final List<CredentialParameter> ALGORITHMS = List.of(new CredentialParameter("public-key", CoseKey.ES256),
-        new CredentialParameter("public-key", CoseKey.RS256));
+    public static final List<CredentialParameter> ALGORITHMS = List.of(
+            new CredentialParameter("public-key", CoseKey.ES256), new CredentialParameter("public-key", CoseKey.RS256));
 }

@@ -15,12 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SubmissionServerVersions(
-    String runtimeVersion,
-    String validatorVersion,
-    Map<String,String> components,
-    Map<String,String> plugins,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String runtimeVersion,
+        String validatorVersion,
+        Map<String, String> components,
+        Map<String, String> plugins,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SubmissionServerVersions {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

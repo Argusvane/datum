@@ -17,8 +17,13 @@ import org.jspecify.annotations.Nullable;
  * @param stage where it came from ({@code server} for a validator's), or null
  * @param source who said it ({@code server} for a validator's), or null
  */
-public record SubmissionError(@Nullable String field, String code, @Nullable String message, @Nullable String severity, @Nullable String stage,
-                              @Nullable String source) {
+public record SubmissionError(
+        @Nullable String field,
+        String code,
+        @Nullable String message,
+        @Nullable String severity,
+        @Nullable String stage,
+        @Nullable String source) {
 
     public SubmissionError {
         Objects.requireNonNull(code, "code");
@@ -41,7 +46,8 @@ public record SubmissionError(@Nullable String field, String code, @Nullable Str
 
     /** The same finding marked as the server stage's, keeping any stage or source it already names. */
     public SubmissionError fromServer() {
-        return new SubmissionError(field, code, message, severity, stage == null ? "server" : stage, source == null ? "server" : source);
+        return new SubmissionError(
+                field, code, message, severity, stage == null ? "server" : stage, source == null ? "server" : source);
     }
 
     /** The same finding with this severity when it names none. */

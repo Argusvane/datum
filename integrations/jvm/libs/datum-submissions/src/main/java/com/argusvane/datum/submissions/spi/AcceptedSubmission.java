@@ -41,12 +41,27 @@ import tools.jackson.databind.node.ObjectNode;
  *     attempt once keeps a unique key on the form key and this key (the digest is no such key: two people
  *     who give the same answers share it)
  */
-public record AcceptedSubmission(String formKey, String definitionSha256, String digest, String canonicalDocument,
-                                 ObjectNode values, List<SubmissionError> warnings, ArrayNode runLog,
-                                 List<String> clockDependent, List<String> serverRules, List<String> visibilitySkipped,
-                                 List<String> clientDerived, @Nullable String remoteAddress, @Nullable String userAgent,
-                                 @Nullable SignatureVerdict signature, String locale, @Nullable String journeyId, ArrayNode index,
-                                 @Nullable Principal principal, String channel, String submissionKey) {
+public record AcceptedSubmission(
+        String formKey,
+        String definitionSha256,
+        String digest,
+        String canonicalDocument,
+        ObjectNode values,
+        List<SubmissionError> warnings,
+        ArrayNode runLog,
+        List<String> clockDependent,
+        List<String> serverRules,
+        List<String> visibilitySkipped,
+        List<String> clientDerived,
+        @Nullable String remoteAddress,
+        @Nullable String userAgent,
+        @Nullable SignatureVerdict signature,
+        String locale,
+        @Nullable String journeyId,
+        ArrayNode index,
+        @Nullable Principal principal,
+        String channel,
+        String submissionKey) {
 
     public AcceptedSubmission {
         Objects.requireNonNull(formKey, "formKey");

@@ -36,8 +36,7 @@ public final class HostContexts {
 
     private static final JsonMapper JSON = DatumJson.mapper();
 
-    private HostContexts() {
-    }
+    private HostContexts() {}
 
     /**
      * The provider's context for one run.
@@ -59,9 +58,12 @@ public final class HostContexts {
             throw new Failed("The host context provider for " + request.formKey() + " threw: " + e.getMessage(), e);
         }
         if (answer == null) {
-            // A provider that could not say is no "no context": that would judge more leniently than the application meant.
-            throw new Failed("The host context provider for " + request.formKey() + " answered null; it answers Optional.empty() for no context.",
-                null);
+            // A provider that could not say is no "no context": that would judge more leniently than the application
+            // meant.
+            throw new Failed(
+                    "The host context provider for " + request.formKey()
+                            + " answered null; it answers Optional.empty() for no context.",
+                    null);
         }
         if (answer.isEmpty()) {
             return null;
@@ -81,16 +83,22 @@ public final class HostContexts {
             throw new Failed("The host context for " + formKey + " is not a JSON object.", null);
         }
         if (DefinitionDepth.jsonDepth(tree) > MAX_DEPTH) {
-            throw new Failed("The host context for " + formKey + " nests more than " + MAX_DEPTH + " levels deep.", null);
+            throw new Failed(
+                    "The host context for " + formKey + " nests more than " + MAX_DEPTH + " levels deep.", null);
         }
         if (count(tree) > MAX_VALUES) {
             throw new Failed("The host context for " + formKey + " holds more than " + MAX_VALUES + " values.", null);
         }
         if (SubmissionService.hasNonFiniteNumber(tree)) {
-            throw new Failed("The host context for " + formKey + " holds a number that is not finite (NaN or an infinity).", null);
+            throw new Failed(
+                    "The host context for " + formKey + " holds a number that is not finite (NaN or an infinity).",
+                    null);
         }
         if (SubmissionService.holdsUnpairedSurrogate(tree)) {
-            throw new Failed("The host context for " + formKey + " holds a string that is not strict JSON (an unpaired surrogate).", null);
+            throw new Failed(
+                    "The host context for " + formKey
+                            + " holds a string that is not strict JSON (an unpaired surrogate).",
+                    null);
         }
         return ((ObjectNode) tree).deepCopy();
     }

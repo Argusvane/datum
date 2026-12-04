@@ -12,9 +12,19 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * is the record of its {@code op}. Chosen by the deserializer, since a failure carries no op.
  */
 @JsonDeserialize(using = PdfResponse.Reader.class)
-public sealed interface PdfResponse permits PdfCapabilitiesResponse, PdfDocumentResponse, PdfRenderResponse,
-    PdfBuildResponse, PdfLayoutResponse, PdfFillResponse, PdfInspectResponse, PdfSignResponse, PdfCompleteResponse,
-    PdfTimestampRequestResponse, PdfVerifyResponse, PdfFailure {
+public sealed interface PdfResponse
+        permits PdfCapabilitiesResponse,
+                PdfDocumentResponse,
+                PdfRenderResponse,
+                PdfBuildResponse,
+                PdfLayoutResponse,
+                PdfFillResponse,
+                PdfInspectResponse,
+                PdfSignResponse,
+                PdfCompleteResponse,
+                PdfTimestampRequestResponse,
+                PdfVerifyResponse,
+                PdfFailure {
 
     /** Whether the kernel answered the op. */
     boolean ok();
@@ -22,17 +32,17 @@ public sealed interface PdfResponse permits PdfCapabilitiesResponse, PdfDocument
     /** Picks the record by {@code ok} and {@code op}. */
     final class Reader extends ValueDeserializer<PdfResponse> {
         private static final Map<String, Class<? extends PdfResponse>> BY_OP = Map.ofEntries(
-            Map.entry("capabilities", PdfCapabilitiesResponse.class),
-            Map.entry("document", PdfDocumentResponse.class),
-            Map.entry("render", PdfRenderResponse.class),
-            Map.entry("build", PdfBuildResponse.class),
-            Map.entry("layout", PdfLayoutResponse.class),
-            Map.entry("fill", PdfFillResponse.class),
-            Map.entry("inspect", PdfInspectResponse.class),
-            Map.entry("sign", PdfSignResponse.class),
-            Map.entry("complete", PdfCompleteResponse.class),
-            Map.entry("timestampRequest", PdfTimestampRequestResponse.class),
-            Map.entry("verify", PdfVerifyResponse.class));
+                Map.entry("capabilities", PdfCapabilitiesResponse.class),
+                Map.entry("document", PdfDocumentResponse.class),
+                Map.entry("render", PdfRenderResponse.class),
+                Map.entry("build", PdfBuildResponse.class),
+                Map.entry("layout", PdfLayoutResponse.class),
+                Map.entry("fill", PdfFillResponse.class),
+                Map.entry("inspect", PdfInspectResponse.class),
+                Map.entry("sign", PdfSignResponse.class),
+                Map.entry("complete", PdfCompleteResponse.class),
+                Map.entry("timestampRequest", PdfTimestampRequestResponse.class),
+                Map.entry("verify", PdfVerifyResponse.class));
 
         @Override
         public PdfResponse deserialize(JsonParser p, DeserializationContext ctxt) {

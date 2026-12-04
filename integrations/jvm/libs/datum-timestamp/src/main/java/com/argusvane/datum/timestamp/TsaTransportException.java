@@ -32,7 +32,8 @@ public class TsaTransportException extends RuntimeException {
 
     /** The reply was longer than {@link TsaTransport#MAX_REPLY_BYTES}. */
     public static TsaTransportException tooLarge(Throwable cause) {
-        return new TsaTransportException(200, "it answered with more than " + TsaTransport.MAX_REPLY_BYTES + " bytes", cause);
+        return new TsaTransportException(
+                200, "it answered with more than " + TsaTransport.MAX_REPLY_BYTES + " bytes", cause);
     }
 
     /** The request could not be made or completed, for the reason the failure gives. */

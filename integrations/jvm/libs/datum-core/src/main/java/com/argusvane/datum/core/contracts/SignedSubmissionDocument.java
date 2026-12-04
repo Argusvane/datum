@@ -19,11 +19,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SignedSubmissionDocument(
-    SigningFormat format,
-    JsonNode payload,
-    List<SignatureResult> signatures,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        SigningFormat format,
+        JsonNode payload,
+        List<SignatureResult> signatures,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SignedSubmissionDocument {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -22,9 +22,18 @@ import org.jspecify.annotations.Nullable;
  * @param signCount the counter the assertion carried
  * @param checks the assertion's checks, when it was verified; else empty
  */
-public record SignatureVerification(Status status, @Nullable String reason, @Nullable String code, @Nullable PasskeyRecord passkey,
-                                    @Nullable String credentialId, @Nullable Long signedAt, @Nullable String scope, @Nullable String statement,
-                                    @Nullable String digest, long signCount, Map<String, Boolean> checks) {
+public record SignatureVerification(
+        Status status,
+        @Nullable String reason,
+        @Nullable String code,
+        @Nullable PasskeyRecord passkey,
+        @Nullable String credentialId,
+        @Nullable Long signedAt,
+        @Nullable String scope,
+        @Nullable String statement,
+        @Nullable String digest,
+        long signCount,
+        Map<String, Boolean> checks) {
 
     /** What was found. */
     public enum Status {

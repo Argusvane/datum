@@ -23,8 +23,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Frame {
 
-    private Frame() {
-    }
+    private Frame() {}
 
     /** A marker line's text: {@code @@datum:<nonce>:<kind>@@}, kind "started", "begin" or "end". */
     public static String marker(String nonce, String kind) {
@@ -62,8 +61,8 @@ public final class Frame {
         int startedEnd = startedAt + started.length;
         int from = beginAt + begin.length;
         if (!blank(stdout, 0, startedAt)
-            || !blank(stdout, startedEnd, beginAt)
-            || !blank(stdout, endAt + end.length, stdout.limit())) {
+                || !blank(stdout, startedEnd, beginAt)
+                || !blank(stdout, endAt + end.length, stdout.limit())) {
             return null;
         }
         return trim(stdout, from, endAt);

@@ -2,16 +2,16 @@ package com.argusvane.datum.sandbox.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.Nonce;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.protocol.RuleModule;
 import com.argusvane.datum.sandbox.protocol.RunClassifier;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.protocol.RunScript;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -46,8 +46,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
 
     /** A one-field context the real program accepts. */
     String CONTEXT = "{\"formId\":\"t\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}}]}},"
-        + "\"values\":{\"name\":\"Ada\"},\"locale\":\"en\"}";
+            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}}]}},"
+            + "\"values\":{\"name\":\"Ada\"},\"locale\":\"en\"}";
 
     /**
      * A runtime of its own for a test that closes it (shutdown, a closed runtime); it must be {@link AutoCloseable}, as the
@@ -81,7 +81,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
     }
 
     private RunOutput raw(String script, Budget budget) {
-        return runtime().run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), script, RAW, new byte[0], budget));
+        return runtime()
+                .run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), script, RAW, new byte[0], budget));
     }
 
     private static String out(RunOutput output) {
@@ -94,8 +95,13 @@ public interface RuntimeContract extends RuntimeUnderTest {
 
     /** A sandbox run of the real program with these rule modules, as SandboxService makes it. */
     private RunOutput sandbox(String nonce, List<RuleModule> rules, Budget budget) {
-        return runtime().run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), RuntimeTckAssets.scripts().sandbox(rules, RunScript.Entry.RUN),
-            RunScript.argv(Program.Kind.SANDBOX), Nonce.stdin(nonce, CONTEXT), budget));
+        return runtime()
+                .run(ProgramRunner.guestRun(
+                        RuntimeTckAssets.sandboxProgram(),
+                        RuntimeTckAssets.scripts().sandbox(rules, RunScript.Entry.RUN),
+                        RunScript.argv(Program.Kind.SANDBOX),
+                        Nonce.stdin(nonce, CONTEXT),
+                        budget));
     }
 
     private static List<RuleModule> rule(String source) {
@@ -132,19 +138,23 @@ public interface RuntimeContract extends RuntimeUnderTest {
     @Test
     default void aRunSeesOnlyItsProgramAndRunJsAndNoEnvironment() {
         Program program = RuntimeTckAssets.sandboxProgram();
-        RunOutput output = raw(String.join("\n",
-            // os.stat answers an error for every path on this file system (Endive's path_filestat_get over Jimfs),
-            // so a path exists when it opens.
-            "var exists = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };",
-            "print(JSON.stringify([exists('/app/datum-sandbox-program.js'), exists('/app/run.js')]));",
-            // Nothing outside the preopen: not the host's files, not the in-memory file system's root.
-            "print(JSON.stringify([exists('/etc/passwd'), exists('/app/../etc/passwd'), exists('/'), exists('/app/datum-pdf-program.js'),",
-            "  exists('/tmp')]));",
-            "print(JSON.stringify(std.getenviron()));",
-            "print(JSON.stringify(scriptArgs));",
-            "var listed = os.readdir('/app');",
-            "print(JSON.stringify(listed[0].filter(function (n) { return n !== '.' && n !== '..'; }).sort()));",
-            "print(std.loadFile('/app/datum-sandbox-program.js'));"), budget(30, 64));
+        RunOutput output = raw(
+                String.join(
+                        "\n",
+                        // os.stat answers an error for every path on this file system (Endive's path_filestat_get over
+                        // Jimfs),
+                        // so a path exists when it opens.
+                        "var exists = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };",
+                        "print(JSON.stringify([exists('/app/datum-sandbox-program.js'), exists('/app/run.js')]));",
+                        // Nothing outside the preopen: not the host's files, not the in-memory file system's root.
+                        "print(JSON.stringify([exists('/etc/passwd'), exists('/app/../etc/passwd'), exists('/'), exists('/app/datum-pdf-program.js'),",
+                        "  exists('/tmp')]));",
+                        "print(JSON.stringify(std.getenviron()));",
+                        "print(JSON.stringify(scriptArgs));",
+                        "var listed = os.readdir('/app');",
+                        "print(JSON.stringify(listed[0].filter(function (n) { return n !== '.' && n !== '..'; }).sort()));",
+                        "print(std.loadFile('/app/datum-sandbox-program.js'));"),
+                budget(30, 64));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
         assertThat(output.exitCode()).as(err(output)).isZero();
         String text = out(output);
@@ -179,30 +189,41 @@ public interface RuntimeContract extends RuntimeUnderTest {
             String parent = RuntimeTckAssets.JSON.writeValueAsString("/app/.." + host);
             String dots = RuntimeTckAssets.JSON.writeValueAsString("../../../../../../../.." + host);
             String fileUrl = RuntimeTckAssets.JSON.writeValueAsString("file://" + host);
-            RunOutput output = raw(String.join("\n",
-                "var opens = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };",
-                "print(JSON.stringify([opens(" + quoted + "), opens(" + parent + "), opens(" + dots + "), std.loadFile(" + quoted + ") !== null,",
-                "  opens('../run.js')]));",
-                "var linked = typeof os.symlink === 'function' ? os.symlink(" + quoted + ", '/app/link') : -1;",
-                "print(JSON.stringify([linked < 0, opens('/app/link'), typeof os.readlink === 'function' ? os.readlink('/app/run.js')[1] !== 0 : true]));",
-                "var tried = [" + quoted + ", " + parent + ", " + dots + ", " + fileUrl + ", '/etc/hosts', '../../etc/hosts'];",
-                "Promise.allSettled(tried.map(function (p) { return import(p); })).then(function (r) {",
-                "  print(JSON.stringify(r.map(function (x) { return x.status; })));",
-                "  print(JSON.stringify(r.map(function (x) { return x.status === 'rejected' && /SyntaxError/.test(String(x.reason)); })));",
-                "});"), budget(30, 64));
+            RunOutput output = raw(
+                    String.join(
+                            "\n",
+                            "var opens = function (path) { var f = std.open(path, 'r'); if (f) { f.close(); return true; } return false; };",
+                            "print(JSON.stringify([opens(" + quoted + "), opens(" + parent + "), opens(" + dots
+                                    + "), std.loadFile(" + quoted + ") !== null,",
+                            "  opens('../run.js')]));",
+                            "var linked = typeof os.symlink === 'function' ? os.symlink(" + quoted
+                                    + ", '/app/link') : -1;",
+                            "print(JSON.stringify([linked < 0, opens('/app/link'), typeof os.readlink === 'function' ? os.readlink('/app/run.js')[1] !== 0 : true]));",
+                            "var tried = [" + quoted + ", " + parent + ", " + dots + ", " + fileUrl
+                                    + ", '/etc/hosts', '../../etc/hosts'];",
+                            "Promise.allSettled(tried.map(function (p) { return import(p); })).then(function (r) {",
+                            "  print(JSON.stringify(r.map(function (x) { return x.status; })));",
+                            "  print(JSON.stringify(r.map(function (x) { return x.status === 'rejected' && /SyntaxError/.test(String(x.reason)); })));",
+                            "});"),
+                    budget(30, 64));
             assertThat(output.termination()).isEqualTo(Termination.EXITED);
             assertThat(output.exitCode()).as(err(output)).isZero();
             String text = out(output);
             assertThat(text).as("the host file's code never ran").doesNotContain("REACHED-THE-HOST");
             String[] lines = text.split("\n");
             assertThat(lines).hasSize(4);
-            assertThat(lines[0]).as("the host's absolute path, through /app/.., through dot segments, loadFile, and ../run.js")
-                .isEqualTo("[false,false,false,false,false]");
-            assertThat(lines[1]).as("no symbolic link can be made, followed or read").isEqualTo("[true,false,true]");
-            assertThat(lines[2]).as("import() of any path outside /app is rejected").isEqualTo(
-                "[\"rejected\",\"rejected\",\"rejected\",\"rejected\",\"rejected\",\"rejected\"]");
-            assertThat(lines[3]).as("rejected because nothing was found, never because something was read and failed to parse")
-                .isEqualTo("[false,false,false,false,false,false]");
+            assertThat(lines[0])
+                    .as("the host's absolute path, through /app/.., through dot segments, loadFile, and ../run.js")
+                    .isEqualTo("[false,false,false,false,false]");
+            assertThat(lines[1])
+                    .as("no symbolic link can be made, followed or read")
+                    .isEqualTo("[true,false,true]");
+            assertThat(lines[2])
+                    .as("import() of any path outside /app is rejected")
+                    .isEqualTo("[\"rejected\",\"rejected\",\"rejected\",\"rejected\",\"rejected\",\"rejected\"]");
+            assertThat(lines[3])
+                    .as("rejected because nothing was found, never because something was read and failed to parse")
+                    .isEqualTo("[false,false,false,false,false,false]");
         } finally {
             Files.deleteIfExists(hostModule);
             Files.deleteIfExists(hostDir);
@@ -216,28 +237,33 @@ public interface RuntimeContract extends RuntimeUnderTest {
      */
     @Test
     default void theGuestCannotWriteToItsDirectory() {
-        RunOutput output = raw(String.join("\n",
-            "var r = [];",
-            "r.push(std.open('/app/big', 'w') === null);",
-            "r.push(std.open('/app/run.js', 'a') === null);",
-            "r.push(std.open('/app/run.js', 'r+') === null);",
-            "r.push(std.open('/app/run.js', 'w') === null);",
-            "r.push(os.mkdir('/app/d') < 0);",
-            "r.push(os.remove('/app/run.js') < 0);",
-            "r.push(os.rename('/app/run.js', '/app/moved.js') < 0);",
-            "r.push(typeof os.symlink !== 'function' || os.symlink('/app/run.js', '/app/link') < 0);",
-            "r.push(typeof os.utimes !== 'function' || os.utimes('/app/run.js', 0, 0) < 0);",
-            "var w = std.open('/app/run.js', 'r'); w.puts('overwritten'); w.flush(); w.close();",
-            "print(JSON.stringify(r));",
-            // The monotonic clock (os.now, microseconds): the wall clock the guest reads stands still.
-            "var tried = 0, made = 0, until = os.now() + 1500000, long = 'a'.repeat(200000);",
-            "while (os.now() < until) { if (os.mkdir('/app/' + long + tried) === 0) { made++; } tried++; }",
-            "print(JSON.stringify([tried > 0, made]));",
-            "print(std.loadFile('/app/run.js').indexOf('var r = [];') === 0);"), budget(30, 128));
+        RunOutput output = raw(
+                String.join(
+                        "\n",
+                        "var r = [];",
+                        "r.push(std.open('/app/big', 'w') === null);",
+                        "r.push(std.open('/app/run.js', 'a') === null);",
+                        "r.push(std.open('/app/run.js', 'r+') === null);",
+                        "r.push(std.open('/app/run.js', 'w') === null);",
+                        "r.push(os.mkdir('/app/d') < 0);",
+                        "r.push(os.remove('/app/run.js') < 0);",
+                        "r.push(os.rename('/app/run.js', '/app/moved.js') < 0);",
+                        "r.push(typeof os.symlink !== 'function' || os.symlink('/app/run.js', '/app/link') < 0);",
+                        "r.push(typeof os.utimes !== 'function' || os.utimes('/app/run.js', 0, 0) < 0);",
+                        "var w = std.open('/app/run.js', 'r'); w.puts('overwritten'); w.flush(); w.close();",
+                        "print(JSON.stringify(r));",
+                        // The monotonic clock (os.now, microseconds): the wall clock the guest reads stands still.
+                        "var tried = 0, made = 0, until = os.now() + 1500000, long = 'a'.repeat(200000);",
+                        "while (os.now() < until) { if (os.mkdir('/app/' + long + tried) === 0) { made++; } tried++; }",
+                        "print(JSON.stringify([tried > 0, made]));",
+                        "print(std.loadFile('/app/run.js').indexOf('var r = [];') === 0);"),
+                budget(30, 128));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
         assertThat(output.exitCode()).as(err(output)).isZero();
         String[] lines = out(output).split("\n");
-        assertThat(lines[0]).as("open for writing, mkdir, remove, rename, symlink, utimes").isEqualTo("[true,true,true,true,true,true,true,true,true]");
+        assertThat(lines[0])
+                .as("open for writing, mkdir, remove, rename, symlink, utimes")
+                .isEqualTo("[true,true,true,true,true,true,true,true,true]");
         assertThat(lines[1]).as("the name bomb made nothing").isEqualTo("[true,0]");
         assertThat(lines[2]).as("run.js is untouched").isEqualTo("true");
     }
@@ -270,8 +296,12 @@ public interface RuntimeContract extends RuntimeUnderTest {
         RunOutput output = sandbox(nonce, rule("({ validators: [function () { for (;;) {} }] })"), budget(2, 32));
         double seconds = (System.nanoTime() - started) / 1e9;
         assertThat(output.termination()).isEqualTo(Termination.BUDGET);
-        assertThat(Frame.started(output.stdout(), nonce)).as("the started marker reached stdout: " + out(output)).isTrue();
-        assertThat(seconds).as("stopped at the budget, not later").isLessThan(2 + stopGrace().toSeconds());
+        assertThat(Frame.started(output.stdout(), nonce))
+                .as("the started marker reached stdout: " + out(output))
+                .isTrue();
+        assertThat(seconds)
+                .as("stopped at the budget, not later")
+                .isLessThan(2 + stopGrace().toSeconds());
 
         String next = Nonce.generate();
         RunOutput answered = sandbox(next, List.of(), budget(5, 32));
@@ -283,8 +313,10 @@ public interface RuntimeContract extends RuntimeUnderTest {
     @Test
     default void aTrapKeepsTheStartedMarker() {
         String nonce = Nonce.generate();
-        RunOutput output = sandbox(nonce,
-            rule("({ validators: [function () { var f = function (n) { return f(n + 1) + 1; }; return f(0); }] })"), budget(30, 32));
+        RunOutput output = sandbox(
+                nonce,
+                rule("({ validators: [function () { var f = function (n) { return f(n + 1) + 1; }; return f(0); }] })"),
+                budget(30, 32));
         assertThat(output.termination()).isEqualTo(Termination.TRAP);
         checkStackTrapMessage(output.trapMessage());
         assertThat(Frame.started(output.stdout(), nonce)).isTrue();
@@ -292,13 +324,15 @@ public interface RuntimeContract extends RuntimeUnderTest {
 
     @Test
     default void aRunPastAnOutputCapStopsAtOnceAndKeepsWhatFit() {
-        RunOutput output = raw("print('@@started@@'); var s = 'x'.repeat(1 << 20); for (var i = 0; i < 40; i++) { print(s); } print('done');",
-            budget(30, 128));
+        RunOutput output = raw(
+                "print('@@started@@'); var s = 'x'.repeat(1 << 20); for (var i = 0; i < 40; i++) { print(s); } print('done');",
+                budget(30, 128));
         assertThat(output.termination()).isEqualTo(Termination.OUTPUT_CAP);
         assertThat(output.stdoutLength()).isEqualTo((int) Budget.STDOUT_LIMIT);
         assertThat(out(output)).startsWith("@@started@@\n").doesNotContain("done");
 
-        RunOutput stderr = raw("print('@@started@@'); std.err.puts('y'.repeat(100000)); print('done');", budget(30, 32));
+        RunOutput stderr =
+                raw("print('@@started@@'); std.err.puts('y'.repeat(100000)); print('done');", budget(30, 32));
         assertThat(stderr.termination()).isEqualTo(Termination.OUTPUT_CAP);
         assertThat(stderr.stderrLength()).isEqualTo((int) Budget.STDERR_LIMIT);
         assertThat(out(stderr)).isEqualTo("@@started@@\n");
@@ -326,14 +360,18 @@ public interface RuntimeContract extends RuntimeUnderTest {
     @Test
     default void aRunPastItsMemoryEndsByItselfAndKeepsItsOutput() {
         // QuickJS's allocator sees memory.grow fail (-1) and QuickJS reports it: an exit, never a trap.
-        // A runtime never reports Termination.MEMORY for it (a full JVM heap is the host's INTERRUPTED); the guest's own
+        // A runtime never reports Termination.MEMORY for it (a full JVM heap is the host's INTERRUPTED); the guest's
+        // own
         // memory stop is read from this exit by RunClassifier.
-        RunOutput output = raw("print('@@started@@'); var a = []; for (;;) { a.push(new ArrayBuffer(1 << 20)); }", budget(30, 32));
+        RunOutput output =
+                raw("print('@@started@@'); var a = []; for (;;) { a.push(new ArrayBuffer(1 << 20)); }", budget(30, 32));
         assertThat(output.termination()).isEqualTo(Termination.EXITED);
         assertThat(output.exitCode()).isEqualTo(1);
         assertThat(err(output)).contains("out of memory");
         assertThat(out(output)).isEqualTo("@@started@@\n");
-        assertThat(raw("print('again');", budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(raw("print('again');", budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     // ------------------------------------------------------------------------------------------------- concurrency
@@ -345,8 +383,13 @@ public interface RuntimeContract extends RuntimeUnderTest {
             List<Future<RunOutput>> futures = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 String word = "run-" + i;
-                futures.add(pool.submit(() -> runtime().run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print(std.in.readAsString());", RAW,
-                    word.getBytes(StandardCharsets.UTF_8), budget(60, 32)))));
+                futures.add(pool.submit(() -> runtime()
+                        .run(ProgramRunner.guestRun(
+                                RuntimeTckAssets.sandboxProgram(),
+                                "print(std.in.readAsString());",
+                                RAW,
+                                word.getBytes(StandardCharsets.UTF_8),
+                                budget(60, 32)))));
             }
             for (int i = 0; i < 4; i++) {
                 RunOutput output = futures.get(i).get();
@@ -379,8 +422,12 @@ public interface RuntimeContract extends RuntimeUnderTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(runtime().strayRuns()).as("no stopped run outlived its grace (-1: not counted)").isLessThanOrEqualTo(0);
-        assertThat(raw("print('again');", budget(30, 32)).exitCode()).as("the next run is fine").isZero();
+        assertThat(runtime().strayRuns())
+                .as("no stopped run outlived its grace (-1: not counted)")
+                .isLessThanOrEqualTo(0);
+        assertThat(raw("print('again');", budget(30, 32)).exitCode())
+                .as("the next run is fine")
+                .isZero();
     }
 
     /** Closing the runtime stops every run in flight as INTERRUPTED, and the closed runtime runs nothing. */
@@ -391,8 +438,12 @@ public interface RuntimeContract extends RuntimeUnderTest {
             try {
                 List<Future<RunOutput>> futures = new ArrayList<>();
                 for (int i = 0; i < 4; i++) {
-                    futures.add(pool.submit(() -> closing.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print('@@started@@'); for (;;) {}", RAW,
-                        new byte[0], budget(60, 64)))));
+                    futures.add(pool.submit(() -> closing.run(ProgramRunner.guestRun(
+                            RuntimeTckAssets.sandboxProgram(),
+                            "print('@@started@@'); for (;;) {}",
+                            RAW,
+                            new byte[0],
+                            budget(60, 64)))));
                 }
                 Thread.sleep(1500);
                 ((AutoCloseable) closing).close();
@@ -402,7 +453,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
             } finally {
                 pool.shutdownNow();
             }
-            RunOutput after = closing.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print(1);", RAW, new byte[0], budget(5, 32)));
+            RunOutput after = closing.run(ProgramRunner.guestRun(
+                    RuntimeTckAssets.sandboxProgram(), "print(1);", RAW, new byte[0], budget(5, 32)));
             assertThat(after.termination()).isEqualTo(Termination.INTERRUPTED);
             assertThat(after.stdoutLength()).isZero();
         });
@@ -412,7 +464,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
     default void aClosedRuntimeRunsNothing() throws Exception {
         withOwnRuntime(closed -> {
             ((AutoCloseable) closed).close();
-            RunOutput output = closed.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print(1);", RAW, new byte[0], budget(5, 32)));
+            RunOutput output = closed.run(ProgramRunner.guestRun(
+                    RuntimeTckAssets.sandboxProgram(), "print(1);", RAW, new byte[0], budget(5, 32)));
             assertThat(output.termination()).isEqualTo(Termination.INTERRUPTED);
             assertThat(output.stdoutLength()).isZero();
         });
@@ -443,7 +496,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
     @Test
     default void aHundredSettledRunsAddNothingToTheHeapOrTheThreads() throws Exception {
         for (int i = 0; i < 5; i++) {
-            assertThat(sandbox(Nonce.generate(), List.of(), budget(30, 32)).termination()).isEqualTo(Termination.EXITED);
+            assertThat(sandbox(Nonce.generate(), List.of(), budget(30, 32)).termination())
+                    .isEqualTo(Termination.EXITED);
         }
         long start = usedHeapAfterGc();
         int threadsBefore = Thread.activeCount();
@@ -453,20 +507,32 @@ public interface RuntimeContract extends RuntimeUnderTest {
         long after = usedHeapAfterGc();
         int threadsAfter = Thread.activeCount();
         long slope = after - settled;
-        System.out.printf("[datum-sandbox-tck] runs on %s (%s): heap after GC %d MiB, %d MiB after 50 runs, %d MiB after 150 "
-            + "(%+.2f MiB per run over the last 100), threads %d -> %d%n", runtime().engineInfo().id(), runtime().engineInfo().mode(),
-            start >> 20, settled >> 20, after >> 20, slope / 100.0 / (1 << 20), threadsBefore, threadsAfter);
-        assertThat(threadsAfter - threadsBefore).as("threads left behind by 150 sequential runs").isLessThanOrEqualTo(4);
+        System.out.printf(
+                "[datum-sandbox-tck] runs on %s (%s): heap after GC %d MiB, %d MiB after 50 runs, %d MiB after 150 "
+                        + "(%+.2f MiB per run over the last 100), threads %d -> %d%n",
+                runtime().engineInfo().id(),
+                runtime().engineInfo().mode(),
+                start >> 20,
+                settled >> 20,
+                after >> 20,
+                slope / 100.0 / (1 << 20),
+                threadsBefore,
+                threadsAfter);
+        assertThat(threadsAfter - threadsBefore)
+                .as("threads left behind by 150 sequential runs")
+                .isLessThanOrEqualTo(4);
         assertThat(runtime().strayRuns()).isLessThanOrEqualTo(0);
         Optional<String> known = knownHeapLeak();
         if (known.isEmpty()) {
             assertThat(slope).as("heap added by 100 settled runs, after GC").isLessThan(HEAP_SLOPE_BOUND);
             return;
         }
-        assertThat(slope).as("the known heap leak (" + known.get() + ") no longer shows: remove knownHeapLeak()")
-            .isGreaterThanOrEqualTo(HEAP_SLOPE_BOUND);
-        Assumptions.abort("Known heap leak on " + runtime().engineInfo().id() + " (" + runtime().engineInfo().mode() + "): "
-            + (slope >> 20) + " MiB over 100 settled runs, bound " + (HEAP_SLOPE_BOUND >> 20) + " MiB. " + known.get());
+        assertThat(slope)
+                .as("the known heap leak (" + known.get() + ") no longer shows: remove knownHeapLeak()")
+                .isGreaterThanOrEqualTo(HEAP_SLOPE_BOUND);
+        Assumptions.abort("Known heap leak on " + runtime().engineInfo().id() + " ("
+                + runtime().engineInfo().mode() + "): " + (slope >> 20) + " MiB over 100 settled runs, bound "
+                + (HEAP_SLOPE_BOUND >> 20) + " MiB. " + known.get());
     }
 
     private void validations(int count) {
@@ -474,7 +540,8 @@ public interface RuntimeContract extends RuntimeUnderTest {
             String nonce = Nonce.generate();
             RunOutput output = sandbox(nonce, List.of(), budget(30, 32));
             assertThat(output.termination()).as("run " + i).isEqualTo(Termination.EXITED);
-            assertThat(new String(RunClassifier.sandboxAnswer(output, nonce, budget(30, 32)), StandardCharsets.UTF_8)).contains("\"errors\":[]");
+            assertThat(new String(RunClassifier.sandboxAnswer(output, nonce, budget(30, 32)), StandardCharsets.UTF_8))
+                    .contains("\"errors\":[]");
         }
     }
 }

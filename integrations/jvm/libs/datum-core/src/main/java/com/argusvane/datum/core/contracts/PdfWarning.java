@@ -15,12 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfWarning(
-    String code,
-    String message,
-    String componentId,
-    String blockId,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String code,
+        String message,
+        String componentId,
+        String blockId,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfWarning {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -25,22 +25,31 @@ class MicrometerObservationsTest {
         DatumObservations observations = recording.observations();
         Observation request = Observation.start("http.server.requests", recording.registry());
         try (Observation.Scope ignored = request.openScope()) {
-            try (DatumObservation outer = observations.start(DatumObservationNames.SUBMISSION, "datum submission", DatumObservationNames.MODE, "submit")) {
-                outer.highCardinality(DatumObservationNames.FORM, "contact").lowCardinality(DatumObservationNames.OUTCOME, "accepted");
-                try (DatumObservation inner = observations.start(DatumObservationNames.SANDBOX_RUN, "datum sandbox run validate")) {
+            try (DatumObservation outer = observations.start(
+                    DatumObservationNames.SUBMISSION, "datum submission", DatumObservationNames.MODE, "submit")) {
+                outer.highCardinality(DatumObservationNames.FORM, "contact")
+                        .lowCardinality(DatumObservationNames.OUTCOME, "accepted");
+                try (DatumObservation inner =
+                        observations.start(DatumObservationNames.SANDBOX_RUN, "datum sandbox run validate")) {
                     inner.lowCardinality(DatumObservationNames.OUTCOME, "ok");
                 }
             }
         }
         request.stop();
-        RecordingObservations.Recorded run = recording.named(DatumObservationNames.SANDBOX_RUN).get(0);
-        RecordingObservations.Recorded submission = recording.named(DatumObservationNames.SUBMISSION).get(0);
+        RecordingObservations.Recorded run =
+                recording.named(DatumObservationNames.SANDBOX_RUN).get(0);
+        RecordingObservations.Recorded submission =
+                recording.named(DatumObservationNames.SUBMISSION).get(0);
         assertThat(run.parent()).isEqualTo(DatumObservationNames.SUBMISSION);
         assertThat(submission.parent()).as("under the request's observation").isEqualTo("http.server.requests");
         assertThat(submission.low()).containsEntry("mode", "submit").containsEntry("outcome", "accepted");
         assertThat(submission.high()).containsEntry("form", "contact");
-        assertThat(submission.low()).as("a form key is never a low-cardinality key").doesNotContainKey("form");
-        assertThat(recording.registry().getCurrentObservation()).as("every scope closed").isNull();
+        assertThat(submission.low())
+                .as("a form key is never a low-cardinality key")
+                .doesNotContainKey("form");
+        assertThat(recording.registry().getCurrentObservation())
+                .as("every scope closed")
+                .isNull();
     }
 
     @Test
@@ -61,31 +70,43 @@ class MicrometerObservationsTest {
     void aPredicateSwitchesANameOffAndANoopRegistryIsNone() {
         RecordingObservations recording = new RecordingObservations();
         // What Spring Boot's management.observations.enable.datum.sandbox=false installs.
-        recording.registry().observationConfig().observationPredicate((name, context) -> !name.startsWith("datum.sandbox"));
+        recording
+                .registry()
+                .observationConfig()
+                .observationPredicate((name, context) -> !name.startsWith("datum.sandbox"));
         recording.observations().start(DatumObservationNames.SANDBOX_RUN, "x").close();
         recording.observations().start(DatumObservationNames.SUBMISSION, "y").close();
-        assertThat(recording.stopped()).extracting(RecordingObservations.Recorded::name).containsExactly(DatumObservationNames.SUBMISSION);
+        assertThat(recording.stopped())
+                .extracting(RecordingObservations.Recorded::name)
+                .containsExactly(DatumObservationNames.SUBMISSION);
 
         assertThat(MicrometerObservations.of(ObservationRegistry.NOOP)).isSameAs(DatumObservations.none());
         assertThat(DatumObservations.none().enabled()).isFalse();
         assertThat(recording.observations().enabled()).isTrue();
-        assertThatIllegalArgumentException().isThrownBy(() -> recording.observations().start("datum.pdf", "x", "op"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> recording.observations().start("datum.pdf", "x", "op"));
     }
 
     @Test
     void theOutcomeOfAFailureIsAFixedWord() {
         // A subclass with its own fixed outcome words (the sandbox's refusals) names one through the hook.
         assertThat(DatumObservations.outcomeOf(new com.argusvane.datum.core.DatumException("x.busy", 503, "all taken") {
-            @Override
-            public String observationOutcome() {
-                return "busy";
-            }
-        })).isEqualTo("busy");
-        assertThat(DatumObservations.outcomeOf(new ProgramUnavailableException("down"))).isEqualTo("unavailable");
-        assertThat(DatumObservations.outcomeOf(new DefinitionTooDeepException(32, "deep"))).isEqualTo("too_deep");
-        assertThat(DatumObservations.outcomeOf(HookRefusedException.forbidden("no.way", "No."))).isEqualTo("forbidden");
-        assertThat(DatumObservations.outcomeOf(new com.argusvane.datum.core.DatumException("x.y", 400, "m"))).isEqualTo("refused");
-        assertThat(DatumObservations.outcomeOf(new IllegalStateException("anything at all"))).isEqualTo("error");
+                    @Override
+                    public String observationOutcome() {
+                        return "busy";
+                    }
+                }))
+                .isEqualTo("busy");
+        assertThat(DatumObservations.outcomeOf(new ProgramUnavailableException("down")))
+                .isEqualTo("unavailable");
+        assertThat(DatumObservations.outcomeOf(new DefinitionTooDeepException(32, "deep")))
+                .isEqualTo("too_deep");
+        assertThat(DatumObservations.outcomeOf(HookRefusedException.forbidden("no.way", "No.")))
+                .isEqualTo("forbidden");
+        assertThat(DatumObservations.outcomeOf(new com.argusvane.datum.core.DatumException("x.y", 400, "m")))
+                .isEqualTo("refused");
+        assertThat(DatumObservations.outcomeOf(new IllegalStateException("anything at all")))
+                .isEqualTo("error");
     }
 
     /**
@@ -94,16 +115,30 @@ class MicrometerObservationsTest {
      */
     @Test
     void theObservationNamesStayApartFromDatumsMeters() {
-        List<String> meters = List.of("datum.runs", "datum.runs.wait", "datum.runs.active", "datum.runs.slots", "datum.runs.rejected",
-            "datum.submissions", "datum.throttled");
+        List<String> meters = List.of(
+                "datum.runs",
+                "datum.runs.wait",
+                "datum.runs.active",
+                "datum.runs.slots",
+                "datum.runs.rejected",
+                "datum.submissions",
+                "datum.throttled");
         for (DatumObservationDocumentation documented : DatumObservationDocumentation.values()) {
-            assertThat(meters).as(documented.getName()).doesNotContain(documented.getName(), documented.getName() + ".active");
+            assertThat(meters)
+                    .as(documented.getName())
+                    .doesNotContain(documented.getName(), documented.getName() + ".active");
             assertThat(documented.getName()).startsWith("datum.").doesNotStartWith("datum.runs");
             assertThat(Arrays.stream(documented.getLowCardinalityKeyNames()).map(key -> key.asString()))
-                .as("the form key is high-cardinality only").doesNotContain(DatumObservationNames.FORM);
+                    .as("the form key is high-cardinality only")
+                    .doesNotContain(DatumObservationNames.FORM);
         }
-        assertThat(DatumObservationDocumentation.values()).extracting(DatumObservationDocumentation::getName).containsExactly(
-            DatumObservationNames.SANDBOX_RUN, DatumObservationNames.PDF_RUN, DatumObservationNames.PDF, DatumObservationNames.SUBMISSION,
-            DatumObservationNames.TSA_ISSUE);
+        assertThat(DatumObservationDocumentation.values())
+                .extracting(DatumObservationDocumentation::getName)
+                .containsExactly(
+                        DatumObservationNames.SANDBOX_RUN,
+                        DatumObservationNames.PDF_RUN,
+                        DatumObservationNames.PDF,
+                        DatumObservationNames.SUBMISSION,
+                        DatumObservationNames.TSA_ISSUE);
     }
 }

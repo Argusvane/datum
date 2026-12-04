@@ -33,11 +33,14 @@ class PasskeysApiEventsTest {
         });
         PasskeysApi api = api(site, ada, throwing);
 
-        PasskeysReply reply = api.revoke(passkey.credentialId(), new PasskeysRequest("application/json", Map.of(), null, () -> "ada"));
+        PasskeysReply reply = api.revoke(
+                passkey.credentialId(), new PasskeysRequest("application/json", Map.of(), null, () -> "ada"));
 
         assertThat(reply.status()).isEqualTo(200);
         assertThat(attempted).singleElement().isInstanceOf(PasskeyRevokedEvent.class);
-        assertThat(site.repository.find(passkey.credentialId())).as("The revoke stands.").isEmpty();
+        assertThat(site.repository.find(passkey.credentialId()))
+                .as("The revoke stands.")
+                .isEmpty();
     }
 
     /**
@@ -53,13 +56,29 @@ class PasskeysApiEventsTest {
             throw new IllegalStateException("outbox down");
         });
 
-        org.assertj.core.api.Assertions.assertThatIllegalStateException().isThrownBy(() -> api.revoke(passkey.credentialId(),
-            new PasskeysRequest("application/json", Map.of(), null, () -> "ada"))).withMessage("outbox down");
-        assertThat(site.repository.find(passkey.credentialId())).as("The revoke stands.").isEmpty();
+        org.assertj.core.api.Assertions.assertThatIllegalStateException()
+                .isThrownBy(() -> api.revoke(
+                        passkey.credentialId(), new PasskeysRequest("application/json", Map.of(), null, () -> "ada")))
+                .withMessage("outbox down");
+        assertThat(site.repository.find(passkey.credentialId()))
+                .as("The revoke stands.")
+                .isEmpty();
     }
 
     private static PasskeysApi api(Passkeys site, PasskeySubject ada, DatumEventPublisher events) {
-        return new PasskeysApi(site.settings, new PasskeysApi.Options(true, ""), site.ceremony, site.challenges, site.repository,
-            site.uses, site.verifier, key -> FormSigning.OFF, principal -> ada, null, DatumJsonMapper.create(65536), events, site.clock);
+        return new PasskeysApi(
+                site.settings,
+                new PasskeysApi.Options(true, ""),
+                site.ceremony,
+                site.challenges,
+                site.repository,
+                site.uses,
+                site.verifier,
+                key -> FormSigning.OFF,
+                principal -> ada,
+                null,
+                DatumJsonMapper.create(65536),
+                events,
+                site.clock);
     }
 }

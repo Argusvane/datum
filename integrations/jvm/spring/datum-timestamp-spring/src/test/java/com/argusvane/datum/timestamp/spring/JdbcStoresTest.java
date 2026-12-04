@@ -69,7 +69,9 @@ class JdbcStoresTest {
 
             TimestampReply next = authority.respond(query, null);
             assertThat(next.granted()).isTrue();
-            assertThat(next.issued().serial()).as("the failed serial is not reused").isEqualTo(2);
+            assertThat(next.issued().serial())
+                    .as("the failed serial is not reused")
+                    .isEqualTo(2);
             assertThat(log.count()).isEqualTo(2);
         });
     }
@@ -80,14 +82,18 @@ class JdbcStoresTest {
         JdbcTsaSerialAllocator allocator = new JdbcTsaSerialAllocator(jdbc.getDataSource());
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
-            List<Callable<Long>> jobs = java.util.stream.IntStream.range(0, 64).<Callable<Long>>mapToObj(i -> () -> allocator.allocate(entry("c" + i, null))).toList();
-            Set<Long> serials = pool.invokeAll(jobs).stream().map(f -> {
-                try {
-                    return f.get();
-                } catch (Exception e) {
-                    throw new AssertionError(e);
-                }
-            }).collect(Collectors.toSet());
+            List<Callable<Long>> jobs = java.util.stream.IntStream.range(0, 64)
+                    .<Callable<Long>>mapToObj(i -> () -> allocator.allocate(entry("c" + i, null)))
+                    .toList();
+            Set<Long> serials = pool.invokeAll(jobs).stream()
+                    .map(f -> {
+                        try {
+                            return f.get();
+                        } catch (Exception e) {
+                            throw new AssertionError(e);
+                        }
+                    })
+                    .collect(Collectors.toSet());
             assertThat(serials).hasSize(64);
         } finally {
             pool.shutdownNow();
@@ -103,9 +109,10 @@ class JdbcStoresTest {
     void aSerialSurvivesTheCallersRollback() {
         JdbcTemplate jdbc = Migrations.database("h2");
         javax.sql.DataSource source = jdbc.getDataSource();
-        org.springframework.transaction.PlatformTransactionManager application = new org.springframework.jdbc.support.JdbcTransactionManager(source);
+        org.springframework.transaction.PlatformTransactionManager application =
+                new org.springframework.jdbc.support.JdbcTransactionManager(source);
         JdbcTsaSerialAllocator allocator = new JdbcTsaSerialAllocator(
-            com.argusvane.datum.springweb.spring.DatumStoreJdbc.of(source, application), CLOCK);
+                com.argusvane.datum.springweb.spring.DatumStoreJdbc.of(source, application), CLOCK);
         long[] taken = new long[1];
 
         new org.springframework.transaction.support.TransactionTemplate(application).executeWithoutResult(status -> {
@@ -114,8 +121,12 @@ class JdbcStoresTest {
         });
 
         assertThat(taken[0]).isEqualTo(1);
-        assertThat(new JdbcTsaLog(source).count()).as("the row outlived the caller's rollback").isEqualTo(1);
-        assertThat(allocator.allocate(entry("bb", null))).as("and its serial is not reused").isEqualTo(2);
+        assertThat(new JdbcTsaLog(source).count())
+                .as("the row outlived the caller's rollback")
+                .isEqualTo(1);
+        assertThat(allocator.allocate(entry("bb", null)))
+                .as("and its serial is not reused")
+                .isEqualTo(2);
     }
 
     @Test
@@ -123,15 +134,18 @@ class JdbcStoresTest {
         JdbcTemplate jdbc = Migrations.database("h2");
         new JdbcTsaSerialAllocator(jdbc.getDataSource()).allocate(entry("aa", null));
 
-        assertThat(new JdbcTsaSerialAllocator(jdbc.getDataSource()).allocate(entry("bb", null))).isEqualTo(2);
+        assertThat(new JdbcTsaSerialAllocator(jdbc.getDataSource()).allocate(entry("bb", null)))
+                .isEqualTo(2);
     }
 
     @Test
     void theStoreNeverCreatesItsTable() {
-        JdbcTemplate jdbc = new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource("jdbc:h2:mem:" + java.util.UUID.randomUUID(), "sa", ""));
+        JdbcTemplate jdbc = new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
+                "jdbc:h2:mem:" + java.util.UUID.randomUUID(), "sa", ""));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new JdbcTsaSerialAllocator(jdbc.getDataSource()).allocate(entry("aa", null)))
-            .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> new JdbcTsaSerialAllocator(jdbc.getDataSource()).allocate(entry("aa", null)))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
     @ParameterizedTest
@@ -146,7 +160,10 @@ class JdbcStoresTest {
         Map<String, Object> row = jdbc.queryForMap("SELECT key_hash, key_hint, uses FROM datum_tsa_client");
         assertThat(row.get("key_hash")).isEqualTo(TsaClientKeys.hash(issued.key()));
         assertThat(row.get("key_hint")).isEqualTo(TsaClientKeys.hint(issued.key()));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_client WHERE key_hash = ?", Integer.class, issued.key())).as("the key itself is never kept").isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM datum_tsa_client WHERE key_hash = ?", Integer.class, issued.key()))
+                .as("the key itself is never kept")
+                .isZero();
 
         assertThat(store.authenticate(issued.key())).contains(issued.client());
         assertThat(store.authenticate("dtsa_other")).isEmpty();
@@ -154,14 +171,20 @@ class JdbcStoresTest {
 
         store.used(issued.client());
         store.used(issued.client());
-        assertThat(jdbc.queryForObject("SELECT uses FROM datum_tsa_client", Long.class)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT last_used FROM datum_tsa_client", Long.class)).isEqualTo(CLOCK.millis());
+        assertThat(jdbc.queryForObject("SELECT uses FROM datum_tsa_client", Long.class))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT last_used FROM datum_tsa_client", Long.class))
+                .isEqualTo(CLOCK.millis());
 
         assertThat(store.revoke(issued.client().id())).isTrue();
         assertThat(store.revoke(issued.client().id())).as("already revoked").isFalse();
         assertThat(store.revoke("not-a-number")).isFalse();
-        assertThat(store.authenticate(issued.key())).as("a revoked key no longer works").isEmpty();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_client", Integer.class)).as("the row stays").isEqualTo(1);
+        assertThat(store.authenticate(issued.key()))
+                .as("a revoked key no longer works")
+                .isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_client", Integer.class))
+                .as("the row stays")
+                .isEqualTo(1);
         store.used(new TsaClient("x", "unknown"));
     }
 
@@ -169,8 +192,12 @@ class JdbcStoresTest {
     void everyDialectShipsBothTables() {
         for (String dialect : List.of("h2", "postgresql", "mysql")) {
             JdbcTemplate jdbc = Migrations.database(dialect);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_log", Integer.class)).as(dialect).isZero();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_client", Integer.class)).as(dialect).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_log", Integer.class))
+                    .as(dialect)
+                    .isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_tsa_client", Integer.class))
+                    .as(dialect)
+                    .isZero();
         }
     }
 }

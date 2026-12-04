@@ -32,11 +32,14 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         Path service = SOURCES.resolve("com/argusvane/datum/submissions/service");
         List<String> found = new ArrayList<>();
         try (Stream<Path> files = Files.walk(service)) {
-            for (Path source : files.filter(file -> file.toString().endsWith(".java")).toList()) {
+            for (Path source :
+                    files.filter(file -> file.toString().endsWith(".java")).toList()) {
                 String text = Files.readString(source);
                 String code = code(text);
                 String name = SOURCES.relativize(source).toString();
-                if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\.web\\.").matcher(code).find()) {
+                if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\.web\\.")
+                        .matcher(code)
+                        .find()) {
                     found.add(name + " names a datum-web-core type");
                 }
                 if (code.contains("httpStatus") || code.contains("HttpStatus")) {
@@ -44,7 +47,8 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
                 }
                 for (String literal : strings(text)) {
                     // Header names as they are written (a parameter called "etag" is not one).
-                    if (literal.matches("(Content-Type|Retry-After|ETag|If-Match|Location|Cache-Control|User-Agent|application/json|X-Datum-.*)")) {
+                    if (literal.matches(
+                            "(Content-Type|Retry-After|ETag|If-Match|Location|Cache-Control|User-Agent|application/json|X-Datum-.*)")) {
                         found.add(name + " writes \"" + literal + "\"");
                     }
                 }
@@ -61,14 +65,16 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
     @Test
     void noOutcomeHoldsAStatus() throws IOException {
         List<String> statuses = new ArrayList<>();
-        for (Class<?> record : com.argusvane.datum.submissions.service.SubmissionOutcome.class.getPermittedSubclasses()) {
+        for (Class<?> record :
+                com.argusvane.datum.submissions.service.SubmissionOutcome.class.getPermittedSubclasses()) {
             for (java.lang.reflect.RecordComponent component : record.getRecordComponents()) {
                 String path = record.getSimpleName() + "." + component.getName();
                 if (component.getName().toLowerCase(java.util.Locale.ROOT).contains("status")) {
                     statuses.add(path);
                 }
                 if (component.getType().isRecord()) {
-                    for (java.lang.reflect.RecordComponent inner : component.getType().getRecordComponents()) {
+                    for (java.lang.reflect.RecordComponent inner :
+                            component.getType().getRecordComponents()) {
                         if (inner.getName().toLowerCase(java.util.Locale.ROOT).contains("status")) {
                             statuses.add(path + "." + inner.getName());
                         }
@@ -78,11 +84,15 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         }
         assertThat(statuses).isEmpty();
         assertThat(com.argusvane.datum.submissions.spi.PreCheckDecision.Reject.class.getRecordComponents())
-            .extracting(java.lang.reflect.RecordComponent::getName).containsExactly("code", "message");
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .containsExactly("code", "message");
 
-        String service = code(Files.readString(SOURCES.resolve("com/argusvane/datum/submissions/service/SubmissionService.java")));
-        assertThat(Pattern.compile("(?i)(reject|decision|refus\\w*)\\s*(\\(\\))?\\s*\\.\\s*status\\s*\\(").matcher(service).find())
-            .as("the service reads the pre-check's status").isFalse();
+        String service = code(
+                Files.readString(SOURCES.resolve("com/argusvane/datum/submissions/service/SubmissionService.java")));
+        assertThat(Pattern.compile("(?i)(reject|decision|refus\\w*)\\s*(\\(\\))?\\s*\\.\\s*status\\s*\\(")
+                        .matcher(service)
+                        .find())
+                .as("the service reads the pre-check's status")
+                .isFalse();
     }
-
 }

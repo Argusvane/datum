@@ -12,13 +12,16 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration(
-    exclude = {com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration.class,
-        com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration.class,
-        com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration.class,
-        com.argusvane.datum.pdf.spring.DatumPdfAutoConfiguration.class},
-    excludeName = {"com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration",
-        "com.argusvane.datum.forms.spring.DatumFormsOpenApiAutoConfiguration",
-        "com.argusvane.datum.submissions.spring.DatumSubmissionsOpenApiAutoConfiguration"})
+        exclude = {
+            com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration.class,
+            com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration.class,
+            com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration.class,
+            com.argusvane.datum.pdf.spring.DatumPdfAutoConfiguration.class
+        },
+        excludeName = {
+            "com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration",
+            "com.argusvane.datum.forms.spring.DatumFormsOpenApiAutoConfiguration",
+            "com.argusvane.datum.submissions.spring.DatumSubmissionsOpenApiAutoConfiguration"
+        })
 @Import({PdfWebTestBeans.class, PdfWebStackImports.class})
-public class PdfWebTestApp {
-}
+public class PdfWebTestApp {}

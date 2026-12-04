@@ -11,7 +11,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Spring MVC, builder switched off (the default). */
-@SpringBootTest(classes = UiTestApp.class, properties = {"spring.main.web-application-type=servlet", "datum.web.assets.enabled=true"})
+@SpringBootTest(
+        classes = UiTestApp.class,
+        properties = {"spring.main.web-application-type=servlet", "datum.web.assets.enabled=true"})
 @AutoConfigureMockMvc
 class MvcAssetsDisabledTest extends AbstractAssetsContract {
 
@@ -26,7 +28,9 @@ class MvcAssetsDisabledTest extends AbstractAssetsContract {
     @Override
     protected Reply get(String path) {
         try {
-            MockHttpServletResponse response = mvc.perform(MockMvcRequestBuilders.get(URI.create(path))).andReturn().getResponse();
+            MockHttpServletResponse response = mvc.perform(MockMvcRequestBuilders.get(URI.create(path)))
+                    .andReturn()
+                    .getResponse();
             HttpHeaders headers = new HttpHeaders();
             response.getHeaderNames().forEach(name -> headers.addAll(name, response.getHeaders(name)));
             if (response.getContentType() != null) {

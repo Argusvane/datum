@@ -67,13 +67,15 @@ public final class DatumSecurityAutoConfiguration {
         Map<Base, String> mapped = new EnumMap<>(Base.class);
         for (DatumRouteBase base : contributed) {
             if (base.base() == Base.API) {
-                throw new IllegalStateException("A DatumRouteBase bean names the API base (" + base.path() + "): the API base is the WebSettings "
-                    + "bean's (datum.web.api.path); a DatumRouteBase names the TSA or the WebAuthn base.");
+                throw new IllegalStateException("A DatumRouteBase bean names the API base (" + base.path()
+                        + "): the API base is the WebSettings "
+                        + "bean's (datum.web.api.path); a DatumRouteBase names the TSA or the WebAuthn base.");
             }
             String before = mapped.putIfAbsent(base.base(), base.path());
             if (before != null) {
-                throw new IllegalStateException("Two DatumRouteBase beans name the " + base.base() + " base (" + before + " and " + base.path()
-                    + "): the security matchers cannot tell which routes are mapped. Keep the one the capability's binding contributes.");
+                throw new IllegalStateException(
+                        "Two DatumRouteBase beans name the " + base.base() + " base (" + before + " and " + base.path()
+                                + "): the security matchers cannot tell which routes are mapped. Keep the one the capability's binding contributes.");
             }
         }
         bases.putAll(mapped);
@@ -88,36 +90,47 @@ public final class DatumSecurityAutoConfiguration {
      */
     static Facts facts(ListableBeanFactory beans, Environment environment, String... chainTypes) {
         Boolean tsaOpen = null;
-        for (DatumRouteBase base : beans.getBeansOfType(DatumRouteBase.class, true, false).values()) {
+        for (DatumRouteBase base :
+                beans.getBeansOfType(DatumRouteBase.class, true, false).values()) {
             if (base.base() == Base.TSA) {
                 tsaOpen = base.open();
             }
         }
         if (tsaOpen == null) {
-            tsaOpen = "open".equals(environment.getProperty("datum.tsa.access", "clients").strip().toLowerCase(Locale.ROOT));
+            tsaOpen = "open"
+                    .equals(environment
+                            .getProperty("datum.tsa.access", "clients")
+                            .strip()
+                            .toLowerCase(Locale.ROOT));
         }
         boolean tsaClients = beans.containsBean("datumTsaRoutes") && !tsaOpen;
         ClassLoader loader = DatumSecurityAutoConfiguration.class.getClassLoader();
         boolean chain = false;
         for (String chainType : chainTypes) {
             chain |= ClassUtils.isPresent(chainType, loader)
-                && beans.getBeanNamesForType(ClassUtils.resolveClassName(chainType, loader), true, false).length > 0;
+                    && beans.getBeanNamesForType(ClassUtils.resolveClassName(chainType, loader), true, false).length
+                            > 0;
         }
-        return new Facts(beans.containsBean("datumBuilderRoutes"), beans.containsBean("datumWebAuthnRoutes"), tsaClients, chain);
+        return new Facts(
+                beans.containsBean("datumBuilderRoutes"), beans.containsBean("datumWebAuthnRoutes"), tsaClients, chain);
     }
 
     /** The servlet stack's chain bean type and Spring Security's filter proxy. */
-    static final String[] SERVLET_CHAINS = {"org.springframework.security.web.SecurityFilterChain",
-        "org.springframework.security.web.FilterChainProxy"};
+    static final String[] SERVLET_CHAINS = {
+        "org.springframework.security.web.SecurityFilterChain", "org.springframework.security.web.FilterChainProxy"
+    };
 
     /** The reactive stack's chain bean type and Spring Security's WebFlux filter proxy (its default chain). */
-    static final String[] REACTIVE_CHAINS = {"org.springframework.security.web.server.SecurityWebFilterChain",
-        "org.springframework.security.web.server.WebFilterChainProxy"};
+    static final String[] REACTIVE_CHAINS = {
+        "org.springframework.security.web.server.SecurityWebFilterChain",
+        "org.springframework.security.web.server.WebFilterChainProxy"
+    };
 
     /** The remedy in Spring's terms (the line's shape is web-core's, so a Quarkus binding would word its own). */
     static String remedy(String matchers) {
         return "add spring-boot-starter-security and secure DatumRequestMatchers"
-            + ("DatumRequestMatchers".equals(matchers) ? "" : " (" + matchers + " on this stack)") + " in your filter chain";
+                + ("DatumRequestMatchers".equals(matchers) ? "" : " (" + matchers + " on this stack)")
+                + " in your filter chain";
     }
 
     /** A servlet application: the WARN, and with Spring Security the matchers and the handlers. */
@@ -127,24 +140,34 @@ public final class DatumSecurityAutoConfiguration {
 
         @Bean
         DatumStartupCheck datumSecurityStartupCheck(ListableBeanFactory beans, Environment environment) {
-            return SecurityStartupCheck.check(() -> facts(beans, environment, SERVLET_CHAINS),
-                "SecurityFilterChain", "DatumRequestMatchers", remedy("DatumRequestMatchers"));
+            return SecurityStartupCheck.check(
+                    () -> facts(beans, environment, SERVLET_CHAINS),
+                    "SecurityFilterChain",
+                    "DatumRequestMatchers",
+                    remedy("DatumRequestMatchers"));
         }
 
         @Configuration(proxyBeanMethods = false)
-        @ConditionalOnClass(name = {"org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher",
-            "jakarta.servlet.http.HttpServletRequest"})
+        @ConditionalOnClass(
+                name = {
+                    "org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher",
+                    "jakarta.servlet.http.HttpServletRequest"
+                })
         static class WithSecurity {
 
             @Bean
             @ConditionalOnMissingBean
-            DatumRequestMatchers datumRequestMatchers(WebSettings settings, ObjectProvider<DatumRouteBase> bases, Environment environment) {
-                return new DatumRequestMatchers(bases(settings, bases.orderedStream().toList(), environment), settings.assets().path());
+            DatumRequestMatchers datumRequestMatchers(
+                    WebSettings settings, ObjectProvider<DatumRouteBase> bases, Environment environment) {
+                return new DatumRequestMatchers(
+                        bases(settings, bases.orderedStream().toList(), environment),
+                        settings.assets().path());
             }
 
             @Bean
             @ConditionalOnMissingBean
-            DatumSecurityResponses datumSecurityResponses(ErrorMapper errors, DatumJsonMapper json, WebSettings settings) {
+            DatumSecurityResponses datumSecurityResponses(
+                    ErrorMapper errors, DatumJsonMapper json, WebSettings settings) {
                 return new DatumSecurityResponses(errors, json, settings.csrf());
             }
         }
@@ -157,24 +180,34 @@ public final class DatumSecurityAutoConfiguration {
 
         @Bean
         DatumStartupCheck datumSecurityStartupCheck(ListableBeanFactory beans, Environment environment) {
-            return SecurityStartupCheck.check(() -> facts(beans, environment, REACTIVE_CHAINS),
-                "SecurityWebFilterChain", "DatumExchangeMatchers", remedy("DatumExchangeMatchers"));
+            return SecurityStartupCheck.check(
+                    () -> facts(beans, environment, REACTIVE_CHAINS),
+                    "SecurityWebFilterChain",
+                    "DatumExchangeMatchers",
+                    remedy("DatumExchangeMatchers"));
         }
 
         @Configuration(proxyBeanMethods = false)
-        @ConditionalOnClass(name = {"org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher",
-            "org.springframework.web.server.ServerWebExchange"})
+        @ConditionalOnClass(
+                name = {
+                    "org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher",
+                    "org.springframework.web.server.ServerWebExchange"
+                })
         static class WithSecurity {
 
             @Bean
             @ConditionalOnMissingBean
-            DatumExchangeMatchers datumExchangeMatchers(WebSettings settings, ObjectProvider<DatumRouteBase> bases, Environment environment) {
-                return new DatumExchangeMatchers(bases(settings, bases.orderedStream().toList(), environment), settings.assets().path());
+            DatumExchangeMatchers datumExchangeMatchers(
+                    WebSettings settings, ObjectProvider<DatumRouteBase> bases, Environment environment) {
+                return new DatumExchangeMatchers(
+                        bases(settings, bases.orderedStream().toList(), environment),
+                        settings.assets().path());
             }
 
             @Bean
             @ConditionalOnMissingBean
-            DatumServerSecurityResponses datumServerSecurityResponses(ErrorMapper errors, DatumJsonMapper json, WebSettings settings) {
+            DatumServerSecurityResponses datumServerSecurityResponses(
+                    ErrorMapper errors, DatumJsonMapper json, WebSettings settings) {
                 return new DatumServerSecurityResponses(errors, json, settings.csrf());
             }
         }

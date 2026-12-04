@@ -23,8 +23,7 @@ public final class TsaClientKeys {
     private static final Pattern BEARER = Pattern.compile("^Bearer\\s+(\\S+)\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern BASIC = Pattern.compile("^Basic\\s+(\\S+)\\s*$", Pattern.CASE_INSENSITIVE);
 
-    private TsaClientKeys() {
-    }
+    private TsaClientKeys() {}
 
     /** A new key, to be shown once. */
     public static String generate() {
@@ -36,7 +35,8 @@ public final class TsaClientKeys {
     /** What a store keeps of a key: its SHA-256, lowercase hex. */
     public static String hash(String key) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required of every Java platform", e);
         }
@@ -52,7 +52,9 @@ public final class TsaClientKeys {
         if (key == null || storedHash == null) {
             return false;
         }
-        return MessageDigest.isEqual(hash(key).getBytes(StandardCharsets.US_ASCII), storedHash.toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
+        return MessageDigest.isEqual(
+                hash(key).getBytes(StandardCharsets.US_ASCII),
+                storedHash.toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
     }
 
     /**

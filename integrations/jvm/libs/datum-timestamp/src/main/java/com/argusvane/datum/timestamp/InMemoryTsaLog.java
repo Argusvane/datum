@@ -27,12 +27,14 @@ public final class InMemoryTsaLog implements TsaSerialAllocator, TsaLog {
      */
     public static DatumStartupCheck startupCheck(TsaSerialAllocator allocator) {
         return () -> allocator instanceof InMemoryTsaLog
-            ? List.of(DatumStartupCheck.Notice.warn("datum.tsa", "The timestamp server takes serial numbers from memory: they are "
-                + "seeded from the clock (the epoch milliseconds times 1000) and unique only within this host, so a second node, a clock "
-                + "set back or more than 1000 tokens a millisecond could repeat one. Add spring-jdbc and a DataSource and run "
-                + "META-INF/datum/db/migration/<dialect>/V300__datum_timestamp.sql so datum.tsa uses the datum_tsa_log table "
-                + "(serialAllocator: jdbc), or define a TsaSerialAllocator bean."))
-            : List.of();
+                ? List.of(DatumStartupCheck.Notice.warn(
+                        "datum.tsa",
+                        "The timestamp server takes serial numbers from memory: they are "
+                                + "seeded from the clock (the epoch milliseconds times 1000) and unique only within this host, so a second node, a clock "
+                                + "set back or more than 1000 tokens a millisecond could repeat one. Add spring-jdbc and a DataSource and run "
+                                + "META-INF/datum/db/migration/<dialect>/V300__datum_timestamp.sql so datum.tsa uses the datum_tsa_log table "
+                                + "(serialAllocator: jdbc), or define a TsaSerialAllocator bean."))
+                : List.of();
     }
 
     private final Clock clock;

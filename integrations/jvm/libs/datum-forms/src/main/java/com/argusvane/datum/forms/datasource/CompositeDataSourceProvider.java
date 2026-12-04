@@ -64,7 +64,11 @@ public final class CompositeDataSourceProvider implements DataSourceProvider {
 
     @Override
     public boolean validatesAnswers(String id) {
-        return providers.stream().filter(provider -> provider.exists(id)).findFirst().map(provider -> provider.validatesAnswers(id)).orElse(true);
+        return providers.stream()
+                .filter(provider -> provider.exists(id))
+                .findFirst()
+                .map(provider -> provider.validatesAnswers(id))
+                .orElse(true);
     }
 
     @Override

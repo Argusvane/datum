@@ -35,10 +35,26 @@ import org.jspecify.annotations.Nullable;
  * @param capture the id of the capture this run was queued under, {@code dropped} when it was not kept, or null for none
  * @param failed whether the run failed as {@code RunWatch} judges it (not printed: the outcome says it)
  */
-public record TraceRecord(String run, String program, @Nullable String op, @Nullable String abi, String engine, String mode,
-                          long slotWaitNanos, long prepareNanos, long instantiateNanos, long startNanos, long totalNanos,
-                          @Nullable String termination, @Nullable Integer exit, String outcome, long stdinBytes, long stdoutBytes,
-                          long stderrBytes, @Nullable String capture, boolean failed) {
+public record TraceRecord(
+        String run,
+        String program,
+        @Nullable String op,
+        @Nullable String abi,
+        String engine,
+        String mode,
+        long slotWaitNanos,
+        long prepareNanos,
+        long instantiateNanos,
+        long startNanos,
+        long totalNanos,
+        @Nullable String termination,
+        @Nullable Integer exit,
+        String outcome,
+        long stdinBytes,
+        long stdoutBytes,
+        long stderrBytes,
+        @Nullable String capture,
+        boolean failed) {
 
     /** The longest a text field is printed. */
     static final int MAX_WORD = 128;
@@ -53,8 +69,26 @@ public record TraceRecord(String run, String program, @Nullable String op, @Null
 
     /** The same record queued under a capture id (or marked {@code dropped}). */
     public TraceRecord withCapture(@Nullable String id) {
-        return new TraceRecord(run, program, op, abi, engine, mode, slotWaitNanos, prepareNanos, instantiateNanos, startNanos, totalNanos,
-            termination, exit, outcome, stdinBytes, stdoutBytes, stderrBytes, id, failed);
+        return new TraceRecord(
+                run,
+                program,
+                op,
+                abi,
+                engine,
+                mode,
+                slotWaitNanos,
+                prepareNanos,
+                instantiateNanos,
+                startNanos,
+                totalNanos,
+                termination,
+                exit,
+                outcome,
+                stdinBytes,
+                stdoutBytes,
+                stderrBytes,
+                id,
+                failed);
     }
 
     /**
@@ -115,7 +149,12 @@ public record TraceRecord(String run, String program, @Nullable String op, @Null
         StringBuilder out = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
             char c = value.charAt(i);
-            boolean plain = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-';
+            boolean plain = c >= 'a' && c <= 'z'
+                    || c >= 'A' && c <= 'Z'
+                    || c >= '0' && c <= '9'
+                    || c == '.'
+                    || c == '_'
+                    || c == '-';
             out.append(plain ? c : '_');
         }
         return out.toString();

@@ -3,19 +3,19 @@ package com.argusvane.datum.pdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.argusvane.datum.pdf.verify.PdfTrust;
+import com.argusvane.datum.pdf.verify.PdfVerification;
+import com.argusvane.datum.pdf.verify.SignatureVerdict;
+import com.argusvane.datum.pdf.verify.TimestampVerdict;
 import com.argusvane.datum.sandbox.protocol.AbiProbe;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.sandbox.protocol.PdfProgram;
 import com.argusvane.datum.sandbox.protocol.Program;
-import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
-import com.argusvane.datum.pdf.verify.PdfTrust;
-import com.argusvane.datum.pdf.verify.PdfVerification;
-import com.argusvane.datum.pdf.verify.SignatureVerdict;
-import com.argusvane.datum.pdf.verify.TimestampVerdict;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.Timestamper;
@@ -44,9 +44,10 @@ import tools.jackson.databind.node.ObjectNode;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class KernelScenarios {
 
-    private static final String FORM = "{\"id\":\"permit\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":"
-        + "{\"title\":\"Permit\"},\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\"}},"
-        + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{\"label\":\"City\"}}]}}}";
+    private static final String FORM =
+            "{\"id\":\"permit\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":"
+                    + "{\"title\":\"Permit\"},\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\"}},"
+                    + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{\"label\":\"City\"}}]}}}";
 
     private GuestRuntime engine;
     private Program program;
@@ -64,7 +65,12 @@ abstract class KernelScenarios {
         // A parity and flow test, not a speed test: 60 s per run, as datum-sandbox-endive's PdfRenderIT.
         ProgramLimits limits = ProgramLimits.builder().pdfSeconds(60).build();
         PdfProgram pdf = new PdfProgram(ProgramRunner.on(engine), program, limits, new AbiProbe(), null);
-        runtime = PdfRuntime.of(pdf, new RunSlots(2, Duration.ofSeconds(10), "PDF render"), engine.engineInfo(), HostOptions.defaults(), limits);
+        runtime = PdfRuntime.of(
+                pdf,
+                new RunSlots(2, Duration.ofSeconds(10), "PDF render"),
+                engine.engineInfo(),
+                HostOptions.defaults(),
+                limits);
     }
 
     @AfterAll
@@ -73,7 +79,9 @@ abstract class KernelScenarios {
             closeable.close();
         }
         if (!times.isEmpty()) {
-            System.out.printf("[datum-pdf] %s on Java %d: %s%n", getClass().getSimpleName(), Runtime.version().feature(), String.join(", ", times));
+            System.out.printf(
+                    "[datum-pdf] %s on Java %d: %s%n",
+                    getClass().getSimpleName(), Runtime.version().feature(), String.join(", ", times));
         }
     }
 
@@ -86,7 +94,12 @@ abstract class KernelScenarios {
     }
 
     private static TimestampAuthority authority() {
-        return new TimestampAuthority(TsaKeyMaterial.of(TestAssets.identity("tsa")), null, null, Clock.systemUTC(), new InMemoryTsaLog(Clock.systemUTC()));
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(TestAssets.identity("tsa")),
+                null,
+                null,
+                Clock.systemUTC(),
+                new InMemoryTsaLog(Clock.systemUTC()));
     }
 
     @Test
@@ -98,21 +111,28 @@ abstract class KernelScenarios {
 
     @Test
     void theParityDocumentsRenderToTheirPinnedHashesThroughTheService() {
-        // The fixed env of kernel-parity-documents.test.ts; the producer through a customizer (the service's env carries none).
+        // The fixed env of kernel-parity-documents.test.ts; the producer through a customizer (the service's env
+        // carries none).
         PdfRequestCustomizer producer = draft -> {
             ObjectNode env = (ObjectNode) draft.env().deepCopy();
             env.put("producer", "Datum pdf-theme-sheet");
             draft.env(env);
         };
-        PdfService pdf = PdfService.builder().runtime(runtime).customizers(List.of(producer)).build();
-        PdfOptions options = PdfOptions.defaults().withFonts(PdfFonts.Pack.ALL)
-            .withDocument("pdf-theme-sheet", Instant.parse("2026-09-05T10:11:12Z"));
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .customizers(List.of(producer))
+                .build();
+        PdfOptions options = PdfOptions.defaults()
+                .withFonts(PdfFonts.Pack.ALL)
+                .withDocument("pdf-theme-sheet", Instant.parse("2026-09-05T10:11:12Z"));
         JsonNode hashes = TestAssets.kernelJson("documents/hashes.json");
         for (Map.Entry<String, JsonNode> entry : hashes.properties()) {
             long started = System.nanoTime();
             PdfResult result = pdf.render(TestAssets.kernelJson("documents/" + entry.getKey() + ".json"), options);
             times.add(String.format("%s %.0f ms", entry.getKey(), (System.nanoTime() - started) / 1e6));
-            assertThat(PdfService.sha256(result.bytes())).as(entry.getKey()).isEqualTo(entry.getValue().asString());
+            assertThat(PdfService.sha256(result.bytes()))
+                    .as(entry.getKey())
+                    .isEqualTo(entry.getValue().asString());
         }
     }
 
@@ -122,18 +142,32 @@ abstract class KernelScenarios {
         X509Certificate tsa = TestAssets.certificate("tsa");
         PdfTrust trust = new PdfTrust(List::of, List.of(), List.of(), () -> List.of(tsa), Clock.systemUTC());
         List<PdfRenderedEvent> events = new ArrayList<>();
-        PdfService pdf = PdfService.builder().runtime(runtime).signer(signer).seal(SealPreset.on()).timestamper(authority(), "site").trust(trust)
-            .events(event -> {
-            if (event instanceof PdfRenderedEvent rendered) {
-                events.add(rendered);
-            }
-        }).build();
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(signer)
+                .seal(SealPreset.on())
+                .timestamper(authority(), "site")
+                .trust(trust)
+                .events(event -> {
+                    if (event instanceof PdfRenderedEvent rendered) {
+                        events.add(rendered);
+                    }
+                })
+                .build();
         long started = System.nanoTime();
-        PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults().withFormKey("permit")
-            .withDocument("6f1c2c1e-5b1a-4a49-9a76-3b3c1f7e2d10", Instant.parse("2026-10-15T12:00:00Z")));
+        PdfResult sealed = pdf.renderSubmission(
+                definition(),
+                values(),
+                "en",
+                null,
+                PdfOptions.defaults()
+                        .withFormKey("permit")
+                        .withDocument("6f1c2c1e-5b1a-4a49-9a76-3b3c1f7e2d10", Instant.parse("2026-10-15T12:00:00Z")));
         times.add(String.format("seal %.0f ms", (System.nanoTime() - started) / 1e6));
         assertThat(sealed.seal()).isNotNull();
-        assertThat(sealed.seal().timestamped()).as(String.valueOf(sealed.warnings())).isTrue();
+        assertThat(sealed.seal().timestamped())
+                .as(String.valueOf(sealed.warnings()))
+                .isTrue();
         assertThat(sealed.layoutId()).isEqualTo("default");
         assertThat(new String(sealed.bytes(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         assertThat(events).hasSize(1);
@@ -148,9 +182,12 @@ abstract class KernelScenarios {
         assertThat(report.path("coversDocument").asBoolean()).isTrue();
         assertThat(report.path("certification").path("permissions").asString()).isEqualTo("noChanges");
         assertThat(report.path("timestamp").path("coversSignature").asBoolean()).isTrue();
-        assertThat(report.path("timestamp").path("certificateMatches").asBoolean()).isTrue();
-        assertThat(report.path("timestamp").path("messageDigestMatches").asBoolean()).isTrue();
-        assertThat(report.path("timestamp").path("contentTypeMatches").asBoolean()).isTrue();
+        assertThat(report.path("timestamp").path("certificateMatches").asBoolean())
+                .isTrue();
+        assertThat(report.path("timestamp").path("messageDigestMatches").asBoolean())
+                .isTrue();
+        assertThat(report.path("timestamp").path("contentTypeMatches").asBoolean())
+                .isTrue();
 
         // The host's verdict.
         PdfVerification verification = pdf.verify(sealed.bytes());
@@ -170,7 +207,8 @@ abstract class KernelScenarios {
         // The document key the seal signed: the first 16 bytes of SHA-256 over env.documentId.
         assertThat(verification.documentIdSource()).isEqualTo("signed");
         assertThat(verification.documentId())
-            .isEqualTo(PdfService.sha256("6f1c2c1e-5b1a-4a49-9a76-3b3c1f7e2d10".getBytes(StandardCharsets.UTF_8)).substring(0, 32));
+                .isEqualTo(PdfService.sha256("6f1c2c1e-5b1a-4a49-9a76-3b3c1f7e2d10".getBytes(StandardCharsets.UTF_8))
+                        .substring(0, 32));
 
         // One byte changed inside the signed range (the header's binary comment): the digest no longer holds.
         byte[] tampered = sealed.bytes();
@@ -185,8 +223,11 @@ abstract class KernelScenarios {
     @Test
     void anEcdsaSealCertifiedForFormFillingVerifies() {
         KeyStorePdfSigner signer = TestAssets.signer("p256");
-        PdfService pdf = PdfService.builder().runtime(runtime).signer(signer)
-            .seal(SealPreset.on().withCertify(SealPreset.Certify.FORM_FILL).withTimestamp(false)).build();
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(signer)
+                .seal(SealPreset.on().withCertify(SealPreset.Certify.FORM_FILL).withTimestamp(false))
+                .build();
         PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults());
         assertThat(sealed.seal().timestamped()).isFalse();
         SignatureVerdict signature = pdf.verify(sealed.bytes()).signatures().get(0);
@@ -195,19 +236,27 @@ abstract class KernelScenarios {
         assertThat(signature.certification()).isEqualTo("formFilling");
         assertThat(signature.timestamp()).isNull();
         // Something appended after the seal: still intact where signed, not whole, and a comment is no revision.
-        byte[] appended = (new String(sealed.bytes(), StandardCharsets.ISO_8859_1) + "\n% appended\n").getBytes(StandardCharsets.ISO_8859_1);
+        byte[] appended = (new String(sealed.bytes(), StandardCharsets.ISO_8859_1) + "\n% appended\n")
+                .getBytes(StandardCharsets.ISO_8859_1);
         SignatureVerdict later = pdf.verify(appended).signatures().get(0);
         assertThat(later.digestMatches()).isTrue();
         assertThat(later.coversDocument()).isFalse();
-        assertThat(later.certificationState()).as(String.valueOf(later.laterRevisions())).isEqualTo("allowed");
+        assertThat(later.certificationState())
+                .as(String.valueOf(later.laterRevisions()))
+                .isEqualTo("allowed");
     }
 
     @Test
     void aTokenTheProgramRefusesCostsTheTimestampNotTheSeal() {
         TimestampAuthority authority = authority();
-        Timestamper wrong = (data, channel) -> authority.stamp("another value".getBytes(StandardCharsets.US_ASCII), channel);
-        PdfService pdf = PdfService.builder().runtime(runtime).signer(TestAssets.signer("chain-leaf")).seal(SealPreset.on()).timestamper(wrong, "site")
-            .build();
+        Timestamper wrong =
+                (data, channel) -> authority.stamp("another value".getBytes(StandardCharsets.US_ASCII), channel);
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(TestAssets.signer("chain-leaf"))
+                .seal(SealPreset.on())
+                .timestamper(wrong, "site")
+                .build();
         PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults());
         assertThat(sealed.seal()).isNotNull();
         assertThat(sealed.seal().timestamped()).isFalse();
@@ -215,9 +264,13 @@ abstract class KernelScenarios {
             assertThat(w.path("code").asString()).isEqualTo("sealing.timestamp");
             assertThat(w.path("message").asString()).startsWith("The timestamp server’s token was refused: ");
         });
-        PdfService anchored = PdfService.builder().runtime(runtime)
-            .trust(new PdfTrust(List::of, List.of(), List.of(TestAssets.certificate("demo-ca")), List::of, Clock.systemUTC())).build();
-        SignatureVerdict signature = anchored.verify(sealed.bytes()).signatures().get(0);
+        PdfService anchored = PdfService.builder()
+                .runtime(runtime)
+                .trust(new PdfTrust(
+                        List::of, List.of(), List.of(TestAssets.certificate("demo-ca")), List::of, Clock.systemUTC()))
+                .build();
+        SignatureVerdict signature =
+                anchored.verify(sealed.bytes()).signatures().get(0);
         assertThat(signature.intact()).isTrue();
         assertThat(signature.trust()).isEqualTo("trusted");
         assertThat(signature.timestamp()).isNull();
@@ -228,8 +281,10 @@ abstract class KernelScenarios {
         // The program keeps a statement of one space in the signed attributes: complete must be given it back as is.
         KeyStorePdfSigner signer = TestAssets.signer("rsa2048");
         PdfService pdf = PdfService.builder().runtime(runtime).signer(signer).build();
-        byte[] plain = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults()).bytes();
-        ObjectNode settings = (ObjectNode) TestAssets.JSON.readTree("{\"commitment\":{\"type\":\"approval\",\"statement\":\" \"}}");
+        byte[] plain = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults())
+                .bytes();
+        ObjectNode settings =
+                (ObjectNode) TestAssets.JSON.readTree("{\"commitment\":{\"type\":\"approval\",\"statement\":\" \"}}");
         PdfResult sealed = pdf.signWithServerKey(plain, settings, PdfOptions.defaults());
         assertThat(sealed.signed()).isTrue();
         SignatureVerdict signature = pdf.verify(sealed.bytes()).signatures().get(0);
@@ -238,8 +293,13 @@ abstract class KernelScenarios {
         assertThat(signature.commitment().type()).isEqualTo("approval");
 
         // Answers never submitted: the throwaway certificate, which nothing trusts and which is not the server's.
-        PdfService preset = PdfService.builder().runtime(runtime).signer(signer).seal(SealPreset.on()).build();
-        PdfResult test = preset.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults(), PdfService.SealMode.TEST);
+        PdfService preset = PdfService.builder()
+                .runtime(runtime)
+                .signer(signer)
+                .seal(SealPreset.on())
+                .build();
+        PdfResult test = preset.renderSubmission(
+                definition(), values(), "en", null, PdfOptions.defaults(), PdfService.SealMode.TEST);
         assertThat(test.seal().test()).isTrue();
         assertThat(test.signed()).isFalse();
         SignatureVerdict throwaway = preset.verify(test.bytes()).signatures().get(0);
