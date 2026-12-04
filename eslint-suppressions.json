@@ -857,9 +857,6 @@
     }
   },
   "engine/form-engine/builder/pdf-designer/pdf-builder-mode.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
     },
@@ -3418,9 +3415,6 @@
     }
   },
   "packages/datum/src/builder-element.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-this-alias": {
       "count": 1
     },

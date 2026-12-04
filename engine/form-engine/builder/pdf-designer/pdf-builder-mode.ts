@@ -1036,14 +1036,23 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     return this.model.selected()?.id;
   }
 
+  /**
+   * The host's pick of the layout on the page; `undefined` takes the default. Nobody waits on a
+   * setter, so a layout whose designer cannot be built is reported through `onError` here, where
+   * the shell's own opening reports it as a `builder-mode-error`.
+   */
   public set layoutId(value: string | undefined) {
+    let opened: Promise<void>;
     if (value === undefined) {
       this.model.layoutId = undefined;
       this.syncControls();
-      void this.ensureFresh().then(() => this.applyView());
-      return;
+      opened = this.ensureFresh().then(() => this.applyView());
+    } else {
+      opened = this.selectLayout(value);
     }
-    this.selectLayout(value);
+    opened.catch((error: unknown) => {
+      this.options.onError?.("The layout could not be opened", error);
+    });
   }
 
   public get pdfLayout(): PdfLayoutDocument | undefined {

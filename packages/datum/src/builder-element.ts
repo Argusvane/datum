@@ -2455,7 +2455,8 @@ export class DatumFormBuilderElement extends ElementBase {
     this.initialPdfLayoutId = value;
     const mode = this.pdfModeValue;
     if (mode && value !== undefined && mode.layouts.some((layout) => layout.id === value)) {
-      mode.selectLayout(value);
+      // The mode's own setter: a layout that cannot be opened is reported as pdf.designer-failed.
+      mode.layoutId = value;
     }
   }
 
