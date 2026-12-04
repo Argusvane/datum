@@ -7,7 +7,7 @@ import datum_qjs_wasm
 
 
 def test_distribution_version() -> None:
-    assert metadata.version("argusvane-datum-qjs-wasm") == "0.1.0"
+    assert metadata.version("argusvane-datum-qjs-wasm") == "0.2.0"
 
 
 def test_typed_marker() -> None:

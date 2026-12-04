@@ -10,7 +10,7 @@ how a plugin package builds its bundles.
 {
   "id": "acme-address-plugin",
   "version": "1.4.0",
-  "engineRange": "^0.1.0",
+  "engineRange": "^0.2.0",
   "environments": ["browser", "server"],
   "contributions": ["components", "validators", "hooks", "submissionHandlers"],
   "dependencies": [
