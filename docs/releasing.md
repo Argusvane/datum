@@ -194,12 +194,28 @@ The workflows leave a draft with the one-line note `Datum v0.1.0`. Open it (`gh 
 draft for the tag), replace the note with the `## [0.1.0]` section of `CHANGELOG.md`, check the assets, and publish it.
 
 Last, install from each registry in a clean directory: an `npm install @argusvane/datum`, a Maven resolve of `datum-bom`
-and a `pip install argusvane-datum-fastapi`.
+and a `pip install argusvane-datum-fastapi`. npm scans a new version before it can be installed: a small package shows up
+in a few minutes, `@argusvane/datum` took half an hour for 0.2.0. Until then `npm view` still names the previous version
+and the install fails; publish the Release once all three are installable.
+
+### 6. Deploy the site
+
+The site (`site/`, served at https://datum.argusvane.com) deploys by hand only: no push publishes it, so a release that
+changed [Release status](https://datum.argusvane.com/docs/introduction#release-status), the pinned examples or any other
+page is not live until `pages.yml` runs. Run it from `main` once the Release is published:
+
+```sh
+gh workflow run pages.yml --repo argusvane/datum --ref main
+```
+
+It builds the bundles, the plugins and the site, then deploys. Check the live Release status page names the version.
 
 ## When something stops half way
 
 - A published Maven, npm or PyPI version is never replaced, and a published tag is never moved. A defect found after publishing
-  is fixed in a patch version with its own tag.
+  is fixed in a patch version with its own tag. A tag that published nothing anywhere (every publish job failed or was never
+  approved, and no Release draft exists) may be deleted and made again on another commit, as v0.2.0 was when its first
+  publish failed on authentication; check all three registries first.
 - A workflow job that fails before it publishes is rerun from the Actions page. The npm publish step is safe to rerun:
   it compares the registry's digest with the tarball it holds. The Maven publish job refuses a version Central already
   holds; a deployment that failed validation is dropped in the portal before the rerun.
