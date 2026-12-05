@@ -7,7 +7,7 @@ import datum_fastapi
 
 
 def test_distribution_version() -> None:
-    assert metadata.version("argusvane-datum-fastapi") == "0.2.0"  # datum:release-version
+    assert metadata.version("argusvane-datum-fastapi") == "0.3.0"  # datum:release-version
 
 
 def test_typed_marker() -> None:

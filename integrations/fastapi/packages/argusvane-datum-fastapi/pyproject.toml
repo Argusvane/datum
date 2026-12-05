@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "argusvane-datum-fastapi"
-version = "0.2.0"
+version = "0.3.0"
 description = "Datum for FastAPI: routers, settings and OpenAPI over argusvane-datum-core."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -26,8 +26,8 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "argusvane-datum-core[aio]==0.2.0",
-  "argusvane-datum-sandbox==0.2.0",
+  "argusvane-datum-core[aio]==0.3.0",
+  "argusvane-datum-sandbox==0.3.0",
   "fastapi>=0.133.0",
   "starlette>=1.0,<2",
   "pydantic>=2.11,<3",
@@ -35,12 +35,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-submissions = ["argusvane-datum-programs==0.2.0", "argusvane-datum-sandbox-wasmtime==0.2.0", "argusvane-datum-core[limits]==0.2.0"]
-ui = ["argusvane-datum-fastapi[submissions]", "argusvane-datum-assets-ui==0.2.0"]
-pdf = ["argusvane-datum-fastapi[submissions]", "argusvane-datum-core[pdf]==0.2.0", "argusvane-datum-assets-pdf==0.2.0"]
-revocation = ["argusvane-datum-core[revocation]==0.2.0"]
-timestamp = ["argusvane-datum-core[timestamp]==0.2.0"]
-testing = ["argusvane-datum-core[testing]==0.2.0", "httpx2"]
+submissions = ["argusvane-datum-programs==0.3.0", "argusvane-datum-sandbox-wasmtime==0.3.0", "argusvane-datum-core[limits]==0.3.0"]
+ui = ["argusvane-datum-fastapi[submissions]", "argusvane-datum-assets-ui==0.3.0"]
+pdf = ["argusvane-datum-fastapi[submissions]", "argusvane-datum-core[pdf]==0.3.0", "argusvane-datum-assets-pdf==0.3.0"]
+revocation = ["argusvane-datum-core[revocation]==0.3.0"]
+timestamp = ["argusvane-datum-core[timestamp]==0.3.0"]
+testing = ["argusvane-datum-core[testing]==0.3.0", "httpx2"]
 all = ["argusvane-datum-fastapi[ui,pdf,revocation,timestamp]"]
 
 [project.urls]
