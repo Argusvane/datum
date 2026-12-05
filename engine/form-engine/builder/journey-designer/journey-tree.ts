@@ -45,8 +45,9 @@
  * - a route's `to` naming a page node becomes that page's id; `"$end"` stays; a target node that
  *   is gone becomes the page id that node was last written as (`pageIds`), so a route to a
  *   deleted page survives as the unknown target `diagnoseJourney` reports, rather than vanishing
- *   and changing the path; else the unknown target the file held (`missingTo`); else the route
- *   is left out, as one whose target is not chosen yet. A route whose id there (a deleted
+ *   and changing the path; else the unknown target the file held (`missingTo`, which a Save
+ *   that picks a target drops: see {@link withoutStaleMissingTarget}); else the route is left
+ *   out, as one whose target is not chosen yet. A route whose id there (a deleted
  *   page's, the file's, one typed) is the id a page is written under goes to that page, and
  *   from then on follows the page's node (`routeLinks`) while it has an id of its own, so
  *   editing the page's id does not break it either;
@@ -684,6 +685,29 @@ const PAGE_KEYS: readonly string[] = [
   "review"
 ];
 const ROUTE_KEYS: readonly string[] = ["to", "when", "missingTo"];
+
+/**
+ * A route's configuration as a Save lands it: once the author picks a target (a page or the
+ * end), the unknown target the file held (`missingTo`) is dropped, so a later blank pick means
+ * no target rather than that page again. The controller's `normalizeCommit` calls it, so the drop
+ * is in the pick's own undo step. `undefined` when there is nothing to drop.
+ */
+export function withoutStaleMissingTarget(node: ComponentNode): Record<string, unknown> | undefined {
+  if (node.type !== JOURNEY_ROUTE_TYPE) {
+    return undefined;
+  }
+  const configuration = configurationOf(node);
+  if (
+    !Object.prototype.hasOwnProperty.call(configuration, "missingTo") ||
+    typeof configuration.to !== "string" ||
+    configuration.to === ""
+  ) {
+    return undefined;
+  }
+  const rest = { ...configuration };
+  delete rest.missingTo;
+  return rest;
+}
 
 /**
  * The journey the tree holds, under the id `journeyId` (the catalog entry's; the tree carries

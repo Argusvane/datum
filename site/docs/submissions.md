@@ -148,7 +148,7 @@ form.addEventListener("datum-submit", (event) => {
 });
 ```
 
-The confirmation also keeps the reply's data for print. When the reply is a plain object (or has a `receipt` object), the confirmation's notice carries it as `data`, so a printed header or footer can say <code v-pre>Reference {{receipt.reference}}</code> (see [Print](/print#a-receipt-in-the-header-or-footer)).
+The confirmation also keeps the reply's data for print. When the reply is a plain object (or has a `receipt` object), the confirmation's notice carries it as `data`, so a printed header or footer can say <code v-pre>Reference {{$receipt.reference}}</code> (see [Print](/print#a-receipt-in-the-header-or-footer)).
 
 The confirmation appears only when the submit was accepted and the delivery did not fail (no promise rejected, no reply with `ok: false`). It does not appear when the page has set a notice of its own, when an error is standing, or for a download.
 

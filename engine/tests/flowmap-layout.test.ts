@@ -15,6 +15,7 @@ import {
   type FlowEdgeInput,
   type FlowLayout,
   type FlowLayoutInput,
+  type FlowLayoutWork,
   type FlowNodeInput
 } from "../form-engine/builder/journey-map/journey-map-layout.js";
 import {
@@ -589,6 +590,88 @@ describe("layoutFlow", () => {
     }
     expect(performance.now() - started).toBeLessThan(4000);
   });
+
+  // The work is counted rather than timed, so the bound holds on a busy machine. A long jump has
+  // a vertex on every layer it crosses, so the drawing itself grows with pages times jump length;
+  // what must not grow faster is the work per vertex. Before the tie-breaking pass was capped, it
+  // re-sorted every layer once per tie, and the ties grow with the journey (an exit page beside a
+  // lane is one): this journey cost 146 vertices re-sorted or counted per vertex (25 tie tries),
+  // and the 260-page graph below 2.9 million re-sorts.
+  it("bounds the work of laying out a 200-page journey, each page with two conditional routes ahead", () => {
+    const count = 200;
+    const next = random(3);
+    const form: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: Array.from({ length: count }, (_value, index): ComponentNode => ({
+          id: `q${index}`,
+          type: "text",
+          configuration: { label: `Q${index}` }
+        }))
+      }
+    };
+    // Every fifth page is an exit; the others have two conditional routes to any later page.
+    const pages: JourneyPage[] = Array.from({ length: count }, (_value, index) =>
+      index % 5 === 4
+        ? { id: `p${index}`, kind: "exit", components: [`q${index}`] }
+        : {
+            id: `p${index}`,
+            components: [`q${index}`],
+            ...(index + 2 < count
+              ? {
+                  routes: [0, 1].map((answer) => ({
+                    when: eq(`q${index}`, `r${answer}`),
+                    to: `p${index + 2 + Math.floor(next() * (count - index - 2))}`
+                  }))
+                }
+              : {})
+          }
+    );
+    const tree = treeFromJourney({ id: "long", pages });
+    const view = { tree, index: indexJourneyTree(tree), check: checkJourneyTree(form, tree, "long") };
+    const graph = journeyMapGraph(view, journeyFlow(view.check.journey!), WORDS);
+    const work: FlowLayoutWork = { sorted: 0, counted: 0, vertices: 0 };
+    const layout = layoutFlow(journeyMapLayoutInput(graph, { direction: "down" }), work);
+    expect(Object.keys(layout.nodes).length).toBeGreaterThanOrEqual(count);
+    expect(work.vertices).toBeGreaterThan(10_000);
+    expect((work.sorted + work.counted) / work.vertices).toBeLessThan(110);
+  }, 60_000);
+
+  it("shares a fixed budget of re-sorts between its sweeps once a drawing has very many vertices", () => {
+    const count = 260;
+    const next = random(3);
+    const nodes: FlowNodeInput[] = Array.from({ length: count }, (_value, index) => ({
+      key: `p${index}`,
+      order: index,
+      width: 208,
+      height: 76
+    }));
+    const edges: FlowEdgeInput[] = [];
+    for (let index = 0; index + 1 < count; index += 1) {
+      edges.push({ key: `next${index}`, from: `p${index}`, to: `p${index + 1}`, order: 9, spine: true });
+      for (let jump = 0; jump < 3; jump += 1) {
+        const to = index + 2 + Math.floor(next() * (count - index - 2));
+        if (to < count) {
+          edges.push({
+            key: `jump${index}-${jump}`,
+            from: `p${index}`,
+            to: `p${to}`,
+            order: jump,
+            label: { width: 120, height: 36 }
+          });
+        }
+      }
+    }
+    const work: FlowLayoutWork = { sorted: 0, counted: 0, vertices: 0 };
+    const input: FlowLayoutInput = { nodes, edges, direction: "down" };
+    const layout = layoutFlow(input, work);
+    expect(work.vertices).toBeGreaterThan(100_000);
+    // The sweeps' budget and the tie tries' together, whatever the size.
+    expect(work.sorted).toBeLessThanOrEqual(2_000_000);
+    expect(layoutProblems(input, layout, false)).toEqual([]);
+  }, 60_000);
 });
 
 function eq(path: string, value: string): string {

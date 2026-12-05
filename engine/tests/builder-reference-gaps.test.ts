@@ -319,8 +319,8 @@ describe("the printed form's header and footer", () => {
     ...form(),
     configuration: {
       print: {
-        header: { start: "Ref {{ amount }} for {{other}}", end: "{{date}}" },
-        footer: { start: "Amount: {{amount}}", end: "{{page}}/{{pages}}" }
+        header: { start: "Ref {{ amount }} for {{other}}", end: "{{$date}}" },
+        footer: { start: "Amount: {{amount}}", end: "{{$page}}/{{$pages}}" }
       }
     },
     children: {
@@ -380,8 +380,8 @@ describe("the printed form's header and footer", () => {
     ctrl.remove("amount", { removeReferences: true });
     // The header keeps its other placeholder; the footer's start, with the field's alone, would print its words even with no answer: it goes.
     expect(printOf(ctrl)).toEqual({
-      header: { start: "Ref  for {{other}}", end: "{{date}}" },
-      footer: { start: "Amount:  {{grp.inner}}", end: "{{page}}/{{pages}}" }
+      header: { start: "Ref  for {{other}}", end: "{{$date}}" },
+      footer: { start: "Amount:  {{grp.inner}}", end: "{{$page}}/{{$pages}}" }
     });
     const fr = ctrl.translations() as {
       fr: { form: { print: { header: { start: { text: string; source: string } }; footer?: unknown } } };
@@ -395,7 +395,7 @@ describe("the printed form's header and footer", () => {
     ctrl.undo();
     expect(JSON.stringify({ print: printOf(ctrl), translations: ctrl.translations() })).toBe(before);
     ctrl.redo();
-    expect((printOf(ctrl) as { header: unknown }).header).toEqual({ start: "Ref  for {{other}}", end: "{{date}}" });
+    expect((printOf(ctrl) as { header: unknown }).header).toEqual({ start: "Ref  for {{other}}", end: "{{$date}}" });
   });
 
   it("names the value paths its placeholders read that the form has no field at", () => {
@@ -530,7 +530,7 @@ describe("a journey the journeys' reader refuses", () => {
   });
 });
 
-describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
+describe("a PDF text's `{{$ancestor.…}}` placeholder", () => {
   // A repeat inside a repeat: the inner text reads the outer entry, filed under the outer repeat's collection path.
   const sections = (): ComponentNode => ({
     id: "root",
@@ -572,7 +572,7 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
               type: "pdf-repeat",
               configuration: { collectionPath: "lines" },
               children: {
-                body: [{ id: "t", type: "pdf-text", configuration: { text: "{{ancestor.orders.ref}}: {{row.sku}}" } }]
+                body: [{ id: "t", type: "pdf-text", configuration: { text: "{{$ancestor.orders.ref}}: {{$row.sku}}" } }]
               }
             }
           ]
@@ -590,19 +590,19 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
   it("follows the outer repeat's collection through a rename, as the repeat's binding does, and back with Undo", () => {
     const { ctrl, held } = harness(sections(), { pdf: pdf() });
     ctrl.renameId("orders", "purchases");
-    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{ancestor.purchases.ref}}: {{row.sku}}"]);
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{$ancestor.purchases.ref}}: {{$row.sku}}"]);
     ctrl.undo();
-    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "orders" }, "{{ancestor.orders.ref}}: {{row.sku}}"]);
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "orders" }, "{{$ancestor.orders.ref}}: {{$row.sku}}"]);
     ctrl.redo();
-    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{ancestor.purchases.ref}}: {{row.sku}}"]);
+    expect(textOf(held.pdf!)).toEqual([{ collectionPath: "purchases" }, "{{$ancestor.purchases.ref}}: {{$row.sku}}"]);
   });
 
   it("follows a move of the collection's data by the move, as the repeat's binding does", () => {
     expect(
-      renamePlaceholderPaths("{{ancestor.orders.ref}} {{ancestor.ordersx.ref}}", "", "", [
+      renamePlaceholderPaths("{{$ancestor.orders.ref}} {{$ancestor.ordersx.ref}}", "", "", [
         { from: "orders", to: "bought" }
       ])
-    ).toBe("{{ancestor.bought.ref}} {{ancestor.ordersx.ref}}");
+    ).toBe("{{$ancestor.bought.ref}} {{$ancestor.ordersx.ref}}");
   });
 
   it("is listed by a delete of the outer collection, as it is followed by its rename", () => {

@@ -12,6 +12,8 @@ import {
   type DataModelOption
 } from "./data-model.js";
 import { isRecord } from "../../core/util/values.js";
+import { patternRefusal } from "../../core/schema/pattern-validity.js";
+import { kernelRegexNestingMax, kernelRegexPatternMax } from "../../core/expressions/compile.js";
 
 /**
  * Reading a JSON Schema — the subset of draft-07 and 2020-12 a form can use: the
@@ -68,7 +70,8 @@ const QUIET_KEYWORDS: ReadonlySet<string> = new Set([
   "contentMediaType"
 ]);
 
-const MAX_DEPTH = 32;
+/** The deepest a read looks into a schema or a sample; a place below it is left open, with a note. */
+export const MAX_DEPTH = 32;
 
 /**
  * The most places one read emits. Shared $refs expand once per use, so a small diamond of
@@ -100,17 +103,25 @@ interface ReadContext {
   keys: { objects: WeakMap<object, string>; strings: Map<string, string> };
 }
 
-const TYPE_KINDS: Record<string, DataModelKind> = {
-  string: "string",
-  number: "number",
-  integer: "integer",
-  boolean: "boolean",
-  object: "object",
-  array: "array",
-  null: "null"
-};
+/** The kind each JSON Schema `type` name reads as; a `Map`, so a name like `toString` finds nothing. */
+const TYPE_KINDS: ReadonlyMap<string, DataModelKind> = new Map<string, DataModelKind>([
+  ["string", "string"],
+  ["number", "number"],
+  ["integer", "integer"],
+  ["boolean", "boolean"],
+  ["object", "object"],
+  ["array", "array"],
+  ["null", "null"]
+]);
 
-/** Follows a local JSON Pointer (`#`, `#/$defs/address`, `#/definitions/a~1b`). */
+/** What `resolvePointer` gives for a pointer whose `%` escapes do not decode. */
+const MALFORMED_POINTER: unique symbol = Symbol("malformed pointer");
+
+/**
+ * Follows a local JSON Pointer (`#`, `#/$defs/address`, `#/definitions/a~1b`), through own
+ * members only, so `#/__proto__` points at nothing. `MALFORMED_POINTER` when a part's `%`
+ * escapes do not decode (`#/$defs/a%`).
+ */
 function resolvePointer(root: Record<string, unknown>, ref: string): unknown {
   if (ref === "#") {
     return root;
@@ -120,10 +131,16 @@ function resolvePointer(root: Record<string, unknown>, ref: string): unknown {
   }
   let cursor: unknown = root;
   for (const raw of ref.slice(2).split("/")) {
-    const part = decodeURIComponent(raw).replace(/~1/g, "/").replace(/~0/g, "~");
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch {
+      return MALFORMED_POINTER;
+    }
+    const part = decoded.replace(/~1/g, "/").replace(/~0/g, "~");
     if (Array.isArray(cursor)) {
       cursor = cursor[Number(part)];
-    } else if (isRecord(cursor)) {
+    } else if (isRecord(cursor) && Object.hasOwn(cursor, part)) {
       cursor = cursor[part];
     } else {
       return undefined;
@@ -207,7 +224,8 @@ function isWrapped(pattern: string): boolean {
  * Each top-level branch is read on its own, as its anchors bind to it alone: an anchored
  * branch keeps its body, and an unanchored side becomes "anything" (`^a|b$` is
  * `(?:a)[\s\S]*|[\s\S]*(?:b)`). Refused, with a note, when the form's reading (the `u` flag)
- * cannot compile it.
+ * cannot compile it, and when the kernel would refuse the converted pattern (see
+ * `patternRefusedNote`), as the assistant's import drops a risky one.
  */
 export function patternForForm(pattern: string, given?: BuilderWords): { pattern?: string; note?: DataModelNote } {
   const words = areaWords(given);
@@ -236,7 +254,30 @@ export function patternForForm(pattern: string, given?: BuilderWords): { pattern
       }
     };
   }
-  return { pattern: result };
+  const refused = patternRefusedNote(pattern, result, words);
+  return refused ? { note: refused } : { pattern: result };
+}
+
+/**
+ * The note that leaves out `converted`, the form's reading of a schema's `pattern`, when the
+ * kernel refuses it (`patternRefusal`): too long or nested too deep for the definition check
+ * (the wrapping may be what takes it over), or a shape the run never runs, which under the
+ * default policy fails every non-empty answer.
+ */
+export function patternRefusedNote(pattern: string, converted: string, words: BuilderWords): DataModelNote | undefined {
+  const refusal = patternRefusal(converted);
+  if (refusal === undefined) {
+    return undefined;
+  }
+  let message: string;
+  if (refusal === "tooLong") {
+    message = words.text("dataModel.pattern.tooLong", { max: kernelRegexPatternMax().toLocaleString("en-US") });
+  } else if (refusal === "tooDeep") {
+    message = words.text("dataModel.pattern.tooDeep", { pattern, max: kernelRegexNestingMax() });
+  } else {
+    message = words.text("dataModel.pattern.risky", { pattern });
+  }
+  return { code: "pattern-refused", level: "warning", message };
 }
 
 function kindOfValues(values: readonly unknown[]): DataModelKind {
@@ -515,6 +556,16 @@ function flatten(
       target = resolvePointer(context.root, ref);
       context.targets.set(ref, target);
     }
+    if (target === MALFORMED_POINTER) {
+      notes.push({
+        code: "ref-malformed",
+        level: "warning",
+        message: context.words.text("dataModel.ref.malformed", { ref })
+      });
+      current = { ...current };
+      delete current.$ref;
+      break;
+    }
     if (!isRecord(target)) {
       notes.push({
         code: "ref-missing",
@@ -721,7 +772,7 @@ function read(
       })
     });
   } else if (nonNull.length === 1) {
-    kind = TYPE_KINDS[nonNull[0]!] ?? "unknown";
+    kind = TYPE_KINDS.get(nonNull[0]!) ?? "unknown";
   } else if (types.length === 1) {
     kind = "null";
   } else if (isRecord(schema.properties)) {

@@ -61,12 +61,15 @@ import type {
   BuilderProblem
 } from "../controller/builder-controller.js";
 import {
+  placeholderFieldPath,
   renameInRuleSource,
   renamePlaceholderPaths,
   unparsedFormulaNaming,
   type ValuePathMoves
 } from "../formula/rename.js";
 import { eachPdfTreeNode, pdfSourceSite } from "../references/collect-pdf.js";
+import { textsOf } from "../references/removal.js";
+import { rendererSpellingOf, scanPlaceholders } from "../../core/text/placeholders.js";
 import { renameComponentSource } from "../references/rewrite-pdf.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelRuleExpression } from "../../core/expressions/compile.js";
@@ -933,6 +936,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     if (source.kind === "component") {
       return ids.has(source.componentId) ? [] : [source.componentId];
     }
+    if (source.kind === "template") {
+      return missingPlaceholders(source.text, ids).map((placeholder) => `{{${placeholder.path}}}`);
+    }
     const paths =
       source.kind === "path" ? [source.path] : source.kind === "expression" ? readSourcePaths(source.expression) : [];
     const missing = new Set<string>();
@@ -943,6 +949,35 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     return [...missing];
+  };
+
+  /**
+   * The placeholders of a template fill's text (plain or localized) that name no field of the
+   * form, each once, as written: a bare one always reads a field by value path, an enclosing
+   * entry's (`$ancestor.`) by its collection path; any other `$` name is the PDF's own. Each that
+   * spells one of the PDF's own names without its `$` (`page`) carries it (`$page`).
+   */
+  const missingPlaceholders = (
+    value: unknown,
+    ids: ReadonlySet<string> = formIds
+  ): Array<{ path: string; suggestion?: string }> => {
+    const known = (name: string): boolean => ids.has(name) || dataNames.has(name);
+    const out: Array<{ path: string; suggestion?: string }> = [];
+    for (const text of textsOf(value)) {
+      for (const piece of scanPlaceholders(text)) {
+        const field = "path" in piece ? placeholderFieldPath(piece.path) : undefined;
+        if (field === undefined || out.some((entry) => entry.path === (piece as { path: string }).path)) {
+          continue;
+        }
+        const leading = journeyLeadingSegment(field);
+        if (leading !== "" && !known(leading)) {
+          const path = (piece as { path: string }).path;
+          const suggestion = path === field ? rendererSpellingOf(path) : undefined;
+          out.push({ path, ...(suggestion !== undefined ? { suggestion } : {}) });
+        }
+      }
+    }
+    return out;
   };
 
   /** The issues of a widget or an area as `edited` stands, each with the property it is about. */
@@ -973,6 +1008,40 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
               ? builderText("pdf.source.path.unknown", { names }, text)
               : builderText("pdf.source.expression.unknown", { names }, text)
         });
+      }
+    }
+    if (!forProblems && source?.kind === "template") {
+      // A fill's placeholder that names no field prints blank; one that spells the PDF's own name without its `$` says which.
+      const missing = missingPlaceholders(source.text);
+      const plain = missing.filter((placeholder) => placeholder.suggestion === undefined);
+      const sentences =
+        plain.length > 0
+          ? [
+              builderText(
+                "pdf.source.template.unknown",
+                {
+                  names: formatListText(
+                    plain.map((placeholder) => `{{${placeholder.path}}}`),
+                    { type: "conjunction", ...text }
+                  )
+                },
+                text
+              )
+            ]
+          : [];
+      for (const placeholder of missing) {
+        if (placeholder.suggestion !== undefined) {
+          sentences.push(
+            builderText(
+              "pdf.source.template.renderer",
+              { name: `{{${placeholder.path}}}`, suggestion: `{{${placeholder.suggestion}}}` },
+              text
+            )
+          );
+        }
+      }
+      if (sentences.length > 0) {
+        issues.push({ target: "source.text", message: sentences.join(" ") });
       }
     }
     // A formula that does not read holds Save's way to it (as a rule's does); it prints blank on its own.

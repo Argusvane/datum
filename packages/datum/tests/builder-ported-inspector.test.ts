@@ -258,7 +258,7 @@ describe("what a keystroke in the inspector does to the canvas", () => {
 
   it("writes only the On paper key the author changes, and leaves the form's print block alone", async () => {
     const element = await mountBuilder(
-      formOf([textNode("name", "Name")], { print: { scale: 0.8, header: { end: "{{date}}" } } })
+      formOf([textNode("name", "Name")], { print: { scale: 0.8, header: { end: "{{$date}}" } } })
     );
     await selected(element, "name");
     const section = propsOf(element).querySelector('[data-inspector-section="print"]')!;
@@ -289,7 +289,7 @@ describe("what a keystroke in the inspector does to the canvas", () => {
     expect(written).toEqual({ breakBefore: true });
     expect((element.builder!.controller.snapshot().configuration as { print?: unknown }).print).toEqual({
       scale: 0.8,
-      header: { end: "{{date}}" }
+      header: { end: "{{$date}}" }
     });
   });
 });

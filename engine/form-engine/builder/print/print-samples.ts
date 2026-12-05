@@ -86,7 +86,7 @@ export function readPastedAnswers(text: string): PastedReading<Record<string, un
   return values === undefined ? { error: "shape" } : { value: plainCopy(values) };
 }
 
-/** The sample receipt's data (`FormNotice.data`, read as `{{receipt.<path>}}`): a JSON object. */
+/** The sample receipt's data (`FormNotice.data`, read as `{{$receipt.<path>}}`): a JSON object. */
 export function readReceiptData(text: string): PastedReading<Record<string, unknown>> {
   if (typeof text !== "string" || text.trim() === "") {
     return { empty: true };

@@ -885,6 +885,8 @@ const EN = {
   // What holds Apply back (the only place it is held back for a value) and what the inspector only warns of.
   "inspector.block.pattern":
     "This is not a valid regular expression, so it cannot be applied. Check the brackets and escapes.",
+  "inspector.block.patternTooLong":
+    "This pattern is longer than the {max} characters a form checks, so it cannot be applied. Shorten it.",
   "inspector.block.lengthRange":
     "The minimum length is above the maximum length, so no answer could pass. Lower the minimum or raise the maximum.",
   "inspector.block.range":

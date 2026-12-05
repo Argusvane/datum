@@ -14,6 +14,7 @@ import {
   canAcceptInSlot,
   type ParentConstraintsResolver
 } from "../form-engine/builder/tree-editor/slot-constraints.js";
+import { CommandHistory, MAX_UNDO_STEPS } from "../form-engine/builder/history/command-history.js";
 import { ComponentRegistry } from "../form-engine/registry/components/component-registry.js";
 import type { ComponentNode, ComponentRules } from "../form-engine/core/schema/types.js";
 
@@ -366,5 +367,85 @@ describe("canAcceptInSlot leaves and the form root", () => {
     const form: ComponentNode = { id: "f2", type: "form", configuration: {} };
     expect(canAcceptInSlot(parent("container"), form, "content", 0, registered).ok).toBe(false);
     expect(canAcceptInSlot(parent("container"), form, "content", 0).ok).toBe(false);
+  });
+});
+
+describe("undo of an add or move into a container restores it exactly (#69)", () => {
+  function editorWithBox(box: ComponentNode): TreeEditor {
+    return new TreeEditor({
+      id: "root",
+      type: "container",
+      configuration: {},
+      children: { content: [{ id: "plain", type: "text", configuration: {} }, box] }
+    });
+  }
+
+  it("a move into a container with no children map leaves none after undo", () => {
+    const e = editorWithBox({ id: "box", type: "container", configuration: {} });
+    const before = JSON.stringify(e.snapshot());
+    e.execute(new MoveComponentCommand(e.componentTree(), "plain", "box", "content", 0));
+    expect(e.componentTree().find("box")?.children).toEqual({ content: [expect.objectContaining({ id: "plain" })] });
+    e.undo();
+    expect(JSON.stringify(e.snapshot())).toBe(before);
+    e.redo();
+    e.undo();
+    expect(JSON.stringify(e.snapshot())).toBe(before);
+  });
+
+  it("an add into a slot the container did not have takes the slot away again, keeping the others", () => {
+    const e = editorWithBox({ id: "box", type: "container", configuration: {}, children: { side: [] } });
+    const before = JSON.stringify(e.snapshot());
+    e.execute(
+      new AddComponentCommand(e.componentTree(), { id: "x", type: "text", configuration: {} }, "box", "content")
+    );
+    e.undo();
+    expect(JSON.stringify(e.snapshot())).toBe(before);
+  });
+
+  it("an add into a container with no children map leaves none after undo", () => {
+    const e = editorWithBox({ id: "box", type: "container", configuration: {} });
+    const before = JSON.stringify(e.snapshot());
+    e.execute(
+      new AddComponentCommand(e.componentTree(), { id: "x", type: "text", configuration: {} }, "box", "content")
+    );
+    e.undo();
+    expect(JSON.stringify(e.snapshot())).toBe(before);
+  });
+
+  it("a slot that was already there, empty, stays after undo", () => {
+    const e = editorWithBox({ id: "box", type: "container", configuration: {}, children: { content: [] } });
+    const before = JSON.stringify(e.snapshot());
+    e.execute(new MoveComponentCommand(e.componentTree(), "plain", "box", "content", 0));
+    e.undo();
+    expect(JSON.stringify(e.snapshot())).toBe(before);
+  });
+});
+
+describe("the undo history is bounded (#70)", () => {
+  it("keeps the newest MAX_UNDO_STEPS steps and drops the oldest", () => {
+    const e = new TreeEditor({ id: "root", type: "container", configuration: {} });
+    for (let n = 0; n < MAX_UNDO_STEPS + 50; n += 1) {
+      e.execute(new SetPropertyCommand(e.componentTree(), "root", "count", n));
+    }
+    let undone = 0;
+    while (e.canUndo()) {
+      e.undo();
+      undone += 1;
+    }
+    expect(undone).toBe(MAX_UNDO_STEPS);
+    // The oldest 50 steps are gone, so undo stops at the value step 50 replaced.
+    expect(e.componentTree().getConfigurationValue("root", "count")).toBe(49);
+  });
+
+  it("a history built with a smaller cap holds that many", () => {
+    const history = new CommandHistory(3);
+    const log: number[] = [];
+    for (let n = 0; n < 5; n += 1) {
+      history.execute({ id: `c${n}`, execute: () => log.push(n), undo: () => log.push(-n) });
+    }
+    while (history.canUndo()) {
+      history.undo();
+    }
+    expect(log).toEqual([0, 1, 2, 3, 4, -4, -3, -2]);
   });
 });

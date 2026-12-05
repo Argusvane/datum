@@ -210,7 +210,7 @@ export interface PrintWords {
   chosen: string;
   rowNumber: string;
   required: string;
-  /** "Page {{page}} of {{pages}}", its placeholders left for the page counters. */
+  /** "Page {{$page}} of {{$pages}}", its placeholders left for the page counters. */
   pageNumber: string;
 }
 
@@ -257,10 +257,10 @@ export interface PrintSourceOptions {
   pack?: LanguagePack | undefined;
   /** The host's paper. */
   page?: { size?: PrintPageSize | undefined; margin?: string | undefined } | undefined;
-  /** The host's receipt, printed with the form; its `data` is what `{{receipt.<path>}}` reads. */
+  /** The host's receipt, printed with the form; its `data` is what `{{$receipt.<path>}}` reads. */
   notice?: FormNotice | undefined;
   /**
-   * The day of printing, `YYYY-MM-DD`, that `{{date}}` prints; absent, the runtime's
+   * The day of printing, `YYYY-MM-DD`, that `{{$date}}` prints; absent, the runtime's
    * `today()`, else the calendar day where the code runs.
    */
   today?: string | undefined;

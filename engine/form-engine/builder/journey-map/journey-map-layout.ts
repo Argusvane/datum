@@ -21,7 +21,10 @@
  *    sweeps leave tied: two neighbours that cross as much either way round, swapped with the
  *    layers around them re-sorted; and a branch that ends where it goes (an exit page a route
  *    leads to), moved to either end of its layers. Each is kept only when the whole drawing
- *    crosses strictly less.
+ *    crosses strictly less. The cost stays in proportion to the drawing: crossings are recounted
+ *    only beside a layer whose order changed, a re-sort or a pass of swaps that would change
+ *    nothing is not made again, sweeps stop at a fixed point, and the tie tries and (for a
+ *    drawing of very many vertices) the sweeps share fixed budgets of re-sorts.
  * 4. **Alignment**: chains of vertices that must share one cross coordinate. The main line
  *    comes first — from the first node, each node's first edge flagged `spine` — so it stays
  *    straight however the branches fan out or rejoin it (an iterative barycentre alone drifts
@@ -75,6 +78,16 @@ export interface FlowEdgeInput {
   spine?: boolean;
   /** The chip on the edge, drawn as the edge crosses the layer below its source. */
   label?: { width: number; height: number };
+}
+
+/**
+ * What a layout did, counted for a caller that wants to watch its cost (the tests bound it):
+ * vertices re-sorted, vertices whose crossings were counted, and the vertices of the drawing.
+ */
+export interface FlowLayoutWork {
+  sorted: number;
+  counted: number;
+  vertices: number;
 }
 
 export interface FlowLayoutInput {
@@ -158,6 +171,19 @@ const KAPPA = 0.5523;
 const MARGIN = 16;
 const ORDER_SWEEPS = 8;
 const TRANSPOSE_ROUNDS = 4;
+/**
+ * The work the tie-breaking pass may do, in vertices re-sorted: each try re-sorts every layer, so
+ * an uncapped pass grows with the square of the drawing. A map of a few hundred vertices still
+ * tries every tie it has; a large journey tries the first few, where its exit pages usually are.
+ */
+const TIE_WORK = 250_000;
+/**
+ * The work the ordering sweeps of all three runs may do together, in vertices re-sorted. A long
+ * jump has a vertex on every layer it crosses, so a journey of many pages with routes far ahead
+ * has tens of thousands; past about 60,000 the sweeps share this between them (the try-order run
+ * first) instead of each running all {@link ORDER_SWEEPS}. Smaller maps never reach it.
+ */
+const ORDER_WORK = 1_500_000;
 const PLACE_ROUNDS = 24;
 /** A lane pulls hard on the next lane (long edges run straight); an end less so. */
 const LANE_PULL = 8;
@@ -460,7 +486,7 @@ function heapPop(heap: number[]): number {
 // --- the layout ---------------------------------------------------------------------------------
 
 /** Lays out `input`; see the module comment. */
-export function layoutFlow(input: FlowLayoutInput): FlowLayout {
+export function layoutFlow(input: FlowLayoutInput, work?: FlowLayoutWork): FlowLayout {
   const down = input.direction !== "right";
   const direction: FlowDirection = down ? "down" : "right";
 
@@ -610,15 +636,52 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     layer.sort(compareInitial);
   }
   const pos: number[] = new Array<number>(vertices.length).fill(0);
-  const renumber = (layer: readonly number[]): void => {
-    layer.forEach((id, index) => {
+  /**
+   * The crossings between each layer and the next, as last counted; -1 once either layer's order
+   * changed. Most passes move a few layers, so a count recounts only the gaps beside those.
+   */
+  const crossingsAt: number[] = new Array<number>(layerCount).fill(-1);
+  /**
+   * How often each layer's order has changed. What a layer's order and its neighbours' decide (a
+   * re-sort, a pass of swaps) is remembered with the versions it was decided at, and not done
+   * again while they hold: the sweeps and the tie tries leave most layers as they were.
+   */
+  const version: number[] = new Array<number>(layerCount).fill(0);
+  const versionOf = (rank: number): number => (rank >= 0 && rank < layerCount ? version[rank]! : -1);
+  /** Layer `rank`'s order changed: its version moves on and the counts beside it are forgotten. */
+  const changed = (rank: number): void => {
+    version[rank]! += 1;
+    crossingsAt[rank] = -1;
+    if (rank > 0) {
+      crossingsAt[rank - 1] = -1;
+    }
+  };
+  /** The positions of layer `rank` from its order. */
+  const renumber = (rank: number): void => {
+    layers[rank]!.forEach((id, index) => {
       pos[id] = index;
     });
+    changed(rank);
   };
-  layers.forEach(renumber);
+  /** Whether any layer's order changed since it was last cleared: a sweep that changes none has nothing more to find. */
+  let moved = false;
+  /** Sets layer `rank` to `order`, renumbering it only when the order is not the one it has. */
+  const setLayer = (rank: number, order: readonly number[]): void => {
+    const layer = layers[rank]!;
+    if (layer.length === order.length && layer.every((id, index) => id === order[index])) {
+      return;
+    }
+    layers[rank] = [...order];
+    renumber(rank);
+    moved = true;
+  };
+  layers.forEach((_layer, rank) => renumber(rank));
 
   // 3. Order within layers.
   const crossingsBelow = (rank: number): number => {
+    if (work) {
+      work.counted += layers[rank]!.length;
+    }
     const size = layers[rank + 1]?.length ?? 0;
     if (size === 0) {
       return 0;
@@ -653,17 +716,37 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   const countCrossings = (): number => {
     let total = 0;
     for (let rank = 0; rank + 1 < layerCount; rank += 1) {
-      total += crossingsBelow(rank);
+      if (crossingsAt[rank]! < 0) {
+        crossingsAt[rank] = crossingsBelow(rank);
+      }
+      total += crossingsAt[rank]!;
     }
     return total;
   };
 
+  // A re-sort is idempotent: sorted again against the same neighbours, a layer keeps its order.
+  // Each layer remembers its last re-sort (the way, and the versions of it and the neighbours
+  // it read), which need not be done again while those hold.
+  const sortedAs: Array<[number, number, number] | undefined> = new Array(layerCount);
   /**
    * Sorts a layer by barycentre; a vertex with no neighbours that way keeps its slot. `nudged`:
    * a node's ways out keep their try order, each neighbour nudged by its rank among them.
    */
   const reorder = (rank: number, fromAbove: boolean, nudged: boolean): void => {
+    const way = (fromAbove ? 2 : 0) + (nudged ? 1 : 0);
+    const neighbour = fromAbove ? rank - 1 : rank + 1;
+    const last = sortedAs[rank];
+    if (last !== undefined && last[0] === way && last[1] === version[rank] && last[2] === versionOf(neighbour)) {
+      return;
+    }
+    sortLayer(rank, fromAbove, nudged);
+    sortedAs[rank] = [way, version[rank]!, versionOf(neighbour)];
+  };
+  const sortLayer = (rank: number, fromAbove: boolean, nudged: boolean): void => {
     const layer = layers[rank]!;
+    if (work) {
+      work.sorted += layer.length;
+    }
     const movable: Array<{ id: number; at: number; centre: number }> = [];
     const fixed = new Set<number>();
     layer.forEach((id, at) => {
@@ -692,8 +775,7 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     for (let at = 0; at < layer.length; at += 1) {
       next[at] = fixed.has(at) ? layer[at]! : movable[taken++]!.id;
     }
-    layers[rank] = next;
-    renumber(next);
+    setLayer(rank, next);
   };
 
   /** The crossings between the two vertices' own segments with `first` before `second`. */
@@ -719,10 +801,23 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     }
     return crossings;
   };
+  // A layer whose pass swapped nothing would swap nothing again while it and its neighbours keep
+  // their orders: it remembers the three versions and is passed over while they hold.
+  const settledAt: Array<[number, number, number] | undefined> = new Array(layerCount);
   /** One pass of adjacent swaps, each kept only when it strictly lowers the pair's own crossings; whether any was. */
   const transpose = (): boolean => {
     let improved = false;
-    for (const layer of layers) {
+    layers.forEach((layer, rank) => {
+      const settled = settledAt[rank];
+      if (
+        settled !== undefined &&
+        settled[0] === versionOf(rank - 1) &&
+        settled[1] === version[rank] &&
+        settled[2] === versionOf(rank + 1)
+      ) {
+        return;
+      }
+      let swapped = false;
       for (let index = 0; index + 1 < layer.length; index += 1) {
         const first = layer[index]!;
         const second = layer[index + 1]!;
@@ -731,19 +826,23 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
           layer[index + 1] = first;
           pos[first] = index + 1;
           pos[second] = index;
-          improved = true;
+          swapped = true;
         }
       }
-    }
+      if (swapped) {
+        changed(rank);
+        improved = true;
+        settledAt[rank] = undefined;
+      } else {
+        settledAt[rank] = [versionOf(rank - 1), version[rank]!, versionOf(rank + 1)];
+      }
+    });
     return improved;
   };
 
   const snapshot = (): number[][] => layers.map((layer) => [...layer]);
   const restore = (order: readonly number[][]): void => {
-    order.forEach((layer, rank) => {
-      layers[rank] = [...layer];
-      renumber(layers[rank]!);
-    });
+    order.forEach((layer, rank) => setLayer(rank, layer));
   };
   const bySource = snapshot();
   // A second start: each lane just before its target rather than just after its source, which
@@ -757,12 +856,19 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
       return key(a) - key(b) || compareInitial(a, b);
     })
   );
+  // The sweeps all three runs may make (see ORDER_WORK); the first run has two whatever the size.
+  let sweepsLeft = Math.max(2, Math.floor(ORDER_WORK / vertices.length));
   /** Alternating sweeps from `start`, each followed by swaps; then swaps on the best order found. */
   const orderLayers = (start: readonly number[][], nudged: boolean): { crossings: number; order: number[][] } => {
     restore(start);
     let fewest = countCrossings();
     let order = snapshot();
-    for (let sweep = 0; sweep < ORDER_SWEEPS && fewest > 0; sweep += 1) {
+    // Two sweeps in a row (one each way) that move nothing are a fixed point: every later sweep
+    // would move nothing either, so they are skipped, with the same result.
+    let still = 0;
+    for (let sweep = 0; sweep < ORDER_SWEEPS && fewest > 0 && still < 2 && sweepsLeft > 0; sweep += 1) {
+      sweepsLeft -= 1;
+      moved = false;
       if (sweep % 2 === 0) {
         for (let rank = 1; rank < layerCount; rank += 1) {
           reorder(rank, true, nudged);
@@ -772,7 +878,8 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
           reorder(rank, false, nudged);
         }
       }
-      transpose();
+      moved = transpose() || moved;
+      still = moved ? 0 : still + 1;
       const crossings = countCrossings();
       if (crossings < fewest) {
         fewest = crossings;
@@ -789,7 +896,7 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   // barycentres from either start get a say, and win only with strictly fewer crossings.
   let ordered = orderLayers(bySource, true);
   for (const start of [bySource, byTarget]) {
-    if (ordered.crossings === 0) {
+    if (ordered.crossings === 0 || sweepsLeft === 0) {
       break;
     }
     const plain = orderLayers(start, false);
@@ -804,8 +911,10 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   // page, its condition tried first, whose branch crosses nothing on the far side of the main
   // line). Each such pair is tried the other way round, the layers above and below re-sorted
   // from it, and kept only when the whole drawing then crosses strictly less.
-  for (let rank = 0; rank < layerCount && best > 0; rank += 1) {
-    for (let index = 0; index + 1 < layers[rank]!.length && best > 0; index += 1) {
+  const tieTries = Math.max(1, Math.floor(TIE_WORK / vertices.length));
+  let tried = 0;
+  for (let rank = 0; rank < layerCount && best > 0 && tried < tieTries; rank += 1) {
+    for (let index = 0; index + 1 < layers[rank]!.length && best > 0 && tried < tieTries; index += 1) {
       const first = layers[rank]![index]!;
       const second = layers[rank]![index + 1]!;
       const crossing = pairCrossings(first, second);
@@ -816,10 +925,11 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
       ) {
         continue;
       }
+      tried += 1;
       const before = snapshot();
       layers[rank]![index] = second;
       layers[rank]![index + 1] = first;
-      renumber(layers[rank]!);
+      renumber(rank);
       for (let above = rank - 1; above >= 0; above -= 1) {
         reorder(above, false, false);
       }
@@ -856,7 +966,7 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
           layer.push(member);
         }
         layers[rank] = layer;
-        renumber(layer);
+        renumber(rank);
       }
       const crossings = countCrossings();
       if (crossings < best) {
@@ -865,6 +975,10 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
         restore(before);
       }
     }
+  }
+
+  if (work) {
+    work.vertices = vertices.length;
   }
 
   // 4. Alignment into blocks.

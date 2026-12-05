@@ -217,15 +217,22 @@ async function runForm(
       scenario: entry.scenario,
       status: (scenarios[index] as ScenarioReport).status
     }));
+    // The Logic model reads the whole tree; a definition the loader let through but the model
+    // cannot read is the input's fault (exit 2), not an internal error. The engine reports that
+    // as a coverage report with `failed` set (and may still throw for a tree it cannot walk).
+    let coverage: ReturnType<typeof coverageOf>;
     try {
-      form.coverage = coverageOf(definition, covered);
+      coverage = coverageOf(definition, covered);
     } catch (error) {
-      // The Logic model reads the whole tree; a definition the loader let through but the model
-      // cannot read is the input's fault (exit 2), not an internal error.
       throw new InputError(
         `the definition ${input.path} cannot be read for coverage: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+    const failed = (coverage as { failed?: string }).failed;
+    if (failed !== undefined) {
+      throw new InputError(`the definition ${input.path} cannot be read for coverage: ${failed}`);
+    }
+    form.coverage = coverage;
   }
   return form;
 }

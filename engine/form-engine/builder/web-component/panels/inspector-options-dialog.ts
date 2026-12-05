@@ -507,6 +507,15 @@ function applyOptionsEditor(panel: InspectorInternals): void {
   if (!editor || !controller) {
     return;
   }
+  // Opened on another document (the panel was handed another controller, or the form was
+  // reloaded, while a paint that would have dropped the dialog was held back): Apply is the
+  // dialog going away, never a write into whatever the panel holds now.
+  if (!editor.held()) {
+    panel.optionsEditor = undefined;
+    panel.optionsDiscard = undefined;
+    panel.paint();
+    return;
+  }
   const messages = editor.kind === "messages";
   // A half-typed add row is not dropped without a word.
   const unfinished = takePendingOptionRow(panel, editor);

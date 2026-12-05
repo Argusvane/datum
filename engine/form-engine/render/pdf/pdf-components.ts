@@ -195,7 +195,7 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.field.widgetName.hint":
     "Name of the fillable field written into the PDF: what a viewer or a data-extraction tool sees, and what a submitted PDF reports the answer under. Only the Field rendition uses it. Empty uses the component's value path: its id, prefixed by any data-scoping container (applicant.email) and, inside a repeat or table, by the collection path and row (items[0].email). A checkboxes component gets one field per option, named <field>.<option>. Names must be unique across the layout, and a name set here is not row-numbered inside a repeat, so leave it empty there.",
   "pdfComponent.text.text.hint":
-    "Write {{fieldId}} to insert an answer, {{row.fieldId}} inside a repeat, {{page}} and {{pages}} in a header or footer. The Variables panel on the strip lists every one.",
+    "Write {{fieldId}} to insert an answer, {{$row.fieldId}} inside a repeat, {{$page}} and {{$pages}} in a header or footer. The Variables panel on the strip lists every one.",
   "pdfComponent.text.style": "Style",
   "pdfComponent.text.body": "Body text",
   "pdfComponent.text.h1": "Heading 1",
@@ -219,10 +219,10 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.table.bordersHorizontal": "Between rows",
   "pdfComponent.table.collection": "Repeat rows from collection",
   "pdfComponent.table.collection.hint":
-    "The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
+    "The first non-header row is drawn once per entry; write {{$row.fieldId}} in its cells.",
   "pdfComponent.table.collectionNone": "— none —",
   "pdfComponent.table.collection.hintFree":
-    "A repeating section's or data grid's id. The first non-header row is drawn once per entry; write {{row.fieldId}} in its cells.",
+    "A repeating section's or data grid's id. The first non-header row is drawn once per entry; write {{$row.fieldId}} in its cells.",
   "pdfComponent.repeat.collection": "Collection",
   "pdfComponent.repeat.collection.hint":
     "The repeating section's or data grid's id; the row slot is drawn once per entry.",

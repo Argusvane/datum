@@ -33,7 +33,7 @@ describe("renderTemplateText", () => {
 
   it("reads row, ancestor and host scopes, and formats through the caller's formatter", () => {
     const rendered = renderTemplateText(
-      "{{rowNumber}}. {{row.sku}} for {{ancestor.order.customer}} via {{host.channel}} — {{country}}",
+      "{{$rowNumber}}. {{$row.sku}} for {{$ancestor.order.customer}} via {{$host.channel}} — {{country}}",
       {
         values: { country: "CA" },
         rowValues: { sku: "A-1" },
@@ -46,7 +46,7 @@ describe("renderTemplateText", () => {
   });
 
   it("keeps page tokens as tokens and reports unresolved placeholders", () => {
-    const rendered = renderTemplateText("Page {{page}} of {{pages}} — {{missing}}!", { values });
+    const rendered = renderTemplateText("Page {{$page}} of {{$pages}} — {{missing}}!", { values });
     expect(rendered.segments).toEqual([
       { kind: "text", text: "Page " },
       { kind: "token", token: "pageNumber" },
@@ -54,7 +54,7 @@ describe("renderTemplateText", () => {
       { kind: "token", token: "pageCount" },
       { kind: "text", text: " — !" }
     ]);
-    expect(rendered.text).toBe("Page {{page}} of {{pages}} — !");
+    expect(rendered.text).toBe("Page {{$page}} of {{$pages}} — !");
     expect(rendered.unresolved).toEqual(["missing"]);
     expect(templateSegmentsToRuns(rendered.segments)).toEqual([
       { text: "Page " },

@@ -194,7 +194,7 @@ describe("the print model", () => {
       chosen: "Chosen",
       rowNumber: "#",
       required: "*",
-      pageNumber: "Page {{page}} of {{pages}}"
+      pageNumber: "Page {{$page}} of {{$pages}}"
     });
     expect(field(model, "name")).toMatchObject({
       label: "Full name",
@@ -585,7 +585,7 @@ describe("the print model", () => {
         texts: {
           form: {
             printEmpty: { text: "Aucune réponse", source: "x" },
-            printPageNumber: { text: "Page {{page}} de {{pages}}", source: "x" },
+            printPageNumber: { text: "Page {{$page}} de {{$pages}}", source: "x" },
             printChosen: { text: "Choisi", source: "x" },
             dateMonth: { text: "Mois", source: "x" }
           }
@@ -603,7 +603,7 @@ describe("the print model", () => {
     expect(model.words).toMatchObject({
       notAnswered: "Aucune réponse",
       chosen: "Choisi",
-      pageNumber: "Page {{page}} de {{pages}}"
+      pageNumber: "Page {{$page}} de {{$pages}}"
     });
     const html = buildPrintDocument(model);
     expect(html).toContain('content: "Page " counter(page) " de " counter(pages);');

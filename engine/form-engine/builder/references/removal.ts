@@ -15,7 +15,8 @@ import { isRecord } from "../../core/util/values.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import {
   formulaMentionsField,
-  pathNamesField,
+  placeholderFieldPath,
+  placeholderPathNamesField,
   pluckKeyEdits,
   renameFormulaPath,
   renameIdInRuleSource,
@@ -312,15 +313,20 @@ export function textsOf(value: unknown): string[] {
   return isRecord(value) ? Object.values(value).filter((entry): entry is string => typeof entry === "string") : [];
 }
 
-/** Whether a placeholder's path (`id`, `id.sub`, a data path, an entry's `items[0].sku`) reads the subtree. */
+/**
+ * Whether a placeholder's path (`id`, `id.sub`, a data path, an entry's `items[0].sku`, an
+ * enclosing entry's `$ancestor.items.sku`) reads the subtree. A bare path is always a field's;
+ * `{{$row.key}}` names a field of the repeat's entry by its key, and any other `$` name is the
+ * renderer's, so neither reads the form.
+ */
 function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
-  // `{{row.key}}` names a field of the repeat's entry, not of the form.
-  if (path.startsWith("row.")) {
+  const field = placeholderFieldPath(path);
+  if (field === undefined) {
     return false;
   }
-  const bare = path.replace(/\[\d*\]/g, "");
+  const bare = field.replace(/\[\d*\]/g, "");
   for (const id of [...ids, ...(DATA_PATHS.get(ids) ?? [])]) {
-    if (pathNamesField(path, id) || pathNamesField(bare, id)) {
+    if (placeholderPathNamesField(field, id) || placeholderPathNamesField(bare, id)) {
       return true;
     }
   }

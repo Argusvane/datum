@@ -102,18 +102,45 @@ export function syncFullWindow(shell: ShellInternals): void {
  * a panel's scroll), and under a phone's sheet in the contained layout (a swipe that misses
  * the sheet), where the page is a host's and scrolls. The page layout is
  * the page, so it never scrolls under its own sheet.
+ *
+ * The lock is the page's, shared by every builder on it: the first to take it saves the page's
+ * own `overflow`, and only the last to let go puts it back, so two builders going full window
+ * and leaving in any order end with the page as it was.
  */
 export function syncDocumentLock(shell: ShellInternals): void {
   const want =
     shell.isConnected && (shell.fullWindow || (isContained(shell) && shell.phone && shell.sheetKind !== undefined));
-  const held = shell.heldDocumentOverflow !== undefined;
-  if (want && !held) {
-    shell.heldDocumentOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-  } else if (!want && held) {
-    document.documentElement.style.overflow = shell.heldDocumentOverflow ?? "";
-    shell.heldDocumentOverflow = undefined;
+  const locked = shell.lockedDocument;
+  if (locked !== undefined && (!want || locked !== shell.ownerDocument)) {
+    releaseDocumentLock(locked, shell);
+    shell.lockedDocument = undefined;
   }
+  if (want && shell.lockedDocument === undefined) {
+    takeDocumentLock(shell.ownerDocument, shell);
+    shell.lockedDocument = shell.ownerDocument;
+  }
+}
+
+/** Per document: the builders holding its scroll locked, and its own `overflow` from before the first. */
+const documentLocks = new WeakMap<Document, { holders: Set<object>; overflow: string }>();
+
+function takeDocumentLock(doc: Document, holder: object): void {
+  const lock = documentLocks.get(doc);
+  if (lock) {
+    lock.holders.add(holder);
+    return;
+  }
+  documentLocks.set(doc, { holders: new Set([holder]), overflow: doc.documentElement.style.overflow });
+  doc.documentElement.style.overflow = "hidden";
+}
+
+function releaseDocumentLock(doc: Document, holder: object): void {
+  const lock = documentLocks.get(doc);
+  if (!lock?.holders.delete(holder) || lock.holders.size > 0) {
+    return;
+  }
+  documentLocks.delete(doc);
+  doc.documentElement.style.overflow = lock.overflow;
 }
 
 /** Follows the wrap's width: a ResizeObserver where there is one, the window's resize otherwise (and in jsdom). */

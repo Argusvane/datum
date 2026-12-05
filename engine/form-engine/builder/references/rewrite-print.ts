@@ -1,11 +1,12 @@
 /**
  * How the printed form's header and footer follow a move of the form's data. Their slots read
  * answers by value path (`{{applicant.email}}`), so each placeholder that reads an answer follows
- * the paths one edit moved, as one map; the slot's own words (`{{title}}`, `{{page}}`, `{{date}}`,
- * the receipt's and the host's names) stay. A slot's translations follow with it, and one as fresh
- * as its default was stays fresh: its fingerprint becomes the new default's. A removal that clears
- * its references takes the placeholders that read what it removes out of the slots and their
- * translations ({@link clearPrintSlotReferences}).
+ * the paths one edit moved, as one map: a bare name is always a field's path and follows, and the
+ * slot's own `$` names (`{{$title}}`, `{{$page}}`, `{{$date}}`, `{{$receipt.…}}`, `{{$host.…}}`)
+ * stay. A slot's translations follow with it, and one as fresh as its default was stays fresh:
+ * its fingerprint becomes the new default's. A removal that clears its references takes the
+ * placeholders that read what it removes out of the slots and their translations
+ * ({@link clearPrintSlotReferences}).
  */
 import {
   isSafeSegment,

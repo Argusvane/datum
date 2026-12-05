@@ -157,8 +157,17 @@ export const DATA_EN = {
   "dataModel.sample.notObject": 'A sample must be a JSON object at the top, such as { "name": "Ada" }.',
   "dataModel.pattern.unusable":
     "The pattern {pattern} is not one the form can check (its expressions use Unicode mode), so it is left out.",
+  "dataModel.pattern.tooLong":
+    "The pattern is longer than the {max} characters a form checks once it is read as the whole answer, so it is left out.",
+  "dataModel.pattern.tooDeep":
+    "The pattern {pattern} nests its groups deeper than the {max} levels a form checks once it is read as the whole answer, so it is left out.",
+  "dataModel.pattern.risky":
+    "The pattern {pattern} can be very slow on some answers, so a form never runs it; it is left out.",
   "dataModel.ref.notFollowed": "The reference {ref} points outside this schema and is not followed.",
+  "dataModel.ref.malformed":
+    "The reference {ref} is not a well-formed pointer (a % escape in it does not decode), so it is not followed.",
   "dataModel.ref.missing": "The reference {ref} does not point at a schema.",
+  "dataModel.sample.tooDeep": "The sample nests deeper than a form is read to, so this place is left open.",
   "dataModel.sample.tooBig":
     "The sample describes more than {max} places. Cut it down to a few representative entries.",
   "dataModel.schema.tooBig":

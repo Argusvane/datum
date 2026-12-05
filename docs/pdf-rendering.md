@@ -195,7 +195,7 @@ value (or nothing, for an optional field). The source of the types is
 | `headings` | `numbered`, `band` (`none`, `surface` or `accent`), `bandPadding`, `titleRule`, `titleRuleWidth` |
 | `table`, `box`, `panel`, `list` | cell padding, border width, row minimum, header fill and weight, a stripe fill; a `pdf-box`'s defaults with a radius; the `panel` rendition's border, radius, padding, fill, header fill and padding; indent, gap and bullet |
 | `spacing` | `[before, after]` per block kind, over the kernel's own |
-| `texts` | `yes`, `no`, `empty`, `pageOf`, `required` (`""` draws none, as the live form reads empty wording), `stepOf` (`""` draws none), `attachmentDescription`, `signatureAlt` |
+| `texts` | `yes`, `no`, `empty`, `pageOf` (the derived footer's page count, `Page {{$page}} of {{$pages}}`), `required` (`""` draws none, as the live form reads empty wording), `stepOf` (`""` draws none), `attachmentDescription`, `signatureAlt` |
 | `components[type].style` | `spacingBefore`, `spacingAfter`, `labelArrangement`, `ruledLines` (1 to 50), `widgetHeight`, `width` (a narrower frame or widget for a type), `color`, `size`. A value of the wrong kind (`"12"`, a negative or infinite number, an arrangement other than `stacked` / `inline`) is dropped with a `style.invalid` warning, the rest kept (`readPdfComponentStyle`, which a `pdf-field` binding's `style` goes through too) |
 | `scale` | a multiplier over every point size and gap, applied at resolve time; ratios, counts, fractions and page margins are not scaled. A host prints a screen-scale theme smaller with `{ ...GCDS_PDF_THEME, pdf: { ...GCDS_PDF_THEME.pdf, scale: 0.8 } }` |
 
@@ -531,7 +531,9 @@ pending Rules-tab draft's too rather than overwriting it, and the layouts' own b
 (`pdf-field.componentId`, collection paths, template component bindings), and the `{{path}}`
 placeholders of a `pdf-text`'s text, a `pdf-signature`'s caption and a template's `template`
 fills, which follow as value paths do (`applicant.email` to `applicant.mail` by the move of the
-data; `row.`, `ancestor.` and `host.` placeholders are left as written), and the paths of a
+data; the renderer's `$` names are left as written, and `{{$row.<key>}}` follows a row field's
+key rename through its enclosing repeat — see *Placeholders* below), translated layout text in
+the form's translation map with them, and the paths of a
 `pdf-text`'s `expression` tree, which follow as a formula's do. The mode learns of it
 through `BuilderMode.formRenamed({ from, to })`, which the shell calls for every mode right
 after the form's change that carries `renamed`, with no host wiring. Catalog layouts are
@@ -563,6 +565,42 @@ nothing in the shell is PDF-specific.
   layout order's words come from `pdfLayoutOrderInWords`), and the mode tells the shell through
   `subscribe` when the conditions, the order, the names or the default move.
 
+### Placeholders: field paths and the renderer's `$` names
+
+Text between `{{` and `}}` in a `pdf-text`'s text, a `pdf-signature`'s caption and a template
+layout's `template` source is a placeholder. A bare name always reads a form field, by its value
+path: `{{applicant.email}}`, `{{items[0].pick}}`, and `{{page}}` reads a field whose value path is
+`page`. Every name the renderer supplies itself starts with `$`, which no field id can hold, so a
+field and a renderer name never collide (#92):
+
+| Placeholder | Reads | Where |
+|---|---|---|
+| `{{$page}}`, `{{$pages}}` (or `{{$pageNumber}}`, `{{$pageCount}}`) | The page number and the page count, per page | A generated layout's text, most often a header or footer |
+| `{{$rowNumber}}`, `{{$rowIndex}}`, `{{$rowCount}}` | The entry's number from 1, its index from 0, the number of entries | Inside a repeat |
+| `{{$row.<key>}}` | A field of the current entry, by its key within the entry (its data key, else its id) | Inside a repeat or a table bound to a collection |
+| `{{$ancestor.<collection>.<key>}}` | A field of an enclosing entry | Inside a repeat nested in another |
+| `{{$host.<key>}}` | A value from the host context the call supplied | Any placeholder |
+
+`{{$title}}`, `{{$date}}` and `{{$receipt.<path>}}` are the printed header and footer's
+(`docs/print-support.md`); a PDF layout does not supply them.
+
+The spellings before the sigil (`{{page}}`, `{{pages}}`, `{{pageNumber}}`, `{{pageCount}}`,
+`{{rowNumber}}`, `{{rowIndex}}`, `{{rowCount}}`, `{{row.<key>}}`, `{{ancestor.<…>}}`,
+`{{host.<key>}}`) are not read as the renderer's names any more: each is a field path like any
+other bare name, and prints nothing when no field is stored there. There is no fallback (a
+pre-1.0 contract change). The builder's layouts overview and the template designer report such a
+placeholder as naming no field and suggest the `$` spelling: "`{{page}}` names no field; the page
+number is `{{$page}}`".
+
+Rules are not placeholders and keep their own paths: a layout's condition, a text block's
+expression and a template's expression source read `row.`, `ancestor.` and `host.` without a
+sigil, as every rule does.
+
+A rename in the builder rewrites the bare field paths in placeholders as value paths follow
+(`{{applicant.email}}` to `{{applicant.mail}}`), never touches a `$` name, and follows a row
+field's key rename into `{{$row.<key>}}` through the repeat that encloses the text. Translated
+layout text in the form's translation map is rewritten with the layout.
+
 ### Generated layouts
 
 A layout tree of PDF-only components, edited in the designer:
@@ -572,7 +610,7 @@ A layout tree of PDF-only components, edited in the designer:
 | `pdf-document` | `body`, `header`, `footer` | the root: page size, orientation, margins, header and footer band heights, accessibility, conformance, attachments, the signature settings |
 | `pdf-section` | `content` | a heading and a group; `keepTogether` moves it whole to the next page; `skipWhenEmpty` leaves it out, heading included, when nothing in it prints |
 | `pdf-field` | — | binds a form component by id, with an optional rendition, label override, PDF field name (the AcroForm name the `field` rendition writes; empty uses the component's value path — its data key (else its id, ADR 0109), container-prefixed, and inside a repeat the entry's path and the field's key within the entry, e.g. `items[0].email`; a checkboxes component names one field per option, `<path>.<option>`, the option's value written with `.` as `%2E` and `%` as `%25` so it stays one part of the name (`pets.U%2ES%2E`), its checked state exported as the option's value, and no option's box marked required (the component's required means one ticked); names must be unique per layout, and a name set here gets no row prefix) |
-| `pdf-text` | — | static text with `{{path}}` (a field's value path), `{{row.key}}` inside a repeat (the field's key within the entry: its data key, else its id), `{{page}}` / `{{pages}}`, `{{host.key}}`; or an expression |
+| `pdf-text` | — | static text with `{{path}}` (a field's value path), `{{$row.key}}` inside a repeat (the field's key within the entry: its data key, else its id), `{{$page}}` / `{{$pages}}`, `{{$host.key}}` (see *Placeholders* above); or an expression |
 | `pdf-table` | `r{i}c{j}` | rows × columns of cells; `collectionPath` repeats the first non-header row per entry; `skipWhenEmpty` leaves it out when no body cell prints |
 | `pdf-repeat` | `row` | draws its row once per entry of a collection (a repeating section's or a data grid's collection path alike) |
 | `pdf-box` | `content` | a bordered / filled box; with `anchor` it is pinned to a page position instead of flowing; `skipWhenEmpty` leaves it out when nothing in it prints |
@@ -1661,12 +1699,12 @@ the box and never reaches the layout; clearing the box prints the text again.
 The strip's **Variables** panel (ADR 0103) lists what a text block, a caption or a mapped
 field's text may hold, in the placeholder syntax this side reads: every field by its value
 path (`{{applicant.email}}` for a field inside a data-scoping container), each repeating
-section's fields as an entry sees them (`{{row.qty}}`, with `{{rowNumber}}`, `{{rowIndex}}`,
-`{{rowCount}}`, and `{{ancestor.items.qty}}` from a section nested in another), `{{page}}` and
-`{{pages}}` for a header or footer, and `{{host.key}}`. A click copies the reference. On the
+section's fields as an entry sees them (`{{$row.qty}}`, with `{{$rowNumber}}`, `{{$rowIndex}}`,
+`{{$rowCount}}`, and `{{$ancestor.items.qty}}` from a section nested in another), `{{$page}}` and
+`{{$pages}}` for a header or footer, and `{{$host.key}}`. A click copies the reference. On the
 Form side the same panel lists the Rules tab's paths instead. A field with a data key (ADR 0109)
 is listed by it: `{{billing.street}}` for a field `billing_street` keyed `street` inside a
-container keyed `billing`, and `{{row.name}}` for an entry's field keyed `name`. The PDF program
+container keyed `billing`, and `{{$row.name}}` for an entry's field keyed `name`. The PDF program
 reads an entry's cells, names its AcroForm fields and attaches its files by the same keys.
 
 A populated-form layout (ADR 0057): the PDF's pages are the canvas, and the layout is a tree

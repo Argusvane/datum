@@ -53,7 +53,7 @@ describe("a page break with a page setup of its own", () => {
             },
             { id: "f2", type: "pdf-field", configuration: { componentId: "a" } }
           ],
-          footer: [{ id: "pg", type: "pdf-text", configuration: { text: "Page {{page}} of {{pages}}" } }]
+          footer: [{ id: "pg", type: "pdf-text", configuration: { text: "Page {{$page}} of {{$pages}}" } }]
         }
       }
     };

@@ -198,7 +198,10 @@ describe("the receipt's data on paper", () => {
         type: "form",
         configuration: {
           title: "Licence",
-          print: { header: { end: "Ref {{receipt.reference}}" }, footer: { start: "Received {{receipt.receivedAt}}" } }
+          print: {
+            header: { end: "Ref {{$receipt.reference}}" },
+            footer: { start: "Received {{$receipt.receivedAt}}" }
+          }
         },
         children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
       }
@@ -218,7 +221,7 @@ describe("the receipt's data on paper", () => {
   const marginBox = (html: string, at: string): string | undefined =>
     new RegExp(`@${at} \\{ content: ([^;]*);`).exec(html)?.[1];
 
-  it("takes the built-in confirmation's data from the reply's receipt, and prints {{receipt.reference}} in the header", async () => {
+  it("takes the built-in confirmation's data from the reply's receipt, and prints {{$receipt.reference}} in the header", async () => {
     const element = await mountWith((el) => {
       el.confirmation = true;
       el.addEventListener("datum-submit", (event) =>

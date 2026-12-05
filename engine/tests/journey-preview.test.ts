@@ -653,6 +653,55 @@ describe("the session Try it runs", () => {
     expect(problems[0]!.label).not.toContain(about!);
     expect(problems[0]!.label).toBe("A field of this journey");
   });
+
+  it("answers a Submit whose checks threw as not judged: no problems and no pass, nothing said as submitted", async () => {
+    const value = setup();
+    const errors: string[] = [];
+    const preview = session(
+      value,
+      (request) => {
+        const runtime = createEnginePreviewRuntime(request);
+        runtime.validate = async () => {
+          throw new Error("validator crashed");
+        };
+        return runtime as unknown as JourneyPreviewRuntime;
+      },
+      { ...withIndex(value), onError: (message: string) => errors.push(message) }
+    );
+    expect(await preview.submit()).toEqual({ problems: [], unjudged: true });
+    expect(errors).toEqual(["The journey's answers could not be checked"]);
+    expect(preview.card()).not.toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+  });
+
+  it("answers a Submit whose runtime was replaced while it was checked as not judged", async () => {
+    const value = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let first = true;
+    const preview = session(
+      value,
+      (request) => {
+        const runtime = createEnginePreviewRuntime(request);
+        if (first) {
+          first = false;
+          const validate = runtime.validate.bind(runtime);
+          runtime.validate = async () => {
+            await gate;
+            return validate();
+          };
+        }
+        return runtime as unknown as JourneyPreviewRuntime;
+      },
+      withIndex(value)
+    );
+    const outcome = preview.submit();
+    preview.restart();
+    release();
+    expect(await outcome).toEqual({ problems: [], unjudged: true });
+    expect(preview.card()).not.toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+  });
 });
 
 interface HTMLElementLike {

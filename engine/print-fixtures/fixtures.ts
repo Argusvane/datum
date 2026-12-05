@@ -487,7 +487,7 @@ function translated(): PrintFixture {
       texts: {
         form: {
           printEmpty: { text: "Aucune réponse", source: "x" },
-          printPageNumber: { text: "Page {{page}} de {{pages}}", source: "x" },
+          printPageNumber: { text: "Page {{$page}} de {{$pages}}", source: "x" },
           printChosen: { text: "Choisi", source: "x" },
           printRowNumber: { text: "No", source: "x" },
           dateDay: { text: "Jour", source: "x" },

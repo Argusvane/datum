@@ -70,7 +70,7 @@ export interface PrintSettingsView {
 
 /** What the defaults print, in the words of the print's locale: the page number line is the engine's own. */
 export interface PrintDefaultWords {
-  /** "Page {{page}} of {{pages}}": the footer's end while the form says nothing. */
+  /** "Page {{$page}} of {{$pages}}": the footer's end while the form says nothing. */
   pageNumber: string;
 }
 
@@ -263,7 +263,7 @@ export function slotResetEdits(region: PrintRegion, slot: PrintSlotName): PrintE
 /** The insert shortcuts beside a slot box (the receipt and field ones ask which value). */
 export type PrintSlotInsert = "title" | "pages" | "date" | "receipt" | "field";
 
-/** The placeholder text an insert puts in: `{{receipt.reference}}` for the receipt, `{{path}}` for a field. */
+/** The placeholder text an insert puts in: `{{$receipt.reference}}` for the receipt, `{{path}}` for a field. */
 export function insertionText(insert: PrintSlotInsert, words: PrintDefaultWords, path?: string): string {
   switch (insert) {
     case "title":
@@ -271,9 +271,9 @@ export function insertionText(insert: PrintSlotInsert, words: PrintDefaultWords,
     case "pages":
       return words.pageNumber;
     case "date":
-      return "{{date}}";
+      return "{{$date}}";
     case "receipt":
-      return `{{receipt.${path !== undefined && path !== "" ? path : "reference"}}}`;
+      return `{{$receipt.${path !== undefined && path !== "" ? path : "reference"}}}`;
     case "field":
       return path !== undefined && path !== "" ? `{{${path}}}` : "";
   }

@@ -115,7 +115,7 @@ describe("the Variables panel per workspace", () => {
     await until(() => groups(element).includes("print"));
     expect(groups(element)).toEqual(["fields", "page", "print", "host"]);
     expect(refs(element, "fields")).toContain("{{address.zip}}");
-    expect(refs(element, "print")).toEqual(["{{title}}", "{{date}}", "{{receipt.reference}}"]);
+    expect(refs(element, "print")).toEqual(["{{$title}}", "{{$date}}", "{{$receipt.reference}}"]);
     expect(groups(element).some((id) => id.startsWith("functions:"))).toBe(false);
     // Back on the Form it lists the rule paths again.
     element.builder!.setWorkspace("form");

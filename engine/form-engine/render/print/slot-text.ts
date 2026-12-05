@@ -4,16 +4,19 @@
  * only, never formulas, and only a string or a finite number prints; every value is plain text
  * (answers, the host's receipt and context are the person's or the host's, never markup).
  *
- * The names a slot reads, one resolver for all of them:
- * - `title`: the form's title in the print's locale; `date`: the day of printing in its words.
- * - `page` and `pages` (and `pageNumber`, `pageCount`, as a PDF's template text spells them):
- *   the page counters, which only the printer knows.
- * - `receipt.<path>`: the host's receipt (`FormNotice.data`); it shadows a field stored at `receipt`.
- * - `host.<path>`: the host's context, as the rules read it.
- * - anything else: a field's value path in the form scope a rule reads (`kernelExprReadScopedPath`).
+ * The names a slot reads, one resolver for all of them. What the slot supplies itself is spelt
+ * with the `$` sigil, which no field's id holds:
+ * - `$title`: the form's title in the print's locale; `$date`: the day of printing in its words.
+ * - `$page` and `$pages` (and `$pageNumber`, `$pageCount`, as a PDF's template text may spell
+ *   them): the page counters, which only the printer knows.
+ * - `$receipt.<path>`: the host's receipt (`FormNotice.data`).
+ * - `$host.<path>`: the host's context, as the rules read it (`host.<path>`).
+ * - any other `$` name: nothing.
+ * - a bare name, always: a field's value path in the form scope (`{{page}}` reads a field at
+ *   `page`, `{{host.x}}` one at `host.x`).
  */
-import { scanPlaceholders } from "../../core/text/placeholders.js";
-import { kernelExprReadNested, kernelExprReadScopedPath } from "../../rules/evaluator/evaluator.js";
+import { isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
+import { kernelExprReadNested } from "../../rules/evaluator/evaluator.js";
 
 /** What a margin box draws: literal text, or one of the page counters. */
 export type PrintSlotPiece = { text: string } | { counter: "page" | "pages" };
@@ -26,31 +29,32 @@ export interface PrintSlotScope {
   date: string;
   /** The answers, keyed by value path. */
   values: Readonly<Record<string, unknown>>;
-  /** What `host.` reads. */
+  /** What `$host.` reads. */
   hostContext?: Readonly<Record<string, unknown>> | undefined;
-  /** What `receipt.` reads: the host's receipt data. */
+  /** What `$receipt.` reads: the host's receipt data. */
   receipt?: Readonly<Record<string, unknown>> | undefined;
 }
 
 const COUNTERS: ReadonlyMap<string, "page" | "pages"> = new Map([
-  ["page", "page"],
-  ["pages", "pages"]
+  ["$page", "page"],
+  ["$pageNumber", "page"],
+  ["$pages", "pages"],
+  ["$pageCount", "pages"]
 ]);
 
 /**
  * Whether a slot's placeholder reads an answer by its value path, the one kind that follows a
- * field when its data moves: the title, the date, the page counters, the receipt and the
- * host's context are read by the slot for itself, whatever the form's fields are called.
+ * field when its data moves: a bare name, always. A `$` name (the title, the date, the page
+ * counters, the receipt, the host's context) is read by the slot for itself, whatever the form's
+ * fields are called.
  */
 export function printSlotReadsAnswer(path: string): boolean {
-  return (
-    path !== "title" &&
-    path !== "date" &&
-    !COUNTERS.has(path) &&
-    path !== "receipt" &&
-    !path.startsWith("receipt.") &&
-    !path.startsWith("host.")
-  );
+  return !isRendererPlaceholder(path);
+}
+
+/** A field's answer at `path` in the form scope: the exact key first (`items[0].note`), then nested. */
+export function formScopeValue(values: Readonly<Record<string, unknown>>, path: string): unknown {
+  return Object.prototype.hasOwnProperty.call(values, path) ? values[path] : kernelExprReadNested(values, path);
 }
 
 /** A value as slot text: a string as it is, a finite number in digits, anything else nothing. */
@@ -65,26 +69,29 @@ function slotTextOf(value: unknown): string {
 }
 
 function valueAt(path: string, scope: PrintSlotScope): unknown {
-  if (path === "title") {
+  if (!isRendererPlaceholder(path)) {
+    return formScopeValue(scope.values, path);
+  }
+  if (path === "$title") {
     return scope.title;
   }
-  if (path === "date") {
+  if (path === "$date") {
     return scope.date;
   }
-  if (path === "receipt" || path.startsWith("receipt.")) {
-    return kernelExprReadNested(scope.receipt ?? {}, path.slice("receipt.".length));
+  if (path.startsWith("$receipt.")) {
+    return kernelExprReadNested(scope.receipt ?? {}, path.slice("$receipt.".length));
   }
-  return kernelExprReadScopedPath(path, {
-    values: scope.values as Record<string, unknown>,
-    ...(scope.hostContext ? { hostContext: scope.hostContext as Record<string, unknown> } : {})
-  });
+  if (path.startsWith("$host.")) {
+    return kernelExprReadNested(scope.hostContext ?? {}, path.slice("$host.".length));
+  }
+  return undefined;
 }
 
 /**
  * The pieces `template` prints, adjacent text joined; `undefined` when it prints nothing. A slot
  * with no placeholders prints its own text (and nothing when that is only whitespace). A slot
  * with placeholders is left off the page when every value placeholder (everything but the page
- * counters) is empty, whatever words surround them: "Reference {{receipt.reference}}" prints
+ * counters) is empty, whatever words surround them: "Reference {{$receipt.reference}}" prints
  * nothing until a receipt exists. A page counter is a value only the printer knows, so a slot that
  * holds one always prints.
  */

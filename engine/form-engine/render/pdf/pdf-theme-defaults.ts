@@ -263,7 +263,7 @@ export const DEFAULT_PDF_TEXTS: Required<PdfThemeTexts> = {
   yes: "Yes",
   no: "No",
   empty: "—",
-  pageOf: "Page {{page}} of {{pages}}",
+  pageOf: "Page {{$page}} of {{$pages}}",
   required: "*",
   stepOf: "Step {{n}} of {{total}}",
   attachmentDescription: "Submission data",

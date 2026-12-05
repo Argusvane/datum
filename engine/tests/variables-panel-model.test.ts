@@ -126,31 +126,31 @@ describe("the Variables panel's model", () => {
     // visual one is not, and the repeating section is not an answer to print.
     expect(refs(model.groups, "fields")).toEqual(["{{fullName}}", "{{applicant.email}}", "{{phone}}"]);
     expect(refs(model.groups, "collection:items")).toEqual([
-      "{{row.qty}}",
-      "{{rowNumber}}",
-      "{{rowIndex}}",
-      "{{rowCount}}"
+      "{{$row.qty}}",
+      "{{$rowNumber}}",
+      "{{$rowIndex}}",
+      "{{$rowCount}}"
     ]);
     expect(group(model.groups, "collection:items").note).toBe("Inside a repeat or a table bound to this section");
     // A nested section reaches the entry around it through the outer section's path.
     expect(refs(model.groups, "collection:lines")).toEqual([
-      "{{row.sku}}",
-      "{{rowNumber}}",
-      "{{rowIndex}}",
-      "{{rowCount}}",
-      "{{ancestor.items.qty}}"
+      "{{$row.sku}}",
+      "{{$rowNumber}}",
+      "{{$rowIndex}}",
+      "{{$rowCount}}",
+      "{{$ancestor.items.qty}}"
     ]);
     expect(group(model.groups, "collection:lines").entries[4]?.note).toBe("the enclosing Items entry");
-    expect(refs(model.groups, "page")).toEqual(["{{page}}", "{{pages}}"]);
+    expect(refs(model.groups, "page")).toEqual(["{{$page}}", "{{$pages}}"]);
     expect(group(model.groups, "page").note).toBe("In a header or footer only");
-    expect(refs(model.groups, "host")).toEqual(["{{host.key}}"]);
+    expect(refs(model.groups, "host")).toEqual(["{{$host.key}}"]);
   });
 
   it("lists what a print header or footer line reads in the Print workspace: value paths, the page tokens, the title, date and receipt, the host; no repeat's rows", () => {
     const model = buildVariablesModel(buildNestedTreeView(root()), "placeholders", { workspace: "print" });
     expect(model.groups.map((entry) => entry.id)).toEqual(["fields", "page", "print", "host"]);
     expect(refs(model.groups, "fields")).toEqual(["{{fullName}}", "{{applicant.email}}", "{{phone}}"]);
-    expect(refs(model.groups, "print")).toEqual(["{{title}}", "{{date}}", "{{receipt.reference}}"]);
+    expect(refs(model.groups, "print")).toEqual(["{{$title}}", "{{$date}}", "{{$receipt.reference}}"]);
     expect(model.intro).toContain("printed header or footer");
     // Any other workspace keeps the layout's own list.
     expect(
@@ -300,8 +300,8 @@ describe("a data grid in the Variables panel", () => {
 
     const placeholders = buildVariablesModel(buildNestedTreeView(gridRoot()), "placeholders");
     expect(refs(placeholders.groups, "collection:family.dependants").slice(0, 2)).toEqual([
-      "{{row.first}}",
-      "{{row.born}}"
+      "{{$row.first}}",
+      "{{$row.born}}"
     ]);
   });
 });

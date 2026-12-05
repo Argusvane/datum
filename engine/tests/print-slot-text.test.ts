@@ -45,31 +45,32 @@ const scope = (extra: Partial<PrintSlotScope> = {}): PrintSlotScope => ({
 
 describe("resolvePrintSlot", () => {
   it("reads the title and the day of printing", () => {
-    expect(resolvePrintSlot("{{title}}", scope())).toEqual([{ text: "Intake" }]);
-    expect(resolvePrintSlot("Printed {{ date }}", scope())).toEqual([{ text: "Printed March 15, 2026" }]);
+    expect(resolvePrintSlot("{{$title}}", scope())).toEqual([{ text: "Intake" }]);
+    expect(resolvePrintSlot("Printed {{ $date }}", scope())).toEqual([{ text: "Printed March 15, 2026" }]);
   });
 
   it("leaves the page counters to the printer", () => {
-    expect(resolvePrintSlot("Page {{page}} of {{pages}}", scope())).toEqual([
+    expect(resolvePrintSlot("Page {{$page}} of {{$pages}}", scope())).toEqual([
       { text: "Page " },
       { counter: "page" },
       { text: " of " },
       { counter: "pages" }
     ]);
     // A counter alone prints, whatever else is empty.
-    expect(resolvePrintSlot("{{receipt.missing}}{{page}}", scope())).toEqual([{ counter: "page" }]);
+    expect(resolvePrintSlot("{{$receipt.missing}}{{$page}}", scope())).toEqual([{ counter: "page" }]);
   });
 
-  it("reads the receipt, which shadows a field stored at receipt", () => {
-    expect(resolvePrintSlot("Ref {{receipt.reference}}", scope())).toEqual([{ text: "Ref GC-48213" }]);
-    expect(resolvePrintSlot("{{receipt.nested.at}}", scope())).toEqual([{ text: "desk 4" }]);
-    expect(resolvePrintSlot("{{receipt.reference}}", scope({ receipt: undefined }))).toBeUndefined();
+  it("reads the receipt under $receipt, apart from a field stored at receipt", () => {
+    expect(resolvePrintSlot("{{receipt}}", scope())).toEqual([{ text: "a field named receipt" }]);
+    expect(resolvePrintSlot("Ref {{$receipt.reference}}", scope())).toEqual([{ text: "Ref GC-48213" }]);
+    expect(resolvePrintSlot("{{$receipt.nested.at}}", scope())).toEqual([{ text: "desk 4" }]);
+    expect(resolvePrintSlot("{{$receipt.reference}}", scope({ receipt: undefined }))).toBeUndefined();
   });
 
   it("reads the host's context as the rules do", () => {
-    expect(resolvePrintSlot("{{host.office}} office", scope())).toEqual([{ text: "North office" }]);
-    expect(resolvePrintSlot("{{host.user.id}}", scope())).toEqual([{ text: "7" }]);
-    expect(resolvePrintSlot("{{host.office}}", scope({ hostContext: undefined }))).toBeUndefined();
+    expect(resolvePrintSlot("{{$host.office}} office", scope())).toEqual([{ text: "North office" }]);
+    expect(resolvePrintSlot("{{$host.user.id}}", scope())).toEqual([{ text: "7" }]);
+    expect(resolvePrintSlot("{{$host.office}}", scope({ hostContext: undefined }))).toBeUndefined();
   });
 
   it("reads a field's value path in the form scope", () => {
@@ -79,16 +80,16 @@ describe("resolvePrintSlot", () => {
   });
 
   it("prints strings and finite numbers only: an object, a list, a yes-or-no, null print nothing", () => {
-    expect(resolvePrintSlot("{{age}} / {{receipt.amount}}", scope())).toEqual([{ text: "36 / 12.5" }]);
+    expect(resolvePrintSlot("{{age}} / {{$receipt.amount}}", scope())).toEqual([{ text: "36 / 12.5" }]);
     for (const path of [
       "agree",
       "address",
       "pets",
-      "receipt.list",
-      "receipt.none",
-      "receipt.nested",
-      "receipt",
-      "host.user",
+      "$receipt.list",
+      "$receipt.none",
+      "$receipt.nested",
+      "$receipt",
+      "$host.user",
       "missing",
       "constructor",
       "toString"
@@ -102,12 +103,12 @@ describe("resolvePrintSlot", () => {
   it("omits a slot whose value placeholders are all empty, whatever words surround them, and keeps literal text", () => {
     expect(resolvePrintSlot("", scope())).toBeUndefined();
     expect(resolvePrintSlot("   ", scope())).toBeUndefined();
-    expect(resolvePrintSlot("{{missing}} {{host.missing}}", scope())).toBeUndefined();
-    expect(resolvePrintSlot("{{title}}", scope({ title: undefined }))).toBeUndefined();
-    expect(resolvePrintSlot("Ref: {{receipt.missing}}", scope())).toBeUndefined();
-    expect(resolvePrintSlot("Reference {{receipt.reference}}", scope({ receipt: undefined }))).toBeUndefined();
-    expect(resolvePrintSlot("Ref {{receipt.missing}} {{name}}", scope())).toEqual([{ text: "Ref  Ada" }]);
-    expect(resolvePrintSlot("Page {{page}} · {{receipt.missing}}", scope())).toEqual([
+    expect(resolvePrintSlot("{{missing}} {{$host.missing}}", scope())).toBeUndefined();
+    expect(resolvePrintSlot("{{$title}}", scope({ title: undefined }))).toBeUndefined();
+    expect(resolvePrintSlot("Ref: {{$receipt.missing}}", scope())).toBeUndefined();
+    expect(resolvePrintSlot("Reference {{$receipt.reference}}", scope({ receipt: undefined }))).toBeUndefined();
+    expect(resolvePrintSlot("Ref {{$receipt.missing}} {{name}}", scope())).toEqual([{ text: "Ref  Ada" }]);
+    expect(resolvePrintSlot("Page {{$page}} · {{$receipt.missing}}", scope())).toEqual([
       { text: "Page " },
       { counter: "page" },
       { text: " · " }
@@ -117,8 +118,8 @@ describe("resolvePrintSlot", () => {
   });
 
   it("keeps a value as plain text: braces in an answer are not read again", () => {
-    expect(resolvePrintSlot("{{name}}", scope({ values: { name: "{{host.office}}" } }))).toEqual([
-      { text: "{{host.office}}" }
+    expect(resolvePrintSlot("{{name}}", scope({ values: { name: "{{$host.office}}" } }))).toEqual([
+      { text: "{{$host.office}}" }
     ]);
   });
 });
@@ -178,8 +179,8 @@ describe("slots on the printed form", () => {
     const form = definition(fields, {
       title: "Intake",
       print: {
-        header: { start: "{{title}} — {{name}}", end: "{{host.office}}" },
-        footer: { start: "Printed {{date}}", end: "Ref {{receipt.reference}} · {{page}}" }
+        header: { start: "{{$title}} — {{name}}", end: "{{$host.office}}" },
+        footer: { start: "Printed {{$date}}", end: "Ref {{$receipt.reference}} · {{$page}}" }
       }
     });
     const runtime = runtimeOf(form, { hostContext: { office: "North" } });
@@ -200,7 +201,7 @@ describe("slots on the printed form", () => {
   });
 
   it("reads the day from the runtime when the call names none, in the print's locale", async () => {
-    const form = definition(fields, { title: "Intake", print: { footer: { start: "{{date}}" } } });
+    const form = definition(fields, { title: "Intake", print: { footer: { start: "{{$date}}" } } });
     const runtime = runtimeOf(form, { today: "2026-07-01" });
     expect(
       (await buildPrintModel(runtime, { render: { journeyKit: EagerJourneyRenderKit } })).page.footer.start
@@ -234,7 +235,7 @@ describe("slots on the printed form", () => {
 
   it("leaves a slot off the page when all it reads is empty", async () => {
     const form = definition(fields, {
-      print: { header: { start: "{{title}}", end: "{{receipt.reference}}" }, footer: { start: "", end: "{{page}}" } }
+      print: { header: { start: "{{$title}}", end: "{{$receipt.reference}}" }, footer: { start: "", end: "{{$page}}" } }
     });
     const model = await modelOf(runtimeOf(form));
     expect(model.page.header).toEqual({});
@@ -248,7 +249,7 @@ describe("slots on the printed form", () => {
   it("keeps a hostile value inert: one CSS string, nothing that closes the style element or the rule", async () => {
     const form = definition(fields, {
       title: "Intake",
-      print: { header: { start: "{{name}}", end: "{{receipt.note}}" }, footer: { start: "{{host.who}}" } }
+      print: { header: { start: "{{name}}", end: "{{$receipt.note}}" }, footer: { start: "{{$host.who}}" } }
     });
     const hostile = 'x"; } body { display:none } @page { @top-left { content: "y';
     const runtime = runtimeOf(form, {

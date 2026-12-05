@@ -91,7 +91,7 @@ next `validate()` or `submit()` replaces them (ADR 0052). A receipt — the conf
 (`["top"]` where the summary goes, the default; `["bottom"]` after the fields beside the button;
 or both), each text a `LocalizedText` worded for the locale, printed with the form, focus moved
 to it, cleared by the next `submit()`. The notice's `data` (plain JSON, `{ reference: "GC-48213" }`)
-is never drawn; a printed header or footer reads it as `{{receipt.reference}}`, and the built-in
+is never drawn; a printed header or footer reads it as `{{$receipt.reference}}`, and the built-in
 `confirmation` fills it from the delivery's reply (ADR 0174);
 `mode = "readonly"` keeps the answers as sent. `datum-change` reports a value once it has
 settled (ADR 0055): a typed one after `change-debounce` ms of quiet (300 by default) or when the
@@ -246,8 +246,8 @@ does while a rule hides it (`show`: as on screen, `always` with a "Complete only
 open. Word the default note with the `printOnlyIf` text key. The form root's `print` block says
 which versions a form offers (`renditions`, `defaultRendition`), the heading, the `scale`, a
 `header` and a `footer` with a `start` and an `end` line of text with `{{placeholders}}`
-(`{{title}}`, `{{date}}`, `{{page}}`, `{{pages}}`, `{{receipt.<path>}}`, `{{host.<path>}}`, a field's
-value path), and `journeyPageBreaks`. When a form offers more than one version, the form host's
+(the renderer's names carry a `$`: `{{$title}}`, `{{$date}}`, `{{$page}}`, `{{$pages}}`,
+`{{$receipt.<path>}}`, `{{$host.<path>}}`; a bare name is a field's value path), and `journeyPageBreaks`. When a form offers more than one version, the form host's
 Print button is a menu of them; `print({ rendition, page, locale })` picks one, and
 `preparePrintDocument(options)` builds the document without printing it. The builder's Print
 workspace (`features` token `print`) edits all of it beside a preview; `<datum-builder>.printTheme`

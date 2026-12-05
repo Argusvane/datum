@@ -392,3 +392,68 @@ describe("the follow-ups' rewrites", () => {
     );
   });
 });
+
+describe("a move that changes a component's data place moves what reads the data (#60)", () => {
+  it("out of a scoping container: the change announces the move, the scenarios can follow, one Undo puts it all back", () => {
+    const ctrl = make();
+    ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set applicant.email = "a@b.c"\n' }] });
+    const changes: BuilderChangeEvent[] = [];
+    ctrl.on("change", (event) => changes.push(event));
+    expect(ctrl.move("email", { parentId: "root", slotId: "content", index: 0 })).toBe(true);
+    expect(changes.at(-1)?.reason).toBe("move");
+    const moves = changes.at(-1)?.dataMoved;
+    expect(moves).toEqual([{ from: "applicant.email", to: "email" }]);
+    const next = moveValuePathsInTests(ctrl.tests(), moves!, [])!;
+    expect(next.scenarios[0]?.source).toContain("set email =");
+    expect(ctrl.followRename(moves![0]!, () => ctrl.setTests(next))).toBe(true);
+    ctrl.undo();
+    expect(ctrl.tests()?.scenarios[0]?.source).toContain("set applicant.email =");
+    expect(ctrl.snapshot().children?.content?.[0]?.id).toBe("applicant");
+    expect(ctrl.snapshot().children?.content?.[0]?.children?.content?.[0]?.id).toBe("email");
+  });
+
+  it("within the same data place: an ordinary move step, no move announced", () => {
+    const ctrl = make();
+    const changes: BuilderChangeEvent[] = [];
+    const mutations: BuilderMutationEvent[] = [];
+    ctrl.on("change", (event) => changes.push(event));
+    ctrl.on("mutation", (event) => mutations.push(event));
+    expect(ctrl.move("qty", { parentId: "items", slotId: "content", index: 0 })).toBe(true);
+    expect(changes.at(-1)?.dataMoved).toBeUndefined();
+    expect(mutations.at(-1)?.commandId).toBe("MOVE_COMPONENT");
+  });
+
+  it("out of a grid: the row rules that read the field's key read it where it went, in the move's step", () => {
+    const ctrl = make();
+    const changes: BuilderChangeEvent[] = [];
+    ctrl.on("change", (event) => changes.push(event));
+    expect(ctrl.move("sku", { parentId: "root", slotId: "content", index: 0 })).toBe(true);
+    expect(changes.at(-1)?.dataMoved).toEqual([{ from: "items[].sku", to: "sku" }]);
+    const qty = () => ctrl.snapshot().children?.content?.[2]?.children?.content?.[0]?.rules;
+    expect(qty()).toEqual({ requiredWhen: 'sku != ""' });
+    ctrl.undo();
+    expect(qtyRules(ctrl)).toEqual({ requiredWhen: 'row.sku != ""' });
+    expect(ctrl.canUndo()).toBe(false);
+  });
+});
+
+describe("a duplicated grid's row rules read the copy's keys (#59)", () => {
+  it("keyless row fields take their copies' ids as keys, and the copy's rules follow; the original's stay", () => {
+    const ctrl = make({ requiredWhen: 'row.sku != "" and row.qty > 0' });
+    const id = ctrl.duplicate("items");
+    expect(id).toBe("items_2");
+    const copy = ctrl.snapshot().children?.content?.[2];
+    expect(copy?.children?.content?.map((n) => n.id)).toEqual(["sku_2", "qty_2"]);
+    expect(copy?.children?.content?.[1]?.rules).toEqual({ requiredWhen: 'row.sku_2 != "" and row.qty_2 > 0' });
+    expect(qtyRules(ctrl)).toEqual({ requiredWhen: 'row.sku != "" and row.qty > 0' });
+  });
+
+  it("a row field with its own data key keeps its key, and the rules reading it stay", () => {
+    const ctrl = make();
+    ctrl.setProperty("sku", "dataKey", "code");
+    expect(qtyRules(ctrl)).toEqual({ requiredWhen: 'row.code != ""' });
+    ctrl.duplicate("items");
+    const copy = ctrl.snapshot().children?.content?.[2];
+    expect(copy?.children?.content?.[1]?.rules).toEqual({ requiredWhen: 'row.code != ""' });
+  });
+});

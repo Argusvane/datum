@@ -502,7 +502,7 @@ export function printModelOf(source: PrintSource, bindingTexts?: FormTextCatalog
   const pageNumber = text("printPageNumber");
   const slot = (template: string): PrintSlotPiece[] | undefined => resolvePrintSlot(template, source.slotScope);
   // The engine's page number line, in the print's words; worded as nothing, the bare counters.
-  const pageNumberLine = (): PrintSlotPiece[] | undefined => slot(pageNumber) ?? slot("{{page}} / {{pages}}");
+  const pageNumberLine = (): PrintSlotPiece[] | undefined => slot(pageNumber) ?? slot("{{$page}} / {{$pages}}");
   const slots = (start: PrintSlotPiece[] | undefined, end: PrintSlotPiece[] | undefined): PrintPageSlots => ({
     ...(start !== undefined ? { start } : {}),
     ...(end !== undefined ? { end } : {})

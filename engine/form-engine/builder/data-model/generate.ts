@@ -9,6 +9,8 @@ import { isReservedComponentId } from "../../core/tree/component-id.js";
 import { mappingFor, RADIO_MAX_OPTIONS } from "./mapping.js";
 import { printFormula } from "../formula/feel-print.js";
 import { asRecord } from "../../core/util/values.js";
+import { patternRefusal } from "../../core/schema/pattern-validity.js";
+import { kernelRegexNestingMax, kernelRegexPatternMax } from "../../core/expressions/compile.js";
 
 /**
  * Building components from a data model: each place in the data becomes the
@@ -198,7 +200,12 @@ class Generator {
       }
     }
     if (type === "text" || type === "textarea") {
-      if (node.pattern) {
+      // A pattern the kernel refuses is left out, with a note, as the assistant's import does: a
+      // model read from a schema has already left it out, but a model may come from elsewhere.
+      const refusal = node.pattern ? patternRefusal(node.pattern) : undefined;
+      if (refusal !== undefined) {
+        notes.push(this.patternNote(node.pattern!, refusal));
+      } else if (node.pattern) {
         configuration.pattern = node.pattern;
       }
       if (node.minLength !== undefined && node.minLength >= 1) {
@@ -260,6 +267,23 @@ class Generator {
     params: Record<string, number>
   ): DataModelNote {
     return { code, level: "warning", message: builderText(key, params, this.options.text) };
+  }
+
+  private patternNote(pattern: string, refusal: "tooLong" | "tooDeep" | "risky"): DataModelNote {
+    const text = this.options.text;
+    let message: string;
+    if (refusal === "tooLong") {
+      message = builderText(
+        "dataModel.pattern.tooLong",
+        { max: kernelRegexPatternMax().toLocaleString("en-US") },
+        text
+      );
+    } else if (refusal === "tooDeep") {
+      message = builderText("dataModel.pattern.tooDeep", { pattern, max: kernelRegexNestingMax() }, text);
+    } else {
+      message = builderText("dataModel.pattern.risky", { pattern }, text);
+    }
+    return { code: "pattern-refused", level: "warning", message };
   }
 
   public children(nodes: readonly DataModelNode[], parentKeys: readonly string[], inEntry: boolean): ComponentNode[] {

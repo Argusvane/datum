@@ -28,7 +28,9 @@ const PDF_MODE_CHUNK_BUDGET_KB = 65;
 // the registry beside the form's controller), the Step view's seams and their release when the
 // journey shown is removed, the dropping of a removed journey's translations, the findings card,
 // the Form fields panel's rows and the Try it map marks.
-const JOURNEY_MODE_CHUNK_BUDGET_KB = 67;
+// Raised to 69 for the unjudged Try it submit, the route-target and row-key fixes in the journey
+// designer and the bounded journey-map layout (67.0 KB measured), plus 2 KB.
+const JOURNEY_MODE_CHUNK_BUDGET_KB = 69;
 // The builder's PDF pipeline chunk: 69.1 KB measured with the PDF render caps, the attachment-name
 // and attachment-type checks, the decoded-length size check and the sniffer; lazy chunks get measured + 2.
 const PIPELINE_CHUNK_BUDGET_KB = 72;

@@ -667,3 +667,43 @@ describe("folded bounds that leave no value", () => {
     expect(read({ type: "number", allOf: [{ minimum: 5 }, { maximum: 5 }] })).toEqual([]);
   });
 });
+
+describe("an imported pattern the definition check would refuse", () => {
+  const deep = `${"(".repeat(16)}a${")".repeat(16)}`;
+  const schema = {
+    type: "object",
+    properties: {
+      email: { type: "string", pattern: "^\\S+@\\S+\\.\\S+$" },
+      long: { type: "string", pattern: "a".repeat(1990) },
+      deep: { type: "string", pattern: deep },
+      code: { type: "string", pattern: "^[A-Z]{2}\\d+$" }
+    }
+  };
+  const formRoot = (): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content: [] } });
+
+  it("is left out of what Replace builds, with a note on the place, as the assistant's import does", () => {
+    const model = dataModelFromJsonSchema(schema);
+    const replacement = planReplace(formRoot(), model, { hasType: all });
+    const patterns = Object.fromEntries(
+      replacement.nodes.map((node) => [node.id, (node.configuration as Record<string, unknown>).pattern])
+    );
+    expect(patterns).toEqual({ email: undefined, long: undefined, deep: undefined, code: "[A-Z]{2}\\d+" });
+    const notes = (path: string) => indexDataModel(model).get(path)?.notes ?? [];
+    expect(notes("email")).toEqual([
+      expect.objectContaining({ code: "pattern-refused", level: "warning", message: expect.stringMatching(/slow/) })
+    ]);
+    expect(notes("long")).toEqual([
+      expect.objectContaining({ code: "pattern-refused", message: expect.stringMatching(/2,000 characters/) })
+    ]);
+    expect(notes("deep")).toEqual([
+      expect.objectContaining({ code: "pattern-refused", message: expect.stringMatching(/16 levels/) })
+    ]);
+    expect(notes("code")).toEqual([]);
+  });
+
+  it("is left out with a note when a model hands one to the build directly", () => {
+    const [built] = generateComponents([place({ kind: "string", pattern: "(a+)+" })], { hasType: all }).components;
+    expect(built!.node.configuration).not.toHaveProperty("pattern");
+    expect(built!.notes).toEqual([expect.objectContaining({ code: "pattern-refused", level: "warning" })]);
+  });
+});

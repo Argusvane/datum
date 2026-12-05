@@ -196,11 +196,13 @@ a journey page's own fields read the catalog through the same context.
 ### 8. Exchange files and load-time reading
 
 - **A CSV language column is `lang:<code>`.** Only a prefixed header is a language on import, so an
-  unprefixed header (a Notes or Status column) is never one; JSON keeps a not-a-language guard for
-  keys such as `id` or `url`. A status of `stale` (CSV `status:<code>`, JSON `status`, XLIFF
-  `subState="datum:stale"`) is read on import: that translation is written flagged "Source
-  changed", since the file's `source` names only the current default. Every other status is
-  ignored.
+  unprefixed header (a Notes or Status column) is never one; JSON keeps a row's translations in a
+  `translations` object apart from the row's own keys, so every code is a language there (`key`,
+  Kupia, once overwrote the row's `key` column). A status of `stale` (CSV `status:<code>`, JSON
+  `status`, XLIFF `subState="datum:stale"`) is read on import: that translation is written flagged
+  "Source changed", since the file's `source` names only the current default. An XLIFF unit with a
+  segment in the `initial` state is left out and counted, since a tool pre-fills its target with the
+  source. Every other status is ignored.
 - **A CSV cell that looks like a formula** (it begins with `=`, `+`, `-`, `@`, tab, CR or LF, after any
   leading apostrophes) is written with one more leading apostrophe, and the importer takes one off any cell that matches.
 - **Locale keys are normalised at load.** A loaded map's keys that differ from a declared code only

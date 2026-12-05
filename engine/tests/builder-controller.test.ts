@@ -2320,10 +2320,12 @@ describe("copies, drafts, constraints, drops", () => {
     expect(node(c, "a").children).toBeUndefined();
   });
 
-  it("containers keep taking children, in slots they declare and in ones they leave open", () => {
+  it("containers keep taking children in the slots they declare, and refuse a slot they do not (#64)", () => {
     const c = make([text("a"), group("bx", "container", [])]);
     expect(c.move("a", { parentId: "bx", slotId: "content", index: 0 })).toBe(true);
-    expect(c.insertComponents([{ node: text("b"), parentId: "bx", slotId: "elsewhere" }]).ok).toBe(true);
+    const elsewhere = c.insertComponents([{ node: text("b"), parentId: "bx", slotId: "elsewhere" }]);
+    expect(elsewhere.ok).toBe(false);
+    expect(elsewhere.error).toMatch(/has no slot elsewhere/);
   });
 
   it("a form node is never placed under the root", () => {

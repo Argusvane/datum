@@ -1,15 +1,16 @@
 /**
  * The answers a printed form's header and footer read that the form has no field at. A slot's
- * placeholder that reads an answer (`printSlotReadsAnswer`: not the title, the date, the page
- * counters, the receipt or the host) reads it by value path alone, so one at a path no field's data
+ * placeholder that reads an answer (`printSlotReadsAnswer`: a bare name, never a `$` name such as
+ * the title, the date, the page counters, the receipt or the host) reads it by value path alone, so one at a path no field's data
  * reaches prints blank for good: a field deleted, or a data key changed while the slot was being
- * written. The Header & footer card says so under the slot. The slots are the reference index's
+ * written, or the printer's own name spelt without its `$` (`{{page}}` for `{{$page}}`, which
+ * the note suggests). The Header & footer card says so under the slot. The slots are the reference index's
  * (`collectFormReferences`), in the order the settings list them.
  *
  * Pure and static.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { scanPlaceholders } from "../../core/text/placeholders.js";
+import { rendererSpellingOf, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths } from "../../core/tree/data-scope.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
 import { renameValuePathByMove } from "../formula/rename.js";
@@ -21,6 +22,8 @@ export interface MissingPrintSlotBinding {
   slot: "start" | "end";
   /** The placeholder's path, as written. */
   name: string;
+  /** The printer's own name `name` spells without its `$` (`$page` for `page`), when it spells one. */
+  suggestion?: string;
 }
 
 /** Whether `path` is, or lies under, one of `paths` (an entry's index read as `[]`), as the slot's follow-up of a move reads it. */
@@ -59,7 +62,8 @@ export function missingPrintSlotBindings(root: ComponentNode): MissingPrintSlotB
     }
     const [, , band, slot] = reference.site.path as [string, string, "header" | "footer", "start" | "end"];
     for (const name of missingSlotPaths(reference.target.text as string, paths)) {
-      out.push({ band, slot, name });
+      const suggestion = rendererSpellingOf(name);
+      out.push({ band, slot, name, ...(suggestion !== undefined ? { suggestion } : {}) });
     }
   }
   return out;

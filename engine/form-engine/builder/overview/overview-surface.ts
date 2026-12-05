@@ -340,7 +340,14 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
           ...findings.filter((finding) => finding.layoutId === layout.id).map((finding) => finding.message),
           ...missing
             .filter((binding) => binding.layoutId === layout.id)
-            .map((binding) => w.text("overview.pdf.missingField", { name: binding.name }))
+            .map((binding) =>
+              binding.suggestion !== undefined
+                ? w.text("overview.pdf.missingPlaceholder", {
+                    placeholder: `{{${binding.placeholder}}}`,
+                    suggestion: `{{${binding.suggestion}}}`
+                  })
+                : w.text("overview.pdf.missingField", { name: binding.name })
+            )
         ];
         return this.cardHtml({
           index: layouts.length > 1 ? index + 1 : undefined,

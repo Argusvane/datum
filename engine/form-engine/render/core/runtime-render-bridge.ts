@@ -69,7 +69,7 @@ export interface RenderableRuntime {
   today?(): string;
   /**
    * What the rules' `host.` paths read (`FormRuntime.hostContext`): what a printed form's header
-   * and footer read as `{{host.<path>}}` too. Absent, `host.` reads nothing.
+   * and footer read as `{{$host.<path>}}` too. Absent, `host.` reads nothing.
    */
   hostContext?(): Record<string, unknown> | undefined;
   /** The runtime's event bus, where `renderFormPdf` publishes `PDF_SIGNED`; absent, nothing is published. */

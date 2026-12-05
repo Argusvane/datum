@@ -306,7 +306,7 @@ const REF_LAYOUT = {
       header: [],
       footer: [],
       body: [
-        { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }
+        { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{$page}} of {{$pages}} - DENIED" } }
       ]
     }
   }

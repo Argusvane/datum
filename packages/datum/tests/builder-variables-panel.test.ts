@@ -132,11 +132,11 @@ describe("the Variables panel", () => {
     const onLayout = refs(element);
     expect(onLayout).toContain("{{fullName}}");
     expect(onLayout).toContain("{{address.postcode}}");
-    expect(onLayout).toContain("{{row.qty}}");
-    expect(onLayout).toContain("{{rowNumber}}");
-    expect(onLayout).toContain("{{page}}");
-    expect(onLayout).toContain("{{pages}}");
-    expect(onLayout).toContain("{{host.key}}");
+    expect(onLayout).toContain("{{$row.qty}}");
+    expect(onLayout).toContain("{{$rowNumber}}");
+    expect(onLayout).toContain("{{$page}}");
+    expect(onLayout).toContain("{{$pages}}");
+    expect(onLayout).toContain("{{$host.key}}");
     expect(onLayout).not.toContain("fullName");
     expect(onLayout.some((ref) => ref.startsWith("sum("))).toBe(false);
 

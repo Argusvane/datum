@@ -77,7 +77,7 @@ export interface DefaultPdfLayoutOptions {
    */
   footerHeight?: number | undefined;
   /**
-   * The footer's page-count wording (the PDF theme's `pageOf`, `{{page}}` and `{{pages}}`
+   * The footer's page-count wording (the PDF theme's `pageOf`, `{{$page}}` and `{{$pages}}`
    * filled when the page is drawn); absent, the engine's own.
    */
   pageOf?: LocalizedText | undefined;

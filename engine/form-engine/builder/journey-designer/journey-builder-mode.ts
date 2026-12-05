@@ -3706,7 +3706,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         return (journey?.runtime ?? plain()) as RenderHostRuntime;
       },
       answers: () => (journey?.runtime ? journey.answers() : plainAnswers()),
-      submit: async () => (await started())?.submit() ?? { problems: [] },
+      // No journey to check it against (it could not load, or the run ended): no verdict.
+      submit: async () => (await started())?.submit() ?? { problems: [], unjudged: true as const },
       check: async () => (await started())?.check() ?? [],
       refresh: () => journey?.refresh(),
       restart: () => journey?.restart(),

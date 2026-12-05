@@ -440,6 +440,16 @@ function optionLabel(path: string, value: string, context: WordContext): string 
     : undefined;
 }
 
+/**
+ * Appends `items` to `target` one by one: `push(...items)` passes each item as an argument, and
+ * a formula of 100,000 terms gives arrays that overflow the stack that way.
+ */
+function pushAll<T>(target: T[], items: readonly T[]): void {
+  for (const item of items) {
+    target.push(item);
+  }
+}
+
 /** Every function name called anywhere in `expression`. An explicit stack: a left-folded chain of thousands of terms is as deep as it is long. */
 function callNamesIn(expression: unknown, out: Set<string> = new Set()): Set<string> {
   const stack: unknown[] = [expression];
@@ -449,14 +459,14 @@ function callNamesIn(expression: unknown, out: Set<string> = new Set()): Set<str
       continue;
     }
     if (Array.isArray(entry)) {
-      stack.push(...entry);
+      pushAll(stack, entry);
       continue;
     }
     const node = entry as Record<string, unknown>;
     if (node.kind === "call" && typeof node.name === "string") {
       out.add(node.name);
     }
-    stack.push(...Object.values(node));
+    pushAll(stack, Object.values(node));
   }
   return out;
 }
@@ -721,7 +731,7 @@ function clausesTokens(join: "and" | "or", clauses: Clause[], context: WordConte
     if (index > 0) {
       tokens.push({ kind: "word", text: joinWord });
     }
-    tokens.push(...clauseTokens(clause, context));
+    pushAll(tokens, clauseTokens(clause, context));
   });
   return tokens;
 }
@@ -787,7 +797,7 @@ function templateTokens(key: BuilderTextKey, fill: SlotFill, context: WordContex
     if (value === undefined) {
       tokens.push({ kind: "word", text: `{${part.slot}}` });
     } else if (Array.isArray(value)) {
-      tokens.push(...value);
+      pushAll(tokens, value);
     } else {
       tokens.push(value);
     }
@@ -836,7 +846,7 @@ function branchesTokens(node: IfExpression, context: WordContext): LogicToken[] 
         )
       });
     }
-    tokens.push(...part);
+    pushAll(tokens, part);
   });
   return tokens;
 }
@@ -1857,6 +1867,33 @@ export function buildLogicModel(root: ComponentNode, options: LogicModelOptions 
   return buildLogicModelIn(createWordContext(root, options), root, options);
 }
 
+/**
+ * A model with no rules and one error saying why: what a surface shows when building the model
+ * failed, so one rule past what the model can read never takes the panel down with it.
+ */
+export function failedLogicModel(
+  error: unknown,
+  text: { locale?: string | undefined; catalog?: BuilderTextCatalog | undefined } = {}
+): LogicModel {
+  const counts = Object.fromEntries(FILTER_IDS.map((filter) => [filter, 0])) as Record<LogicFilterId, number>;
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    rules: [],
+    counts,
+    groups: [],
+    steps: [],
+    diagnostics: [
+      {
+        code: "model-failed",
+        severity: "error",
+        message: builderText("logic.diag.modelFailed", { message }, text),
+        ruleIds: []
+      }
+    ],
+    journeys: []
+  };
+}
+
 /** The model and its words from one word context (the Logic surface paints with both). */
 export function buildLogicModelAndWords(
   root: ComponentNode,
@@ -1887,10 +1924,10 @@ function buildLogicModelIn(context: WordContext, root: ComponentNode, options: L
   }
   const journeys = options.journeys ?? (options.definition !== undefined ? readJourneys(options.definition) : []);
   for (const journey of journeys) {
-    rules.push(...journeyRules(journey, context, options.journeysEditable === true));
+    pushAll(rules, journeyRules(journey, context, options.journeysEditable === true));
   }
   if (options.definition !== undefined) {
-    rules.push(...pdfRules(options.definition, context));
+    pushAll(rules, pdfRules(options.definition, context));
   }
 
   const counts = Object.fromEntries(FILTER_IDS.map((filter) => [filter, 0])) as Record<LogicFilterId, number>;

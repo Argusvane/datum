@@ -17,6 +17,8 @@ export interface ControllerInternals {
   checkCssClassesFor: BuilderController["checkCssClassesFor"];
   chosenBindingObject: BuilderController["chosenBindingObject"];
   claimedIdError: BuilderController["claimedIdError"];
+  reservedIdError: BuilderController["reservedIdError"];
+  readonly definitionBudget: BuilderController["definitionBudget"];
   claimedIds: BuilderController["claimedIds"];
   readonly claimedIdsHook: BuilderController["claimedIdsHook"];
   commitDraft: BuilderController["commitDraft"];

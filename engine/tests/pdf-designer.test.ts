@@ -362,7 +362,7 @@ describe("createPdfDesigner", () => {
     controller.setProperty(fieldId!, "componentId", "firstName");
     controller.add(PDF_TEXT_COMPONENT_TYPE, "document", "footer");
     const textId = controller.snapshot().children?.footer?.[0]?.id;
-    controller.setProperty(textId!, "text", "Page {{page}} of {{pages}}");
+    controller.setProperty(textId!, "text", "Page {{$page}} of {{$pages}}");
     controller.add(PDF_TABLE_COMPONENT_TYPE, "document", "body");
 
     const canvas = await mountDesignerCanvas(controller);
@@ -377,7 +377,7 @@ describe("createPdfDesigner", () => {
       canvas.root.querySelector<HTMLInputElement>('[data-bound="firstName"] .datum-pdf-field__preview input')?.value
     ).toBe("Ada");
     canvas.unmount();
-    expect(html).toContain('<span class="datum-pdf-token">{{page}}</span>');
+    expect(html).toContain('<span class="datum-pdf-token">{{$page}}</span>');
     expect(html).toContain('<table class="datum-pdf-table datum-pdf-table--all"');
     expect(html).toContain('data-cell="r2c2"');
 

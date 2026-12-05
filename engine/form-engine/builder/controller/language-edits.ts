@@ -5,7 +5,11 @@
  * `languages` tool call the actions, never these directly, so a language list and the map
  * cannot drift apart.
  */
-import { kernelStructureLocaleMax } from "../../core/expressions/definition-structure.js";
+import {
+  kernelStructureLimits,
+  kernelStructureLocaleMax,
+  kernelStructureMessage
+} from "../../core/expressions/definition-structure.js";
 import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
 import {
   declaredDefaultLocale,
@@ -36,7 +40,8 @@ export type LanguageCodeIssue =
   | { code: "empty" }
   | { code: "pattern"; value: string }
   | { code: "tooLong"; value: string; max: number }
-  | { code: "taken"; value: string };
+  | { code: "taken"; value: string }
+  | { code: "tooMany"; max: number };
 
 /** Why `code` cannot be added as a new language, or `undefined` when it can. */
 export function languageCodeIssue(
@@ -55,13 +60,24 @@ export function languageCodeIssue(
   if (trimmed.length > kernelStructureLocaleMax()) {
     return { code: "tooLong", value: trimmed, max: kernelStructureLocaleMax() };
   }
-  if (supportedLocaleEntries(config).some((entry) => entry.code.toLowerCase() === trimmed.toLowerCase())) {
+  const entries = supportedLocaleEntries(config);
+  if (entries.some((entry) => entry.code.toLowerCase() === trimmed.toLowerCase())) {
     return { code: "taken", value: trimmed };
+  }
+  // The most a form may support (`kernelStructureLimits().locales`), which a server check refuses
+  // as `localization.tooMany`.
+  const max = kernelStructureLimits().locales;
+  if (entries.length >= max) {
+    return { code: "tooMany", max };
   }
   return undefined;
 }
 
-/** {@link languageCodeIssue} in English, for the agent's tool, whose messages are English. */
+/**
+ * {@link languageCodeIssue} in English, for the agent's tool, whose messages are English; and a
+ * language past the most a form may support (`kernelStructureLimits().locales`, which a server
+ * check refuses as `localization.tooMany`), which every route that adds a language reads here.
+ */
 export function languageCodeProblem(code: string, config: LocalizationConfiguration | undefined): string | undefined {
   const issue = languageCodeIssue(code, config);
   return issue === undefined ? undefined : languageCodeIssueEnglish(issue);
@@ -77,6 +93,8 @@ function languageCodeIssueEnglish(issue: LanguageCodeIssue): string {
       return `"${issue.value}" is longer than ${issue.max} characters.`;
     case "taken":
       return `"${issue.value}" is already one of the form's languages.`;
+    case "tooMany":
+      return kernelStructureMessage("localization.tooMany", issue.max);
   }
 }
 

@@ -71,6 +71,7 @@ export const LOGIC_EN = {
   "logic.diag.choiceNonText":
     '{target}\'s {rule} compares {field} with {value}, which is not text, but {field} stores its options as text, so the two are never equal. Write "{value}" to compare with an option.',
   "logic.diag.showThem": "Show them",
+  "logic.diag.modelFailed": "The rules could not be listed, so none are shown: {message}",
   // The rule keys as the findings name them.
   "logic.ruleName.visibleWhen": "visibility rule",
   "logic.ruleName.enabledWhen": "enabled rule",

@@ -65,6 +65,7 @@ import {
   supportedLocaleCodes
 } from "../../core/localization/supported-locales.js";
 import { defaultFormText } from "../../core/localization/form-texts.js";
+import { rendererSpellingOf } from "../../core/text/placeholders.js";
 import { loadTestsPanel } from "../web-component/tests-panel-loader.js";
 import { missingSlotPaths, printValuePaths } from "./print-slot-bindings.js";
 import {
@@ -882,10 +883,29 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   /** A slot's note naming the answers it reads that no field holds (`missingSlotPaths`), hidden when there are none. */
   private paintSlotMissing(note: HTMLElement, names: readonly string[]): void {
     note.hidden = names.length === 0;
-    note.textContent =
-      names.length === 0
-        ? ""
-        : this.t("printing.slot.missing", { names: names.map((name) => `{{${name}}}`).join(", ") });
+    note.textContent = names.length === 0 ? "" : this.slotMissingText(names);
+  }
+
+  /**
+   * What a slot's note says of the placeholders it reads that no field holds: the field paths
+   * together, and each that spells one of the printer's own names without its `$`
+   * (`{{page}}` for `{{$page}}`) with the name it may mean.
+   */
+  private slotMissingText(names: readonly string[]): string {
+    const plain = names.filter((name) => rendererSpellingOf(name) === undefined);
+    const sentences =
+      plain.length > 0
+        ? [this.t("printing.slot.missing", { names: plain.map((name) => `{{${name}}}`).join(", ") })]
+        : [];
+    for (const name of names) {
+      const suggestion = rendererSpellingOf(name);
+      if (suggestion !== undefined) {
+        sentences.push(
+          this.t("printing.slot.missingRenderer", { name: `{{${name}}}`, suggestion: `{{${suggestion}}}` })
+        );
+      }
+    }
+    return sentences.join(" ");
   }
 
   /** The scale box's problem and its `aria-invalid`, read from what the box holds now (typed, or the form's value taken in place). */
@@ -952,7 +972,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
           <div class="slot-head"><label for="${domId}">${esc(label)}</label>
             <span class="badge" data-print-slot-default="${id}">${esc(this.t("printing.slot.default"))}</span></div>
           <input type="text" id="${domId}" data-print-slot="${id}" value="${esc(slot.value)}" spellcheck="false" autocomplete="off" aria-describedby="${domId}-missing" />
-          <p class="note" data-tone="warning" id="${domId}-missing" data-print-slot-missing="${id}" role="status"${missing.length === 0 ? " hidden" : ""}>${missing.length === 0 ? "" : esc(this.t("printing.slot.missing", { names: missing.map((name) => `{{${name}}}`).join(", ") }))}</p>
+          <p class="note" data-tone="warning" id="${domId}-missing" data-print-slot-missing="${id}" role="status"${missing.length === 0 ? " hidden" : ""}>${missing.length === 0 ? "" : esc(this.slotMissingText(missing))}</p>
           <div class="slot-tools">
             <span class="insert" data-print-insert-wrap="${id}">
               <button type="button" class="btn small" data-print-insert="${id}" aria-haspopup="menu" aria-expanded="false" aria-controls="${domId}-insert" aria-label="${esc(insertLabel)}">${esc(this.t("printing.insert.button"))} <span aria-hidden="true">▾</span></button>
@@ -2025,7 +2045,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     return { runtime, session: false };
   }
 
-  /** The host values Try it's Settings give (preview state, never the form's): what `{{host.<key>}}` prints on the sheet. */
+  /** The host values Try it's Settings give (preview state, never the form's): what `{{$host.<key>}}` prints on the sheet. */
   private applyHostContext(runtime: RenderHostRuntime): void {
     const target = runtime as { setHostContext?(context: Record<string, unknown> | undefined): void };
     try {

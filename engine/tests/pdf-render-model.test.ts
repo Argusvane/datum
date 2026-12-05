@@ -372,7 +372,7 @@ describe("buildPdfRenderModel — authored layout", () => {
           {
             id: "h",
             type: "pdf-text",
-            configuration: { text: "{{firstName}} — page {{page}}/{{pages}}", variant: "muted" }
+            configuration: { text: "{{firstName}} — page {{$page}}/{{$pages}}", variant: "muted" }
           }
         ],
         body: [
@@ -396,7 +396,7 @@ describe("buildPdfRenderModel — authored layout", () => {
                       {
                         id: "rt",
                         type: "pdf-text",
-                        configuration: { text: "{{rowNumber}}. {{row.sku}} × {{row.qty}}" }
+                        configuration: { text: "{{$rowNumber}}. {{$row.sku}} × {{$row.qty}}" }
                       },
                       {
                         id: "rf",
@@ -413,7 +413,7 @@ describe("buildPdfRenderModel — authored layout", () => {
                   children: {
                     r1c1: [{ id: "th1", type: "pdf-text", configuration: { text: "SKU", variant: "label" } }],
                     r1c2: [{ id: "th2", type: "pdf-text", configuration: { text: "Qty", variant: "label" } }],
-                    r2c1: [{ id: "td1", type: "pdf-text", configuration: { text: "{{row.sku}}" } }],
+                    r2c1: [{ id: "td1", type: "pdf-text", configuration: { text: "{{$row.sku}}" } }],
                     r2c2: [{ id: "td2", type: "pdf-field", configuration: { componentId: "qty", hideLabel: true } }]
                   }
                 }
@@ -436,7 +436,7 @@ describe("buildPdfRenderModel — authored layout", () => {
             id: "box",
             type: "pdf-box",
             configuration: { fill: "#eeeeee", anchor: { page: "first", x: 400, y: 20, width: 150, height: 60 } },
-            children: { content: [{ id: "bx", type: "pdf-text", configuration: { text: "Ref {{host.reference}}" } }] }
+            children: { content: [{ id: "bx", type: "pdf-text", configuration: { text: "Ref {{$host.reference}}" } }] }
           },
           { id: "missing", type: "pdf-field", configuration: { componentId: "nope" } },
           {
@@ -1337,7 +1337,7 @@ describe("buildPdfRenderModel — skipWhenEmpty", () => {
       table(
         "rows",
         { collectionPath: "nothing", skipWhenEmpty: true },
-        { r1c1: [text("c1", "Caption")], r2c1: [text("cell", "{{row.sku}}")] }
+        { r1c1: [text("c1", "Caption")], r2c1: [text("cell", "{{$row.sku}}")] }
       ),
       table(
         "fixed",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildInspectorModel } from "../form-engine/builder/property-editor/inspector-model.js";
+import { buildInspectorModel, valueMapWith } from "../form-engine/builder/property-editor/inspector-model.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import {
   PRINT_OPTION_FIELDS,
@@ -522,5 +522,25 @@ describe("buildInspectorModel", () => {
     expect(drawn(flat, "a")).toEqual(["kind"]);
     expect(drawn(sectioned, "b")).toEqual(["kind", "extra"]);
     expect(drawn(flat, "b")).toEqual(["kind", "extra"]);
+  });
+});
+
+describe("valueMapWith and a __proto__ entry", () => {
+  it("writes a __proto__ key as an entry of its own, never the prototype", () => {
+    const next = valueMapWith({ a: "x" }, "__proto__", "y");
+    expect(next).toEqual(JSON.parse('{"a":"x","__proto__":"y"}'));
+    expect(Object.hasOwn(next!, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(next)).toBe(Object.prototype);
+  });
+
+  it("keeps a stored __proto__ entry when another row is edited", () => {
+    const stored = JSON.parse('{"__proto__":"y","a":"x"}') as Record<string, string>;
+    const next = valueMapWith(stored, "a", "z");
+    expect(Object.hasOwn(next!, "__proto__")).toBe(true);
+    expect(Object.entries(next!)).toEqual([
+      ["__proto__", "y"],
+      ["a", "z"]
+    ]);
+    expect(Object.getPrototypeOf(next)).toBe(Object.prototype);
   });
 });

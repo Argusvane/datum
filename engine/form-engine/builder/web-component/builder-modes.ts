@@ -317,8 +317,12 @@ export interface BuilderTrySession {
   readonly runtime: RenderHostRuntime;
   /** The answers as a submission carries them (kernel JSON): the Try panel's data and checks. */
   answers(): Record<string, unknown>;
-  /** The form's Submit, validated the session's way (a journey jumps to the first page with a problem). */
-  submit(): Promise<{ problems: TryCheckProblem[] }>;
+  /**
+   * The form's Submit, validated the session's way (a journey jumps to the first page with a
+   * problem). `unjudged` when the checks came to no verdict (they threw, the runtime was replaced
+   * meanwhile): Try it then goes no further, as for a submission that could not be sent.
+   */
+  submit(): Promise<{ problems: TryCheckProblem[]; unjudged?: true }>;
   /** Check now and Check as answers change, without moving. Absent: the browser's field checks over {@link answers}. */
   check?(): Promise<TryCheckProblem[]>;
   /** What the session runs changed (a live edit of the journey): it catches up. */

@@ -88,6 +88,20 @@ describe("renamePathsInFormula", () => {
     const text = "other > 1";
     expect(renamePathsInFormula(text, "amount", "total")).toBe(text);
   });
+
+  it("keeps the backticks where the bare new id would join the text beside it", () => {
+    expect(renamePathsInFormula("`qty`-1", "qty", "amount")).toBe("`amount`-1");
+    expect(renamePathsInFormula("`x`-y", "x", "z")).toBe("`z`-y");
+    expect(renamePathsInFormula("`a`and b", "a", "c")).toBe("`c`and b");
+    // The join can come from before the path as well.
+    expect(renamePathsInFormula("y-`x`", "x", "z")).toBe("y-`z`");
+    // Each keeps its meaning: the rewritten formula reads the renamed path where the old one read the old.
+    expect(formulaReadsField(renamePathsInFormula("`qty`-1", "qty", "amount"), "amount")).toBe(true);
+    expect(formulaReadsField(renamePathsInFormula("`qty`-1", "qty", "amount"), "amount-1")).toBe(false);
+    // Where nothing joins, the bare spelling is still preferred.
+    expect(renamePathsInFormula("`qty` - 1", "qty", "amount")).toBe("amount - 1");
+    expect(renamePathsInFormula("(`qty`)*2", "qty", "amount")).toBe("(amount)*2");
+  });
 });
 
 describe("renameInRuleSource", () => {

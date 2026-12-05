@@ -251,18 +251,21 @@ export async function planFromData(
   }
   const placed: ComponentNode[] = mode === "add" ? entries.map((entry) => entry.node) : nodes;
 
-  // Risky patterns: the importer's `patternForForm` never ran the kernel's check.
+  // Risky patterns: the importer's `patternForForm` leaves out one the kernel's check refuses,
+  // with a `pattern-refused` note on its place; any that still reaches a node is dropped here.
   const dropped = dropRiskyPatterns(placed);
   const warnings: string[] = [];
   const notes: string[] = model.notes.map((note) => note.message);
-  if (dropped.size > 0) {
-    for (const entry of comparison.entries) {
-      const pattern = entry.incoming?.pattern;
-      if (pattern !== undefined && dropped.has(pattern) && (mode === "replace" || entry.status === "new")) {
-        const sentence = `pattern dropped on ${entry.path}: the risky-pattern check refuses it`;
-        warnings.push(sentence);
-        notes.push(sentence);
-      }
+  for (const entry of comparison.entries) {
+    const incoming = entry.incoming;
+    if (incoming === undefined || (mode !== "replace" && entry.status !== "new")) {
+      continue;
+    }
+    const refused = incoming.notes?.some((note) => note.code === "pattern-refused") === true;
+    if (refused || (incoming.pattern !== undefined && dropped.has(incoming.pattern))) {
+      const sentence = `pattern dropped on ${entry.path}: the risky-pattern check refuses it`;
+      warnings.push(sentence);
+      notes.push(sentence);
     }
   }
 

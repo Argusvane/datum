@@ -22,8 +22,8 @@ describe("readPrintConfiguration", () => {
       titleOnFirstPage: true,
       scale: 1,
       journeyPageBreaks: false,
-      header: { start: "{{title}}", end: "" },
-      footer: { start: "{{title}}", end: undefined }
+      header: { start: "{{$title}}", end: "" },
+      footer: { start: "{{$title}}", end: undefined }
     };
     expect(DEFAULT_PRINT_CONFIGURATION).toEqual(expected);
     for (const configuration of [
@@ -45,7 +45,7 @@ describe("readPrintConfiguration", () => {
     a.renditions.push("blank");
     const b = readPrintConfiguration({ print: {} });
     expect(b.scale).toBe(1);
-    expect(b.header.start).toBe("{{title}}");
+    expect(b.header.start).toBe("{{$title}}");
     expect(b.renditions).toEqual(["answers"]);
     expect(DEFAULT_PRINT_CONFIGURATION.scale).toBe(1);
     expect(Object.isFrozen(DEFAULT_PRINT_CONFIGURATION.header)).toBe(true);
@@ -67,29 +67,29 @@ describe("readPrintConfiguration", () => {
     expect(
       readPrintConfiguration({
         print: {
-          header: { start: "", end: "Ref {{receipt.reference}}" },
-          footer: { start: "{{date}}", end: "{{page}}" }
+          header: { start: "", end: "Ref {{$receipt.reference}}" },
+          footer: { start: "{{$date}}", end: "{{$page}}" }
         }
       })
     ).toMatchObject({
-      header: { start: "", end: "Ref {{receipt.reference}}" },
-      footer: { start: "{{date}}", end: "{{page}}" }
+      header: { start: "", end: "Ref {{$receipt.reference}}" },
+      footer: { start: "{{$date}}", end: "{{$page}}" }
     });
     expect(
       readPrintConfiguration({ print: { header: { start: 5, end: null }, footer: { start: ["x"], end: false } } })
     ).toMatchObject({
-      header: { start: "{{title}}", end: "" },
-      footer: { start: "{{title}}", end: undefined }
+      header: { start: "{{$title}}", end: "" },
+      footer: { start: "{{$title}}", end: undefined }
     });
     // A slot left out keeps its default beside one written.
-    expect(readPrintConfiguration({ print: { footer: { end: "" } } }).footer).toEqual({ start: "{{title}}", end: "" });
+    expect(readPrintConfiguration({ print: { footer: { end: "" } } }).footer).toEqual({ start: "{{$title}}", end: "" });
     expect(readPrintConfiguration({ print: { footer: { start: "" } } }).footer).toEqual({ start: "", end: undefined });
   });
 
   it("reads the old switches as no band at all: the defaults, no shim", () => {
     const old = readPrintConfiguration({ print: { header: false, footer: true, pageNumbers: false } });
-    expect(old.header).toEqual({ start: "{{title}}", end: "" });
-    expect(old.footer).toEqual({ start: "{{title}}", end: undefined });
+    expect(old.header).toEqual({ start: "{{$title}}", end: "" });
+    expect(old.footer).toEqual({ start: "{{$title}}", end: undefined });
     expect(old).not.toHaveProperty("pageNumbers");
   });
 

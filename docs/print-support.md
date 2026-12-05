@@ -73,7 +73,7 @@ a `print` block, edited in the builder's **Print** workspace (the `print` token 
     "print": {
       "renditions": ["answers", "blank"],
       "scale": 0.8,
-      "footer": { "end": "Page {{page}} of {{pages}} - {{date}}" }
+      "footer": { "end": "Page {{$page}} of {{$pages}} - {{$date}}" }
     }
   }
 }
@@ -95,29 +95,42 @@ puts nothing there. Text between `{{` and `}}` is read as it prints:
 
 | Placeholder | Prints |
 |---|---|
-| `{{title}}` | The form's title, in the print's language |
-| `{{date}}` | The day of printing, in the print's language |
-| `{{page}}`, `{{pages}}` | The page number and the page count |
-| `{{receipt.<path>}}` | A value from the receipt the page showed after delivery (below) |
-| `{{host.<path>}}` | A value from the host context the page gave the form |
-| any other path | A field's answer, by the path it is stored at, as the printed copy reads it: a value hidden by a rule is left out, and a blank form reads none |
+| `{{$title}}` | The form's title, in the print's language |
+| `{{$date}}` | The day of printing, in the print's language |
+| `{{$page}}`, `{{$pages}}` (or `{{$pageNumber}}`, `{{$pageCount}}`) | The page number and the page count |
+| `{{$receipt.<path>}}` | A value from the receipt the page showed after delivery (below) |
+| `{{$host.<path>}}` | A value from the host context the page gave the form |
+| any other path (no `$`) | A field's answer, by the path it is stored at, as the printed copy reads it: a value hidden by a rule is left out, and a blank form reads none |
+
+**The `$` names.** Every name the renderer supplies starts with `$`, which no field id can hold,
+so a bare name always reads a field (#92): `{{page}}` reads a field stored at `page`, and
+`{{host.office}}` one stored at `host.office`. The page counters and `{{$host.<path>}}` are read
+in a PDF layout's text too, with the PDF's own `{{$row…}}` names (`docs/pdf-rendering.md`);
+`{{$title}}`, `{{$date}}` and `{{$receipt.<path>}}` are print's alone. The spellings before the
+sigil (`{{title}}`, `{{date}}`, `{{page}}`, `{{pages}}`, `{{pageNumber}}`, `{{pageCount}}`,
+`{{receipt.<path>}}`, `{{host.<path>}}`) are not read as the renderer's names any more, with no
+fallback (a pre-1.0 contract change): each is a field path, and prints nothing when no field is
+stored there. The Print workspace's Header & footer card says so under the line and suggests
+the `$` spelling: "`{{page}}` names no field; the page number is `{{$page}}`".
+A rename in the builder rewrites a line's bare field paths, the line's translations in the
+form's translation map with it, and never touches a `$` name.
 
 Placeholders are paths, never formulas. Only a string or a finite number prints, as plain text;
 a missing value, an object, a list or a boolean prints nothing. A line with no placeholders
 prints its text. A line with placeholders is left off the page when every one of them is empty,
 whatever words surround them (a page counter always counts as present), so
-`Reference {{receipt.reference}}` prints nothing until a receipt exists, and a lone `{{title}}`
+`Reference {{$receipt.reference}}` prints nothing until a receipt exists, and a lone `{{$title}}`
 on an untitled form prints no band. The line is translated
 with the rest of the form's text (the Languages workspace lists it under Print). An empty line
 prints nothing, and a line left to its default prints the default, in every language: only a line
 the author wrote is translated, and emptying or resetting one removes its translations. The default page
-number line is the form text `printPageNumber` ("Page {{page}} of {{pages}}"). A line is a
+number line is the form text `printPageNumber` ("Page {{$page}} of {{$pages}}"). A line is a
 `@page` margin box, so it is Chromium's (section 3).
 
-`host.` and `receipt.` are two scopes. The host context is part of the form's scope and drives its
+`$host.` and `$receipt.` are two scopes. The host context is part of the form's scope and drives its
 rules while it is filled. The receipt exists after delivery and never reaches the rules; it is read
-by print alone, and `{{receipt.reference}}` is always the receipt's even when the form stores an
-answer at `receipt`.
+by print alone, and `{{$receipt.reference}}` is always the receipt's; an answer the form stores
+at `receipt` is `{{receipt.reference}}`.
 
 ### The receipt
 
@@ -298,7 +311,7 @@ Details:
 
 The builder's Print workspace shows the settings beside the printed form. On the left is a column of cards: the copies offered and
 the default, the title and the scale, the four header and footer lines with an Insert button that
-opens a menu of placeholders (a button for each, as the builder's other action menus), the components that set how they print with the switch for journey
+opens a menu of placeholders (a button for each, as the builder's other action menus: `{{$title}}`, the page counters, `{{$date}}`, the receipt's `{{$receipt.<path>}}` and the fields by value path), the components that set how they print with the switch for journey
 page breaks, and a Preview card. On the right is one continuous sheet under a bar with the copy
 shown, the page estimate, the zoom and the test page.
 
@@ -321,7 +334,7 @@ shown, the page estimate, the zoom and the test page.
   receipt placeholders read. None of these is saved in the definition, the history or a draft. With
   no sample, a field placeholder reads nothing, as on a blank form. A form that opens as a journey
   is drawn from a journey runtime of the workspace's own (`BuilderMode.printSession`), from the
-  sample answers alone; Try it's own run is never touched. A line's `{{host.<path>}}` reads the
+  sample answers alone; Try it's own run is never touched. A line's `{{$host.<path>}}` reads the
   host values given in Try it's Settings.
 - **A test page uses the real path.** **Print a test page** calls `print()` with the chosen copy,
   paper and language, so the document goes through the `datum-print` event, the frame and the

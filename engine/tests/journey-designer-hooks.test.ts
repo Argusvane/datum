@@ -270,6 +270,40 @@ describe("the Journeys designer's inspector", () => {
     expect(choices?.[1]).toEqual({ value: "journey-page_2", label: "Missing step “q”" });
   });
 
+  it("forgets the missing step a file named once the author picks a page, so a later blank pick means no target", () => {
+    const { designer, controller, pageIds } = designFor({
+      id: "j",
+      pages: [
+        { id: "a", components: ["fullName"], routes: [{ when: methodIs("phone"), to: "ghost" }] },
+        { id: "b", components: ["notes"] }
+      ]
+    });
+    const route = (): ComponentNode => pageNode(controller, 0).children?.[JOURNEY_ROUTES_SLOT]?.[0] as ComponentNode;
+    const routeId = route().id;
+    const written = (): Journey | undefined => designer.journeyFromTree(controller.snapshot(), "j", { pageIds });
+    expect(written()?.pages[0]?.routes).toEqual([{ when: methodIs("phone"), to: "ghost" }]);
+
+    controller.setDraftProperty(routeId, "to", pageNode(controller, 1).id);
+    expect(controller.commitDraft(routeId)).toBe(true);
+    expect(route().configuration).not.toHaveProperty("missingTo");
+    expect(written()?.pages[0]?.routes).toEqual([{ when: methodIs("phone"), to: "b" }]);
+
+    controller.setDraftProperty(routeId, "to", "");
+    expect(controller.commitDraft(routeId)).toBe(true);
+    expect(written()?.pages[0]?.routes).toBeUndefined();
+    const to = controller
+      .inspectorModel(routeId)
+      ?.sections.flatMap((section) => section.fields)
+      .find((field) => field.propertyPath === "to");
+    expect(to?.choices[0]?.label).not.toContain("ghost");
+
+    // Undo brings the pick back, then the file's missing step with the route as it was read.
+    controller.undo();
+    controller.undo();
+    expect(route().configuration).toMatchObject({ to: "", missingTo: "ghost" });
+    expect(written()?.pages[0]?.routes).toEqual([{ when: methodIs("phone"), to: "ghost" }]);
+  });
+
   it("shows a value a file writes out in full as itself, not as unknown", () => {
     const { controller } = designFor({
       id: "j",

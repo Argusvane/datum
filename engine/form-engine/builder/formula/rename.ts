@@ -92,27 +92,88 @@ export function renameAnswerPath(path: string, from: string, to: string, dataPat
 
 /**
  * Template text (`"Dear {{firstName}},"`: a PDF text block, a signature caption, a template
- * fill) after a rename: each placeholder reads the form by value path, so it follows as
- * {@link renameAnswerPath} has a path source follow, inside its own braces and spacing. An
- * enclosing repeat's entry (`{{ancestor.orders.ref}}`) is filed under the collection path the
- * repeat binds, which follows as a path does, so the placeholder's collection path follows by the
- * same rule (its key within the entry is the entry's own). Any other scoped placeholder (`row.`,
- * `host.`) reads an entry or the host by a key of its own and is left as written. `text` itself
- * when no placeholder changes.
+ * fill, a printed header or footer) after a rename. A bare placeholder always reads the form by
+ * value path, so it follows as a path source does: by the move of the data when the rename
+ * carries one, else by its leading name, whatever that name spells (`{{host.x}}` is a field at
+ * `host.x`). A `$` name is the renderer's and is never touched, with two exceptions that lead into
+ * the form's data: an enclosing repeat's entry (`{{$ancestor.orders.ref}}`) is filed under the
+ * collection path the repeat binds, which follows as a path does (its key within the entry is the
+ * entry's own); and `{{$row.<key>}}` follows a move of that key within the rows of
+ * `rowCollection`, the collection path (before or after the edit) of the repeat the text sits in, when the
+ * caller knows it ({@link rowKeyMoveOf}). `text` itself when no placeholder changes.
  */
-export function renamePlaceholderPaths(text: string, from: string, to: string, dataPath?: ValuePathMoves): string {
+export function renamePlaceholderPaths(
+  text: string,
+  from: string,
+  to: string,
+  dataPath?: ValuePathMoves,
+  rowCollection?: string
+): string {
+  const keys = rowCollection === undefined || dataPath === undefined ? [] : rowKeyMovesIn(dataPath, rowCollection);
   return rewritePlaceholders(text, (path) => {
-    if (path.startsWith(ANCESTOR)) {
-      const rest = path.slice(ANCESTOR.length);
-      const moved = renameAnswerPath(rest, from, to, dataPath);
-      return moved === rest ? path : ANCESTOR + moved;
+    if (path.startsWith(PLACEHOLDER_ANCESTOR)) {
+      const rest = path.slice(PLACEHOLDER_ANCESTOR.length);
+      const moved = renamePlaceholderFieldPath(rest, from, to, dataPath);
+      return moved === rest ? path : PLACEHOLDER_ANCESTOR + moved;
     }
-    return isScopedExpressionPath(path) ? path : renameAnswerPath(path, from, to, dataPath);
+    if (path.startsWith(PLACEHOLDER_ROW)) {
+      const key = moveRowKey(path.slice(PLACEHOLDER_ROW.length), keys);
+      return key === undefined ? path : PLACEHOLDER_ROW + key;
+    }
+    return path.startsWith("$") ? path : renamePlaceholderFieldPath(path, from, to, dataPath);
   });
 }
 
-/** The scope of an enclosing entry, as a placeholder or a formula spells it. */
-const ANCESTOR = "ancestor.";
+/** The value path a placeholder reads from the form (a bare path, or an enclosing entry's under `$ancestor.`); `undefined` for any other `$` name. */
+export function placeholderFieldPath(path: string): string | undefined {
+  if (path.startsWith(PLACEHOLDER_ANCESTOR)) {
+    return path.slice(PLACEHOLDER_ANCESTOR.length);
+  }
+  return path.startsWith("$") ? undefined : path;
+}
+
+/** Whether a placeholder's value path (`placeholderFieldPath`) leads with the field `from`: the path itself, a value under it, an entry of it. */
+export function placeholderPathNamesField(path: string, from: string): boolean {
+  return from !== "" && (path === from || path.startsWith(from + ".") || path.startsWith(from + "["));
+}
+
+/** A placeholder's value path after a rename: by the data's move when there is one, else by its leading name, which no scope word shadows. */
+function renamePlaceholderFieldPath(path: string, from: string, to: string, dataPath?: ValuePathMoves): string {
+  if (dataPath !== undefined) {
+    return moveValuePath(path, dataPath);
+  }
+  return from === to || !placeholderPathNamesField(path, from) ? path : to + path.slice(from.length);
+}
+
+/** The row keys `moves` moved in the entries of `collection` (the collection path before the edit, or after it). */
+function rowKeyMovesIn(moves: ValuePathMoves, collection: string): { from: string; to: string }[] {
+  const list: readonly ValuePathMove[] = Array.isArray(moves) ? moves : [moves as ValuePathMove];
+  const out: { from: string; to: string }[] = [];
+  for (const move of list) {
+    const row = rowKeyMoveOf(move);
+    // The repeat's path as it was, or as it is once the same edit moved it too (a caller that reads it after).
+    if (row && (row.collectionBefore === collection || row.collection === collection) && row.from !== row.to) {
+      out.push({ from: row.from, to: row.to });
+    }
+  }
+  return out;
+}
+
+/** A row key read (`sku`, `sku.x`, `address.city`) after `keys` moved, the most specific key first; `undefined` when none reaches it. */
+function moveRowKey(read: string, keys: readonly { from: string; to: string }[]): string | undefined {
+  let best: { from: string; to: string } | undefined;
+  for (const key of keys) {
+    const reaches = read === key.from || read.startsWith(key.from + ".") || read.startsWith(key.from + "[");
+    if (reaches && (best === undefined || key.from.length > best.from.length)) {
+      best = key;
+    }
+  }
+  return best === undefined ? undefined : best.to + read.slice(best.from.length);
+}
+
+/** The renderer's scopes a placeholder reads an entry through. */
+const PLACEHOLDER_ANCESTOR = "$ancestor.";
+const PLACEHOLDER_ROW = "$row.";
 
 /**
  * A value path after the moves of one edit, applied as one map: the path follows the most
@@ -235,7 +296,13 @@ export function renamePathsInFormula(
   return mapPathsInFormula(text, (path) => renameFormulaPath(path, from, to), signatures);
 }
 
-/** `text` with every path `map` changes written as it says, the rest byte for byte; as it is when it does not parse. */
+/**
+ * `text` with every path `map` changes written as it says, the rest byte for byte; as it is when
+ * it does not parse. A new path goes bare where the grammar takes it so and the bare spelling
+ * cannot join the text beside it (`` `qty`-1 `` stays `` `amount`-1 ``, never the one name
+ * `amount-1`); the result must parse to the same tree with the paths renamed, else every changed
+ * path is backticked, and when even that reads otherwise the text stays as it is.
+ */
 function mapPathsInFormula(
   text: string,
   map: (path: string) => string,
@@ -255,11 +322,84 @@ function mapPathsInFormula(
   if (edits.length === 0) {
     return text;
   }
-  let result = text;
-  for (const edit of edits) {
-    result = result.slice(0, edit.ref.start) + feelName(edit.path) + result.slice(edit.ref.end);
+  for (const spell of [spellBeside, backticked]) {
+    let result = text;
+    for (const edit of edits) {
+      const name = spell(edit.path, result.slice(0, edit.ref.start), result.slice(edit.ref.end));
+      result = result.slice(0, edit.ref.start) + name + result.slice(edit.ref.end);
+    }
+    const reread = parseForRename(result, signatures);
+    if (reread.ok && sameTreeRenamed(parsed.expression, reread.expression, map)) {
+      return result;
+    }
   }
-  return result;
+  return text;
+}
+
+/** A character a bare name may hold, and so the one that glues a `-` or `.` into it. */
+const NAME_CHAR = /[A-Za-z0-9_]/;
+
+/** `path` spelt bare when it can go so between `before` and `after` without joining either. */
+function spellBeside(path: string, before: string, after: string): string {
+  const name = feelName(path);
+  if (name.startsWith("`")) {
+    return name;
+  }
+  const next = after.charAt(0);
+  const joinsAfter = NAME_CHAR.test(next) || ((next === "-" || next === ".") && NAME_CHAR.test(after.charAt(1)));
+  const previous = before.charAt(before.length - 1);
+  const joinsBefore =
+    NAME_CHAR.test(previous) ||
+    ((previous === "-" || previous === ".") && NAME_CHAR.test(before.charAt(before.length - 2)));
+  return joinsAfter || joinsBefore ? "`" + path + "`" : name;
+}
+
+/** `path` in backticks, which nothing beside it can join. */
+function backticked(path: string): string {
+  return "`" + path + "`";
+}
+
+/**
+ * Whether `after` is `before` with each path read through `map` and nothing else changed: the
+ * check that a rewritten formula still means what it meant. Explicit stack, so a long formula is
+ * no recursion.
+ */
+function sameTreeRenamed(before: unknown, after: unknown, map: (path: string) => string): boolean {
+  const stack: Array<[unknown, unknown]> = [[before, after]];
+  while (stack.length > 0) {
+    const [left, right] = stack.pop()!;
+    if (Array.isArray(left)) {
+      if (!Array.isArray(right) || right.length !== left.length) {
+        return false;
+      }
+      for (let index = 0; index < left.length; index += 1) {
+        stack.push([left[index], right[index]]);
+      }
+    } else if (isRecord(left)) {
+      if (!isRecord(right) || Array.isArray(right)) {
+        return false;
+      }
+      const keys = Object.keys(left);
+      if (keys.length !== Object.keys(right).length) {
+        return false;
+      }
+      for (const key of keys) {
+        if (!Object.hasOwn(right, key)) {
+          return false;
+        }
+        if (key === "path" && left.kind === "path" && typeof left.path === "string") {
+          if (right.path !== map(left.path)) {
+            return false;
+          }
+        } else {
+          stack.push([left[key], right[key]]);
+        }
+      }
+    } else if (!Object.is(left, right)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**

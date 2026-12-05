@@ -32,6 +32,7 @@ export const OVERVIEW_EN = {
   "overview.kind.template": "Fills a PDF",
   "overview.kind.generated": "Generated",
   "overview.pdf.missingField": 'Field "{name}" is not in the form',
+  "overview.pdf.missingPlaceholder": "{placeholder} names no field; the PDF's own name is {suggestion}",
   "overview.default": "default",
   "overview.when": "when {condition}",
   "overview.sep": " · "

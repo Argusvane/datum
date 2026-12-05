@@ -20,7 +20,7 @@ afterEach(() => {
 const root = (): ComponentNode => ({
   id: "root",
   type: "form",
-  configuration: { print: { header: { start: "Ref {{amount}} on {{date}}" }, footer: { end: "{{gone}} {{page}}" } } },
+  configuration: { print: { header: { start: "Ref {{amount}} on {{$date}}" }, footer: { end: "{{gone}} {{$page}}" } } },
   children: { content: [{ id: "amount", type: "text", configuration: { label: "Amount" } }] }
 });
 

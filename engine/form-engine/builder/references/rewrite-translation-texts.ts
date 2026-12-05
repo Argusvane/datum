@@ -49,14 +49,16 @@ function pdfTextDefaults(pdf: PdfConfiguration | undefined): Map<string, unknown
 
 /**
  * `map` with every translated PDF text that `pdf` says takes placeholders rewritten by `rewrite`
- * (a text in, the text it becomes out), as its default is by the same rewrite: a translation left
+ * (a text in, the text it becomes out; `where` says whose text it is: the layout, the list —
+ * `nodes` for a generated layout's node, `fields` or `areas` for a template's — and the node's id
+ * or the binding's key), as its default is by the same rewrite: a translation left
  * blank goes, and one as fresh as a plain default was stays fresh. The same map when none
  * changes.
  */
 export function rewritePdfTextTranslations(
   map: FormTranslations | undefined,
   pdf: PdfConfiguration | undefined,
-  rewrite: (text: string) => string
+  rewrite: (text: string, where: { layoutId: string; list: string; key: string }) => string
 ): FormTranslations | undefined {
   const references = collectTranslationTextReferences(map, pdf);
   if (references.length === 0) {
@@ -70,7 +72,8 @@ export function rewritePdfTextTranslations(
     }
     const [locale, , layoutId, list, key, property] = reference.site.path as string[];
     const text = reference.target.text;
-    const worded = rewrite(text);
+    const where = { layoutId: layoutId!, list: list!, key: key! };
+    const worded = rewrite(text, where);
     if (worded === text) {
       continue;
     }
@@ -84,7 +87,7 @@ export function rewritePdfTextTranslations(
     const fresh = typeof before === "string" && stored !== undefined && !isStale({ text, source: stored }, before);
     next = writeTranslationEntry(next, locale!, address, {
       text: worded,
-      source: fresh ? sourceHash(rewrite(before as string)) : (stored ?? "")
+      source: fresh ? sourceHash(rewrite(before as string, where)) : (stored ?? "")
     });
   }
   return next;

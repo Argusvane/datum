@@ -4,11 +4,11 @@ import { hasPlaceholders, rewritePlaceholders, scanPlaceholders } from "../form-
 
 describe("scanPlaceholders", () => {
   it("splits text into literal runs and trimmed paths, in order", () => {
-    expect(scanPlaceholders("Page {{page}} of {{ pages }}")).toEqual([
+    expect(scanPlaceholders("Page {{$page}} of {{ $pages }}")).toEqual([
       { text: "Page " },
-      { path: "page" },
+      { path: "$page" },
       { text: " of " },
-      { path: "pages" }
+      { path: "$pages" }
     ]);
     expect(scanPlaceholders("{{firstName}} {{lastName}}")).toEqual([
       { path: "firstName" },
@@ -16,9 +16,9 @@ describe("scanPlaceholders", () => {
       { path: "lastName" }
     ]);
     expect(scanPlaceholders("{{a}}{{b}}")).toEqual([{ path: "a" }, { path: "b" }]);
-    expect(scanPlaceholders("Ref {{receipt.reference}}.")).toEqual([
+    expect(scanPlaceholders("Ref {{$receipt.reference}}.")).toEqual([
       { text: "Ref " },
-      { path: "receipt.reference" },
+      { path: "$receipt.reference" },
       { text: "." }
     ]);
   });
@@ -55,8 +55,8 @@ describe("rewritePlaceholders", () => {
 
   it("takes a placeholder out when the rewrite says null", () => {
     expect(
-      rewritePlaceholders("Dear {{ firstName }}, see {{page}}", (path) => (path === "firstName" ? null : path))
-    ).toBe("Dear , see {{page}}");
+      rewritePlaceholders("Dear {{ firstName }}, see {{$page}}", (path) => (path === "firstName" ? null : path))
+    ).toBe("Dear , see {{$page}}");
   });
 
   it("is the text itself when nothing changes, and leaves a brace that opens no placeholder alone", () => {

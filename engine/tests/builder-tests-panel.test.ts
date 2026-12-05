@@ -16,7 +16,8 @@ import type {
   TestsAssertField,
   TestsAssertSnapshot,
   TestsRecordEvent,
-  TestsRecordListener
+  TestsRecordListener,
+  TestsRunner
 } from "../form-engine/builder/form-tests/tests-model.js";
 import { untestedRules } from "../form-engine/builder/form-tests/tests-coverage.js";
 import { createTestsRunner, testsPinsOf } from "../form-engine/builder/web-component/builder-tests-panel.js";
@@ -1913,5 +1914,77 @@ describe("an entry asked for behind the Close prompt when another form loads", (
     click(shadow, "[data-tests-close]");
     click(shadow, "[data-unsaved-discard]");
     expect(q(shadow, "[data-tests-view]").getAttribute("data-tests-view")).toBe("list");
+  });
+});
+
+describe("results from a run that started before an edit", () => {
+  /**
+   * Holds the panel's run's results back after the first `landNow`: they land, in order, when the
+   * returned function is called, as a slow run's would after an edit made while it went on.
+   */
+  function holdResults(el: DatumBuilderTestsPanelElement, landNow: number): () => void {
+    const runner = (el as unknown as { runner: TestsRunner }).runner;
+    const original = runner.run.bind(runner);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    runner.run = (entries, options) => {
+      let landed = 0;
+      const held: Array<Parameters<NonNullable<NonNullable<typeof options>["onProgress"]>>> = [];
+      return original(entries, {
+        onProgress: (entry, result) => {
+          if (landed < landNow) {
+            landed += 1;
+            options?.onProgress?.(entry, result);
+          } else {
+            held.push([entry, result]);
+          }
+        }
+      }).then(async (outcome) => {
+        await gate;
+        for (const [entry, result] of held) {
+          options?.onProgress?.(entry, result);
+        }
+        return outcome;
+      });
+    };
+    return release;
+  }
+
+  it("shows a result for a scenario edited during the run as stale, and offers no Accept that would rewrite the wrong line", async () => {
+    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    const before = 'test "t7"\n  expect age = 99';
+    const after = 'test "t7"\n  expect applicant_name = "Ada"\n  expect age = 99';
+    const { el, ctrl, shadow } = mount({ scenarios: [{ id: "t7", source: before }] });
+    const release = holdResults(el, 0);
+    click(shadow, "[data-tests-run-all]");
+    await vi.advanceTimersByTimeAsync(20);
+    ctrl.setTests({ scenarios: [{ id: "t7", source: after }] });
+    await vi.advanceTimersByTimeAsync(1000);
+    release();
+    await idle(el);
+    expect(q(shadow, '[data-tests-entry="t7"]').dataset.status).toBe("stale");
+    click(shadow, '[data-tests-entry="t7"]');
+    expect(shadow.querySelector("[data-tests-accept]")).toBeNull();
+    expect(ctrl.tests()!.scenarios[0]!.source).toBe(after);
+  });
+
+  it("shows results that land after the form changed as stale, never as fresh passes", async () => {
+    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    const scenarios = Array.from({ length: 10 }, (_, index) => ({
+      id: `t${index}`,
+      source: `test "t${index}"\n  expect nickname disabled`
+    }));
+    const { el, ctrl, shadow } = mount({ scenarios });
+    const release = holdResults(el, 1);
+    click(shadow, "[data-tests-run-all]");
+    await until(() => q(shadow, '[data-tests-entry="t0"]').dataset.status === "passed");
+    ctrl.removeComponents(["nickname"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    release();
+    await idle(el);
+    const statuses = scenarios.map((entry) => q(shadow, `[data-tests-entry="${entry.id}"]`).dataset.status);
+    expect(statuses).toEqual(scenarios.map(() => "stale"));
   });
 });

@@ -33,7 +33,7 @@ export interface RenderComponentModel {
   /**
    * For a component inside a repeating section: its key within one entry of the section
    * (`sku`, or `address.city` under a data-scoping container in the entry), which is how an
-   * entry's row object and a PDF's `{{row.…}}` name it. Absent outside a section.
+   * entry's row object and a PDF's `{{$row.…}}` name it. Absent outside a section.
    */
   rowKey?: string;
   /**

@@ -161,16 +161,30 @@ export function collectTestReferences(
   return out;
 }
 
+/**
+ * Where line `line` (1-based) of `source` starts and ends (before its break), with the line breaks
+ * the tests parser reads: `\r\n`, `\n` and a lone `\r`. `undefined` past the last line.
+ */
+function lineBounds(source: string, line: number): { start: number; end: number } | undefined {
+  const breaks = /\r\n|\r|\n/g;
+  let start = 0;
+  for (let at = 1; at < line; at += 1) {
+    const found = breaks.exec(source);
+    if (!found) {
+      return undefined;
+    }
+    start = found.index + found[0].length;
+  }
+  breaks.lastIndex = start;
+  const next = breaks.exec(source);
+  return { start, end: next ? next.index : source.length };
+}
+
 /** Where on its own line (1-based `line`) of `source` an `expect <formula>` step's formula starts; `undefined` when it is not found there. */
 export function formulaOffset(source: string, line: number, formula: string): number | undefined {
-  let lineStart = 0;
-  for (let at = 1; at < line && lineStart >= 0; at += 1) {
-    lineStart = source.indexOf("\n", lineStart);
-    lineStart = lineStart < 0 ? -1 : lineStart + 1;
-  }
-  const lineEnd = lineStart < 0 ? -1 : source.indexOf("\n", lineStart);
-  const at = lineStart < 0 ? -1 : source.indexOf(formula, lineStart);
-  return at < 0 || (lineEnd >= 0 && at + formula.length > lineEnd) ? undefined : at;
+  const bounds = lineBounds(source, line);
+  const at = bounds === undefined ? -1 : source.indexOf(formula, bounds.start);
+  return bounds === undefined || at < 0 || at + formula.length > bounds.end ? undefined : at;
 }
 
 /** The span of a `given locale` statement's code on its line, inside its quotes; `undefined` when the line does not spell it so. */
@@ -179,15 +193,11 @@ function localeSpan(
   line: number,
   code: string
 ): { line: number; start: number; end: number } | undefined {
-  const lines = source.split("\n");
-  let offset = 0;
-  for (let at = 0; at < line - 1; at += 1) {
-    offset += (lines[at] ?? "").length + 1;
-  }
-  const match = GIVEN_LOCALE.exec(lines[line - 1] ?? "");
-  if (!match || (match[2] ?? match[3]) !== code) {
+  const bounds = lineBounds(source, line);
+  const match = bounds === undefined ? null : GIVEN_LOCALE.exec(source.slice(bounds.start, bounds.end));
+  if (!bounds || !match || (match[2] ?? match[3]) !== code) {
     return undefined;
   }
-  const start = offset + match[1]!.length + 1;
+  const start = bounds.start + match[1]!.length + 1;
   return { line, start, end: start + code.length };
 }

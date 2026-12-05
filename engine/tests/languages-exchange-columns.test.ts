@@ -87,7 +87,7 @@ describe("CSV language columns", () => {
     expect(result.newLocales).toEqual(["id", "no", "nr"]);
   });
 
-  it("keeps a JSON key that no language code would be out of the new languages", () => {
+  it("leaves a JSON row's own keys alone, whatever they are called, and reads its languages from translations", () => {
     const file = JSON.stringify({
       texts: [
         {
@@ -98,26 +98,30 @@ describe("CSV language columns", () => {
           ref: "R1",
           url: "u",
           no: "n",
-          fr: "Nom"
+          translations: { fr: "Nom" }
         }
       ]
     });
     const result = read(file, [text()]);
+    expect(result.problems).toEqual([]);
     expect(result.newLocales).toEqual([]);
-    expect(result.problems.map((problem) => [problem.code, problem.detail])).toEqual([
-      ["badLocale", "id"],
-      ["badLocale", "ref"],
-      ["badLocale", "url"],
-      ["badLocale", "no"]
-    ]);
     expect(result.rows.map((row) => row.locale)).toEqual(["fr"]);
   });
 
-  it("still takes such a JSON key for a language the form declares", () => {
-    const file = JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", id: "Nama" }] });
-    const result = read(file, [text()], ["en", "id"]);
-    expect(result.problems).toEqual([]);
-    expect(result.rows.map((row) => row.locale)).toEqual(["id"]);
+  it("offers the codes id, no and nr as new languages in a JSON row's translations, and refuses a name that is no code", () => {
+    const file = JSON.stringify({
+      texts: [
+        {
+          kind: "components",
+          key: "a",
+          path: "label",
+          translations: { id: "Nama", no: "Navn", nr: "Nomi", Notes: "x" }
+        }
+      ]
+    });
+    const result = read(file, [text()]);
+    expect(result.problems).toEqual([{ code: "badLocale", row: 1, detail: "Notes" }]);
+    expect(result.newLocales).toEqual(["id", "no", "nr"]);
   });
 
   it("still refuses a prefixed code that is not a language", () => {

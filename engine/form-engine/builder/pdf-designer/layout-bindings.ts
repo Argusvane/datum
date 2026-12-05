@@ -12,8 +12,11 @@
  * `component` by its id, a `path` or a formula by the leading name of each path it reads. A
  * generated layout's field names a component as the renderer resolves it: by its id or its value
  * path outside any collection, exactly. A
- * placeholder is looked at as a path; a scoped one (`row.`, `host.`) and the PDF's own names
- * (`{{page}}`, `{{rowNumber}}`) read nothing of the form. The bindings are the reference index's
+ * placeholder is looked at as a path: a bare one always names a field, whatever its leading name
+ * spells (`{{page}}`, `{{row.qty}}`), and one that names no field but spells a name the PDF
+ * supplies without its `$` carries that name as a suggestion (`{{$page}}`). A `$` name (`{{$page}}`,
+ * `{{$row.qty}}`, `{{$host.role}}`) reads nothing of the form, but for `{{$ancestor.<collection>.<key>}}`,
+ * which reads an enclosing entry by its collection path. The bindings are the reference index's
  * (`collectPdfReferences`), in the order the layouts and their bindings come.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
@@ -23,9 +26,9 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { scanPlaceholders } from "../../core/text/placeholders.js";
+import { rendererSpellingOf, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths, collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
-import { isPdfTemplateKeyword } from "../../render/pdf/template-text.js";
+import { placeholderFieldPath } from "../formula/rename.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
 import { textsOf } from "../references/removal.js";
@@ -35,6 +38,13 @@ export interface MissingBinding {
   layoutId: string;
   /** The name the layout reads that the form lacks: a component id, or the leading name of a path. */
   name: string;
+  /** For a placeholder: its path as written (`page`, `row.qty`). */
+  placeholder?: string;
+  /**
+   * For a placeholder that spells a name the PDF supplies without its `$` (`page`, `row.qty`): that
+   * name (`$page`, `$row.qty`), which it may mean.
+   */
+  suggestion?: string;
 }
 
 const SIGNATURES = /* @__PURE__ */ formulaFunctionSignatures();
@@ -75,11 +85,16 @@ export function missingLayoutBindings(
   const out: MissingBinding[] = [];
   const seen = new Set<string>();
   // Once per layout and name: a layout is told apart by its place, as two may share an id.
-  const lack = (layout: { id: string; index: number }, name: string): void => {
-    const key = JSON.stringify([layout.index, name]);
+  const lack = (layout: { id: string; index: number }, name: string, placeholder?: string): void => {
+    const suggestion = placeholder === undefined ? undefined : rendererSpellingOf(placeholder);
+    const key = JSON.stringify([layout.index, name, suggestion ?? null]);
     if (name !== "" && !seen.has(key)) {
       seen.add(key);
-      out.push({ layoutId: layout.id, name });
+      out.push({
+        layoutId: layout.id,
+        name,
+        ...(suggestion !== undefined ? { placeholder: placeholder!, suggestion } : {})
+      });
     }
   };
   // `row.` and the host and ancestor scopes name no field of this form.
@@ -92,13 +107,18 @@ export function missingLayoutBindings(
       lack(layout, leading);
     }
   };
-  // A placeholder reads the form by value path, as a path source does; the page tokens and the
-  // row aliases are the PDF's own.
+  // A placeholder reads the form by value path, as a path source does, and no scope word shadows
+  // a bare one's leading name; a `$` name is the PDF's own, but for an enclosing entry's.
   const checkPlaceholders = (layout: { id: string; index: number }, text: unknown): void => {
     for (const value of textsOf(text)) {
       for (const piece of scanPlaceholders(value)) {
-        if ("path" in piece && !isPdfTemplateKeyword(piece.path)) {
-          checkPath(layout, piece.path);
+        const field = "path" in piece ? placeholderFieldPath(piece.path) : undefined;
+        if (field === undefined) {
+          continue;
+        }
+        const leading = journeyLeadingSegment(field);
+        if (leading !== "" && !names.has(leading)) {
+          lack(layout, leading, field === (piece as { path: string }).path ? field : undefined);
         }
       }
     }

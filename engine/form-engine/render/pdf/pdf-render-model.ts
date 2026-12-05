@@ -565,21 +565,25 @@ class LayoutRenderer {
   }
 
   private formatPath(path: string, raw: unknown, scope: RowScope | undefined): string | undefined {
-    if (path.startsWith("row.") && scope) {
-      // `{{row.<key>}}` names a field by its key within the entry, which is its id
+    if (path.startsWith("$row.") && scope) {
+      // `{{$row.<key>}}` names a field by its key within the entry, which is its id
       // unless it carries a data key.
-      const key = path.slice(4);
+      const key = path.slice("$row.".length);
       const model = this.modelIndex.rowField(scope.collectionPath, key) ?? this.modelsById.get(key);
       return model ? this.placeholderText(model, raw) : undefined;
     }
-    // A path names a component by id or value path, or an entry's field by its indexed path
+    // A bare path names a component by id or value path, or an entry's field by its indexed path
     // (`items[0].note`): the answer is formatted and cut to `limits.answerChars` as that field's.
-    const id = path.startsWith("row.")
-      ? path.slice(4)
-      : path.startsWith("ancestor.")
-        ? (path.split(".").pop() ?? path)
-        : path;
-    const model = this.modelIndex.at(id);
+    // `$row.` outside a row and `$ancestor.` name a field by its key; any other `$` name is no field.
+    let id: string | undefined = path;
+    if (path.startsWith("$row.")) {
+      id = path.slice("$row.".length);
+    } else if (path.startsWith("$ancestor.")) {
+      id = path.split(".").pop() ?? path;
+    } else if (path.startsWith("$")) {
+      id = undefined;
+    }
+    const model = id === undefined ? undefined : this.modelIndex.at(id);
     return model ? this.placeholderText(model, raw) : undefined;
   }
 

@@ -42,6 +42,7 @@ export const PRINT_EN = {
   "printing.slot.reset": "Use the default",
   "printing.slot.resetLabel": "Put {slot} back to its default",
   "printing.slot.missing": "Reads {names}, which no field of the form holds: it prints blank.",
+  "printing.slot.missingRenderer": "{name} names no field; the printer's own name is {suggestion}.",
   "printing.insert.label": "Insert into {slot}",
   "printing.insert.button": "Insert",
   "printing.insert.title": "Form title",

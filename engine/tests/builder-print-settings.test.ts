@@ -78,10 +78,10 @@ describe("the form root's print settings", () => {
       ["print.defaultRendition", "blank"],
       ["print.titleOnFirstPage", false],
       ["print.scale", 0.8],
-      ["print.header.start", "{{title}}"],
-      ["print.header.end", "{{date}}"],
+      ["print.header.start", "{{$title}}"],
+      ["print.header.end", "{{$date}}"],
       ["print.footer.start", ""],
-      ["print.footer.end", "Page {{page}} of {{pages}}"],
+      ["print.footer.end", "Page {{$page}} of {{$pages}}"],
       ["print.journeyPageBreaks", true]
     ];
     for (const [path, value] of writes) {
@@ -94,8 +94,8 @@ describe("the form root's print settings", () => {
       titleOnFirstPage: false,
       scale: 0.8,
       journeyPageBreaks: true,
-      header: { start: "{{title}}", end: "{{date}}" },
-      footer: { start: "", end: "Page {{page}} of {{pages}}" }
+      header: { start: "{{$title}}", end: "{{$date}}" },
+      footer: { start: "", end: "Page {{$page}} of {{$pages}}" }
     });
     for (const [path] of [...writes].reverse()) {
       expect(ctrl.getProperty(root, path)).not.toBeUndefined();
@@ -109,9 +109,9 @@ describe("the form root's print settings", () => {
     const root = ctrl.rootId();
     ctrl.setProperties([
       { componentId: root, propertyPath: "print.scale", value: 0.9 },
-      { componentId: root, propertyPath: "print.header.end", value: "{{date}}" }
+      { componentId: root, propertyPath: "print.header.end", value: "{{$date}}" }
     ]);
-    expect(ctrl.getProperty(root, "print.header.end")).toBe("{{date}}");
+    expect(ctrl.getProperty(root, "print.header.end")).toBe("{{$date}}");
     ctrl.undo();
     expect(ctrl.getProperty(root, "print.scale")).toBeUndefined();
     expect(ctrl.getProperty(root, "print.header.end")).toBeUndefined();
@@ -223,8 +223,8 @@ describe("the slot texts in Languages", () => {
         configuration: {
           title: "Intake",
           print: {
-            header: { start: "{{title}} — draft", end: "{{date}}" },
-            footer: { start: "", end: "Page {{page}}" }
+            header: { start: "{{$title}} — draft", end: "{{$date}}" },
+            footer: { start: "", end: "Page {{$page}}" }
           }
         }
       },
@@ -236,9 +236,9 @@ describe("the slot texts in Languages", () => {
       .translatableTexts()
       .filter((text) => /^print\.(header|footer)\./.test(text.propertyPath));
     expect(slots.map((text) => [text.propertyPath, text.default])).toEqual([
-      ["print.header.start", "{{title}} — draft"],
-      ["print.header.end", "{{date}}"],
-      ["print.footer.end", "Page {{page}}"]
+      ["print.header.start", "{{$title}} — draft"],
+      ["print.header.end", "{{$date}}"],
+      ["print.footer.end", "Page {{$page}}"]
     ]);
     expect(slots.map((text) => text.address)).toEqual([
       addressOf.printSlot("header", "start"),
@@ -273,12 +273,12 @@ describe("the slot texts in Languages", () => {
   it("stores a typed translation at the three-segment form address", () => {
     const ctrl = withSlots();
     ctrl.setTranslations([
-      { locale: "fr", address: addressOf.printSlot("header", "end"), text: "{{date}} (version française)" }
+      { locale: "fr", address: addressOf.printSlot("header", "end"), text: "{{$date}} (version française)" }
     ]);
     const stored = ctrl.translations() as unknown as {
       fr?: { form?: { print?: { header?: { end?: { text?: string } } } } };
     };
-    expect(stored.fr?.form?.print?.header?.end?.text).toBe("{{date}} (version française)");
+    expect(stored.fr?.form?.print?.header?.end?.text).toBe("{{$date}} (version française)");
   });
 });
 
@@ -290,12 +290,12 @@ describe("a translated slot prints in its locale", () => {
   }
 
   it("shows the French header end in the French page CSS, its placeholders resolved", async () => {
-    const source = "Printed {{date}} for {{title}}";
+    const source = "Printed {{$date}} for {{$title}}";
     const translations = {
       fr: {
         form: {
           title: { text: "Demande", source: sourceHash("Intake") },
-          print: { header: { end: { text: "Imprimé le {{date}} pour {{title}}", source: sourceHash(source) } } }
+          print: { header: { end: { text: "Imprimé le {{$date}} pour {{$title}}", source: sourceHash(source) } } }
         }
       }
     } as unknown as FormTranslations;
@@ -347,10 +347,10 @@ describe("the agent writes the form's print settings", () => {
       ["print.defaultRendition", "filled"],
       ["print.titleOnFirstPage", "false"],
       ["print.scale", "0.9"],
-      ["print.header.start", "{{title}}"],
-      ["print.header.end", "{{date}}"],
+      ["print.header.start", "{{$title}}"],
+      ["print.header.end", "{{$date}}"],
       ["print.footer.start", ""],
-      ["print.footer.end", "{{page}}"],
+      ["print.footer.end", "{{$page}}"],
       ["print.journeyPageBreaks", true]
     ] as Array<[string, unknown]>) {
       const result = await set(builder, path, value);
@@ -365,8 +365,8 @@ describe("the agent writes the form's print settings", () => {
       defaultRendition: "filled",
       titleOnFirstPage: false,
       scale: 0.9,
-      header: { start: "{{title}}", end: "{{date}}" },
-      footer: { start: "", end: "{{page}}" },
+      header: { start: "{{$title}}", end: "{{$date}}" },
+      footer: { start: "", end: "{{$page}}" },
       journeyPageBreaks: true
     });
     // One undo step per call, and the whole object can be cleared.
@@ -432,7 +432,7 @@ describe("the agent writes the form's print settings", () => {
     });
     expect(unset.find((property) => property.propertyPath === "print.header.start")).toMatchObject({
       kind: "localized-text",
-      value: "{{title}}"
+      value: "{{$title}}"
     });
     expect((await set(builder, "print.scale", 0.5)).ok).toBe(true);
     expect((await read()).find((property) => property.propertyPath === "print.scale")).toMatchObject({ value: 0.5 });
@@ -467,8 +467,8 @@ describe("a slot emptied or put back to its default", () => {
         form: {
           title: { text: "Demande", source: sourceHash("Intake") },
           print: {
-            header: { start: { text: "Brouillon {{title}}", source: sourceHash("Draft {{title}}") } },
-            footer: { end: { text: "Feuille {{page}}", source: sourceHash("Sheet {{page}}") } }
+            header: { start: { text: "Brouillon {{$title}}", source: sourceHash("Draft {{$title}}") } },
+            footer: { end: { text: "Feuille {{$page}}", source: sourceHash("Sheet {{$page}}") } }
           }
         }
       }
@@ -487,7 +487,7 @@ describe("a slot emptied or put back to its default", () => {
   it("prints no stored translation: an emptied slot draws nothing, a reset one its default", async () => {
     // Written, the slots print their French.
     const written = await frenchCss(
-      form({ header: { start: "Draft {{title}}" }, footer: { end: "Sheet {{page}}" } }, stale())
+      form({ header: { start: "Draft {{$title}}" }, footer: { end: "Sheet {{$page}}" } }, stale())
     );
     expect(written).toMatch(/@top-left \{ content: "Brouillon Demande";/);
     expect(written).toMatch(/@bottom-right \{ content: "Feuille " counter\(page\)/);
@@ -510,35 +510,35 @@ describe("a slot emptied or put back to its default", () => {
       {
         configuration: {
           title: "Intake",
-          print: { header: { start: "Draft {{title}}", end: "Ref {{receipt.reference}}" } }
+          print: { header: { start: "Draft {{$title}}", end: "Ref {{$receipt.reference}}" } }
         }
       },
       localization
     );
     const root = ctrl.rootId();
     ctrl.setTranslations([
-      { locale: "fr", address: addressOf.printSlot("header", "start"), text: "Brouillon {{title}}" },
-      { locale: "fr", address: addressOf.printSlot("header", "end"), text: "Réf {{receipt.reference}}" }
+      { locale: "fr", address: addressOf.printSlot("header", "start"), text: "Brouillon {{$title}}" },
+      { locale: "fr", address: addressOf.printSlot("header", "end"), text: "Réf {{$receipt.reference}}" }
     ]);
     type Stored =
       { fr?: { form?: { print?: { header?: { start?: { text?: string }; end?: { text?: string } } } } } } | undefined;
     const stored = (): Stored => ctrl.translations() as unknown as Stored;
-    expect(stored()?.fr?.form?.print?.header?.start?.text).toBe("Brouillon {{title}}");
+    expect(stored()?.fr?.form?.print?.header?.start?.text).toBe("Brouillon {{$title}}");
     // Reset: the key goes, and so does its French.
     ctrl.setProperties([{ componentId: root, propertyPath: "print.header.start", value: undefined }]);
     expect(stored()?.fr?.form?.print?.header?.start).toBeUndefined();
-    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{receipt.reference}}");
+    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{$receipt.reference}}");
     ctrl.undo();
-    expect(ctrl.getProperty(root, "print.header.start")).toBe("Draft {{title}}");
-    expect(stored()?.fr?.form?.print?.header?.start?.text).toBe("Brouillon {{title}}");
+    expect(ctrl.getProperty(root, "print.header.start")).toBe("Draft {{$title}}");
+    expect(stored()?.fr?.form?.print?.header?.start?.text).toBe("Brouillon {{$title}}");
     // Emptied: the same.
     ctrl.setProperty(root, "print.header.end", "");
     expect(stored()?.fr?.form?.print?.header?.end).toBeUndefined();
     ctrl.undo();
-    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{receipt.reference}}");
+    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{$receipt.reference}}");
     // A change of wording keeps the entry (it goes stale on its own).
-    ctrl.setProperty(root, "print.header.end", "Ref. {{receipt.reference}}");
-    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{receipt.reference}}");
+    ctrl.setProperty(root, "print.header.end", "Ref. {{$receipt.reference}}");
+    expect(stored()?.fr?.form?.print?.header?.end?.text).toBe("Réf {{$receipt.reference}}");
   });
 });
 

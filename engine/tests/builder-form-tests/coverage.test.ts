@@ -560,3 +560,21 @@ describe("coverage of a large form", () => {
     expect(elapsed).toBeLessThan(1500 * SLOW_FACTOR);
   });
 });
+
+describe("coverage when the Logic model cannot be built", () => {
+  it("reports no rules and why, rather than throwing into the Tests panel", () => {
+    const field: Record<string, unknown> = { id: "a", type: "text", configuration: { label: "A" } };
+    Object.defineProperty(field, "rules", {
+      enumerable: true,
+      get: () => {
+        throw new RangeError("Maximum call stack size exceeded");
+      }
+    });
+    const definition = {
+      ...FORM,
+      root: { id: "root", type: "form", configuration: {}, children: { content: [field] } }
+    } as unknown as FormDefinition;
+    const report = coverageOf(definition, []);
+    expect(report).toEqual({ rules: [], tested: 0, untested: 0, failed: "Maximum call stack size exceeded" });
+  });
+});

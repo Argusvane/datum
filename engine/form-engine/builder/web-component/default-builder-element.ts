@@ -495,6 +495,8 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.ctrl.setOutsideDocuments(() => [...this.modeMap.values()].flatMap((mode) => mode.localeDocument?.() ?? []));
     // A delete lists the test scenarios that call the host's plugin functions too.
     this.ctrl.setFormulaSignatures(() => this.formulaFunctionsValue?.signatures() ?? []);
+    // Last, once everything a setter reads is in place.
+    replayPropertiesSetBeforeUpgrade(this, DatumBuilderElement.prototype);
   }
 
   public connectedCallback(): void {
@@ -630,8 +632,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     if (name === "persist-panels") {
       // The key is kept whether or not the DOM is up: connectedCallback restores under it.
       this.persistKey = value === null ? undefined : value.trim() || "default";
-      if (this.wrapEl) {
-        restorePanels(this.internals);
+      // On the page already: the layout comes back now, its workspace entered as setWorkspace enters one.
+      if (this.wrapEl && this.panelsReady) {
+        restorePanels(this.internals, true);
       }
       return;
     }
@@ -1160,8 +1163,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   /** The side panel Try it put away, to open again on Back to editing. */
   panelBeforeTrying: DatumBuilderPanel | undefined;
 
-  /** The window's own scroll, held while the builder covers it, given back when it leaves. */
-  heldDocumentOverflow: string | undefined;
+  /** The document whose scroll this builder holds locked while it covers it (see `syncDocumentLock`). */
+  lockedDocument: Document | undefined;
   /** The state `builder-full-window-change` last reported; `undefined` before the first sync. */
   fullWindowAnnounced: boolean | undefined;
 
@@ -1543,6 +1546,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   }
 
   syncEmbedBudget(): void {
+    // The same budget holds what a paste, a duplicate or a replace adds to the definition.
+    this.ctrl.definitionBudget = this.embedBudgetValue;
     for (const panel of [this.propertiesEl, this.formSettingsEl]) {
       if (panel) {
         panel.embedBudget = this.embedBudgetValue;
@@ -2289,6 +2294,43 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   onMenuGo(row: HTMLElement): void {
     onMenuGo(this.internals, row);
+  }
+}
+
+/**
+ * The usual web-component upgrade step: a property a host set on the element before its class was
+ * defined (the tag in the page's HTML or made by a framework, the bundle loaded after) is an own
+ * property of the instance that hides the class's setter. Each one that names a setter of the
+ * class is taken off and assigned again, so it goes through the setter, in the order the host set
+ * them. Properties the class does not define are left alone. A setter that refuses a value
+ * (throws) is reported, not thrown: an upgrade that throws would leave the element un-upgraded.
+ */
+function replayPropertiesSetBeforeUpgrade(element: HTMLElement, prototype: object): void {
+  const base = Object.getPrototypeOf(prototype) as object | null;
+  const own = element as unknown as Record<string, unknown>;
+  for (const key of Object.keys(element)) {
+    let setter = false;
+    for (let level: object | null = prototype; level !== null && level !== base; level = Object.getPrototypeOf(level)) {
+      const descriptor = Object.getOwnPropertyDescriptor(level, key);
+      if (descriptor) {
+        setter = typeof descriptor.set === "function";
+        break;
+      }
+    }
+    if (!setter) {
+      continue;
+    }
+    const value = own[key];
+    delete own[key];
+    try {
+      own[key] = value;
+    } catch (error) {
+      if (typeof globalThis.reportError === "function") {
+        globalThis.reportError(error);
+      } else {
+        console.error(error);
+      }
+    }
   }
 }
 

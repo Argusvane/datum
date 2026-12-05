@@ -219,3 +219,63 @@ describe("Try it flags a failing Validate rule in a mode session too", () => {
     expect(await checkedInSession({ number_1: 9, number_3: 4 })).not.toContain("The part cannot exceed the total.");
   });
 });
+
+describe("Submit in Try it over a session whose checks came to no verdict", () => {
+  /** A journey-like session whose `submit` answers as given; the renderer records what it was shown. */
+  async function submitInSession(outcome: { problems: []; unjudged?: true }) {
+    const controller = new BuilderController({ initialRoot: tree });
+    const canvas = new EventTarget() as unknown as HTMLElement;
+    const seen: BuilderTrySubmitDetail[] = [];
+    canvas.addEventListener("builder-try-submit", (event) =>
+      seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+    );
+    const renderer = {
+      notice: undefined as unknown,
+      submitting: false,
+      focusFirstError: () => undefined,
+      focusNotice: () => undefined,
+      revealComponent: () => undefined
+    };
+    const runtime = new FormRuntime(
+      { id: "f", version: "1", schemaVersion: "1", root: tree, localization: { defaultLocale: "en" } },
+      {} as never
+    );
+    // The stand-in answers at once: what is asserted is whether it is reached.
+    controller.setTrySubmission({ delayMs: 0 });
+    const tryIt = createTryIt({
+      canvas,
+      root: () => ({ querySelector: () => null }) as unknown as ShadowRoot,
+      controller: () => controller,
+      preview: () => new BuilderPreviewRuntime(tree, { locale: "en" }),
+      session: () => ({
+        runtime: runtime as never,
+        answers: () => ({}),
+        submit: async () => outcome,
+        refresh: () => undefined,
+        restart: () => undefined,
+        dispose: () => undefined
+      }),
+      renderer: () => renderer as never,
+      trySettings: () => controller,
+      serverChecks: () => undefined,
+      pdf: () => undefined,
+      mode: () => "interactive",
+      setMode: () => undefined
+    });
+    await tryIt.submit();
+    return { seen, renderer };
+  }
+
+  it("never reaches the stand-in: no receipt, and the submit ends as one that could not be sent", async () => {
+    const { seen, renderer } = await submitInSession({ problems: [], unjudged: true });
+    expect(seen.map((detail) => detail.outcome)).toEqual(["failed"]);
+    expect(renderer.notice).toBeUndefined();
+    expect(renderer.submitting).toBe(false);
+  });
+
+  it("goes on to the stand-in's receipt when the session judged the answers fine", async () => {
+    const { seen, renderer } = await submitInSession({ problems: [] });
+    expect(seen.map((detail) => detail.outcome)).toEqual(["accepted"]);
+    expect(renderer.notice).toBeDefined();
+  });
+});

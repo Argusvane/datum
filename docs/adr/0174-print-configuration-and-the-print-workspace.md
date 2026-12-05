@@ -157,3 +157,12 @@ every browser belong to a PDF layout (ADR 0043).
   absent keys read as.
 - Anything that varies by copy, or must be exact, is a PDF layout's job (ADR 0043); print stays the
   fast, honest path.
+
+## Note: the renderer's names moved under `$`
+
+Issue #92 namespaced every name the renderer supplies in a placeholder with a `$` sigil, which no
+field id can hold: a printed line now writes `{{$title}}`, `{{$date}}`, `{{$page}}`, `{{$pages}}`
+(or `{{$pageNumber}}`, `{{$pageCount}}`), `{{$receipt.<path>}}` and `{{$host.<path>}}`, and a bare
+name always reads a field's answer by its value path. The spellings above (`{{receipt.reference}}`
+and the rest) are kept as this record wrote them; they are no longer read as the renderer's names.
+The living contract is `docs/print-support.md`.

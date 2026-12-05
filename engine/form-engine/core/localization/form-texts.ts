@@ -181,7 +181,7 @@ export interface FormTextCatalog {
   printOnlyIf?: LocalizedText | undefined;
   /**
    * The printed form's own words: what an answer left empty says, the page number line
-   * in the footer (`{{page}}` and `{{pages}}` become the page counters), the word a chosen option
+   * in the footer (`{{$page}}` and `{{$pages}}` become the page counters), the word a chosen option
    * carries for a reader of the PDF, and the heading of a printed grid's row number column.
    */
   printEmpty?: LocalizedText | undefined;
@@ -456,7 +456,7 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   printOnlyIf: "Complete only if it applies to you.",
   // The printed form's own words.
   printEmpty: "Not answered",
-  printPageNumber: "Page {{page}} of {{pages}}",
+  printPageNumber: "Page {{$page}} of {{$pages}}",
   printChosen: "Chosen",
   printRowNumber: "#",
   // A data grid's captions; `{{n}}` is a row's 1-based number.

@@ -10,6 +10,7 @@ import { treeFromJourney } from "../../form-engine/builder/journey-designer/jour
 import { validateJourneyShape, type Journey } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
+import { withRowKeyReadsMasked } from "./fixed-kinds.js";
 import { generatedDefinitions, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
 import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
@@ -75,9 +76,11 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
         const original = find(root, id)!;
         const copied = copyOf(internals, original);
         const before = legacyCopyOf(internals, original);
-        expect(JSON.stringify(copied && { node: copied.node, renames: [...copied.renames] }), `${name}: ${id}`).toBe(
-          JSON.stringify(before && { node: before.node, renames: [...before.renames] })
-        );
+        // The copy's reads of its row's keys follow the copy's keys now (#59; fixed-kinds.ts): masked on both sides.
+        expect(
+          JSON.stringify(copied && { node: withRowKeyReadsMasked(copied.node), renames: [...copied.renames] }),
+          `${name}: ${id}`
+        ).toBe(JSON.stringify(before && { node: withRowKeyReadsMasked(before.node), renames: [...before.renames] }));
         if (copied && original.rules) {
           const rules = repointRulePaths(original.rules, copied.renames);
           expect(JSON.stringify(rules), `${name}: ${id}`).toBe(

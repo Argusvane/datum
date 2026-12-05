@@ -12,7 +12,8 @@
  * block, a signature caption or a mapped field's text reads `{{path}}` placeholders
  * (`render/pdf/template-text.ts`), where the form scope is keyed by value path — a field inside
  * a data-scoping container is `{{applicant.email}}` — so the panel lists value paths in braces,
- * the row aliases, the page tokens and `{{host.key}}`.
+ * and the names the renderer supplies, under the `$` sigil no field's id holds: the row counters
+ * (`{{$rowNumber}}`), the page counters (`{{$page}}`) and `{{$host.key}}`.
  *
  * Rules are formulas, so the functions a formula may call are listed as the function table
  * holds them (built-ins and the plugin functions a host wires), grouped as the table groups
@@ -58,7 +59,7 @@ export const DATUM_BUILDER_VARIABLES_PANEL_TAG = "datum-builder-variables-panel"
 
 /**
  * How a reference is written: `rules` is the Rules tab's path syntax (`email`, `row.qty`,
- * `host.role`); `placeholders` is the PDF text syntax (`{{email}}`, `{{row.qty}}`, `{{page}}`);
+ * `host.role`); `placeholders` is the PDF text syntax (`{{email}}`, `{{$row.qty}}`, `{{$page}}`);
  * `conditions` is a journey condition's: the form's answers by component id, with
  * no scoped paths.
  */
@@ -72,7 +73,7 @@ export type VariablesSyntax = "rules" | "placeholders" | "conditions";
 export type VariablesWorkspace = "form" | "logic" | "data" | "languages" | "journeys" | "pdf" | "print";
 
 export interface VariableEntry {
-  /** What the author writes: `email`, `{{applicant.email}}`, `{{row.qty}}`, `roundTo(number, scale)`. */
+  /** What the author writes: `email`, `{{applicant.email}}`, `{{$row.qty}}`, `roundTo(number, scale)`. */
   reference: string;
   /** What a click copies when that is not the reference as drawn (a function's call with blanks). */
   copy?: string;
@@ -118,16 +119,16 @@ const VALUELESS_TYPES: ReadonlySet<string> = new Set([
 /** The row aliases a PDF repeat supplies (`render/pdf/template-text.ts`, `ROW_ALIASES`). */
 const rowAliases = (text: BuilderTextOptions | undefined): VariableEntry[] => [
   {
-    reference: "{{rowNumber}}",
+    reference: "{{$rowNumber}}",
     label: builderText("variables.alias.rowNumber", undefined, text),
     note: builderText("variables.alias.rowNumber.note", undefined, text)
   },
   {
-    reference: "{{rowIndex}}",
+    reference: "{{$rowIndex}}",
     label: builderText("variables.alias.rowIndex", undefined, text),
     note: builderText("variables.alias.rowIndex.note", undefined, text)
   },
-  { reference: "{{rowCount}}", label: builderText("variables.alias.rowCount", undefined, text) }
+  { reference: "{{$rowCount}}", label: builderText("variables.alias.rowCount", undefined, text) }
 ];
 
 const ruleScopes = (text: BuilderTextOptions | undefined): VariableEntry[] => [
@@ -234,16 +235,16 @@ function functionGroups(
 }
 
 const pageTokens = (text: BuilderTextOptions | undefined): VariableEntry[] => [
-  { reference: "{{page}}", label: builderText("variables.page.number", undefined, text) },
-  { reference: "{{pages}}", label: builderText("variables.page.count", undefined, text) }
+  { reference: "{{$page}}", label: builderText("variables.page.number", undefined, text) },
+  { reference: "{{$pages}}", label: builderText("variables.page.count", undefined, text) }
 ];
 
 /** What a print header or footer slot reads beyond the form's values: the title, the print day, the receipt the host shows. */
 const printTokens = (text: BuilderTextOptions | undefined): VariableEntry[] => [
-  { reference: "{{title}}", label: builderText("variables.print.title", undefined, text) },
-  { reference: "{{date}}", label: builderText("variables.print.date", undefined, text) },
+  { reference: "{{$title}}", label: builderText("variables.print.title", undefined, text) },
+  { reference: "{{$date}}", label: builderText("variables.print.date", undefined, text) },
   {
-    reference: "{{receipt.reference}}",
+    reference: "{{$receipt.reference}}",
     label: builderText("variables.print.receipt", undefined, text),
     note: "receipt.path"
   }
@@ -477,7 +478,7 @@ export function buildVariablesModel(
     enclosing: NestedTreeNodeView | undefined
   ): VariableGroup => {
     const entries: VariableEntry[] = rowFields(collection).map(({ path, view: field }) => ({
-      reference: wrap(syntax === "placeholders" ? `row.${path}` : feelName(`row.${path}`)),
+      reference: wrap(syntax === "placeholders" ? `$row.${path}` : feelName(`row.${path}`)),
       label: field.label,
       note: field.type
     }));
@@ -487,7 +488,7 @@ export function buildVariablesModel(
         const outerPath = collectionPathOf(enclosing.node);
         for (const { path, view: field } of rowFields(enclosing)) {
           entries.push({
-            reference: `{{ancestor.${outerPath}.${path}}}`,
+            reference: `{{$ancestor.${outerPath}.${path}}}`,
             label: field.label,
             note: builderText("variables.ancestor.note", { label: enclosing.label }, options.text)
           });
@@ -552,7 +553,7 @@ export function buildVariablesModel(
         title: builderText("variables.group.host", undefined, options.text),
         entries: [
           {
-            reference: "{{host.key}}",
+            reference: "{{$host.key}}",
             label: builderText("variables.host.value", undefined, options.text),
             note: "hostContext"
           }

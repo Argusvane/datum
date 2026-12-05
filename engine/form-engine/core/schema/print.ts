@@ -23,8 +23,8 @@ export const PRINT_RENDITIONS: readonly PrintRendition[] = ["answers", "blank", 
 
 /**
  * One running band of the page box: a line of text at its start and one at its end. Each is
- * literal text with `{{placeholders}}` (`{{title}}`, `{{date}}`, `{{page}}`, `{{pages}}`,
- * `{{receipt.<path>}}`, `{{host.<path>}}`, a field's value path). An absent key takes the
+ * literal text with `{{placeholders}}` (`{{$title}}`, `{{$date}}`, `{{$page}}`, `{{$pages}}`,
+ * `{{$receipt.<path>}}`, `{{$host.<path>}}`, a field's value path: a bare name always reads a field). An absent key takes the
  * default; `""` puts nothing there.
  */
 export interface PrintSlots {
@@ -67,7 +67,7 @@ export const PRINT_SCALE_MIN = 0.25;
 export const PRINT_SCALE_MAX = 2;
 
 /** The slot text that prints the form's title. */
-export const PRINT_TITLE_SLOT = "{{title}}";
+export const PRINT_TITLE_SLOT = "{{$title}}";
 
 /** The defaults, frozen; {@link readPrintConfiguration} hands back a fresh copy. */
 export const DEFAULT_PRINT_CONFIGURATION: Readonly<ResolvedPrintConfiguration> = Object.freeze({

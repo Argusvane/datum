@@ -1,5 +1,6 @@
 import type { ChildrenDefinition, ComponentNode, SlotDefinition } from "../../core/schema/types.js";
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
+import { configuredSlotIds } from "../../render/core/tab-slots.js";
 
 export interface ParentConstraints {
   children?: ChildrenDefinition | undefined;
@@ -59,10 +60,17 @@ export function canAcceptInSlot(
 
   if (!slot) {
     // A registered type that declares no children (every leaf: a text field, a button) takes none.
-    // A type with a children definition keeps its undeclared slots open (a grid's columns), and a
-    // type the registry does not know stays unconstrained until it is registered.
     if (constraints && !constraints.children && !constraints.otherSlots) {
       return { ok: false, reason: `A ${parent.type} component does not take children` };
+    }
+    // A type whose slots are open by design keeps its undeclared slots open: one that declares
+    // none statically (a grid's columns follow its configuration), or a slot its configuration
+    // declares (a tab added to a tabs container). A type that declares its slots takes none
+    // else: the renderer would never draw a child put there. A type the registry does not know
+    // stays unconstrained until it is registered.
+    const declared = constraints?.children?.slots;
+    if (declared !== undefined && declared.length > 0 && !(configuredSlotIds(parent) ?? []).includes(slotId)) {
+      return { ok: false, reason: `A ${parent.type} component has no slot ${slotId}` };
     }
     return { ok: true };
   }

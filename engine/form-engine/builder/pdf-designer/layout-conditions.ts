@@ -40,7 +40,7 @@ import { extractDependencies } from "../../rules/dependencies/dependency-extract
 import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
 import { renameInRuleSource, renamePlaceholderPaths, type ValuePathMoves } from "../formula/rename.js";
-import { eachPdfTreeNode, pdfNodeSites } from "../references/collect-pdf.js";
+import { eachPdfTreeNode, pdfNodeSites, pdfRowCollectionAt } from "../references/collect-pdf.js";
 import {
   renameBinding,
   renameInExpressionTree,
@@ -615,14 +615,23 @@ export function followRenameInLayoutTree(
 ): boolean {
   const writes: TreeRenameWrites = { committed: [], drafted: [] };
   // The places the reference index reads a generated layout's nodes at, each followed by its kind's rule.
-  eachPdfTreeNode(controller.snapshot() as unknown as Record<string, unknown>, [], (record) => {
+  const tree = controller.snapshot() as unknown as Record<string, unknown>;
+  eachPdfTreeNode(tree, [], (record, path) => {
     const node = record as unknown as ComponentNode;
     for (const { kind, key } of pdfNodeSites(node.type)) {
       if (kind === "pdf-binding") {
         followBindingProperty(controller, node, key, key, from, to, dataPath, writes, options.formIds);
       } else if (kind === "pdf-text") {
         // A plain text only: an open tree has never followed a localized one, as the catalog does.
-        followStringProperty(controller, node, key, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
+        // Inside a repeat or a table, its `{{$row.<key>}}` follow the keys that moved in the rows.
+        const rows = pdfRowCollectionAt(tree, path);
+        followStringProperty(
+          controller,
+          node,
+          key,
+          (text) => renamePlaceholderPaths(text, from, to, dataPath, rows),
+          writes
+        );
       } else {
         // The committed tree in place, and an unsaved one the inspector holds renamed with it.
         const committed = isRecord(node.configuration) ? node.configuration[key] : undefined;

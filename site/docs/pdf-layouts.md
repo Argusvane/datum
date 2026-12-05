@@ -143,7 +143,7 @@ Rows and columns of blocks. Each cell is a slot named `r1c1` for the top left, `
 | `columns` | 1 to 12 | 2 |
 | `header` | The first row is a header: bold, and repeated when the table continues on another page | `true` |
 | `borders` | `all`, `horizontal` (between rows), `none` | `all` |
-| `collectionPath` | The id of a repeating section or data grid. The first non-header row is drawn once per entry, with <code v-pre>{{row.fieldId}}</code> in its cells; the other rows are ignored | None: every row is drawn once |
+| `collectionPath` | The id of a repeating section or data grid. The first non-header row is drawn once per entry, with <code v-pre>{{$row.fieldId}}</code> in its cells; the other rows are ignored | None: every row is drawn once |
 | `widths` | Column widths as fractions of the table, one number per column. Hand-written layouts only | Equal |
 | `skipWhenEmpty` | Leave the table out when no cell prints | `false` |
 
@@ -257,14 +257,23 @@ Text in a layout, a signature caption, a template mapping and a template area ca
 
 | Placeholder | Reads |
 |---|---|
-| <code v-pre>{{fieldId}}</code> | The answer of a component, as printed: an option's label rather than its value, the names of uploaded files |
-| <code v-pre>{{row.fieldId}}</code> | The same inside a repeat or a table bound to a collection |
-| <code v-pre>{{ancestor.fieldId}}</code> | A field of the enclosing entry, in nested repeats |
-| <code v-pre>{{host.key}}</code> | A value from the host context the call supplied |
-| <code v-pre>{{rowNumber}}</code>, <code v-pre>{{rowIndex}}</code>, <code v-pre>{{rowCount}}</code> | Inside a repeat: the entry's number from 1, its index from 0, the number of entries |
-| <code v-pre>{{page}}</code>, <code v-pre>{{pages}}</code> | The page number and the page count, in a header or footer |
+| <code v-pre>{{fieldId}}</code> | The answer of a component, by the path it is stored at, as printed: an option's label rather than its value, the names of uploaded files |
+| <code v-pre>{{$row.fieldId}}</code> | The same inside a repeat or a table bound to a collection |
+| <code v-pre>{{$ancestor.collection.fieldId}}</code> | A field of an enclosing entry, in nested repeats |
+| <code v-pre>{{$host.key}}</code> | A value from the host context the call supplied |
+| <code v-pre>{{$rowNumber}}</code>, <code v-pre>{{$rowIndex}}</code>, <code v-pre>{{$rowCount}}</code> | Inside a repeat: the entry's number from 1, its index from 0, the number of entries |
+| <code v-pre>{{$page}}</code>, <code v-pre>{{$pages}}</code> | The page number and the page count, in a header or footer. <code v-pre>{{$pageNumber}}</code> and <code v-pre>{{$pageCount}}</code> read the same |
 
 A placeholder that finds no answer prints nothing. The Variables panel on the builder's strip lists every placeholder a layout can use.
+
+### Field names and `$` names
+
+Every name the PDF supplies itself starts with `$`. No field id can contain `$`, so a placeholder without one always reads a field: <code v-pre>{{page}}</code> reads a field stored at `page`, and <code v-pre>{{host.office}}</code> one stored at `host.office`.
+
+- The spellings without `$` (<code v-pre>{{page}}</code>, <code v-pre>{{pages}}</code>, <code v-pre>{{rowNumber}}</code>, <code v-pre>{{row.qty}}</code>, <code v-pre>{{host.key}}</code> and the rest) are not read as the PDF's names any more. Where no field has that path they print nothing, and the builder's PDF overview and template designer say so and suggest the new spelling: "<code v-pre>{{page}}</code> names no field; the page number is <code v-pre>{{$page}}</code>".
+- <code v-pre>{{$title}}</code>, <code v-pre>{{$date}}</code> and <code v-pre>{{$receipt.reference}}</code> belong to the printed header and footer (see [Print](/print#header-and-footer-text)); a PDF does not fill them.
+- Rules and formulas are not placeholders: a layout's condition or a text block's expression still reads `row.`, `ancestor.` and `host.` without `$`.
+- A placeholder follows the field in the builder: rename a field, or change where its answer is stored, and the layout's text and its translations read the new path. A <code v-pre>{{$row.key}}</code> follows a rename of the entry field's key through the repeat around it. A `$` name never changes.
 
 ## Template layouts
 

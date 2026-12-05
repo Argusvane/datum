@@ -202,7 +202,7 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 |---|---|---|---|
 | `printOnlyIf` | `Complete only if it applies to you.` | none | The note beside a field that prints while a rule hides it, when its author wrote none. |
 | `printEmpty` | `Not answered` | none | What a printed answer left empty says. |
-| `printPageNumber` | `Page {{page}} of {{pages}}` | `{{page}}`, `{{pages}}` | The page number line at the end of the printed footer, until the form's own footer text replaces it. |
+| `printPageNumber` | `Page {{$page}} of {{$pages}}` | `{{$page}}`, `{{$pages}}` | The page number line at the end of the printed footer, until the form's own footer text replaces it. |
 | `printChosen` | `Chosen` | none | The word a chosen option carries in print. |
 | `printRowNumber` | `#` | none | The heading of a printed data grid's row number column. |
 

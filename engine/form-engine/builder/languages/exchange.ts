@@ -152,6 +152,12 @@ export interface ImportPreview {
    * not one of them: an empty cell is the ordinary "not translated yet" in every format.
    */
   noTargetCount: number;
+  /**
+   * XLIFF units left out because a segment of theirs is in the `initial` state (not translated
+   * yet) while their target holds wording: a CAT tool pre-fills such a target with the source.
+   * Counted so the author sees why those texts were not imported.
+   */
+  initialCount: number;
   /** Rows (one per address and language) by status; `stale` counts rows whose source no longer matches. */
   counts: ImportCounts;
   problems: ImportProblem[];
@@ -381,9 +387,11 @@ const XLIFF_STALE_SUBSTATE = "datum:stale";
 
 /**
  * JSON: a header and one object per text, `{ kind, key, path, where, default, source, status,
- * <locale>… }`. `source` is the fingerprint of the default exported, which an import compares
- * with the form's current default to flag a translation of wording that has since changed;
- * `status` says per language whether the translation is fresh, stale or missing.
+ * translations: { <locale>… } }`. `source` is the fingerprint of the default exported, which an
+ * import compares with the form's current default to flag a translation of wording that has
+ * since changed; `status` says per language whether the translation is fresh, stale or missing.
+ * The translations sit in an object of their own so that every language code works, `key` (Kupia)
+ * and `kind` among them: a row's own columns and its languages never share a key.
  */
 export function exportJson(
   texts: readonly ExchangeText[],
@@ -403,9 +411,7 @@ export function exportJson(
     row.status = Object.fromEntries(
       locales.filter((locale) => applies(text, locale)).map((locale) => [locale, statusOf(text, locale)])
     );
-    for (const locale of locales) {
-      row[locale] = text.texts[locale] ?? "";
-    }
+    row.translations = Object.fromEntries(locales.map((locale) => [locale, text.texts[locale] ?? ""]));
     return row;
   });
   return JSON.stringify(
@@ -601,7 +607,7 @@ interface RawRow {
   noTarget?: true;
 }
 
-type Parsed = { rows: RawRow[]; problems: ImportProblem[] } | { refusal: ImportProblem };
+type Parsed = { rows: RawRow[]; problems: ImportProblem[]; initialCount?: number } | { refusal: ImportProblem };
 
 function utf8Length(text: string): number {
   let bytes = 0;
@@ -642,6 +648,7 @@ function staleLocales(statuses: ReadonlyArray<[string, unknown]>): ReadonlySet<s
 
 // JSON
 
+/** The columns of a row that are no language: a CSV header of more than these and two per language is refused. */
 const RESERVED_COLUMNS: ReadonlySet<string> = new Set([
   "kind",
   "key",
@@ -652,15 +659,6 @@ const RESERVED_COLUMNS: ReadonlySet<string> = new Set([
   "source",
   "status"
 ]);
-
-/**
- * JSON keys a spreadsheet-minded author commonly adds to a row that the controller's code
- * pattern would still take for a language ("id" is two letters). A CSV names its language
- * columns with `lang:`, so only JSON, whose keys carry no prefix, needs the list. A form that
- * declares one of them as a language matches it earlier; only a new language is refused under
- * these names.
- */
-const JSON_NOT_A_LANGUAGE: ReadonlySet<string> = new Set(["id", "ref", "tag", "uid", "url", "row", "num", "nr", "no"]);
 
 function parseJson(text: string): Parsed {
   let value: unknown;
@@ -701,12 +699,17 @@ function parseJson(text: string): Parsed {
       typeof path === "string"
         ? addressFromStrings(kind, key, path)
         : addressFromParts(kind, key, path.every((segment) => typeof segment === "string") ? (path as string[]) : []);
+    // Only the row's `translations` object holds languages, every key of it one; any other key of
+    // the row (a note, an id, a translator's remark) is left alone, whatever it is called. A row
+    // without the object (a file written by hand in another shape) is reported, not read as empty.
+    const translations = OWN.call(item, "translations") ? item.translations : undefined;
+    if (!isRecord(translations)) {
+      problems.push({ code: "unrecognizedShape", row });
+      return;
+    }
     const cells: Array<[string, string]> = [];
-    for (const name of Object.keys(item)) {
-      if (RESERVED_COLUMNS.has(name)) {
-        continue;
-      }
-      const cell = item[name];
+    for (const name of Object.keys(translations)) {
+      const cell = translations[name];
       if (typeof cell === "string") {
         cells.push([name, cell]);
       } else if (cell !== undefined && cell !== null) {
@@ -1088,7 +1091,9 @@ function parseXml(source: string): XmlResult {
  * exporter writes it); an empty `<ph/>`, `<sc/>` or `<ec/>` a CAT tool left for a placeholder or a
  * protected tag reads as its `equiv`, else its `disp`; one with neither cannot be read
  * faithfully, so `lost` is set and the caller reports the cell instead of importing a text with
- * the markup missing. A `<pc>` pair reads as its inner text.
+ * the markup missing. A `<pc>` pair reads as its inner text between its `equivStart` and
+ * `equivEnd` (else its `dispStart` and `dispEnd`); one without both tags spelled out is `lost`
+ * the same way. An annotation (`<mrk>`) reads as its inner text: it marks text, not markup.
  */
 const INLINE_CODES: ReadonlySet<string> = new Set(["ph", "sc", "ec"]);
 
@@ -1106,6 +1111,14 @@ function textContent(node: XmlNode, state: { lost: boolean }): string {
       } else {
         out += String.fromCodePoint(code);
       }
+    } else if (localName(part.name) === "pc") {
+      const start = part.attrs.get("equivStart") || part.attrs.get("dispStart");
+      const end = part.attrs.get("equivEnd") || part.attrs.get("dispEnd");
+      if (start === undefined || start === "" || end === undefined || end === "") {
+        state.lost = true;
+      } else {
+        out += start + textContent(part, state) + end;
+      }
     } else if (INLINE_CODES.has(localName(part.name)) && part.content.length === 0) {
       const stand = part.attrs.get("equiv") || part.attrs.get("disp");
       if (stand === undefined || stand === "") {
@@ -1120,12 +1133,13 @@ function textContent(node: XmlNode, state: { lost: boolean }): string {
   return out;
 }
 
-function elementsNamed(node: XmlNode, name: string): XmlNode[] {
+/** The elements under `node` (itself included) whose local name is one of `names`, in document order. */
+function elementsNamed(node: XmlNode, ...names: string[]): XmlNode[] {
   const found: XmlNode[] = [];
   const pending: XmlNode[] = [node];
   while (pending.length > 0) {
     const next = pending.pop() as XmlNode;
-    if (localName(next.name) === name) {
+    if (names.includes(localName(next.name))) {
       found.push(next);
     }
     for (let i = next.content.length - 1; i >= 0; i -= 1) {
@@ -1160,6 +1174,7 @@ function parseXliff(text: string): Parsed {
   }
   const rows: RawRow[] = [];
   const problems: ImportProblem[] = [];
+  let initialUnits = 0;
   units.forEach((unit, index) => {
     const row = index + 1;
     const id = unit.attrs.get("id");
@@ -1167,22 +1182,48 @@ function parseXliff(text: string): Parsed {
       problems.push({ code: "badAddress", row });
       return;
     }
+    // A CAT tool that splits a unit into sentences keeps what lies between them (the space after
+    // a full stop) in `<ignorable>`: the unit's text is its segments and ignorables joined in
+    // document order, an ignorable with no target of its own standing as its source.
     let sourceText: string | undefined;
-    let targetText: string | undefined;
+    let segmentTarget = false;
+    let targetText = "";
     let stale = false;
+    let initial = false;
     const state = { lost: false };
-    for (const segment of elementsNamed(unit, "segment")) {
-      stale ||= segment.attrs.get("subState") === XLIFF_STALE_SUBSTATE;
-      for (const part of segment.content) {
+    for (const piece of elementsNamed(unit, "segment", "ignorable")) {
+      const isSegment = localName(piece.name) === "segment";
+      if (isSegment) {
+        stale ||= piece.attrs.get("subState") === XLIFF_STALE_SUBSTATE;
+        // XLIFF 2.0's `initial`: not translated yet. A tool pre-fills such a target with the
+        // source, which is no translation.
+        initial ||= piece.attrs.get("state") === "initial";
+      }
+      let pieceSource: string | undefined;
+      let pieceTarget: string | undefined;
+      for (const part of piece.content) {
         if (typeof part === "string") {
           continue;
         }
         if (localName(part.name) === "source") {
-          sourceText = (sourceText ?? "") + textContent(part, { lost: false });
+          pieceSource = (pieceSource ?? "") + textContent(part, { lost: false });
         } else if (localName(part.name) === "target") {
-          targetText = (targetText ?? "") + textContent(part, state);
+          pieceTarget = (pieceTarget ?? "") + textContent(part, state);
         }
       }
+      if (pieceSource !== undefined) {
+        sourceText = (sourceText ?? "") + pieceSource;
+      }
+      segmentTarget ||= isSegment && pieceTarget !== undefined;
+      targetText += pieceTarget ?? (isSegment ? "" : (pieceSource ?? ""));
+    }
+    if (initial && segmentTarget) {
+      // Left out whole: half a translation is no translation. Counted when it held wording that
+      // would otherwise have been taken; an empty target is the ordinary "not translated yet".
+      if (targetText.trim() !== "") {
+        initialUnits += 1;
+      }
+      return;
     }
     if (state.lost) {
       // A placeholder or character the file does not spell out: better a named problem than a
@@ -1195,12 +1236,12 @@ function parseXliff(text: string): Parsed {
       row,
       address: addressFromUnitId(id),
       ...(sourceText === undefined ? {} : { source: sourceHash(sourceText) }),
-      cells: targetText === undefined ? [] : [[locale, targetText]],
-      ...(targetText === undefined ? { noTarget: true as const } : {}),
+      cells: segmentTarget ? [[locale, targetText]] : [],
+      ...(segmentTarget ? {} : { noTarget: true as const }),
       ...(stale ? { stale: new Set([normalizeLocaleTag(locale.trim())]) } : {})
     });
   });
-  return { rows, problems };
+  return { rows, problems, initialCount: initialUnits };
 }
 
 // --- Import: preview ---------------------------------------------------------------------
@@ -1229,6 +1270,7 @@ export function previewImport(
     newLocales: [],
     unknownCount: 0,
     noTargetCount: 0,
+    initialCount: 0,
     counts: { new: 0, changed: 0, unchanged: 0, unknown: 0, skipped: 0, stale: 0 },
     problems: []
   };
@@ -1263,6 +1305,7 @@ export function previewImport(
     return preview;
   }
   parsed.problems.forEach(note);
+  preview.initialCount = parsed.initialCount ?? 0;
 
   const byAddress = new Map<string, ExchangeText>();
   for (const text of texts) {
@@ -1296,14 +1339,10 @@ export function previewImport(
       resolved = { locale: spelled ?? options.defaultLocale ?? code, isNew: false, isDefault: true };
     } else if (spelled !== undefined) {
       resolved = { locale: spelled, isNew: false };
-    } else if (
-      languageCodeProblem(code.replace(/_/g, "-"), undefined) !== undefined ||
-      (format === "json" && JSON_NOT_A_LANGUAGE.has(code.toLowerCase())) ||
-      !isSafeSegment(code)
-    ) {
+    } else if (languageCodeProblem(code.replace(/_/g, "-"), undefined) !== undefined || !isSafeSegment(code)) {
       // Only what the controller would accept as a language is a language: a CSV names its
-      // language columns with `lang:`, and a JSON key that is no code (or is one of the
-      // names a row commonly carries) is reported and skipped, never added to the form.
+      // language columns with `lang:`, a JSON row keeps them in its `translations`, and a
+      // name there that is no code is reported and skipped, never added to the form.
       note({ code: "badLocale", row, detail: column });
     } else if (newLocales.has(key)) {
       resolved = newLocales.get(key) as Column;

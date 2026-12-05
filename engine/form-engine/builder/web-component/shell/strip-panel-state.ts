@@ -507,8 +507,14 @@ export function foldInspector(shell: ShellInternals, collapsed: boolean): void {
   syncPhone(shell);
 }
 
-/** Puts back the layout remembered under the key, if any: widths first, then the panel and the inspector's fold. */
-export function restorePanels(shell: ShellInternals): void {
+/**
+ * Puts back the layout remembered under the key, if any: widths first, then the panel and the
+ * inspector's fold. Before the shell is up (`live` false: its connect, which draws and reflects the
+ * workspace next) the remembered workspace is written as the one to open on. Once it is up (a key
+ * given after connect) the workspace is entered as `setWorkspace` enters one: past the
+ * unsaved-edits guard, drawn and reflected, so the property, the attribute and the page agree.
+ */
+export function restorePanels(shell: ShellInternals, live = false): void {
   if (!shell.persistKey || !shell.wrapEl) {
     return;
   }
@@ -538,9 +544,14 @@ export function restorePanels(shell: ShellInternals): void {
       shell.testsRestored = false;
     }
     if (memory.workspace && shell.availableWorkspaces().includes(memory.workspace)) {
-      shell.workspaceValue = memory.workspace;
-      shell.lastFormWorkspace = memory.workspace;
-      shell.workspaceRestored = true;
+      if (live) {
+        // Before the panel below: the remembered panel wins over the one the workspace opens on.
+        shell.setWorkspace(memory.workspace);
+      } else {
+        shell.workspaceValue = memory.workspace;
+        shell.lastFormWorkspace = memory.workspace;
+        shell.workspaceRestored = true;
+      }
     }
     if (shell.narrow) {
       // Applied when the shell widens; the drawers stay put away for now.

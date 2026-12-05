@@ -1837,7 +1837,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 7
+      "count": 6
     }
   },
   "engine/form-engine/render/pdf/pdf-service.ts": {

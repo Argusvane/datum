@@ -31,7 +31,7 @@ export const HOSTILE: Readonly<Record<string, string>> = {
   surrogate: "lone\uD800hi\uDC00lo",
   bidi: "‮evil‬ and ⁧x",
   zerowidth: "a​b‍c﻿d⁠e",
-  tokens: "{{page}} of {{pages}} {{host.x}} {{f}}",
+  tokens: "{{$page}} of {{$pages}} {{$host.x}} {{f}}",
   eof: "%PDF-1.7 %%EOF startxref 0"
 };
 
