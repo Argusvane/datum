@@ -227,6 +227,17 @@ function imagePart(part: ChromePart, region: RegionDraw): TemplateResult | undef
   });
 }
 
+/**
+ * What a chrome html part's ids are written under: `chrome.` and the part's id. The `.` is no
+ * component-id character, so no html block (whose prefix is its component id) can share it; and
+ * a part id's characters outside the id grammar are spelt out (`.<hex>.`), so the prefix never
+ * holds the `:` the sanitizer ends it with and two parts cannot mint the same id.
+ */
+function chromeIdPrefix(part: ChromePart): string {
+  const name = part.id ?? (part.host ? "host" : "part");
+  return `chrome.${name.replace(/[^A-Za-z0-9_-]/gu, (char) => `.${(char.codePointAt(0) ?? 0).toString(16)}.`)}`;
+}
+
 function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefined {
   switch (part.type) {
     case LANGUAGE_SWITCHER_PART_TYPE:
@@ -244,11 +255,8 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
     }
     case "html": {
       const raw = textOf(part, "html", region);
-      // Its ids are the part's own (`chrome-<part>--<id>`), so none can take a field's from it.
-      const markup =
-        raw === undefined
-          ? ""
-          : sanitizeStaticHtml(raw, { idPrefix: `chrome-${part.id ?? (part.host ? "host" : "part")}` });
+      // Its ids are the part's own (`chrome.<part>:<id>`), so none can take a field's from it.
+      const markup = raw === undefined ? "" : sanitizeStaticHtml(raw, { idPrefix: chromeIdPrefix(part) });
       if (markup.trim().length === 0) {
         return undefined;
       }

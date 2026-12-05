@@ -78,13 +78,15 @@ describe("a checkboxes answer with an entry that is not text", () => {
     });
   });
 
-  it.each(hostileAnswers)("ticks only the real picks on the live field: %s", (_name, value) => {
+  // A list is no shape the kernel takes for a group, so the live field ticks nothing from it
+  // (the runtime stores a list written for a group as its record, which the print test above reads).
+  it.each(hostileAnswers)("ticks nothing from such a list on the live field, and never throws: %s", (_name, value) => {
     const node = {
       model: { node: { configuration: {} }, optionState: { items: options } }
     } as unknown as PresentationField;
     const state = { id: "picks", answer: value, value: "" } as unknown as FieldState;
     const built = () => FIELD_STATE_BUILDERS.checkboxes?.(state, node, {} as DrawContext) as CheckboxesFieldState;
     expect(built).not.toThrow();
-    expect(built().selected).toEqual(["a"]);
+    expect(built().selected).toEqual([]);
   });
 });

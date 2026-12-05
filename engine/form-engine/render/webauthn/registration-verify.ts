@@ -14,7 +14,7 @@ import {
   type WebAuthnClientData
 } from "../../core/submission/webauthn-assertion.js";
 import { parseAuthenticatorData, type AuthenticatorFlags } from "./authenticator-data.js";
-import { coseKeySpkiAt, type CoseKeySpki } from "./cose-key.js";
+import { cborMapEnd, coseKeySpkiAt, type CoseKeySpki } from "./cose-key.js";
 import { WebAuthnError } from "./errors.js";
 import type { WebAuthnRegistrationResult } from "./registration.js";
 import { coseAlgorithmOfSpki, meetsKeyPolicy, readSpki } from "./spki.js";
@@ -80,7 +80,8 @@ function attestedCredentialId(authenticatorData: Uint8Array): Uint8Array | undef
 
 /**
  * The credential public key after the id, as SPKI; `undefined` when it is not a key this site
- * takes, or when anything but an extensions map (the ED flag) follows it.
+ * takes, or when anything follows it but, with the ED flag, one extensions map that ends exactly
+ * where the authenticator data does.
  */
 function attestedCredentialKey(
   authenticatorData: Uint8Array,
@@ -88,7 +89,11 @@ function attestedCredentialKey(
   extensionData: boolean
 ): CoseKeySpki | undefined {
   const key = coseKeySpkiAt(authenticatorData, 37 + 16 + 2 + credentialId.length);
-  return key !== undefined && (extensionData || key.end === authenticatorData.length) ? key : undefined;
+  if (key === undefined) {
+    return undefined;
+  }
+  const end = extensionData ? cborMapEnd(authenticatorData, key.end) : key.end;
+  return end === authenticatorData.length ? key : undefined;
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -204,5 +209,5 @@ const REGISTRATION_REASONS: Record<keyof RegistrationVerdict["checks"], string> 
   attestedCredential: "the authenticator data carries no attested credential (AT flag unset)",
   credentialId: "the credential id in the authenticator data is not the credential's id",
   publicKey:
-    "the public key is not the attested credential key, or not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits)"
+    "the public key is not the attested credential key, or not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits with an odd public exponent from 3 to 2^32 - 1)"
 };

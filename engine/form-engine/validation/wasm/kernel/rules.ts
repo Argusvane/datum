@@ -840,12 +840,14 @@ export function kernelRecomputeCalculations(
  * worked out again) and has a `rules.defaultValue`. The person cannot change such an answer, so
  * the browser submits the default it seeded, and anything else was not typed into the form.
  *
- * Only a default that reads no answer is held to here: a literal, or one reading `host.` (with
- * the server's host context) or the day (with the run's day). The browser seeds a default once,
- * when the field has no answer, so one worked out from other answers may honestly differ from
- * what it would come to over the final answers. A locked component with no default, or one
- * the browser alone can work out, is not checked: its answer is the host's to vouch for (a host
- * that prefills a locked field can lock it to `host.` instead, which is checked).
+ * Only a default that reads neither an answer nor the clock is held to here: a literal, or one
+ * reading `host.` (with the server's host context). The browser seeds a default when the field
+ * has no answer and puts a fixed one back whenever a rule locks the field, so a default worked
+ * out from other answers may honestly differ from what it would come to over the final answers,
+ * and one reading the day (`today()`, `age()`) may honestly differ from what it comes to on the
+ * day the server judges (a draft resumed the next day). A locked component with no default, or
+ * one the browser alone can work out, is not checked: its answer is the host's to vouch for (a
+ * host that prefills a locked field can lock it to `host.` instead, which is checked).
  *
  * Each entry is the component, its value path and the answer the form holds there (`undefined`
  * for none), in document order. Compared as the envelope carries both (`kernelJsonValue`, stable
@@ -861,7 +863,6 @@ export function kernelLockedAnswers(
   const found: Array<{ componentId: string; path: string; expected: unknown }> = [];
   const index = kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root));
   const pathOf = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
-  const today = evaluation !== undefined ? evaluation.today : undefined;
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
@@ -877,7 +878,7 @@ export function kernelLockedAnswers(
     if (expression === undefined) {
       continue;
     }
-    if ((!hostKnown && kernelExprReadsHost(expression)) || (today === undefined && kernelExprReadsClock(expression))) {
+    if ((!hostKnown && kernelExprReadsHost(expression)) || kernelExprReadsClock(expression)) {
       continue;
     }
     let readsAnswer = false;

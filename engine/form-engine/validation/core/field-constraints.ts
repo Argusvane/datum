@@ -30,6 +30,7 @@ import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids 
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
 import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
+import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from "../wasm/portable-options.js";
 
 /**
  * The validation every form gets for free: the constraints an author declares on a field
@@ -194,6 +195,14 @@ export interface FieldConstraint {
    * stage then checks each entry's key, not `path`.
    */
   row?: { collection: string; suffix: string } | undefined;
+  /**
+   * Present, for the stage, on a choice question (`kernelOptionChoiceOf`): how many it picks.
+   * An answer of a shape no choice of that kind takes (a number for a radio, a list for a
+   * checkbox group: `kernelOptionPicked` reads it as `null`) is refused with
+   * `option.notAllowed`, as the validation kernel's option check refuses it. Which values are
+   * options stays the kernel's to judge.
+   */
+  choice?: KernelOptionKind | undefined;
   /**
    * Present for every data grid: its collection path and its fixed bounds as
    * `dataGridSettingsOf` reads them, the fallback when the context's `dataGridRowBounds` does not
@@ -370,6 +379,9 @@ export function collectFieldConstraints(
       const bounds = kernelAnswerBounds(base, configuration);
       const kind = kernelAnswerKindCode(base, undefined);
       const required = configuration.required === true;
+      const choice = shapeChecks
+        ? kernelOptionChoiceOf(node, (type) => kernelKindBase(type, options.kinds))?.kind
+        : undefined;
       // The rule counts only where the fold reads it: on a component that holds an
       // answer of its own, outside a repeating section — the fold's own predicates, so the
       // codes `validationCodesRaisedBy` lists and the errors the stage raises cannot drift. A
@@ -386,6 +398,7 @@ export function collectFieldConstraints(
         lengths.minLength !== undefined ||
         lengths.maxLength !== undefined ||
         file ||
+        choice !== undefined ||
         // A number or a date is checked as one whatever else it declares, and so is
         // a text's answer for being text, for the stage.
         (kind !== null && (kind !== "text" || shapeChecks))
@@ -408,7 +421,8 @@ export function collectFieldConstraints(
           ...(file ? { file } : {}),
           ...(bounds.min !== null ? { min: bounds.min } : {}),
           ...(bounds.max !== null ? { max: bounds.max } : {}),
-          ...(row ? { row } : {})
+          ...(row ? { row } : {}),
+          ...(choice !== undefined ? { choice } : {})
         });
       }
     }
@@ -772,6 +786,22 @@ export function createFieldConstraintsStage(
       const check = (constraint: FieldConstraint, path: string): void => {
         const raised = errors.length;
         checkOwn(constraint, path);
+        // A choice's answer of a shape no choice takes, beside whatever else it raised: the
+        // kernel's option check is a stage of its own.
+        if (constraint.choice !== undefined) {
+          const value = Object.prototype.hasOwnProperty.call(context.values, path) ? context.values[path] : undefined;
+          if (kernelOptionPicked(constraint.choice, value) === null) {
+            errors.push({
+              code: "option.notAllowed",
+              componentId: constraint.componentId,
+              path,
+              stage: stageId,
+              source: "client",
+              parameters: { keys: [path] }
+            });
+            return;
+          }
+        }
         if (
           constraint.validWhen !== true ||
           constraint.row !== undefined ||

@@ -30,6 +30,7 @@ import {
   type SubmissionSigningScope
 } from "../../core/submission/signing.js";
 import { COSE_ALGORITHM, type WebAuthnAssertion } from "../../core/submission/webauthn-assertion.js";
+import { isRecord } from "../../core/util/values.js";
 import {
   requestAssertion,
   verifyAssertion,
@@ -143,6 +144,12 @@ export interface VerifyWebAuthnSubmissionOptions {
 
 /** One WebAuthn signature on a delivered document, verified. */
 export interface WebAuthnSubmissionVerdict extends AssertionVerdict {
+  /**
+   * Where the signature sits in the document's `signatures` list. A caller pairs a verdict with
+   * its signature by this index, never by `participantId` or `credentialId`: those are labels
+   * the signature does not cover, so a copy can repeat them.
+   */
+  signatureIndex: number;
   participantId: string;
   credentialId: string;
   algorithm: string;
@@ -221,7 +228,8 @@ export const UNREADABLE_FORMAT =
  * challenge check fails, since no text can be rebuilt to compare it with. A signature that
  * cannot be read (its client data or authenticator data), or that has no key at hand, is an
  * invalid verdict with the reason, and the others are still checked. Signatures from other
- * providers are left out of the list. Throws only when there is no WebCrypto.
+ * providers (and entries that are not objects) are left out of the list, so each verdict names
+ * its signature by `signatureIndex`. Throws only when there is no WebCrypto.
  */
 export async function verifyWebAuthnSubmission(
   document: CanonicalSubmission | SignedSubmissionDocument,
@@ -230,8 +238,9 @@ export async function verifyWebAuthnSubmission(
   const signatures = "payload" in document ? document.signatures : (document.signatures ?? []);
   const verdicts: WebAuthnSubmissionVerdict[] = [];
   const expectedScopes = scopesOf(options.expectedScope);
-  for (const signature of signatures) {
-    if (!signature.webauthn) {
+  for (const [signatureIndex, signature] of signatures.entries()) {
+    // An entry that is not an object, or carries no WebAuthn assertion object, is another provider's or no signature.
+    if (!isRecord(signature) || !isRecord(signature.webauthn)) {
       continue;
     }
     const subtle = options.subtle ?? (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
@@ -285,6 +294,7 @@ export async function verifyWebAuthnSubmission(
     verdicts.push({
       ...held,
       checks: { ...held.checks, scope: scopeHolds, statement: statementHolds },
+      signatureIndex,
       participantId: signature.participantId,
       credentialId: signature.webauthn.credentialId,
       algorithm: signature.algorithm,

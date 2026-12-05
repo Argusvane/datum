@@ -7,7 +7,6 @@ import { EagerJourneyRenderKit } from "../form-engine/render/core/journey-render
 import {
   buildReviewModel,
   journeyReviewComponentIds,
-  REVIEW_MASK,
   reviewAction,
   type ReviewCard,
   type ReviewModel,
@@ -282,7 +281,7 @@ describe("the Check answers list: what it never lists", () => {
     expect(summary.formEntries).toEqual([]);
   });
 
-  it("shows a password as a mask, never its answer", async () => {
+  it("shows a password's answer as typed, like any text answer", async () => {
     const fields: ComponentNode[] = [{ id: "pw", type: "password", configuration: { label: "Password" } }];
     const journey: Journey = {
       id: "apply",
@@ -296,8 +295,7 @@ describe("the Check answers list: what it never lists", () => {
     runtime.setValue("pw", "hunter2");
     expect((await runtime.nextPage()).pageId).toBe("check");
     const pw = row(await modelOf(runtime), "pw");
-    expect(pw).toMatchObject({ status: "answered", value: REVIEW_MASK });
-    expect(JSON.stringify(await modelOf(runtime))).not.toContain("hunter2");
+    expect(pw).toMatchObject({ status: "answered", value: "hunter2" });
   });
 
   it("builds nothing on a page that is not a Check answers page", async () => {

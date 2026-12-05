@@ -60,7 +60,7 @@ import { embedAttachments } from "./attachments.js";
 import { applyPdfA, declaredPdfA, pdfAPartOf } from "./pdfa.js";
 import { findSignatureFields } from "./signature/field.js";
 import { ExistingTagging } from "./tagging.js";
-import { asText, truthy } from "./util/fill-value.js";
+import { asText, truthy, withoutIsolateMarks } from "./util/fill-value.js";
 import { pdfDateString } from "./writer.js";
 import { loadPdfDocument } from "./util/parse-depth.js";
 
@@ -458,8 +458,8 @@ function needsEmbeddedFont(texts: Iterable<string>): boolean {
 /** The text every field's appearance may have to show: the mapped values and the fillable areas' values. */
 function appearanceTexts(values: Record<string, PdfFillValue>, areas: readonly PdfFillArea[]): string[] {
   return [
-    ...Object.values(values).map(asText),
-    ...areas.filter((area) => area.field).map((area) => asText(area.value))
+    ...Object.values(values).map((value) => withoutIsolateMarks(asText(value))),
+    ...areas.filter((area) => area.field).map((area) => withoutIsolateMarks(asText(area.value)))
   ];
 }
 
@@ -971,6 +971,34 @@ async function withClampedMultiline(
   }
 }
 
+/**
+ * Runs `work` with every text field holding its value without the isolate marks around a
+ * template source's answers, then puts the marked value back in `/V`. The appearance is drawn
+ * from the plain text (the marks are invisible, and a standard font cannot encode them); a viewer
+ * that redraws the field reads them from `/V` and keeps each answer's direction to itself.
+ */
+function withPlainAppearanceText(form: PDFForm, work: () => void): void {
+  const restore: Array<() => void> = [];
+  for (const field of form.getFields()) {
+    if (!(field instanceof PDFTextField)) {
+      continue;
+    }
+    const marked = field.getText();
+    if (marked === undefined || withoutIsolateMarks(marked) === marked) {
+      continue;
+    }
+    field.setText(withoutIsolateMarks(marked));
+    restore.push(() => field.acroField.setValue(PDFHexString.fromText(marked)));
+  }
+  try {
+    work();
+  } finally {
+    for (const put of restore) {
+      put();
+    }
+  }
+}
+
 /** Sets the mapped values on the template's own fields, reporting each. */
 function setFieldValues(
   form: PDFForm,
@@ -994,9 +1022,12 @@ function setFieldValues(
         } else {
           // A value past the field's /MaxLen, or past a bound, is cut with a warning: one huge value
           // must not make appearance regeneration fail for every field.
-          const full = asText(value);
+          const given = asText(value);
           const declared = field.getMaxLength();
           const limit = declared === undefined ? FIELD_TEXT_MAX_CHARS : Math.min(declared, FIELD_TEXT_MAX_LEN_CAP);
+          // The isolate marks around a template source's answers are kept while they fit: a
+          // /MaxLen counts the characters a person typed, so they are dropped before any is cut.
+          const full = given.length > limit ? withoutIsolateMarks(given) : given;
           const text = full.length > limit ? full.slice(0, limit) : full;
           if (text !== full) {
             warnings.push({
@@ -1091,7 +1122,7 @@ function warnFieldOverflow(
     if (!(field instanceof PDFTextField) || value === null || field.isMultiline()) {
       continue;
     }
-    const text = asText(value);
+    const text = withoutIsolateMarks(asText(value));
     if (text === "") {
       continue;
     }
@@ -1169,18 +1200,23 @@ async function finishForm(
       try {
         const texts = appearanceTexts(values, areas);
         const face = await appearanceFont(pdf, fonts, texts, strict);
-        form.updateFieldAppearances(face);
-        warnFieldOverflow(form, values, face, warnings);
-        const boldTexts = areas.filter((area) => area.field && area.draw.bold).map((area) => asText(area.value));
-        if (boldTexts.length > 0) {
-          const bold = await boldAppearanceFont(pdf, fonts, boldTexts, strict, warnings);
-          for (const area of areas) {
-            const field = area.field && area.draw.bold ? placed.get(area.id) : undefined;
-            if (field instanceof PDFTextField) {
-              field.updateAppearances(bold);
+        const boldTexts = areas
+          .filter((area) => area.field && area.draw.bold)
+          .map((area) => withoutIsolateMarks(asText(area.value)));
+        const bold =
+          boldTexts.length > 0 ? await boldAppearanceFont(pdf, fonts, boldTexts, strict, warnings) : undefined;
+        withPlainAppearanceText(form, () => {
+          form.updateFieldAppearances(face);
+          if (bold) {
+            for (const area of areas) {
+              const field = area.field && area.draw.bold ? placed.get(area.id) : undefined;
+              if (field instanceof PDFTextField) {
+                field.updateAppearances(bold);
+              }
             }
           }
-        }
+        });
+        warnFieldOverflow(form, values, face, warnings);
       } catch (error) {
         if (strict) {
           // Leaving the appearances to the viewer would break the claim; a missing font already says so.

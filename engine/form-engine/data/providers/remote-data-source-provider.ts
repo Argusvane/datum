@@ -59,12 +59,15 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
       environment: context.environment
     });
 
+    // The body carries every answer, so the request is held to the address it was given:
+    // `redirect: "error"`, so a 307/308 cannot re-post the answers somewhere else.
     const response = await this.fetcher(url.toString(), {
       method: "POST",
       headers: {
         "content-type": "application/json"
       },
-      body
+      body,
+      redirect: "error"
     });
 
     if (!response.ok) {

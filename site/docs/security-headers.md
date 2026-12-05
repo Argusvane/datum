@@ -107,6 +107,8 @@ The same run attaches `<datum-form-builder>` and draws it under this policy: eve
 
 `pdf`, `wasm`, `draft-store` and `validate-url` are held to the page's own origin. A URL on another origin is reported as `datum-error` and the attribute is ignored, unless `allow-origins` lists that origin. It takes space-separated origins, each written as a URL, for example `allow-origins="https://cdn.example"`. Write the host with its scheme: `*` and a bare host are refused.
 
+The check reads the URL as written, and a module imported by its URL follows redirects. So when `wasm-integrity` or `pdf-integrity` is not set, the element first asks for the module's URL without following redirects (a `GET` with `redirect: "manual"`, whose body it cancels), and refuses the module if the server answers with a redirect. The refusal is reported as `datum-error` and the module is not imported. Serve each module at the URL you give, not behind a redirect. This check guards against an open redirect on an allowed origin. Integrity is the strong guarantee: the bytes checked are the bytes that run, wherever they come from. If the request fails outright (offline, or blocked by CORS or `connect-src`), the element goes on to the import, which meets the same server under the same rules. Name the module's origin in `connect-src` as well as `script-src`, or the browser reports a violation for this request.
+
 ## Trusted Types
 
 A page that enforces Trusted Types allows Datum's policies by name. It needs no `default` policy.

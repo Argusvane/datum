@@ -2,6 +2,7 @@ import type { CanonicalSubmission, SignedSubmissionDocument } from "@argusvane/d
 import { isRecord } from "@argusvane/datum-engine";
 
 import { parseStrictJson } from "../strict-json.js";
+import { signatureEntryProblem } from "./envelope.js";
 
 /**
  * A submission as text someone hands over — a renderer download, a server's copy, a file
@@ -35,6 +36,7 @@ export function parseSubmissionDocument(text: string): ParsedSubmissionDocument 
     if (!isRecord(parsed.format)) {
       throw new Error("a signed document must say its signing format");
     }
+    checkSignatureEntries(parsed.signatures);
     const document = {
       format: parsed.format,
       payload: checkEnvelope(parsed.payload, "payload"),
@@ -79,7 +81,20 @@ function checkEnvelope(value: Record<string, unknown>, where: string): Canonical
   if (value.signatures !== undefined && !Array.isArray(value.signatures)) {
     throw new Error(`${where}.signatures must be a list`);
   }
+  if (Array.isArray(value.signatures)) {
+    checkSignatureEntries(value.signatures);
+  }
   return value as unknown as CanonicalSubmission;
+}
+
+/** Refuses a signature entry the verifiers cannot read, naming it by its place in the list. */
+function checkSignatureEntries(signatures: readonly unknown[]): void {
+  for (const [index, entry] of signatures.entries()) {
+    const problem = signatureEntryProblem(entry);
+    if (problem !== undefined) {
+      throw new Error(`signature ${index + 1} cannot be read: ${problem}`);
+    }
+  }
 }
 
 export { isRecord };

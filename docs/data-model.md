@@ -73,9 +73,17 @@ given another spelling of them:
 | `"false"` on a checkbox | `false` |
 | `["cat"]` on a checkboxes group with options `cat` and `dog` | `{ "cat": true, "dog": false }`: `true` for each value in the list (a number picks its text), `false` for each inline option it leaves out |
 
-Any other value for a checkbox (`0`, `1`, `"yes"`) is neither refused nor guessed at: it is kept
-as written, as a number box keeps text that is no number, and it reads as unticked everywhere.
-A host that holds consent as `1` or `"yes"` turns it into `true` before writing it. An object or
+Any other value for a checkbox (`0`, `1`, `"yes"`) is never guessed at. `setValue` keeps it as
+written, as a number box keeps text that is no number, and it reads as unticked everywhere.
+`setValues` and `hydrateFromDraft`, which take a host's or a stored draft's answers, leave out
+an answer whose shape the field's kind refuses (a number field's `"12"`, a checkbox's `"yes"`,
+a date that is no real `YYYY-MM-DD`, a text's number, a file field's answer that is no
+attachment or names another storage than the field's) and report it as a
+`WrongShapeAnswerError` (`value.wrongShape`, its `kind` the code validation would raise):
+`setValues` hands it back among its failures, `hydrateFromDraft` lists it in `dropped`. So a
+field the person cannot see (hidden with its answer retained) never holds an answer that blocks
+with nothing on screen to fix it. A host that holds consent as `1` or `"yes"` turns it into
+`true` before writing it. An object or
 a list for a lone checkbox is refused (`NonScalarAnswerError`, `value.notScalar`), as for every
 field that holds one value. A list holding anything but text and numbers is kept as written on a
 checkboxes group, and picks nothing.

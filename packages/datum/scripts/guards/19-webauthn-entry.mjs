@@ -25,7 +25,9 @@ const EXPORTS = [
 
 // Measured 22.3 KB (the engine's ceremony and verifier code, with the SPKI reader behind the key-type
 // policy), plus 3 KB, rounded up.
-export const budgets = { [NAME]: 26 };
+// Raised to 31 for the RSA exponent and P-256 curve checks and the CBOR walk of extension data after
+// the attested key (27.7 KB measured), plus 3 KB.
+export const budgets = { [NAME]: 31 };
 
 export default function guard({ files, read, expect }) {
   expect(files.includes(NAME), `dist/${NAME} is missing; scripts/build-bundles.mjs builds it (--mode webauthn)`);

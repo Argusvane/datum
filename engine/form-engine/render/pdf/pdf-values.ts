@@ -13,7 +13,6 @@ import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import { isRecord } from "../../core/util/values.js";
-import { isMaskedAnswerType } from "../core/answer-mask.js";
 
 export interface PdfChoiceItem {
   value: string;
@@ -39,15 +38,6 @@ export interface PdfFormattedValue {
 export interface PdfValueTexts {
   yes: string;
   no: string;
-}
-
-/**
- * Whether a component's answer is never printed back in clear (a `password`): read by its type,
- * which is its base engine type once the definition's `kinds` map was applied. A rendition and a
- * placeholder alike print the mask in its place.
- */
-export function isMaskedPdfAnswer(model: Pick<RenderComponentModel, "type">): boolean {
-  return isMaskedAnswerType(model.type);
 }
 
 /** Component types whose value is a yes or a no: the checkbox, and the `boolean` field a host registers. */
@@ -97,12 +87,18 @@ function pickedValues(value: unknown): string[] {
 
 /**
  * Every invisible direction character: the embeddings and overrides (U+202A to U+202E), the
- * isolates (U+2066 to U+2069), and the marks (U+200E, U+200F and the Arabic letter mark U+061C).
+ * isolates (U+2066 to U+2069), and the marks (U+200E, U+200F and the Arabic letter mark U+061C);
+ * and every C0 and C1 control but the tab, the line feed and the carriage return. The information
+ * separators U+001C to U+001E are paragraph separators to the bidirectional algorithm (class B)
+ * and U+001F a segment separator (class S): either would end an answer's isolate early and let
+ * its direction run on over the author's text. No control prints anything an answer needs.
  */
-const ANSWER_BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const ANSWER_BIDI_CONTROLS =
+  // eslint-disable-next-line no-control-regex -- the controls are what this removes
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
 /**
- * An answer's text without the invisible direction characters ({@link ANSWER_BIDI_CONTROLS}):
+ * An answer's text without the invisible direction characters and the stray controls ({@link ANSWER_BIDI_CONTROLS}):
  * an answer's direction comes from the letters a reader can see. A mark or an isolate, balanced
  * or not, would make the page show the answer's own digits in another order than the data holds,
  * and an open one would run on over the author's text after it. The kernel lays every answer out

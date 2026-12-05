@@ -11,6 +11,9 @@ import { defaultJourneyEngine, type JourneyEngine, type PresentationOverlay } fr
 import { kernelBaseSemanticState } from "../../core/state/semantic-state.js";
 import {
   kernelCompiledRule,
+  kernelFoldHoldsOwnAnswer,
+  kernelFoldRowFieldIds,
+  kernelFoldRowFieldOf,
   kernelFoldSubmittable,
   kernelJsonAnswers,
   kernelJsonValue,
@@ -28,6 +31,9 @@ import { dataGridSettingsOf, isDataGrid, resolveDataGridRowBounds } from "../../
 import {
   evaluateExpression,
   kernelExprPluginProblem,
+  kernelExprReadPaths,
+  kernelExprReadsClock,
+  kernelExprReadsHost,
   type RuleEvaluationContext
 } from "../../rules/evaluator/evaluator.js";
 import type { Expression } from "../../core/expressions/expression.js";
@@ -293,6 +299,9 @@ export class RuntimeOrchestrator {
   private rowFieldMap: Record<string, { collection: string; suffix: string }> | undefined;
   /** The ids of the nodes inside a collection-bound container, the container itself included, read once. */
   private collectionMembers: ReadonlySet<string> | undefined;
+  /** The nodes whose default the server holds a locked answer to ({@link fixedDefaultNodes}). */
+  private rowFieldIds: Record<string, string> | undefined;
+  private fixedDefaults: ReadonlyArray<{ node: ComponentNode; expression: Expression }> | undefined;
   private valueRuleReadIds: ReadonlySet<string> | undefined;
   /** See {@link valueRuleTargets}. */
   private valueRuleTargetPaths: ReadonlySet<string> | undefined;
@@ -608,40 +617,55 @@ export class RuntimeOrchestrator {
       }
     };
 
-    let fold: KernelFoldResult;
+    let fold!: KernelFoldResult;
     let overlay: Record<string, PresentationNodeState> | undefined;
     let settled = true;
-    if (presentation === undefined) {
-      note(this.runValueRules(working));
-      fold = this.foldOver(working, state.locale, journey);
-      this.overlayRunner?.forget();
-    } else {
-      // Worked-out values, the form's own calculations, the fold, the overlay — and round again
-      // while which sources show keeps changing with what was written. The rounds are
-      // the journey engine's; the fold and the calculations they go round are these.
-      const rounds = this.presentationOverlay().recompute({
-        presentation,
-        working,
-        stored: state.values,
-        written: state.journey?.written,
-        locale: state.locale,
-        note,
-        runValueRules: (values) => this.runValueRules(values),
-        fold: (values) => this.foldOver(values, state.locale, journey)
-      });
-      fold = rounds.fold;
-      overlay = rounds.overlay;
-      settled = rounds.settled;
-    }
+    // A locked field whose default is fixed holds that default, as the server's kernel holds it
+    // (`kernelLockedAnswers`): when a rule locks a field typed into while editable, the default
+    // is put back and everything folded again. Twice at most, as the kernel's `reset` does.
+    for (let round = 0; round < 3; round += 1) {
+      if (round > 0) {
+        const reset = this.lockedDefaultWrites(working, fold);
+        if (reset.length === 0) {
+          break;
+        }
+        for (const write of reset) {
+          this.deps.applyComputedValue?.(write.path, write.value);
+          writes.set(this.componentIdsByPath.get(write.path)?.[0] ?? write.path, write.value);
+        }
+      }
+      if (presentation === undefined) {
+        note(this.runValueRules(working));
+        fold = this.foldOver(working, state.locale, journey);
+        this.overlayRunner?.forget();
+      } else {
+        // Worked-out values, the form's own calculations, the fold, the overlay — and round again
+        // while which sources show keeps changing with what was written. The rounds are
+        // the journey engine's; the fold and the calculations they go round are these.
+        const rounds = this.presentationOverlay().recompute({
+          presentation,
+          working,
+          stored: state.values,
+          written: state.journey?.written,
+          locale: state.locale,
+          note,
+          runValueRules: (values) => this.runValueRules(values),
+          fold: (values) => this.foldOver(values, state.locale, journey)
+        });
+        fold = rounds.fold;
+        overlay = rounds.overlay;
+        settled = rounds.settled;
+      }
 
-    // With a journey, a calculation reads the settled view:
-    // where one reads an answer the fold withheld, it is worked out again without
-    // that answer and the fold re-run, as the server's kernel does over what it is sent.
-    if (journey !== undefined) {
-      const settledAgain = this.settleValueRules(working, fold, state.locale, journey, note);
-      fold = settledAgain.fold;
-      if (!settledAgain.settled) {
-        fold.converged = false;
+      // With a journey, a calculation reads the settled view:
+      // where one reads an answer the fold withheld, it is worked out again without
+      // that answer and the fold re-run, as the server's kernel does over what it is sent.
+      if (journey !== undefined) {
+        const settledAgain = this.settleValueRules(working, fold, state.locale, journey, note);
+        fold = settledAgain.fold;
+        if (!settledAgain.settled) {
+          fold.converged = false;
+        }
       }
     }
 
@@ -928,6 +952,7 @@ export class RuntimeOrchestrator {
       pathOf: this.foldPathOf,
       idsByPath: this.foldIdsByPath,
       collectionOwners: this.foldCollectionOwners,
+      rowFields: this.rowFieldsOf(),
       defines: this.foldDefines,
       resolve: (node, idValues, pathValues) => {
         this.evaluating = "rules:" + node.id;
@@ -1031,6 +1056,68 @@ export class RuntimeOrchestrator {
    * presentation key and the pipeline writes nothing into it (`mutable` false), else
    * {@link formValues}'s copy.
    */
+  /**
+   * The nodes whose locked answer the server holds to their default (`kernelLockedAnswers`): a
+   * field holding its own answer outside any repeating section, with no calculation, whose
+   * default reads neither an answer nor the clock (a literal, or `host.` with the host context).
+   */
+  private fixedDefaultNodes(): ReadonlyArray<{ node: ComponentNode; expression: Expression }> {
+    if (this.fixedDefaults !== undefined) {
+      return this.fixedDefaults;
+    }
+    const found: Array<{ node: ComponentNode; expression: Expression }> = [];
+    for (const node of this.nodesInOrder) {
+      const expression = this.ruleOf(node.rules, "defaultValue");
+      if (
+        expression === undefined ||
+        node.rules?.value ||
+        !kernelFoldHoldsOwnAnswer(node) ||
+        this.inCollection(node.id) ||
+        kernelExprReadsClock(expression) ||
+        (this.deps.hostContext === undefined && kernelExprReadsHost(expression)) ||
+        kernelExprReadPaths(expression).some((read) => read.indexOf("host.") !== 0)
+      ) {
+        continue;
+      }
+      found.push({ node, expression });
+    }
+    this.fixedDefaults = found;
+    return found;
+  }
+
+  /**
+   * The fixed defaults ({@link fixedDefaultNodes}) to put back: each submitted, disabled or
+   * read-only field whose answer is not its default, written into `working`. A default that
+   * comes to nothing is left alone.
+   */
+  private lockedDefaultWrites(working: FormValues, fold: KernelFoldResult): Array<{ path: string; value: unknown }> {
+    const out: Array<{ path: string; value: unknown }> = [];
+    const nodes = this.fixedDefaultNodes();
+    if (nodes.length === 0) {
+      return out;
+    }
+    let context: SemanticResolutionContext | undefined;
+    for (const { node, expression } of nodes) {
+      const state = kernelOwn(fold.effective, node.id);
+      if (state === undefined || !state.submitValue || (!state.disabled && !state.readonly)) {
+        continue;
+      }
+      context ??= this.calculationContext(working);
+      this.evaluating = "rules:" + node.id + ":defaultValue";
+      const expected = kernelJsonValue(evaluateExpression(expression, ruleContext(node, context)));
+      if (expected === undefined || expected === null) {
+        continue;
+      }
+      const path = this.pathOf(node.id);
+      const held = kernelJsonValue(kernelOwn(working, path));
+      if (kernelStableStringify(held === null ? undefined : held) !== kernelStableStringify(expected)) {
+        working[path] = expected;
+        out.push({ path, value: expected });
+      }
+    }
+    return out;
+  }
+
   private workingValues(values: FormValues, mutable: boolean): FormValues {
     if (!mutable) {
       for (const key of Object.keys(values)) {
@@ -1200,6 +1287,16 @@ export class RuntimeOrchestrator {
     }
     const bracket = key.indexOf("[");
     return bracket > 0 ? kernelOwn(this.foldCollectionOwners, key.slice(0, bracket)) : undefined;
+  }
+
+  /**
+   * The field inside a repeating section whose answer an entry's key holds (`items[0].b` to
+   * `b`), as the fold reads it (`kernelFoldRowFieldOf`): what the browser's hidden-value policy
+   * judges such a key by, before its section. `undefined` for any other key.
+   */
+  public rowFieldOf(key: string): string | undefined {
+    this.rowFieldIds ??= kernelFoldRowFieldIds(this.rowFieldsOf());
+    return kernelFoldRowFieldOf(this.rowFieldIds, key);
   }
 
   /** Where a component's answer is stored. Its own id unless a container or a data key moved it. */

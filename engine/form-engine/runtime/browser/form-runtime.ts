@@ -119,7 +119,18 @@ import { ValidationPipeline, type ValidationPipelineResult } from "../../validat
 import { PathValidationRuns, type PathRunOutcome } from "./path-validation-runs.js";
 import { readValidateOnSetting } from "../../core/schema/validate-on-setting.js";
 import type { FieldConstraintsContext } from "../../validation/core/field-constraints.js";
-import type { FieldInputState } from "../../core/schema/answer-kinds.js";
+import {
+  kernelAnswerIsWrongShape,
+  kernelAnswerKindCode,
+  kernelIsEmptyValue,
+  type FieldInputState
+} from "../../core/schema/answer-kinds.js";
+import { kernelKindBase } from "../../core/schema/component-kinds.js";
+import {
+  FILE_COMPONENT_TYPE,
+  readFileAttachments,
+  readFileUploadConfiguration
+} from "../../core/schema/file-upload.js";
 import { ErrorStore } from "../../validation/core/error-store.js";
 import {
   WasmValidationHost,
@@ -220,9 +231,43 @@ export class NonScalarAnswerError extends Error {
   }
 }
 
+/**
+ * An answer from a draft or a host's prefill (`hydrateFromDraft`, `setValues`) whose shape the
+ * field's kind refuses: a number field given text (`"12"`), a date that is no real
+ * `YYYY-MM-DD`, a text given a number, a lone checkbox given anything but a boolean (after
+ * `"true"` / `"false"` are read as the booleans), a file field given something that is no
+ * attachment or an attachment carried by another storage than the field's. Such an answer is
+ * never converted: it is left out and reported, so a field the person may not see (hidden with
+ * its answer retained) never holds an answer validation refuses with nothing on screen to fix it.
+ * `kind` is the code validation would raise (`number`, `date`, `text`, `checkbox`, `file`,
+ * `file.storage`).
+ */
+export class WrongShapeAnswerError extends Error {
+  public readonly code = "value.wrongShape";
+  public readonly formId: string;
+  /** The value path written. */
+  public readonly path: string;
+  public readonly componentId: string;
+  public readonly componentType: string;
+  /** The validation code the answer would raise. */
+  public readonly kind: string;
+
+  constructor(formId: string, path: string, componentId: string, componentType: string, kind: string) {
+    super(
+      `Form "${formId}": "${path}" (a ${componentType} field) cannot hold this answer: it is the wrong shape (${kind}).`
+    );
+    this.name = "WrongShapeAnswerError";
+    this.formId = formId;
+    this.path = path;
+    this.componentId = componentId;
+    this.componentType = componentType;
+    this.kind = kind;
+  }
+}
+
 /** What {@link FormRuntime.hydrateFromDraft} restored without: each answer left out, and why. */
 export interface DraftRestoreResult {
-  dropped: Array<{ path: string; error: NonScalarAnswerError }>;
+  dropped: Array<{ path: string; error: NonScalarAnswerError | WrongShapeAnswerError }>;
 }
 
 /**
@@ -1560,7 +1605,8 @@ export class FormRuntime {
       this.formValues(),
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
-      (key) => this.orchestrator.collectionOwnerOf(key)
+      (key) => this.orchestrator.collectionOwnerOf(key),
+      (key) => this.orchestrator.rowFieldOf(key)
     );
   }
 
@@ -2019,7 +2065,8 @@ export class FormRuntime {
       this.orchestrator.formValues(this.stateStore.readView().values),
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
-      (key) => this.orchestrator.collectionOwnerOf(key)
+      (key) => this.orchestrator.collectionOwnerOf(key),
+      (key) => this.orchestrator.rowFieldOf(key)
     );
   }
 
@@ -2392,13 +2439,23 @@ export class FormRuntime {
    * instead of one per answer: a host prefilling a large record would otherwise fold the whole
    * form once per key. A write that throws (a {@link NonScalarAnswerError} among them) is
    * skipped and handed back (its path and the error) with the rest still written. An answer
-   * already stored is neither written again nor reported.
+   * already stored is neither written again nor reported. An answer whose shape the field's
+   * kind refuses (a {@link WrongShapeAnswerError}: text for a number, a non-boolean for a lone
+   * checkbox) is never converted: it is not written and is handed back the same way.
    */
   public setValues(values: Record<string, unknown>): Array<{ path: string; error: unknown }> {
     const failed: Array<{ path: string; error: unknown }> = [];
     const written: string[] = [];
     for (const [path, value] of Object.entries(values)) {
       try {
+        const key = stringifyComponentPath(parseComponentPath(path));
+        if (!(this.collections.has(key) && isRowList(value)) && this.nonScalarAnswer(key, value) === undefined) {
+          const wrong = this.wrongShapeAnswer(key, this.storedAnswer(key, value));
+          if (wrong !== undefined) {
+            failed.push({ path, error: wrong });
+            continue;
+          }
+        }
         if (this.writeValue(path, value)) {
           written.push(path);
         }
@@ -2511,10 +2568,13 @@ export class FormRuntime {
       return value;
     }
     const node = this.answerFieldAt(key);
-    if (node?.type === "checkbox") {
+    // The type as the definition's `kinds` map reads it, as the kernel does: a design system's
+    // `ds-checks` mapped to `checkboxes` stores the record its base stores.
+    const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
+    if (node !== undefined && base === "checkbox") {
       return checkboxAnswer(value);
     }
-    if (node?.type === "checkboxes") {
+    if (node !== undefined && base === "checkboxes") {
       return checkboxesAnswer(value, kernelOptionChoiceOf(node)?.options ?? []);
     }
     return value;
@@ -2584,6 +2644,41 @@ export class FormRuntime {
     }
     const node = this.singleValueFieldAt(key);
     return node !== undefined ? new NonScalarAnswerError(this.form.id, key, node.id, node.type) : undefined;
+  }
+
+  /**
+   * The {@link WrongShapeAnswerError} for an answer, as stored ({@link storedAnswer}), that the
+   * field's kind refuses — the field-constraints stage's and the kernel's kind check
+   * (`kernelAnswerKindCode`, `kernelAnswerIsWrongShape`), and for a file field an answer that is
+   * no attachment or names another storage than the field's — or `undefined` when it holds.
+   * No answer (`undefined`, `null`) and an empty one are never refused here.
+   */
+  private wrongShapeAnswer(key: string, value: unknown): WrongShapeAnswerError | undefined {
+    if (value === undefined || value === null) {
+      return undefined;
+    }
+    const node = this.answerFieldAt(key);
+    if (node === undefined) {
+      return undefined;
+    }
+    const base = kernelKindBase(node.type, this.form.kinds);
+    let kind: string | null = null;
+    if (base === FILE_COMPONENT_TYPE) {
+      if (!kernelIsEmptyValue(value, base)) {
+        const attachments = readFileAttachments(value);
+        if (attachments.length !== (Array.isArray(value) ? value.length : 1)) {
+          kind = "file";
+        } else {
+          const storage = readFileUploadConfiguration(node.configuration).storage;
+          kind = attachments.some((attachment) => attachment.storage !== storage) ? "file.storage" : null;
+        }
+      }
+    } else if (kernelAnswerIsWrongShape(base, value)) {
+      kind = kernelAnswerKindCode(base, value) ?? base;
+    } else if (!kernelIsEmptyValue(value, base)) {
+      kind = kernelAnswerKindCode(base, value);
+    }
+    return kind !== null ? new WrongShapeAnswerError(this.form.id, key, node.id, node.type, kind) : undefined;
   }
 
   private assertScalarAnswer(key: string, value: unknown): void {
@@ -2814,8 +2909,10 @@ export class FormRuntime {
    * message).
    *
    * An answer `setValue` would refuse (a {@link NonScalarAnswerError}: an object or a list for
-   * a field that holds one value) is left out and the rest restored: it resolves with each
-   * one dropped, and `DRAFT_LOADED` names their paths as `dropped`.
+   * a field that holds one value), or one whose shape the field's kind refuses (a
+   * {@link WrongShapeAnswerError}: a numeral as text for a number field, an answer of another
+   * storage for a file field; never converted), is left out and the rest restored: it resolves
+   * with each one dropped, and `DRAFT_LOADED` names their paths as `dropped`.
    */
   public async hydrateFromDraft(draft: FormDraft): Promise<DraftRestoreResult> {
     if (!isRecord(draft)) {
@@ -2848,8 +2945,16 @@ export class FormRuntime {
       if (refused !== undefined) {
         dropped.push({ path: key, error: refused });
         delete values[key];
+        continue;
+      }
+      const stored = this.storedAnswer(key, values[key]);
+      // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out.
+      const wrong = this.wrongShapeAnswer(key, stored);
+      if (wrong !== undefined) {
+        dropped.push({ path: key, error: wrong });
+        delete values[key];
       } else {
-        values[key] = this.storedAnswer(key, values[key]);
+        values[key] = stored;
       }
     }
     this.journeyChecks.callOff("cancelled");
@@ -4369,7 +4474,8 @@ export class FormRuntime {
       values,
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
-      (key) => this.orchestrator.collectionOwnerOf(key)
+      (key) => this.orchestrator.collectionOwnerOf(key),
+      (key) => this.orchestrator.rowFieldOf(key)
     );
     // Every row drawn is sent as one list per collection, an empty one included, so the
     // kernel counts what the browser did; the rows drawn are
@@ -4817,7 +4923,8 @@ export class FormRuntime {
             transformedValues,
             this.orchestrator.effectiveStates(),
             (path) => this.orchestrator.componentIdForPath(path),
-            (key) => this.orchestrator.collectionOwnerOf(key)
+            (key) => this.orchestrator.collectionOwnerOf(key),
+            (key) => this.orchestrator.rowFieldOf(key)
           ),
           drawn()
         )

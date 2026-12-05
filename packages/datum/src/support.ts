@@ -773,6 +773,45 @@ export function attributeOriginProblem(
   return `The ${attribute} attribute was not used: it names ${where}, and an attribute loads only from this page's origin or one allow-origins lists (the ${property} property may name any).`;
 }
 
+/**
+ * Why the module at `url` may not be imported by its URL: the server answers it with a redirect.
+ * A module imported by URL follows redirects, so the origin check an attribute passed
+ * ({@link attributeOriginProblem}) would judge the URL named and not the one the code comes from:
+ * an open redirect on the page's own origin would hand the import to any origin. So, before a
+ * module with no integrity is imported, the URL is asked for once without following redirects
+ * (`redirect: "manual"`, the body cancelled once the answer starts) and a redirect refuses it.
+ * Integrity is the strong guarantee — the bytes checked are the bytes run, wherever they came
+ * from — and a module held to it is not asked for here. A URL with no network behind it
+ * (`data:`, `blob:`) cannot redirect; a probe that fails outright (offline, a CORS refusal, a
+ * page whose `connect-src` blocks it) says nothing, and the import that follows meets the same
+ * server under the same rules: a cross-origin redirect needs CORS there too. `undefined` when the
+ * module may be imported. The loaders reject with it as a `ChunkLoadError` naming the module.
+ */
+export async function moduleRedirectProblem(url: string): Promise<string | undefined> {
+  let scheme: string;
+  try {
+    scheme = new URL(url).protocol;
+  } catch {
+    return undefined;
+  }
+  if ((scheme !== "http:" && scheme !== "https:") || typeof fetch !== "function") {
+    return undefined;
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "GET", redirect: "manual", credentials: "same-origin" });
+  } catch {
+    return undefined;
+  }
+  // Only the answer's kind is wanted, not the module's bytes: the import fetches those.
+  response.body?.cancel().catch(() => undefined);
+  if (response.type === "opaqueredirect" || response.redirected) {
+    // Worded to follow what was being loaded, as the loaders' ChunkLoadError puts it.
+    return `the server answers it with a redirect, and a module with no integrity set loads only from the URL it is named by, the one this page's origin check judged. Serve the module at that URL, or set its integrity.`;
+  }
+  return undefined;
+}
+
 let cachedStorage: StorageLike | undefined;
 
 /**

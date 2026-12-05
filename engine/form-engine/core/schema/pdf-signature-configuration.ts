@@ -13,7 +13,11 @@ import {
   signatureCommitmentOf,
   signatureSubFilterOf
 } from "./pdf-layout-read.js";
-import type { PdfSignatureAppearanceConfiguration, PdfSignatureConfiguration } from "./pdf-layout-read.js";
+import type {
+  PdfSignatureAppearanceConfiguration,
+  PdfSignatureCertifySetting,
+  PdfSignatureConfiguration
+} from "./pdf-layout-read.js";
 import { isRecord } from "../util/values.js";
 
 /**
@@ -29,9 +33,11 @@ export function resolvePdfSignatureConfiguration(value: unknown): PdfSignatureCo
   if (subFilter) {
     out.subFilter = subFilter;
   }
-  const certify = signatureCertifyOf(value.certify);
-  if (certify !== undefined) {
-    out.certify = certify;
+  // The designer's "Approval signature" writes "", which is no certification. Any other value it
+  // does not know is kept as written: the kernel refuses to sign with it rather than sign the
+  // document unlocked in silence, and the render model warns `signature.certify`.
+  if (value.certify !== undefined && value.certify !== "") {
+    out.certify = signatureCertifyOf(value.certify) ?? (value.certify as PdfSignatureCertifySetting);
   }
   for (const key of ["field", "name", "location", "contactInfo"] as const) {
     const text = value[key];

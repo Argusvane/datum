@@ -124,7 +124,8 @@ describe("a placeholder that names a value path", () => {
     };
     const model = await buildPdfRenderModel(root, state(values), resolver, {}, { layout });
     expect(model.fill!.values).toEqual({
-      Text: "passport.png (68 B) | Passport | Apple",
+      // Each answer of a template source is wrapped in FSI…PDI.
+      Text: "\u2068passport.png (68 B)\u2069 | \u2068Passport\u2069 | \u2068Apple\u2069",
       Doc: "passport.png (68 B)",
       Att: "passport.png (68 B)"
     });

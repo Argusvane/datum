@@ -506,36 +506,89 @@ function indexOfClose(html: string, name: string, from: number): number {
 /** How {@link sanitizeStaticHtml} writes the markup it keeps. */
 export interface StaticHtmlOptions {
   /**
-   * Written before every `id` the author gave (`<prefix>--<id>`), and before what an in-page link
-   * (`href="#…"`) and a cell's `headers` name, so they still meet. The block shares its document
-   * with the form, and an author's `<h2 id="email">` would otherwise take the `email` field's id
-   * from it: its label, its error link and its descriptions would find the heading instead.
+   * Written before every `id` the author gave (`<prefix>:<id>`), and before every id an in-page
+   * link (`href="#…"`), a cell's `headers` and an id-naming `aria-*` attribute name, so they still
+   * meet. The block shares its document with the form, and an author's `<h2 id="email">` would
+   * otherwise take the `email` field's id from it: its label, its error link and its descriptions
+   * would find the heading instead (and an `aria-owns="email"` would claim the field).
+   *
+   * The separator is `:`, which the component-id grammar (a letter, then letters, digits, `_` or
+   * `-`) cannot hold: a prefix that holds no `:` therefore ends at the first `:` of every id it
+   * mints, and two blocks with different prefixes can never mint the same id.
    */
   idPrefix?: string;
 }
 
-/** An attribute that names an id (`id`, a `#` link, `headers`), with `prefix` written before each id it names. */
+/** What {@link StaticHtmlOptions.idPrefix} is joined to the author's id with. */
+const ID_PREFIX_SEPARATOR = ":";
+
+/**
+ * The `aria-*` attributes the allowlist keeps whose value names ids (a space-separated list, or
+ * one id): each is prefixed as `headers` is, so it meets the block's own ids and never a field's.
+ */
+const ARIA_ID_REFERENCES: ReadonlySet<string> = new Set([
+  "aria-activedescendant",
+  "aria-controls",
+  "aria-describedby",
+  "aria-details",
+  "aria-errormessage",
+  "aria-flowto",
+  "aria-labelledby",
+  "aria-owns"
+]);
+
+/**
+ * Text read back out of a decoded attribute value, written so the browser decodes it to that
+ * text again: a bare `&` would otherwise be decoded a second time (`&amp;lt;` → `&lt;` → `<`).
+ */
+function reencoded(text: string): string {
+  return text.replace(/&/g, "&amp;");
+}
+
+/** `value` without the C0 control characters and spaces a URL parser trims from either end. */
+function trimmedUrl(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) <= 0x20) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) <= 0x20) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
+/** An attribute that names an id (`id`, a `#` link, `headers`, an id-naming `aria-*`), with `prefix` written before each id it names. */
 function prefixedReference(attribute: ParsedAttribute, prefix: string): ParsedAttribute {
   const { name, value } = attribute;
   if (value === undefined) {
     return attribute;
   }
   if (name === "id") {
-    return { name, value: `${prefix}--${value}` };
+    return { name, value: `${prefix}${ID_PREFIX_SEPARATOR}${value}` };
   }
-  if (name === "headers") {
+  if (name === "headers" || ARIA_ID_REFERENCES.has(name)) {
+    // The tokens are read as the browser reads them: character references decoded first, so a
+    // `&#32;` cannot split off an id that the raw text kept inside a prefixed token.
     return {
       name,
-      value: value
-        .split(/[\t\n\f\r ]+/)
-        .filter((token) => token !== "")
-        .map((token) => `${prefix}--${token}`)
-        .join(" ")
+      value: reencoded(
+        decodeCharacterReferences(value)
+          .split(/[\t\n\f\r ]+/)
+          .filter((token) => token !== "")
+          .map((token) => `${prefix}${ID_PREFIX_SEPARATOR}${token}`)
+          .join(" ")
+      )
     };
   }
   if (name === "href") {
-    const fragment = /^[\t\n\f\r ]*#(.+)$/s.exec(value);
-    return fragment ? { name, value: `#${prefix}--${fragment[1]}` } : attribute;
+    // A fragment link as the browser reads it: references decoded (`&#35;s`, `&num;s` are `#s`),
+    // the leading C0 controls and spaces a URL parser trims dropped (`\u0001#s` is `#s`), and the
+    // tabs and newlines it removes anywhere taken out.
+    const url = trimmedUrl(decodeCharacterReferences(value)).replace(/[\t\n\r]/g, "");
+    return url.length > 1 && url.startsWith("#")
+      ? { name, value: `#${prefix}${ID_PREFIX_SEPARATOR}${reencoded(url.slice(1))}` }
+      : attribute;
   }
   return attribute;
 }

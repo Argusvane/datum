@@ -11,10 +11,11 @@ import { mountDatum } from "./live-datum-kit.js";
 
 /*
  * An html block shares its shadow root with the form's fields, so an author's id is written with
- * the block's own prefix (`<componentId>--<id>`, a chrome part's `chrome-<partId>--<id>`): an
+ * the block's own prefix (`<componentId>:<id>`, a chrome part's `chrome.<partId>:<id>`): an
  * author's `<h2 id="email">` cannot take the `email` field's id, and with it the field's label,
  * error link and `getElementById` lookups. What in the block names one of its ids (an in-page
- * `href="#…"`, a cell's `headers`) is prefixed the same way, so it still meets its target.
+ * `href="#…"`, a cell's `headers`, an id-naming `aria-*`) is prefixed the same way, so it still
+ * meets its target and never a field.
  */
 
 afterEach(unmountAll);
@@ -75,15 +76,15 @@ describe("an html block's ids", () => {
     expect(labelled).toBe(input);
 
     const heading = m.root.querySelector("h2")!;
-    expect(heading.id).toBe("intro--email");
+    expect(heading.id).toBe("intro:email");
     const [inPage, outward] = Array.from(m.root.querySelectorAll("p a"));
-    expect(inPage?.getAttribute("href")).toBe("#intro--email");
+    expect(inPage?.getAttribute("href")).toBe("#intro:email");
     expect(outward?.getAttribute("href")).toBe("https://example.org/#email");
-    expect(m.root.querySelector("th")?.id).toBe("intro--h1");
-    expect(m.root.querySelector("td")?.getAttribute("headers")).toBe("intro--h1 intro--h2");
+    expect(m.root.querySelector("th")?.id).toBe("intro:h1");
+    expect(m.root.querySelector("td")?.getAttribute("headers")).toBe("intro:h1 intro:h2");
   });
 
-  it("are prefixed with chrome-<partId> in a chrome html part", async () => {
+  it("are prefixed with chrome.<partId> in a chrome html part", async () => {
     const m = await mountedForm(
       definitionOf([email], {
         chrome: { header: [{ id: "notice", type: "html", html: '<p id="email">Read this first</p>' }] }
@@ -92,6 +93,58 @@ describe("an html block's ids", () => {
     const { input, byId, labelled } = controlOf(m.root);
     expect(byId).toBe(input);
     expect(labelled).toBe(input);
-    expect(m.root.querySelector(".datum-form__header p")?.id).toBe("chrome-notice--email");
+    expect(m.root.querySelector(".datum-form__header p")?.id).toBe("chrome.notice:email");
+  });
+
+  it("spell out a part id's characters outside the id grammar, so the prefix holds no ':'", async () => {
+    const m = await mountedForm(
+      definitionOf([email], {
+        chrome: { header: [{ id: "a b:c", type: "html", html: '<p id="email">Read this first</p>' }] }
+      })
+    );
+    expect(m.root.querySelector(".datum-form__header p")?.id).toBe("chrome.a.20.b.3a.c:email");
+  });
+
+  it("prefix the ids an aria reference names, so it meets the block's own id and never the field", async () => {
+    const m = await mountedForm(
+      definitionOf(
+        [
+          {
+            id: "intro",
+            type: "html",
+            configuration: {
+              content:
+                '<table aria-describedby="note"><tr><td>1</td></tr></table><p id="note">Totals in CAD</p>' +
+                '<span aria-owns="email" aria-labelledby="email note">x</span>'
+            }
+          },
+          email
+        ],
+        {
+          chrome: {
+            header: [
+              {
+                id: "notice",
+                type: "html",
+                html: '<section aria-labelledby="email"><h2 id="email">Before you start</h2><p aria-owns="email">x</p></section>'
+              }
+            ]
+          }
+        }
+      )
+    );
+    const { input, byId } = controlOf(m.root);
+    expect(byId).toBe(input);
+
+    const table = m.root.querySelector("table")!;
+    expect(m.root.getElementById(table.getAttribute("aria-describedby")!)?.textContent).toBe("Totals in CAD");
+    const span = m.root.querySelector("span[aria-owns]")!;
+    expect(span.getAttribute("aria-owns")).toBe("intro:email");
+    expect(span.getAttribute("aria-labelledby")).toBe("intro:email intro:note");
+
+    const region = m.root.querySelector(".datum-form__header section")!;
+    expect(region.getAttribute("aria-labelledby")).toBe("chrome.notice:email");
+    expect(m.root.getElementById(region.getAttribute("aria-labelledby")!)?.tagName).toBe("H2");
+    expect(region.querySelector("p")?.getAttribute("aria-owns")).toBe("chrome.notice:email");
   });
 });

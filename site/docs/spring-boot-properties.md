@@ -147,7 +147,7 @@ The output size caps of a run are fixed and have no property.
 | `datum.host.time-zone` | JVM default | The zone `today()` and the clock-dependent rules read, as a zone id such as `America/Toronto`. Empty is the JVM's zone; an id that is not a zone stops the start. |
 | `datum.host.unknown-fields` | `strip` | What an answer the form has no component for does. `strip`: it is dropped. `keep`: it is kept. `reject`: the submission is refused. |
 | `datum.host.log-level` | `warn` | How much of a run's log the program keeps and the host relays: `off`, `error`, `warn`, `info` or `debug`. |
-| `datum.host.locked-answers` | `refuse` | What an answer on a disabled or read-only field that is not its default does. `refuse`: the submission is refused with `field.locked`. `reset`: the default is put back and the rest is judged. Only a default the server can work out is checked: a literal, or one reading `host.` or the day. |
+| `datum.host.locked-answers` | `refuse` | What an answer on a disabled or read-only field that is not its default does. `refuse`: the submission is refused with `field.locked`. `reset`: the default is put back and the rest is judged. Only a default the server can work out is checked: a literal, or one reading `host.`. A default reading the day is not. |
 
 ## Submissions
 

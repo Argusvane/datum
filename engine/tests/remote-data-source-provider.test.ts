@@ -30,6 +30,18 @@ describe("remote data source provider", () => {
     expect(result.items).toHaveLength(1);
   });
 
+  it("refuses to follow a redirect, since the body carries every answer", async () => {
+    const inits: RequestInit[] = [];
+    const provider = new RemoteDataSourceProvider("remote", "https://example.test/data", async (_input, init) => {
+      inits.push(init ?? {});
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    });
+
+    await provider.load({ sourceId: "countries" }, { environment: "client", values: { ssn: "123" } });
+
+    expect(inits[0]).toMatchObject({ method: "POST", redirect: "error" });
+  });
+
   it("throws on non-2xx response", async () => {
     const provider = new RemoteDataSourceProvider(
       "remote",

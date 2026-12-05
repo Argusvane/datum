@@ -5,7 +5,14 @@
  * - `on.files(picked)` hands each file to the storage the component names and writes what comes
  *   back (a single-file field stores the first file alone, a multi-file field appends), then says
  *   which files were picked in the field's status region (cleared FILE_STATUS_CLEAR_MS later, so
- *   no stale line is left). A storage that is not registered, or
+ *   no stale line is left). A file the field's own limits refuse — larger than `maxFileSizeMb`
+ *   (`maxFileSize`), not of a type `accept` names (`fileType`), or past the files the field takes
+ *   (`fileCount`: `maxFiles`, else 100, on a multi-file field) — never reaches the storage: it is
+ *   checked as the validation stage checks an attachment, and worded as that stage's error would
+ *   be (the field's `messages`, its containers', the page's, then the translations and the
+ *   engine's sentence). The words are drawn in the field's error slot, as a validation error is,
+ *   until the next pick or drop, a removal, or a change in the field's errors; and said in the
+ *   status region. A storage that is not registered, or
  *   that rejects, leaves the field as it was and is reported (`datum-binding-error`).
  * - `on.remove(id)` drops one attachment (a single-file field goes back to holding nothing),
  *   says which one went, and keeps focus in the field: the pressed Remove button leaves with its
@@ -32,11 +39,17 @@
 import type { PresentationField } from "../core/presentation-tree.js";
 import { DEFAULT_FILE_STORAGE_RESOLVER, decodeBase64, type FileStorageResolver } from "../core/file-storage.js";
 import {
+  formatFileSize,
   isBase64FileAttachment,
+  matchesAccept,
   readFileAttachments,
   type FileAttachment,
   type FileUploadConfiguration
 } from "../../core/schema/file-upload.js";
+import { resolveValidationMessage } from "../../core/localization/validation-messages.js";
+import type { FormError } from "../../core/errors/form-error.js";
+import type { RenderComponentModel } from "../core/component-model.js";
+import { createComponentMessageResolver } from "../core/error-wording.js";
 import { ownValue } from "../../core/state/form-state.js";
 import {
   FILE_ANNOUNCE_ATTRIBUTE,
@@ -115,6 +128,103 @@ function indexOfItem(fieldId: string, id: string, attachments: readonly FileAtta
   return fileItemIds(fieldId, attachments).indexOf(id);
 }
 
+/**
+ * Most files a field takes, as the validation stage reads it (`readFileConstraint` in
+ * validation/core/field-constraints.ts): one unless `multiple`, else `maxFiles` (a number of 1
+ * or more, rounded down), else 100.
+ */
+function maxFilesOf(configuration: unknown, multiple: boolean): number {
+  if (!multiple) {
+    return 1;
+  }
+  const declared =
+    configuration && typeof configuration === "object" && !Array.isArray(configuration)
+      ? (configuration as { maxFiles?: unknown }).maxFiles
+      : undefined;
+  return typeof declared === "number" && Number.isFinite(declared) && declared >= 1 ? Math.floor(declared) : 100;
+}
+
+/** A refusal of a picked file, as the validation stage would raise it for the attachment. */
+interface Refusal {
+  code: string;
+  parameters: Record<string, unknown>;
+}
+
+/**
+ * Why the field's limits refuse `file`, size before type as the validation stage checks them
+ * (`firstFileFailure`), with the stage's parameters; `undefined` when they take it.
+ */
+function refusalOf(file: File, configuration: FileUploadConfiguration): Refusal | undefined {
+  if (configuration.maxFileSize !== undefined && file.size > configuration.maxFileSize) {
+    return {
+      code: "maxFileSize",
+      parameters: {
+        file: file.name,
+        size: file.size,
+        maxFileSize: configuration.maxFileSize,
+        sizeLabel: formatFileSize(file.size),
+        maxFileSizeLabel: formatFileSize(configuration.maxFileSize)
+      }
+    };
+  }
+  if (!matchesAccept({ name: file.name, type: file.type }, configuration.accept)) {
+    return {
+      code: "fileType",
+      parameters: { file: file.name, type: file.type, accept: configuration.accept.join(", ") }
+    };
+  }
+  return undefined;
+}
+
+/** The refusals a field shows in its error slot, and the field's errors when they were made. */
+interface ShownRefusals {
+  refusals: Refusal[];
+  errors: string;
+}
+
+/** The refusals each file field shows, by instance key: the renderer's own, kept across draws. */
+function shownRefusals(live: LiveContext): Map<string, ShownRefusals> {
+  return live.memory<Map<string, ShownRefusals>>("files", () => new Map());
+}
+
+/** A mark of the errors the runtime holds on a field: a refusal stands until they change. */
+function errorsMark(model: RenderComponentModel): string {
+  return JSON.stringify(model.errors.map((error) => [error.id, error.code]));
+}
+
+/**
+ * The refusals worded as the field's validation errors are (`wordComponentErrors`): the field's
+ * own `messages`, its containers', the page's over them, then the form's texts, the translations
+ * and the engine's sentence, with the error's parameters filled in.
+ */
+function wordRefusals(live: LiveContext, model: RenderComponentModel, refusals: readonly Refusal[]): string[] {
+  const tree = live.tree();
+  const output = live.output();
+  const locale = tree?.locale ?? "en";
+  const words = tree?.text.words;
+  const errors: FormError[] = refusals.map((refusal, index) => ({
+    id: `files_${model.id}_${index}`,
+    code: refusal.code,
+    componentId: model.id,
+    stage: "files",
+    source: "client",
+    parameters: refusal.parameters
+  }));
+  const resolver = createComponentMessageResolver(
+    { components: output !== undefined && "components" in output ? output.components : [model] },
+    {
+      messages: live.options.messages,
+      texts: live.options.texts,
+      pack: words?.pack,
+      locale,
+      translations: words?.translations,
+      translationCatalog: words?.catalog
+    }
+  );
+  const catalog = resolver.forModel({ ...model, errors, blockingErrors: errors });
+  return errors.map((error) => resolveValidationMessage(error, catalog, locale, words));
+}
+
 /** The attachments a file field shows, as the list an adapter draws. */
 export function fileItemsOf(fieldId: string, attachments: readonly FileAttachment[]): FileItem[] {
   const ids = fileItemIds(fieldId, attachments);
@@ -138,15 +248,16 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
   const clearing = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
 
   /**
-   * Once the draw that follows has landed, writes `words` into the field's status region. A pick
-   * is written only where the field's face asks for it (`data-file-announce`).
+   * Once the draw that follows has landed, writes `words` into the field's status region.
+   * `words` is told whether the field's face asks for picks to be said (`data-file-announce`):
+   * a pick is said only there, a refusal or a removal everywhere. Nothing is written when it
+   * says nothing.
    */
   function announce(
     live: LiveContext,
     key: string,
     fallback: Words,
-    words: (text: Words) => string,
-    pick: boolean
+    words: (text: Words, picks: boolean) => string
   ): void {
     void live.updated().then(
       () => {
@@ -154,10 +265,13 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           return;
         }
         const status = live.wrapperOf(key)?.querySelector<HTMLElement>(`[${FILE_STATUS_ATTRIBUTE}]`);
-        if (!status || (pick && !status.hasAttribute(FILE_ANNOUNCE_ATTRIBUTE))) {
+        if (!status) {
           return;
         }
-        const said = words(live.tree()?.text ?? fallback);
+        const said = words(live.tree()?.text ?? fallback, status.hasAttribute(FILE_ANNOUNCE_ATTRIBUTE));
+        if (said === "") {
+          return;
+        }
         status.textContent = said;
         // Said once, then cleared: a line left standing would be read again on the way past, in
         // the words (and the language) of a pick or removal long gone.
@@ -212,7 +326,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
   return {
     id: "files",
 
-    fieldState(state: FieldState, node: PresentationField): FieldState | void {
+    fieldState(state: FieldState, node: PresentationField, draw): FieldState | void {
       const file = node.model.file;
       if (file === undefined || (state as Partial<FileFieldState>).files !== undefined) {
         return;
@@ -223,7 +337,27 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         multiple: file.multiple,
         ...(file.accept.length > 0 ? { accept: file.accept.join(",") } : {})
       };
-      return next;
+      const shown = shownRefusals(draw.live);
+      const refused = shown.get(state.key);
+      if (refused === undefined) {
+        return next;
+      }
+      if (refused.errors !== errorsMark(node.model)) {
+        // The field's errors changed since (a check ran): theirs stand alone.
+        shown.delete(state.key);
+        return next;
+      }
+      // Drawn where the field's validation errors are, under the id the control is described by.
+      const errors = [...wordRefusals(draw.live, node.model, refused.refusals), ...next.errors];
+      const errorId = next.errorId ?? node.model.accessibility.errorId ?? `${state.id}__error`;
+      return {
+        ...next,
+        invalid: true,
+        errors,
+        message: errors.join(" "),
+        errorId,
+        describedBy: next.describedBy.includes(errorId) ? next.describedBy : [...next.describedBy, errorId]
+      };
     },
 
     fieldEvents(on: FieldEvents, state: FieldState, node: PresentationField, draw): FieldEvents | void {
@@ -242,6 +376,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         accept: file.accept,
         maxFileSize: file.maxFileSize
       };
+      const maxFiles = maxFilesOf(node.model.node.configuration, configuration.multiple);
       /**
        * Where the field's answer is now: in a row, the row this field belongs to (found by its
        * stable key) wherever it has moved since the draw; `undefined` once that row is gone.
@@ -280,8 +415,14 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         if (list.length === 0 || !live.mounted()) {
           return;
         }
+        // A new pick replaces what the last one refused.
+        const shown = shownRefusals(live);
+        const wasShown = shown.delete(key);
         const storage = resolver().resolve(configuration.storage);
         if (!storage) {
+          if (wasShown) {
+            live.redraw();
+          }
           // An authoring or host mismatch, not something the person can fix: storing through some
           // other kind would put the file somewhere the form did not say.
           live.error({
@@ -291,7 +432,38 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           });
           return;
         }
-        const taken = configuration.multiple ? list : list.slice(0, 1);
+        // The field's own limits, checked before any byte goes to the storage: a bucket storage
+        // would otherwise upload a file the form then refuses, and the base64 storage would read a
+        // file of any size into the answers. Each file is held to size, then type, as validation
+        // holds an attachment; then the count, against what the field already holds.
+        const offered = configuration.multiple ? list : list.slice(0, 1);
+        const refusals: Refusal[] = [];
+        const fitting = offered.filter((item) => {
+          const refusal = refusalOf(item, configuration);
+          if (refusal) {
+            refusals.push(refusal);
+          }
+          return refusal === undefined;
+        });
+        const heldAt = configuration.multiple ? target() : undefined;
+        const held = heldAt === undefined ? 0 : current(heldAt).length;
+        const room = Math.max(0, maxFiles - held);
+        const taken = configuration.multiple ? fitting.slice(0, room) : fitting;
+        if (taken.length < fitting.length) {
+          refusals.push({ code: "fileCount", parameters: { count: held + fitting.length, maxFiles } });
+        }
+        /** Each refusal worded as the field's validation error would be. */
+        const refused = (): string[] => (refusals.length > 0 ? wordRefusals(live, node.model, refusals) : []);
+        if (refusals.length > 0) {
+          shown.set(key, { refusals, errors: errorsMark(node.model) });
+        }
+        if (refusals.length > 0 || wasShown) {
+          live.redraw();
+        }
+        if (taken.length === 0) {
+          announce(live, key, state.words, () => refused().join(". "));
+          return;
+        }
         // A field that holds one file holds the latest pick: an earlier pick whose storage answers
         // after it writes nothing. A field that holds several keeps every pick.
         const latest = configuration.multiple ? () => true : hold(newest(live, `files:${key}`));
@@ -329,12 +501,13 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         }
         runtime.setValue(at, configuration.multiple ? [...current(at), ...stored] : stored[0]);
         const names = stored.map((attachment) => attachment.name);
-        announce(
-          live,
-          key,
-          state.words,
-          (text) => text.plural("fileAnnounced", names.length, { names: names.join(", "), count: names.length }),
-          true
+        announce(live, key, state.words, (text, picks) =>
+          [
+            ...(picks
+              ? [text.plural("fileAnnounced", names.length, { names: names.join(", "), count: names.length })]
+              : []),
+            ...refused()
+          ].join(". ")
         );
         // A pick is final as made: the leave-field check runs on it.
         on.commit();
@@ -352,9 +525,11 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         const wrapper = live.wrapperOf(key);
         const hadFocus =
           wrapper !== undefined && live.root.activeElement !== null && wrapper.contains(live.root.activeElement);
+        // A removal is a new start: what the last pick refused is no longer said.
+        shownRefusals(live).delete(key);
         const remaining = attachments.filter((_, at) => at !== index);
         runtime.setValue(at, configuration.multiple ? remaining : remaining[0]);
-        announce(live, key, state.words, (text) => text("fileRemoved", { name: removed.name }), false);
+        announce(live, key, state.words, (text) => text("fileRemoved", { name: removed.name }));
         on.commit();
         if (hadFocus) {
           keepFocus(live, key);

@@ -110,7 +110,7 @@ export function fileAdapter({ html, nothing, ifDefined }: Lit, announcePicks = t
         </ul>
         <span role="status" aria-live="polite" class="status" data-file-status ?data-file-announce=${announcePicks}></span>
         <span role="status" class="drop" data-file-drop-status></span>
-        ${s.errors.length > 0 ? html`<p class="error">${s.message}</p>` : nothing}`;
+        ${s.errors.length > 0 ? html`<p id=${ifDefined(s.errorId)} class="error">${s.message}</p>` : nothing}`;
     }
   };
 }

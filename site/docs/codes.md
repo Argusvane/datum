@@ -115,7 +115,7 @@ These come from a validation run itself, in the page (`wasm="auto"`) or on a ser
 | `map.unsettled` | The values a journey's presentation works out keep changing which of their own sources show | none | The same |
 | `unknown_field` | Under `unknownFields: "reject"`, the submission has a key the form does not define. One error per key | `field` | Stop sending the key. The default is `strip`, which removes it silently, and `keep` passes it through |
 | `option.notAllowed`, `option.sourceUnavailable` | A choice answer is refused. See [Validation codes](#validation-codes) | | |
-| `field.locked` | A disabled or read-only component (by `disabled`, `readOnly`, `enabledWhen`, `readonlyWhen` or an ancestor's) holds an answer that is not its default, which the person could not have changed. Checked only for a default the server can work out: a literal, or one reading `host.` with the server's host context or the day. Under `lockedAnswers: "reset"` the answer is put back instead | none | A forged body, or a host that prefilled a locked field with something other than its default. Lock a prefilled answer to `host.` (`defaultValue: "host.accountNumber"`) so the server knows it |
+| `field.locked` | A disabled or read-only component (by `disabled`, `readOnly`, `enabledWhen`, `readonlyWhen` or an ancestor's) holds an answer that is not its default, which the person could not have changed. Checked only for a default the server can work out that does not change with the day: a literal, or one reading `host.` with the server's host context. A default reading `today()` or `age()` is not checked. Under `lockedAnswers: "reset"` the answer is put back instead | none | A forged body, or a host that prefilled a locked field with something other than its default. Lock a prefilled answer to `host.` (`defaultValue: "host.accountNumber"`) so the server knows it |
 | `errors.truncated` | A run found more than 10,000 errors. The list is cut after the verdict, so the marker blocks whenever what was cut could have blocked | `reported`, `shown` | Treat the run as blocked. Fix the largest source of errors first |
 | `definition.tooDeep` | Components nest more than 32 levels deep, counting the root as level 1. Nothing else is judged | `where`, `limit` | Flatten the form. A tree is judged only as deep as the sandbox's stack allows |
 | `definition.malformed` | A `children` that is not a record of slots, a slot that is not a list, or an entry that is not a component | `where` | Fix the definition. `check` names it |
@@ -393,7 +393,8 @@ A submission host answers with the validation codes above and a few of its own. 
 | `form.outdated` | The submission was made for a version of the form the host does not have. 409 |
 | `form.notFound` | No form is registered under that id. 404 |
 | `submission.keyConflict` | A second submission under the same `submissionKey` with different content. 409 |
-| `bad_document` | The document is not usable. 400 |
+| `bad_document` | The document is not usable, or a signature on it is not an entry a verifier can read (a `participantId`, `algorithm` or `signature` that is not text, a `signedAt` that is not a time). 400 |
+| `signing.not_set_up` | The document is signed (a `{ format, payload, signatures }` wrapper, or an envelope with embedded `signatures`) and the host has no passkey verification, so nothing signed is taken unverified. 503, with no `Retry-After` |
 | `journey.unknown`, `journey.required` | The submission names a journey the form lacks, or names none while the form has several and no usable default |
 | `access.denied`, `unauthorized` | A security layer refused. 403 and 401 |
 | `flood` | A throttle refused: the address limit, counted before the body is read, or the per-form limit, counted after it parses. 429 with `Retry-After` |
@@ -435,12 +436,13 @@ A PDF reply carries `warnings`, each `{ code, message, componentId?, blockId? }`
 | `options.unavailable` | A component's option source failed, or had not answered, when the PDF was built. The PDF lists none of its options and its answer prints as stored rather than as the option's label | wrong output |
 | `render.truncated` | An answer ran past `limits.answerChars` (20,000 by default) and the rest was left out | content missing |
 | `render.limitsCapped` | The layout asked for a render limit above the ceiling. The ceiling applied | |
-| `text.bidiStripped` | Invisible direction characters typed into an answer (embeddings, overrides, isolates and the marks U+200E, U+200F, U+061C) were removed, since they can reorder the answer and the text around it | |
+| `text.bidiStripped` | Invisible direction characters typed into an answer (embeddings, overrides, isolates and the marks U+200E, U+200F, U+061C), or any other control character but tab, line feed and carriage return, were removed, since they can reorder the answer and the text around it | |
 | `text.glyphMissing` | Characters with no glyph in the font used were drawn as missing-glyph boxes | wrong output |
-| `box.overflow`, `frame.overflow`, `anchored.overflow`, `table.rowOverflow` | A box, a value, an anchored box or a table row is taller than a page or its frame, so content flows without the border or past the frame | |
+| `box.overflow`, `frame.overflow`, `anchored.overflow` | A box, a value or an anchored box is taller than a page or its frame, so content flows without the border or past the frame | |
+| `table.rowOverflow` | A table row or an inline label's value taller than a page holds one item taller than a page (a picture, a widget), which cannot be split. Text is split across pages between its lines and raises nothing. Raised once per document | wrong output |
 | `image.unresolved` | An image reached the program as a URL, and no host resolved it to bytes | image missing |
 | `image.unavailable` | An image was not embedded | image missing |
-| `image.invalid` | An image could not be embedded, or its header names more than 25 million pixels (100 million for all of a document's images together), read before anything is decoded. The reason is in the message | image missing |
+| `image.invalid` | An image could not be embedded; its structure could not be read (a PNG whose first chunk is not its one IHDR, an animated PNG, image data that inflates past what its header allows; a JPEG whose segments do not each start with a marker, or with frame headers of two sizes); or its header names more than 25 million pixels (100 million for all of a document's images together), read before anything is decoded. The reason is in the message | image missing |
 | `image.unsafeUrl` | An image has a URL the PDF will not fetch | image missing |
 | `formula.invalid` | A mapping or layout expression could not be read. It prints blank | content missing |
 | `theme.notFound` | A PDF theme id nobody registered. The next rung was used | |
@@ -508,6 +510,7 @@ A PDF reply carries `warnings`, each `{ code, message, componentId?, blockId? }`
 | Code | Meaning |
 |---|---|
 | `signature.noCertificates` | The layout declares signature settings and the request carries no certificates. The document is unsigned |
+| `signature.certify` | The layout's `signature.certify` is not `false`, `"noChanges"`, `"formFilling"` or `"annotations"` (`""` is the designer's approval signature). Signing is then refused with the `signature` code rather than producing an unlocked document |
 | `signature.certificateExpired`, `signature.certificateExpiring`, `signature.certificateNotYetValid` | The signing certificate has expired, expires within a short time (the message gives the days), or is not valid yet |
 | `signature.chainIncomplete` | No certificate in the request names the signer's issuer, so a verifier may not be able to build the chain. Send `--chain` to the agent, or the issuers with the request |
 | `signature.timestamp` | A timestamp could not be read, uses an unchecked digest algorithm, names a signer whose certificate is not held, or carries no signing-certificate attribute |

@@ -45,7 +45,7 @@ export type EnvelopeSignatureProvider = "webauthn" | "demo" | "unknown";
 export interface EnvelopeSignatureVerdict {
   participantId: string;
   algorithm: string;
-  /** ISO 8601, from the signature's `signedAt`. */
+  /** ISO 8601, from the signature's `signedAt`; empty for an entry of the wrong shape (the status is then `invalid`). */
   signedAt: string;
   provider: EnvelopeSignatureProvider;
   status: Exclude<SignatureStatus, "none">;
@@ -76,7 +76,59 @@ export interface EnvelopeSignatureReport {
 }
 
 function signaturesOf(document: DeliveredDocument): SignatureResult[] {
-  return "payload" in document ? document.signatures : (document.signatures ?? []);
+  const listed: unknown = document.signatures;
+  return Array.isArray(listed) ? (listed as SignatureResult[]) : [];
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function optionalText(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+/**
+ * What is wrong with a signature entry's shape, worded; `undefined` when it is a
+ * `SignatureResult` the verifiers can read: an object with text `participantId`, `algorithm` and
+ * `signature`, a `signedAt` time in milliseconds, a `format` object and a text `statement` when
+ * present, and, when present, a `webauthn` object whose `credentialId`, `authenticatorData`,
+ * `clientDataJSON` and `signature` are text (and `publicKey` and `userHandle`, when present).
+ */
+export function signatureEntryProblem(entry: unknown): string | undefined {
+  if (!isObject(entry)) {
+    return "a signature is an object";
+  }
+  for (const key of ["participantId", "algorithm", "signature"] as const) {
+    if (typeof entry[key] !== "string") {
+      return `a signature's ${key} is text`;
+    }
+  }
+  const signedAt = entry.signedAt;
+  if (typeof signedAt !== "number" || !Number.isFinite(signedAt) || Number.isNaN(new Date(signedAt).getTime())) {
+    return "a signature's signedAt is a time in milliseconds";
+  }
+  if (entry.format !== undefined && !isObject(entry.format)) {
+    return "a signature's format is an object";
+  }
+  if (entry.statement !== undefined && typeof entry.statement !== "string") {
+    return "a signature's statement is text";
+  }
+  const webauthn = entry.webauthn;
+  if (webauthn !== undefined) {
+    if (!isObject(webauthn)) {
+      return "a signature's webauthn is an object";
+    }
+    for (const key of ["credentialId", "authenticatorData", "clientDataJSON", "signature"] as const) {
+      if (typeof webauthn[key] !== "string") {
+        return `a signature's webauthn.${key} is text`;
+      }
+    }
+    if (!optionalText(webauthn.publicKey) || !optionalText(webauthn.userHandle)) {
+      return "a signature's webauthn.publicKey and userHandle are text";
+    }
+  }
+  return undefined;
 }
 
 function providerOf(signature: SignatureResult): EnvelopeSignatureProvider {
@@ -110,7 +162,9 @@ export async function inspectEnvelopeSignatures(
   deps: EnvelopeVerifierDeps
 ): Promise<EnvelopeSignatureReport> {
   const signatures = signaturesOf(document);
-  const first = signatures[0];
+  const problems = signatures.map((signature) => signatureEntryProblem(signature));
+  // The first signature names the report's format and digest only when it is one the verifiers can read.
+  const first = problems[0] === undefined ? signatures[0] : undefined;
   const placement = "payload" in document ? "wrapper" : signatures.length > 0 ? "embedded" : "none";
   const read =
     "payload" in document
@@ -129,7 +183,7 @@ export async function inspectEnvelopeSignatures(
   let verdicts: WebAuthnSubmissionVerdict[] = [];
   let archivedVerdicts: WebAuthnSubmissionVerdict[] = [];
   let verifierError: string | undefined;
-  if (signatures.some((signature) => signature.webauthn)) {
+  if (signatures.some((signature, index) => problems[index] === undefined && signature.webauthn)) {
     const common = {
       expectedOrigins: deps.expectedOrigins,
       rpId: deps.rpId,
@@ -152,7 +206,10 @@ export async function inspectEnvelopeSignatures(
       // itemise the checks; the result is reported unverifiable, never valid.
       if (
         signatures.some(
-          (signature) => signature.webauthn && deps.credentials(signature.webauthn.credentialId) === undefined
+          (signature, index) =>
+            problems[index] === undefined &&
+            signature.webauthn &&
+            deps.credentials(signature.webauthn.credentialId) === undefined
         )
       ) {
         archivedVerdicts = await verifyWebAuthnSubmission(document, common);
@@ -162,7 +219,19 @@ export async function inspectEnvelopeSignatures(
     }
   }
 
-  const results = signatures.map((signature): EnvelopeSignatureVerdict => {
+  const results = signatures.map((signature, index): EnvelopeSignatureVerdict => {
+    const problem = problems[index];
+    if (problem !== undefined) {
+      const entry: Record<string, unknown> = isObject(signature) ? signature : {};
+      return {
+        participantId: typeof entry.participantId === "string" ? entry.participantId : "",
+        algorithm: typeof entry.algorithm === "string" ? entry.algorithm : "",
+        signedAt: "",
+        provider: isObject(entry.webauthn) ? "webauthn" : "unknown",
+        status: "invalid",
+        reason: `the signature entry cannot be read: ${problem}`
+      };
+    }
     const provider = providerOf(signature);
     const statement = signingStatementOf(signature.statement);
     const signed = signatureFormatOf(document, signature);
@@ -193,9 +262,8 @@ export async function inspectEnvelopeSignatures(
     if (verifierError !== undefined) {
       return { ...base, status: "unverifiable", reason: `could not verify: ${verifierError}`, credential };
     }
-    const verdict = (known ? verdicts : archivedVerdicts).find(
-      (entry) => entry.credentialId === credentialId && entry.participantId === signature.participantId
-    );
+    // Paired by position: credentialId and participantId are labels a copied signature repeats.
+    const verdict = (known ? verdicts : archivedVerdicts).find((entry) => entry.signatureIndex === index);
     if (!verdict) {
       return {
         ...base,

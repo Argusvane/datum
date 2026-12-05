@@ -85,6 +85,7 @@ The form's `validateOn` setting, on the root's `configuration`, says when a fiel
 - `accept` takes extensions, `type/*` or full MIME types, separated by commas.
 - `maxFileSizeMb` is per file; left out, zero or unreadable means no limit.
 - The browser and the sandbox both enforce `accept` and the size.
+- The form checks a picked or dropped file against `accept`, the size and `maxFiles` (on a `multiple` field) before handing it to the storage, so no storage ever receives a file the field refuses; it says why in the field's status region, in the same words as the validation message.
 - A host that keeps files elsewhere supplies its own storage kind under another name, and the same field moves to it by changing that one setting.
 
 ## Choices
@@ -158,7 +159,7 @@ Tabs are `"tabs": [{ "id": "tab_1", "label": "First" }, { "id": "tab_2", "label"
 
 | Palette name | Type | What it is | Notable settings |
 |---|---|---|---|
-| HTML | `html` | Instructions, a consent notice or a heading between sections. | `tag` (`div`, `section`, `article`, `aside`, `p`, `span`, `h1` to `h6`, `blockquote` or `pre`; anything else reads as `div`) and `content`, localised and sanitised on every render: scripts, styles and event handlers are stripped, and a link or image address must be relative, `http`, `https` (or `mailto` and `tel` for a link), or an image `data:` URL. |
+| HTML | `html` | Instructions, a consent notice or a heading between sections. | `tag` (`div`, `section`, `article`, `aside`, `p`, `span`, `h1` to `h6`, `blockquote` or `pre`; anything else reads as `div`) and `content`, localised and sanitised on every render: scripts, styles and event handlers are stripped, and a link or image address must be relative, `http`, `https` (or `mailto` and `tel` for a link), or an image `data:` URL. An `id` in the markup is written as `<component id>:<id>` (a chrome `html` part's as `chrome.<part id>:<id>`), and so is every id an in-page `#` link, a cell's `headers` or an `aria-labelledby`-style reference names, so the markup's ids meet each other and never take a field's. |
 | Image | `image` | A picture: a logo or a diagram. | `src` (an `http(s)` URL, a relative path or a small `data:image` URL), localised `alt` (empty means decorative), `width`, `height`. |
 
 ## Actions

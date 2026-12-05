@@ -244,3 +244,58 @@ describe("static html — a table keeps its caption", () => {
     expect(sanitizeStaticHtml(once)).toBe(once);
   });
 });
+
+describe("static html — the id prefix", () => {
+  it("prefixes every id an id-naming aria attribute lists, as it prefixes headers", () => {
+    const out = sanitizeStaticHtml(
+      '<p id="note">Note</p><span aria-describedby="note" aria-labelledby="email  note" aria-owns="email" ' +
+        'aria-controls="a" aria-activedescendant="b" aria-details="c" aria-errormessage="d" aria-flowto="e f" ' +
+        'aria-label="email" aria-hidden="true">x</span>',
+      { idPrefix: "intro" }
+    );
+    expect(out).toBe(
+      '<p id="intro:note">Note</p><span aria-describedby="intro:note" aria-labelledby="intro:email intro:note" ' +
+        'aria-owns="intro:email" aria-controls="intro:a" aria-activedescendant="intro:b" aria-details="intro:c" ' +
+        'aria-errormessage="intro:d" aria-flowto="intro:e intro:f" aria-label="email" aria-hidden="true">x</span>'
+    );
+  });
+
+  it("reads the id tokens after decoding character references, so none escapes the prefix", () => {
+    // `&#32;` is a space to the browser: two tokens, both prefixed.
+    expect(sanitizeStaticHtml('<span aria-owns="a&#32;email">x</span>', { idPrefix: "b" })).toBe(
+      '<span aria-owns="b:a b:email">x</span>'
+    );
+    expect(sanitizeStaticHtml('<td headers="h1&Tab;h2">x</td>', { idPrefix: "b" })).toContain('headers="b:h1 b:h2"');
+    // A decoded `&` is written back as a reference, so it is not decoded twice.
+    expect(sanitizeStaticHtml('<span aria-owns="a&amp;lt;">x</span>', { idPrefix: "b" })).toBe(
+      '<span aria-owns="b:a&amp;lt;">x</span>'
+    );
+  });
+
+  it("prefixes an in-page link whose # is a character reference or follows a control character", () => {
+    expect(sanitizeStaticHtml('<h2 id="s">S</h2><a href="&#35;s">go</a>', { idPrefix: "b" })).toBe(
+      '<h2 id="b:s">S</h2><a href="#b:s">go</a>'
+    );
+    expect(sanitizeStaticHtml('<a href="&num;email">go</a>', { idPrefix: "b" })).toBe('<a href="#b:email">go</a>');
+    expect(sanitizeStaticHtml('<a href="&#x23;email">go</a>', { idPrefix: "b" })).toBe('<a href="#b:email">go</a>');
+    expect(sanitizeStaticHtml('<a href="\u0001 #email">go</a>', { idPrefix: "b" })).toBe('<a href="#b:email">go</a>');
+    expect(sanitizeStaticHtml('<a href="#em&#10;ail">go</a>', { idPrefix: "b" })).toBe('<a href="#b:email">go</a>');
+    // Not a fragment link: left as written.
+    expect(sanitizeStaticHtml('<a href="page#email">go</a>', { idPrefix: "b" })).toBe('<a href="page#email">go</a>');
+    expect(sanitizeStaticHtml('<a href="#">top</a>', { idPrefix: "b" })).toBe('<a href="#">top</a>');
+  });
+
+  it("joins with a separator no component id can hold, so two blocks never mint the same id", () => {
+    const a = sanitizeStaticHtml('<p id="b--c">1</p><p id="b__c">2</p>', { idPrefix: "a" });
+    const b = sanitizeStaticHtml('<p id="c">3</p>', { idPrefix: "a--b" });
+    const c = sanitizeStaticHtml('<p id="c">4</p>', { idPrefix: "a__b" });
+    expect(a).toBe('<p id="a:b--c">1</p><p id="a:b__c">2</p>');
+    expect(b).toBe('<p id="a--b:c">3</p>');
+    expect(c).toBe('<p id="a__b:c">4</p>');
+  });
+
+  it("leaves every attribute as written without a prefix", () => {
+    const html = '<p id="note">N</p><span aria-owns="email">x</span><a href="#note">go</a>';
+    expect(sanitizeStaticHtml(html)).toBe(html);
+  });
+});

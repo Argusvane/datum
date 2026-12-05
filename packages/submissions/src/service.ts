@@ -57,6 +57,7 @@ import { recordsToCsv, recordsToJson } from "./export/csv.js";
 import { parseSubmissionDocument, type ParsedSubmissionDocument } from "./signatures/document.js";
 import {
   inspectEnvelopeSignatures,
+  signatureEntryProblem,
   summarize,
   type EnvelopeSignatureReport,
   type EnvelopeVerifierDeps
@@ -748,7 +749,8 @@ const LOCALE_TAG = /^[A-Za-z0-9-]{1,32}$/;
 
 /**
  * Refuses a document whose shape the service would otherwise misread: a wrapper (any `payload` key) is exactly `format`, `payload`, `signatures` and nothing
- * else, with a signature list and a format object; the envelope's locale is a short tag.
+ * else, with a signature list and a format object; an envelope's own `signatures`, when present, is a list; every
+ * signature entry is one the verifiers can read ({@link signatureEntryProblem}); the envelope's locale is a short tag.
  */
 function checkDelivered(document: unknown): void {
   if (document === null || typeof document !== "object" || Array.isArray(document)) {
@@ -772,6 +774,8 @@ function checkDelivered(document: unknown): void {
     }
     envelope = record.payload;
   }
+  // The wrapper's list, or the envelope's embedded one.
+  checkSignatureEntries(record.signatures);
   // The envelope itself: the service reads versionContext.form and submission.values.
   const form = isRecord(envelope) && isRecord(envelope.versionContext) ? envelope.versionContext.form : undefined;
   if (!isRecord(form) || typeof form.id !== "string" || typeof form.version !== "string") {
@@ -788,6 +792,22 @@ function checkDelivered(document: unknown): void {
     submission !== null && typeof submission === "object" ? (submission as { locale?: unknown }).locale : undefined;
   if (locale !== undefined && (typeof locale !== "string" || !LOCALE_TAG.test(locale))) {
     throw new SubmissionServiceError("bad_document", "The locale is a short language tag.");
+  }
+}
+
+/** Refuses a signature list that is not a list, or holds an entry of the wrong shape (`bad_document`, never a 500). */
+function checkSignatureEntries(signatures: unknown): void {
+  if (signatures === undefined || signatures === null) {
+    return;
+  }
+  if (!Array.isArray(signatures)) {
+    throw new SubmissionServiceError("bad_document", "A submission's signatures are a list.");
+  }
+  for (const [index, entry] of signatures.entries()) {
+    const problem = signatureEntryProblem(entry);
+    if (problem !== undefined) {
+      throw new SubmissionServiceError("bad_document", `Signature ${index + 1} cannot be read: ${problem}.`);
+    }
   }
 }
 

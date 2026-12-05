@@ -145,8 +145,8 @@ instance), is dropped, not cut.
   only `true` ticks it). Text of spaces alone is no answer, as validation reads it. A choice whose
   stored value no option lists (an answer from before the options changed) prints that value as
   a chosen option of its own; a date the calendar does not have (30 February) prints as stored. A
-  password's answer prints as a mask (`••••••••`), as Check answers shows it. A data grid or
-  repeating section with no rows reads "Not answered" under its heading.
+  `password` field is an ordinary text answer and prints as typed. A data grid or repeating
+  section with no rows reads "Not answered" under its heading.
 - `blank` is a paper form to fill in by hand. Text fields leave room to write, a date shows its
   parts in the order the locale writes them, choices show every option, a data grid or a
   repeating section prints empty rows (one whose rows hold groups prints each empty row as its

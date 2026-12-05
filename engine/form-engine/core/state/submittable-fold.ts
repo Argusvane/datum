@@ -139,6 +139,15 @@ export interface KernelFoldInput {
    */
   collectionOwners?: Record<string, string>;
   /**
+   * The fields inside a repeating section (`kernelRowFields`: component id -> its section's
+   * collection path and where its answer sits within an entry). An entry's answer
+   * (`items[0].b`) is then judged by the hidden-value policy as its own field's — whose
+   * effective state folds the section's — so a cell hidden by its own state (`hidden`, a
+   * `visibleWhen`) is left out as the screen leaves it out, rather than passing on the
+   * section's state. Absent: an entry's answer is judged by its section.
+   */
+  rowFields?: Record<string, { collection: string; suffix: string }>;
+  /**
    * A node's own semantic state — its configuration flags and its `visibleWhen` /
    * `enabledWhen` / `readonlyWhen` rules — over the current view (keyed both ways).
    */
@@ -377,6 +386,46 @@ export function kernelFoldCollectionOwner(
 }
 
 /**
+ * The field an entry's answer belongs to: `collection[n]rest` (`n` digits) -> the id
+ * `rowFieldIds` lists under `collection[]rest`, else `undefined`.
+ */
+export function kernelFoldRowFieldOf(rowFieldIds: Record<string, string> | undefined, key: string): string | undefined {
+  if (rowFieldIds === undefined) {
+    return undefined;
+  }
+  const open = key.indexOf("[");
+  const close = open > 0 ? key.indexOf("]", open) : -1;
+  if (close <= open + 1) {
+    return undefined;
+  }
+  for (let at = open + 1; at < close; at += 1) {
+    const code = key.charCodeAt(at);
+    if (code < 48 || code > 57) {
+      return undefined;
+    }
+  }
+  return kernelOwn(rowFieldIds, key.slice(0, open) + "[]" + key.slice(close + 1));
+}
+
+/** {@link KernelFoldInput.rowFields} as the lookup {@link kernelFoldRowFieldOf} reads: `collection[]suffix` -> id. */
+export function kernelFoldRowFieldIds(
+  rowFields: Record<string, { collection: string; suffix: string }> | undefined
+): Record<string, string> | undefined {
+  if (rowFields === undefined) {
+    return undefined;
+  }
+  const out = kernelRecord() as Record<string, string>;
+  for (const id of Object.keys(rowFields)) {
+    const field = rowFields[id] as { collection: string; suffix: string };
+    const key = field.collection + "[]" + field.suffix;
+    if (kernelOwn(out, key) === undefined) {
+      out[key] = id;
+    }
+  }
+  return out;
+}
+
+/**
  * Each repeating section's entries as one list, for a rule that names the section
  * (`count(items)`, `sum(pluck(items, "amount"))`): section id -> its entries in index order,
  * each an object of the entry's answers keyed within the entry (`amount`, `address.city`), the
@@ -485,8 +534,9 @@ export function kernelRekeyById(
 /**
  * The hidden-value policy over path-keyed answers: an excluded answer is dropped, a cleared one
  * kept as `undefined`, the rest pass through. A key is judged by its owning component, else by
- * the key itself as an id, else — an entry of a repeating section — by the section whose
- * collection path holds it, else by its leading segment. `applyHiddenValuePolicy`'s reading,
+ * the key itself as an id, else — an entry of a repeating section — by its own field while the
+ * section shows (`rowFieldIds`, {@link kernelFoldRowFieldOf}: a cell hidden on its own account),
+ * else by the section whose collection path holds it, else by its leading segment. `applyHiddenValuePolicy`'s reading,
  * with the collection owners it is given alongside. With a `report`, it sets `report.changed`
  * when it dropped or cleared an answer; left alone, the result holds every key of `values` as
  * it was.
@@ -496,17 +546,23 @@ export function kernelApplyValuePolicy(
   effective: Record<string, EffectiveNodeState>,
   idsByPath: Record<string, string[]>,
   collectionOwners?: Record<string, string>,
-  report?: { changed: boolean }
+  report?: { changed: boolean },
+  rowFieldIds?: Record<string, string>
 ): Record<string, unknown> {
   const out = kernelRecord() as Record<string, unknown>;
   for (const key of Object.keys(values)) {
     const owners = kernelOwn(idsByPath, key);
     const ownerId = owners !== undefined && owners.length > 0 ? owners[0] : undefined;
     const sectionId = kernelFoldCollectionOwner(collectionOwners, key);
+    const section = sectionId !== undefined ? kernelOwn(effective, sectionId) : undefined;
+    // An entry's own field decides only inside a section that shows: a hidden section's entries
+    // follow the section's own policy, as they always have.
+    const fieldId = section === undefined || section.visible ? kernelFoldRowFieldOf(rowFieldIds, key) : undefined;
     const state =
       (ownerId !== undefined ? kernelOwn(effective, ownerId) : undefined) ??
       kernelOwn(effective, key) ??
-      (sectionId !== undefined ? kernelOwn(effective, sectionId) : undefined) ??
+      (fieldId !== undefined ? kernelOwn(effective, fieldId) : undefined) ??
+      section ??
       kernelOwn(effective, kernelFoldLeadingSegment(key));
     if (state === undefined) {
       out[key] = values[key];
@@ -1056,6 +1112,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   // the fold a journey but no owners of its own still has a section's entries judged by it.
   const collectionOwners =
     input.collectionOwners ?? (input.journey !== undefined ? input.journey.ownership.collectionOwners : undefined);
+  const rowFieldIds = kernelFoldRowFieldIds(input.rowFields);
   const values = kernelJsonAnswers(input.values);
   let view: Record<string, unknown> = kernelFoldRuleView(values, input.defines);
   // Whether `view` is still the rule view of the raw answers: until a pass changes it, a policy
@@ -1136,7 +1193,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
       trace = walk(input.journey.journey, {
         values: kernelRekeyById(
           kernelFoldRuleView(
-            kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners),
+            kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners, undefined, rowFieldIds),
             input.defines
           ),
           input.idsByPath,
@@ -1180,7 +1237,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
 
     effective = kernelFoldEffective(input.order, input.parentOf, semantic);
     const policy = { changed: false };
-    submittable = kernelApplyValuePolicy(values, effective, input.idsByPath, collectionOwners, policy);
+    submittable = kernelApplyValuePolicy(values, effective, input.idsByPath, collectionOwners, policy, rowFieldIds);
     if (viewIsRaw && !policy.changed) {
       converged = true;
       break;
@@ -1244,6 +1301,8 @@ export const SUBMITTABLE_FOLD_FUNCTIONS: readonly ((...args: never[]) => unknown
   kernelFoldRuleView,
   kernelFoldLeadingSegment,
   kernelFoldCollectionOwner,
+  kernelFoldRowFieldOf,
+  kernelFoldRowFieldIds,
   kernelSectionEntries,
   kernelRekeyById,
   kernelApplyValuePolicy,

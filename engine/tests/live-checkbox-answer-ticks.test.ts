@@ -7,8 +7,9 @@ import { FIELD_STATE_BUILDERS } from "../form-engine/render/live/fields.js";
 
 /*
  * What the renderer ticks from a stored answer: a lone checkbox only for `true` (a stored
- * "false", "no" or 1 is not its answer), and a checkboxes option for Datum's object of booleans
- * or for a list of chosen values.
+ * "false", "no" or 1 is not its answer), and a checkboxes option for Datum's record of booleans
+ * only: a list of chosen values is a shape the validation kernel refuses, so it picks nothing
+ * (the runtime stores a list written for a group as its record).
  */
 
 const items = [
@@ -40,8 +41,12 @@ describe("checkboxes: the options an answer picks", () => {
     expect(picked({ cat: true, dog: false, fish: true })).toEqual(["cat", "fish"]);
   });
 
-  it("reads a list of chosen values", () => {
-    expect(picked(["cat", "dog"])).toEqual(["cat", "dog"]);
+  it("picks nothing from a list of chosen values, which the kernel refuses", () => {
+    expect(picked(["cat", "dog"])).toEqual([]);
+  });
+
+  it("picks nothing from a record with an entry that is not a boolean, which the kernel refuses whole", () => {
+    expect(picked({ cat: true, dog: "true" })).toEqual([]);
   });
 
   it("picks nothing from an empty or unreadable answer", () => {

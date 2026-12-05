@@ -35,11 +35,18 @@ const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\
  * A first group led by a zero ("0,500", "00,500", "0.500" in German) is never a grouping, so it
  * is not read, even where JavaScript would read it as a fraction. A plain numeral JavaScript
  * reads ("12", "-3.5", "1e3") is read as JavaScript reads it.
+ *
+ * Two readings that would store another number than the box shows are not made, so the text is
+ * kept and validation names it: a numeral of more than 15 significant digits (a double holds no
+ * more exactly: "9007199254740993" would be stored as ...992), and, where "." is neither the
+ * locale's decimal mark nor its grouping mark (French), dot-grouped digits such as "1.000" or
+ * "12.345.678", which a reader of another locale means as a thousand and this one as a fraction.
  */
 export function readTypedNumber(text: string, locale: string): number | undefined {
   const trimmed = text.trim();
   if (trimmed === "") return undefined;
   const { group, decimal } = numberMarks(locale);
+  if (decimal !== "." && group.replace(SPACES, " ") !== "." && DOT_GROUPED.test(trimmed)) return undefined;
   const groupMarks = new Set([" ", group.replace(SPACES, " ")]);
   const decimals = new Set([decimal]);
   if (!groupMarks.has(".")) decimals.add(".");
@@ -55,16 +62,27 @@ export function readTypedNumber(text: string, locale: string): number | undefine
   const grouped = new RegExp(`^([+-]?)([1-9]\\d{0,2}(?:[${groupClass}]\\d{3})+|\\d+)(?:[${decimalClass}](\\d+))?$`);
   const match = decimalClass === "" ? null : grouped.exec(compact);
   if (match) {
-    const value = Number(`${match[1]}${match[2]!.replace(/\D/g, "")}${match[3] !== undefined ? `.${match[3]}` : ""}`);
+    const integer = match[2]!.replace(/\D/g, "");
+    if (tooPrecise(integer + (match[3] ?? ""))) return undefined;
+    const value = Number(`${match[1]}${integer}${match[3] !== undefined ? `.${match[3]}` : ""}`);
     if (Number.isFinite(value)) return value;
   }
   // Decimal numerals only: `Number()` alone would read `0x10`, `0b101` and `0o17` as other numbers.
   if (!DECIMAL_NUMERAL.test(trimmed)) return undefined;
+  if (tooPrecise(trimmed.replace(/e.*$/i, "").replace(/\D/g, ""))) return undefined;
   const plain = Number(trimmed);
   return Number.isFinite(plain) ? plain : undefined;
 }
 
 const DECIMAL_NUMERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+/** Digits grouped by "." in threes, a first group of one to three led by no zero ("0.500" is a fraction anywhere): "1.000", "-12.345.678". */
+const DOT_GROUPED = /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/;
+
+/** Whether a numeral's digits (no sign, marks or exponent) hold more than 15 significant ones, leading and trailing zeros aside. */
+function tooPrecise(digits: string): boolean {
+  return digits.replace(/^0+/, "").replace(/0+$/, "").length > 15;
+}
 
 const fold = (text: string): string =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\.$/, "").trim();

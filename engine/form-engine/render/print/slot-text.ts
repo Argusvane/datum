@@ -12,7 +12,6 @@
  * - `host.<path>`: the host's context, as the rules read it.
  * - anything else: a field's value path in the form scope a rule reads (`kernelExprReadScopedPath`).
  */
-import { ANSWER_MASK } from "../core/answer-mask.js";
 import { scanPlaceholders } from "../../core/text/placeholders.js";
 import { kernelExprReadNested, kernelExprReadScopedPath } from "../../rules/evaluator/evaluator.js";
 
@@ -31,8 +30,6 @@ export interface PrintSlotScope {
   hostContext?: Readonly<Record<string, unknown>> | undefined;
   /** What `receipt.` reads: the host's receipt data. */
   receipt?: Readonly<Record<string, unknown>> | undefined;
-  /** Whether a placeholder's path names a secret answer (a password), printed as the mask. */
-  masked?: ((path: string) => boolean) | undefined;
 }
 
 const COUNTERS: ReadonlyMap<string, "page" | "pages"> = new Map([
@@ -119,10 +116,7 @@ export function resolvePrintSlot(template: string, scope: PrintSlotScope): Print
       pieces.push({ counter });
       continue;
     }
-    const raw = slotTextOf(valueAt(piece.path, scope));
-    // A secret answer is never printed in clear, here no more than in the field's own box.
-    const text =
-      raw.trim() !== "" && printSlotReadsAnswer(piece.path) && scope.masked?.(piece.path) === true ? ANSWER_MASK : raw;
+    const text = slotTextOf(valueAt(piece.path, scope));
     if (text.trim() !== "") {
       valued += 1;
     }

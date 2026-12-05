@@ -298,3 +298,62 @@ describe("inspectEnvelopeSignatures", () => {
     expect(summarize(["unverifiable", "invalid", "valid"])).toEqual({ count: 3, status: "invalid" });
   });
 });
+
+describe("inspectEnvelopeSignatures pairs each signature with its own verdict", () => {
+  it("reports a copy of a genuine signature, with another statement and a broken signature, invalid", async () => {
+    const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: ORIGIN, userVerified: true });
+    const signed = (await signedBy(authenticator)) as CanonicalSubmission;
+    const genuine = signed.signatures![0]!;
+    // The same credentialId and participantId (labels a copy repeats), its own statement and signature.
+    const forged = {
+      ...genuine,
+      statement: "I also authorise a transfer.",
+      signature: "AAAA",
+      webauthn: { ...genuine.webauthn!, signature: "AAAA" }
+    };
+    for (const signatures of [
+      [genuine, forged],
+      [forged, genuine]
+    ]) {
+      const report = await inspectEnvelopeSignatures({ ...ENVELOPE, signatures }, depsFor(authenticator));
+      const forgedVerdict = report.signatures[signatures.indexOf(forged)]!;
+      const genuineVerdict = report.signatures[signatures.indexOf(genuine)]!;
+      expect(forgedVerdict).toMatchObject({ status: "invalid", statement: "I also authorise a transfer." });
+      expect(genuineVerdict.status).toBe("valid");
+      expect(report.summary.status).toBe("invalid");
+    }
+  });
+});
+
+describe("inspectEnvelopeSignatures on signature entries of the wrong shape", () => {
+  it("reports each malformed entry invalid, and still checks the well-formed ones, never throwing", async () => {
+    const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: ORIGIN, userVerified: true });
+    const signed = (await signedBy(authenticator)) as CanonicalSubmission;
+    const genuine = signed.signatures![0]!;
+    const odd = [
+      null,
+      "text",
+      [],
+      { participantId: "p", algorithm: "x", signature: "", signedAt: "not a time", format: genuine.format },
+      { participantId: "p", algorithm: "x", signature: "", signedAt: Number.MAX_VALUE },
+      { ...genuine, webauthn: { ...genuine.webauthn!, clientDataJSON: 7 } },
+      { ...genuine, webauthn: "nope" },
+      { ...genuine, format: "envelope" },
+      { ...genuine, statement: 3 }
+    ];
+    for (const entry of odd) {
+      // The malformed entry first, so the report's format and digest cannot come from it.
+      const report = await inspectEnvelopeSignatures(
+        { ...ENVELOPE, signatures: [entry as never, genuine] },
+        depsFor(authenticator)
+      );
+      expect(report.signatures[0]).toMatchObject({
+        status: "invalid",
+        signedAt: "",
+        reason: expect.stringContaining("cannot be read")
+      });
+      expect(report.signatures[1]!.status).toBe("valid");
+      expect(report.summary.status).toBe("invalid");
+    }
+  });
+});

@@ -404,7 +404,8 @@ function signatureProblems(value: unknown): string[] {
   if (value.subFilter !== undefined && signatureSubFilterOf(value.subFilter) === undefined) {
     problems.push('signature.subFilter must be "ETSI.CAdES.detached" or "adbe.pkcs7.detached"');
   }
-  if (value.certify !== undefined && signatureCertifyOf(value.certify) === undefined) {
+  // "" is the designer's "Approval signature": no certification.
+  if (value.certify !== undefined && value.certify !== "" && signatureCertifyOf(value.certify) === undefined) {
     problems.push('signature.certify must be false, "noChanges", "formFilling" or "annotations"');
   }
   if (value.commitment !== undefined && signatureCommitmentOf(value.commitment) === undefined) {
