@@ -267,7 +267,7 @@ Each program states the interface version it speaks, and a host refuses a progra
 | Program | Current version |
 |---|---|
 | Sandbox | 1.0.0 |
-| PDF | 1.0.0 |
+| PDF | 1.1.0 |
 
 The major number changes when a payload's shape breaks, and the minor number when the program judges or prints something differently or accepts an optional key. The sandbox program answers a request of its own major that is no newer than itself, the PDF program any request of its own major, and each refuses any other as `abi_mismatch`.
 
