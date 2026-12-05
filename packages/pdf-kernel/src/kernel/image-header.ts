@@ -204,7 +204,7 @@ export function checkPngInflation(png: Pick<PngStructure, "idat" | "inflatedBoun
   }
 }
 
-/** Whether a JPEG marker is a frame header (SOFn): C0–CF less DHT (C4), JPG (C8) and DAC (CC). */
+/** Whether a JPEG marker is a frame header (SOFn): 0xC0 to 0xCF, less DHT at 0xC4, JPG at 0xC8 and DAC at 0xCC. */
 function isFrameMarker(marker: number): boolean {
   return marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
 }
