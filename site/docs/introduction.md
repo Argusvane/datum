@@ -38,9 +38,9 @@ A form is designed in the builder, published on a page, filled in, submitted as 
 
 ## Release status
 
-Datum is pre-release, at version 0.2.0. <!-- datum:release-version --> This is the one place that says what is published; other pages link here instead of repeating it.
+Datum is pre-release, at version 0.3.0. <!-- datum:release-version --> This is the one place that says what is published; other pages link here instead of repeating it.
 
-**Release 0.2.0 publishes, as 0.1.0 did:** <!-- datum:release-version -->
+**Release 0.3.0 publishes, as 0.1.0 and 0.2.0 did:** <!-- datum:release-version -->
 
 | Where | What |
 |---|---|
@@ -58,9 +58,9 @@ Versions today:
 
 | What | Version | Where it shows |
 |---|---|---|
-| Packages | 0.2.0 <!-- datum:release-version --> | Every package |
+| Packages | 0.3.0 <!-- datum:release-version --> | Every package |
 | Sandbox program interface | 1.0.0 | [Running the programs on your own server](/server-programs#interface-versions) |
-| PDF program interface | 1.0.0 | The same table |
+| PDF program interface | 1.1.0 | The same table |
 | `schemaVersion` of a definition | any non-empty string; the examples use `"1"` | The definition |
 
 - The major number of an interface changes when a payload's shape breaks, and a host refuses a program built for another major.

@@ -219,17 +219,17 @@ wheels = [
 
 [[package]]
 name = "argusvane-datum-assets-pdf"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-assets-pdf" }
 
 [[package]]
 name = "argusvane-datum-assets-ui"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-assets-ui" }
 
 [[package]]
 name = "argusvane-datum-core"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-core" }
 dependencies = [
     { name = "argusvane-datum-sandbox" },
@@ -292,7 +292,7 @@ provides-extras = ["aio", "limits", "pdf", "timestamp", "testing", "revocation"]
 
 [[package]]
 name = "argusvane-datum-fastapi"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-fastapi" }
 dependencies = [
     { name = "argusvane-datum-core", extra = ["aio"] },
@@ -365,17 +365,17 @@ provides-extras = ["submissions", "ui", "pdf", "revocation", "timestamp", "testi
 
 [[package]]
 name = "argusvane-datum-programs"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-programs" }
 
 [[package]]
 name = "argusvane-datum-qjs-wasm"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-qjs-wasm" }
 
 [[package]]
 name = "argusvane-datum-sandbox"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-sandbox" }
 dependencies = [
     { name = "argusvane-datum-programs" },
@@ -399,7 +399,7 @@ provides-extras = ["aio", "testing"]
 
 [[package]]
 name = "argusvane-datum-sandbox-wasmtime"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/argusvane-datum-sandbox-wasmtime" }
 dependencies = [
     { name = "argusvane-datum-qjs-wasm" },

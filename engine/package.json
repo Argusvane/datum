@@ -1,6 +1,6 @@
 {
   "name": "@argusvane/datum-engine",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "sideEffects": false,
   "private": true,
   "license": "MIT",

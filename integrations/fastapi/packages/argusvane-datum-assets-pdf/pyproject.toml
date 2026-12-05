@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "argusvane-datum-assets-pdf"
-version = "0.2.0"
+version = "0.3.0"
 description = "The browser assets of Datum's PDF features."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -240,7 +240,7 @@ export function sampleReport(): Report {
   };
 
   return {
-    tool: { name: "datum-form-test", version: "0.2.0" }, // datum:release-version
+    tool: { name: "datum-form-test", version: "0.3.0" }, // datum:release-version
     startedAt: SAMPLE_STARTED_AT,
     durationMs: 1234,
     runner: "both",
