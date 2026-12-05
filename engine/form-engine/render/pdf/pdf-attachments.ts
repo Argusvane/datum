@@ -31,7 +31,7 @@ import {
   type PdfDocumentAttachment,
   type PdfWarning
 } from "./pdf-document.js";
-import { readCollectionRows } from "./pdf-values.js";
+import { pdfMessageText, readCollectionRows } from "./pdf-values.js";
 import { attachmentMimeType, sanitizeAttachmentName } from "./pdf-attachment-names.js";
 import { refusedAttachmentType } from "./pdf-attachment-sniff.js";
 
@@ -138,7 +138,7 @@ export class PdfAttachmentCollector {
     if (configured !== undefined && file.storage !== configured) {
       this.warn({
         code: "attachment.unresolved",
-        message: `"${file.name}" from "${componentId}" is not attached: its storage "${file.storage}" is not the field's "${configured}".`,
+        message: `"${pdfMessageText(file.name)}" from "${componentId}" is not attached: its storage "${file.storage}" is not the field's "${configured}".`,
         componentId
       });
       return;
@@ -150,7 +150,7 @@ export class PdfAttachmentCollector {
       file.name
     );
     if (refusedWhy !== undefined) {
-      const message = `"${file.name}" from "${componentId}" is not attached: ${refusedWhy} (attachment.refusedType).`;
+      const message = `"${pdfMessageText(file.name)}" from "${componentId}" is not attached: ${refusedWhy} (attachment.refusedType).`;
       if (this.policy.onExceeded === "fail") {
         throw new PdfKernelError("attachment_budget", message);
       }
@@ -164,7 +164,7 @@ export class PdfAttachmentCollector {
     const size = Math.max(declared, decoded);
     // Inline bytes well past the declared size are a lie, not rounding: refused like an over-budget file.
     if (decoded > declared * 1.01 + 1024) {
-      const message = `"${file.name}" from "${componentId}" holds ${formatFileSize(decoded)} but declares ${formatFileSize(declared)} (file.sizeMismatch).`;
+      const message = `"${pdfMessageText(file.name)}" from "${componentId}" holds ${formatFileSize(decoded)} but declares ${formatFileSize(declared)} (file.sizeMismatch).`;
       if (this.policy.onExceeded === "fail") {
         throw new PdfKernelError("attachment_budget", message);
       }
@@ -176,12 +176,12 @@ export class PdfAttachmentCollector {
       if (this.policy.onExceeded === "fail") {
         throw new PdfKernelError(
           "attachment_budget",
-          `Attaching "${file.name}" (${formatFileSize(size)}) from "${componentId}" takes the document past its ${budget} attachment budget; raise attachments.budgetMb or set attachments.onExceeded to "skip".`
+          `Attaching "${pdfMessageText(file.name)}" (${formatFileSize(size)}) from "${componentId}" takes the document past its ${budget} attachment budget; raise attachments.budgetMb or set attachments.onExceeded to "skip".`
         );
       }
       this.warn({
         code: "attachment.skipped",
-        message: `"${file.name}" (${formatFileSize(size)}) from "${componentId}" was not attached: the document's ${budget} attachment budget is used up.`,
+        message: `"${pdfMessageText(file.name)}" (${formatFileSize(size)}) from "${componentId}" was not attached: the document's ${budget} attachment budget is used up.`,
         componentId
       });
       return;
@@ -243,7 +243,7 @@ export function enforceAttachmentBudget(
           : 0;
       // The real size stays out of the message: the bytes came from the host's storage, and a
       // caller who chose the envelope must not learn the size of a file it cannot read.
-      const message = `"${attachment.name}"${from} does not hold the ${formatFileSize(declared)} it declares (file.sizeMismatch).`;
+      const message = `"${pdfMessageText(attachment.name)}"${from} does not hold the ${formatFileSize(declared)} it declares (file.sizeMismatch).`;
       if (fail) {
         throw new PdfKernelError("attachment_budget", message);
       }
@@ -255,12 +255,12 @@ export function enforceAttachmentBudget(
       if (fail) {
         throw new PdfKernelError(
           "attachment_budget",
-          `Attaching "${attachment.name}" (${formatFileSize(actual)})${from} takes the document past its ${budget} attachment budget; raise attachments.budgetMb or set attachments.onExceeded to "skip".`
+          `Attaching "${pdfMessageText(attachment.name)}" (${formatFileSize(actual)})${from} takes the document past its ${budget} attachment budget; raise attachments.budgetMb or set attachments.onExceeded to "skip".`
         );
       }
       warn({
         code: "attachment.skipped",
-        message: `"${attachment.name}" (${formatFileSize(actual)})${from} was not attached: the document's ${budget} attachment budget is used up.`,
+        message: `"${pdfMessageText(attachment.name)}" (${formatFileSize(actual)})${from} was not attached: the document's ${budget} attachment budget is used up.`,
         ...componentId
       });
       continue;

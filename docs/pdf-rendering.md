@@ -37,7 +37,7 @@ Every component type offers a few *renditions* and a default. The engine's own t
 | `text`, `email`, `tel`, `url`, `number`, `date`, `time`, `textarea` | `text` (label and answer), `field` (fillable in a viewer), `ruled` (blank line; an answer is written one line to a rule, and one longer than the rules gets a rule for each further line) |
 | `checkbox`, `boolean` | `checkmark`, `field`, `text` |
 | `checkboxes` | `checklist` (every option, chosen ones ticked), `field`, `text` |
-| `select`, `multiselect`, `radio` | `text`, `field`, `checklist`, `ruled` (a stored answer no option lists — one from before the list changed, or one whose data source failed — prints after the options as a chosen item labelled by its value, in `checklist` and `field` alike) |
+| `select`, `multiselect`, `radio` | `text`, `field`, `checklist`, `ruled` (a stored answer no option lists — one from before the list changed, or one whose data source failed — prints after the options as a chosen item labelled by its value in `checklist`; in `field`, and in the `field` rendition of `checkboxes`, it is never an option, export value, on-state name or field value of the fillable field: the field shows nothing chosen for it, the answer is drawn as text after the field cut to `limits.answerChars` with ` […]`, and `field.unlisted` warns) |
 | `file` | `text`, `field`, `image` — and, apart from the rendition, *Attach uploaded files to the PDF* embeds the files themselves (see [Attachments](#attachments-uploaded-files)) |
 | `image` | `image` |
 | `html` | `text` |
@@ -50,6 +50,19 @@ Every component type offers a few *renditions* and a default. The engine's own t
 | `tabs` | `sections` (a section per tab, captioned with its label; an untitled tab with a lone `tab` component's label, else "Tab 2" by its place), `group` |
 | `grid` | `table`, `group` |
 | `dataGrid`, and any component with a `collection` | `table`, `sections` (a data grid, ADR 0153, defaults to `table`; its `layout: "stacked"` defaults to `sections`; each row is headed as on screen, the container's `rowLabel` with `{{n}}` filled, else "Row 2") |
+
+A cell's rules that read its entry (`visibleWhen: row.has_id`, `requiredWhen`, `readonlyWhen`,
+`enabledWhen`, `rowIndex()`) are read once per entry, as on screen and in the validation program: a
+`table` has a column for a field shown in any entry and leaves its cell empty in the rows it is
+hidden in, `sections` leaves the field out of those rows, and a field drawn inside a `pdf-repeat` or a
+`pdf-table` bound to the collection is shown, marked required and made read-only by its entry's
+rules. A field's own `requiredWhen` marks it required wherever the PDF is made. The browser's PDF
+reads the runtime's (`FormRuntime.requiredMap`, `rowState`, `rowRequired`); the program works the
+same out from the rules over the answers it is sent, through the fold's own readings
+(`computePdfRuleStates`: `kernelFoldRequired`, and the per-entry row plan, states and requiredness),
+or reads a host's `effectiveRequired`, `effectiveRowStates` and `effectiveRowRequired` (PDF ABI
+1.1.0), so a server's PDF of a submission draws the same rows and the same required marks as the
+browser's.
 
 The vocabulary is `PDF_RENDITION_CATALOG` in `core/schema/pdf-renditions.ts`; the renderers behind
 it are in `render/pdf/standard-renditions.ts`, and a test holds the two equal. The catalog never

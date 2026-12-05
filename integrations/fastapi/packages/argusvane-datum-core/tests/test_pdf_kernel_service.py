@@ -701,7 +701,7 @@ def test_the_real_program_passes_the_gate_and_prints_and_verifies() -> None:
     with pdf_kernel.pdf_session() as session:
         kernel = PdfKernelService(session.runtime, pdf_program(), limits=ProgramLimits(pdf_time_limit=120))
         capabilities = kernel.capabilities()
-        assert capabilities.abi == "1.0.0"
+        assert capabilities.abi == "1.1.0"
         assert capabilities.kernel_version
         request = pdf_kernel.document_request()
         del request["abi"], request["op"]

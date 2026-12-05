@@ -10,6 +10,7 @@ import {
   kernelRuleRunsOn,
   kernelTreeReadsRow
 } from "../../core/expressions/compile.js";
+import { kernelStructureGridRowsCap } from "../../core/expressions/definition-structure.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { Expression } from "../expressions/expression.js";
 import type { FormulaFunctionSignature } from "../expressions/formula-types.js";
@@ -44,14 +45,15 @@ import { kernelReadEnum, kernelReadFlag } from "./semantic-state.js";
  * `rule`.
  *
  * **Rules inside a row.** A component inside a repeating section (a data grid's rows among them)
- * has its state rules (`visibleWhen`, `enabledWhen`, `readonlyWhen`) and its `requiredWhen` read
- * once per entry as well ({@link kernelFoldRowPlan}): `row.` binds that entry, `rowIndex()` /
- * `rowCount()` its place ({@link KernelFoldRow}). Each entry's states (`rows`,
+ * has its state rules (`visibleWhen`, `enabledWhen`, `readonlyWhen`), its `requiredWhen` and its
+ * `validWhen` read once per entry as well ({@link kernelFoldRowPlan}): `row.` binds that entry,
+ * `rowIndex()` / `rowCount()` its place ({@link KernelFoldRow}). Each entry's states (`rows`,
  * {@link kernelFoldRowStates}) judge that entry's answers in the hidden-value policy, so a cell
  * hidden in one row and shown in the next is withheld from the first only; each entry's
- * requiredness is `rowRequired` ({@link kernelFoldRowRequired}). The form-level state of such a
- * component is its reading with no entry in scope (`row.` empty), which is also what an entry
- * holding no answer reads. Linear in entries × the components read per entry.
+ * requiredness is `rowRequired` ({@link kernelFoldRowRequired}), and the entries whose cell's
+ * check does not hold are `rowInvalid` ({@link kernelFoldRowInvalid}). The form-level state of
+ * such a component is its reading with no entry in scope (`row.` empty), which is also what an
+ * entry holding no answer reads. Linear in entries × the components read per entry.
  *
  * **Form rules always hold.** A journey (one page or many) is another way to
  * fill the form, never a way to relax it. A form field the journey places on no page is folded
@@ -152,7 +154,9 @@ export interface KernelFoldRow {
  * collection path -> its nodes read per entry, in document order. `rowState` names those whose
  * shown / enabled / read-only state is worked out per entry (a state rule of their own, or an
  * ancestor inside the same entry with one), `requiredRule` those whose `requiredWhen` is read per
- * entry, `suffixOf` where a node's answer sits within an entry.
+ * entry, `validRule` those whose `validWhen` is (a field whose answer has a key in the entry),
+ * `suffixOf` where a node's answer sits within an entry, `gridCollections` the collections that
+ * are a data grid's rows.
  */
 export interface KernelFoldRowPlan {
   collections: Record<string, true>;
@@ -160,7 +164,9 @@ export interface KernelFoldRowPlan {
   rowState: Record<string, true>;
   stateRule: Record<string, true>;
   requiredRule: Record<string, true>;
+  validRule: Record<string, true>;
   suffixOf: Record<string, string>;
+  gridCollections: Record<string, true>;
 }
 
 export interface KernelFoldInput {
@@ -231,12 +237,19 @@ export interface KernelFoldInput {
   ) => boolean;
   /**
    * Whether `node`'s `rules.validWhen` holds over the settled view, keyed both ways.
-   * Called where {@link ruleRequired} would be — once per component with the rule that holds an
-   * answer of its own and sits in no repeating section — after the view has settled. Absent: no
-   * component is refused by its rule. A side that cannot evaluate the rule (the kernel, for one
-   * reading `host.`) answers `true`: it holds.
+   * Called once per component with the rule that holds an answer of its own and sits in no
+   * repeating section, after the view has settled; for a field inside a repeating section whose
+   * answer has a key in the entry, once per entry with that entry's `row` instead (never with no
+   * `row`: an entry with no answer has nothing to check). Absent: no component is refused by its
+   * rule. A side that cannot evaluate the rule (the kernel, for one reading `host.`) answers
+   * `true`: it holds.
    */
-  ruleValid?: (node: ComponentNode, idValues: Record<string, unknown>, pathValues: Record<string, unknown>) => boolean;
+  ruleValid?: (
+    node: ComponentNode,
+    idValues: Record<string, unknown>,
+    pathValues: Record<string, unknown>,
+    row?: KernelFoldRow
+  ) => boolean;
   /**
    * What a data grid's `rules.minRows` or `rules.maxRows` (`key`) comes to over the settled view,
    * keyed both ways: the value as evaluated, a number or not, `undefined` for a rule
@@ -299,6 +312,14 @@ export interface KernelFoldResult {
    * not listed takes {@link required}. Present only when some such field exists.
    */
   rowRequired?: Record<string, Record<string, boolean>>;
+  /**
+   * The entries whose cell's `rules.validWhen` does not hold for that entry
+   * ({@link kernelFoldRowInvalid}): entry key prefix -> component id -> `true`, nothing else
+   * listed. Whether the answer is empty, and whether the cell shows in that entry, is the
+   * field-constraints check's to decide, as for {@link invalid}. Present only when some field
+   * inside a section carries the rule and the input has `ruleValid`.
+   */
+  rowInvalid?: Record<string, Record<string, boolean>>;
   /**
    * What each data grid's bound formulas came to over the settled view
    * ({@link kernelFoldRowBounds}): grid id -> `{ min?, max? }`, the values as evaluated, for
@@ -507,7 +528,8 @@ export function kernelFoldRowStateOf(
  * entries, at its own collection path) that carries a `visibleWhen`, `enabledWhen` or
  * `readonlyWhen`, or sits under such a node inside the same entry, has its state worked out per
  * entry; a field holding an answer of its own with a `requiredWhen` has its requiredness worked
- * out per entry. A section node itself is never read per entry of an outer one: its entries live
+ * out per entry, and one with a `validWhen` whose answer has a key in the entry (`rowFields`) its
+ * check. A section node itself is never read per entry of an outer one: its entries live
  * at its own collection path, not inside the outer entry. Read by truthiness, as every rule is.
  * `undefined` when no node qualifies, so a form without such a rule pays nothing. `order` is
  * document pre-order, so a parent is met before its children.
@@ -537,7 +559,9 @@ export function kernelFoldRowPlan(
     rowState: kernelRecord() as Record<string, true>,
     stateRule: kernelRecord() as Record<string, true>,
     requiredRule: kernelRecord() as Record<string, true>,
-    suffixOf: kernelRecord() as Record<string, string>
+    validRule: kernelRecord() as Record<string, true>,
+    suffixOf: kernelRecord() as Record<string, string>,
+    gridCollections: kernelRecord() as Record<string, true>
   };
   let any = false;
   for (let position = 1; position < order.length; position += 1) {
@@ -564,7 +588,11 @@ export function kernelFoldRowPlan(
       kernelOwn(plan.rowState, parent) === true &&
       kernelOwn(sectionPath, parent) === path;
     const requiredRule = Boolean(rules && rules.requiredWhen) && kernelFoldHoldsOwnAnswer(node);
-    if (!stateRule && !inherits && !requiredRule) {
+    const field = rowFields !== undefined ? kernelOwn(rowFields, id) : undefined;
+    const suffix = field !== undefined && field.collection === path ? field.suffix : undefined;
+    // A check speaks about the cell's answer in the entry: only a cell whose answer has a key there.
+    const validRule = Boolean(rules && rules.validWhen) && kernelFoldHoldsOwnAnswer(node) && suffix !== undefined;
+    if (!stateRule && !inherits && !requiredRule && !validRule) {
       continue;
     }
     if (stateRule) {
@@ -576,15 +604,22 @@ export function kernelFoldRowPlan(
     if (requiredRule) {
       plan.requiredRule[id] = true;
     }
-    const field = rowFields !== undefined ? kernelOwn(rowFields, id) : undefined;
-    if (field !== undefined && field.collection === path) {
-      plan.suffixOf[id] = field.suffix;
+    if (validRule) {
+      plan.validRule[id] = true;
+    }
+    if (suffix !== undefined) {
+      plan.suffixOf[id] = suffix;
     }
     let list = kernelOwn(plan.members, path);
     if (list === undefined) {
       list = [];
       plan.members[path] = list;
       plan.collections[path] = true;
+      const owner = kernelOwn(collectionOwners, path);
+      const ownerNode = owner !== undefined ? kernelOwn(nodeById, owner) : undefined;
+      if (ownerNode !== undefined && ownerNode.type === "dataGrid") {
+        plan.gridCollections[path] = true;
+      }
     }
     list.push(id);
     any = true;
@@ -775,6 +810,74 @@ export function kernelFoldRowRequired(
           out[entry] = required;
         }
         required[id] = value;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The entries whose cell's `rules.validWhen` does not hold for that entry
+ * ({@link KernelFoldResult.rowInvalid}): for each field the plan reads a check for, in every entry
+ * `values` holds, `ruleValid` with the entry's {@link KernelFoldRow} over the settled `view`;
+ * a failing one is listed (`true`), nothing else. A field in `ruleUnread` (on no page of a
+ * journey, its check one the server cannot replay) is not read, as at the form level. A data
+ * grid's entries past the row cap are not read: no grid holds more rows, and the cells of rows
+ * past its maximum are never checked (`rows.max` refuses them as a whole). `undefined` when the
+ * plan reads no such field or there is no `ruleValid`. Linear in entries × fields read.
+ */
+export function kernelFoldRowInvalid(
+  plan: KernelFoldRowPlan,
+  values: Record<string, unknown>,
+  view: Record<string, unknown>,
+  idValues: Record<string, unknown>,
+  nodeById: Record<string, ComponentNode>,
+  ruleValid: KernelFoldInput["ruleValid"],
+  ruleUnread?: Record<string, boolean>
+): Record<string, Record<string, boolean>> | undefined {
+  if (ruleValid === undefined || Object.keys(plan.validRule).length === 0) {
+    return undefined;
+  }
+  const out = kernelRecord() as Record<string, Record<string, boolean>>;
+  const listed = kernelFoldRowEntries(values, plan.collections);
+  const read = kernelFoldRowEntries(view, plan.collections);
+  for (const collection of Object.keys(plan.members)) {
+    const members = plan.members[collection] as string[];
+    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const byEntry = kernelOwn(read.answers, collection);
+    const cap = kernelOwn(plan.gridCollections, collection) === true ? kernelStructureGridRowsCap() : indexes.length;
+    const count = indexes.length < cap ? indexes.length : cap;
+    for (let at = 0; at < count; at += 1) {
+      const digits = String(indexes[at]);
+      const entry = collection + "[" + digits + "]";
+      const answers = byEntry !== undefined ? kernelOwn(byEntry, digits) : undefined;
+      const rowValues = answers ?? (kernelRecord() as Record<string, unknown>);
+      for (const id of members) {
+        const node = kernelOwn(nodeById, id);
+        const suffix = kernelOwn(plan.suffixOf, id);
+        if (
+          kernelOwn(plan.validRule, id) !== true ||
+          node === undefined ||
+          suffix === undefined ||
+          (ruleUnread !== undefined && kernelOwn(ruleUnread, id) === true)
+        ) {
+          continue;
+        }
+        const row: KernelFoldRow = {
+          values: rowValues,
+          index: at + 1,
+          count: indexes.length,
+          entry,
+          key: entry + suffix
+        };
+        if (ruleValid(node, idValues, view, row) !== true) {
+          let failing = kernelOwn(out, entry);
+          if (failing === undefined) {
+            failing = kernelRecord() as Record<string, boolean>;
+            out[entry] = failing;
+          }
+          failing[id] = true;
+        }
       }
     }
   }
@@ -1302,9 +1405,8 @@ export function kernelFoldHoldsOwnAnswer(node: ComponentNode): boolean {
 
 /**
  * Whether a component sits inside a repeating section: an ancestor with a `collection`. Its
- * answers live in the entries, one per row. A `validWhen` there is never read (a check across
- * answers is the form's, not an entry's); a `requiredWhen` and the state rules are read entry by
- * entry ({@link kernelFoldRowPlan}).
+ * answers live in the entries, one per row. Its state rules, `requiredWhen` and `validWhen` are
+ * read entry by entry ({@link kernelFoldRowPlan}); its `validWhen` is never read form-level.
  */
 export function kernelFoldInSection(
   id: string,
@@ -1376,7 +1478,8 @@ export function kernelFoldRequired(
  * The components whose `rules.validWhen` does not hold over the settled view: read,
  * through `ruleValid`, exactly where {@link kernelFoldRequired} reads a `requiredWhen` — a
  * component holding an answer of its own ({@link kernelFoldHoldsOwnAnswer}), in no repeating
- * section ({@link kernelFoldInSection}), not in `ruleUnread` (a component on no page of a journey
+ * section ({@link kernelFoldInSection}: a field of a section's entries is checked entry by entry,
+ * {@link kernelFoldRowInvalid}), not in `ruleUnread` (a component on no page of a journey
  * whose check the server cannot replay, {@link kernelFoldValidReadsHost}). Only the failing ones
  * are listed (`true`), in document order, in a prototype-free record; without `ruleValid`, none.
  * By truthiness, as every rule is read: `validWhen: null` is no rule.
@@ -1748,6 +1851,14 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   if (rowRequired !== undefined) {
     result.rowRequired = rowRequired;
   }
+  // Each entry's check of its cells, over the same settled view.
+  const rowInvalid =
+    rowPlan !== undefined
+      ? kernelFoldRowInvalid(rowPlan, values, view, idValues, input.nodeById, input.ruleValid, validUnread)
+      : undefined;
+  if (rowInvalid !== undefined) {
+    result.rowInvalid = rowInvalid;
+  }
   // A data grid's bound formulas, over the same settled view as the requiredness.
   const rowBounds = kernelFoldRowBounds(input.order, input.nodeById, idValues, view, input.ruleRowBound);
   if (rowBounds !== undefined) {
@@ -1778,6 +1889,7 @@ export const SUBMITTABLE_FOLD_FUNCTIONS: readonly ((...args: never[]) => unknown
   kernelFoldRowEntries,
   kernelFoldRowStates,
   kernelFoldRowRequired,
+  kernelFoldRowInvalid,
   kernelFoldRowFieldIds,
   kernelSectionEntries,
   kernelRekeyById,

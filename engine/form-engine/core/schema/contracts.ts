@@ -272,6 +272,13 @@ export interface ValidationContext {
    */
   invalidComponents?: Readonly<Record<string, boolean>> | undefined;
   /**
+   * A row cell's failing Validate rule, by the cell's value key (`items[1].qty`) -> `true`:
+   * where the cell's `rules.validWhen` is read per entry (`row.` binding that entry), the
+   * entries it does not hold for. The field-constraints stage refuses a non-empty answer at
+   * that key with `rule`. Browser-only like `invalidComponents`.
+   */
+  invalidRowPaths?: Readonly<Record<string, boolean>> | undefined;
+  /**
    * What the controls know that their stored values cannot say, by value path: a
    * date typed in part (`incomplete`, naming the parts still empty), a date whose year was
    * typed in fewer than four digits (`shortYear`), or a number or date box holding text the

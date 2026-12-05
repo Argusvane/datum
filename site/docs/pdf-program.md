@@ -70,6 +70,9 @@ The request carries the form, the answers and the host's time. Keys marked optio
 | `kinds` | Optional. The definition's `kinds` map, so a plugin's or a design system's component type is drawn as its base type |
 | `optionSnapshot` | Optional. Options of data-source-backed components, per component id, already resolved. The program never fetches |
 | `effectiveStates` | Optional. Visibility per component id. Left out, rules run inside the program |
+| `effectiveRequired` | Optional (ABI 1.1.0). Each component's requiredness: `{ "reason": true }`, `configuration.required` or its `requiredWhen` holding. Left out with `effectiveStates` left out too, the program reads each `requiredWhen` itself; sent with `effectiveStates` but without this, only `configuration.required` marks a field |
+| `effectiveRowStates` | Optional (ABI 1.1.0). The state of each cell whose rules read its row, per entry: `{ "items[0]": { "qty": { "visible": false, … } } }`, as the validation program's `effectiveRowState`. Left out with `effectiveStates` left out too, the program reads each entry's rules itself; sent with `effectiveStates` but without this, every row takes the form-level state |
+| `effectiveRowRequired` | Optional (ABI 1.1.0). Each entry's requiredness of the cells with a `requiredWhen`: `{ "items[1]": { "reason": true } }`. Read as `effectiveRowStates` is |
 | `theme` | Optional. A PDF theme object. The program knows only `datum-pdf` and `datum-plain` by id |
 | `title` | Optional. The document title, overriding the form's |
 | `hostContext` | Optional. An object read as `host.<key>` |

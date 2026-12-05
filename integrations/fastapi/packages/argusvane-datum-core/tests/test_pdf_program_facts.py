@@ -74,16 +74,18 @@ def test_the_program_reports_an_abi_at_least_the_floor_and_its_kernel_version(se
     assert answer["kernelVersion"]
 
 
-def test_the_built_program_reports_exactly_the_floor_so_the_floor_needs_no_lowering(session: PdfKernelSession) -> None:
-    # The floor (1.0.0) is what the packaged program says, so no lower version is used.
-    assert session.capabilities()["abi"] == "1.0.0" == PDF_ABI_MIN
+def test_the_built_program_reports_its_abi_within_the_floors_major(session: PdfKernelSession) -> None:
+    # The floor (1.0.0) is the oldest program the host works with; the packaged program speaks 1.1.0
+    # (the per-entry states a document may carry), which the host's requests need not name.
+    assert session.capabilities()["abi"] == "1.1.0"
+    assert PDF_ABI_MIN == "1.0.0"
 
 
 def test_the_program_answers_a_request_of_another_minor_of_the_same_major(session: PdfKernelSession) -> None:
     # `pdfAbiCompatible` is major-only: acceptance proves nothing, so the host reads the reply's abi.
     other = session.call({"abi": "1.99.0", "op": "capabilities"})
     assert other["ok"] is True
-    assert other["abi"] == "1.0.0"
+    assert other["abi"] == "1.1.0"
 
 
 def test_a_request_of_another_major_is_refused_with_abi_mismatch(session: PdfKernelSession) -> None:

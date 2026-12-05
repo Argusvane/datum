@@ -232,8 +232,12 @@ const BASE_BUDGETS_KB = {
   // widget's appearance, the JPEG frame read as pdf-lib's embedder reads it, the weighed image budget, and the
   // engine's cut of unlisted choice labels, expression results and template sources to limits.answerChars —
   // measured locally 1620.6 KB in a checkout that also carried the PDF signature verification and the
-  // validation kernel's work of the same branch, plus 3 KB.
-  "datum-pdf.js": 1624,
+  // validation kernel's work of the same branch, plus 3 KB. Raised to 1631 for a section's cell rules read
+  // per entry in the PDF (the program's per-entry states through the shared fold's row plan, row states and
+  // row requiredness, and the render model drawing each row by its entry's state) and the unlisted choice
+  // answer drawn as text rather than as a fillable option: measured locally 1627.3 KB in a checkout that
+  // also carried the validation kernel's per-row work of the same branch, plus 3 KB, rounded up.
+  "datum-pdf.js": 1631,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);

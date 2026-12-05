@@ -56,6 +56,8 @@ import {
 } from "../../validation/wasm/portable-kernel.js";
 import { kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
 import { kernelOptionChoiceOf } from "../../validation/wasm/portable-options.js";
+import { kernelCollectionPathOf } from "../../validation/wasm/kernel/data-scope.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 import type { CheckValuesResult, FormRuntime, WrongShapeAnswerError } from "./form-runtime.js";
 
 /**
@@ -292,13 +294,17 @@ function unreplayableOf(inventory: ReturnType<typeof kernelRulesInventory>): Rec
  * server-only check is not left without a verdict: `requiredWhen` counts only on an empty answer
  * and `validWhen` only on a non-empty one (the field-constraints check raises neither
  * otherwise); a rule this side cannot read or evaluate counts as firing. A secret rule's reason
- * wins. Judged over the settled, id-keyed view.
+ * wins. Judged over the settled, id-keyed view. A `validWhen` on a cell of a repeating section
+ * (`rowCells`: cell id -> its section's id and its key within an entry) is read per entry by the
+ * server: it counts as firing while some entry holds a non-empty answer for the cell, since this
+ * reading binds no entry.
  */
 function serverVerdictReason(
   nodes: ComponentNode[],
   values: Record<string, unknown>,
   signatures: FormulaFunctionSignature[],
-  evaluate: (expression: Expression, values: Record<string, unknown>) => unknown
+  evaluate: (expression: Expression, values: Record<string, unknown>) => unknown,
+  rowCells: ReadonlyMap<string, { section: string; key: string }>
 ): FormTestSkipReason | undefined {
   let found: FormTestSkipReason | undefined;
   for (const node of nodes) {
@@ -310,6 +316,25 @@ function serverVerdictReason(
       const source = rules[key];
       const run = source === undefined ? undefined : kernelRuleRun(source);
       if (run !== "server" && run !== "server-secret") {
+        continue;
+      }
+      const cell = key === "validWhen" ? rowCells.get(node.id) : undefined;
+      if (cell !== undefined) {
+        const entries = own(values, cell.section);
+        const answered =
+          Array.isArray(entries) &&
+          entries.some(
+            (entry) =>
+              entry !== null &&
+              typeof entry === "object" &&
+              !kernelIsEmptyValue(own(entry as Record<string, unknown>, cell.key), node.type)
+          );
+        if (answered) {
+          if (run === "server-secret") {
+            return "unreplayable.secret";
+          }
+          found = "unreplayable.server";
+        }
         continue;
       }
       const empty = kernelIsEmptyValue(own(values, node.id), node.type);
@@ -393,6 +418,25 @@ export function createFormTestRuntimeDriver(
   const root = normalizeDataGrids(definition.root);
   const nodes = nodesOf(root);
   const nodeById = new Map(nodes.map((node) => [node.id, node] as const));
+  // Each cell of a section's entries -> its section's id and its key within an entry.
+  const rowCells = new Map<string, { section: string; key: string }>();
+  {
+    const sectionAt = new Map<string, string>();
+    for (const node of nodes) {
+      const path = kernelCollectionPathOf(node);
+      if (path !== undefined && !sectionAt.has(path)) {
+        sectionAt.set(path, node.id);
+      }
+    }
+    const fields = kernelRowFields(root);
+    for (const id of Object.keys(fields)) {
+      const field = fields[id] as { collection: string; suffix: string };
+      const section = sectionAt.get(field.collection);
+      if (section !== undefined) {
+        rowCells.set(id, { section, key: field.suffix.slice(1) });
+      }
+    }
+  }
   const resolve = pathResolver(root, nodes);
   const idsByPath = buildComponentIdsByPath(root);
   const collectionPaths = [
@@ -989,7 +1033,8 @@ export function createFormTestRuntimeDriver(
         nodes,
         values,
         signatures,
-        (expression, over) => driver.evaluate(expression, over) as unknown
+        (expression, over) => driver.evaluate(expression, over) as unknown,
+        rowCells
       );
       if (verdictReason !== undefined) {
         snapshot.verdictUnreplayable = verdictReason;

@@ -612,7 +612,8 @@ export function kernelFieldReadPerEntry(
  * held by its state in that entry where the fold read it per entry (`options.rowStates`: hidden
  * there, it is not checked or only held to its shape) and by its requiredness there
  * (`options.rowRequiredBy`, its `requiredWhen` read for that entry); elsewhere by the
- * component's state in `effective` and its requiredness in `requiredBy`.
+ * component's state in `effective` and its requiredness in `requiredBy`. Its `validWhen` is
+ * read per entry too: `options.rowInvalidBy` names the entries whose check does not hold.
  *
  * With `effective` (the fold's states), a required component where requiredness does not
  * apply is not reported empty, and a component whose state skips validation is held only to
@@ -629,8 +630,9 @@ export function kernelFieldReadPerEntry(
  *
  * With `options.invalidBy` (the fold's `invalid`), a component it names is
  * refused with `rule` (no parameters) for a non-empty answer that nothing above refused, after
- * every other check of the field, and never for an answer held only to its shape. Without it, no
- * `rule` is raised, as the browser's stage without `invalidComponents`.
+ * every other check of the field, and never for an answer held only to its shape. A field of a
+ * section is refused so at each entry `options.rowInvalidBy` (the fold's `rowInvalid`) names it
+ * for. Without them, no `rule` is raised, as the browser's stage without `invalidComponents`.
  *
  * Two readings the kernel makes beyond the browser's stage, both on this side only. An
  * attachment whose declared `size` is negative or not an integer is refused (`fileSize`,
@@ -669,6 +671,8 @@ export function kernelRunFieldConstraints(
     rowStates?: Record<string, Record<string, EffectiveNodeState>> | undefined;
     /** Each entry's requiredness of the fields in a section with a `requiredWhen` (the fold's `rowRequired`). */
     rowRequiredBy?: Record<string, Record<string, boolean>> | undefined;
+    /** The entries whose cell's `validWhen` does not hold for that entry (the fold's `rowInvalid`). */
+    rowInvalidBy?: Record<string, Record<string, boolean>> | undefined;
     /** Rows posted as `{}` ({@link kernelFlattenRows}): present rows with no key. */
     emptyRows?: string[] | undefined;
     /** What each grid's bound formulas came to (the fold's `rowBounds`). */
@@ -691,6 +695,7 @@ export function kernelRunFieldConstraints(
   const invalidBy = options !== undefined ? options.invalidBy : undefined;
   const rowStates = options !== undefined ? options.rowStates : undefined;
   const rowRequiredBy = options !== undefined ? options.rowRequiredBy : undefined;
+  const rowInvalidBy = options !== undefined ? options.rowInvalidBy : undefined;
   const paths = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
   /** The entries each section holds, worked out once and only when a row field is met. */
@@ -869,8 +874,12 @@ export function kernelRunFieldConstraints(
       let requiredApplies = columnRequiredApplies;
       let required = columnRequired;
       let shapeOnly = columnShapeOnly;
+      // In an entry, whether the fold found the cell's check failing there.
+      let entryInvalid = false;
       if (row !== undefined) {
         const entry = row.collection + path.slice(row.collection.length, path.indexOf("]") + 1);
+        const failing = rowInvalidBy !== undefined ? kernelOwn(rowInvalidBy, entry) : undefined;
+        entryInvalid = failing !== undefined && kernelOwn(failing, node.id) === true;
         const inEntry = rowStates !== undefined ? kernelOwn(rowStates, entry) : undefined;
         const entryState = inEntry !== undefined ? kernelOwn(inEntry, node.id) : undefined;
         if (entryState !== undefined) {
@@ -1070,15 +1079,13 @@ export function kernelRunFieldConstraints(
         }
       }
       // The field's own check across answers, last: a non-empty answer nothing above
-      // refused, on a component the fold read the rule for (never a row field). A hidden answer
-      // held only to its shape is not held to it: `rule` is no format check.
+      // refused, on a component the fold read the rule for (a row field's for that entry). A
+      // hidden answer held only to its shape is not held to it: `rule` is no format check.
       if (
         !empty &&
         !shapeOnly &&
-        row === undefined &&
         errors.length === raised &&
-        invalidBy !== undefined &&
-        kernelOwn(invalidBy, componentId) === true
+        (row !== undefined ? entryInvalid : invalidBy !== undefined && kernelOwn(invalidBy, componentId) === true)
       ) {
         errors.push({ code: "rule", componentId: componentId, path, stage: "field-constraints", source: "wasm" });
       }

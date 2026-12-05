@@ -68,8 +68,9 @@ export interface ComponentRules {
    * A check on the answer: while the field holds a non-empty answer and this is not
    * `true`, the answer is refused with the code `rule`, worded by the component's
    * `configuration.messages.rule`. Read where `requiredWhen` is (a component holding an answer of
-   * its own, outside a repeating section), over the same settled view, by the browser and the
-   * sandbox alike. Unlike the other rules it fails closed: under `formulaErrors: "warn"` a formula
+   * its own), over the same settled view, by the browser and the sandbox alike; on a cell of a
+   * repeating section or a data grid, once per entry, `row.` binding that entry and the error
+   * raised at the entry's key (`items[1].qty`). Unlike the other rules it fails closed: under `formulaErrors: "warn"` a formula
    * that does not parse refuses every answer rather than being dropped.
    */
   validWhen?: RuleSource;

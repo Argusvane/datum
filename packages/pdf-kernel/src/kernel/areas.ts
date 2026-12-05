@@ -21,7 +21,7 @@ import {
   type PDFForm,
   type PDFPage
 } from "@cantoo/pdf-lib";
-import { PDF_KERNEL_FALLBACKS } from "@argusvane/datum-engine/render";
+import { PDF_KERNEL_FALLBACKS, pdfErrorText } from "@argusvane/datum-engine/render";
 import type {
   PdfAreaReport,
   PdfBlock,
@@ -157,7 +157,7 @@ function placeAreaField(
     field.setFontSize(style.fontSize);
     return { report: { id: area.id, page: area.page, status: text === "" ? "empty" : "filled", field: name }, field };
   } catch (error) {
-    return refuse(`the field could not be made: ${error instanceof Error ? error.message : String(error)}`);
+    return refuse(`the field could not be made: ${pdfErrorText(error)}`);
   }
 }
 

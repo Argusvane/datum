@@ -102,6 +102,25 @@ describe("a mapping's value map", () => {
     expect(out.warnings[0]!.message).toContain('Field "Since"');
   });
 
+  it("quotes an unmapped answer cut to 200 characters, and no more than ten of them", async () => {
+    const huge = "z".repeat(150_000);
+    const tags = [huge, ...Array.from({ length: 14 }, (_, at) => `t${at}`)];
+    const out = await fill(
+      [
+        { pdfField: "Since", source: { kind: "component", componentId: "change" }, values: { improved: "1" } },
+        { pdfField: "Tags", source: { kind: "component", componentId: "tags" }, values: { a: "A1" } }
+      ],
+      { change: huge, tags }
+    );
+    const messages = out.warnings.filter((w) => w.code === "mapping.unmappedValue").map((w) => w.message);
+    expect(messages).toHaveLength(2);
+    for (const message of messages) {
+      expect(message.length).toBeLessThan(600);
+      expect(message).toContain(`"${"z".repeat(200)} […]"`);
+    }
+    expect(messages[1]).toContain("and 5 more");
+  });
+
   it("says nothing for an empty answer, and for an answer it maps", async () => {
     const mapping: PdfFieldMapping = {
       pdfField: "Since",

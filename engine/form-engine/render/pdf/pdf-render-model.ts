@@ -121,6 +121,8 @@ import {
   PdfModelIndex,
   formatPdfValue,
   cutPdfAnswer,
+  pdfErrorText,
+  readCollectionEntries,
   readCollectionRows,
   type PdfFormattedValue
 } from "./pdf-values.js";
@@ -242,7 +244,10 @@ export interface PdfRenderModel {
 /** The scope a repeating region gives the nodes inside it. */
 interface RowScope {
   collectionPath: string;
+  /** The row's position among the rows drawn, from 0: what `rowIndex()` and the field names count. */
   rowIndex: number;
+  /** The entry's own index, `i` in `collectionPath[i]`: what its per-entry state is keyed by. */
+  entryIndex: number;
   rowCount: number;
   rowValues: Record<string, unknown>;
   ancestorValues: Record<string, unknown>;
@@ -291,6 +296,12 @@ function contentHash(text: string): string {
 
 class LayoutRenderer {
   private readonly modelsById = new Map<string, RenderComponentModel>();
+  /**
+   * Each entry of a collection (`items[0]`) -> its fields' models as that entry draws them
+   * (`RenderComponentModel.rows`): shown, required and read-only by the entry's own rules where
+   * they are read per entry (`rowStateOf`, `rowRequiredOf`).
+   */
+  private readonly entryModels = new Map<string, Map<string, RenderComponentModel>>();
   /** The components by id, by value path and, for an entry's field, by its indexed path. */
   private readonly modelIndex: PdfModelIndex;
   private readonly nodesById = new Map<string, ComponentNode>();
@@ -343,6 +354,12 @@ class LayoutRenderer {
     for (const model of models) {
       this.modelsById.set(model.id, model);
       this.nodesById.set(model.id, model.node);
+      model.rows?.entries.forEach((entry, index) => {
+        this.entryModels.set(
+          `${model.rows!.collectionPath}[${index}]`,
+          new Map(entry.map((inEntry) => [inEntry.id, inEntry]))
+        );
+      });
     }
     // By value path too, for a binding or a placeholder that names one (see `PdfModelIndex`).
     this.modelIndex = new PdfModelIndex(models);
@@ -742,12 +759,14 @@ class LayoutRenderer {
   }
 
   public renderComponent(
-    model: RenderComponentModel,
+    given: RenderComponentModel,
     binding: PdfBindingOptions,
     scope: RowScope | undefined,
     headingLevel: number,
     stepTag?: string
   ): PdfBlock[] {
+    // In an entry, a field is shown, required and read-only as that entry's rules leave it.
+    const model = scope ? this.inEntry(given, scope.collectionPath, scope.entryIndex) : given;
     const node = model.node;
     if (readComponentPdfOptions(node.configuration).exclude) {
       return [];
@@ -829,6 +848,7 @@ class LayoutRenderer {
       slotIds: () => this.slotIdsOf(node),
       rows: () => readCollectionRows(this.state.values, collectionPathOf(node) ?? node.id),
       rowFields: () => this.rowFieldsOf(node),
+      rowFieldsAt: (position) => this.rowFieldsOf(node, position),
       format: (other, otherValue) => this.format(other, otherValue),
       answerChars: this.answerChars,
       cutAnswer: (text, limit) => this.cutAnswer(model.id, text, limit).text,
@@ -854,7 +874,7 @@ class LayoutRenderer {
       }
       this.warn(
         "rendition.failed",
-        `Rendition "${declaration.id}" failed on "${model.id}": ${error instanceof Error ? error.message : String(error)}`,
+        `Rendition "${declaration.id}" failed on "${model.id}": ${pdfErrorText(error)}`,
         model.id
       );
       return [];
@@ -902,7 +922,54 @@ class LayoutRenderer {
     return out;
   }
 
-  private rowFieldsOf(node: ComponentNode): RenderComponentModel[] {
+  /**
+   * A field's model as one entry of a collection draws it: shown, required, read-only and
+   * disabled as that entry's rules leave it, where its rules are read per entry; its form-level
+   * model otherwise (outside a collection, or in an entry its state is the same in).
+   */
+  private inEntry(model: RenderComponentModel, collectionPath: string, entryIndex: number): RenderComponentModel {
+    const entry = this.entryModels.get(`${collectionPath}[${entryIndex}]`)?.get(model.id);
+    if (
+      entry === undefined ||
+      (entry.visible === model.visible &&
+        entry.readOnly === model.readOnly &&
+        entry.disabled === model.disabled &&
+        entry.accessibility.required === model.accessibility.required)
+    ) {
+      return model;
+    }
+    return {
+      ...model,
+      visible: entry.visible,
+      readOnly: entry.readOnly,
+      disabled: entry.disabled,
+      accessibility: { ...model.accessibility, required: entry.accessibility.required }
+    };
+  }
+
+  /**
+   * A collection's leaf fields, in authored order: those shown in some entry the answers hold (a
+   * cell its rules show in one row and hide in another is a column), or, with no entry, those
+   * its form-level state shows. With `position`, the fields that one row draws, as its entry's
+   * rules leave them ({@link inEntry}).
+   */
+  private rowFieldsOf(node: ComponentNode, position?: number): RenderComponentModel[] {
+    const fields = this.rowFieldCandidates(node);
+    const collectionPath = collectionPathOf(node) ?? node.id;
+    const entries = readCollectionEntries(this.state.values, collectionPath);
+    if (position !== undefined) {
+      const entry = entries[position];
+      return entry === undefined
+        ? fields.filter((field) => field.visible)
+        : fields.map((field) => this.inEntry(field, collectionPath, entry.index)).filter((field) => field.visible);
+    }
+    if (entries.length === 0) {
+      return fields.filter((field) => field.visible);
+    }
+    return fields.filter((field) => entries.some((entry) => this.inEntry(field, collectionPath, entry.index).visible));
+  }
+
+  private rowFieldCandidates(node: ComponentNode): RenderComponentModel[] {
     const out: RenderComponentModel[] = [];
     for (const descendant of flattenComponentTree(node).slice(1)) {
       if (descendant.children && Object.keys(descendant.children).length > 0) {
@@ -918,9 +985,6 @@ class LayoutRenderer {
           continue;
         }
         this.checkKnown(model);
-        if (!model.visible) {
-          continue;
-        }
         out.push(model);
       }
     }
@@ -1187,12 +1251,12 @@ class LayoutRenderer {
     const firstBodyRow = spec.header ? 2 : 1;
     let rows: PdfTableRow[];
     if (spec.collectionPath) {
-      const data = readCollectionRows(this.state.values, spec.collectionPath);
-      rows = data.map((rowValues, index) =>
+      const data = readCollectionEntries(this.state.values, spec.collectionPath);
+      rows = data.map((entry, index) =>
         this.tableRow(
           node,
           firstBodyRow,
-          this.rowScope(spec.collectionPath!, rowValues, index, data.length, scope),
+          this.rowScope(spec.collectionPath!, entry.row, index, entry.index, data.length, scope),
           headingLevel,
           false
         )
@@ -1243,12 +1307,14 @@ class LayoutRenderer {
     collectionPath: string,
     rowValues: Record<string, unknown>,
     rowIndex: number,
+    entryIndex: number,
     rowCount: number,
     outer: RowScope | undefined
   ): RowScope {
     return {
       collectionPath,
       rowIndex,
+      entryIndex,
       rowCount,
       rowValues,
       ancestorValues: outer ? { ...outer.ancestorValues, [outer.collectionPath]: outer.rowValues } : {}
@@ -1262,7 +1328,7 @@ class LayoutRenderer {
       this.warn("repeat.unbound", `Repeat "${node.id}" names no collection.`);
       return [];
     }
-    let rows = readCollectionRows(this.state.values, collectionPath);
+    let rows = readCollectionEntries(this.state.values, collectionPath);
     const maxRows = typeof config.maxRows === "number" && config.maxRows >= 1 ? Math.floor(config.maxRows) : undefined;
     if (maxRows !== undefined && rows.length > maxRows) {
       rows = rows.slice(0, maxRows);
@@ -1273,14 +1339,14 @@ class LayoutRenderer {
         ? [{ id: this.nextId("repeat-empty"), kind: "paragraph", role: "P", runs: [{ text: emptyText }] }]
         : [];
     }
-    return rows.map((rowValues, index) => ({
+    return rows.map((entry, index) => ({
       id: this.nextId("repeat-row"),
       kind: "group",
       role: "Div",
       blocks: this.renderSlot(
         node,
         "row",
-        this.rowScope(collectionPath, rowValues, index, rows.length, scope),
+        this.rowScope(collectionPath, entry.row, index, entry.index, rows.length, scope),
         headingLevel
       ),
       keepTogether: config.keepRowTogether === true

@@ -238,6 +238,28 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** The most characters of an answer, a file name or an error a PDF warning or report quotes. */
+export const PDF_MESSAGE_ECHO_CHARS = 200;
+
+/**
+ * A text a warning or a report quotes — an answer, a file name, an error's own message — cut to
+ * `limit` characters (default {@link PDF_MESSAGE_ECHO_CHARS}) with ` […]`, never between the two
+ * halves of a surrogate pair: an answer of any length makes a warning of bounded length.
+ */
+export function pdfMessageText(text: string, limit: number = PDF_MESSAGE_ECHO_CHARS): string {
+  if (text.length <= limit) {
+    return text;
+  }
+  const last = text.charCodeAt(limit - 1);
+  const end = last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit;
+  return `${text.slice(0, end)}${PDF_CUT_MARKER}`;
+}
+
+/** An error, thrown by whatever the PDF ran, as a warning quotes it: its message, cut ({@link pdfMessageText}). */
+export function pdfErrorText(error: unknown): string {
+  return pdfMessageText(error instanceof Error ? error.message : String(error));
+}
+
 /**
  * The rows of a collection as the form state stores them — flat `collectionPath[i].field` keys
  * (see `FormStateStore.replaceCollectionValues`) — rebuilt as one object per row, in index
@@ -248,9 +270,21 @@ export function readCollectionRows(
   values: Record<string, unknown>,
   collectionPath: string
 ): Array<Record<string, unknown>> {
+  return readCollectionEntries(values, collectionPath).map((entry) => entry.row);
+}
+
+/**
+ * {@link readCollectionRows} with each row's entry index: the `i` its keys are stored under
+ * (`items[2]` for a row after a gap), its position for a value stored whole as an array. What
+ * a row's per-entry state is keyed by (`FormRuntime.rowState`, the fold's `rows`).
+ */
+export function readCollectionEntries(
+  values: Record<string, unknown>,
+  collectionPath: string
+): Array<{ index: number; row: Record<string, unknown> }> {
   const whole = values[collectionPath];
   if (Array.isArray(whole) && whole.every((row) => isRecord(row))) {
-    return whole.map((row) => ({ ...(row as Record<string, unknown>) }));
+    return whole.map((row, index) => ({ index, row: { ...(row as Record<string, unknown>) } }));
   }
   const pattern = new RegExp(`^${escapeRegExp(collectionPath)}\\[(\\d+)\\]\\.(.+)$`);
   const byIndex = new Map<number, Record<string, unknown>>();
@@ -265,7 +299,7 @@ export function readCollectionRows(
     row[field] = value;
     byIndex.set(index, row);
   }
-  return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row);
+  return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([index, row]) => ({ index, row }));
 }
 
 /**

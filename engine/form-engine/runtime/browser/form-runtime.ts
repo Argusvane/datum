@@ -1763,6 +1763,23 @@ export class FormRuntime {
   }
 
   /**
+   * The cells of a repeating section or a data grid whose Validate rule does not hold for their
+   * row, by the cell's answer key (`items[1].qty`) -> `true`, from the last recompute: the
+   * field-constraints stage's `invalidRowPaths`, the per-row twin of {@link invalidMap}.
+   */
+  public invalidRowMap(): Record<string, boolean> {
+    return this.orchestrator.rowInvalidPaths();
+  }
+
+  /**
+   * Each row cell's requiredness in its row where its `requiredWhen` is read per entry, by the
+   * cell's answer key (`items[1].reason`): the field-constraints stage's `requiredRowPaths`.
+   */
+  public requiredRowMap(): Record<string, boolean> {
+    return this.orchestrator.rowRequiredPaths();
+  }
+
+  /**
    * Each data grid's row-count bounds from the last recompute, grid id ->
    * `{ minRows, maxRows }`: the fixed bounds of its configuration with its `rules.minRows` /
    * `rules.maxRows` laid over them where they came to a whole number. What the renderer
@@ -3577,6 +3594,9 @@ export class FormRuntime {
       // The fields whose Validate rule does not hold, from the same recompute: the
       // stage refuses their answers with `rule` as the kernel does. Never sent to the sandbox.
       invalidComponents: this.orchestrator.invalidComponents(),
+      // Each row's cells whose Validate rule does not hold for that row, by key: the stage
+      // refuses that row's answer with `rule`, as the kernel does.
+      invalidRowPaths: this.orchestrator.rowInvalidPaths(),
       // Each data grid's row-count bounds with its formulas laid over them, from the same
       // recompute: the stage counts the rows against these. Never sent to the sandbox,
       // which works the formulas out itself; absent on a form without a grid.

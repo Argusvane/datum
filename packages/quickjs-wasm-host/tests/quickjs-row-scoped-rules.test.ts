@@ -67,6 +67,58 @@ const definitionOf = (kind: "dataGrid" | "repeatingSection"): FormDefinition => 
   }
 });
 
+/** Lines whose cells carry a per-row Validate rule: row-dependent, on a cell hidden by row, by place, server-scoped. */
+const checkedDefinitionOf = (kind: "dataGrid" | "repeatingSection"): FormDefinition => ({
+  id: "f",
+  version: "1",
+  schemaVersion: "1",
+  root: {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: {
+      content: [
+        {
+          id: "items",
+          type: kind,
+          configuration: { label: "Lines" },
+          collection: { collectionPath: "items" },
+          children: {
+            content: [
+              {
+                id: "qty",
+                type: "number",
+                configuration: { label: "Quantity" },
+                rules: { validWhen: "row.qty <= row.max" }
+              },
+              { id: "max", type: "number", configuration: { label: "Maximum" } },
+              { id: "show", type: "checkbox", configuration: { label: "Has a note" } },
+              {
+                id: "note",
+                type: "text",
+                configuration: { label: "Note" },
+                rules: { visibleWhen: "row.show", validWhen: 'component != "bad"' }
+              },
+              {
+                id: "tag",
+                type: "text",
+                configuration: { label: "Tag" },
+                rules: { validWhen: 'rowIndex() < rowCount() or component = "last"' }
+              },
+              {
+                id: "code",
+                type: "text",
+                configuration: { label: "Code" },
+                rules: { validWhen: { formula: 'row.code = "ok"', run: "server" } }
+              }
+            ]
+          }
+        } as unknown as ComponentNode
+      ]
+    }
+  }
+});
+
 describe("per-row rules: the browser and the QuickJS program judge each row alike", () => {
   const abi = new JsonWasmAbi();
   let inProcess: WasmValidatorInstance;
@@ -166,6 +218,51 @@ describe("per-row rules: the browser and the QuickJS program judge each row alik
       }
       expect(runtime.rowState("items[0]", "d")).toMatchObject({ readonly: true, disabled: true });
       expect(runtime.rowState("items[1]", "d")).toMatchObject({ readonly: false, disabled: false });
+    });
+
+    it(`checks a cell's validWhen row by row, as the QuickJS program does (${kind})`, async () => {
+      const definition = checkedDefinitionOf(kind);
+      const runtime = browserOf(definition);
+      runtime.setValues({
+        "items[0].qty": 5,
+        "items[0].max": 3,
+        "items[0].show": false,
+        "items[0].note": "bad",
+        "items[0].tag": "x",
+        "items[0].code": "ok",
+        "items[1].qty": 2,
+        "items[1].max": 3,
+        "items[1].show": true,
+        "items[1].note": "bad",
+        "items[1].tag": "y",
+        "items[1].code": "no",
+        "items[2].qty": 1,
+        "items[2].max": 1,
+        "items[2].show": true,
+        "items[2].note": "fine",
+        "items[2].tag": "z",
+        "items[2].code": "ok"
+      });
+      await runtime.validate();
+      const browserErrors = runtime
+        .errors()
+        .map((error) => `${error.componentId}:${error.code}:${error.path ? stringifyComponentPath(error.path) : ""}`)
+        .sort();
+      // The hidden row's note is never judged; the server-scoped check is the server's alone.
+      expect(browserErrors).toEqual(["note:rule:items[1].note", "qty:rule:items[0].qty", "tag:rule:items[2].tag"]);
+      const sent = runtime.submittableValues();
+      const judged = await judge(definition, sent);
+      expect(judged.errors).toEqual([...browserErrors, "code:rule:items[1].code"].sort());
+
+      // A forged answer where the note is hidden is withheld, not judged.
+      const forged = await judge(definition, { ...sent, "items[0].note": "bad" });
+      expect(forged.errors).toEqual(judged.errors);
+
+      // Every row fixed: both sides accept.
+      runtime.setValues({ "items[0].qty": 3, "items[1].note": "good", "items[2].tag": "last", "items[1].code": "ok" });
+      await runtime.validate();
+      expect(runtime.errors()).toEqual([]);
+      expect((await judge(definition, runtime.submittableValues())).errors).toEqual([]);
     });
   }
 });

@@ -295,7 +295,7 @@ describe("the browser runtime", () => {
     }
   });
 
-  it("reads the check where requiredWhen is read: not on a group, not on a row field", async () => {
+  it("reads the check where requiredWhen is read: not on a group, and on a row field per entry", async () => {
     const form = definitionOf([
       {
         id: "group",
@@ -315,11 +315,14 @@ describe("the browser runtime", () => {
     const runtime = browser(form);
     runtime.setValue("inside", "x");
     runtime.setValue("items[0].sku", "x");
-    expect(await runtime.validate()).toEqual([]);
+    const browserErrors = (await runtime.validate()).map((error) => `${error.componentId}:${error.code}`);
+    expect(browserErrors).toEqual(["sku:rule"]);
     expect(
-      runKernel({ formId: "checks", values: { inside: "x", "items[0].sku": "x" }, locale: "en", form: form.root }, [])
-        .errors
-    ).toEqual([]);
+      runKernel(
+        { formId: "checks", values: { inside: "x", "items[0].sku": "x" }, locale: "en", form: form.root },
+        []
+      ).errors.map((error) => `${error.componentId}:${error.code}:${error.path}`)
+    ).toEqual(["sku:rule:items[0].sku"]);
   });
 
   it("works the check out in the builder's preview runtime too (Try it's fold)", () => {

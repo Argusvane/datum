@@ -30,7 +30,13 @@ import {
   type PDFPage,
   type PDFRef
 } from "@cantoo/pdf-lib";
-import type { PdfDocument, PdfFormFieldSpec, PdfKernelEnv, PdfWarning } from "@argusvane/datum-engine/render";
+import {
+  pdfErrorText,
+  type PdfDocument,
+  type PdfFormFieldSpec,
+  type PdfKernelEnv,
+  type PdfWarning
+} from "@argusvane/datum-engine/render";
 import type { FontSet, LoadedFont } from "./fonts.js";
 import type { Drawable, LaidOutPage, Rect } from "./layout.js";
 import type { LayoutSettings } from "./settings.js";
@@ -560,7 +566,17 @@ function drawWidget(
         const checked = existing instanceof PDFCheckBox ? field.isChecked() : spec.value === true;
         field.addToPage(page, choiceOptions(rect, ctx));
         const placed = lastWidget(field, ctx);
-        const onState = onStateName(spec.exportValue);
+        // The export value names one of the field's options, or nothing: a value no option lists
+        // (a stored answer, of any length) is never an on-state name.
+        const listed =
+          spec.exportValue !== undefined && (spec.options ?? []).some((option) => option.value === spec.exportValue);
+        if (spec.exportValue !== undefined && !listed) {
+          ctx.warnings.push({
+            code: "field.unlisted",
+            message: `Checkbox "${spec.name}" was given an export value no option lists; it exports the default.`
+          });
+        }
+        const onState = onStateName(listed ? spec.exportValue : undefined);
         if (placed && onState !== undefined) {
           // The widget's on state carries the export value in place of the default `/Yes`.
           const widgets = field.acroField.getWidgets();
@@ -603,16 +619,17 @@ function drawWidget(
           const index = (spec.options ?? []).findIndex((option) => option.value === value);
           return index >= 0 ? labels[index] : undefined;
         };
-        // A value no option lists is kept, as an option of its own.
-        const unlisted = (field: PDFDropdown | PDFOptionList, value: string): string | undefined => {
-          if (value === "") {
-            return undefined;
+        // A value no option lists is never made an option of the field, nor chosen: a stored value
+        // is not the author's option, and may be any length. The model draws such an answer as
+        // text beside the field; a document that hands one over gets the field with nothing chosen.
+        const unlisted = (_field: PDFDropdown | PDFOptionList, value: string): string | undefined => {
+          if (value !== "") {
+            ctx.warnings.push({
+              code: "field.unlisted",
+              message: `Field "${spec.name}" was given a value no option lists; nothing is chosen for it.`
+            });
           }
-          const label = ctx.fonts.encodable(value, ctx.widgetFont);
-          if (!field.getOptions().includes(label)) {
-            field.addOptions([label]);
-          }
-          return label;
+          return undefined;
         };
         if (spec.kind === "dropdown") {
           let field: PDFDropdown;
@@ -698,7 +715,7 @@ function drawWidget(
   } catch (error) {
     ctx.warnings.push({
       code: "widget.failed",
-      message: `Field "${spec.name}" (${spec.kind}) could not be created: ${error instanceof Error ? error.message : String(error)}`
+      message: `Field "${spec.name}" (${spec.kind}) could not be created: ${pdfErrorText(error)}`
     });
     return undefined;
   }

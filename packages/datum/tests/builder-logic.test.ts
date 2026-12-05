@@ -653,7 +653,7 @@ describe("the Logic workspace", () => {
     expect(box(element).value).toBe('email != ""');
   });
 
-  it("Validate offers no field inside a repeating section; Require and Show do, read per row", async () => {
+  it("Validate, Require and Show offer a field inside a repeating section, read per row", async () => {
     const element = document.createElement("datum-form-builder");
     const definition = sampleDefinition();
     definition.root.children!.content!.push({
@@ -676,7 +676,7 @@ describe("the Logic workspace", () => {
       );
     };
     expect(choices("validate")).toContain("fullName");
-    expect(choices("validate")).not.toContain("sku");
+    expect(choices("validate")).toContain("sku");
     logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
     expect(choices("require")).toContain("sku");
     logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
@@ -696,6 +696,71 @@ describe("the Logic workspace", () => {
     type(element, "subscribe or subscribe");
     expect(logic(element).querySelector<HTMLInputElement>('[data-logic-try="subscribe"]')!.checked).toBe(true);
     expect(result()).toBe("Email is shown");
+  });
+
+  it("tries a cell's rule row by row, row. and rowIndex() bound to each row, as the runtime reads it", async () => {
+    const element = document.createElement("datum-form-builder");
+    const definition = sampleDefinition();
+    definition.root.children!.content!.push({
+      id: "items",
+      type: "dataGrid",
+      configuration: { label: "Lines" },
+      collection: { collectionPath: "items" },
+      children: {
+        content: [
+          {
+            id: "qty",
+            type: "number",
+            configuration: { label: "Quantity", messages: { rule: "Over the maximum" } },
+            rules: { validWhen: "row.qty <= row.max" }
+          },
+          { id: "max", type: "number", configuration: { label: "Maximum" } },
+          { id: "flag", type: "checkbox", configuration: { label: "Flag" } },
+          { id: "note", type: "text", configuration: { label: "Note" }, rules: { visibleWhen: "row.flag" } },
+          { id: "tag", type: "text", configuration: { label: "Tag" }, rules: { requiredWhen: "rowIndex() > 1" } }
+        ]
+      }
+    } as never);
+    element.definition = definition;
+    document.body.append(element);
+    await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+    element.builder!.setWorkspace("logic");
+    await until(() => surface(element)?.querySelector('[data-logic-rule="form:qty:validWhen"]'));
+    const open = (rule: string): void =>
+      logic(element).querySelector<HTMLButtonElement>(`[data-logic-rule="${rule}"]`)!.click();
+    const result = (): string => logic(element).querySelector("[data-logic-try-result] span")!.textContent!;
+    const answer = (key: string, value: string | boolean): void => {
+      const input = logic(element).querySelector<HTMLInputElement>(`[data-logic-try="${key}"]`)!;
+      if (typeof value === "boolean") {
+        input.checked = value;
+        fire(input, "change");
+      } else {
+        input.value = value;
+        fire(input, "input");
+      }
+    };
+
+    // Validate: each row's quantity against that row's maximum.
+    open("form:qty:validWhen");
+    expect(logic(element).querySelectorAll("[data-logic-try-row]").length).toBe(2);
+    answer("items[0].qty", "5");
+    answer("items[0].max", "3");
+    answer("items[1].qty", "2");
+    answer("items[1].max", "3");
+    expect(result()).toBe("Row 1: Quantity is refused: Over the maximum; Row 2: Quantity is accepted");
+    logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
+
+    // Show: hidden in the row not flagged, shown in the flagged one.
+    open("form:note:visibleWhen");
+    answer("items[1].flag", true);
+    expect(result()).toBe("Row 1: Note is hidden; Row 2: Note is shown");
+    logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
+
+    // Require: rowIndex() reads each row's place.
+    open("form:tag:requiredWhen");
+    answer("items[0].tag", "a");
+    answer("items[1].tag", "b");
+    expect(result()).toBe("Row 1: Tag is not required; Row 2: Tag is required");
   });
 
   it("runs one preview runtime per keystroke, none when the Try it fields are unchanged and the text is the same, and never repaints", async () => {

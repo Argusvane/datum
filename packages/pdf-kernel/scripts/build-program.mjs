@@ -17,9 +17,11 @@ mkdirSync(dist, { recursive: true });
 
 // The program's size ceiling: it covers the formula parser, the definition compiler, the function
 // table and its four function groups (text, number, list, date), the template-load guard, the
-// field.overflow report, the form texts and the attachment-size and template checks.
-// program-bundle.test.ts pins the same ceiling.
-const SIZE_BUDGET_BYTES = 1_336_000;
+// field.overflow report, the form texts and the attachment-size and template checks, and the
+// per-entry reading of a section's cell rules (the shared fold's row plan, row states and row
+// requiredness), which took the program from 1,331,475 to 1,338,180 bytes (measured at the
+// change; the ceiling keeps the headroom it had). program-bundle.test.ts pins the same ceiling.
+const SIZE_BUDGET_BYTES = 1_342_700;
 const stubPath = join(dist, "brotli-stub.js");
 // fontkit imports the named `decompress` from brotli/decompress.js; the stub serves it and a default export alike.
 writeFileSync(

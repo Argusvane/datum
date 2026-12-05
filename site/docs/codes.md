@@ -246,7 +246,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `pattern.risky` | A `matches` call with a literal pattern of a runaway shape, while `riskyPatterns` is `refuse` (`pattern`) |
 | `invalidRule` | A rule that is not a formula or the object form, an expression tree among them (`got` is `tree`). The key is dropped |
 | `runScope` | A `run` the rule's place may not take. The rule runs on both sides |
-| `condition.notBoolean`, `rule.unsupportedScope` | Findings that never refuse: a condition that is provably not yes or no, and a `validWhen` on a field inside a repeating section, which neither side runs |
+| `condition.notBoolean`, `rule.unsupportedScope` | Findings that never refuse: a condition that is provably not yes or no, and a data grid's `minRows` or `maxRows` formula that reads `row.`, `ancestor.`, `rowIndex()` or `rowCount()`, which neither side runs |
 
 ## datum-error and datum-warning
 
@@ -435,6 +435,7 @@ A PDF reply carries `warnings`, each `{ code, message, componentId?, blockId? }`
 | `repeat.unbound` | A repeat names no collection | content missing |
 | `options.unavailable` | A component's option source failed, or had not answered, when the PDF was built. The PDF lists none of its options and its answer prints as stored rather than as the option's label | wrong output |
 | `render.truncated` | An answer ran past `limits.answerChars` (20,000 by default) and the rest was left out | content missing |
+| `field.unlisted` | A fillable choice field (checkboxes, radio buttons, a dropdown or a list) holds an answer none of its options lists, such as one from before the options changed. The answer is drawn as text after the field, cut to `limits.answerChars` with `[…]`, and is never an option, export value or field value: the field shows nothing chosen for it. Also raised by `render` for a document whose dropdown or list value no option lists (nothing is chosen), or whose checkbox carries an `exportValue` its `options` do not list (the box exports `Yes`) | wrong output |
 | `render.limitsCapped` | The layout asked for a render limit above the ceiling. The ceiling applied | |
 | `text.bidiStripped` | Invisible direction characters typed into an answer (embeddings, overrides, isolates and the marks U+200E, U+200F, U+061C), or any other control character but tab, line feed and carriage return, were removed, since they can reorder the answer and the text around it | |
 | `text.glyphMissing` | Characters with no glyph in the font used were drawn as missing-glyph boxes | wrong output |

@@ -730,6 +730,29 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     return this.orchestrator.invalidComponents();
   }
 
+  /** The row cells whose Validate rule does not hold for their row, by answer key: the stage's `invalidRowPaths`. */
+  public invalidRowMap(): Record<string, boolean> {
+    return this.orchestrator.rowInvalidPaths();
+  }
+
+  /** Each row cell's requiredness in its row, by answer key: the stage's `requiredRowPaths`. */
+  public requiredRowMap(): Record<string, boolean> {
+    return this.orchestrator.rowRequiredPaths();
+  }
+
+  /**
+   * A node's state in one entry of a section (`items[0]`), where its rules are read per entry;
+   * `undefined` where its form-level state stands. As `FormRuntime.rowState`.
+   */
+  public rowState(entry: string, componentId: string): EffectiveNodeState | undefined {
+    return this.orchestrator.rowNodeStateOf(entry, componentId);
+  }
+
+  /** A field's requiredness in one entry, where read per entry; `undefined` where {@link requiredMap} stands. */
+  public rowRequired(entry: string, componentId: string): boolean | undefined {
+    return this.orchestrator.rowRequiredOf(entry, componentId);
+  }
+
   public componentTree(): ComponentTree {
     return this.tree;
   }

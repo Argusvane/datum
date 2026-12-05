@@ -247,7 +247,7 @@ describe("each run-log entry is capped, not only their number", () => {
   });
 });
 
-describe("a validWhen on a field inside a repeating section is warned about", () => {
+describe("a validWhen on a field inside a repeating section is read per entry, not warned about", () => {
   const section = {
     id: "items",
     type: "repeatingSection",
@@ -260,14 +260,14 @@ describe("a validWhen on a field inside a repeating section is warned about", ()
     section
   ]);
 
-  it("warns once, for the field in the section only, and refuses nothing", () => {
+  it("warns about nothing, and refuses the failing entry at its own key", () => {
     const compiled = kernelCompileDefinition(root, undefined, undefined, kernelParseFormula, signatures, undefined);
-    expect((compiled.warnings ?? []).map((warning) => [warning.where, warning.code, warning.severity])).toEqual([
-      ["rules:qty:validWhen", "rule.unsupportedScope", "warning"]
+    expect(compiled.warnings ?? []).toEqual([]);
+    const outcome = run(root, { top: 1, "items[0].qty": -5, "items[1].qty": 2 }, { logLevel: "warn" });
+    expect(outcome.errors.map((error) => [error.componentId, error.code, error.path])).toEqual([
+      ["qty", "rule", "items[0].qty"]
     ]);
-    const outcome = run(root, { top: 1, "items[0].qty": -5 }, { logLevel: "warn" });
-    expect(outcome.errors).toEqual([]);
-    expect(outcome.logs?.some((entry) => entry.message.startsWith("formula warning: rules:qty:validWhen"))).toBe(true);
+    expect(outcome.logs ?? []).toEqual([]);
   });
 });
 
