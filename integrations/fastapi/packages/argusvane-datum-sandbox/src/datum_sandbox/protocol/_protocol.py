@@ -98,7 +98,7 @@ class Sandbox(Protocol):
         ...
 
     def smoke(self) -> Smoke:
-        """Run a tiny validation proving the runtime works."""
+        """Run a tiny validation proving the runtime works; a run never made raises (`BUSY`, `INTERRUPTED`)."""
         ...
 
     def prove_abi(self) -> None:

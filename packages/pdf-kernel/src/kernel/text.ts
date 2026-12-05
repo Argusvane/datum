@@ -37,6 +37,12 @@ interface ShapedRun {
   size: number;
   color: string;
   token?: PdfTextRun["token"];
+  /**
+   * The source run this piece belongs to when that run is an isolate (`PdfTextRun.isolate`, an
+   * answer): every shaped run of one source run shares the number, and the line's bidi treats
+   * them together as one FSI…PDI isolate.
+   */
+  isolate?: number;
 }
 
 export interface LinePiece {
@@ -59,6 +65,9 @@ export interface TextLine {
 }
 
 const bidi = bidiFactory();
+/** FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE: the bounds of an answer's isolate. */
+const FSI = "\u2068";
+const PDI = "\u2069";
 
 /** A page token's widest plausible rendering, so a line laid out before pagination still fits. */
 const TOKEN_PLACEHOLDER = "999";
@@ -177,7 +186,10 @@ export async function resolveRuns(
   tokens?: { pageNumber: number; pageCount: number }
 ): Promise<ShapedRun[]> {
   const out: ShapedRun[] = [];
+  let isolates = 0;
   for (const run of runs) {
+    // An answer is an isolate: its direction never reaches the author's text around it.
+    const isolate = run.isolate === true && !run.token ? (isolates += 1) : undefined;
     const family = run.family ?? style.family;
     const weight = weightOf(run) ?? weightOf(style) ?? 400;
     const italic = run.italic ?? style.italic ?? false;
@@ -191,7 +203,9 @@ export async function resolveRuns(
         ? run.text.toUpperCase()
         : run.text;
     // Direction controls typed into an answer are removed where the answer is formatted
-    // (`stripAnswerBidi`, engine), not here: author text keeps its own isolates.
+    // (`stripAnswerBidi`, engine), not here: author text keeps its own isolates. An answer run
+    // is laid out as an isolate besides (`run.isolate`), so even its visible right-to-left
+    // letters cannot reorder the author's text after it.
     const size = run.size ?? style.size;
     const color = run.color ?? style.color;
     const token = run.token && !tokens ? { token: run.token } : {};
@@ -224,11 +238,12 @@ export async function resolveRuns(
           previous.size === size &&
           previous.color === color &&
           !previous.token &&
-          !run.token
+          !run.token &&
+          previous.isolate === isolate
         ) {
           previous.text += text;
         } else {
-          out.push({ text, font: piece.font, size, color, ...token });
+          out.push({ text, font: piece.font, size, color, ...token, ...(isolate !== undefined ? { isolate } : {}) });
         }
       }
     }
@@ -449,10 +464,30 @@ function reorderForDirection(
   pieces: Array<{ text: string; run: ShapedRun; width: number }>,
   textDirection: "ltr" | "rtl"
 ): Array<{ text: string; run: ShapedRun; width: number }> {
-  const full = pieces.map((piece) => piece.text).join("");
-  if (full.length === 0) {
+  if (pieces.every((piece) => piece.text.length === 0)) {
     return pieces;
   }
+  // The text the algorithm reads: each answer's pieces (one isolate number) wrapped in FSI…PDI.
+  // The marks are the algorithm's only: they are taken out again before anything is drawn.
+  const marks: boolean[] = [];
+  let full = "";
+  const mark = (char: string): void => {
+    full += char;
+    marks.push(true);
+  };
+  pieces.forEach((piece, index) => {
+    const isolate = piece.run.isolate;
+    if (isolate !== undefined && pieces[index - 1]?.run.isolate !== isolate) {
+      mark(FSI);
+    }
+    for (let i = 0; i < piece.text.length; i += 1) {
+      marks.push(false);
+    }
+    full += piece.text;
+    if (isolate !== undefined && pieces[index + 1]?.run.isolate !== isolate) {
+      mark(PDI);
+    }
+  });
   const embedding = bidi.getEmbeddingLevels(full, textDirection);
   const levels = embedding.levels;
   let hasRtl = false;
@@ -471,29 +506,36 @@ function reorderForDirection(
     piece: (typeof pieces)[number];
     level: number;
   }
-  const chars: Char[] = [];
-  let offset = 0;
   const mirrored = bidi.getMirroredCharactersMap(full, embedding);
+  // bidi-js works on UTF-16 indices; one unit per code unit (a surrogate pair's second unit
+  // empty), the isolate marks included, so its segments apply faithfully.
+  const units: Array<Char | undefined> = [];
+  let offset = 0;
+  const skipMarks = (): void => {
+    while (marks[offset] === true) {
+      units.push(undefined);
+      offset += 1;
+    }
+  };
   for (const piece of pieces) {
     for (const char of piece.text) {
+      skipMarks();
       const index = offset;
       const level = levels[index] ?? 0;
-      chars.push({ char: (level & 1) === 1 ? (mirrored.get(index) ?? char) : char, piece, level });
+      const drawn = (level & 1) === 1 ? (mirrored.get(index) ?? char) : char;
+      for (let i = 0; i < char.length; i += 1) {
+        units.push({ char: i === 0 ? drawn : "", piece, level });
+      }
       offset += char.length;
     }
   }
-  // bidi-js works on UTF-16 indices; rebuild per code unit to apply its segments faithfully.
-  const units: Char[] = [];
-  for (const entry of chars) {
-    for (let i = 0; i < entry.char.length; i += 1) {
-      units.push({ ...entry, char: i === 0 ? entry.char : "" });
-    }
-  }
-  const visual = [...units];
+  skipMarks();
+  const reordered = [...units];
   for (const [start, end] of bidi.getReorderSegments(full, embedding)) {
-    const segment = visual.slice(start, end + 1).reverse();
-    visual.splice(start, segment.length, ...segment);
+    const segment = reordered.slice(start, end + 1).reverse();
+    reordered.splice(start, segment.length, ...segment);
   }
+  const visual = reordered.filter((unit): unit is Char => unit !== undefined);
   // Group consecutive units of one piece and one direction into drawable spans. A
   // right-to-left span's characters are reversed back to logical order here, because fontkit
   // reverses a right-to-left glyph run itself when the text is drawn.

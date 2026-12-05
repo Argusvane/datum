@@ -171,11 +171,27 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
   }
   memory.tableCells.set(node.id, hidden);
 
+  const entryKeys = (): readonly string[] | undefined =>
+    (runtime as { entryKeys?(collectionPath: string): readonly string[] }).entryKeys?.(path);
+  /**
+   * Where a drawn row is now, found by its stable key: a second press before the next draw acts
+   * on the same row, not on whichever row has moved into its old place; `undefined` once it is gone.
+   */
+  const currentIndex = (row: PresentationGridRow): number | undefined => {
+    const keys = entryKeys();
+    if (keys === undefined || row.rowKey === undefined) {
+      return row.index;
+    }
+    const at = keys.indexOf(row.rowKey);
+    return at < 0 ? undefined : at;
+  };
+  const rowCount = (): number => entryKeys()?.length ?? count;
+
   /** A button press: remembered for the draw that shows what it left; a refusal is reported. */
   const press =
     (pending: PendingFocus, run: () => void): (() => void) =>
     () => {
-      if (!live.mounted() || !interactive || node.locked) {
+      if (!live.mounted() || !interactive || node.locked || live.busy() === "submitting") {
         return;
       }
       const active = live.root.activeElement;
@@ -211,18 +227,29 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
           target: count === 1 ? "add" : Math.min(row.index, count - 2),
           keepButton: false
         },
-        () => runtime.removeRow?.(path, row.index)
+        () => {
+          const at = currentIndex(row);
+          if (at !== undefined) {
+            runtime.removeRow?.(path, at);
+          }
+        }
       );
     }
     if (interactive && runtime.reorderRow && row.canMoveUp) {
-      out.moveUp = press({ gridId: node.id, rows: count, target: row.index - 1, keepButton: true }, () =>
-        runtime.reorderRow?.(path, row.index, row.index - 1)
-      );
+      out.moveUp = press({ gridId: node.id, rows: count, target: row.index - 1, keepButton: true }, () => {
+        const at = currentIndex(row);
+        if (at !== undefined && at > 0) {
+          runtime.reorderRow?.(path, at, at - 1);
+        }
+      });
     }
     if (interactive && runtime.reorderRow && row.canMoveDown) {
-      out.moveDown = press({ gridId: node.id, rows: count, target: row.index + 1, keepButton: true }, () =>
-        runtime.reorderRow?.(path, row.index, row.index + 1)
-      );
+      out.moveDown = press({ gridId: node.id, rows: count, target: row.index + 1, keepButton: true }, () => {
+        const at = currentIndex(row);
+        if (at !== undefined && at < rowCount() - 1) {
+          runtime.reorderRow?.(path, at, at + 1);
+        }
+      });
     }
     return out;
   });

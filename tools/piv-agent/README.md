@@ -8,7 +8,8 @@ certificate file kept on this computer, for a page running on the same computer.
 browser cannot reach a smart card and must not hold a private key, so this small Python
 process does the one thing the page cannot: it holds the PIV session or reads the file, asks
 for the PIN or passphrase in the OS's own dialog, and signs the bytes the PDF kernel hands over
-(`toBeSigned`). The page never sees the PIN, the passphrase or the key; the agent
+(`toBeSigned`) — and only those: it signs a CMS signed-attributes set carrying the PDF's
+digest, nothing else. The page never sees the PIN, the passphrase or the key; the agent
 never sees the PDF.
 
 It runs on Yubico's own [`yubikey-manager`](https://pypi.org/project/yubikey-manager/) package
@@ -88,7 +89,7 @@ JSON in and out; bytes are base64. Every reply is `Cache-Control: no-store`.
 | --- | --- |
 | `GET /health` | `{ agent, version, slot }` — no card access, the "is anything listening" probe. |
 | `GET /certificates` | `{ agent, devices: [{ serial, name, version }], certificates: [entry…] }` |
-| `POST /sign` | `{ slot, algorithm, keyType, value }` for `{ slot, algorithm, toBeSigned, context: { title?, documentId?, field?, reason? } }` — `slot` is a PIV slot or `file`; `reason` is what the person affirms (the signature's reason or commitment statement) and the dialog shows it as *You are signing: …* |
+| `POST /sign` | `{ slot, algorithm, keyType, value }` for `{ slot, algorithm, toBeSigned, context: { title?, documentId?, field?, reason? } }` — `slot` is a PIV slot or `file`; `toBeSigned` must be CMS signed attributes (see [What the agent signs](#what-the-agent-signs)); `context` is the page's description of the document, and `reason` what the person affirms (the signature's reason or commitment statement); the dialog shows them as the page's words, not the agent's |
 
 A certificate entry: `slot` (`9c`, … or `file`), `slotName` (`SIGNATURE`, … or `FILE`),
 `source` (`yubikey` or `file`), `file` (the file's name, for a file entry), `subject`,
@@ -114,15 +115,43 @@ Errors are `{ "error": { "code", "message", "attemptsRemaining"? } }`:
 | `pin_blocked` | 401 | No attempts left — `ykman piv access unblock-pin`. |
 | `touch_timeout` | 408 | The key wanted a touch and did not get one. |
 | `busy` | 423 | Another signature is waiting on the PIN dialog. |
-| `bad_request` / `too_large` | 400 / 413 | Malformed body, or over 64 KiB. |
+| `bad_request` / `too_large` | 400 / 413 | Malformed body, `toBeSigned` that is not CMS signed attributes, or over 64 KiB. |
 | `device_error` | 500 | Anything the card or the reader refused. |
+
+## What the agent signs
+
+An allowed origin could otherwise hand the agent any bytes — a hash, a token, a challenge for
+another system — and get them signed under the person's certificate once they type the PIN,
+since the dialog cannot show what arbitrary bytes mean. So, before the card is touched or
+any dialog opens, the agent reads `toBeSigned` as DER and refuses it with `bad_request` unless
+it is a CMS `SignedAttributes` set (RFC 5652 §5.4) — exactly what the PDF kernel builds:
+
+- one `SET` (tag `0x31`, the `[0] IMPLICIT` re-tagged as `SET OF Attribute`, as CMS signs it),
+  definite lengths in their shortest form, nothing after it;
+- every element `Attribute ::= SEQUENCE { attrType OBJECT IDENTIFIER, attrValues SET OF value }`
+  with at least one value, and no attribute type twice;
+- exactly one `contentType` (`1.2.840.113549.1.9.3`), whose one value is `id-data` — a PDF
+  signature's detached content;
+- exactly one `messageDigest` (`1.2.840.113549.1.9.4`), whose one value is an `OCTET STRING`
+  of 32, 48 or 64 bytes (SHA-256, -384, -512), and as long as the digest the signing algorithm
+  names (every algorithm the agent signs with today is SHA-256, so 32 bytes).
+
+Other attributes — signing-certificate-v2, signingTime, commitment-type and any the agent does
+not know — are allowed as well-formed DER. A signature the agent makes is therefore always a CMS
+signature over some content's digest, never a raw signature over bytes a page chose; which
+content is what the dialog shows.
 
 ## How the PIN or passphrase is asked
 
-The agent opens the operating system's own prompt, naming the requesting origin, the document,
-the certificate (`slot 9c`, or `file signer.p12`) and a prefix of the digest, so the person
-always knows what they are signing. The text reaches the dialog through environment variables
-or argv — it is never spliced into a script. For a token the prompt asks the PIN; for an
+The agent opens the operating system's own prompt. What the agent vouches for comes first: the
+requesting origin (from the request's `Origin` header), the PDF digest it read out of the
+`messageDigest` attribute — in full, as grouped hex, so it can be compared with the digest the
+page or the PDF shows — and the certificate (`slot 9c`, or `file signer.p12`). The page's own
+description — the document's title, id and field, and the statement (`reason`) — follows under
+*As described by `<origin>` (not checked by the agent)*: the agent cannot know what a PDF says,
+so those lines are only as true as the page. They are flattened to one line each (line breaks
+and control characters become spaces) so they cannot draw lines of their own. The text reaches
+the dialog through environment variables or argv — it is never spliced into a script. For a token the prompt asks the PIN; for an
 encrypted file, its passphrase; for a file with no passphrase it is a Sign / Cancel
 confirmation with nothing to type.
 
@@ -141,6 +170,11 @@ not *never*, a banner says "Touch your YubiKey if it blinks" before the card is 
 - Loopback only; no flag opens another interface.
 - The `Origin` allowlist is the consent boundary between web pages: an unlisted page gets 403
   before anything else happens. The PIN dialog is the consent boundary for each signature.
+- An allowed page — or a script injected into one — can only ask for a CMS signature over a
+  digest: `toBeSigned` that is not CMS signed attributes is refused before the PIN (see
+  [What the agent signs](#what-the-agent-signs)). It can still ask for a signature over a PDF
+  the person did not mean to sign and describe it falsely; the dialog's digest is the agent's
+  word, the title and statement are the page's. List only origins you trust with that.
 - One signature at a time. Reads (`/health`, `/certificates`) still answer while a signature
   waits on the dialog.
 - A page served over `https` may call `http://127.0.0.1` (loopback is "potentially
@@ -168,7 +202,10 @@ python -m unittest -v
 No hardware: a fake backend built from self-signed certificates and a scripted prompter cover
 the origin policy, the CORS/PNA preflight, the certificate listing (kernel algorithm ids,
 unusable keys, chains), the signing flow (prompt text, value, wrong/blocked/cancelled PIN, one
-at a time, refusals before the PIN) and error bodies. The file backend is tested against
+at a time, refusals before the PIN) and error bodies. The signed-attributes check is tested
+against blobs the PDF kernel's own `signedAttributes` produced (PAdES with a commitment, and
+`adbe.pkcs7.detached` with signingTime), which sign, and against raw digests, malformed DER,
+missing or duplicated attributes and wrong digest lengths, which are refused with no prompt. The file backend is tested against
 PKCS#12 and PEM files minted on the fly (plain, encrypted, EC, mismatched key), alone and in
 the composite beside the fake token, over HTTP. CI runs them on Ubuntu, on every supported
 Python from 3.11, with `libpcsclite-dev` installed for `pyscard`.

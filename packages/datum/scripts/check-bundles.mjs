@@ -220,8 +220,9 @@ const BASE_BUDGETS_KB = {
   // for the kernel's journey route compile and its r‖s reading of a certificate's signature (CI
   // measured 1586.2 KB).
   // Raised to 1590 for the same in the PDF program, and its section reads for a layout condition (CI measured
-  // 1588.6 KB).
-  "datum-pdf.js": 1590,
+  // 1588.6 KB). Raised to 1597 for the answer isolates in the bidi pass, the image size check before decoding
+  // and the wider attachment gate (CI measured 1593.5 KB), plus 3 KB.
+  "datum-pdf.js": 1597,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -253,7 +254,9 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // datum-builder.js 557,564 B), plus the headroom the zlib gate had left on CI then (369 B and
 // 2,599 B), so the pin neither tightened nor loosened either gate. A gate is raised only deliberately,
 // with the measurement and the reason, never to fit a measurement.
-const GZIP_GATE = { "datum-form.js": 221_842, "datum-builder.js": 560_163 };
+// datum-form.js raised to 222,500 for the password mask, the risky-pattern check on the native
+// `pattern` hint, the html id prefix and the grid's row-key presses (CI measured 222,102 B).
+const GZIP_GATE = { "datum-form.js": 222_500, "datum-builder.js": 560_163 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

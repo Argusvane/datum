@@ -494,7 +494,7 @@ export const OPTIONS_VECTORS: Vector[] = [
         input: run(
           flatValid({
             "orders[0].name": "ok",
-            "orders[0].doc": { storage: "s", name: "a.exe", type: "x/y", size: 999999999 }
+            "orders[0].doc": { storage: "base64", name: "a.exe", type: "x/y", size: 999999999 }
           })
         ),
         expect: all(accepted(false), { op: "codes", includes: ["maxFileSize"] })

@@ -9,7 +9,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Writes {@code sandbox/framed-golden.json}: 29 stdouts and what {@link Frame} answers for each (the framed answer and
+ * Writes {@code sandbox/framed-golden.json}: 31 stdouts and what {@link Frame} answers for each (the framed answer and
  * whether the run's begin and end markers were there). The golden is Datum's own: a change to it is a change of the
  * frame rule and is reviewed as one, never regenerated to make a test pass.
  *
@@ -63,6 +63,8 @@ public final class FrameGolden {
         in.put("utf8 answer", s + "\n" + b + "\n{\"m\":\"é😀\"}\n" + e + "\n");
         in.put("answer inner newlines kept", s + "\n" + b + "\n  {\n\"errors\": []\n}  \n" + e + "\n");
         in.put("marker overlap attempt", s + "\n" + b + "\n@@datum:" + n + ":end@@datum:" + n + ":end@@\n");
+        in.put("begin and end share their @@", s + "\n@@datum:" + n + ":begin@@datum:" + n + ":end@@\n");
+        in.put("started and begin share their @@", s.substring(0, s.length() - 2) + b + "{}" + e);
         return in;
     }
 

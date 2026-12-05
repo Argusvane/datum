@@ -360,7 +360,8 @@ describe("the WebAuthn signing provider and its verifier", () => {
       const verdicts = await verifyWebAuthnSubmission(delivered, {
         expectedOrigins: [ORIGIN],
         rpId: RP,
-        requireUserVerification: true
+        requireUserVerification: true,
+        expectedScope: scope
       });
       expect(verdicts).toHaveLength(1);
       expect(verdicts[0]).toMatchObject({
@@ -376,14 +377,25 @@ describe("the WebAuthn signing provider and its verifier", () => {
         payload: envelope,
         signatures: results
       };
-      expect((await verifyWebAuthnSubmission(wrapper, { expectedOrigins: [ORIGIN], rpId: RP }))[0]?.valid).toBe(true);
+      expect(
+        (await verifyWebAuthnSubmission(wrapper, { expectedOrigins: [ORIGIN], rpId: RP, expectedScope: scope }))[0]
+          ?.valid
+      ).toBe(true);
+      // Under the default, only an envelope signature holds: the others name no form.
+      expect((await verifyWebAuthnSubmission(delivered, { expectedOrigins: [ORIGIN], rpId: RP }))[0]?.valid).toBe(
+        scope === "envelope"
+      );
       // A changed value breaks the challenge.
       const tampered = {
         ...envelope,
         submission: { ...envelope.submission, values: { ...envelope.submission.values, zeta: "changed" } },
         signatures: results
       };
-      const broken = await verifyWebAuthnSubmission(tampered, { expectedOrigins: [ORIGIN], rpId: RP });
+      const broken = await verifyWebAuthnSubmission(tampered, {
+        expectedOrigins: [ORIGIN],
+        rpId: RP,
+        expectedScope: scope
+      });
       expect(broken[0]?.valid).toBe(false);
       expect(broken[0]?.checks.challenge).toBe(false);
     }
@@ -492,9 +504,27 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
     });
     expect(worded!.statement).toBe(statement);
 
-    const verdicts = await verifyWebAuthnSubmission({ ...envelope, signatures: [jcs!, worded!] }, options);
+    const verdicts = await verifyWebAuthnSubmission(
+      { ...envelope, signatures: [jcs!, worded!] },
+      { ...options, expectedScope: ["values", "envelope"] }
+    );
     expect(verdicts.map((verdict) => verdict.valid)).toEqual([true, true]);
     expect(verdicts[1]?.statement).toBe(statement);
+    // Expecting the statement holds the worded signature and refuses the unworded one.
+    const expecting = await verifyWebAuthnSubmission(
+      { ...envelope, signatures: [jcs!, worded!] },
+      { ...options, expectedScope: ["values", "envelope"], expectedStatement: statement }
+    );
+    expect(expecting.map((verdict) => [verdict.valid, verdict.checks.statement])).toEqual([
+      [false, false],
+      [true, true]
+    ]);
+    // The default scope refuses the values-scoped one.
+    const byDefault = await verifyWebAuthnSubmission({ ...envelope, signatures: [jcs!, worded!] }, options);
+    expect(byDefault.map((verdict) => [verdict.valid, verdict.checks.scope])).toEqual([
+      [false, false],
+      [true, true]
+    ]);
 
     // A changed statement, or one dropped, no longer matches the challenge.
     const reworded = await verifyWebAuthnSubmission(

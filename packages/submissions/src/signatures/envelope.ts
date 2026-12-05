@@ -6,6 +6,7 @@ import {
   signatureFormatOf,
   signedCanonicalForSignature,
   signingStatementOf,
+  SUBMISSION_SIGNING_SCOPES,
   verifyWebAuthnSubmission,
   type AssertionVerdict,
   type AuthenticatorFlags,
@@ -133,6 +134,8 @@ export async function inspectEnvelopeSignatures(
       expectedOrigins: deps.expectedOrigins,
       rpId: deps.rpId,
       requireUserVerification: deps.requireUserVerification,
+      // An inspection reports every scope (and the narrowest one signed, `scope`) for the caller to judge.
+      expectedScope: SUBMISSION_SIGNING_SCOPES,
       ...(deps.subtle ? { subtle: deps.subtle } : {})
     };
     try {

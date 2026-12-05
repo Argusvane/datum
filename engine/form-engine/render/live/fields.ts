@@ -13,6 +13,7 @@
  */
 import { kernelAnswerBounds } from "../../core/schema/answer-kinds.js";
 import { countCharacters } from "../../core/schema/length-limits.js";
+import { kernelRegexRisky } from "../../core/expressions/compile.js";
 import { isValidPattern } from "../../core/schema/pattern-validity.js";
 import type { PresentationField } from "../core/presentation-tree.js";
 import type {
@@ -96,13 +97,19 @@ function boxState(state: FieldState): Partial<TextFieldState> {
   };
 }
 
-/** The limits and the pattern, hints for the browser that Datum's checks own (a pattern the browser could not compile is left out). */
+/**
+ * The limits and the pattern, hints for the browser that Datum's checks own. A pattern the browser
+ * could not compile is left out, and so is one the runtime reads as runaway: the browser runs a
+ * native `pattern` on every change of the value, `novalidate` or not, and could hang the page.
+ */
 function textHints(state: FieldState): Partial<TextFieldState> {
   const { model } = state;
   return {
     ...(model.minLength !== undefined ? { minLength: model.minLength } : {}),
     ...(model.maxLength !== undefined ? { maxLength: model.maxLength } : {}),
-    ...(model.pattern !== undefined && isValidPattern(model.pattern) ? { pattern: model.pattern } : {})
+    ...(model.pattern !== undefined && isValidPattern(model.pattern) && !kernelRegexRisky(model.pattern)
+      ? { pattern: model.pattern }
+      : {})
   };
 }
 
@@ -181,15 +188,20 @@ function optionsOf(state: FieldState, node: PresentationField, checked: (value: 
   });
 }
 
+/** Whether option `value` is the answer: never on an unanswered field, even for an option whose value is `""`. */
+function isChosen(state: FieldState, value: string): boolean {
+  return state.answer !== undefined && state.answer !== null && state.answer !== "" && value === state.value;
+}
+
 function radioState(state: FieldState, node: PresentationField): RadioFieldState {
-  return { ...state, options: optionsOf(state, node, (value) => value === state.value) };
+  return { ...state, options: optionsOf(state, node, (value) => isChosen(state, value)) };
 }
 
 function selectState(state: FieldState, node: PresentationField): SelectFieldState {
   const { model } = state;
   return {
     ...state,
-    options: optionsOf(state, node, (value) => value === state.value),
+    options: optionsOf(state, node, (value) => isChosen(state, value)),
     emptyLabel: model.placeholder ?? state.words("selectEmpty"),
     ...(model.placeholder ? { placeholder: model.placeholder } : {})
   };
@@ -198,7 +210,8 @@ function selectState(state: FieldState, node: PresentationField): SelectFieldSta
 /** The options a checkboxes answer picks: Datum's object of one boolean per option, or a list of chosen values. */
 function pickedOf(answer: unknown): Record<string, unknown> {
   if (Array.isArray(answer)) {
-    return Object.fromEntries(answer.map((value) => [String(value), true]));
+    // Only text entries pick: a hostile entry (a record with its own `toString`) is no pick, never a throw.
+    return Object.fromEntries(answer.flatMap((value) => (typeof value === "string" ? [[value, true]] : [])));
   }
   return answer !== null && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
 }

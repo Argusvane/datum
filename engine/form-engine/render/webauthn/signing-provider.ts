@@ -26,7 +26,8 @@ import {
   type SignedSubmissionDocument,
   type SigningProvider,
   type SigningRequest,
-  type SubmissionSigningFormat
+  type SubmissionSigningFormat,
+  type SubmissionSigningScope
 } from "../../core/submission/signing.js";
 import { COSE_ALGORITHM, type WebAuthnAssertion } from "../../core/submission/webauthn-assertion.js";
 import {
@@ -125,6 +126,18 @@ export interface VerifyWebAuthnSubmissionOptions {
    */
   publicKeyFor?: (credentialId: string) => { publicKey: string; algorithm?: number } | undefined;
   requireUserVerification?: boolean;
+  /**
+   * The scope (or scopes) a signature must have been made under; default `"envelope"`, the scope
+   * that covers the form, its version and the answers together. A signature under another scope
+   * is invalid (`checks.scope` false): a `"values"` signature names no form, so it would verify
+   * on a submission of any form whose answers match.
+   */
+  expectedScope?: SubmissionSigningScope | readonly SubmissionSigningScope[];
+  /**
+   * The signing statement every signature must cover, word for word. Left out, any statement (or
+   * none) is accepted and reported in `statement` for the caller to judge.
+   */
+  expectedStatement?: string;
   subtle?: SubtleCrypto;
 }
 
@@ -143,6 +156,23 @@ export interface WebAuthnSubmissionVerdict extends AssertionVerdict {
   format?: SubmissionSigningFormat;
   /** The signing statement the signature covers, when it has one. */
   statement?: string;
+  /**
+   * The assertion's checks, and two of the document's: `scope`, whether the signature was made
+   * under a scope `expectedScope` allows, and `statement`, whether it covers `expectedStatement`
+   * (true when none is expected). `participantId`, `algorithm` and the signature's `signedAt` are
+   * labels the signature does not cover.
+   */
+  checks: AssertionVerdict["checks"] & { scope: boolean; statement: boolean };
+}
+
+/** The scopes a verifier allows: `envelope` when none is named. */
+function scopesOf(
+  given: SubmissionSigningScope | readonly SubmissionSigningScope[] | undefined
+): readonly SubmissionSigningScope[] {
+  if (given === undefined) {
+    return ["envelope"];
+  }
+  return typeof given === "string" ? [given] : given;
 }
 
 /** The reason on a signature with no key at hand: no lookup, and none archived in it. */
@@ -199,6 +229,7 @@ export async function verifyWebAuthnSubmission(
 ): Promise<WebAuthnSubmissionVerdict[]> {
   const signatures = "payload" in document ? document.signatures : (document.signatures ?? []);
   const verdicts: WebAuthnSubmissionVerdict[] = [];
+  const expectedScopes = scopesOf(options.expectedScope);
   for (const signature of signatures) {
     if (!signature.webauthn) {
       continue;
@@ -242,8 +273,18 @@ export async function verifyWebAuthnSubmission(
         ? { ...checked, valid: false, checks: { ...checked.checks, challenge: false }, reason: UNREADABLE_FORMAT }
         : checked;
     const statement = signingStatementOf(signature.statement);
+    const scopeHolds = format !== undefined && expectedScopes.includes(format.scope);
+    const statementHolds = options.expectedStatement === undefined || statement === options.expectedStatement;
+    const scopeReason = `the signature was made under scope "${format?.scope ?? "unknown"}", not ${expectedScopes.map((entry) => `"${entry}"`).join(" or ")}`;
+    // The first check that failed names the reason; an assertion already invalid keeps its own.
+    const docReason = scopeHolds ? "the signature covers another signing statement than the one expected" : scopeReason;
+    const held: AssertionVerdict =
+      scopeHolds && statementHolds
+        ? verdict
+        : { ...verdict, valid: false, ...(verdict.valid ? { reason: docReason } : {}) };
     verdicts.push({
-      ...verdict,
+      ...held,
+      checks: { ...held.checks, scope: scopeHolds, statement: statementHolds },
       participantId: signature.participantId,
       credentialId: signature.webauthn.credentialId,
       algorithm: signature.algorithm,

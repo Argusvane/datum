@@ -244,7 +244,11 @@ function partView(part: ChromePart, region: RegionDraw): TemplateResult | undefi
     }
     case "html": {
       const raw = textOf(part, "html", region);
-      const markup = raw === undefined ? "" : sanitizeStaticHtml(raw);
+      // Its ids are the part's own (`chrome-<part>--<id>`), so none can take a field's from it.
+      const markup =
+        raw === undefined
+          ? ""
+          : sanitizeStaticHtml(raw, { idPrefix: `chrome-${part.id ?? (part.host ? "host" : "part")}` });
       if (markup.trim().length === 0) {
         return undefined;
       }

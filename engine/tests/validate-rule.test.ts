@@ -142,7 +142,12 @@ const MATRIX: Array<{ name: string; answers: Record<string, unknown>; expected: 
   },
   { name: "end without a start", answers: { end_date: "2026-01-02" }, expected: ["end_date:rule"] },
   { name: "shares off", answers: { share_a: 40, share_b: 50 }, expected: ["share_b:rule"] },
-  { name: "shares as numerals", answers: { share_a: "40", share_b: "60" }, expected: [] },
+  // A numeral sent as text is no number answer: the kind speaks before the rule.
+  {
+    name: "shares as numerals",
+    answers: { share_a: "40", share_b: "60" },
+    expected: ["share_a:number", "share_b:number"]
+  },
   { name: "confirmation differs", answers: { email: "a@b.c", confirm: "a@b.d" }, expected: ["confirm:rule"] },
   { name: "the pattern speaks first", answers: { email: "a b", confirm: "x y" }, expected: ["confirm:pattern"] },
   {

@@ -53,7 +53,10 @@ public interface Sandbox {
     /** The definition a browser may be served: the {@code public} op ({@link SandboxService#publicCopy}). */
     ObjectNode publicCopy(ObjectNode definition);
 
-    /** A tiny run proving the runtime works ({@link SandboxService#smoke}). */
+    /**
+     * A tiny run proving the runtime works ({@link SandboxService#smoke}); throws a {@link SandboxException} that says
+     * nothing was judged ({@code BUSY}, {@code INTERRUPTED}) rather than answering a failed smoke for it.
+     */
     Smoke smoke();
 
     /** Proves the program answers for {@link SandboxAbi#MIN}, once per program ({@link SandboxService#proveAbi}). */

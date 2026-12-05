@@ -11,11 +11,19 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormTranslations, TranslationCatalog } from "../../core/localization/translations.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { DefinitionInspectRequest, DefinitionInspectResponse } from "../../core/expressions/inspect.js";
-import { kernelStableStringify, type KernelIndexRow, type KernelUnknownFieldsMode } from "./portable-kernel.js";
+import {
+  kernelStableStringify,
+  type KernelIndexRow,
+  type KernelLockedAnswersMode,
+  type KernelUnknownFieldsMode
+} from "./portable-kernel.js";
 import type { KernelOptionSnapshot } from "./portable-options.js";
 
 /** Per-run unknown-submitted-fields policy; see {@link KernelUnknownFieldsMode}. */
 export type WasmUnknownFieldsMode = KernelUnknownFieldsMode;
+
+/** Per-run policy for a changed answer on a locked component; see {@link KernelLockedAnswersMode}. */
+export type WasmLockedAnswersMode = KernelLockedAnswersMode;
 
 /** What a run records to its log: a level, or `"off"`. The kernel's default is `"warn"`. */
 export type WasmLogLevel = ValidationLogThreshold;
@@ -64,6 +72,13 @@ export interface WasmSubmissionContext extends Omit<
    * Crosses the ABI inside the serialized context, so any host sets it the same way.
    */
   unknownFields?: WasmUnknownFieldsMode;
+  /**
+   * What the sandbox does with an answer on a disabled or read-only component that is not the
+   * default the form holds there (one the server can work out): `"refuse"` (default) blocks the
+   * submission with a `field.locked` error on the component, `"reset"` puts the default back
+   * before the answers are judged. Crosses the ABI inside the serialized context.
+   */
+  lockedAnswers?: WasmLockedAnswersMode;
   /**
    * What the run's log keeps: entries at this level and above, from the kernel's
    * own steps and from validators writing to `context.log`. Absent means `"warn"`, so a run

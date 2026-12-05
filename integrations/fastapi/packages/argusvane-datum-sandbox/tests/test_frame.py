@@ -66,6 +66,7 @@ REFUSED = [
     ("an end marker inside the answer", frame(b"{}" + E + b"{}")),
     ("marker overlap attempt", S + b"\n" + B + b"\n" + E + b"datum:" + N.encode() + b":end@@\n"),
     ("markers sharing their at-signs", S[:-2] + B + b"{}" + E),
+    ("begin and end sharing their at-signs", S + b"\n" + B[:-2] + E + b"\n"),
     ("stray before", b"INJECTED\n" + frame()),
     ("stray between", S + b"\nX\n" + B + b"\n{}\n" + E + b"\n"),
     ("stray after", frame() + b"x"),

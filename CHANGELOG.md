@@ -10,6 +10,74 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
 
 ## [Unreleased]
 
+### Security
+
+- The validation program no longer accepts a row whose index a double cannot hold exactly
+  (`items[9007199254740993].sku`): it was read back as another row's, so every check on its cells read nothing and
+  the forged values were stored. An entry index is at most nine digits; a longer one is an unknown key and is dropped.
+- A number field's answer must be a finite JSON number. A numeral sent as text (`"12"`, `"1e400"`) now raises
+  `number`: a numeric string dodged `=` and `!=` in rules (`rating = 1` did not hold for `"1"`), and a numeral too
+  large for a double read as no number at all, so `amount > 10000` did not hold for the largest amount there is.
+  Configured bounds may still be written as numerals. A host that prefills, imports or restores a number answer as
+  text must send a number (ADR 0122 is amended).
+- A lone checkbox's answer must be `true` or `false`; anything else raises the new code `checkbox`.
+- An answer on a field the form holds disabled or read-only (`disabled`, `readOnly`, `enabledWhen`, `readonlyWhen`,
+  or an ancestor), outside a repeating section, not a calculation and with a default that reads no answers, must
+  hold that default: the server refuses a submission that changed it with `field.locked`. The new host setting
+  `lockedAnswers` (`datum.host.locked-answers` on Spring Boot, `datum.host.locked_answers` on FastAPI,
+  `settings.validation.lockedAnswers` in `@argusvane/datum-submissions`) puts the defaults back instead with
+  `"reset"`; the default is `"refuse"`.
+- A file answer whose `storage` is not the field's configured storage raises `file.storage`; the PDF renderer also
+  leaves such an upload out, and hands the template resolver a second argument, `{ kind: "upload", componentId }`.
+  A submitter could otherwise name `storage: "url"` and a `ref` of the host's own, and get that file fetched and
+  embedded in the PDF.
+- An answer can no longer reorder the author's text in a PDF: every invisible direction character is stripped from
+  answers (marks and balanced isolates too), and each answer is laid out as an isolate.
+- PDF images are refused with `image.invalid` above 25 megapixels, or past 100 megapixels in one document, before
+  they are decoded: a 4 KB PNG could decode to hundreds of megabytes.
+- A password is shown as the mask in a print header or footer slot, in the read-only render model's
+  `displayValue`, in Datum's live text box (now `type="password"`, typed or read-only), in a PDF template field
+  mapped by `component`, `path` or `expression`, and in the PDF/A-3 `answers.json` data attachment.
+- `verifyRegistration` requires the reported public key to equal the key in the attested credential data, byte for
+  byte, and its algorithm to match, as the Spring Boot verifier does. ES256 signatures must be strict DER.
+- `verifyWebAuthnSubmission` takes `expectedScope` (default `"envelope"`) and `expectedStatement`; a signature
+  under another scope, or covering other words, is invalid (`checks.scope`, `checks.statement`). A `values`
+  signature names no form, so it verified on a submission of any form whose answers matched. Pass your form's
+  `signing-scope` when it is not `envelope`.
+- `validate-url` and the `draft-store` URL store refuse redirects, so an open redirect on the page's origin cannot
+  carry the answers to another origin.
+- The PIV signing agent signs only the CMS signed attributes of a PDF signature (one contentType of id-data and one
+  SHA-256 messageDigest), and refuses anything else before it asks for the PIN. Its dialog shows the digest being
+  signed and marks the page's title and reason as the page's words.
+- PDF attachments are also refused by `.chm`, `.url`, `.desktop`, `.command`, `.scf`, `.appref-ms`, `.application`,
+  `.msc`, `.xll`, macro-enabled Office, `.py`, `.shtml`, `.webarchive`, disk-image and shortcut names, with
+  invisible padding stripped first, and as a Windows executable wherever its header points.
+- An unknown `certify` value is an error instead of an approval signature with no lock, and an `undefined`
+  signature override no longer erases the layout's `certify`, `timestamp` or `required`.
+
+### Fixed
+
+- A recheck while every validation slot is taken no longer marks a healthy sandbox runtime down (Spring Boot and
+  FastAPI); it stays up and reports that it was not rechecked.
+- The Java frame reader refuses a frame whose markers share their `@@` instead of throwing; the memory stop is read
+  only from QuickJS's own first line, as on FastAPI; the depth guard measures a context journey given as a list or
+  a `{journeys: […]}` wrapper; and a public copy that still holds a `server-secret` rule is never served.
+- FastAPI refuses a JSON body that names a charset other than UTF-8 (415), as Spring Boot does.
+- A runaway field `pattern` is no longer written to the browser's own `pattern` attribute, where the browser ran it
+  on every change of the value.
+- An `html` block's ids, its in-page links and its cells' `headers` are written under the block's id
+  (`<component>--<id>`), and a chrome `html` part's under `chrome-<part>--`, so an author's `<h2 id="email">` can
+  no longer take the `email` field's label.
+- A checkboxes answer with an entry that is not text no longer crashes printing or the Check answers page.
+- An option whose value is `""` is no longer drawn chosen on an unanswered radio or select.
+- A text box drawn for a number no longer reads `0x10`, `0b101` or `0o17` as numbers.
+- A design system's stylesheet stays adopted when the form is mounted again while it is still loading, and a
+  redirected stylesheet resolves its imports and `url()`s against where it was served.
+- Grid row buttons do nothing while a submission is in flight, and a second press acts on the same row.
+- The `ruled` PDF rendition draws every line of an answer instead of the first.
+- A `__proto__` key in a PDF style or components map, or a container whose id is `__proto__`, no longer replaces
+  the result's prototype.
+
 ## [0.2.0] - 2026-12-04
 
 ### Security

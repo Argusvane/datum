@@ -9,7 +9,13 @@ import { messageOf } from "../core/thrown.js";
 // ── Fetching and composing a sheet's text ──────────────────────────────────────────────────
 
 /** Fetched text by `(url, integrity)`, with its `url()`s resolved: never fetched twice on a page. */
-const fetchedTexts = new Map<string, Promise<string>>();
+/** A fetched sheet's text and the address it was finally served from, after any redirect. */
+interface FetchedText {
+  text: string;
+  base: string;
+}
+
+const fetchedTexts = new Map<string, Promise<FetchedText>>();
 
 export const keyOf = (...parts: ReadonlyArray<string | undefined>): string =>
   parts.map((part) => part ?? "").join("\u0000");
@@ -17,7 +23,7 @@ export const keyOf = (...parts: ReadonlyArray<string | undefined>): string =>
 /** The deepest `@import` chain followed; a deeper one is an error, not a silent cut. */
 const IMPORT_DEPTH = 16;
 
-async function fetchText(address: string, integrity: string | undefined, importedBy?: string): Promise<string> {
+async function fetchText(address: string, integrity: string | undefined, importedBy?: string): Promise<FetchedText> {
   const what = importedBy === undefined ? `Stylesheet ${address}` : `Stylesheet ${address} (imported by ${importedBy})`;
   if (typeof fetch !== "function") {
     throw new AssetLoadError(`${what} could not be fetched: this page has no fetch().`, address);
@@ -35,14 +41,16 @@ async function fetchText(address: string, integrity: string | undefined, importe
   if (!response.ok) {
     throw new AssetLoadError(`${what} answered ${response.status}.`, address);
   }
+  // A redirected sheet's relative addresses are relative to where it was served, as a <link>'s are.
+  const base = typeof response.url === "string" && response.url !== "" ? response.url : address;
   try {
-    return resolveUrls(await response.text(), address);
+    return { text: resolveUrls(await response.text(), base), base };
   } catch (thrown) {
     throw new AssetLoadError(`${what} could not be read (${messageOf(thrown)}).`, address);
   }
 }
 
-function fetchedText(address: string, integrity: string | undefined, importedBy?: string): Promise<string> {
+function fetchedText(address: string, integrity: string | undefined, importedBy?: string): Promise<FetchedText> {
   const key = keyOf(address, integrity);
   let text = fetchedTexts.get(key);
   if (!text) {
@@ -302,7 +310,7 @@ export async function composedCss(
   integrity: string | undefined,
   chain: readonly string[] = []
 ): Promise<string> {
-  const text = await fetchedText(address, integrity, chain[chain.length - 1]);
+  const { text, base } = await fetchedText(address, integrity, chain[chain.length - 1]);
   const { prelude, imports, rest } = leadingImports(text);
   if (imports.length === 0) {
     return text;
@@ -318,7 +326,7 @@ export async function composedCss(
         return item.layer;
       }
       const { target, conditions } = item;
-      const imported = absolute(target, address);
+      const imported = absolute(target, base);
       if (onChain.includes(imported)) {
         return "";
       }

@@ -9,8 +9,8 @@ import type { ValidationContext } from "./contracts.js";
  * declarations, inline literals, no module constants, no `Date` (the sandbox has none) and
  * nothing locale-sensitive. {@link ANSWER_KIND_FUNCTIONS} lists them for the kernel.
  *
- * Only the built-in `number`, `date`, `text` and `textarea` types are checked — what the markup
- * draws as a number box, a date control or a text box — and a number's or a date's declared
+ * Only the built-in `number`, `date`, `text`, `textarea` and `checkbox` types are checked —
+ * what the markup draws as a number box, a date control, a text box or a lone checkbox — and a number's or a date's declared
  * bounds (`min` / `max`). Every function takes the definition's `kinds` map as an optional last
  * argument and reads the type through it (`kernelKindBase`, `component-kinds.ts`): a plugin's or
  * a binding's type mapped to `date` is checked as a date; one the map does not name is not
@@ -32,23 +32,22 @@ export type DatePart = "day" | "month" | "year";
 export type FieldInputState = NonNullable<ValidationContext["inputStates"]>[string];
 
 /**
- * A number answer: a finite number, or a string that is a plain decimal numeral once trimmed
- * (`12`, `-3.5`, `1e3`, `.5`) — as host prefill, imports and draft files carry one. Anything
- * else is not: `1,000`, `0x10`, `Infinity`, `12 kg`, a boolean, a list, an object.
- *
- * A string is judged by its spelling alone, never by the value an engine parses it to: engines
- * round a numeral near the largest double differently (V8 reads some 309-digit numerals as
- * `Infinity` where QuickJS reads the largest finite double), and the verdict must be the same on
- * every host. So a numeral too large for a double (`1e999`) passes as a numeral.
+ * A number answer: a finite JSON number, and nothing else. A numeral sent as text (`"12"`,
+ * `"1e3"`) is not one: the rules compare a number field's answer as a number, and text there
+ * would dodge them (`rating = 1` is false for `"1"`, and a numeral past the double range such as
+ * `"1e400"` reads as no number, so `amount > 10000` would not hold for it). The browser's number
+ * box, the agent tools and the typed-answer reader all store a number.
  */
 export function kernelIsNumberAnswer(value: unknown): boolean {
-  if (typeof value === "number") {
-    return Number.isFinite(value);
-  }
-  if (typeof value !== "string") {
-    return false;
-  }
-  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(value.trim());
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * Whether `text` is a plain decimal numeral once trimmed (`12`, `-3.5`, `1e3`, `.5`): how a
+ * number field's declared bound (`configuration.min` / `max`) may be written, never an answer.
+ */
+export function kernelIsNumeral(text: string): boolean {
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text.trim());
 }
 
 /**
@@ -102,13 +101,14 @@ export function kernelIsDateAnswer(value: unknown): boolean {
 
 /**
  * The code a non-empty answer of a component of `type` raises for its kind — `"number"`,
- * `"date"` or `"text"` — or `null` when it is one, or the type has no kind check. `undefined`
+ * `"date"`, `"text"` or `"checkbox"` — or `null` when it is one, or the type has no kind check. `undefined`
  * is never an answer, so `kernelAnswerKindCode(type, undefined) !== null` says whether `type`
  * is checked.
  *
  * A `text` or `textarea` answer is a string: a number, a boolean, a list or an
  * object sent for one raises `text`, so a length limit or a pattern cannot be dodged by
- * sending another JSON type, and such a value is never stored.
+ * sending another JSON type, and such a value is never stored. A lone `checkbox` answer is
+ * `true` or `false`: anything else (`"yes"`, `5`, a record) raises `checkbox`.
  */
 export function kernelAnswerKindCode(type: string, value: unknown, kinds?: unknown): string | null {
   const base = kernelKindBase(type, kinds);
@@ -121,17 +121,31 @@ export function kernelAnswerKindCode(type: string, value: unknown, kinds?: unkno
   if (base === "text" || base === "textarea") {
     return typeof value === "string" ? null : "text";
   }
+  if (base === "checkbox") {
+    return value === true || value === false ? null : "checkbox";
+  }
   return null;
 }
 
 /**
  * Whether an answer of a component of `type` is of the wrong shape although it reads as empty:
- * an empty list sent for a `text` or `textarea`. `isEmptyValue` calls a list with
- * no item empty for every type, which would let `[]` through as "no answer" and be stored.
+ * an empty list sent for a `text` or `textarea`, or anything but a boolean or a blank text for a
+ * lone `checkbox`.
+ * `isEmptyValue` calls a list with no item empty for every type, and a checkbox not `true`
+ * unanswered, which would let `[]` or `"yes"` through as "no answer" and be stored.
  * `null` and `undefined` stay no answer.
  */
 export function kernelAnswerIsWrongShape(type: string, value: unknown, kinds?: unknown): boolean {
   const base = kernelKindBase(type, kinds);
+  if (base === "checkbox") {
+    // A blank text is no answer, as for every other type (a data-model export's blank).
+    return (
+      value !== undefined &&
+      value !== null &&
+      typeof value !== "boolean" &&
+      !(typeof value === "string" && value.trim() === "")
+    );
+  }
   return (base === "text" || base === "textarea") && Array.isArray(value);
 }
 
@@ -154,7 +168,7 @@ export function kernelAnswerBounds(
       if (typeof raw === "number") {
         return Number.isFinite(raw) ? raw : null;
       }
-      if (typeof raw === "string" && kernelIsNumberAnswer(raw)) {
+      if (typeof raw === "string" && kernelIsNumeral(raw)) {
         const parsed = Number(raw.trim());
         return Number.isFinite(parsed) ? parsed : null;
       }
@@ -177,9 +191,8 @@ export function kernelAnswerBounds(
  * The code a valid `number` or `date` answer raises for a bound it breaks:
  * `"number.min"` / `"number.max"` / `"date.min"` / `"date.max"`, or `null` when it is within
  * both (a bound itself is within, the comparison inclusive) or the type has none. A number
- * answer is read as the number its spelling gives (a numeral too large for a double reads as
- * infinite, so it is above any maximum), a date compared as text by code unit, which for two
- * real `YYYY-MM-DD` dates is their order. Call it only after {@link kernelAnswerKindCode}
+ * answer is a finite number, a date compared as text by code unit, which for two real
+ * `YYYY-MM-DD` dates is their order. Call it only after {@link kernelAnswerKindCode}
  * found the answer valid.
  */
 export function kernelAnswerBoundCode(
@@ -191,7 +204,7 @@ export function kernelAnswerBoundCode(
 ): string | null {
   const base = kernelKindBase(type, kinds);
   if (base === "number") {
-    const number = typeof value === "number" ? value : Number(String(value).trim());
+    const number = typeof value === "number" ? value : NaN;
     if (typeof min === "number" && number < min) {
       return "number.min";
     }
@@ -253,6 +266,7 @@ export function kernelIsEmptyValue(value: unknown, type: string, kinds?: unknown
 export const ANSWER_KIND_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelIsEmptyValue,
   kernelIsNumberAnswer,
+  kernelIsNumeral,
   kernelIsDateAnswer,
   kernelAnswerKindCode,
   kernelAnswerIsWrongShape,

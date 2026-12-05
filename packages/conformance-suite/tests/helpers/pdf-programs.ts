@@ -57,13 +57,18 @@ export function literalFilespecMutant(text: string): string | undefined {
 
 /**
  * A mutant that keeps bidi override controls in drawn text: the engine's `stripAnswerBidi`
- * (pdf-values.ts, bundled and minified) returns its input at once. Anchored on its stable
- * first statement, the control-character test, not on the minified names.
+ * (pdf-values.ts, bundled and minified) returns its input at once. Anchored on the class of
+ * direction characters it removes, not on the minified names.
  */
 export function bidiKeepingMutant(text: string): string | undefined {
-  const pattern = /function (\w+)\((\w+)\)\{if\(!\/\[\\u202A-\\u202E\\u2066-\\u2069\]\/\.test\(\2\)\)return \2;/;
+  const pattern =
+    /var (\w+)=\/\[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\]\/gu;function (\w+)\((\w+)\)\{return \3\.replace\(\1,""\)\}/;
   return pattern.test(text)
-    ? text.replace(pattern, (_m, fn: string, arg: string) => `function ${fn}(${arg}){return ${arg};`)
+    ? text.replace(
+        pattern,
+        (match, _class: string, fn: string, arg: string) =>
+          `${match.slice(0, match.indexOf("function"))}function ${fn}(${arg}){return ${arg}}`
+      )
     : undefined;
 }
 

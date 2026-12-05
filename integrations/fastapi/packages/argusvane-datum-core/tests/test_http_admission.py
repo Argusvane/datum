@@ -64,7 +64,27 @@ def test_a_missing_or_foreign_content_type_is_a_415(content_type: str | None) ->
 
 
 @pytest.mark.parametrize(
-    "content_type", ["application/json", "Application/JSON; charset=UTF-8", "application/json;charset=utf-8"]
+    "content_type",
+    [
+        "application/json; charset=utf-16",
+        "application/json; charset=iso-8859-1",
+        'application/json; charset="UTF-16LE"',
+        "application/json; foo=bar; charset=latin1",
+    ],
+)
+def test_a_json_content_type_naming_a_charset_but_utf8_is_a_415(content_type: str) -> None:
+    # JSON is UTF-8: another charset would be read as other text, so it is refused as the Spring host refuses it.
+    assert refusal(admit_json({"content-type": content_type}, Chunks(b"{}"), max_bytes=MIB)).answer.status == 415
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "application/json",
+        "Application/JSON; charset=UTF-8",
+        "application/json;charset=utf-8",
+        'application/json; charset="utf8"',
+    ],
 )
 def test_json_with_parameters_and_any_case_is_accepted(content_type: str) -> None:
     assert admit_json({"content-type": content_type}, Chunks(b'{"a":1}'), max_bytes=MIB) == {"a": 1}

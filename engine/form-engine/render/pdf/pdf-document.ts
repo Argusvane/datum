@@ -76,6 +76,11 @@ export interface PdfTextRun {
   link?: string;
   /** Applied by the kernel before shaping, so measurement and drawing agree. */
   transform?: "none" | "uppercase";
+  /**
+   * The run is an answer: the kernel lays it out as a bidi isolate (as if wrapped in FSI…PDI,
+   * the marks never drawn), so its direction cannot reorder the author's text around it.
+   */
+  isolate?: boolean;
 }
 
 export interface PdfBlockStyle {

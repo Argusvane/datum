@@ -442,7 +442,7 @@ function keepAttribute(tag: string, attribute: ParsedAttribute): boolean {
   return true;
 }
 
-function serializeTag(tag: ParsedTag): string {
+function serializeTag(tag: ParsedTag, idPrefix: string | undefined): string {
   // A link that opens a new tab never hands the page it came from to the tab it opens: the
   // author's own `rel` is rewritten to carry `noopener` and `noreferrer` whatever else it says,
   // and loses `opener`, which would give the new tab `window.opener` again.
@@ -450,6 +450,7 @@ function serializeTag(tag: ParsedTag): string {
   const attributes = tag.attributes
     .filter((attribute) => !(guardsLink && attribute.name === "rel"))
     .filter((attribute) => keepAttribute(tag.name, attribute))
+    .map((attribute) => (idPrefix === undefined ? attribute : prefixedReference(attribute, idPrefix)))
     .map((attribute) =>
       attribute.value === undefined
         ? ` ${attribute.name}`
@@ -502,6 +503,43 @@ function indexOfClose(html: string, name: string, from: number): number {
   return search.exec(html)?.index ?? -1;
 }
 
+/** How {@link sanitizeStaticHtml} writes the markup it keeps. */
+export interface StaticHtmlOptions {
+  /**
+   * Written before every `id` the author gave (`<prefix>--<id>`), and before what an in-page link
+   * (`href="#…"`) and a cell's `headers` name, so they still meet. The block shares its document
+   * with the form, and an author's `<h2 id="email">` would otherwise take the `email` field's id
+   * from it: its label, its error link and its descriptions would find the heading instead.
+   */
+  idPrefix?: string;
+}
+
+/** An attribute that names an id (`id`, a `#` link, `headers`), with `prefix` written before each id it names. */
+function prefixedReference(attribute: ParsedAttribute, prefix: string): ParsedAttribute {
+  const { name, value } = attribute;
+  if (value === undefined) {
+    return attribute;
+  }
+  if (name === "id") {
+    return { name, value: `${prefix}--${value}` };
+  }
+  if (name === "headers") {
+    return {
+      name,
+      value: value
+        .split(/[\t\n\f\r ]+/)
+        .filter((token) => token !== "")
+        .map((token) => `${prefix}--${token}`)
+        .join(" ")
+    };
+  }
+  if (name === "href") {
+    const fragment = /^[\t\n\f\r ]*#(.+)$/s.exec(value);
+    return fragment ? { name, value: `#${prefix}--${fragment[1]}` } : attribute;
+  }
+  return attribute;
+}
+
 /**
  * Author-written markup reduced to the allowlist above: unknown elements lose their tags but
  * keep their text, `script`-like elements lose their contents too, and every attribute that
@@ -512,7 +550,8 @@ function indexOfClose(html: string, name: string, from: number): number {
  * stray closing tag is dropped — so the block cannot break out of its wrapper and take the rest
  * of the form's markup with it.
  */
-export function sanitizeStaticHtml(html: string): string {
+export function sanitizeStaticHtml(html: string, options: StaticHtmlOptions = {}): string {
+  const idPrefix = options.idPrefix !== undefined && options.idPrefix !== "" ? options.idPrefix : undefined;
   if (typeof html !== "string" || html.length === 0) {
     return "";
   }
@@ -589,7 +628,7 @@ export function sanitizeStaticHtml(html: string): string {
       continue;
     }
 
-    out += serializeTag(tag);
+    out += serializeTag(tag, idPrefix);
     if (SELF_CLOSING_TAGS.has(tag.name)) {
       continue;
     }

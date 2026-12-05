@@ -16,7 +16,18 @@ describe("renderTemplateText", () => {
   it("substitutes form-scoped placeholders and keeps the text between them", () => {
     const rendered = renderTemplateText("Dear {{firstName}} {{ lastName }}, aged {{age}}: {{tags}}.", { values });
     expect(rendered.text).toBe("Dear Ada Lovelace, aged 36: x, y.");
-    expect(rendered.segments).toEqual([{ kind: "text", text: "Dear Ada Lovelace, aged 36: x, y." }]);
+    // Each placeholder's value is a segment of its own, an isolate when drawn.
+    expect(rendered.segments).toEqual([
+      { kind: "text", text: "Dear " },
+      { kind: "text", text: "Ada", isolate: true },
+      { kind: "text", text: " " },
+      { kind: "text", text: "Lovelace", isolate: true },
+      { kind: "text", text: ", aged " },
+      { kind: "text", text: "36", isolate: true },
+      { kind: "text", text: ": " },
+      { kind: "text", text: "x, y", isolate: true },
+      { kind: "text", text: "." }
+    ]);
     expect(rendered.unresolved).toEqual([]);
   });
 

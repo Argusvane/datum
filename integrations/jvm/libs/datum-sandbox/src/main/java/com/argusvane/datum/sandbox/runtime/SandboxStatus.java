@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
  * warm-up runs gave the expected verdict; DOWN with the reason otherwise; the slots in use.
  *
  * @param state where the runtime is
- * @param reason why it is DOWN (or why it is STARTING/STOPPED), else null
+ * @param reason why it is DOWN (or why it is STARTING/STOPPED); on a recheck's answer while UP, why the recheck could
+ *     not be made (every slot taken); else null
  * @param engine what the engine reports about itself: health shows its id ({@code engine}), version, mode
  *     ({@code panama}, {@code jffi}, {@code bytecode}, {@code unknown}), whether the PDF program can run on it
  *     ({@code pdfCapable}, from {@code pdfRunnable}), and its notes

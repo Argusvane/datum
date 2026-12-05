@@ -113,9 +113,15 @@ export class PdfAttachmentCollector {
   private readonly seen = new Map<string, Set<string>>();
   private used = 0;
 
+  /**
+   * `storageOf` names the storage a file field keeps its uploads in (its `configuration.storage`),
+   * by the field's id: an upload whose envelope names another storage is the person's choice, not
+   * the author's, and is never attached (nor handed to the host's resolver to fetch).
+   */
   public constructor(
     private readonly policy: PdfAttachmentPolicy,
-    private readonly warn: (warning: PdfWarning) => void
+    private readonly warn: (warning: PdfWarning) => void,
+    private readonly storageOf?: (componentId: string) => string | undefined
   ) {}
 
   public add(
@@ -126,6 +132,15 @@ export class PdfAttachmentCollector {
   ): void {
     const key = dedupeKey(file);
     if (this.seen.get(key.content)?.has(key.meta)) {
+      return;
+    }
+    const configured = this.storageOf?.(componentId);
+    if (configured !== undefined && file.storage !== configured) {
+      this.warn({
+        code: "attachment.unresolved",
+        message: `"${file.name}" from "${componentId}" is not attached: its storage "${file.storage}" is not the field's "${configured}".`,
+        componentId
+      });
       return;
     }
     // Executable, script and HTML content is never embedded.
@@ -226,7 +241,9 @@ export function enforceAttachmentBudget(
         typeof attachment.declaredSize === "number" && Number.isFinite(attachment.declaredSize)
           ? Math.max(0, attachment.declaredSize)
           : 0;
-      const message = `"${attachment.name}"${from} holds ${formatFileSize(actual)} but declares ${formatFileSize(declared)} (file.sizeMismatch).`;
+      // The real size stays out of the message: the bytes came from the host's storage, and a
+      // caller who chose the envelope must not learn the size of a file it cannot read.
+      const message = `"${attachment.name}"${from} does not hold the ${formatFileSize(declared)} it declares (file.sizeMismatch).`;
       if (fail) {
         throw new PdfKernelError("attachment_budget", message);
       }

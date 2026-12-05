@@ -69,9 +69,12 @@ describe("inspector model — validation messages row", () => {
       // Codes offered, never "used".
       "fileSize",
       "file.sizeMismatch",
+      "file.storage",
       "file",
       "fileCount",
       "text",
+      "checkbox",
+      "field.locked",
       "number",
       "number.min",
       "number.max",
@@ -135,9 +138,12 @@ describe("inspector model — validation messages row", () => {
       "maxFileSize",
       "fileSize",
       "file.sizeMismatch",
+      "file.storage",
       "file",
       "fileCount",
       "text",
+      "checkbox",
+      "field.locked",
       "number",
       "number.min",
       "number.max",
@@ -159,7 +165,7 @@ describe("inspector model — validation messages row", () => {
     const bareRow = bare.sections.flatMap((section) => section.fields).find((field) => field.control === "messages");
     expect(bareRow?.messagesEditor?.usedCodes).toEqual([]);
     // Every engine code, `rule` included.
-    expect(codesOf(bareRow?.messagesEditor?.engineCodes)).toHaveLength(22);
+    expect(codesOf(bareRow?.messagesEditor?.engineCodes)).toHaveLength(25);
   });
 });
 

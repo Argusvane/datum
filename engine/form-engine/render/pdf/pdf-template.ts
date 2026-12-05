@@ -23,7 +23,7 @@ import {
   type ResolvedPdfAreaDraw,
   type ResolvedPdfAreaField
 } from "../../core/schema/pdf-layout.js";
-import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadPaths, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
@@ -250,6 +250,17 @@ function componentValue(
   return formatted.empty ? null : formatted.text;
 }
 
+/** A fill value as written for a source that reads a secret answer: the mask for anything non-empty. */
+function maskedFill(value: PdfFillValue, masked: boolean): PdfFillValue {
+  if (!masked || value === null || typeof value === "boolean") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.some((entry) => entry.trim() !== "") ? PDF_ANSWER_MASK : value;
+  }
+  return value.trim() === "" ? value : PDF_ANSWER_MASK;
+}
+
 function modelIndexOf(context: FieldMappingContext): PdfModelIndex {
   return context.modelIndex ?? new PdfModelIndex(context.modelsById.values());
 }
@@ -307,7 +318,7 @@ function resolveBinding(
         });
         break;
       }
-      value = componentValue(model, binding, context, translator);
+      value = maskedFill(componentValue(model, binding, context, translator), isMaskedPdfAnswer(model));
       break;
     }
     case "path": {
@@ -323,6 +334,8 @@ function resolveBinding(
             : Array.isArray(raw)
               ? raw.map((entry) => stripAnswerBidi(scalarText(entry)))
               : formatPdfPlainValue(raw);
+      // A password's answer is never written back in clear, whatever source names it.
+      value = maskedFill(value, model !== undefined && isMaskedPdfAnswer(model));
       break;
     }
     case "template": {
@@ -363,6 +376,14 @@ function resolveBinding(
         break;
       }
       value = evaluateTemplateExpression(expression, ruleContext(context));
+      // An expression that reads a password's answer prints the mask, whatever it made of it.
+      value = maskedFill(
+        value,
+        kernelExprReadPaths(expression).some((path) => {
+          const read = modelIndexOf(context).at(path.startsWith("row.") ? path.slice(4) : path);
+          return read !== undefined && isMaskedPdfAnswer(read);
+        })
+      );
       break;
     }
     case "literal": {

@@ -65,6 +65,7 @@ from datum_sandbox.protocol import (
     compose_sandbox,
     declared_abis,
     freeze_snippet,
+    nothing_judged,
     pdf_program,
     sandbox_program,
 )
@@ -379,11 +380,15 @@ class DatumSandbox:
         Before a start (or after a stop) it changes nothing.
         """
         with self._lock:
+            note: str | None = None
             if self._state is SandboxState.READY:
-                self._reprove()
+                note = self._reprove()
             elif self._state is SandboxState.DOWN:
                 self._retry()
-            return self.status()
+            status = self.status()
+            if note is not None and status.state is SandboxState.READY:
+                return SandboxStatus(status.state, note, status.details)
+            return status
 
     def stop(self, *, deadline: float | None = None) -> None:
         """Close the engine (its runs end interrupted within the stop grace), then let the capture drain; then a no-op.
@@ -690,16 +695,33 @@ class DatumSandbox:
                     raise ProgramUnavailableError(f"The sandbox smoke run failed: {smoke.message}")
             return (time.perf_counter() - began) * 1000.0
 
-    def _reprove(self) -> None:
+    def _reprove(self) -> str | None:
+        """Prove a ready sandbox again; return why the recheck could not be made, or None.
+
+        A recheck that could not run at all (every slot taken, or the runtime stopping) proves nothing either way: the
+        sandbox stays ready on its last proof (the next run proves the ABI again, the probe being forgotten), and load
+        alone never takes a healthy runtime down.
+        """
         sandbox = self._sandbox
         if sandbox is None:  # pragma: no cover - ready always has a sandbox
-            return
+            return None
         self._probe.forget()
         try:
             self._prove(sandbox)
+        except SandboxError as error:
+            if not nothing_judged(error):
+                self._went_down(error, "recheck")
+                return None
+            logger.warning(
+                "the Datum runtime recheck was not made (%s); the runtime stays up on its last proof", error.message
+            )
+            return (
+                f"Not rechecked: {error.message} The runtime stays up on its last proof; recheck again when the"
+                " load has passed."
+            )
         except Exception as error:  # the runtime stays built; the next recheck builds it again
             self._went_down(error, "recheck")
-            return
+            return None
         self._pdf_probe.forget()
         try:
             self._bring_up_pdf(soft=True)
@@ -707,6 +729,7 @@ class DatumSandbox:
             self._pdf_kernel = None
             self._pdf_down = f"the PDF program could not be set up ({type(error).__name__})"
             logger.error("the PDF program failed its recheck (%s)", type(error).__name__)  # noqa: TRY400
+        return None
 
     def _retry(self) -> None:
         self._close_runtime()

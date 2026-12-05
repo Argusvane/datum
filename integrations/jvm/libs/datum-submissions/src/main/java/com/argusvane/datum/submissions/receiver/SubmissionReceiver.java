@@ -535,6 +535,11 @@ public final class SubmissionReceiver {
             parts.logLevel(logLevel);
             return part();
         }
+        /** {@code datum.host.locked-answers}. */
+        public Builder lockedAnswers(String lockedAnswers) {
+            parts.lockedAnswers(lockedAnswers);
+            return part();
+        }
 
         public Builder handler(SubmissionHandler handler) {
             parts.handler(handler);

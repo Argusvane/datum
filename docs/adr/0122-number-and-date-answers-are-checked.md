@@ -30,14 +30,9 @@ A number must be a number and a date must be a date, in the browser and on every
    year was typed in fewer than four digits, browser only (decision 7).
 
 2. **What passes.** An empty answer raises neither code: Required judges it. A number is a finite
-   number or a string that is a plain decimal numeral once trimmed; numeric strings pass so host
-   prefill, imports and drafts keep working. A date is exactly `YYYY-MM-DD` and real. No answer
-   is rewritten: this is validation only. A string is judged by its spelling alone, never by the
-   number an engine parses it to. Engines round a numeral near the largest double differently: V8
-   reads the 309-digit rounding midpoint as `Infinity`, QuickJS as the largest finite double. The
-   verdict must be the same on every host, so a numeral too large for a double ("1e999") passes as
-   a numeral, while a stored JS number must still be finite. The full list of what passes and
-   fails is in `docs/translation-support.md`, "Validation messages".
+   JSON number, nothing else (amended, see below; numeric strings used to pass). A date is exactly
+   `YYYY-MM-DD` and real. No answer is rewritten: this is validation only. The full list of what
+   passes and fails is in `docs/translation-support.md`, "Validation messages".
 
 3. **One reading on both sides.** The predicates live in `core/schema/answer-kinds.ts`:
    `kernelIsNumberAnswer`, `kernelIsDateAnswer` and `kernelAnswerKindCode(type, value)`. They
@@ -120,8 +115,8 @@ A number must be a number and a date must be a date, in the browser and on every
 
 ## Consequences
 
-- Text on a number field that is not a number is refused, by the browser and by every server
-  running a program that knows the check. Numeric strings pass.
+- Text on a number field is refused, by the browser and by every server running a program that
+  knows the check, a numeral sent as text included (since the amendment below).
 - An impossible date (31 February, day 45, a text month, a datetime string) is refused on both
   sides.
 - A cleared browser number box is empty, not 0, so Required fires.
@@ -132,3 +127,24 @@ A number must be a number and a date must be a date, in the browser and on every
   (`date` with `badInput`), optional or required.
 - A number or date component whose calculation yields something else (a string, say) is refused
   on both sides, as the kernel works the same value out.
+
+## Amendment: a number answer is a JSON number
+
+Decision 2 first let a number answer be a string holding a plain decimal numeral, judged by its
+spelling, so host prefill, imports and drafts could carry numerals as text. An audit of the
+validation program found two ways that let a forged body through checks the form makes:
+
+- **A numeral dodges `=` and `!=`.** The rules compare a number field's answer as it is stored, and
+  `=` is strict: `rating = 1` is false for `"1"`. A body sending `"1"` passed the number check and
+  turned off every field the rule shows or requires.
+- **A numeral past the double range reads as no number.** `"1e400"` passed by spelling, but the
+  evaluator reads it as `NaN`, and every ordering against `NaN` is false, so `amount > 10000` did
+  not hold for the largest amount of all.
+
+So a number answer is now a finite JSON number only (`kernelIsNumberAnswer`); a numeral sent as
+text raises `number` on both sides. A declared bound (`configuration.min` / `max`) may still be
+written as a numeral (`kernelIsNumeral`): that is the author's configuration, not an answer. The
+browser stores numbers already: its number box, a text box drawn for a number (decision 8, which
+stores the number it reads), the agent tools and the form-test language. A host that prefills,
+imports or restores answers must write a number field's answer as a number.
+

@@ -327,6 +327,29 @@ function bufferOf(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
+/** A public key as the COSE_Key (RFC 9052) attested credential data carries: EC2 on P-256 for ES256, RSA for RS256. */
+export async function coseKeyOf(publicKey: CryptoKey, algorithm: number, subtle: SubtleCrypto): Promise<Uint8Array> {
+  const jwk = await subtle.exportKey("jwk", publicKey);
+  return algorithm === COSE_ALGORITHM.RS256
+    ? cbor(
+        new Map<number, unknown>([
+          [1, 3],
+          [3, algorithm],
+          [-1, base64UrlToBytes(jwk.n!)],
+          [-2, base64UrlToBytes(jwk.e!)]
+        ])
+      )
+    : cbor(
+        new Map<number, unknown>([
+          [1, 2],
+          [3, algorithm],
+          [-1, 1],
+          [-2, base64UrlToBytes(jwk.x!)],
+          [-3, base64UrlToBytes(jwk.y!)]
+        ])
+      );
+}
+
 export async function createSoftwareAuthenticator(
   options: SoftwareAuthenticatorOptions = {}
 ): Promise<SoftwareAuthenticator> {
@@ -354,26 +377,7 @@ export async function createSoftwareAuthenticator(
     options,
     subtle
   );
-  const jwk = await subtle.exportKey("jwk", pair.publicKey);
-  authenticator.coseKey =
-    algorithm === COSE_ALGORITHM.RS256
-      ? cbor(
-          new Map<number, unknown>([
-            [1, 3],
-            [3, algorithm],
-            [-1, base64UrlToBytes(jwk.n!)],
-            [-2, base64UrlToBytes(jwk.e!)]
-          ])
-        )
-      : cbor(
-          new Map<number, unknown>([
-            [1, 2],
-            [3, algorithm],
-            [-1, 1],
-            [-2, base64UrlToBytes(jwk.x!)],
-            [-3, base64UrlToBytes(jwk.y!)]
-          ])
-        );
+  authenticator.coseKey = await coseKeyOf(pair.publicKey, algorithm, subtle);
   return authenticator;
 }
 

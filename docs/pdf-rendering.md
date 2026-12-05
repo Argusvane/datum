@@ -34,11 +34,11 @@ Every component type offers a few *renditions* and a default. The engine's own t
 
 | Type | Renditions (default first) |
 |---|---|
-| `text`, `email`, `tel`, `url`, `number`, `date`, `time`, `textarea` | `text` (label and answer), `field` (fillable in a viewer), `ruled` (blank line) |
+| `text`, `email`, `tel`, `url`, `number`, `date`, `time`, `textarea` | `text` (label and answer), `field` (fillable in a viewer), `ruled` (blank line; an answer is written one line to a rule, and one longer than the rules gets a rule for each further line) |
 | `checkbox`, `boolean` | `checkmark`, `field`, `text` |
 | `checkboxes` | `checklist` (every option, chosen ones ticked), `field`, `text` |
 | `select`, `multiselect`, `radio` | `text`, `field`, `checklist`, `ruled` (a stored answer no option lists — one from before the list changed, or one whose data source failed — prints after the options as a chosen item labelled by its value, in `checklist` and `field` alike) |
-| `password` (a host's or a plugin's type) | the generic set; its answer prints as `••••••••`, the review's mask, and a `field` widget is left empty |
+| `password` (a host's or a plugin's type) | the generic set; its answer prints as `••••••••`, the review's mask, and a `field` widget is left empty. The mask holds wherever the answer is written: a placeholder, a template field mapped by `component`, `path`, `template` or an `expression` that reads it, and the submission attachment |
 | `file` | `text`, `field`, `image` — and, apart from the rendition, *Attach uploaded files to the PDF* embeds the files themselves (see [Attachments](#attachments-uploaded-files)) |
 | `image` | `image` |
 | `html` | `text` |
@@ -1000,8 +1000,12 @@ since a template keeps its own intent. A theme's profile still applies when the 
 
 The **submission attachment** (`attachData` under `3b` / `3u`) is `{ form, layout, locale,
 values }` as stable-key JSON, `application/json`, `/AFRelationship /Data`, under the configured
-name and localized description (defaults `submission.json`, "Submission data"). Under part 2
-nothing is attached and `pdfa.attachments` says so. Uploaded files are attached the same way,
+name and localized description (defaults `submission.json`, "Submission data"). A password's
+answer is written as the mask, as on the page. Everything else is the raw submission: it carries
+every upload's envelope with its bytes, including files the attachment gate refused
+(`attachment.refusedType`) or the budget skipped (`attachment.skipped`), so whoever reads the
+attachment must treat it as untrusted data. Under part 2 nothing is attached and
+`pdfa.attachments` says so. Uploaded files are attached the same way,
 in any PDF — see [Attachments](#attachments-uploaded-files).
 
 Validation: `packages/pdf-kernel/tests/verapdf.test.ts` runs veraPDF on every fixture — every
@@ -1031,8 +1035,12 @@ size and whole content: every inline byte, or the same storage reference) howeve
 bindings draw it. Executable, script and HTML content is never embedded (`attachment.refusedType`,
 `refusedAttachmentType`, checked by the collector and again by the kernel): by the claimed type,
 by the file name's extension (`.exe`, `.msi`, `.bat`, `.cmd`, `.com`, `.scr`, `.ps1`, `.vbs`, `.js`,
-`.wsf`, `.hta`, `.jar`, `.sh`, `.html`, `.htm`, `.xhtml`, `.svgz` and their kin; an `.svg` is judged
-by its content) and by the bytes: an executable header, a shebang, a document opening with an HTML
+`.wsf`, `.hta`, `.jar`, `.sh`, `.html`, `.htm`, `.xhtml`, `.svgz`, `.chm`, `.url`, `.desktop`,
+`.command`, `.scf`, `.application`, `.msc`, `.xll`, macro-enabled Office files such as `.docm`,
+`.py`, `.webarchive`, disk images such as `.iso` and `.vhd`, `.settingcontent-ms` and their kin;
+an `.svg` is judged by its content; invisible padding in the name, such as a soft hyphen or a
+Hangul filler, is removed before the test) and by the bytes: an executable header (a Windows
+one wherever its `e_lfanew` points, the DOS header itself included), a shebang, a document opening with an HTML
 element, markup in the XHTML namespace under any prefix or root, XML whose internal DTD subset
 declares entities, an SVG carrying script — prose that merely mentions tags is kept; a collection drawn as a table formats its rows without rendering the fields in
 them, so a collection's descendants are walked when the collection itself is rendered, and the
@@ -1061,6 +1069,12 @@ storage keeps reaches the render model as its envelope and `renderFormPdf` resol
 `PdfServiceDependencies.templates` — the same resolver that serves templates and ICC profiles,
 keyed by storage kind (`createPdfTemplateResolver({ s3: fetchIt })`) — before the request; one
 the resolver cannot supply is dropped with `attachment.unresolved` (the component named). The
+resolver is told the file is an upload: `resolve(source, { kind: "upload", componentId })` (a
+`byStorage` function gets the same second argument), where a template or a profile comes with no
+context, so a resolver that serves both can keep a person's upload away from the author's assets.
+An upload is only resolved from the storage its field names (`configuration.storage`, `base64`
+by default): an envelope that names another storage is the submitter's choice, not the author's,
+and is left out with `attachment.unresolved`, never fetched. The
 program cannot fetch, so an unresolved envelope reaching it through the `document` op warns the
 same way.
 
@@ -1071,7 +1085,8 @@ file's decoded bytes (`enforceAttachmentBudget`), and the kernel does the same o
 embeds, so a submitter who under-declares a stored file's size cannot slip it past. A resolved
 file whose bytes disagree with the size its envelope declared — any byte more, or fewer by more
 than 1 % and 1 KiB — is left out with `file.sizeMismatch`, as inline bytes well past their
-declared size are. The resolved entry keeps the envelope's `size` as `declaredSize`, and the
+declared size are. For a resolved file the warning names the declared size only, never the real
+one. The resolved entry keeps the envelope's `size` as `declaredSize`, and the
 document model and the fill plan carry the policy in force as `attachmentPolicy`, which the
 kernel reads; a host that resolves the envelopes itself between `build` and `render` keeps both.
 The layout sets the budget:
@@ -1192,7 +1207,7 @@ are sealed — the policy is authoring; the certificates and the key are the hos
 | Key | Meaning |
 |---|---|
 | `field` | the `pdf-signature` block's field name (or a template's own signature field) the signature lands in; empty: a field of its own, at the bottom of the last page |
-| `certify` | `"noChanges"` (DocMDP P=1: any later change breaks it — the server's record), `"formFilling"` (P=2: fields may still be filled and further signatures added), `"annotations"` (P=3), or `false` / absent for an approval signature. A certification must be the document's first signature |
+| `certify` | `"noChanges"` (DocMDP P=1: any later change breaks it — the server's record), `"formFilling"` (P=2: fields may still be filled and further signatures added), `"annotations"` (P=3), or `false` / absent for an approval signature. Any other value (`true`, `"FormFilling"`) is refused with the `signature` code, never read as an approval signature. A certification must be the document's first signature. A host's override key that is present but `undefined` leaves the layout's setting as it is |
 | `reason`, `location`, `contactInfo`, `name` | what the signature says about itself (the reason localized in the document's language; the name defaults to the certificate's common name) — in the signature dictionary, covered by the byte range |
 | `commitment` | what the signer *means* by signing (ADR 0062): `type` is a CAdES commitment type (`id-aa-ets-commitmentType`) — `approval`, `origin`, `receipt`, `delivery`, `sender`, `creation` — and `statement` free text the signer supplied, carried as a qualifier under a Datum OID; both are signed attributes the key itself covers (`reason` sits in the signature dictionary, covered by the byte range, and is not a signed attribute); `complete` recomputes the attributes with its own `commitment`, so a statement or type changed between `sign` and `complete` is caught by `toBeSignedDigest` when `complete` carries it; `verify` reports them back as `commitment`. |
 | `subFilter` | `ETSI.CAdES.detached` (default) or `adbe.pkcs7.detached`, the older Adobe profile with a signingTime attribute |
@@ -1252,11 +1267,21 @@ page may reach loopback at all is the browser's decision (Chrome asks once per s
 makes its first call to the agent from a click, never on load. One signature at a time (`busy`
 for a second one while the first waits on the dialog); reads still answer meanwhile.
 
-The PIN or passphrase is asked in the operating system's own dialog, which names the requesting
-origin as read from the request header, the document's title, id and field when the page gave
-them, the reason the page supplied (the request context's `reason`: the signature's reason or
-commitment statement, shown as *You are signing: …*), the certificate's subject and slot (`(file signer.p12)` for a file) and a prefix of the
-digest being signed: the consent step for each signature. The text reaches the dialog through
+The agent signs only CMS signed attributes: before the card is touched or the dialog opens it
+parses `toBeSigned` as strict DER and refuses with `bad_request` anything that is not one `SET OF
+Attribute` with exactly one `contentType` (id-data) and exactly one `messageDigest` (an `OCTET
+STRING` as long as the algorithm's digest, 32 bytes for SHA-256), no attribute type twice and
+nothing after the set. Other attributes (signing-certificate-v2, signingTime, commitment-type)
+pass. So an allowed origin, or a script injected into one, cannot use the key to sign arbitrary
+bytes, only a CMS signature over some content's digest.
+
+The PIN or passphrase is asked in the operating system's own dialog. It shows, as the agent's own
+facts, the requesting origin as read from the request header, the PDF digest read out of the
+`messageDigest` attribute (in full, grouped hex) and the certificate's subject and slot (`(file
+signer.p12)` for a file). The document's title, id and field and the statement the page supplied
+(the request context's `reason`: the signature's reason or commitment statement) follow under *As
+described by `<origin>` (not checked by the agent)*, each flattened to one line: the consent step
+for each signature. The text reaches the dialog through
 environment variables or argv, never spliced into a script. With no graphical prompt the agent
 falls back to `getpass` in its own terminal (`--terminal-pin` forces that). The secret is deleted
 right after use and never logged. A key with no passphrase does not sign silently once the origin

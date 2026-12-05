@@ -1104,6 +1104,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       locale: envelope.submission.locale,
       ...(options.document !== undefined ? { document: options.document } : {}),
       unknownFields: settings.validation.unknownFields,
+      ...(settings.validation.lockedAnswers === "reset" ? { lockedAnswers: "reset" as const } : {}),
       ...(settings.validation.logLevel ? { logLevel: settings.validation.logLevel } : {}),
       ...(optionSnapshot !== undefined ? { optionSnapshot } : {}),
       ...(journey ? { journey } : {}),

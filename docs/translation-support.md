@@ -856,10 +856,10 @@ Codes beyond these come from the application: what its server answers for a fiel
 If nothing anywhere words a code, the raw error message (or the code itself) is shown.
 
 **Numbers and dates** (ADR 0122). A non-empty answer on a number field raises `number` unless it is
-a finite number or a text that is a plain decimal numeral once trimmed (`12`, `-3.5`, `1e3`, `.5`);
-"1,000", "0x10", "Infinity", "12 kg", a boolean, a list and an object do not pass. The text is
-judged by its spelling alone, never by the number an engine reads it as, so every host agrees: a
-numeral too large for a double ("1e999") passes. A date must be exactly `YYYY-MM-DD`, years 0001 to
+a finite JSON number; a numeral sent as text ("12", "1e3"), "1,000", "Infinity", "12 kg", a boolean,
+a list and an object do not pass. (A numeral as text used to pass; the rules compare a number as it
+is stored, so `rating = 1` was false for "1".) A lone checkbox's answer must be `true` or `false`;
+anything else raises `checkbox`. A date must be exactly `YYYY-MM-DD`, years 0001 to
 9999, a month 01 to 12 and a day the month has (Gregorian leap years); a datetime text, "2026-2-3"
 and a number raise `date`. An empty answer raises neither code, since Required judges it, and
 nothing is rewritten. Both checks apply to the built-in number and date types only (a plugin's
@@ -885,8 +885,8 @@ and a fraction after the locale's decimal mark, or "." where "." is not the loca
 mark ("1,250,000" and "1 000" in English, "1 000,5" and "2,5" in French); digits grouped in other
 sizes ("1,5" in English), or under a first group led by a zero ("0,500" in English, "0.500" in
 German), are not a number, and a plain numeral reads as itself, so a text box
-drawn for a number stores what `Number()` parses ("0x10" is stored as 16, "0b11" as 3, "0o17" as
-15). A month reads as its name, the locale's short form or three or more letters only one month
+drawn for a number stores the decimal numeral it reads ("1e3" as 1000; "0x10", "0b11" and "0o17"
+are not decimal numerals, so they are kept as typed and raise `number`). A month reads as its name, the locale's short form or three or more letters only one month
 starts with, in the form's language or English (the Gregorian calendar's names, whatever calendar
 the locale uses by default, so Persian reads "مارس" and not "اسفند"), ignoring case, accents and a closing full stop
 ("Feb", "Sept.", "fevrier"), and is stored as the month's number; a select month is unchanged, and

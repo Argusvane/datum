@@ -14,6 +14,7 @@ import {
   type WebAuthnClientData
 } from "../../core/submission/webauthn-assertion.js";
 import { parseAuthenticatorData, type AuthenticatorFlags } from "./authenticator-data.js";
+import { coseKeySpkiAt, type CoseKeySpki } from "./cose-key.js";
 import { WebAuthnError } from "./errors.js";
 import type { WebAuthnRegistrationResult } from "./registration.js";
 import { coseAlgorithmOfSpki, meetsKeyPolicy, readSpki } from "./spki.js";
@@ -51,7 +52,11 @@ export interface RegistrationVerdict {
     attestedCredential: boolean;
     /** The credential id in the authenticator data is the record's `id`. */
     credentialId: boolean;
-    /** The record's `publicKey` is ES256 on P-256 or RS256 of at least 2048 bits, and its `algorithm` (when given) is the key's. */
+    /**
+     * The record's `publicKey` is ES256 on P-256 or RS256 of at least 2048 bits, it is the COSE
+     * key the attested credential data carries (byte for byte, as SPKI), and its `algorithm`
+     * (when given) is that key's.
+     */
     publicKey: boolean;
   };
   flags: AuthenticatorFlags;
@@ -74,11 +79,29 @@ function attestedCredentialId(authenticatorData: Uint8Array): Uint8Array | undef
 }
 
 /**
+ * The credential public key after the id, as SPKI; `undefined` when it is not a key this site
+ * takes, or when anything but an extensions map (the ED flag) follows it.
+ */
+function attestedCredentialKey(
+  authenticatorData: Uint8Array,
+  credentialId: Uint8Array,
+  extensionData: boolean
+): CoseKeySpki | undefined {
+  const key = coseKeySpkiAt(authenticatorData, 37 + 16 + 2 + credentialId.length);
+  return key !== undefined && (extensionData || key.end === authenticatorData.length) ? key : undefined;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, index) => byte === b[index]);
+}
+
+/**
  * A relying party's checks over a registration (WebAuthn §7.1, attestation `none`): type
  * `webauthn.create`, the challenge it handed out, an allowed origin, no cross-origin frame, the
  * rpId hash, user presence (and verification when required), consistent backup flags, the AT
  * flag, the credential id in the authenticator data equal to the record's id, and a public key
- * the policy accepts (ES256 on P-256, RS256 of at least 2048 bits). Never throws for a failed
+ * the policy accepts (ES256 on P-256, RS256 of at least 2048 bits) that is the attested
+ * credential key byte for byte, as the JVM verifier holds it. Never throws for a failed
  * check — the verdict says which one; throws a `protocol` {@link WebAuthnError} only when the result cannot be
  * read (no authenticator data, bad base64url or JSON). The public key is the record's
  * (`getPublicKey()`), which nothing signs under `none` attestation: these checks bind the
@@ -114,6 +137,10 @@ export function verifyRegistration(
   }
   const rpIdHash = sha256(new TextEncoder().encode(options.rpId));
   const credentialId = parsed.flags.attestedCredentialData ? attestedCredentialId(authenticatorData) : undefined;
+  const attestedKey =
+    credentialId !== undefined
+      ? attestedCredentialKey(authenticatorData, credentialId, parsed.flags.extensionData)
+      : undefined;
   const checks: RegistrationVerdict["checks"] = {
     type: clientData.type === "webauthn.create",
     challenge: clientData.challenge === expectedChallenge,
@@ -125,7 +152,7 @@ export function verifyRegistration(
     backupState: parsed.flags.backupEligible || !parsed.flags.backedUp,
     attestedCredential: parsed.flags.attestedCredentialData,
     credentialId: credentialId !== undefined && bytesToBase64Url(credentialId) === result.id,
-    publicKey: acceptedKey(result.publicKey, result.algorithm)
+    publicKey: acceptedKey(result.publicKey, result.algorithm, attestedKey)
   };
   const failed = (Object.keys(checks) as Array<keyof RegistrationVerdict["checks"]>).find((key) => !checks[key]);
   return {
@@ -137,9 +164,16 @@ export function verifyRegistration(
   };
 }
 
-/** Whether the record's SPKI meets the key policy under its algorithm, or under the one its key type implies. */
-function acceptedKey(publicKey: string | undefined, algorithm: number | undefined): boolean {
-  if (!publicKey) {
+/**
+ * Whether the record's SPKI is the attested credential key, byte for byte, and meets the key
+ * policy under its algorithm, or under the one its key type implies.
+ */
+function acceptedKey(
+  publicKey: string | undefined,
+  algorithm: number | undefined,
+  attested: CoseKeySpki | undefined
+): boolean {
+  if (!publicKey || attested === undefined) {
     return false;
   }
   let spki: Uint8Array;
@@ -150,7 +184,8 @@ function acceptedKey(publicKey: string | undefined, algorithm: number | undefine
   }
   const implied = coseAlgorithmOfSpki(spki);
   return (
-    implied !== undefined &&
+    sameBytes(spki, attested.spki) &&
+    implied === attested.algorithm &&
     (algorithm === undefined || algorithm === implied) &&
     meetsKeyPolicy(readSpki(spki), implied)
   );
@@ -168,5 +203,6 @@ const REGISTRATION_REASONS: Record<keyof RegistrationVerdict["checks"], string> 
   backupState: "the authenticator reports a backed-up credential that is not backup eligible",
   attestedCredential: "the authenticator data carries no attested credential (AT flag unset)",
   credentialId: "the credential id in the authenticator data is not the credential's id",
-  publicKey: "the public key is not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits)"
+  publicKey:
+    "the public key is not the attested credential key, or not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits)"
 };

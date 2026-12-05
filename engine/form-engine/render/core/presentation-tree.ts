@@ -549,6 +549,7 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
           return {
             index,
             key: stableKey ?? `${rows.collectionPath}[${index}]`,
+            ...(entryKey !== undefined ? { rowKey: entryKey } : {}),
             label,
             cells,
             canRemove: actions.remove && !locked && count > minRows,

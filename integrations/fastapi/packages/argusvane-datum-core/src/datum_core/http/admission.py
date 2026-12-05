@@ -85,6 +85,23 @@ def _media_type(value: str | None) -> str:
     return "" if value is None else value.partition(";")[0].strip().lower()
 
 
+def _foreign_charset(value: str | None) -> bool:
+    """Whether a JSON `Content-Type` names a charset but UTF-8: JSON is UTF-8, another would be read as other text."""
+    if value is None:
+        return False
+    media_type, _, parameters = value.partition(";")
+    media_type = media_type.strip().lower()
+    if media_type != "application/json" and not (
+        media_type.startswith("application/") and media_type.endswith("+json")
+    ):
+        return False
+    for parameter in parameters.split(";"):
+        name, _, given = parameter.partition("=")
+        if name.strip().lower() == "charset" and given.replace('"', "").strip().lower() not in {"utf-8", "utf8"}:
+            return True
+    return False
+
+
 def check_request_headers(
     headers: Mapping[str, str],
     *,
@@ -94,10 +111,12 @@ def check_request_headers(
 ) -> Refused | None:
     """Refuse before reading, or return `None`.
 
-    415 for a `Content-Type` outside `media_types`, 400 for a `Content-Length` that is not a whole number, 413 for one
-    over `max_bytes`. Parameters (`; charset=utf-8`) and case are ignored in the media type.
+    415 for a `Content-Type` outside `media_types`, or a JSON one that names a charset but UTF-8 (as the Spring host
+    refuses it), 400 for a `Content-Length` that is not a whole number, 413 for one over `max_bytes`. Case is ignored in
+    the media type, and parameters but a JSON type's charset.
     """
-    if _media_type(header(headers, "Content-Type")) not in {name.lower() for name in media_types}:
+    content_type = header(headers, "Content-Type")
+    if _media_type(content_type) not in {name.lower() for name in media_types} or _foreign_charset(content_type):
         return _refuse(
             _UNSUPPORTED_MEDIA_TYPE,
             "unsupported_media_type",

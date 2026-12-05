@@ -99,7 +99,6 @@ describe("the vector catalogue", () => {
       "ABI-04",
       "ISO-02",
       "ISO-08",
-      "FIL-02",
       "CTX-04",
       "CAN-05",
       "CAN-06",

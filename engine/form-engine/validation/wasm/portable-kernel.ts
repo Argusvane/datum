@@ -233,6 +233,7 @@ import {
   kernelCollectionOwners,
   kernelReadMayBeWithheld,
   kernelRecomputeCalculations,
+  kernelLockedAnswers,
   KERNEL_RULE_FUNCTIONS
 } from "./kernel/rules.js";
 export {
@@ -244,7 +245,8 @@ export {
   kernelRuleRowBound,
   kernelCollectionOwners,
   kernelReadMayBeWithheld,
-  kernelRecomputeCalculations
+  kernelRecomputeCalculations,
+  kernelLockedAnswers
 };
 import {
   kernelClientDerived,
@@ -563,6 +565,18 @@ export type KernelValidationError = ValidationResult["errors"][number];
  */
 export type KernelUnknownFieldsMode = "strip" | "keep" | "reject";
 
+/**
+ * What the kernel does with an answer sent for a locked component (disabled or read-only, with
+ * a default the server can work out) that is not the answer the form holds there
+ * (`kernelLockedAnswers`) — a per-run choice carried in the serialized context
+ * (`WasmSubmissionContext.lockedAnswers`):
+ * - `"refuse"` (default): each such answer blocks the run with a `field.locked` error on its
+ *   component.
+ * - `"reset"`: each is replaced by the form's answer (dropped when the default comes to none)
+ *   before the answers are folded and judged, and the run says so in its log.
+ */
+export type KernelLockedAnswersMode = "refuse" | "reset";
+
 /** What a kernel validator is handed: the context, the schema, and the run log to write to. */
 export type KernelValidatorContext = ValidationContext & { form?: ComponentNode; log: ValidationLog };
 
@@ -779,6 +793,7 @@ export function runKernel(
   context: ValidationContext & {
     form?: ComponentNode;
     unknownFields?: KernelUnknownFieldsMode;
+    lockedAnswers?: KernelLockedAnswersMode;
     logLevel?: ValidationLogThreshold;
     journey?: Journey;
     page?: string;
@@ -1216,7 +1231,48 @@ export function runKernel(
     }
     // The fold logs only what it changed — a journey's path, answers withheld, a fold that
     // would not settle — so a run over a form with neither says what it always said.
-    const fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
+    let fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
+    // Answers on locked components that are not the form's: refused, or under `reset` put back
+    // to the form's and folded again, so no rule reads the answer that was sent. One that is
+    // still not the form's after that (a reset that unlocked or locked another) is refused.
+    let locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared);
+    if (locked.length > 0 && context.lockedAnswers === "reset") {
+      const reset: Record<string, unknown> = kernelRecord() as Record<string, unknown>;
+      for (const key of Object.keys(values)) {
+        reset[key] = values[key];
+      }
+      for (const entry of locked) {
+        if (entry.expected === undefined) {
+          delete reset[entry.path];
+        } else {
+          reset[entry.path] = entry.expected;
+        }
+      }
+      log.info("answers on locked components reset to the form's", {
+        fields: locked.map(function (entry: { path: string }): string {
+          return entry.path;
+        })
+      });
+      values = reset;
+      fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
+      locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared);
+    }
+    for (const entry of locked) {
+      errors.push({
+        code: "field.locked",
+        componentId: entry.componentId,
+        path: entry.path,
+        stage: "field-constraints",
+        source: "wasm"
+      });
+    }
+    if (locked.length > 0) {
+      log.info("answers on locked components refused", {
+        fields: locked.map(function (entry: { path: string }): string {
+          return entry.path;
+        })
+      });
+    }
     effective = fold.effective;
     foldTrace = fold.trace;
     clientDerived = fold.clientDerived;

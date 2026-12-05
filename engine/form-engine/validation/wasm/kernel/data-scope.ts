@@ -387,17 +387,19 @@ export function kernelKnownValuePaths(root: ComponentNode): Record<string, true>
 
 /**
  * A submitted key's shape as {@link kernelKnownKeyShapes} writes it: each entry index —
- * digits with no leading zero, as the runtime writes them (`[0]`, `[12]`) — as `[]`.
+ * digits with no leading zero, as the runtime writes them (`[0]`, `[12]`) — as `[]`. At most nine
+ * digits: an index a double cannot hold exactly (`[9007199254740993]`) would be read back as
+ * another row's, and the checks on its cells would read nothing.
  * `undefined` for a key with any other bracket in it (`[01]`, `[-1]`, `[x]`, `[]`, a stray
  * `[` or `]`), which no schema defines. Where an index may stand is the allowlist's to say, so
  * `province[0]`, `items.name`, `items[0][1].name` and `items[0].name[2]` take shapes it does
  * not hold.
  */
 export function kernelKeyShape(key: string): string | undefined {
-  if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]*)\]/g, ""))) {
+  if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, ""))) {
     return undefined;
   }
-  return key.replace(/\[(?:0|[1-9][0-9]*)\]/g, "[]");
+  return key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, "[]");
 }
 
 /**

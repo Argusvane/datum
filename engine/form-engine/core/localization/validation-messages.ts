@@ -47,11 +47,21 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
     label: "A file holds more bytes than it declares",
     parameters: ["file", "size", "actual"]
   },
+  // An attachment carried by another storage than the field's (a reference sent for an inline field).
+  {
+    code: "file.storage",
+    label: "A file was not uploaded the way the field takes files",
+    parameters: ["file", "storage", "expected"]
+  },
   // A file answer is attachments, and no more than the field takes.
   { code: "file", label: "The answer is not an uploaded file", parameters: [] },
   { code: "fileCount", label: "More files than the field takes", parameters: ["count", "maxFiles"] },
   // A text answer is text.
   { code: "text", label: "The answer is not text", parameters: [] },
+  // A lone checkbox's answer is true or false.
+  { code: "checkbox", label: "The answer is not ticked or unticked", parameters: [] },
+  // Raised by the validation kernel alone: an answer on a disabled or read-only component that is not the form's.
+  { code: "field.locked", label: "A locked answer was changed", parameters: [] },
   // A number component's answer is a number, a date component's a real date.
   { code: "number", label: "The answer is not a number", parameters: [] },
   // A number or a date within its declared bounds, inclusive.
@@ -89,9 +99,14 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
  * - `number.min`, `number.max`: a number outside the field's declared bounds (`{min}` / `{max}` is the bound).
  * - `date.min`, `date.max`: a date outside the field's declared bounds (`{min}` / `{max}` is the bound).
  * - `text`: a text or text area was sent an answer that is not text.
+ * - `checkbox`: a lone checkbox was sent an answer that is neither ticked (`true`) nor unticked (`false`).
+ * - `field.locked`: the validation kernel's, for an answer on a disabled or read-only component
+ *   that is not the one the form holds there (its default).
  * - `file`: a file field's answer is not an uploaded file (nothing the form could read as one).
  * - `fileCount`: more files than the field takes (`{maxFiles}` is how many it does).
  * - `fileSize`: the validation kernel's, for a file whose declared size no file has.
+ * - `file.storage`: an attachment carried by another storage than the field's (`{storage}` is
+ *   the one it names, `{expected}` the field's).
  * - `option.notAllowed`: a choice answer is not one of the options the field offers.
  * - `option.sourceUnavailable`: a choice's options come from a data source the server could not
  *   read when it checked, so the answer is refused rather than passed.
@@ -126,10 +141,13 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
   "date.min": "Enter a date on or after {min}",
   "date.max": "Enter a date on or before {max}",
   text: "Enter text",
+  checkbox: "Tick the box or leave it unticked",
+  "field.locked": "This answer cannot be changed",
   file: "Upload a file",
   fileCount: "Too many files: the most allowed is {maxFiles}",
   fileSize: "This file could not be read. Choose it again",
   "file.sizeMismatch": "This file could not be read. Choose it again",
+  "file.storage": "This file could not be read. Choose it again",
   "option.notAllowed": "Choose one of the options offered",
   "option.sourceUnavailable": "This answer could not be checked. Try again later.",
   "journey.server-unavailable": "We could not check your answers. Try again.",

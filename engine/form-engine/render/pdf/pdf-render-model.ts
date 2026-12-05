@@ -14,7 +14,11 @@ import { addressOf, resolveText, type TextSources } from "../../core/localizatio
 import { pdfNodeTextAddress } from "./pdf-text-addresses.js";
 import type { LocalizedText, ThemeFontFace } from "../../core/schema/contracts.js";
 import type { Expression, FormulaErrorPolicy } from "../../core/expressions/expression.js";
-import { FILE_COMPONENT_TYPE, readFileAttachments } from "../../core/schema/file-upload.js";
+import {
+  FILE_COMPONENT_TYPE,
+  readFileAttachments,
+  readFileUploadConfiguration
+} from "../../core/schema/file-upload.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormState } from "../../core/state/form-state.js";
 import {
@@ -260,6 +264,11 @@ function readNumber(value: unknown, fallback: number, min = 0): number {
 }
 
 /** A hex colour (`#rgb` to `#rrggbbaa`), else `undefined`: the one colour the PDF reads, and the canvas draws. */
+/** The storage a file field keeps its uploads in; `undefined` for anything else. */
+function fileStorageOf(node: ComponentNode | undefined): string | undefined {
+  return node?.type === FILE_COMPONENT_TYPE ? readFileUploadConfiguration(node.configuration).storage : undefined;
+}
+
 export function readColor(value: unknown): string | undefined {
   return typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value) ? value : undefined;
 }
@@ -322,7 +331,11 @@ class LayoutRenderer {
     riskyPatterns: "refuse" | "allow" | undefined = undefined
   ) {
     this.regexCache = pdfRegexCache(riskyPatterns);
-    this.attachmentCollector = new PdfAttachmentCollector(attachmentPolicy, (warning) => this.warnings.push(warning));
+    this.attachmentCollector = new PdfAttachmentCollector(
+      attachmentPolicy,
+      (warning) => this.warnings.push(warning),
+      (componentId) => fileStorageOf(this.nodesById.get(componentId))
+    );
     for (const model of models) {
       this.modelsById.set(model.id, model);
       this.nodesById.set(model.id, model.node);
@@ -540,7 +553,7 @@ class LayoutRenderer {
       this.bidiReported = true;
       this.warn(
         "text.bidiStripped",
-        "Bidirectional embedding, override and isolate control characters typed into an answer were removed; they can reorder the text around them.",
+        "Invisible direction characters typed into an answer (embeddings, overrides, isolates and direction marks) were removed; they can reorder the answer and the text around it.",
         model.id
       );
     }
@@ -1022,7 +1035,10 @@ class LayoutRenderer {
     let runs: PdfTextRun[];
     if (isRecord(config.expression) && typeof config.expression.kind === "string") {
       runs = [
-        { text: evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope)) }
+        {
+          text: evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope)),
+          isolate: true
+        }
       ];
     } else {
       const text = this.nodeText(node, "text") ?? "";
@@ -1499,7 +1515,11 @@ export async function buildPdfRenderModel(
     }
     // A template has no bindings to walk: the form's own `file` components decide what is attached.
     const attachmentPolicy = resolvePdfAttachmentPolicy(declared.attachments, options.attachments);
-    const collector = new PdfAttachmentCollector(attachmentPolicy, (warning) => warnings.push(warning));
+    const collector = new PdfAttachmentCollector(
+      attachmentPolicy,
+      (warning) => warnings.push(warning),
+      (componentId) => fileStorageOf(modelsById.get(componentId)?.node)
+    );
     collectFormAttachments(root, modelsById, state.values, collector);
     const attachments = collector.list();
     // A template's signature field is one of the PDF's own; whether it exists is the kernel's to say.

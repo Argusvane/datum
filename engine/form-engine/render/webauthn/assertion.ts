@@ -159,29 +159,76 @@ export interface AssertionVerdict {
   reason?: string;
 }
 
-/** DER `SEQUENCE { INTEGER r, INTEGER s }` → `r‖s` as WebCrypto verifies ECDSA. */
-export function ecdsaDerToP1363(der: Uint8Array, size = 32): Uint8Array {
-  if (der[0] !== 0x30) {
-    throw new Error("not a DER ECDSA signature");
+/** A DER length at `offset` (short form, or minimal long form of one or two bytes); `undefined` otherwise. */
+function strictDerLength(der: Uint8Array, offset: number): { length: number; next: number } | undefined {
+  const first = der[offset];
+  if (first === undefined) {
+    return undefined;
   }
-  let offset = der[1]! & 0x80 ? 2 + (der[1]! & 0x7f) : 2;
+  if (first < 0x80) {
+    return { length: first, next: offset + 1 };
+  }
+  if (first === 0x81) {
+    const length = der[offset + 1];
+    return length !== undefined && length >= 0x80 ? { length, next: offset + 2 } : undefined;
+  }
+  if (first === 0x82) {
+    const high = der[offset + 1];
+    const low = der[offset + 2];
+    const length = high !== undefined && low !== undefined ? (high << 8) | low : 0;
+    return length >= 0x100 ? { length, next: offset + 3 } : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * DER `SEQUENCE { INTEGER r, INTEGER s }` → `r‖s` as WebCrypto verifies ECDSA. Strict DER: the
+ * outer length is exactly the bytes that follow, lengths are minimal, each INTEGER is minimal,
+ * positive and no longer than the curve allows, nothing trails — so one signature has one
+ * encoding. A high `s` is not refused here (WebCrypto takes either half; low-S is not a WebAuthn
+ * rule), so whoever deduplicates by signature should key on the signed digest, as the JVM host does.
+ */
+export function ecdsaDerToP1363(der: Uint8Array, size = 32): Uint8Array {
+  const malformed = (): never => {
+    throw new Error("not a DER ECDSA signature");
+  };
+  if (der[0] !== 0x30) {
+    malformed();
+  }
+  const outer = strictDerLength(der, 1) ?? malformed();
+  if (outer.next + outer.length !== der.length) {
+    malformed();
+  }
+  let offset = outer.next;
   const out = new Uint8Array(size * 2);
   for (let part = 0; part < 2; part += 1) {
     if (der[offset] !== 0x02) {
-      throw new Error("not a DER ECDSA signature");
+      malformed();
     }
-    const length = der[offset + 1]!;
-    let start = offset + 2;
-    let take = length;
-    while (take > size && der[start] === 0) {
-      start += 1;
-      take -= 1;
+    const integer = strictDerLength(der, offset + 1) ?? malformed();
+    const start = integer.next;
+    const end = start + integer.length;
+    if (integer.length === 0 || end > der.length) {
+      malformed();
     }
-    if (take > size) {
+    const lead = der[start]!;
+    if (lead & 0x80) {
+      // A negative INTEGER: r and s are positive.
+      malformed();
+    }
+    if (lead === 0 && (integer.length === 1 || (der[start + 1]! & 0x80) === 0)) {
+      // A zero, or a leading zero DER would leave out.
+      malformed();
+    }
+    const value = lead === 0 ? der.subarray(start + 1, end) : der.subarray(start, end);
+    if (value.length > size) {
       throw new Error("ECDSA integer is longer than the curve size");
     }
-    out.set(der.subarray(start, start + take), part * size + (size - take));
-    offset += 2 + length;
+    out.set(value, part * size + (size - value.length));
+    offset = end;
+  }
+  if (offset !== der.length) {
+    malformed();
   }
   return out;
 }

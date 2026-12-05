@@ -43,6 +43,7 @@ PINNED_DEFAULTS: list[tuple[str, Any]] = [
     ("host.risky_patterns", "refuse"),
     ("host.unknown_fields", "strip"),
     ("host.log_level", "warn"),
+    ("host.locked_answers", "refuse"),
     ("submissions.idempotency.memory_size", 10000),
     ("forms.locations", ("datum/forms/*.json",)),
     ("forms.snapshots.max_entries", 500),

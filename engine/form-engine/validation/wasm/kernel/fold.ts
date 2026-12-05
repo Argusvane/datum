@@ -928,9 +928,11 @@ export function kernelErrorPassesFold(
         "number",
         "date",
         "text",
+        "checkbox",
         "file",
         "fileSize",
-        "file.sizeMismatch"
+        "file.sizeMismatch",
+        "file.storage"
       ].indexOf(code) >= 0 &&
       state.submitValue &&
       !state.clearValue

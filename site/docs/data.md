@@ -66,7 +66,7 @@ The builder writes the key only for `retain` or `clear`. Two more settings decid
 - `hiddenRequiredBehavior`: `not-required` (the default) or `required`.
 
 - A field that sets either of these to be checked while hidden has its answer kept and sent, unless it sets `hiddenValueBehavior` itself.
-- An answer that is sent while hidden is still checked for its format, such as its length, its pattern, or a file's size and type.
+- An answer that is sent while hidden is still checked for its format, such as its length, its pattern, or a file's size and type. It is not held to its bounds (a number's or a date's `min` and `max`) unless the field is checked while hidden. Whether a field is hidden follows from the answers sent, so a server that must hold a retained answer to its bounds sets `hiddenValidationBehavior: "validate"` on that field.
 
 On a journey, a field on a page the path skips is left out the same way, and the journey's `offPathValues` changes that for the whole journey. A field's own setting wins.
 

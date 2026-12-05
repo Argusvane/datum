@@ -1057,6 +1057,8 @@ class SubmissionReceiverTest {
             assertThat(context.path("today").isString()).isTrue();
             assertThat(context.path("externalData").path("k").stringValue()).isEqualTo("v");
             assertThat(context.path("unknownFields").stringValue()).isEqualTo("strip");
+            // The kernel's default, refuse, is not written: only reset is sent.
+            assertThat(context.has("lockedAnswers")).isFalse();
             assertThat(context.path("logLevel").stringValue())
                     .as("unset: the kernel's own default")
                     .isEqualTo("warn");

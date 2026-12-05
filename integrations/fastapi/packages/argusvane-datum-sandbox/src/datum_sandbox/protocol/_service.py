@@ -109,6 +109,11 @@ def _input_json(value: Mapping[str, JsonValue]) -> bytes:
         ) from None
 
 
+def nothing_judged(error: BaseException) -> bool:
+    """Say whether a failure says only that no run took place (every slot taken, or the runtime stopping)."""
+    return isinstance(error, SandboxError) and error.reason in {SandboxFailure.BUSY, SandboxFailure.INTERRUPTED}
+
+
 def _quickjs_refused_allocation(stderr: str) -> bool:
     """Say whether stderr opens with QuickJS's own `InternalError: out of memory` line (a nonzero exit after start)."""
     return stderr.lstrip().split("\n", 1)[0].rstrip() == "InternalError: out of memory"
@@ -305,7 +310,11 @@ class SandboxService:
         return public
 
     def smoke(self) -> Smoke:
-        """Validate a form whose one required field is empty: exactly one `required` error for it is expected."""
+        """Validate a form whose one required field is empty: exactly one `required` error for it is expected.
+
+        Raises `SandboxError` (`BUSY`, `INTERRUPTED`) when the run could not be made at all: nothing was judged, so it
+        is no answer about the runtime, and a recheck under load must not read it as a wrong verdict.
+        """
         if self._recorder is None:
             return self._smoke()
         with self._watched("smoke"):
@@ -317,6 +326,8 @@ class SandboxService:
         except (SandboxError, ProgramUnavailableError) as error:
             if self._recorder is not None:
                 note_outcome(outcome_of(error))
+            if nothing_judged(error):
+                raise
             return Smoke(ok=False, elapsed=0.0, message=error.message)
         errors = result.outcome.get("errors")
         first = errors[0] if isinstance(errors, list) and len(errors) == 1 else None

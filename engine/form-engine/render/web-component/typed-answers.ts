@@ -58,9 +58,13 @@ export function readTypedNumber(text: string, locale: string): number | undefine
     const value = Number(`${match[1]}${match[2]!.replace(/\D/g, "")}${match[3] !== undefined ? `.${match[3]}` : ""}`);
     if (Number.isFinite(value)) return value;
   }
+  // Decimal numerals only: `Number()` alone would read `0x10`, `0b101` and `0o17` as other numbers.
+  if (!DECIMAL_NUMERAL.test(trimmed)) return undefined;
   const plain = Number(trimmed);
   return Number.isFinite(plain) ? plain : undefined;
 }
+
+const DECIMAL_NUMERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 const fold = (text: string): string =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\.$/, "").trim();

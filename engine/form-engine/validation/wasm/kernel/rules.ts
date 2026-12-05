@@ -18,6 +18,8 @@ import {
   kernelEvaluateExpression,
   kernelExprReadPaths,
   kernelExprReadScopedPath,
+  kernelExprReadsClock,
+  kernelExprReadsHost,
   type RuleEvaluationContext
 } from "../../../rules/evaluator/evaluator.js";
 import {
@@ -28,13 +30,14 @@ import {
   kernelFoldInSection,
   kernelRekeyById,
   kernelJsonAnswers,
-  kernelJsonValue
+  kernelJsonValue,
+  kernelFoldHoldsOwnAnswer
 } from "../../../core/state/submittable-fold.js";
-import type { SemanticNodeState } from "../../../core/state/effective-state.js";
+import type { EffectiveNodeState, SemanticNodeState } from "../../../core/state/effective-state.js";
 import { kernelBaseSemanticState, kernelReadEnum, kernelReadFlag } from "../../../core/state/semantic-state.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import { kernelCalculationInput, kernelFindCalculationCycle } from "../../../rules/dependencies/calculation-cycle.js";
-import { kernelCollectionPathOf, kernelClaimsData } from "./data-scope.js";
+import { kernelCollectionPathOf, kernelClaimsData, kernelTreeIndex, kernelValuePaths } from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
 import { kernelRowFields, kernelRowIndexes, kernelRowValues } from "./field-constraints.js";
 import { kernelStableStringify } from "./serialization.js";
@@ -829,6 +832,94 @@ export function kernelRecomputeCalculations(
   return outcome;
 }
 
+/**
+ * The answers sent for locked components that are not the answers the form holds there: a
+ * component the settled fold reads as disabled or read-only (`configuration.disabled` /
+ * `readonly`, `rules.enabledWhen` / `readonlyWhen`, or an ancestor's) whose answer is submitted,
+ * that holds an answer of its own outside any repeating section, is no calculation (those are
+ * worked out again) and has a `rules.defaultValue`. The person cannot change such an answer, so
+ * the browser submits the default it seeded, and anything else was not typed into the form.
+ *
+ * Only a default that reads no answer is held to here: a literal, or one reading `host.` (with
+ * the server's host context) or the day (with the run's day). The browser seeds a default once,
+ * when the field has no answer, so one worked out from other answers may honestly differ from
+ * what it would come to over the final answers. A locked component with no default, or one
+ * the browser alone can work out, is not checked: its answer is the host's to vouch for (a host
+ * that prefills a locked field can lock it to `host.` instead, which is checked).
+ *
+ * Each entry is the component, its value path and the answer the form holds there (`undefined`
+ * for none), in document order. Compared as the envelope carries both (`kernelJsonValue`, stable
+ * JSON), so `100` and `100.0` agree and `null` is no answer.
+ */
+export function kernelLockedAnswers(
+  root: ComponentNode,
+  values: Record<string, unknown>,
+  effective: Record<string, EffectiveNodeState>,
+  evaluation?: KernelEvaluation,
+  prepared?: KernelPrepared
+): Array<{ componentId: string; path: string; expected: unknown }> {
+  const found: Array<{ componentId: string; path: string; expected: unknown }> = [];
+  const index = kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root));
+  const pathOf = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
+  const today = evaluation !== undefined ? evaluation.today : undefined;
+  const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
+  for (const id of index.order) {
+    const node = kernelOwn(index.nodeById, id);
+    if (node === undefined || id === root.id || !node.rules || node.rules.value || !kernelFoldHoldsOwnAnswer(node)) {
+      continue;
+    }
+    const state = kernelOwn(effective, id);
+    if (state === undefined || !state.submitValue || (!state.disabled && !state.readonly)) {
+      continue;
+    }
+    const source: unknown = node.rules.defaultValue;
+    const expression = source ? kernelCompiledRule(source) : undefined;
+    if (expression === undefined) {
+      continue;
+    }
+    if ((!hostKnown && kernelExprReadsHost(expression)) || (today === undefined && kernelExprReadsClock(expression))) {
+      continue;
+    }
+    let readsAnswer = false;
+    for (const read of kernelExprReadPaths(expression)) {
+      if (read.indexOf("host.") !== 0) {
+        readsAnswer = true;
+      }
+    }
+    if (readsAnswer) {
+      continue;
+    }
+    let inSection = node.collection !== undefined;
+    let parent = kernelOwn(index.parentOf, id);
+    while (!inSection && parent !== undefined) {
+      const ancestor = kernelOwn(index.nodeById, parent);
+      inSection = ancestor !== undefined && ancestor.collection !== undefined;
+      parent = kernelOwn(index.parentOf, parent);
+    }
+    if (inSection) {
+      continue;
+    }
+    kernelMarkRule(evaluation, id, "defaultValue");
+    const context = kernelRuleContext(
+      node,
+      kernelRecord() as Record<string, unknown>,
+      kernelRecord() as Record<string, unknown>,
+      pathOf,
+      index.parentOf,
+      evaluation
+    );
+    const expected = kernelJsonValue(kernelEvaluateExpression(expression, context));
+    const path = kernelOwn(pathOf, id) ?? id;
+    const sent = kernelJsonValue(kernelOwn(values, path));
+    const held = expected === null ? undefined : expected;
+    const given = sent === null ? undefined : sent;
+    if (kernelStableStringify(given) !== kernelStableStringify(held)) {
+      found.push({ componentId: id, path, expected: held });
+    }
+  }
+  return found;
+}
+
 /** The rule readers and the calculations, in composition order, for `PORTABLE_KERNEL_FUNCTIONS` (`../portable-kernel.ts`). */
 export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelRuleContext,
@@ -839,5 +930,6 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelRuleRowBound,
   kernelCollectionOwners,
   kernelReadMayBeWithheld,
-  kernelRecomputeCalculations
+  kernelRecomputeCalculations,
+  kernelLockedAnswers
 ];

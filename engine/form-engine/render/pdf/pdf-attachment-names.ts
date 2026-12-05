@@ -24,14 +24,15 @@ export function attachmentMimeType(type: unknown): string {
 /** The longest file name an embedded file carries, extension included. */
 const ATTACHMENT_NAME_MAX = 255;
 /**
- * Control characters, the bidi controls that reorder (embeddings, overrides, isolates, the Arabic
- * letter mark) and the zero-width characters that hide (space, word joiner, byte order mark):
- * never part of a name a reader should show. U+200C and U+200D (the
- * joiners) and the two direction marks U+200E and U+200F stay: real names need them (Persian and
- * Indic scripts, emoji sequences) and they cannot reorder anything.
+ * Control characters, every invisible direction character (embeddings, overrides, isolates, and
+ * the marks U+200E, U+200F and U+061C, which reorder the digits and punctuation beside them) and
+ * the characters that hide or pad invisibly (zero-width space, word joiner, byte order mark, soft
+ * hyphen, the Hangul fillers, the other invisible format characters): never part of a name a
+ * reader should show. U+200C and U+200D (the joiners) stay: real names need them (Persian and
+ * Indic scripts, emoji sequences).
  */
 const ATTACHMENT_NAME_STRIP =
-  /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u2028\u2029\u202A-\u202E\u2060\u2066-\u2069\uFEFF\uD800-\uDFFF]/gu;
+  /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u206F\u3164\uFEFF\uFFA0\uD800-\uDFFF]/gu;
 /** The characters a file system reads as more than a name: `:` opens a stream on NTFS and macOS, the rest are wildcards and redirects. */
 const ATTACHMENT_NAME_RESERVED_CHARS = /[:<>"|?*]/g;
 /** The device names Windows opens whatever the extension (`CON.txt`). */

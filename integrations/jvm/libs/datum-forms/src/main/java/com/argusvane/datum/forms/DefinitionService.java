@@ -18,6 +18,7 @@ import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -323,8 +324,9 @@ public final class DefinitionService {
             // them).
             return definition.deepCopy();
         }
+        ObjectNode copy;
         try {
-            return sandbox.get().publicCopy(definition);
+            copy = sandbox.get().publicCopy(definition);
         } catch (SandboxException e) {
             if (e.reason() == SandboxException.Reason.BUSY) {
                 // Every sandbox slot was taken: the busy answer (503 server.busy with Retry-After) that any run gets,
@@ -336,6 +338,34 @@ public final class DefinitionService {
                             + e.reason() + ").",
                     e);
         }
+        // The program's answer is checked, not trusted: a copy that still holds a server-secret rule is never served
+        // (the FastAPI host's same check).
+        if (stillSecret(copy)) {
+            throw new IllegalStateException(
+                    "The sandbox's public copy still carries a server-secret rule; it is not served.");
+        }
+        return copy;
+    }
+
+    /** Whether a rule object whose {@code run} is exactly {@code server-secret} is left anywhere in a tree. */
+    static boolean stillSecret(JsonNode tree) {
+        ArrayDeque<JsonNode> stack = new ArrayDeque<>();
+        stack.push(tree);
+        while (!stack.isEmpty()) {
+            JsonNode node = stack.pop();
+            if (node.isObject()) {
+                JsonNode run = node.get("run");
+                if (run != null && run.isString() && "server-secret".equals(run.stringValue())) {
+                    return true;
+                }
+            }
+            if (node.isContainer()) {
+                for (JsonNode child : node.values()) {
+                    stack.push(child);
+                }
+            }
+        }
+        return false;
     }
 
     /**

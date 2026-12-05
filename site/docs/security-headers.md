@@ -124,6 +124,7 @@ require-trusted-types-for 'script'; trusted-types lit-html datum-print datum-ass
 - A page whose bindings list no script never creates `datum-assets` and can leave it out.
 - A page that loads both `datum-form.js` and `datum-builder.js` creates each policy once per bundle, so add `'allow-duplicates'`.
 - The builder draws its panels from markup and does not run on a page that enforces Trusted Types: serve it from an authoring page that does not.
+- `<datum-form-host>`, the toolbar that wraps a form with layout, language and print controls, writes its own shadow root from markup with an inline `<style>`. It does not build on a page that enforces Trusted Types, and a strict `style-src` refuses its toolbar's look. `<datum-form>` itself needs neither; use it on such a page.
 
 ## Print
 

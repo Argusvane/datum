@@ -177,18 +177,17 @@ describe("option descriptions on paper", () => {
   });
 });
 
-// the controls that reorder are stripped from an answer, balanced isolates stay.
+// every invisible direction character is stripped from an answer, balanced isolates and marks too.
 describe("stripAnswerBidi", () => {
-  it("removes embeddings and overrides, unclosed isolates and closers that open nothing; keeps balanced isolates", () => {
+  it("removes embeddings, overrides, isolates (balanced or not) and the direction marks", () => {
     expect(stripAnswerBidi("plain")).toBe("plain");
     expect(stripAnswerBidi("\u202Eevil\u202C and \u202A\u202B\u202D")).toBe("evil and ");
     expect(stripAnswerBidi("a\u2067b")).toBe("ab");
     expect(stripAnswerBidi("a\u2069b")).toBe("ab");
-    expect(stripAnswerBidi("x \u2067\u05E9\u05DC\u05D5\u05DD\u2069 y")).toBe(
-      "x \u2067\u05E9\u05DC\u05D5\u05DD\u2069 y"
-    );
-    expect(stripAnswerBidi("\u2068a\u2066b\u2069")).toBe("a\u2066b\u2069");
-    expect(stripAnswerBidi("\u2069\u2066a\u2069")).toBe("\u2066a\u2069");
+    expect(stripAnswerBidi("x \u2067\u05E9\u05DC\u05D5\u05DD\u2069 y")).toBe("x \u05E9\u05DC\u05D5\u05DD y");
+    expect(stripAnswerBidi("\u2068a\u2066b\u2069")).toBe("ab");
+    expect(stripAnswerBidi("\u2069\u2066a\u2069")).toBe("a");
+    expect(stripAnswerBidi("\u200F1\u200E2\u061C3")).toBe("123");
     expect(stripAnswerBidi("\u{1F600}\u202E\u{1F600}")).toBe("\u{1F600}\u{1F600}");
   });
   it("is applied to an answer's text and says so, but not to a yes or a no", () => {

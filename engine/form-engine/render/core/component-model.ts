@@ -97,7 +97,8 @@ export function layoutForNode(node: ComponentNode): LayoutSpec {
 
 /** Layout descriptor for every container node (has children), keyed by component id. */
 export function buildContainerLayouts(root: ComponentNode): Record<string, ContainerDescriptor> {
-  const out: Record<string, ContainerDescriptor> = {};
+  // No prototype: a container whose id is `__proto__` is an entry like any other.
+  const out = Object.create(null) as Record<string, ContainerDescriptor>;
   const walk = (node: ComponentNode): void => {
     if (!node.children) {
       return;
@@ -295,7 +296,10 @@ export function buildComponentModels(
       buttonVariant: node.type === BUTTON_COMPONENT_TYPE ? readButtonVariant(node.configuration) : undefined,
       buttonSize: node.type === BUTTON_COMPONENT_TYPE ? readButtonSize(node.configuration) : undefined,
       buttonSignature: node.type === BUTTON_COMPONENT_TYPE ? readButtonSignature(node.configuration) : undefined,
-      staticHtml: node.type === HTML_COMPONENT_TYPE ? sanitizeStaticHtml(text("content") ?? "") : undefined,
+      staticHtml:
+        node.type === HTML_COMPONENT_TYPE
+          ? sanitizeStaticHtml(text("content") ?? "", { idPrefix: node.id })
+          : undefined,
       image:
         node.type === IMAGE_COMPONENT_TYPE
           ? {

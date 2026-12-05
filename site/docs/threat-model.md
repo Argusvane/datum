@@ -68,7 +68,7 @@ A binding draws a design system's markup and loads that design system's styleshe
 - **A PDF signed with a server key.** The PDF program prepares the bytes to sign. Your server signs them with a key the sandbox never sees. See [Signing](/signing).
 - **A submission signed with a passkey.** The browser's authenticator signs the canonical answers. The Spring Boot host verifies the signature against the public key it registered. The FastAPI host has no passkey verifier: it refuses a signed submission with 503 `signing.not_set_up`, so nothing is stored unverified. See [Signing a form with a passkey](/passkey-signing).
 - **A PDF verified on the server.** The program checks structure and digests. It does not check the signature value and does not decide trust. The host does, against anchors you configure.
-- **The local signing agent.** It listens on the loopback interface only, answers only the origins you list, and asks the person for a PIN for every signature. Its origin allow-list is the consent boundary between web pages.
+- **The local signing agent.** It listens on the loopback interface only, answers only the origins you list, and asks the person for a PIN for every signature. Its origin allow-list is the consent boundary between web pages. It signs only CMS signed attributes that carry a PDF digest and refuses any other bytes before the PIN, so a listed page, or a script injected into one, cannot use the key as a general signing oracle. Its dialog shows that digest, the origin and the certificate as fact. The title and statement come from the page and are labelled as the page's words, so a listed page can still describe a PDF falsely.
 
 ## What the sandbox isolates
 

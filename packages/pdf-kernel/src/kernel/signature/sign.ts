@@ -157,8 +157,22 @@ function certificateWarnings(
   }
 }
 
+/**
+ * The DocMDP level a spec asks for: none for no setting (`undefined`, `null`, `false`). Any other
+ * value it does not know (`true`, `"FormFilling"`) is refused, never read as an approval
+ * signature: a host that asked to lock the document must not get an unlocked one in silence.
+ */
 function certifyOf(value: unknown): PdfSignatureCertify {
-  return value === "noChanges" || value === "formFilling" || value === "annotations" ? value : false;
+  if (value === undefined || value === null || value === false) {
+    return false;
+  }
+  if (value === "noChanges" || value === "formFilling" || value === "annotations") {
+    return value;
+  }
+  throw new PdfKernelError(
+    "signature",
+    `Unknown certify value ${String(JSON.stringify(value))}; use false, "noChanges", "formFilling" or "annotations"`
+  );
 }
 
 /** The commitment-type attribute a spec asks for: a named ETSI type, with the statement; nothing when absent. */

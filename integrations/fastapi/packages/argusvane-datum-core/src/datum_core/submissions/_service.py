@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from typing import Final, cast
 
 from datum_core.canonical import canonical_bytes, canonical_digest
-from datum_core.config.models import LogLevel, ThrottleKind, UnknownFields
+from datum_core.config.models import LockedAnswers, LogLevel, ThrottleKind, UnknownFields
 from datum_core.events import DatumEvent, EventDispatcher
 from datum_core.forms import DataSourceService, DataSourceUnavailable, FormDefinitionRepository, StoredDefinition
 from datum_core.forms.keys import version_matches
@@ -248,6 +248,7 @@ class SubmissionService:
         signature_check: SubmissionSignatureCheck | None = None,
         unknown_fields: UnknownFields = UnknownFields.STRIP,
         log_level: LogLevel = LogLevel.WARN,
+        locked_answers: LockedAnswers = LockedAnswers.REFUSE,
         awaiter: Awaiter | None = None,
         translation_store: TranslationCatalogStore | None = None,
         host_context: HostContextProvider | None = None,
@@ -278,6 +279,7 @@ class SubmissionService:
         self._validators = tuple(validators)
         self._unknown_fields = UnknownFields(unknown_fields)
         self._log_level = LogLevel(log_level)
+        self._locked_answers = LockedAnswers(locked_answers)
         self._awaiter = awaiter
         self._translation_store = translation_store
         self._host_context = host_context
@@ -430,6 +432,7 @@ class SubmissionService:
             rules=rules,
             catalog=self._catalog_of(delivery.form_key),
             host_context=host_context,
+            locked_answers=self._locked_answers,
         )
         judged = self._verdict(mode, delivery, scope, result, context, rules=rules, settings=settings)
         # the signature slot: no-op until the passkey capability (the constructor refuses a check today)
@@ -863,6 +866,7 @@ def sandbox_run(
     rules: Sequence[RuleModule],
     catalog: Mapping[str, JsonValue] | None = None,
     host_context: Mapping[str, JsonValue] | None = None,
+    locked_answers: LockedAnswers = LockedAnswers.REFUSE,
 ) -> SandboxResult:
     """Run the validation over the stored form (never a hook's copy), the answers and the run's words.
 
@@ -878,6 +882,9 @@ def sandbox_run(
         "logLevel": settings.log_level.value,
         "document": dict(delivery.envelope),
     }
+    # The kernel's default, refuse, is not written: only reset is sent.
+    if locked_answers is LockedAnswers.RESET:
+        run_input["lockedAnswers"] = locked_answers.value
     translations = stored.definition.get("translations")
     if isinstance(translations, dict):
         # The kernel reads the run context, not the definition, so the map rides in the context.

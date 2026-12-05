@@ -173,6 +173,7 @@ public final class DatumSubmissionsAutoConfiguration {
                 .catalogs(catalogs.getIfAvailable())
                 .unknownFields(settings.host().unknownFields())
                 .logLevel(settings.host().logLevel())
+                .lockedAnswers(settings.host().lockedAnswers())
                 .handler(handler)
                 .throttle(throttle.getIfAvailable())
                 // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.

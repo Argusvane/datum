@@ -36,8 +36,8 @@ const root: ComponentNode = {
 
 /**
  * The rounding midpoint above the largest double, as a 309-digit numeral: V8 reads it as
- * `Infinity`, QuickJS as the largest finite double. The predicate judges its spelling, so both
- * engines give one verdict.
+ * `Infinity`, QuickJS as the largest finite double. It is text, so it is no number answer on
+ * either engine.
  */
 const MIDPOINT =
   "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";
@@ -92,7 +92,7 @@ describe("QuickJS: number and date answers", () => {
           JSON.stringify(values)
         ).toEqual(client.errors.map((error) => `${error.componentId}:${error.code}`));
       }
-      // Two cases the host must match: refused with the same codes; numeric strings accepted as sent.
+      // Two cases the host must match: refused with the same codes; a number accepted as sent.
       const refused = abi.deserializeOutcome(
         await quickJs.run(
           abi.serializeContext(
@@ -106,20 +106,20 @@ describe("QuickJS: number and date answers", () => {
       const accepted = abi.deserializeOutcome(
         await quickJs.run(
           abi.serializeContext(
-            { formId: "f", values: { age: "12", born: "2024-02-29" }, locale: "en", form: root },
+            { formId: "f", values: { age: 12, born: "2024-02-29" }, locale: "en", form: root },
             WasmValidationHost.STRICT_POLICY
           )
         )
       );
       expect(accepted).toEqual({
         errors: [],
-        values: { age: "12", born: "2024-02-29" },
+        values: { age: 12, born: "2024-02-29" },
         index: [
-          { path: "age", delta: "", value: "12" },
+          { path: "age", delta: "", value: 12 },
           { path: "born", delta: "", value: "2024-02-29" }
         ]
       });
-      // The midpoint numeral: V8 and QuickJS parse it apart, but both accept it, byte for byte.
+      // The midpoint numeral: V8 and QuickJS parse it apart, but both refuse it, byte for byte.
       expect(Number.isFinite(Number(MIDPOINT))).toBe(false);
       const midpointPayload = abi.serializeContext(
         { formId: "f", values: { age: MIDPOINT }, locale: "en", form: root },
@@ -127,11 +127,9 @@ describe("QuickJS: number and date answers", () => {
       );
       const midpoint = await quickJs.run(midpointPayload);
       expect(midpoint).toBe(inProcess.run(midpointPayload));
-      expect(abi.deserializeOutcome(midpoint)).toEqual({
-        errors: [],
-        values: { age: MIDPOINT },
-        index: [{ path: "age", delta: "", value: MIDPOINT }]
-      });
+      expect(abi.deserializeOutcome(midpoint).errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+        "age:number"
+      ]);
     } finally {
       quickJs.dispose?.();
     }

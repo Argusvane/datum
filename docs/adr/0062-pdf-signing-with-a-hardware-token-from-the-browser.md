@@ -76,11 +76,17 @@ its first call to the agent from a click, never on load, and words a denied perm
 agent that did not answer. One signature at a time (`busy` for a second one while the first waits
 on the dialog); reads still answer meanwhile.
 
-**5. The PIN in a native dialog that names origin, document and certificate — never stored,
-never in the page.** The agent opens the operating system's own password prompt, naming the
-requesting origin as read from the request header, the document's title / id / field when the
-page gave them, the certificate's subject and slot, and a prefix of the digest of what is being
-signed — the consent step for each signature. The text reaches the dialog through environment
+**5. The PIN in a native dialog that names origin, digest and certificate — never stored,
+never in the page; and only CMS signed attributes are signed.** Before any prompt the agent parses
+`toBeSigned` as strict DER and refuses (`bad_request`) anything that is not a CMS
+`SignedAttributes` set — one `SET OF Attribute`, exactly one `contentType` of id-data, exactly one
+`messageDigest` whose `OCTET STRING` is as long as the algorithm's digest, no attribute type twice,
+nothing after it — so an allowed origin, or a script injected into one, cannot use the key as a
+general signing oracle. The agent then opens the operating system's own password prompt, showing
+as its own facts the requesting origin as read from the request header, the PDF digest read out of
+`messageDigest` (in full) and the certificate's subject and slot; the document's title / id /
+field and statement, when the page gave them, follow under a heading that names the page and says
+the agent did not check them — the consent step for each signature. The text reaches the dialog through environment
 variables or argv, never spliced into a script. Without a graphical prompt the agent falls back
 to `getpass` in its own terminal. The PIN is deleted right after the card has seen it and never
 logged.
@@ -170,6 +176,9 @@ settings.
 - The agent is a program the person installs and runs, with Python on their machine. The browser
   caveats (Safari, Chrome's permission prompt) are in the agent's README, and the dialog's
   `unreachable` copy tells the person what to check.
+- A listed origin can still ask for a signature over a PDF the person did not mean to sign and
+  describe it falsely: the agent guarantees the shape (a CMS signature over a digest) and shows the
+  digest, not what the PDF says. The origin list is a trust decision.
 - A key in a file is only as safe as the file: the agent never caches it, but it cannot make a
   file a token. The dialog and the origin allowlist bound *when* it is used, not *who* can copy
   it. The README says so.

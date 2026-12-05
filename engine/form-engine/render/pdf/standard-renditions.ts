@@ -71,7 +71,7 @@ function answerText(model: RenderComponentModel, formatted: PdfFormattedValue, e
 }
 
 function valueRuns(context: PdfRenditionContext): PdfTextRun[] {
-  return [{ text: answerText(context.model, context.value, context.texts.empty) }];
+  return [{ text: answerText(context.model, context.value, context.texts.empty), isolate: true }];
 }
 
 /** The option values a stored choice answer picks: one, several, or the ticked keys of a checkboxes object. */
@@ -667,7 +667,7 @@ const collectionTableRendition: Renderer = (_node, context) => {
           {
             id: context.nextId("td-p"),
             kind: "paragraph",
-            runs: [{ text: answerText(field, formatted, "") }]
+            runs: [{ text: answerText(field, formatted, ""), isolate: true }]
           }
         ]
       } satisfies PdfTableCell;
@@ -729,7 +729,7 @@ const collectionSectionsRendition: Renderer = (_node, context) => {
             kind: "labelValue",
             componentId: field.id,
             label: field.label,
-            value: [{ text: answerText(field, formatted, context.texts.empty) }],
+            value: [{ text: answerText(field, formatted, context.texts.empty), isolate: true }],
             arrangement,
             ...affixes(field),
             ...frameFor(context, arrangement, field.type)

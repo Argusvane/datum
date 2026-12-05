@@ -96,37 +96,21 @@ function pickedValues(value: unknown): string[] {
 }
 
 /**
- * An answer's text without the direction controls that reorder what is drawn around it: the explicit embeddings and overrides (U+202A to U+202E) are
- * removed, and so is any isolate (U+2066 to U+2069) that is not closed (or a closer that opens
- * nothing), because an open isolate runs on over the author's text after the answer. A balanced
- * isolate is the proper way to write mixed-direction text and stays. Author text is never passed
- * through here.
+ * Every invisible direction character: the embeddings and overrides (U+202A to U+202E), the
+ * isolates (U+2066 to U+2069), and the marks (U+200E, U+200F and the Arabic letter mark U+061C).
+ */
+const ANSWER_BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+
+/**
+ * An answer's text without the invisible direction characters ({@link ANSWER_BIDI_CONTROLS}):
+ * an answer's direction comes from the letters a reader can see. A mark or an isolate, balanced
+ * or not, would make the page show the answer's own digits in another order than the data holds,
+ * and an open one would run on over the author's text after it. The kernel lays every answer out
+ * as an isolate besides (`PdfTextRun.isolate`), so even a visible right-to-left letter cannot
+ * reorder the author's words. Author text is never passed through here.
  */
 export function stripAnswerBidi(text: string): string {
-  if (!/[\u202A-\u202E\u2066-\u2069]/.test(text)) {
-    return text;
-  }
-  const kept: string[] = [];
-  const open: number[] = [];
-  for (const char of text) {
-    const code = char.codePointAt(0) as number;
-    if (code >= 0x202a && code <= 0x202e) {
-      continue;
-    }
-    if (code >= 0x2066 && code <= 0x2068) {
-      open.push(kept.length);
-    } else if (code === 0x2069) {
-      if (open.length === 0) {
-        continue;
-      }
-      open.pop();
-    }
-    kept.push(char);
-  }
-  for (const at of open) {
-    kept[at] = "";
-  }
-  return kept.join("");
+  return text.replace(ANSWER_BIDI_CONTROLS, "");
 }
 
 /**

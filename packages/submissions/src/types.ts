@@ -15,6 +15,7 @@ import type {
   PdfLayoutChoice,
   SignedSubmissionDocument,
   ValidationLogThreshold,
+  WasmLockedAnswersMode,
   WasmLogEntry,
   WasmSubmissionContext,
   WasmUnknownFieldsMode,
@@ -83,6 +84,12 @@ export interface SubmissionSettings {
   validation: {
     /** What the sandbox does with keys the form does not define. */
     unknownFields: WasmUnknownFieldsMode;
+    /**
+     * What the sandbox does with an answer on a disabled or read-only component that is not its
+     * default (one the server can work out): `"refuse"` (the default) refuses the submission with
+     * `field.locked`, `"reset"` puts the default back and judges the rest.
+     */
+    lockedAnswers?: WasmLockedAnswersMode;
     /** What the run log keeps. */
     logLevel?: ValidationLogThreshold;
     /**

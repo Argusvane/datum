@@ -74,7 +74,7 @@ describe("the QuickJS program, kernel hardening, part two", async () => {
     };
     const out = await runWith(host, form([grid]), {
       "orders[0].name": "far-too-long",
-      "orders[1].doc": { storage: "s", name: "a.exe", type: "x/y", size: 100 }
+      "orders[1].doc": { storage: "base64", name: "a.exe", type: "x/y", size: 100 }
     });
     expect(out.errors.map((e) => [e.code, e.componentId, (e as { path?: string }).path])).toEqual([
       ["maxLength", "c1", "orders[0].name"],

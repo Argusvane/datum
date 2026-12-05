@@ -185,6 +185,7 @@ Options the form program reads on every run.
 | `datum.host.time_zone` | `DATUM_HOST__TIME_ZONE` | the process zone | Text, an IANA zone name such as `America/Toronto` or `UTC`. The zone for `today()` and clock rules. The default is the process zone, read once; when it cannot be read the host uses `UTC` and warns (`datum.W010`). |
 | `datum.host.unknown_fields` | `DATUM_HOST__UNKNOWN_FIELDS` | `strip` | Word: `strip`, `keep` or `reject`. What an answer with no component in the form does. |
 | `datum.host.log_level` | `DATUM_HOST__LOG_LEVEL` | `warn` | Word: `off`, `error`, `warn`, `info` or `debug`. How much of a run's log is kept and relayed. |
+| `datum.host.locked_answers` | `DATUM_HOST__LOCKED_ANSWERS` | `refuse` | Word: `refuse` or `reset`. What an answer on a disabled or read-only field that is not its default does: refused with `field.locked`, or the default put back. Only a default the server can work out is checked. |
 
 ## datum.submissions.idempotency
 
