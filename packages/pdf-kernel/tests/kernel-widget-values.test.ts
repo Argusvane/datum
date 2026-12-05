@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { PDFDict, PDFName } from "@cantoo/pdf-lib";
+import { PDF_ABI_VERSION, base64ToBytes } from "@argusvane/datum-engine/render";
 import { renderDocument } from "../src/kernel/render.js";
-import { ENV, document, fonts, reload } from "./helpers.js";
+import { handlePdfRequest } from "../src/program/entry.js";
+import { ENV, document, extractText, fonts, reload } from "./helpers.js";
 
 /** The names a checkbox widget's normal appearance offers, the off state included. */
 function appearanceStates(widget: { dict: PDFDict }): string[] {
@@ -18,14 +20,26 @@ describe("a checkbox widget's export value", () => {
         kind: "widget",
         label: "Cat",
         labelPosition: "after",
-        field: { name: "pets.cat", kind: "checkbox", value: true, exportValue: "cat" }
+        field: {
+          name: "pets.cat",
+          kind: "checkbox",
+          value: true,
+          exportValue: "cat",
+          options: [{ value: "cat", label: "Cat" }]
+        }
       },
       {
         id: "b",
         kind: "widget",
         label: "U.S.",
         labelPosition: "after",
-        field: { name: "pets.U%2ES%2E", kind: "checkbox", value: false, exportValue: "U.S. #1 é" }
+        field: {
+          name: "pets.U%2ES%2E",
+          kind: "checkbox",
+          value: false,
+          exportValue: "U.S. #1 é",
+          options: [{ value: "U.S. #1 é", label: "U.S." }]
+        }
       },
       {
         id: "c",
@@ -58,6 +72,43 @@ describe("a checkbox widget's export value", () => {
   });
 });
 
+describe("a checkbox export value no option lists", () => {
+  it("is dropped, whatever its length: the box exports the default on state, and field.unlisted says so", async () => {
+    const huge = "q".repeat(150_000);
+    const doc = document([
+      {
+        id: "a",
+        kind: "widget",
+        label: "Fish",
+        labelPosition: "after",
+        field: { name: "pets.fish", kind: "checkbox", value: true, exportValue: huge }
+      },
+      {
+        id: "b",
+        kind: "widget",
+        label: "Dog",
+        labelPosition: "after",
+        field: {
+          name: "pets.dog",
+          kind: "checkbox",
+          value: true,
+          exportValue: huge,
+          options: [{ value: "dog", label: "Dog" }]
+        }
+      }
+    ]);
+    const rendered = await renderDocument(doc, await fonts(), ENV);
+    expect(rendered.warnings.map((warning) => warning.code)).toEqual(["field.unlisted", "field.unlisted"]);
+    expect(rendered.warnings.every((warning) => warning.message.length < 200)).toBe(true);
+    const form = (await reload(rendered.bytes)).getForm();
+    for (const name of ["pets.fish", "pets.dog"]) {
+      const box = form.getCheckBox(name);
+      expect(box.isChecked()).toBe(true);
+      expect(box.acroField.getOnValue()?.asString()).toBe("/Yes");
+    }
+  });
+});
+
 describe("a text widget's length limit", () => {
   it("is widened to a value longer in UTF-16 units than the limit, so the widget and its value are kept", async () => {
     const doc = document([
@@ -79,13 +130,13 @@ describe("a text widget's length limit", () => {
 });
 
 describe("a choice widget's value no option lists", () => {
-  it("is kept as an option of its own and picked", async () => {
+  it("is never made an option nor chosen, and is reported", async () => {
     const doc = document([
       {
         id: "a",
         kind: "widget",
         label: "Size",
-        field: { name: "size", kind: "dropdown", value: "xl", options: [{ value: "s", label: "Small" }] }
+        field: { name: "size", kind: "dropdown", value: "x".repeat(150_000), options: [{ value: "s", label: "Small" }] }
       },
       {
         id: "b",
@@ -95,10 +146,79 @@ describe("a choice widget's value no option lists", () => {
       }
     ]);
     const rendered = await renderDocument(doc, await fonts(), ENV);
-    expect(rendered.warnings).toEqual([]);
+    expect(rendered.warnings.map((warning) => warning.code)).toEqual(["field.unlisted", "field.unlisted"]);
+    expect(rendered.warnings.every((warning) => warning.message.length < 200)).toBe(true);
     const form = (await reload(rendered.bytes)).getForm();
-    expect(form.getDropdown("size").getOptions()).toEqual(["Small", "xl"]);
-    expect(form.getDropdown("size").getSelected()).toEqual(["xl"]);
-    expect(form.getOptionList("toppings").getSelected()).toEqual(["Olives", "z"]);
+    expect(form.getDropdown("size").getOptions()).toEqual(["Small"]);
+    expect(form.getDropdown("size").getSelected()).toEqual([]);
+    expect(form.getOptionList("toppings").getOptions()).toEqual(["Olives"]);
+    expect(form.getOptionList("toppings").getSelected()).toEqual(["Olives"]);
   });
+});
+
+describe("a stored choice answer no option lists, through the program", () => {
+  it("is no field, option or on state of the fillable PDF, whatever its length, and prints as cut text", async () => {
+    const huge = "q".repeat(150_000);
+    const options = [
+      { value: "cat", label: "Cat" },
+      { value: "dog", label: "Dog" }
+    ];
+    const content = [
+      { id: "pets", type: "checkboxes", configuration: { label: "Pets", options } },
+      { id: "colour", type: "radio", configuration: { label: "Colour", options } },
+      { id: "size", type: "select", configuration: { label: "Size", options } },
+      { id: "many", type: "multiselect", configuration: { label: "Many", options } }
+    ];
+    const response = await handlePdfRequest({
+      abi: PDF_ABI_VERSION,
+      op: "document",
+      form: { id: "root", type: "form", configuration: { title: "Choices" }, children: { content } },
+      layout: {
+        id: "l",
+        kind: "generated",
+        root: {
+          id: "d",
+          type: "pdf-document",
+          configuration: {},
+          children: {
+            body: content.map((node) => ({
+              id: `f-${node.id}`,
+              type: "pdf-field",
+              configuration: { componentId: node.id, rendition: "field" }
+            }))
+          }
+        }
+      },
+      values: { pets: [huge, "dog"], colour: huge, size: huge, many: [huge, "cat"] },
+      locale: "en",
+      fonts: await fonts(),
+      env: ENV
+    } as never);
+    if (response.ok !== true || response.op !== "document") {
+      throw new Error(JSON.stringify(response).slice(0, 500));
+    }
+    const bytes = base64ToBytes(response.bytes);
+    const form = (await reload(bytes)).getForm();
+    const names: string[] = [];
+    for (const field of form.getFields()) {
+      names.push(field.getName());
+      const any = field as unknown as { getOptions?: () => string[]; getSelected?: () => string[] };
+      names.push(...(any.getOptions?.() ?? []), ...(any.getSelected?.() ?? []));
+      for (const widget of field.acroField.getWidgets()) {
+        const normal = widget.dict.lookupMaybe(PDFName.of("AP"), PDFDict)?.lookup(PDFName.of("N"));
+        names.push(...(normal instanceof PDFDict ? normal.keys().map((key) => key.asString()) : []));
+      }
+    }
+    expect(names.some((name) => name.includes("qq"))).toBe(false);
+    // The listed answers still export as their options.
+    expect(form.getCheckBox("pets.dog").acroField.getOnValue()?.asString()).toBe("/dog");
+    expect(form.getCheckBox("pets.dog").isChecked()).toBe(true);
+    expect(form.getOptionList("many").getSelected()).toEqual(["Cat"]);
+    expect(form.getDropdown("size").getSelected()).toEqual([]);
+    expect(form.getRadioGroup("colour").getSelected()).toBeUndefined();
+    const text = (await extractText(bytes)).join(" ");
+    expect(text).toContain("[…]");
+    expect(text).not.toContain("q".repeat(20_001));
+    expect(response.warnings.filter((warning) => warning.code === "field.unlisted")).toHaveLength(4);
+  }, 60_000);
 });

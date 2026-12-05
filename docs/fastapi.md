@@ -1087,7 +1087,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | an outcome of at most 8 Mi UTF-16 units | `datum_sandbox.protocol` | the `outcome_too_large` code in the error catalog |
 | answer JSON nested at most 512 deep; component depth 32, raw definition depth 256 | `datum_sandbox.protocol` | security suite DEF-06 (`definition.tooDeep`) |
 | a 16-byte run nonce from `secrets`; the guest globals removed | `datum_sandbox.protocol` | the frame protocol (a forged outcome is refused) |
-| sandbox ABI 1.0.0 (floor 1.0.0), PDF ABI 1.0.0 (floor 1.0.0) | the programs in `argusvane-datum-programs` | the programs' ABI and the golden answers; a program that does not answer for the floor is refused at start |
+| sandbox ABI 1.0.0 (floor 1.0.0), PDF ABI 1.1.0 (floor 1.0.0) | the programs in `argusvane-datum-programs` | the programs' ABI and the golden answers; a program that does not answer for the floor is refused at start |
 | the bounds of every `datum.runtime.*` budget (time, memory, slots, wait, body) | `SandboxSettings.build` (the bounded record is `ProgramLimits`) | the documented clamps (a validation run is at most 60 s, a PDF run 300 s, 64 slots, a wait of 0 to 10 s) |
 | SHA-256 for the canonical digest | `datum_core.canonical` | the digest contract (`canonical.json`, the JCS vectors) |
 | JSON bodies nested at most 256 deep, numbers at most 1000 characters, only `application/json` | `datum_sandbox.json`, `datum_core.http` | the wire hardening vectors of the security suite (SEC-*) |

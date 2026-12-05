@@ -178,7 +178,11 @@ export interface PdfFormFieldSpec {
   required?: boolean;
   readOnly?: boolean;
   maxLength?: number;
-  /** The export value of a checkbox; default `"Yes"`. */
+  /**
+   * The export value of a checkbox (its on state's name); default `"Yes"`. Held to `options`: a
+   * value no option of the field lists is dropped (the default on state, `field.unlisted`), so a
+   * box's export value is always an option the author wrote, never a stored answer.
+   */
   exportValue?: string;
   /** The tooltip / accessible description (`/TU`). */
   tooltip?: string;

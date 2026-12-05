@@ -169,7 +169,7 @@ export interface FieldConstraint {
   /**
    * Present when the component has a `rules.validWhen` the fold reads: a non-empty
    * answer nothing else refused is refused with `rule` while the context's `invalidComponents`
-   * names the component.
+   * names the component (a row's cell: while `invalidRowPaths` names its key in that row).
    */
   validWhen?: true;
   /** The component's type, which decides what counts as "empty", and whether a `number` or `date` answer is checked as one. */
@@ -388,8 +388,15 @@ export function collectFieldConstraints(
       // (the context's `requiredRowPaths`). A group or a grid with the rule keeps its tick alone.
       // Read by truthiness, as every rule is: a hand-written `rules: null` or `requiredWhen: null` is no rule.
       const requiredWhen = Boolean(node.rules?.requiredWhen) && kernelFoldHoldsOwnAnswer(node);
-      // A check across answers is read outside a repeating section only.
-      const validWhen = Boolean(node.rules?.validWhen) && kernelFoldHoldsOwnAnswer(node) && !inSection;
+      const rowKey = rowKeys.get(node.id);
+      const row =
+        collection !== undefined && !blocked && rowKey !== undefined && kernelFoldHoldsOwnAnswer(node)
+          ? { collection, suffix: `.${rowKey}` }
+          : undefined;
+      // A check across answers: inside a repeating section, read per entry (the context's
+      // `invalidRowPaths`) on a cell whose answer has a key in the entry, as the fold reads it.
+      const validWhen =
+        Boolean(node.rules?.validWhen) && kernelFoldHoldsOwnAnswer(node) && (!inSection || row !== undefined);
       if (
         required ||
         requiredWhen ||
@@ -403,11 +410,6 @@ export function collectFieldConstraints(
         // a text's answer for being text, for the stage.
         (kind !== null && (kind !== "text" || shapeChecks))
       ) {
-        const rowKey = rowKeys.get(node.id);
-        const row =
-          collection !== undefined && !blocked && rowKey !== undefined && kernelFoldHoldsOwnAnswer(node)
-            ? { collection, suffix: `.${rowKey}` }
-            : undefined;
         out.push({
           componentId: node.id,
           path: pathOf?.(node.id) ?? valuePaths.get(node.id) ?? node.id,
@@ -708,7 +710,8 @@ export interface FieldConstraintsStageOptions extends CollectFieldConstraintsOpt
  * required when its tick is set OR the map holds `true` under its id (own keys only, as the
  * values are read). `FormRuntime` fills the map from its recompute; without it the tick alone
  * counts. A field's `rules.validWhen` counts the same way, through `invalidComponents`
- * ({@link FieldConstraintsContext}): `rule`, last, for a non-empty answer; without the
+ * ({@link FieldConstraintsContext}), a row's cell through `invalidRowPaths` at its key in that
+ * row: `rule`, last, for a non-empty answer; without the
  * map no `rule` is raised (the sandbox still enforces it).
  */
 export function createFieldConstraintsStage(
@@ -781,9 +784,10 @@ export function createFieldConstraintsStage(
       };
 
       const byCheck = (context as FieldConstraintsContext).invalidComponents;
+      const byRowCheck = context.invalidRowPaths;
       // Every check of the field's own answer, then its check across answers: last,
-      // for a non-empty answer nothing else refused, while `invalidComponents` names the field.
-      // A row field never has one (the fold does not read the rule inside a section).
+      // for a non-empty answer nothing else refused, while `invalidComponents` names the field
+      // (a row's cell: while `invalidRowPaths` names its key in that row).
       const check = (constraint: FieldConstraint, path: string): void => {
         const raised = errors.length;
         checkOwn(constraint, path);
@@ -803,14 +807,15 @@ export function createFieldConstraintsStage(
             return;
           }
         }
-        if (
-          constraint.validWhen !== true ||
-          constraint.row !== undefined ||
-          errors.length !== raised ||
-          byCheck === undefined ||
-          !Object.prototype.hasOwnProperty.call(byCheck, constraint.componentId) ||
-          byCheck[constraint.componentId] !== true
-        ) {
+        const failing =
+          constraint.row !== undefined
+            ? byRowCheck !== undefined &&
+              Object.prototype.hasOwnProperty.call(byRowCheck, path) &&
+              byRowCheck[path] === true
+            : byCheck !== undefined &&
+              Object.prototype.hasOwnProperty.call(byCheck, constraint.componentId) &&
+              byCheck[constraint.componentId] === true;
+        if (constraint.validWhen !== true || errors.length !== raised || !failing) {
           return;
         }
         const value = Object.prototype.hasOwnProperty.call(context.values, path) ? context.values[path] : undefined;

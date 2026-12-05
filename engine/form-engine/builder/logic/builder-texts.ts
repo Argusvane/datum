@@ -964,8 +964,6 @@ const EN = {
   "toolbar.noMatch": "No components match.",
   "gap.noAnswer":
     "Never enforced: this component holds no answer of its own. Put the rule on the field it is about, or turn it off.",
-  "gap.repeating":
-    "Not enforced inside a repeating section: a rule there is not read row by row. Turn it off, or move the field out of the section.",
   "canvas.keys":
     "Arrow keys move between components; Alt with an arrow moves the selected one, M asks where to; Delete removes it; Enter edits its settings; Escape clears the selection. Shift with an arrow moves the form on the canvas; 0 fits and centres it.",
   "inspector.managedBySite": "Managed by the site.",

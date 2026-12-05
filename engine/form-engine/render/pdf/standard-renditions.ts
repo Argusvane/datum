@@ -48,7 +48,7 @@ import type {
 import type { RenderComponentModel } from "../core/component-model.js";
 import { pdfBlocksPrint } from "./pdf-document.js";
 import type { PdfRenditionContext, PdfRenditionRenderer } from "./pdf-renditions.js";
-import { stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
+import { pdfMessageText, stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { isRecord } from "../../core/util/values.js";
 import { htmlToPdfBlocks } from "./pdf-html-blocks.js";
@@ -86,13 +86,16 @@ function storedChoices(value: unknown): string[] {
   return text === "" ? [] : [text];
 }
 
+/** A choice item, marked when it is a stored answer no option lists. */
+type ChoiceItem = PdfChoiceItem & { unlisted?: true };
+
 /**
  * A choice's options, with every stored answer no option lists after them as a chosen item of
- * its own, labelled by the stored value: an answer from before the list changed, or one whose
- * data source failed to load, still prints, as print's filled choice keeps it.
+ * its own (`unlisted`), labelled by the stored value: an answer from before the list changed, or
+ * one whose data source failed to load, still prints, as print's filled choice keeps it.
  */
-function choiceItems(context: PdfRenditionContext): PdfChoiceItem[] {
-  const items = [...(context.value.items ?? [])];
+function choiceItems(context: PdfRenditionContext): ChoiceItem[] {
+  const items: ChoiceItem[] = [...(context.value.items ?? [])];
   const listed = new Set(items.map((item) => item.value));
   // The unlisted labels are answers: together with the chosen options' they are cut to
   // limits.answerChars, as the answer's text (the labels joined by ", ") is, so an item never
@@ -107,7 +110,8 @@ function choiceItems(context: PdfRenditionContext): PdfChoiceItem[] {
       items.push({
         value: stored,
         label: budget > 2 ? context.cutAnswer(label, budget - 2) : context.cutAnswer(label, 0).trimStart(),
-        checked: true
+        checked: true,
+        unlisted: true
       });
       budget -= label.length + 2;
     }
@@ -297,9 +301,38 @@ const checkboxFieldRendition: Renderer = (_node, context) => {
 };
 
 /**
+ * A fillable choice's stored answers no option lists, as text drawn after the field: their labels
+ * cut to `limits.answerChars` with the ` […]` marker, as the checklist draws them. Such an answer
+ * is never an export value, an option or an on-state name of the field — a stored value is not
+ * the author's option, and may be any length — so the field shows no option chosen for it, and
+ * `field.unlisted` says so. Nothing for a choice whose answers its options all list.
+ */
+function unlistedAnswers(context: PdfRenditionContext, items: readonly ChoiceItem[]): PdfBlock[] {
+  const labels = items.filter((item) => item.unlisted === true).map((item) => item.label);
+  if (labels.length === 0) {
+    return [];
+  }
+  context.warn(
+    "field.unlisted",
+    `"${context.model.id}" holds ${labels.length === 1 ? "an answer" : `${labels.length} answers`} no option lists: drawn as text after the field, which exports no value for ${labels.length === 1 ? "it" : "them"}.`
+  );
+  return [
+    {
+      id: context.nextId("unlisted"),
+      kind: "paragraph",
+      componentId: context.model.id,
+      runs: [{ text: labels.join(", "), isolate: true }],
+      role: "P"
+    }
+  ];
+}
+
+/**
  * Every option of a choice as its own checkbox widget, named `<field>.<option>` with the option
  * written by {@link pdfFieldNamePart}, its on state named by the option's value. Required means at
- * least one on screen, which no single box can say, so none of them is marked required.
+ * least one on screen, which no single box can say, so none of them is marked required. Each box
+ * carries the one option it stands for (`options`), which its export value must name. A stored
+ * answer no option lists gets no box: it is drawn as text after them ({@link unlistedAnswers}).
  */
 const checkboxesFieldRendition: Renderer = (_node, context) => {
   const blocks: PdfBlock[] = [];
@@ -313,30 +346,42 @@ const checkboxesFieldRendition: Renderer = (_node, context) => {
       role: "P"
     });
   }
-  for (const item of choiceItems(context)) {
+  const items = choiceItems(context);
+  for (const item of items) {
+    if (item.unlisted === true) {
+      continue;
+    }
     const field = fieldSpec(context, "checkbox");
     delete field.required;
     field.name = `${context.fieldName}.${pdfFieldNamePart(item.value)}`;
     field.value = item.checked;
+    // The option the box stands for: the writer holds its export value to it.
+    field.options = [{ value: item.value, label: item.label }];
     field.exportValue = item.value;
     blocks.push(widget(context, field, "after", item.label));
   }
+  blocks.push(...unlistedAnswers(context, items));
   return blocks;
 };
 
-/** A dropdown / radio group / listbox carrying the options and the picked one(s). */
+/**
+ * A dropdown / radio group / listbox carrying the options and the picked one(s). A stored answer
+ * no option lists is neither an option nor the field's value: it is drawn as text after the
+ * field ({@link unlistedAnswers}).
+ */
 function choiceFieldRendition(kind: "dropdown" | "radio" | "listbox"): Renderer {
   return (_node, context) => {
     const field = fieldSpec(context, kind);
     const items = choiceItems(context);
-    field.options = items.map((item) => ({ value: item.value, label: item.label }));
-    const picked = items.filter((item) => item.checked).map((item) => item.value);
+    const listed = items.filter((item) => item.unlisted !== true);
+    field.options = listed.map((item) => ({ value: item.value, label: item.label }));
+    const picked = listed.filter((item) => item.checked).map((item) => item.value);
     if (kind === "listbox") {
       field.value = picked;
     } else if (picked[0] !== undefined) {
       field.value = picked[0];
     }
-    return [widget(context, field)];
+    return [widget(context, field), ...unlistedAnswers(context, items)];
   };
 }
 
@@ -395,7 +440,7 @@ const fileImageRendition: Renderer = (node, context) => {
     if (attachment.storage !== storage) {
       context.warn(
         "image.unavailable",
-        `"${attachment.name}" is not drawn: its storage "${attachment.storage}" is not the field's "${storage}".`
+        `"${pdfMessageText(attachment.name)}" is not drawn: its storage "${attachment.storage}" is not the field's "${storage}".`
       );
       continue;
     }
@@ -672,23 +717,29 @@ const collectionTableRendition: Renderer = (_node, context) => {
       blocks: [{ id: context.nextId("th-p"), kind: "paragraph", runs: [{ text: field.label }] }]
     }))
   };
-  const body: PdfTableRow[] = rows.map((row, index) => ({
-    id: context.nextId(`row-${index}`),
-    keepTogether: true,
-    cells: fields.map((field) => {
-      const formatted = context.format(field, row[field.rowKey ?? field.id]);
-      return {
-        id: context.nextId("td"),
-        blocks: [
-          {
-            id: context.nextId("td-p"),
-            kind: "paragraph",
-            runs: [{ text: answerText(formatted, ""), isolate: true }]
-          }
-        ]
-      } satisfies PdfTableCell;
-    })
-  }));
+  const body: PdfTableRow[] = rows.map((row, index) => {
+    // A cell its rules hide in this row is left empty there.
+    const shown = new Set((context.rowFieldsAt?.(index) ?? fields).map((field) => field.id));
+    return {
+      id: context.nextId(`row-${index}`),
+      keepTogether: true,
+      cells: fields.map((field) => {
+        const formatted = shown.has(field.id)
+          ? context.format(field, row[field.rowKey ?? field.id])
+          : { text: "", empty: true };
+        return {
+          id: context.nextId("td"),
+          blocks: [
+            {
+              id: context.nextId("td-p"),
+              kind: "paragraph",
+              runs: [{ text: answerText(formatted, ""), isolate: true }]
+            }
+          ]
+        } satisfies PdfTableCell;
+      })
+    };
+  });
   return [
     ...containerHeading(context),
     {
@@ -737,7 +788,8 @@ const collectionSectionsRendition: Renderer = (_node, context) => {
           ],
           keepWithNext: true
         },
-        ...fields.map((field): PdfBlock => {
+        // The fields this row draws: a cell its rules hide in this entry is left out.
+        ...(context.rowFieldsAt?.(index) ?? fields).map((field): PdfBlock => {
           const formatted = context.format(field, row[field.rowKey ?? field.id]);
           const arrangement = context.style.labelArrangement ?? "stacked";
           return {

@@ -287,7 +287,8 @@ export const CONTEXT_VECTORS: Vector[] = [
   }),
   vector({
     id: "CTX-06",
-    title: "A validWhen on a field inside a repeating section is skipped with a compile warning, not an error",
+    title:
+      "A validWhen on a field inside a repeating section is read per entry: a failing entry is refused with rule at its own key, with no compile warning",
     class: "context",
     severity: "S4",
     attacker: "author",
@@ -295,7 +296,7 @@ export const CONTEXT_VECTORS: Vector[] = [
       tests: [
         {
           path: QUICKJS_KERNEL_TESTS,
-          name: "a validWhen on a field inside a repeating section is warned about at compile"
+          name: "a validWhen on a field inside a repeating section is read per entry, not warned about at compile"
         },
         { path: KERNEL_LIMIT_TESTS, name: "a validWhen on a field inside a repeating section" }
       ]
@@ -310,8 +311,8 @@ export const CONTEXT_VECTORS: Vector[] = [
         children: { content: [{ id: "qty", type: "number", configuration: {}, rules: { validWhen: "component > 0" } }] }
       })
     },
-    input: run(flatValid({ "items[0].qty": -5 }), { logLevel: "warn" }),
-    expect: all(accepted(true), { op: "logsSome", pattern: "^formula warning: rules:qty:validWhen" })
+    input: run(flatValid({ "items[0].qty": -5, "items[1].qty": 2 }), { logLevel: "warn" }),
+    expect: all(accepted(false), { op: "codes", exactly: ["rule@items[0].qty"] })
   }),
   vector({
     id: "CTX-07",

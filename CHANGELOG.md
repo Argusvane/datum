@@ -75,11 +75,20 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   rule (`grand > 1000` dodged with a total of 1). A sent value is kept, and listed in `clientDerived`, only when the
   server cannot run the rule at all (a `host.` read with no host context, a `browser`-scoped rule, a rule that reads
   the day with none given).
-- `visibleWhen`, `enabledWhen`, `readonlyWhen` and `requiredWhen` on a cell of a repeating section or data grid are
-  read once per entry, with `row.`, `rowIndex()` and `rowCount()` bound to that entry, in the browser and on the
-  server alike: a cell can be shown, required or locked in one row and not another, and its answer is left out only
-  in the rows where it is hidden. They were read once for the whole column before, so `visibleWhen: "row.a"` hid
-  the cell in every row. `requiredWhen` inside a section is enforced.
+- `visibleWhen`, `enabledWhen`, `readonlyWhen`, `requiredWhen` and `validWhen` on a cell of a repeating section or
+  data grid are read once per entry, with `row.`, `rowIndex()` and `rowCount()` bound to that entry, in the browser
+  and on the server alike: a cell can be shown, required, locked or refused in one row and not another (a failing
+  `validWhen` raises `rule` at the entry's path, `items[1].qty`), and its answer is left out only in the rows where it
+  is hidden. They were read once for the whole column before, so `visibleWhen: "row.a"` hid the cell in every row,
+  and `requiredWhen` and `validWhen` inside a section were not enforced. The builder offers both there, its Logic
+  workspace tries a cell's rule row by row, and Try it judges each row as the form does. PDFs, made in the browser
+  or by the server's program, draw each row by its own states, and a server-made PDF marks a field required by its
+  `requiredWhen`: the PDF ABI is 1.1.0, with the optional `effectiveRowStates`, `effectiveRowRequired` and
+  `effectiveRequired`, which the program works out itself when a host does not send them.
+- A fillable PDF choice field never takes an answer that is not one of its options as an export value, an option or
+  a box's on-state: the answer is drawn as text after the field, cut to `limits.answerChars`, with the new warning
+  `field.unlisted`. A warning or report that quotes an answer, a file name or an error quotes at most 200 characters
+  of it.
 - A certified PDF can no longer be changed while verification reports no changes: cross-reference sections are read
   strictly, a section a viewer would repair or rebuild makes the verdict undecidable, and an object definition after
   the signed revision that no later section lists is a change. A new signature widget with a visible area added

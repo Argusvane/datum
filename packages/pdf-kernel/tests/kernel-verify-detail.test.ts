@@ -922,6 +922,6 @@ describe("through the program", () => {
       PdfKernelResponse,
       { op: "capabilities" }
     >;
-    expect(capabilities.abi).toBe("1.0.0");
+    expect(capabilities.abi).toBe("1.1.0");
   });
 });

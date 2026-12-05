@@ -227,6 +227,8 @@ export function kernelRuleRequired(
  * (`kernelRuleSkipped`: scoped to the browser, reading `host.`, reading the clock with no day
  * given) holds here, a lenient reading: a server that cannot evaluate a check is never
  * stricter than the browser that can. A rule scoped to the server is enforced here alone.
+ * With `row` (a cell of a repeating section, read once per entry), `row.`, `rowIndex()`,
+ * `rowCount()` and `component` read that entry, as the browser reads the same row.
  */
 export function kernelRuleValid(
   node: ComponentNode,
@@ -234,7 +236,8 @@ export function kernelRuleValid(
   pathValues: Record<string, unknown>,
   pathOf: Record<string, string>,
   parentOf: Record<string, string>,
-  evaluation?: KernelEvaluation
+  evaluation?: KernelEvaluation,
+  row?: KernelFoldRow
 ): boolean {
   const source = node.rules ? node.rules.validWhen : undefined;
   const rule = source ? kernelCompiledRule(source) : undefined;
@@ -253,7 +256,8 @@ export function kernelRuleValid(
   }
   kernelMarkRule(evaluation, node.id, "validWhen");
   return (
-    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true
+    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation, row)) ===
+    true
   );
 }
 

@@ -41,6 +41,8 @@ import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-she
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { isEmptyValue } from "../../validation/core/field-constraints.js";
 import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
+import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import { ownValue } from "../../core/state/form-state.js";
 import { defaultValidationMessage } from "../../core/localization/validation-messages.js";
 import { kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
@@ -50,7 +52,7 @@ import {
   defaultHiddenValueBehaviorFor,
   type HiddenValueBehavior
 } from "../../core/state/effective-state.js";
-import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
+import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import {
   FORMULA_SNIPPETS,
@@ -165,6 +167,69 @@ const BROWSER_ONLY_KEYS: ReadonlySet<string> = new Set(["defaultValue", "filter"
 const NEGATED_KINDS: ReadonlySet<LogicRuleKind> = new Set(["hide", "hide-step"]);
 
 const VALUE_KINDS: ReadonlySet<LogicRuleKind> = new Set(["calculate", "default", "min-rows", "max-rows"]);
+
+/** The kinds a cell of a section's entries is tried for row by row, as the runtime reads them per entry. */
+const TRY_ROW_KINDS: ReadonlySet<LogicRuleKind> = new Set([
+  "show",
+  "hide",
+  "require",
+  "validate",
+  "enable",
+  "readonly",
+  "calculate",
+  "default"
+]);
+
+/**
+ * The `row.` paths a formula reads, in reading order, each once: the cells of its own entry a
+ * rule on a cell reads (`row.qty`). A literal is no read.
+ */
+function rowReadsOf(expression: unknown): string[] {
+  const out: string[] = [];
+  const stack: unknown[] = [expression];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (Array.isArray(node)) {
+      for (let at = node.length - 1; at >= 0; at -= 1) {
+        stack.push(node[at]);
+      }
+      continue;
+    }
+    if (node === null || typeof node !== "object") {
+      continue;
+    }
+    const record = node as Record<string, unknown>;
+    if (record.kind === "literal") {
+      continue;
+    }
+    if (record.kind === "path") {
+      const path = record.path;
+      if (typeof path === "string" && path.startsWith("row.") && !out.includes(path)) {
+        out.push(path);
+      }
+      continue;
+    }
+    const keys = Object.keys(record);
+    for (let at = keys.length - 1; at >= 0; at -= 1) {
+      stack.push(record[keys[at] as string]);
+    }
+  }
+  return out;
+}
+
+/** How many rows Try it offers a cell of a section's entries. */
+const TRY_ROWS = 2;
+
+/** What the fields a rule reads come to in Try it: the form's answers, the day, and a cell's rows. */
+interface TrySignature {
+  signature: string;
+  read: FormulaField[];
+  clock: boolean;
+  /** For a cell of a section's entries: its own box and the cells its rule reads through `row.`, per row. */
+  rowRead: Array<{ field: FormulaField; suffix: string }>;
+  /** The cell's section's collection path, when it is one. */
+  collection?: string;
+}
 
 /** What "New rule" offers, in order (each kind's words are `logic.kind.<stem>` in the catalog). */
 const NEW_RULE_KINDS: readonly LogicRuleKind[] = [
@@ -329,6 +394,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
     | undefined;
   private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
+  /** The cells of every section's entries (`kernelRowFields`), read once per edit of the tree. */
+  private rowFieldsMemo:
+    | { stamp: number; ctrl: BuilderController; fields: Record<string, { collection: string; suffix: string }> }
+    | undefined;
   private model: LogicModel | undefined;
   private words: LogicWords | undefined;
   private bound = false;
@@ -1433,7 +1502,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
    * reads, the day its clock reads when it reads one, and what the rule makes of them, worked
    * out by the preview runtime (the same fold the form runs, never the evaluator on its own).
    */
-  private trySignatureOf(working: Working): { signature: string; read: FormulaField[]; clock: boolean } | undefined {
+  private trySignatureOf(working: Working): TrySignature | undefined {
     const expression = this.workingExpression();
     // A Go to rule reads the form's answers but is about no field of its own.
     if (!expression.ok || !expression.expression || (!working.componentId && !working.route)) {
@@ -1451,57 +1520,130 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
     }
     const clock = kernelExprReadsClock(expression.expression);
-    return { signature: `${read.map((field) => field.path).join("|")}|${clock}`, read, clock };
+    // A cell of a section's entries is tried row by row: its own box and those of the cells its
+    // rule reads through `row.`, once per row, beside the form's answers it reads.
+    const cell = working.componentId !== undefined ? this.rowCellOf(working.componentId) : undefined;
+    if (cell === undefined || !TRY_ROW_KINDS.has(working.kind)) {
+      return { signature: `${read.map((field) => field.path).join("|")}|${clock}`, read, clock, rowRead: [] };
+    }
+    const fields = this.formulaFields();
+    const cells = this.rowFieldsAll();
+    const ids: string[] = [working.componentId as string];
+    for (const path of rowReadsOf(expression.expression)) {
+      const within = path.slice("row.".length);
+      const sibling = Object.keys(cells).find((id) => {
+        const field = cells[id] as { collection: string; suffix: string };
+        const key = field.suffix.slice(1);
+        return field.collection === cell.collection && (within === key || within.startsWith(key + "."));
+      });
+      if (sibling !== undefined && !ids.includes(sibling)) {
+        ids.push(sibling);
+      }
+    }
+    const rowRead = ids
+      .map((id) => {
+        const field = fields.find((entry) => entry.componentId === id);
+        const at = cells[id];
+        return field !== undefined && at !== undefined ? { field, suffix: at.suffix } : undefined;
+      })
+      .filter((entry): entry is { field: FormulaField; suffix: string } => entry !== undefined);
+    const formRead = read.filter((field) => !ids.includes(field.componentId ?? ""));
+    return {
+      signature: `${formRead.map((field) => field.path).join("|")}|${clock}|rows:${ids.join("|")}`,
+      read: formRead,
+      clock,
+      rowRead,
+      collection: cell.collection
+    };
   }
 
-  private tryItHtml(
-    working: Working,
-    known?: { signature: string; read: FormulaField[]; clock: boolean } | undefined
-  ): string {
+  private tryItHtml(working: Working, known?: TrySignature | undefined): string {
     const computed = known ?? this.trySignatureOf(working);
     if (!computed) {
       this.trySignature = "";
       return "";
     }
-    const { read, clock } = computed;
+    const { read, clock, rowRead, collection } = computed;
     this.trySignature = computed.signature;
-    if (read.length === 0 && !clock) {
+    if (read.length === 0 && !clock && rowRead.length === 0) {
       return "";
     }
-    const boxes = read
-      .map((field) => {
-        const id = field.componentId ?? field.path;
-        const value = this.tryValues.get(id);
-        if (field.kind === "boolean") {
-          return `<label class="choice"><input type="checkbox" data-logic-try="${esc(id)}"${value === true ? " checked" : ""}> ${esc(field.label)}</label>`;
-        }
-        if (field.kind === "flags" && field.options.length > 0) {
-          const flags = (value as Record<string, boolean> | undefined) ?? {};
-          return `<fieldset class="field try-flags"><legend class="field-label">${esc(field.label)}</legend>${field.options
-            .map(
-              (option) =>
-                `<label class="choice"><input type="checkbox" data-logic-try-flag="${esc(id)}" value="${esc(option.value)}"${flags[option.value] === true ? " checked" : ""}> ${esc(option.label)}</label>`
-            )
-            .join("")}</fieldset>`;
-        }
-        if (field.options.length > 0) {
-          return `<label class="field"><span class="field-label">${esc(field.label)}</span><select data-logic-try="${esc(id)}"><option value=""></option>${field.options
-            .map(
-              (option) =>
-                `<option value="${esc(option.value)}"${value === option.value ? " selected" : ""}>${esc(option.label)}</option>`
-            )
-            .join("")}</select></label>`;
-        }
-        const type = field.kind === "date" ? "date" : "text";
-        return `<label class="field"><span class="field-label">${esc(field.label)}</span><input type="${type}" data-logic-try="${esc(id)}" value="${esc(value === undefined ? "" : String(value))}"></label>`;
-      })
-      .join("");
+    const formBoxes = read.map((field) => this.tryBoxHtml(field, field.componentId ?? field.path)).join("");
+    // Each row's boxes, at that row's keys (`items[0].qty`), under the row's name.
+    let rowBoxes = "";
+    if (collection !== undefined && rowRead.length > 0) {
+      for (let at = 0; at < TRY_ROWS; at += 1) {
+        rowBoxes += `<fieldset class="field try-row-boxes" data-logic-try-row="${at + 1}"><legend class="field-label">${esc(
+          this.text("try.rowName", { row: String(at + 1) })
+        )}</legend>${rowRead
+          .map(({ field, suffix }) => this.tryBoxHtml(field, `${collection}[${at}]${suffix}`))
+          .join("")}</fieldset>`;
+      }
+    }
     const today = clock
       ? `<label class="field"><span class="field-label">${esc(this.text("try.today"))}</span><input type="date" data-logic-try-today value="${esc(this.tryToday)}"></label>`
       : "";
     // The label is a row label above the box (the "Try it" heading), never a legend
     // over the box's border, so it cannot straddle the edge of the sunken panel.
-    return `<div class="try-row"><h3 class="card-heading" id="logic-try-title">${esc(this.text("try.title"))}</h3><div class="try card-inset" role="group" aria-labelledby="logic-try-title"><div class="try-boxes">${boxes}${today}</div><p class="try-result" role="status" data-logic-try-result>${this.tryResultHtml()}</p></div></div>`;
+    return `<div class="try-row"><h3 class="card-heading" id="logic-try-title">${esc(this.text("try.title"))}</h3><div class="try card-inset" role="group" aria-labelledby="logic-try-title"><div class="try-boxes">${formBoxes}${rowBoxes}${today}</div><p class="try-result" role="status" data-logic-try-result>${this.tryResultHtml()}</p></div></div>`;
+  }
+
+  /** One Try it box for `field`, its answer stored under `id` (a field's id, or a row's key for a cell). */
+  private tryBoxHtml(field: FormulaField, id: string): string {
+    const value = this.tryValues.get(id);
+    if (field.kind === "boolean") {
+      return `<label class="choice"><input type="checkbox" data-logic-try="${esc(id)}"${value === true ? " checked" : ""}> ${esc(field.label)}</label>`;
+    }
+    if (field.kind === "flags" && field.options.length > 0) {
+      const flags = (value as Record<string, boolean> | undefined) ?? {};
+      return `<fieldset class="field try-flags"><legend class="field-label">${esc(field.label)}</legend>${field.options
+        .map(
+          (option) =>
+            `<label class="choice"><input type="checkbox" data-logic-try-flag="${esc(id)}" value="${esc(option.value)}"${flags[option.value] === true ? " checked" : ""}> ${esc(option.label)}</label>`
+        )
+        .join("")}</fieldset>`;
+    }
+    if (field.options.length > 0) {
+      return `<label class="field"><span class="field-label">${esc(field.label)}</span><select data-logic-try="${esc(id)}"><option value=""></option>${field.options
+        .map(
+          (option) =>
+            `<option value="${esc(option.value)}"${value === option.value ? " selected" : ""}>${esc(option.label)}</option>`
+        )
+        .join("")}</select></label>`;
+    }
+    const type = field.kind === "date" ? "date" : "text";
+    return `<label class="field"><span class="field-label">${esc(field.label)}</span><input type="${type}" data-logic-try="${esc(id)}" value="${esc(value === undefined ? "" : String(value))}"></label>`;
+  }
+
+  /** A cell of a section's entries: where its answer sits in an entry; `undefined` for any other node. */
+  private rowCellOf(id: string): { collection: string; suffix: string } | undefined {
+    const cells = this.rowFieldsAll();
+    return Object.prototype.hasOwnProperty.call(cells, id) ? cells[id] : undefined;
+  }
+
+  /** The cells of every section's entries, as the runtime and the kernel place them (`kernelRowFields`). */
+  private rowFieldsAll(): Record<string, { collection: string; suffix: string }> {
+    const controller = this.ctrl;
+    if (!controller) {
+      return {};
+    }
+    const memo = this.rowFieldsMemo;
+    if (memo !== undefined && memo.stamp === this.changeStamp && memo.ctrl === controller) {
+      return memo.fields;
+    }
+    const fields = kernelRowFields(normalizeDataGrids(controller.snapshot()));
+    this.rowFieldsMemo = { stamp: this.changeStamp, ctrl: controller, fields };
+    return fields;
+  }
+
+  /** The cell a row's key (`items[0].qty`) is the answer of; `undefined` for any other key. */
+  private rowCellIdOfKey(key: string): string | undefined {
+    const at = /^(.+)\[(0|[1-9]\d*)\](\..+)$/.exec(key);
+    if (!at) {
+      return undefined;
+    }
+    const cells = this.rowFieldsAll();
+    return Object.keys(cells).find((id) => cells[id]?.collection === at[1] && cells[id]?.suffix === at[3]);
   }
 
   /**
@@ -1513,7 +1655,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (typeof value !== "string" || value.trim() === "" || !Number.isFinite(Number(value))) {
       return value;
     }
-    const field = this.formulaFields().find((entry) => (entry.componentId ?? entry.path) === id);
+    // A row's key reads as its cell.
+    const owner = this.rowCellIdOfKey(id) ?? id;
+    const field = this.formulaFields().find((entry) => (entry.componentId ?? entry.path) === owner);
     let kind = field?.kind;
     const controller = this.ctrl;
     if (kind === "other" && field?.componentId !== undefined && controller) {
@@ -1590,56 +1734,91 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     for (const [id, value] of this.tryValues) {
       runtime.setValue(id, this.tryAnswerOf(id, value));
     }
-    const label = this.labelOf(working.componentId);
-    const state = runtime.effectiveStatesMap().get(working.componentId);
-    let outcome: string;
-    switch (working.kind) {
-      case "show":
-      case "hide":
-      case "show-step":
-      case "hide-step":
-        outcome = this.text(state?.visible === false ? "try.hidden" : "try.shown", { field: label });
-        break;
-      case "require":
-        outcome = this.text(runtime.requiredMap().get(working.componentId) ? "try.required" : "try.notRequired", {
-          field: label
-        });
-        break;
-      case "validate": {
-        // As the form judges it: an empty answer is never checked; otherwise the fold's verdict.
-        const value = ownValue(runtime.state().values, working.componentId);
-        // The stage's own test, so a checkbox answered false is empty here as it is to the form.
-        const empty = isEmptyValue(value, findNode(controller.snapshot(), working.componentId)?.type ?? "");
-        if (empty) {
-          outcome = this.text("try.unchecked", { field: label });
-        } else if (runtime.invalidMap()[working.componentId] === true) {
-          const message =
-            working.message.trim() ||
-            defaultValidationMessage("rule", controller.currentLocale(), { translations: controller.translations() }) ||
-            "";
-          outcome = this.text("try.refused", { field: label, message });
-        } else {
-          outcome = this.text("try.accepted", { field: label });
+    const componentId = working.componentId;
+    const label = this.labelOf(componentId);
+    const states = runtime.effectiveStatesMap();
+    const type = findNode(controller.snapshot(), componentId)?.type ?? "";
+    /** What the rule makes of one reading: the field's state, requiredness, answer key and verdict there. */
+    const outcomeOf = (reading: {
+      state: EffectiveNodeState | undefined;
+      required: boolean;
+      key: string;
+      invalid: boolean;
+    }): string | undefined => {
+      const state = reading.state;
+      switch (working.kind) {
+        case "show":
+        case "hide":
+        case "show-step":
+        case "hide-step":
+          return this.text(state?.visible === false ? "try.hidden" : "try.shown", { field: label });
+        case "require":
+          return this.text(reading.required ? "try.required" : "try.notRequired", { field: label });
+        case "validate": {
+          // As the form judges it: an empty answer is never checked; otherwise the fold's verdict.
+          const value = ownValue(runtime.state().values, reading.key);
+          // The stage's own test, so a checkbox answered false is empty here as it is to the form.
+          if (isEmptyValue(value, type)) {
+            return this.text("try.unchecked", { field: label });
+          }
+          if (reading.invalid) {
+            const message =
+              working.message.trim() ||
+              defaultValidationMessage("rule", controller.currentLocale(), {
+                translations: controller.translations()
+              }) ||
+              "";
+            return this.text("try.refused", { field: label, message });
+          }
+          return this.text("try.accepted", { field: label });
         }
-        break;
-      }
-      case "enable":
-        outcome = this.text(state?.disabled ? "try.disabled" : "try.enabled", { field: label });
-        break;
-      case "readonly":
-        outcome = this.text(state?.readonly ? "try.readonly" : "try.editable", { field: label });
-        break;
-      case "calculate":
-      case "default": {
-        const value = ownValue(runtime.state().values, working.componentId);
-        outcome =
-          value === undefined || value === null || value === ""
+        case "enable":
+          return this.text(state?.disabled ? "try.disabled" : "try.enabled", { field: label });
+        case "readonly":
+          return this.text(state?.readonly ? "try.readonly" : "try.editable", { field: label });
+        case "calculate":
+        case "default": {
+          const value = ownValue(runtime.state().values, reading.key);
+          return value === undefined || value === null || value === ""
             ? this.text("try.empty", { field: label })
             : this.text("try.value", { field: label, value: tryValueText(value, this.text("tryValue.sep")) });
-        break;
+        }
+        default:
+          return undefined;
       }
-      default:
-        return "";
+    };
+    // A cell of a section's entries is read per row, as the runtime reads it: `row.`,
+    // `rowIndex()` and `rowCount()` bound to that row, its state, requiredness and check there.
+    const cell = TRY_ROW_KINDS.has(working.kind) ? this.rowCellOf(componentId) : undefined;
+    let outcome: string | undefined;
+    if (cell !== undefined) {
+      const failing = runtime.invalidRowMap();
+      const parts: string[] = [];
+      for (let at = 0; at < TRY_ROWS; at += 1) {
+        const entry = `${cell.collection}[${at}]`;
+        const key = entry + cell.suffix;
+        const read = outcomeOf({
+          state: runtime.rowState(entry, componentId) ?? states.get(componentId),
+          required: runtime.rowRequired(entry, componentId) ?? runtime.requiredMap().get(componentId) === true,
+          key,
+          invalid: failing[key] === true
+        });
+        if (read === undefined) {
+          return "";
+        }
+        parts.push(this.text("try.row", { row: String(at + 1), outcome: read }));
+      }
+      outcome = parts.join(this.text("try.rowSep"));
+    } else {
+      outcome = outcomeOf({
+        state: states.get(componentId),
+        required: runtime.requiredMap().get(componentId) === true,
+        key: componentId,
+        invalid: runtime.invalidMap()[componentId] === true
+      });
+    }
+    if (outcome === undefined) {
+      return "";
     }
     const side =
       working.run === "server" || working.run === "server-secret"
@@ -2572,31 +2751,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (kind === "show" || kind === "hide") {
       return nodes.filter(({ node }) => node.type !== "step").map(({ node, label }) => ({ id: node.id, label }));
     }
-    // A field inside a repeating section is left out of Validate: the fold never reads that rule
-    // there, so a saved check would do nothing on either side. Require is read per row.
-    const inSection = kind === "validate" ? this.sectionMembers() : new Set<string>();
+    // A field inside a repeating section is offered too: Require and Validate are read per row.
     return nodes
-      .filter(({ node }) => kernelFoldHoldsOwnAnswer(node) && !inSection.has(node.id))
+      .filter(({ node }) => kernelFoldHoldsOwnAnswer(node))
       .map(({ node, label }) => ({ id: node.id, label }));
-  }
-
-  /** The ids of every component below a repeating section (an ancestor with a `collection`). */
-  private sectionMembers(): Set<string> {
-    const members = new Set<string>();
-    const walk = (node: ComponentNode, inside: boolean): void => {
-      if (inside) {
-        members.add(node.id);
-      }
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          walk(child, inside || node.collection !== undefined);
-        }
-      }
-    };
-    if (this.ctrl) {
-      walk(this.ctrl.snapshot(), false);
-    }
-    return members;
   }
 
   // --- events -----------------------------------------------------------------------

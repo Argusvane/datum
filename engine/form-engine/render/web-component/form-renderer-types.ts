@@ -15,6 +15,7 @@ import type { PrintDocumentPrepare } from "./print-frame.js";
 import type { PdfSignatureRequestSettings } from "../pdf/pdf-signer.js";
 import type { LiveBinding, LiveMode } from "../live/contract.js";
 import type { LiveRuntime } from "../live/renderer.js";
+import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 
 /** What goes with a `pdfSigner`: settings over the layout's `signature` block, and a timestamper. */
 export interface PdfSignatureOptions {
@@ -163,6 +164,12 @@ export interface RenderHostRuntime extends LiveRuntime {
    * preview have it; optional so a host's own runtime need not.
    */
   invalidMap?(): Record<string, boolean>;
+  /** The row cells whose Validate rule does not hold for their row, by answer key (`items[1].qty`): {@link invalidMap}'s per-row twin. */
+  invalidRowMap?(): Record<string, boolean>;
+  /** Each row cell's requiredness in its row, by answer key: what builder Try it holds a row's cell to. */
+  requiredRowMap?(): Record<string, boolean>;
+  /** A node's state in one entry of a section (`FormRuntime.rowState`): what builder Try it hides a row's errors by. */
+  rowState?(entry: string, componentId: string): EffectiveNodeState | undefined;
   /**
    * The component definitions the runtime was built with: a host's or a plugin's own types, each
    * drawn by its `adapter` laid over the binding. `FormRuntime` has it; a runtime

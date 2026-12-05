@@ -7,7 +7,10 @@
  * Effective visibility is recomputed here from the tree's rules when the host does not send
  * it, through the same resolver the runtime uses (`RulesSemanticStateResolver`), folded with
  * `computeEffectiveNodeState` exactly as `RuntimeOrchestrator.recompute` does — without the
- * orchestrator itself, which stamps events with the clock the sandbox does not have.
+ * orchestrator itself, which stamps events with the clock the sandbox does not have. A node
+ * inside a repeating section whose rules read its entry is read once per entry as well, through
+ * the shared fold's per-entry reading (`computePdfRuleStates`), so a cell prints in the rows it
+ * shows in, as the browser's PDF draws it.
  */
 import {
   ComponentTree,
@@ -19,13 +22,17 @@ import {
   type ComponentNode,
   type EffectiveNodeState,
   type FormState,
+  type KernelFoldRow,
   type SemanticNodeState
 } from "@argusvane/datum-engine/core";
 import { RulesSemanticStateResolver, type SemanticResolutionContext } from "@argusvane/datum-engine/runtime";
 import {
   buildPdfRenderModel,
   compilePdfDefinition,
+  computePdfRuleStates,
+  pdfRuleStateInputs,
   type DataSourceResolver,
+  type PdfRuleStates,
   type PdfDocumentInputs,
   type PdfFormulaFunctions,
   type PdfRenderModel,
@@ -53,6 +60,12 @@ function snapshotResolver(snapshot: PdfDocumentInputs["optionSnapshot"]): DataSo
   };
 }
 
+/** The effective states of a form's nodes, with the per-entry reading of the nodes inside a section. */
+interface ComputedStates {
+  effective: Map<string, EffectiveNodeState>;
+  rules: PdfRuleStates;
+}
+
 /**
  * Effective state per component, from the tree's rules over the values. `today` is the day
  * `today()` reads and `functions` the plugin functions a rule may call;
@@ -67,26 +80,49 @@ export function computeEffectiveStates(
   today?: string,
   functions?: PdfFormulaFunctions
 ): Map<string, EffectiveNodeState> {
+  return computeStates(root, values, locale, hostContext, today, functions, false).effective;
+}
+
+/**
+ * {@link computeEffectiveStates}, and with `withRules` each component's requiredness (its
+ * `requiredWhen` read as the fold reads it) and each entry's states and requiredness of the
+ * nodes inside a section whose rules are read per entry (`computePdfRuleStates`, the shared fold's
+ * per-entry reading): `row.` reads the entry's answers, `rowIndex()` / `rowCount()` its place,
+ * `component` the node's answer in it, as in the browser's runtime and the validation program.
+ */
+function computeStates(
+  root: ComponentNode,
+  values: Record<string, unknown>,
+  locale: string,
+  hostContext: Record<string, unknown>,
+  today: string | undefined,
+  functions: PdfFormulaFunctions | undefined,
+  withRules: boolean
+): ComputedStates {
   const tree = new ComponentTree(root);
   const valuePaths = buildValuePaths(root);
   const resolver = new RulesSemanticStateResolver();
+  const idValues = valuesByComponentId(values, buildComponentIdsByPath(root), buildCollectionOwners(root));
+  const ancestorValuesFor = (componentId: string): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const ancestor of tree.ancestorsOf(componentId)) {
+      out[ancestor.id] = values[valuePaths.get(ancestor.id) ?? ancestor.id];
+    }
+    return out;
+  };
   const context: SemanticResolutionContext = {
     // A rule names fields by component id, wherever a container or a data key stores their
     // answers, and a section by id as the list of its entries — the re-keying
     // `RuntimeOrchestrator` makes for the browser.
-    values: valuesByComponentId(values, buildComponentIdsByPath(root), buildCollectionOwners(root)),
+    values: idValues,
     locale,
     hostContext,
     ...(today !== undefined ? { today } : {}),
     ...(functions ? { functions } : {}),
     valueOf: (componentId) => values[valuePaths.get(componentId) ?? componentId],
-    ancestorValuesFor: (componentId) => {
-      const out: Record<string, unknown> = {};
-      for (const ancestor of tree.ancestorsOf(componentId)) {
-        out[ancestor.id] = values[valuePaths.get(ancestor.id) ?? ancestor.id];
-      }
-      return out;
-    }
+    ancestorValuesFor,
+    // What `component` reads in an entry: the node's answer at its key there.
+    valueAt: (path) => (Object.prototype.hasOwnProperty.call(values, path) ? values[path] : undefined)
   };
   const nodes: ComponentNode[] = [];
   const walk = (node: ComponentNode): void => {
@@ -111,7 +147,33 @@ export function computeEffectiveStates(
       .filter((entry): entry is SemanticNodeState => entry !== undefined);
     effective.set(node.id, computeEffectiveNodeState(own, chain));
   }
-  return effective;
+  if (!withRules) {
+    return { effective, rules: {} };
+  }
+  const componentValueOf = (node: ComponentNode, row: KernelFoldRow | undefined): unknown => {
+    if (row === undefined) {
+      return context.valueOf(node.id);
+    }
+    return row.key !== undefined ? context.valueAt?.(row.key) : undefined;
+  };
+  const rules = computePdfRuleStates({
+    root,
+    values,
+    idValues,
+    semantic: Object.fromEntries(semantic) as Record<string, SemanticNodeState>,
+    resolve: (node, row) => resolver.resolve(node, { ...context, row }),
+    ruleContext: (node, row) => ({
+      values: idValues,
+      hostContext,
+      // `component`: the node's own answer, or in an entry its answer there.
+      componentValue: componentValueOf(node, row),
+      ...(row !== undefined ? { rowValues: row.values, rowIndex: row.index, rowCount: row.count } : {}),
+      ancestorValues: ancestorValuesFor(node.id),
+      ...(today !== undefined ? { today } : {}),
+      ...(functions ? { functions } : {})
+    })
+  });
+  return { effective, rules };
 }
 
 /**
@@ -135,22 +197,41 @@ export async function buildFromInputs(
     riskyPatterns: inputs.riskyPatterns,
     kinds: inputs.kinds
   });
-  const effectiveStates = inputs.effectiveStates
-    ? new Map(Object.entries(inputs.effectiveStates))
-    : computeEffectiveStates(
+  // The host's states when it sends them; else the rules', each entry of a section read on its
+  // own (`row.`), and each `requiredWhen` read, as the browser's runtime and the validation
+  // program read them. A host that sends its form-level states sends its requiredness and its
+  // per-entry states beside them, or the static ticks and the form-level states stand.
+  const computed = inputs.effectiveStates
+    ? undefined
+    : computeStates(
         compiled.root,
         inputs.values,
         inputs.locale,
         inputs.hostContext ?? {},
         inputs.today,
-        functions
+        functions,
+        inputs.effectiveRowStates === undefined ||
+          inputs.effectiveRowRequired === undefined ||
+          inputs.effectiveRequired === undefined
       );
+  const effectiveStates = inputs.effectiveStates
+    ? new Map(Object.entries(inputs.effectiveStates))
+    : computed!.effective;
+  const required = inputs.effectiveRequired ?? computed?.rules.required;
+  const rows = inputs.effectiveRowStates ?? computed?.rules.rows;
+  const rowRequired = inputs.effectiveRowRequired ?? computed?.rules.rowRequired;
+  const ruleStates: PdfRuleStates = {
+    ...(required !== undefined ? { required } : {}),
+    ...(rows !== undefined ? { rows } : {}),
+    ...(rowRequired !== undefined ? { rowRequired } : {})
+  };
   const model = await buildPdfRenderModel(
     compiled.root,
     stateFrom(inputs),
     snapshotResolver(inputs.optionSnapshot),
     {
       effectiveStates,
+      ...pdfRuleStateInputs(ruleStates),
       locale: inputs.locale,
       translations: inputs.formTranslations,
       translationCatalog: inputs.translations

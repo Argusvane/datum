@@ -104,8 +104,18 @@ export interface PdfRenditionContext {
    * since a field with a data key is not stored under its id.
    */
   rows(): Array<Record<string, unknown>>;
-  /** For a component with a collection: the leaf fields of one row, in authored order. */
+  /**
+   * For a component with a collection: the leaf fields of its rows, in authored order — those
+   * shown in some entry (a cell its rules show in one row and hide in another is still a column).
+   */
   rowFields(): RenderComponentModel[];
+  /**
+   * For a component with a collection: the leaf fields row `position` of {@link rows} draws, as
+   * that entry's rules leave them — a cell hidden in that row is not listed, and each field's
+   * `visible`, `readOnly` and `accessibility.required` are the entry's. Absent on a context built
+   * by hand: every row then draws {@link rowFields}.
+   */
+  rowFieldsAt?(position: number): RenderComponentModel[];
   /** Formats another component's value the way {@link value} was formatted. */
   format(model: RenderComponentModel, value: unknown): PdfFormattedValue;
   /** The most characters of one answer drawn: the layout's `limits.answerChars`, which {@link value} is cut to. */

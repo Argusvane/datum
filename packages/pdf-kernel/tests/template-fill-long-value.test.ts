@@ -160,4 +160,36 @@ describe("filling a template field with a very long value", () => {
         .find((f) => f.getName() === "Story")
     ).toBeUndefined();
   }, 60_000);
+
+  it("quotes an answer no option lists cut to 200 characters in the field report", async () => {
+    const pdf = await PDFDocument.create({ updateMetadata: false });
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const page = pdf.addPage([400, 400]);
+    const form = pdf.getForm();
+    const group = form.createRadioGroup("Colour");
+    group.addOptionToPage("red", page, { x: 20, y: 340, width: 12, height: 12 });
+    const size = form.createDropdown("Size");
+    size.addOptions(["S", "M"]);
+    size.addToPage(page, { x: 20, y: 300, width: 100, height: 20, font });
+    const bytes = await pdf.save({ useObjectStreams: false });
+    const huge = "q".repeat(150_000);
+    const plan = {
+      layoutId: "t",
+      template: {
+        storage: "base64",
+        name: "t.pdf",
+        type: "application/pdf",
+        size: bytes.length,
+        data: bytesToBase64(bytes)
+      },
+      values: { Colour: huge, Size: huge },
+      areas: [],
+      options: { flatten: false, readOnly: false, appearances: "regenerate" as const }
+    };
+    const res = await createInProcessPdfProvider().fill!(buildPdfFillRequest(plan as never, bytes, await fonts(), ENV));
+    expect(res.fields.map((f) => f.status)).toEqual(["unsupported", "unsupported"]);
+    for (const field of res.fields) {
+      expect(field.message).toBe(`"${"q".repeat(200)} […]" is not one of the options`);
+    }
+  }, 60_000);
 });

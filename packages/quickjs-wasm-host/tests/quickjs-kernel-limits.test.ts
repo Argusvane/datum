@@ -252,7 +252,7 @@ describe("the QuickJS program, kernel hardening", async () => {
     loud.dispose();
   }, 30000);
 
-  it("a validWhen on a field inside a repeating section is warned about at compile", async () => {
+  it("a validWhen on a field inside a repeating section is read per entry, not warned about at compile", async () => {
     const root = form(
       [
         {
@@ -267,9 +267,11 @@ describe("the QuickJS program, kernel hardening", async () => {
       ],
       { formulaErrors: "fail" }
     );
-    const out = await runWith(host, root, { "items[0].qty": -5 }, { logLevel: "warn" });
-    expect(out.errors).toEqual([]);
-    expect(out.logs?.some((l) => l.message.startsWith("formula warning: rules:qty:validWhen"))).toBe(true);
+    const out = await runWith(host, root, { "items[0].qty": -5, "items[1].qty": 2 }, { logLevel: "warn" });
+    expect(out.errors.map((error) => [error.componentId, error.code, error.path])).toEqual([
+      ["qty", "rule", "items[0].qty"]
+    ]);
+    expect(out.logs?.some((l) => l.message.startsWith("formula warning: rules:qty:validWhen")) ?? false).toBe(false);
   });
 
   const rowsForm = form([

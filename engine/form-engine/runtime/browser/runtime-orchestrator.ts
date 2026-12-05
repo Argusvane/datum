@@ -429,6 +429,8 @@ export class RuntimeOrchestrator {
   /** The last recompute's per-entry states and requiredness (the fold's `rows`, `rowRequired`). */
   private lastRows: Record<string, Record<string, EffectiveNodeState>> | undefined;
   private lastRowRequired: Record<string, Record<string, boolean>> | undefined;
+  /** The last recompute's entries whose cell's `validWhen` did not hold (the fold's `rowInvalid`). */
+  private lastRowInvalid: Record<string, Record<string, boolean>> | undefined;
   /** The form's data grids, in document order, read once. */
   private readonly gridNodes: ComponentNode[] = [];
   /** Whether some grid carries a bound formula: only then is the fold asked to read them. */
@@ -722,6 +724,7 @@ export class RuntimeOrchestrator {
     this.lastRowBounds = fold.rowBounds;
     this.lastRows = fold.rows;
     this.lastRowRequired = fold.rowRequired;
+    this.lastRowInvalid = fold.rowInvalid;
 
     const computedWrites = [...writes].map(([componentId, value]) => ({ componentId, value }));
     this.deps.eventBus.publish({
@@ -1006,14 +1009,16 @@ export class RuntimeOrchestrator {
       },
       // A field's own check, where the fold reads it, with the host context. A rule
       // scoped to the server is no rule here: it holds. Only a yes-or-no `true` holds; a rule
-      // whose function threw reads `undefined` and so does not (fail closed).
-      ruleValid: (node, idValues, pathValues) => {
+      // whose function threw reads `undefined` and so does not (fail closed). A row's cell is
+      // read for each entry, `row.` binding it.
+      ruleValid: (node, idValues, pathValues, row) => {
         const rule = this.ruleOf(node.rules, "validWhen");
         if (!rule) {
           return true;
         }
         this.evaluating = "rules:" + node.id + ":validWhen";
-        return evaluateExpression(rule, ruleContext(node, contextOver(idValues, pathValues))) === true;
+        const base = contextOver(idValues, pathValues);
+        return evaluateExpression(rule, ruleContext(node, row !== undefined ? { ...base, row } : base)) === true;
       },
       // A data grid's bound formulas, read form-scoped over the settled view as
       // `requiredWhen` is; the fold never asks for one reading `row.`. Only for a form that has
@@ -1411,6 +1416,41 @@ export class RuntimeOrchestrator {
         if (field !== undefined && kernelFoldRowEntryOf(entry + field.suffix) === entry) {
           Object.defineProperty(out, entry + field.suffix, {
             value: required[id] === true,
+            enumerable: true,
+            writable: true,
+            configurable: true
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The cells whose `validWhen` did not hold for their entry as of the last recompute, keyed by
+   * the cell's answer key (`items[1].qty`) -> `true`, nothing else listed: what the
+   * field-constraints stage refuses a row's non-empty answer at with `rule`
+   * (`invalidRowPaths`). A cell whose state in that row skips validation (hidden there) is left
+   * out, as the server never judges it. Empty for a form without a `validWhen` inside a section.
+   */
+  public rowInvalidPaths(): Record<string, boolean> {
+    const out: Record<string, boolean> = {};
+    const byEntry = this.lastRowInvalid;
+    if (byEntry === undefined) {
+      return out;
+    }
+    const rowFields = this.rowFieldsOf();
+    for (const entry of Object.keys(byEntry)) {
+      const failing = byEntry[entry] as Record<string, boolean>;
+      for (const id of Object.keys(failing)) {
+        const field = kernelOwn(rowFields, id);
+        if (failing[id] !== true || field === undefined || kernelFoldRowEntryOf(entry + field.suffix) !== entry) {
+          continue;
+        }
+        const state = kernelFoldRowStateOf(this.lastRows, entry + field.suffix, id) ?? this.views.effectiveFor(id);
+        if (state === undefined || state.runValidation) {
+          Object.defineProperty(out, entry + field.suffix, {
+            value: true,
             enumerable: true,
             writable: true,
             configurable: true

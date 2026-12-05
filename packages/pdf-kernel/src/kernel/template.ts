@@ -35,7 +35,7 @@ import {
 } from "@cantoo/pdf-lib";
 import { readEmbeddedFiles } from "./embedded-files.js";
 import * as fontkit from "fontkit";
-import { PdfKernelError, base64ToBytes } from "@argusvane/datum-engine/render";
+import { PdfKernelError, base64ToBytes, pdfErrorText, pdfMessageText } from "@argusvane/datum-engine/render";
 import type { PdfAConformance, PdfAttachmentPolicy, PdfTemplateFillOptions } from "@argusvane/datum-engine/core";
 import { MAX_PDF_TEMPLATE_BYTES, pdfALevel, pdfAWithLevel } from "@argusvane/datum-engine/core";
 import type {
@@ -1005,7 +1005,7 @@ function setFieldValues(
             pdfField: name,
             status: option === undefined ? "cleared" : "unsupported",
             kind,
-            ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {})
+            ...(option !== undefined ? { message: `"${pdfMessageText(option)}" is not one of the options` } : {})
           });
         }
       } else if (field instanceof PDFDropdown) {
@@ -1022,7 +1022,7 @@ function setFieldValues(
             pdfField: name,
             status: option === undefined ? "cleared" : "unsupported",
             kind,
-            ...(option !== undefined ? { message: `"${option}" is not one of the options` } : {})
+            ...(option !== undefined ? { message: `"${pdfMessageText(option)}" is not one of the options` } : {})
           });
         }
       } else if (field instanceof PDFOptionList) {
@@ -1048,7 +1048,7 @@ function setFieldValues(
         pdfField: name,
         status: "unsupported",
         kind,
-        message: error instanceof Error ? error.message : String(error)
+        message: pdfErrorText(error)
       });
     }
   }
@@ -1172,12 +1172,12 @@ async function finishForm(
           }
           throw new PdfKernelError(
             "conformance",
-            `Field appearances could not be regenerated, which PDF/A needs: ${error instanceof Error ? error.message : String(error)}`
+            `Field appearances could not be regenerated, which PDF/A needs: ${pdfErrorText(error)}`
           );
         }
         warnings.push({
           code: "template.appearances",
-          message: `Field appearances could not be regenerated: ${error instanceof Error ? error.message : String(error)}`
+          message: `Field appearances could not be regenerated: ${pdfErrorText(error)}`
         });
         acroDict.set(PDFName.of("NeedAppearances"), pdf.context.obj(true));
       }
@@ -1190,7 +1190,7 @@ async function finishForm(
       } catch (error) {
         warnings.push({
           code: "template.flatten",
-          message: `The form could not be flattened: ${error instanceof Error ? error.message : String(error)}`
+          message: `The form could not be flattened: ${pdfErrorText(error)}`
         });
       }
     }

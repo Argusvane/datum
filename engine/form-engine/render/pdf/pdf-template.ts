@@ -40,6 +40,7 @@ import {
   cutPdfAnswer,
   formatPdfPlainValue,
   formatPdfValue,
+  pdfMessageText,
   stripAnswerBidi,
   type PdfValueTexts
 } from "./pdf-values.js";
@@ -469,7 +470,10 @@ function resolveBinding(
       value = translator.translate(value) as PdfFillValue;
     }
     if (translator.unmapped.length > 0) {
-      const names = translator.unmapped.map((entry) => `"${entry}"`).join(", ");
+      // Answers, quoted: each cut, and no more than ten of them, so a warning stays short.
+      const quoted = translator.unmapped.slice(0, 10).map((entry) => `"${pdfMessageText(String(entry))}"`);
+      const more = translator.unmapped.length - quoted.length;
+      const names = quoted.join(", ") + (more > 0 ? ` and ${more} more` : "");
       warnings.push({
         code: "mapping.unmappedValue",
         message: `${subject} translates answers to PDF values, but nothing is mapped for ${names}; ${translator.unmapped.length === 1 ? "it is" : "they are"} written as the answer is.`,

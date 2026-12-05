@@ -40,7 +40,7 @@ describe("the bundled program", () => {
     expect(existsSync(PROGRAM_PATH)).toBe(true);
     const text = readFileSync(PROGRAM_PATH, "utf8");
     // The ceiling covers the formula parser, compiler and function library, the attachment-size, template and output-safety guards (same budget as scripts/build-program.mjs).
-    expect(text.length).toBeLessThan(1_336_000);
+    expect(text.length).toBeLessThan(1_342_700);
     expect(text).toContain("__datum_pdf");
     expect(/\bimport\s*\(/.test(text)).toBe(false);
   });
@@ -76,7 +76,7 @@ describe("the bundled program", () => {
     const response = JSON.parse(await call(JSON.stringify({ abi: PDF_ABI_VERSION, op: "capabilities" })));
     expect(response).toMatchObject({ ok: true, op: "capabilities", abi: PDF_ABI_VERSION });
     expect(response.kernelVersion).toBe(PDF_PROGRAM_VERSION);
-    expect(response.abi).toBe("1.0.0");
+    expect(response.abi).toBe("1.1.0");
   });
 
   it("reads a rule written as a formula over today in a bare context, as the in-process modules do", async () => {

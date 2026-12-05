@@ -61,7 +61,7 @@ export type {
  * ({@link pdfAbiCompatible}); the program's `capabilities` reply names its version and its
  * kernel's, and each operation's message shapes are the types below.
  */
-export const PDF_ABI_VERSION = "1.0.0";
+export const PDF_ABI_VERSION = "1.1.0";
 
 export type PdfKernelOp =
   | "capabilities"
@@ -157,6 +157,28 @@ export interface PdfDocumentInputs {
   optionSnapshot?: Record<string, ResolvedDataSourceItem[]>;
   /** Effective visibility per component id. Absent: rules are evaluated inside the program. */
   effectiveStates?: Record<string, EffectiveNodeState>;
+  /**
+   * The states of the nodes inside a repeating section (a data grid's rows among them) whose
+   * rules are read per entry, keyed as the shared fold's `rows` (the validation program's
+   * `effectiveRowState`): entry key prefix (`items[0]`) -> component id -> its effective state in
+   * that entry. A node or an entry not listed prints by {@link effectiveStates}. Absent: worked
+   * out inside the program from the rules when `effectiveStates` is absent too; with
+   * `effectiveStates` present, every entry prints by the form-level state. Since ABI 1.1.0.
+   */
+  effectiveRowStates?: Record<string, Record<string, EffectiveNodeState>>;
+  /**
+   * Each entry's requiredness of the fields in a section with a `requiredWhen`, keyed as the
+   * fold's `rowRequired`: entry key prefix -> component id -> required. Read and worked out as
+   * {@link effectiveRowStates} is. Since ABI 1.1.0.
+   */
+  effectiveRowRequired?: Record<string, Record<string, boolean>>;
+  /**
+   * Each component's requiredness, keyed as the fold's `required`: component id ->
+   * `configuration.required` or its `requiredWhen` holding — what the required marker reads.
+   * Read and worked out as {@link effectiveRowStates} is: absent with `effectiveStates` sent, only
+   * `configuration.required` marks a field. Since ABI 1.1.0.
+   */
+  effectiveRequired?: Record<string, boolean>;
   theme?: PdfThemeDefinition;
   title?: LocalizedText;
   hostContext?: Record<string, unknown>;

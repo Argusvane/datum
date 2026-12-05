@@ -1385,6 +1385,7 @@ export function runKernel(
       invalidBy: fold.invalid,
       rowStates: fold.rows,
       rowRequiredBy: fold.rowRequired,
+      rowInvalidBy: fold.rowInvalid,
       emptyRows,
       rowBoundsBy: fold.rowBounds,
       translations: context.translations,

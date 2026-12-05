@@ -68,6 +68,7 @@ import {
 } from "./pdf-theme.js";
 import type { PdfRenderModel } from "./pdf-render-model.js";
 import { createPdfRenditionResolver, type PdfRenditionResolver } from "./pdf-renditions.js";
+import { pdfErrorText, pdfMessageText } from "./pdf-values.js";
 
 export interface PdfServiceDependencies {
   provider: PdfRenderProvider;
@@ -247,7 +248,7 @@ export async function resolvePdfImages(
     } catch (error) {
       warnings.push({
         code: "image.unresolved",
-        message: `Image "${resource.url}" could not be fetched: ${error instanceof Error ? error.message : String(error)}`
+        message: `Image "${pdfMessageText(resource.url)}" could not be fetched: ${pdfErrorText(error)}`
       });
     }
   }
@@ -281,7 +282,7 @@ export async function resolvePdfOutputIntent(
     return [
       {
         code: "pdfa.outputIntent",
-        message: `The output intent profile "${source.name}" could not be resolved (${error instanceof Error ? error.message : String(error)}); the document declares sRGB instead.`
+        message: `The output intent profile "${source.name}" could not be resolved (${pdfErrorText(error)}); the document declares sRGB instead.`
       }
     ];
   }
@@ -330,7 +331,7 @@ export async function resolvePdfAttachments(
       attachments.splice(index, 1);
       warnings.push({
         code: "attachment.unresolved",
-        message: `The uploaded file "${attachment.name}" (storage "${attachment.source.storage}") could not be resolved (${error instanceof Error ? error.message : String(error)}); it was not attached.`,
+        message: `The uploaded file "${pdfMessageText(attachment.name)}" (storage "${attachment.source.storage}") could not be resolved (${pdfErrorText(error)}); it was not attached.`,
         componentId: attachment.componentId
       });
     }

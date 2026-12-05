@@ -9,6 +9,7 @@
  * method that only runs while trying lives here, so the builder's main bundle carries none of it).
  * The seam types are `try-it-types.ts`'s, which stays in the main bundle.
  */
+import { kernelFoldRowEntryOf } from "../../core/state/submittable-fold.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { ValidationResult } from "../../core/schema/contracts.js";
 import {
@@ -24,7 +25,7 @@ import type { FormError } from "../../core/errors/form-error.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { kernelJsonAnswers, kernelJsonValue } from "../../core/state/submittable-fold.js";
 import { buildDataPaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
-import { stringifyComponentPath } from "../../core/tree/component-path.js";
+import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { FormEventType, type PageBlockedEventData, type PageChangedEventData } from "../../core/events/event-types.js";
 import type { FormEvent } from "../../core/events/event-bus.js";
 import { TRY_SUBMISSION_FAILED_MESSAGE, trySubmissionReference } from "../controller/try-submission.js";
@@ -77,13 +78,30 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export interface CheckAnswersOptions {
   locale: string;
   required: ReadonlyMap<string, boolean>;
-  hidden: (id: string) => boolean;
+  /**
+   * Whether an error on `id` is left out as hidden. `path` is where the error sits: a row's key
+   * (`items[1].qty`) for a cell of a repeating section or a data grid, so a cell hidden in one row
+   * and shown in the next is judged by its state in that row.
+   */
+  hidden: (id: string, path?: string) => boolean;
+  /**
+   * Each row cell's requiredness in its row, by answer key (`items[1].reason`) -> held: the
+   * runtime's `requiredRowMap()`, where a cell's `requiredWhen` is read per entry. Absent, a row's
+   * cell is held to the column's requiredness.
+   */
+  requiredRows?: Readonly<Record<string, boolean>>;
   /**
    * The components whose Validate rule (`rules.validWhen`) does not hold over the
    * tried answers, id -> `true`: the runtime's `invalidMap()`, handed to the same stage the
    * renderer feeds it. Absent, no `validWhen` is read, as for a form with none.
    */
   invalid?: Readonly<Record<string, boolean>>;
+  /**
+   * The cells of a repeating section or a data grid whose Validate rule does not hold for their
+   * row, by answer key (`items[1].qty`) -> `true`: the runtime's `invalidRowMap()`. Absent, no
+   * row's `validWhen` is read.
+   */
+  invalidRows?: Readonly<Record<string, boolean>>;
   /**
    * The form's `kinds` map (`BuilderController.definitionKinds()`): a plugin's or a binding's type
    * (`gcds-date`) is checked as its base engine type, as the form's runtime and the kernel check it
@@ -124,10 +142,14 @@ export function checkAnswerErrors(
     locale: options.locale,
     requiredComponents: Object.fromEntries(options.required),
     invalidComponents: options.invalid,
+    ...(options.invalidRows !== undefined ? { invalidRowPaths: options.invalidRows } : {}),
+    ...(options.requiredRows !== undefined ? { requiredRowPaths: options.requiredRows } : {}),
     ...(options.kinds !== undefined ? { kinds: options.kinds } : {}),
     ...(options.rowBounds !== undefined ? { dataGridRowBounds: options.rowBounds } : {})
   }) as ValidationResult;
-  return result.errors.filter((error) => error.componentId === undefined || !options.hidden(error.componentId));
+  return result.errors.filter(
+    (error) => error.componentId === undefined || !options.hidden(error.componentId, error.path)
+  );
 }
 
 /** A collection's entry key (`items[2].sku`) as the entry's index and the field within it; else `undefined`. */
@@ -1671,7 +1693,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       required: runtime.requiredMap(),
       // Which Validate rules fail: every session's runtime (the preview's or a mode's FormRuntime) lends the map.
       invalid: runtime.invalidMap?.() ?? {},
-      hidden: (id) => states.get(id)?.visible === false,
+      invalidRows: runtime.invalidRowMap?.() ?? {},
+      requiredRows: runtime.requiredRowMap?.() ?? {},
+      // A row's cell by its state in that row, where its rules are read per entry; else the column's.
+      hidden: (id, path) => {
+        const entry = path !== undefined ? kernelFoldRowEntryOf(path) : undefined;
+        const inRow = entry !== undefined ? runtime.rowState?.(entry, id) : undefined;
+        return (inRow ?? states.get(id))?.visible === false;
+      },
       kinds: formKinds(options.controller()),
       // A grid's row rules as the runtime worked them out: the preview's and a mode's FormRuntime both lend them.
       rowBounds: runtime.dataGridRowBounds?.()
@@ -1986,12 +2015,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!live()) {
       return "dropped";
     }
-    // The server's verdict on a field the browser already faulted for the same reason is said once.
-    const said = new Set(browser.map((error) => `${error.componentId ?? ""}|${error.code}`));
-    const found = [
-      ...browser,
-      ...(serverErrors ?? []).filter((error) => !said.has(`${error.componentId ?? ""}|${error.code}`))
-    ];
+    // The server's verdict on a field the browser already faulted for the same reason is said once
+    // (in the same row, for a cell of a section).
+    const saidKey = (error: { componentId?: string | undefined; code: string; path?: string | undefined }): string =>
+      `${error.componentId ?? ""}|${error.code}${error.path !== undefined && error.path.includes("[") ? `|${error.path}` : ""}`;
+    const said = new Set(browser.map(saidKey));
+    const found = [...browser, ...(serverErrors ?? []).filter((error) => !said.has(saidKey(error)))];
     if (found.length > 0) {
       preview.setErrors(toFormErrors(found));
       const detail = finishSubmit(
@@ -2006,13 +2035,22 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     return standIn(live, settings, tried, quiet);
   }
 
-  /** The checks' errors as the form shows them, one id each. */
+  /**
+   * The checks' errors as the form shows them, one id each. An error at a row's key keeps that
+   * key as its path, so the canvas draws it on that row's cell, as the live form does.
+   */
   function toFormErrors(found: ReturnType<typeof checkAnswerErrors>): FormError[] {
     return found.map(({ path, ...error }, index): FormError => {
       // A value path names the field when it has no row in it, as the runtime's host errors read it.
       const componentId =
         error.componentId ?? (path !== undefined && !path.includes("[") ? path.split(".").pop() : undefined);
-      return { ...error, id: `try_${index}`, ...(componentId !== undefined ? { componentId } : {}) };
+      const inRow = path !== undefined && path.includes("[") ? parseComponentPath(path) : undefined;
+      return {
+        ...error,
+        id: `try_${index}`,
+        ...(componentId !== undefined ? { componentId } : {}),
+        ...(inRow !== undefined ? { path: inRow } : {})
+      };
     });
   }
 

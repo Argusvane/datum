@@ -1263,27 +1263,12 @@ export function kernelConditionWarnings(root: unknown, journey: unknown, pdf: un
   // Document order, parents before children: the stack takes a node's children reversed.
   const walk = function (start: unknown, whereOf: (node: Record<string, unknown>) => string): void {
     const stack: unknown[] = [start];
-    // Parallel to `stack`: whether the node sits inside a repeating section's entry.
-    const inSection: boolean[] = [false];
     while (stack.length > 0) {
       const node = stack.pop();
-      const within = inSection.pop() === true;
       if (!kernelIsPlainRecord(node)) {
         continue;
       }
       onRules(node.rules, whereOf(node));
-      if (within && kernelIsPlainRecord(node.rules) && node.rules.validWhen !== undefined) {
-        // Neither side runs a validWhen on a field of a section's entry (documented): say so, so
-        // the author does not rely on it.
-        warnings.push({
-          where: whereOf(node) + ":validWhen",
-          code: "rule.unsupportedScope",
-          severity: "warning",
-          message:
-            "A validWhen on a field inside a repeating section is not checked; use a plugin validator for per-entry checks",
-          params: { key: "validWhen" }
-        });
-      }
       // A data grid's bound is the whole grid's: one that reads a row is never
       // evaluated, on either side, so the fixed bound stands; say so.
       if (kernelIsPlainRecord(node.rules)) {
@@ -1308,14 +1293,12 @@ export function kernelConditionWarnings(root: unknown, journey: unknown, pdf: un
       if (!kernelIsPlainRecord(node.children)) {
         continue;
       }
-      const below = within || node.collection !== undefined;
       const slots = Object.keys(node.children);
       for (let s = slots.length - 1; s >= 0; s -= 1) {
         const list = node.children[slots[s] as string];
         if (Array.isArray(list)) {
           for (let i = list.length - 1; i >= 0; i -= 1) {
             stack.push(list[i]);
-            inSection.push(below);
           }
         }
       }

@@ -428,8 +428,8 @@ export function kernelFoldSubmission(
     ruleRequired: function (node, idValues, pathValues, row) {
       return kernelRuleRequired(node, idValues, pathValues, pathOf, index.parentOf, evaluation, row);
     },
-    ruleValid: function (node, idValues, pathValues) {
-      return kernelRuleValid(node, idValues, pathValues, pathOf, index.parentOf, evaluation);
+    ruleValid: function (node, idValues, pathValues, row) {
+      return kernelRuleValid(node, idValues, pathValues, pathOf, index.parentOf, evaluation, row);
     },
     ruleRowBound: function (node, key, idValues, pathValues) {
       return kernelRuleRowBound(node, key, idValues, pathValues, pathOf, index.parentOf, evaluation);
@@ -565,10 +565,12 @@ export function kernelFoldSubmission(
   }
   // What the rules this side reads turned on: the clock, and the scopes the browser
   // never ran. A state rule counts where this side resolves it; a required rule where the fold
-  // reads one (a component with an answer of its own; a `validWhen` outside a section); a calculation where
+  // reads one (a component with an answer of its own; a `validWhen` inside a section only on a
+  // cell whose answer has a key in the entry, read per entry); a calculation where
   // it is worked out here (a node holding data, outside a section).
   const clockDependent: string[] = [];
   const serverRules: string[] = [];
+  const rowFieldsOf = input.rowFields ?? (kernelRecord() as Record<string, { collection: string; suffix: string }>);
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
     if (node === undefined || id === root.id || !node.rules) {
@@ -598,7 +600,8 @@ export function kernelFoldSubmission(
       }
       if (
         (key === "requiredWhen" && !kernelFoldHoldsOwnAnswer(node)) ||
-        (key === "validWhen" && (!kernelFoldHoldsOwnAnswer(node) || inSection))
+        (key === "validWhen" &&
+          (!kernelFoldHoldsOwnAnswer(node) || (inSection && kernelOwn(rowFieldsOf, id) === undefined)))
       ) {
         continue;
       }

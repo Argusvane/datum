@@ -205,3 +205,115 @@ describe("per-row rules: rowIndex(), a group hidden in a row, and a column-level
     expect(judged.errors).toEqual(["note:required:people[1].note"]);
   });
 });
+
+/** A section of lines whose cells carry a per-row Validate rule (see the describe below). */
+function checkedSectionOf(kind: "dataGrid" | "repeatingSection"): FormDefinition {
+  return formOf([
+    sectionOf(kind, [
+      {
+        id: "qty",
+        type: "number",
+        configuration: { label: "Quantity", messages: { rule: "No more than the maximum" } },
+        rules: { validWhen: "row.qty <= row.max" }
+      },
+      { id: "max", type: "number", configuration: { label: "Maximum" } },
+      { id: "show", type: "checkbox", configuration: { label: "Has a note" } },
+      {
+        id: "note",
+        type: "text",
+        configuration: { label: "Note" },
+        rules: { visibleWhen: "row.show", validWhen: 'component != "bad"' }
+      },
+      {
+        id: "tag",
+        type: "text",
+        configuration: { label: "Tag" },
+        rules: { validWhen: 'rowIndex() < rowCount() or component = "last"' }
+      },
+      {
+        id: "code",
+        type: "text",
+        configuration: { label: "Code" },
+        rules: { validWhen: { formula: 'row.code = "ok"', run: "server" } }
+      }
+    ])
+  ]);
+}
+
+for (const kind of ["dataGrid", "repeatingSection"] as const) {
+  describe(`a per-row validWhen on a cell (${kind})`, () => {
+    it("refuses each failing row at its own key, on both sides, and skips the row where the cell is hidden", async () => {
+      const definition = checkedSectionOf(kind);
+      const runtime = runtimeOf(definition);
+      addRows(runtime, 3);
+      runtime.setValues({
+        "items[0].qty": 5,
+        "items[0].max": 3,
+        "items[0].show": false,
+        "items[0].note": "bad",
+        "items[0].tag": "x",
+        "items[0].code": "ok",
+        "items[1].qty": 2,
+        "items[1].max": 3,
+        "items[1].show": true,
+        "items[1].note": "bad",
+        "items[1].tag": "y",
+        "items[1].code": "no",
+        "items[2].qty": 1,
+        "items[2].max": 1,
+        "items[2].show": true,
+        "items[2].note": "fine",
+        "items[2].tag": "z",
+        "items[2].code": "ok"
+      });
+      await runtime.validate();
+      // The server-scoped check is the server's alone; the hidden row's note is never judged.
+      expect(codesOf(runtime)).toEqual(["note:rule:items[1].note", "qty:rule:items[0].qty", "tag:rule:items[2].tag"]);
+      const sent = runtime.submittableValues();
+      expect(server(definition, sent).errors).toEqual([
+        "code:rule:items[1].code",
+        "note:rule:items[1].note",
+        "qty:rule:items[0].qty",
+        "tag:rule:items[2].tag"
+      ]);
+      // A forged answer in the row where the note is hidden is withheld, not judged.
+      expect(server(definition, { ...sent, "items[0].note": "bad" }).errors).toContain("qty:rule:items[0].qty");
+      expect(server(definition, { ...sent, "items[0].note": "bad" }).errors).not.toContain("note:rule:items[0].note");
+
+      // The live form draws each row's error on that row's cell only.
+      const m = await mountDatum(definition, { runtime });
+      await settled(m.form);
+      const cell = (path: string) =>
+        m.root.querySelector(`.datum-live-field[data-value-path="${path}"]`)?.textContent ?? "";
+      expect(cell("items[0].qty")).toContain("No more than the maximum");
+      expect(cell("items[1].qty")).not.toContain("No more than the maximum");
+      expect(cell("items[2].qty")).not.toContain("No more than the maximum");
+
+      // Fixed: both sides accept every row.
+      runtime.setValues({
+        "items[0].qty": 3,
+        "items[1].note": "good",
+        "items[2].tag": "last",
+        "items[1].code": "ok"
+      });
+      await runtime.validate();
+      expect(codesOf(runtime)).toEqual([]);
+      expect(server(definition, runtime.submittableValues()).errors).toEqual([]);
+    });
+
+    it("does not check an empty answer, and counts only the rows holding an answer", async () => {
+      const definition = checkedSectionOf(kind);
+      const runtime = runtimeOf(definition);
+      addRows(runtime, 2);
+      runtime.setValues({ "items[0].max": 3, "items[0].tag": "only" });
+      await runtime.validate();
+      // `qty` is empty, so not checked; row 2 holds no answer, so row 1 is the last by rowCount().
+      expect(codesOf(runtime)).toEqual(["tag:rule:items[0].tag"]);
+      expect(server(definition, runtime.submittableValues()).errors).toEqual(["tag:rule:items[0].tag"]);
+      runtime.setValue("items[1].tag", "last");
+      await runtime.validate();
+      expect(codesOf(runtime)).toEqual([]);
+      expect(server(definition, runtime.submittableValues()).errors).toEqual([]);
+    });
+  });
+}

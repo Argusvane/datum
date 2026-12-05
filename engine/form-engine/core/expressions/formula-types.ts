@@ -109,9 +109,9 @@ export interface FormulaProblem {
    * rule then running on both sides; `invalidRule` for a value that is neither a formula string,
    * a tree nor the object form (`params.got`, its JSON type), the key then dropped;
    * `condition.notBoolean` for a condition whose result is provably not a yes-or-no
-   * (`params.key`) and `rule.unsupportedScope` for a `validWhen` on a field inside a repeating
-   * section, which neither side runs (`params.key`); both only ever appear among the
-   * {@link CompiledDefinition.warnings}.
+   * (`params.key`) and `rule.unsupportedScope` for a data grid's `minRows` / `maxRows` formula
+   * that reads a row, which neither side evaluates (`params.key`); both only ever appear among
+   * the {@link CompiledDefinition.warnings}.
    */
   code: FormulaErrorCode | "runScope" | "invalidRule" | "condition.notBoolean" | "rule.unsupportedScope";
   /** `"warning"` for a finding that never refuses a run; absent for a mistake the `formulaErrors` policy acts on. */

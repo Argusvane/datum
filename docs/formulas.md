@@ -118,10 +118,11 @@ field's own message for the code `rule` (ADR 0120):
   as any rule does. Under `warn` it is **not** dropped like other rules: it refuses every
   non-empty answer, since a check that cannot say yes says no. A check that comes to anything but
   `true` (no answer, a function that threw) refuses too.
-- **One per field.** Join two checks with `and`. A field inside a repeating section, a journey's
-  own nodes, and several messages for one field are not covered: use a plugin validator. A
-  `validWhen` on a field inside a repeating section is reported at compile as the warning
-  `rule.unsupportedScope`; it never refuses a run.
+- **One per field.** Join two checks with `and`. A journey's own nodes and several messages for
+  one field are not covered: use a plugin validator.
+- **Per row.** On a field inside a repeating section or a data grid the check is read for each
+  entry, `row.` binding that entry, and a failing entry is refused at its own key
+  (`items[1].qty`); see "Rules inside a row".
 
 ## Fields and paths
 
@@ -483,12 +484,13 @@ one whose result feeds back into what it sums never settles, and is refused nami
 
 ### Rules inside a row
 
-The `visibleWhen`, `enabledWhen`, `readonlyWhen` and `requiredWhen` of a component inside a
-repeating section or a data grid are read for each entry, in the browser as on the server: `row.`
-reads the entry the component sits in, `rowIndex()` and `rowCount()` its place, and `component`
-its answer there. So a cell can be shown in one row and hidden in the next
+The `visibleWhen`, `enabledWhen`, `readonlyWhen`, `requiredWhen` and `validWhen` of a component
+inside a repeating section or a data grid are read for each entry, in the browser as on the
+server: `row.` reads the entry the component sits in, `rowIndex()` and `rowCount()` its place, and
+`component` its answer there. So a cell can be shown in one row and hidden in the next
 (`{ "visibleWhen": "row.hasSecondId" }`), required only in the rows that need it
-(`{ "requiredWhen": "row.kind = \"other\"" }`), or read-only once its own row is confirmed.
+(`{ "requiredWhen": "row.kind = \"other\"" }`), checked against its own row
+(`{ "validWhen": "row.qty <= row.max" }`), or read-only once its own row is confirmed.
 
 - **Drawn per row.** The live form, the read-only copy, a print, a PDF made in the browser and the
   Check answers page draw each row's cell by its state in that row. A grid's column is drawn while
@@ -499,6 +501,12 @@ its answer there. So a cell can be shown in one row and hidden in the next
 - **Required per row.** A cell is held to Required only in the rows where it shows (or says
   hidden fields stay required) and where its tick is set or its `requiredWhen` holds for that row.
   The server raises `required` at that row's key, as the browser does.
+- **Checked per row.** A cell's `validWhen` is read for each entry holding an answer. Where it
+  does not hold, that row's non-empty answer is refused with `rule` at the row's key
+  (`items[1].qty`), worded by the cell's `messages.rule`, and the live form, the error summary and
+  the Check answers page show it on that row's cell. A row where the cell is empty, or hidden, is
+  not checked; a check scoped to the server (`run: "server"` or `"server-secret"`) is the
+  server's alone, as anywhere else, and one that fails to parse refuses every non-empty answer.
 - **A group in a row.** A group inside the row (a fieldset, a panel) hidden in one entry hides
   its fields in that entry.
 - **A row with no answer** (one just added, or posted as `{}`) reads every rule with `row.` empty,
@@ -508,11 +516,11 @@ its answer there. So a cell can be shown in one row and hidden in the next
 - **Nested sections.** A section inside another keeps its entries at its own collection path, so
   a cell of the inner section binds `row.` to its inner entry; the inner section's own rules read
   no outer entry. Drawing a section inside a row is not supported (ADR 0153).
-- **Not per row.** `validWhen` is not read inside a section (the warning `rule.unsupportedScope`),
-  and a grid's `minRows` / `maxRows` belong to the whole grid.
+- **Not per row.** A grid's `minRows` / `maxRows` belong to the whole grid (a `row.` read there
+  is the warning `rule.unsupportedScope`).
 
 Rows are read one by one, so the cost grows with rows times the components of a row, within the
-grid's row cap.
+grid's row cap (a grid's rows past 500 are never checked one by one).
 
 A calculation on a field inside a repeating section or a data grid is worked out for each entry,
 in the browser as on the server (ADR 0153, ADR 0142): `row.` reads that entry, `rowIndex()` is the

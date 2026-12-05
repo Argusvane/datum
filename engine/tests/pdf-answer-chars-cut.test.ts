@@ -90,7 +90,7 @@ describe("an unlisted choice answer", () => {
     expect(model.warnings.map((w) => w.code)).not.toContain("render.truncated");
   });
 
-  it("is cut in a dropdown widget's option labels too", async () => {
+  it("is cut where a dropdown widget draws it: as text after the field, never as an option", async () => {
     const model = await buildPdfRenderModel(
       petsForm("select"),
       state({ pets: "z".repeat(100) }),
@@ -102,11 +102,14 @@ describe("an unlisted choice answer", () => {
         ])
       }
     );
-    const widget = blocksOf(model.document!.blocks).find((b) => b.kind === "widget") as Extract<
+    const all = blocksOf(model.document!.blocks);
+    const widget = all.find((b) => b.kind === "widget") as Extract<PdfBlock, { kind: "widget" }>;
+    expect(widget.field.options?.map((option) => option.label)).toEqual(["Cat"]);
+    const text = all.find((b) => b.kind === "paragraph" && b.componentId === "pets") as Extract<
       PdfBlock,
-      { kind: "widget" }
+      { kind: "paragraph" }
     >;
-    expect(widget.field.options?.map((option) => option.label)).toEqual(["Cat", `${"z".repeat(40)} […]`]);
+    expect(text.runs.map((run) => run.text).join("")).toBe(`${"z".repeat(40)} […]`);
     expect(model.warnings.map((w) => w.code)).toContain("render.truncated");
   });
 });

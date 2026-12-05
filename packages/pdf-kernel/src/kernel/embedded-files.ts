@@ -16,7 +16,13 @@ import {
   PDFString,
   decodePDFRawStream
 } from "@cantoo/pdf-lib";
-import { bytesToBase64, type PdfEmbeddedFileInfo, type PdfWarning } from "@argusvane/datum-engine/render";
+import {
+  bytesToBase64,
+  pdfErrorText,
+  pdfMessageText,
+  type PdfEmbeddedFileInfo,
+  type PdfWarning
+} from "@argusvane/datum-engine/render";
 
 import { sha256 } from "./util/sha256.js";
 
@@ -79,7 +85,10 @@ export function readEmbeddedFiles(
       const ef = spec.lookupMaybe(PDFName.of("EF"), PDFDict);
       const stream = ef?.lookupMaybe(PDFName.of("UF"), PDFStream) ?? ef?.lookupMaybe(PDFName.of("F"), PDFStream);
       if (!stream) {
-        warnings.push({ code: "signature.attachment", message: `The embedded file "${name}" has no stream.` });
+        warnings.push({
+          code: "signature.attachment",
+          message: `The embedded file "${pdfMessageText(name)}" has no stream.`
+        });
         continue;
       }
       let bytes: Uint8Array;
@@ -88,7 +97,7 @@ export function readEmbeddedFiles(
       } catch (error) {
         warnings.push({
           code: "signature.attachment",
-          message: `The embedded file "${name}" could not be decoded: ${error instanceof Error ? error.message : String(error)}`
+          message: `The embedded file "${pdfMessageText(name)}" could not be decoded: ${pdfErrorText(error)}`
         });
         continue;
       }
