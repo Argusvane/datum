@@ -165,6 +165,16 @@ export interface WebAuthnSubmissionVerdict extends AssertionVerdict {
   checks: AssertionVerdict["checks"] & { scope: boolean; statement: boolean };
 }
 
+/** The scopes a verifier allows: `envelope` when none is named. */
+function scopesOf(
+  given: SubmissionSigningScope | readonly SubmissionSigningScope[] | undefined
+): readonly SubmissionSigningScope[] {
+  if (given === undefined) {
+    return ["envelope"];
+  }
+  return typeof given === "string" ? [given] : given;
+}
+
 /** The reason on a signature with no key at hand: no lookup, and none archived in it. */
 const NO_KEY = "no public key is known for this credential";
 
@@ -219,12 +229,7 @@ export async function verifyWebAuthnSubmission(
 ): Promise<WebAuthnSubmissionVerdict[]> {
   const signatures = "payload" in document ? document.signatures : (document.signatures ?? []);
   const verdicts: WebAuthnSubmissionVerdict[] = [];
-  const expectedScopes: readonly SubmissionSigningScope[] =
-    options.expectedScope === undefined
-      ? ["envelope"]
-      : typeof options.expectedScope === "string"
-        ? [options.expectedScope]
-        : options.expectedScope;
+  const expectedScopes = scopesOf(options.expectedScope);
   for (const signature of signatures) {
     if (!signature.webauthn) {
       continue;
@@ -270,20 +275,13 @@ export async function verifyWebAuthnSubmission(
     const statement = signingStatementOf(signature.statement);
     const scopeHolds = format !== undefined && expectedScopes.includes(format.scope);
     const statementHolds = options.expectedStatement === undefined || statement === options.expectedStatement;
+    const scopeReason = `the signature was made under scope "${format?.scope ?? "unknown"}", not ${expectedScopes.map((entry) => `"${entry}"`).join(" or ")}`;
+    // The first check that failed names the reason; an assertion already invalid keeps its own.
+    const docReason = scopeHolds ? "the signature covers another signing statement than the one expected" : scopeReason;
     const held: AssertionVerdict =
       scopeHolds && statementHolds
         ? verdict
-        : {
-            ...verdict,
-            valid: false,
-            ...(verdict.valid
-              ? {
-                  reason: !scopeHolds
-                    ? `the signature was made under scope "${format?.scope ?? "unknown"}", not ${expectedScopes.map((entry) => `"${entry}"`).join(" or ")}`
-                    : "the signature covers another signing statement than the one expected"
-                }
-              : {})
-          };
+        : { ...verdict, valid: false, ...(verdict.valid ? { reason: docReason } : {}) };
     verdicts.push({
       ...held,
       checks: { ...held.checks, scope: scopeHolds, statement: statementHolds },

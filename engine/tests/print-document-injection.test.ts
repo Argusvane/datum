@@ -78,7 +78,9 @@ function checkDocument(html: string): string[] {
       if (/^on/i.test(attribute.name) || attribute.name === "srcdoc" || attribute.name === "srcset") {
         problems.push(`handler ${attribute.name} on ${element.localName}`);
       }
-      const url = attribute.value.replace(/[\u0000-\u001f]/g, "");
+      const url = Array.from(attribute.value)
+        .filter((character) => character.charCodeAt(0) > 0x1f)
+        .join("");
       if ((attribute.name === "href" || attribute.name === "src") && /^\s*(javascript|vbscript|data:text)/i.test(url)) {
         problems.push(`url ${attribute.value}`);
       }

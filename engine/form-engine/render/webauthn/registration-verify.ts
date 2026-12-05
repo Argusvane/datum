@@ -186,7 +186,6 @@ function acceptedKey(
   return (
     sameBytes(spki, attested.spki) &&
     implied === attested.algorithm &&
-    implied !== undefined &&
     (algorithm === undefined || algorithm === implied) &&
     meetsKeyPolicy(readSpki(spki), implied)
   );

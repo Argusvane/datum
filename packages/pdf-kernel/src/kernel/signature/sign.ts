@@ -171,7 +171,7 @@ function certifyOf(value: unknown): PdfSignatureCertify {
   }
   throw new PdfKernelError(
     "signature",
-    `Unknown certify value ${JSON.stringify(value) ?? String(value)}; use false, "noChanges", "formFilling" or "annotations"`
+    `Unknown certify value ${String(JSON.stringify(value))}; use false, "noChanges", "formFilling" or "annotations"`
   );
 }
 

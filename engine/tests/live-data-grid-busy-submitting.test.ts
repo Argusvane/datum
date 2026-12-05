@@ -23,10 +23,10 @@ const form = definitionOf([
   { id: "name", type: "text", configuration: { label: "Name" } }
 ]);
 
-const rowButton = (root: ShadowRoot, row: number, action: string): HTMLButtonElement =>
-  root
-    .querySelectorAll<HTMLElement>("[data-row-index]")
-    [row]!.querySelector<HTMLButtonElement>(`[data-row-action="${action}"]`)!;
+const rowButton = (root: ShadowRoot, row: number, action: string): HTMLButtonElement => {
+  const rows = root.querySelectorAll<HTMLElement>("[data-row-index]");
+  return rows[row]!.querySelector<HTMLButtonElement>(`[data-row-action="${action}"]`)!;
+};
 
 it("refuses the grid's row buttons while the form is submitting, as it refuses a typed answer", async () => {
   quiet();

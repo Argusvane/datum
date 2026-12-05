@@ -30,10 +30,10 @@ async function gridOf(skus: string[]) {
     skus.map((sku) => ({ sku }))
   );
   const m = await mounted(form, { runtime, features: [createDataGridFeature()] });
-  const button = (row: number, action: string): HTMLButtonElement =>
-    m.root
-      .querySelectorAll<HTMLElement>("[data-row-index]")
-      [row]!.querySelector<HTMLButtonElement>(`[data-row-action="${action}"]`)!;
+  const button = (row: number, action: string): HTMLButtonElement => {
+    const rows = m.root.querySelectorAll<HTMLElement>("[data-row-index]");
+    return rows[row]!.querySelector<HTMLButtonElement>(`[data-row-action="${action}"]`)!;
+  };
   const skusNow = () => runtime.rows("items").map((row) => row.sku);
   return { m, button, skusNow };
 }

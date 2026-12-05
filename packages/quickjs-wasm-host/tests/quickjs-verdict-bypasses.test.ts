@@ -151,7 +151,7 @@ describe("the sandbox refuses bodies made to dodge the form's checks", async () 
     });
 
     it("refuses a locked answer left out, which the browser would have sent", async () => {
-      const { plan: _plan, ...rest } = honest;
+      const rest = Object.fromEntries(Object.entries(honest).filter(([key]) => key !== "plan"));
       expect(codes(await run(form, rest))).toEqual(["field.locked"]);
     });
 

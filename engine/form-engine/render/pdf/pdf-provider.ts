@@ -488,7 +488,8 @@ export function pdfSignatureSpec(
     return undefined;
   }
   // An override key present but `undefined` says nothing: it never erases the layout's setting.
-  const given = Object.fromEntries(Object.entries(overrides ?? {}).filter(([, value]) => value !== undefined));
+  const entries: Array<[string, unknown]> = Object.entries(overrides ?? {});
+  const given = Object.fromEntries(entries.filter(([, value]) => value !== undefined));
   return { ...(settings ?? {}), ...given, certificates: signer.certificates };
 }
 

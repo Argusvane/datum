@@ -26,6 +26,9 @@ interface Head {
   next: number;
 }
 
+/** The bytes that follow an initial byte's additional information 24, 25 and 26. */
+const ARGUMENT_SIZES: Readonly<Record<number, number>> = { 24: 1, 25: 2, 26: 4 };
+
 function headAt(bytes: Uint8Array, offset: number): Head | undefined {
   if (offset >= bytes.length) {
     return undefined;
@@ -36,7 +39,7 @@ function headAt(bytes: Uint8Array, offset: number): Head | undefined {
   if (info < 24) {
     return { major, value: info, next: offset + 1 };
   }
-  const size = info === 24 ? 1 : info === 25 ? 2 : info === 26 ? 4 : 0;
+  const size = ARGUMENT_SIZES[info] ?? 0;
   // 27 (8 bytes) is longer than any length or label a key holds; 28-31 are reserved or indefinite.
   if (size === 0 || offset + 1 + size > bytes.length) {
     return undefined;
