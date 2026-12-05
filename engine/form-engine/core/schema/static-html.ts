@@ -430,7 +430,7 @@ function keepAttribute(tag: string, attribute: ParsedAttribute): boolean {
     return false;
   }
   const allowed =
-    GLOBAL_ATTRIBUTES.has(name) || ELEMENT_ATTRIBUTES[tag]?.has(name) === true || name.startsWith("aria-");
+    GLOBAL_ATTRIBUTES.has(name) || ELEMENT_ATTRIBUTES[tag]?.has(name) === true || ARIA_ATTRIBUTES.has(name);
   if (!allowed) {
     return false;
   }
@@ -514,7 +514,11 @@ export interface StaticHtmlOptions {
    *
    * The separator is `:`, which the component-id grammar (a letter, then letters, digits, `_` or
    * `-`) cannot hold: a prefix that holds no `:` therefore ends at the first `:` of every id it
-   * mints, and two blocks with different prefixes can never mint the same id.
+   * mints, and two blocks with different prefixes can never mint the same id. Characters outside
+   * the grammar (and `.`) are spelt out before use (`.<hex>.`), so a prefix never holds whitespace
+   * or `:`; one longer than 48 characters is cut to its first 32 and a hash of the whole; and an
+   * id-naming attribute keeps at most {@link MAX_ID_REFERENCES} ids. An html block passes
+   * {@link htmlBlockIdPrefix} of its instance id, so each row of a repeating section mints its own.
    */
   idPrefix?: string;
 }
@@ -522,11 +526,62 @@ export interface StaticHtmlOptions {
 /** What {@link StaticHtmlOptions.idPrefix} is joined to the author's id with. */
 const ID_PREFIX_SEPARATOR = ":";
 
+/** The longest prefix written as it is; a longer one is cut to its start and a hash of the whole. */
+const MAX_ID_PREFIX_LENGTH = 48;
+/** How much of a long prefix is kept before its hash. */
+const KEPT_ID_PREFIX_LENGTH = 32;
+/**
+ * The most ids one id-naming attribute (`headers`, an id-naming `aria-*`) keeps; the rest are
+ * dropped. Each kept id grows by the prefix, so a list of any length would multiply the output.
+ */
+export const MAX_ID_REFERENCES = 32;
+
+/** `char` spelt as `.<hex>.`: a `.`, never a grammar character, opens and closes it. */
+function spelt(char: string): string {
+  return `.${(char.codePointAt(0) ?? 0).toString(16)}.`;
+}
+
+/** A short hash of `text` (two FNV-1a passes, 64 bits in base 36). */
+function hashOf(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 0x01000193) >>> 0;
+    b = Math.imul(b ^ code, 0x5bd1e995) >>> 0;
+  }
+  return `${a.toString(36)}${b.toString(36)}`;
+}
+
+/**
+ * The prefix an html block's ids are written under, from the id of the block's instance (the
+ * component's id, with a row's path in a repeating section, `accessibility.fieldId`): every
+ * character outside the component-id grammar (letters, digits, `_`, `-`) spelt out as
+ * `.<hex>.`, as chrome parts spell theirs. A component id is not held to the grammar when drawn
+ * (a hand-written or travelled definition is drawn as given), and a space or `:` left in the
+ * prefix would split a prefixed token in two or end the prefix early.
+ */
+export function htmlBlockIdPrefix(instanceId: string): string {
+  return instanceId.replace(/[^A-Za-z0-9_-]/gu, spelt);
+}
+
+/**
+ * The prefix as written: any character outside the grammar and the `.` that spells one is spelt
+ * out (so no whitespace or `:` reaches the output), and one longer than MAX_ID_PREFIX_LENGTH is
+ * cut to its first KEPT_ID_PREFIX_LENGTH characters and a hash of the whole, so a long id cannot
+ * multiply the block's size by its length.
+ */
+function boundedIdPrefix(prefix: string): string {
+  const safe = prefix.replace(/[^A-Za-z0-9_.-]/gu, spelt);
+  return safe.length <= MAX_ID_PREFIX_LENGTH ? safe : `${safe.slice(0, KEPT_ID_PREFIX_LENGTH)}.${hashOf(safe)}`;
+}
+
 /**
  * The `aria-*` attributes the allowlist keeps whose value names ids (a space-separated list, or
  * one id): each is prefixed as `headers` is, so it meets the block's own ids and never a field's.
  */
 const ARIA_ID_REFERENCES: ReadonlySet<string> = new Set([
+  "aria-actions",
   "aria-activedescendant",
   "aria-controls",
   "aria-describedby",
@@ -535,6 +590,58 @@ const ARIA_ID_REFERENCES: ReadonlySet<string> = new Set([
   "aria-flowto",
   "aria-labelledby",
   "aria-owns"
+]);
+
+/**
+ * The `aria-*` attributes kept: those whose value names ids (ARIA_ID_REFERENCES, prefixed) and
+ * the common ones whose value is a word, a number or text. Any other `aria-*` name is dropped: a
+ * browser may read one this list does not know as an id reference (Blink and WebKit read the
+ * misspelt `aria-labeledby` as `aria-labelledby`), and it would keep the author's raw id.
+ */
+const ARIA_ATTRIBUTES: ReadonlySet<string> = new Set([
+  ...ARIA_ID_REFERENCES,
+  "aria-atomic",
+  "aria-braillelabel",
+  "aria-brailleroledescription",
+  "aria-busy",
+  "aria-checked",
+  "aria-colcount",
+  "aria-colindex",
+  "aria-colindextext",
+  "aria-colspan",
+  "aria-current",
+  "aria-description",
+  "aria-disabled",
+  "aria-expanded",
+  "aria-haspopup",
+  "aria-hidden",
+  "aria-invalid",
+  "aria-keyshortcuts",
+  "aria-label",
+  "aria-level",
+  "aria-live",
+  "aria-modal",
+  "aria-multiline",
+  "aria-multiselectable",
+  "aria-orientation",
+  "aria-placeholder",
+  "aria-posinset",
+  "aria-pressed",
+  "aria-readonly",
+  "aria-relevant",
+  "aria-required",
+  "aria-roledescription",
+  "aria-rowcount",
+  "aria-rowindex",
+  "aria-rowindextext",
+  "aria-rowspan",
+  "aria-selected",
+  "aria-setsize",
+  "aria-sort",
+  "aria-valuemax",
+  "aria-valuemin",
+  "aria-valuenow",
+  "aria-valuetext"
 ]);
 
 /**
@@ -576,6 +683,7 @@ function prefixedReference(attribute: ParsedAttribute, prefix: string): ParsedAt
         decodeCharacterReferences(value)
           .split(/[\t\n\f\r ]+/)
           .filter((token) => token !== "")
+          .slice(0, MAX_ID_REFERENCES)
           .map((token) => `${prefix}${ID_PREFIX_SEPARATOR}${token}`)
           .join(" ")
       )
@@ -604,7 +712,8 @@ function prefixedReference(attribute: ParsedAttribute, prefix: string): ParsedAt
  * of the form's markup with it.
  */
 export function sanitizeStaticHtml(html: string, options: StaticHtmlOptions = {}): string {
-  const idPrefix = options.idPrefix !== undefined && options.idPrefix !== "" ? options.idPrefix : undefined;
+  const idPrefix =
+    options.idPrefix !== undefined && options.idPrefix !== "" ? boundedIdPrefix(options.idPrefix) : undefined;
   if (typeof html !== "string" || html.length === 0) {
     return "";
   }

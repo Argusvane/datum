@@ -27,10 +27,17 @@ import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
-import type { PdfDocumentAttachment, PdfDocumentConformance, PdfWarning } from "./pdf-document.js";
+import {
+  DEFAULT_PDF_RENDER_LIMITS,
+  type PdfDocumentAttachment,
+  type PdfDocumentConformance,
+  type PdfWarning
+} from "./pdf-document.js";
 import type { PdfThemeColors, PdfTypography } from "./pdf-theme.js";
 import {
+  PDF_CUT_MARKER,
   PdfModelIndex,
+  cutPdfAnswer,
   formatPdfPlainValue,
   formatPdfValue,
   stripAnswerBidi,
@@ -122,6 +129,49 @@ export interface FieldMappingContext {
   regexCache?: Record<string, unknown> | undefined;
   /** The components by id, value path and indexed entry path; made by {@link resolveFieldMappings}. */
   modelIndex?: PdfModelIndex | undefined;
+  /**
+   * The most characters a `template` source's text or an `expression` source's result takes;
+   * past it the rest is left out, ` […]` follows and `render.truncated` warns. Absent: the
+   * default `limits.answerChars` (20,000).
+   */
+  answerChars?: number | undefined;
+}
+
+/**
+ * A template source's segments cut to `limit` characters of text, ` […]` after the cut; the
+ * cut falls inside an answer's isolate or the author's text, never through a surrogate pair.
+ */
+function cutTemplateSegments(
+  segments: readonly TemplateSegment[],
+  limit: number
+): { segments: TemplateSegment[]; cut: boolean } {
+  const out: TemplateSegment[] = [];
+  let left = limit;
+  for (const segment of segments) {
+    if (segment.kind !== "text") {
+      out.push(segment);
+      continue;
+    }
+    if (segment.text.length <= left) {
+      out.push(segment);
+      left -= segment.text.length;
+      continue;
+    }
+    const head = segment.text.slice(0, left).replace(/[\uD800-\uDBFF]$/, "");
+    if (head !== "") {
+      out.push({ ...segment, text: segment.isolate === true ? stripAnswerBidi(head) : head });
+    }
+    out.push({ kind: "text", text: PDF_CUT_MARKER });
+    return { segments: out, cut: true };
+  }
+  return { segments: out, cut: false };
+}
+
+function truncatedWarning(subject: string, limit: number): PdfWarning {
+  return {
+    code: "render.truncated",
+    message: `${subject} resolves to more than ${limit} characters; the rest was left out of the PDF.`
+  };
 }
 
 function applyFormat(value: PdfFillValue, format: PdfValueFormat | undefined, texts: PdfValueTexts): PdfFillValue {
@@ -369,7 +419,12 @@ function resolveBinding(
       // as isolate runs from them. The engine strips both marks from every answer, so the only
       // ones here are these. A values map is looked up by the text without them.
       plainTemplate = rendered.segments.map((segment) => (segment.kind === "text" ? segment.text : "")).join("");
-      value = rendered.segments.map(isolatedSegmentText).join("");
+      const limit = context.answerChars ?? DEFAULT_PDF_RENDER_LIMITS.answerChars;
+      const cut = cutTemplateSegments(rendered.segments, limit);
+      if (cut.cut) {
+        warnings.push(truncatedWarning(subject, limit));
+      }
+      value = cut.segments.map(isolatedSegmentText).join("");
       break;
     }
     case "expression": {
@@ -387,7 +442,12 @@ function resolveBinding(
         });
         break;
       }
-      value = evaluateTemplateExpression(expression, ruleContext(context));
+      const limit = context.answerChars ?? DEFAULT_PDF_RENDER_LIMITS.answerChars;
+      const cut = cutPdfAnswer(evaluateTemplateExpression(expression, ruleContext(context)), limit);
+      if (cut.cut) {
+        warnings.push(truncatedWarning(subject, limit));
+      }
+      value = cut.text;
       break;
     }
     case "literal": {

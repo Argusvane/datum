@@ -25,7 +25,7 @@ import { applyPdfA } from "./pdfa.js";
 import {
   ImageStructureError,
   checkPngInflation,
-  readJpegSize,
+  readJpegFrame,
   readPngStructure,
   type PngStructure
 } from "./image-header.js";
@@ -41,24 +41,22 @@ export interface RenderedDocument {
   attachments?: string[];
 }
 
-/** Whether a JPEG has four components (CMYK), from its start-of-frame marker. */
-function jpegIsCmyk(bytes: Uint8Array): boolean {
-  let offset = 2;
-  while (offset + 9 < bytes.length && bytes[offset] === 0xff) {
-    const marker = bytes[offset + 1]!;
-    const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return bytes[offset + 9] === 4;
-    }
-    offset += 2 + length;
-  }
-  return false;
-}
-
 /** The most pixels one image may have: decoded, pdf-lib holds four bytes a pixel and more. */
 export const IMAGE_PIXEL_CAP = 25_000_000;
-/** The most pixels all of a document's images may have together. */
-export const IMAGE_PIXEL_BUDGET = 100_000_000;
+/**
+ * The most pixels all of a document's images may have together, each PNG weighed by what decoding
+ * it costs: twice for 16-bit samples, twice again for transparency (see {@link imageCost}).
+ */
+export const IMAGE_PIXEL_BUDGET = 40_000_000;
+
+/**
+ * What an image spends of {@link IMAGE_PIXEL_BUDGET}: its pixels, doubled for a PNG of 16-bit
+ * samples and doubled again for one with transparency (an alpha channel or tRNS), which pdf-lib
+ * decodes into wider buffers and a soft mask besides.
+ */
+export function imageCost(width: number, height: number, png?: Pick<PngStructure, "bitDepth" | "alpha">): number {
+  return width * height * (png && png.bitDepth > 8 ? 2 : 1) * (png?.alpha ? 2 : 1);
+}
 
 /**
  * An image's width and height read from its header, before anything is decoded, its structure
@@ -72,7 +70,8 @@ export function imageDimensions(bytes: Uint8Array, type: string): { width: numbe
       return { width, height };
     }
     if (type === "image/jpeg") {
-      return readJpegSize(bytes);
+      const { width, height } = readJpegFrame(bytes);
+      return { width, height };
     }
   } catch (error) {
     if (!(error instanceof ImageStructureError)) {
@@ -105,13 +104,14 @@ async function embedImages(
       // picture; the walk that reads it is strict, so the decoder reads the same size.
       const bytes = base64ToBytes(resource.data);
       let png: PngStructure | undefined;
-      let header: { width: number; height: number };
+      let header: { width: number; height: number; components?: number };
       try {
         if (resource.type === "image/png") {
           png = readPngStructure(bytes);
           header = png;
         } else {
-          header = readJpegSize(bytes);
+          // The frame the embedder writes into the image XObject is the one the walk read.
+          header = readJpegFrame(bytes);
         }
       } catch (error) {
         if (!(error instanceof ImageStructureError)) {
@@ -124,18 +124,19 @@ async function embedImages(
         continue;
       }
       const area = header.width * header.height;
-      if (area > IMAGE_PIXEL_CAP || pixels + area > IMAGE_PIXEL_BUDGET) {
+      const cost = imageCost(header.width, header.height, png);
+      if (area > IMAGE_PIXEL_CAP || pixels + cost > IMAGE_PIXEL_BUDGET) {
         warnings.push({
           code: "image.invalid",
           message:
             area > IMAGE_PIXEL_CAP
               ? `Image "${id}" is ${header.width} × ${header.height} pixels, more than the ${IMAGE_PIXEL_CAP} one image may have; it was left out.`
-              : `Image "${id}" would take the document's images past ${IMAGE_PIXEL_BUDGET} pixels; it was left out.`
+              : `Image "${id}" would take the document's images past their budget of ${IMAGE_PIXEL_BUDGET} pixels (a 16-bit or transparent PNG counts double for each); it was left out.`
         });
         continue;
       }
       // Charged before it is decoded: a picture that then fails still spent its share of the budget.
-      pixels += area;
+      pixels += cost;
       if (png) {
         try {
           checkPngInflation(png);
@@ -150,7 +151,7 @@ async function embedImages(
           continue;
         }
       }
-      if (strict && resource.type === "image/jpeg" && jpegIsCmyk(bytes)) {
+      if (strict && resource.type === "image/jpeg" && header.components === 4) {
         // DeviceCMYK needs a CMYK output intent, which the document does not declare.
         warnings.push({
           code: "pdfa.image",

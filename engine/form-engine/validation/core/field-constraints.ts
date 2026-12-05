@@ -383,12 +383,12 @@ export function collectFieldConstraints(
         ? kernelOptionChoiceOf(node, (type) => kernelKindBase(type, options.kinds))?.kind
         : undefined;
       // The rule counts only where the fold reads it: on a component that holds an
-      // answer of its own, outside a repeating section — the fold's own predicates, so the
-      // codes `validationCodesRaisedBy` lists and the errors the stage raises cannot drift. A
-      // group, a grid or a row field with the rule keeps its tick alone. Read by truthiness, as
-      // every rule is: a hand-written `rules: null` or `requiredWhen: null` is no rule.
-      const requiredWhen = Boolean(node.rules?.requiredWhen) && kernelFoldHoldsOwnAnswer(node) && !inSection;
-      // A check across answers is read on the same components as `requiredWhen`.
+      // answer of its own — the fold's own predicates, so the codes `validationCodesRaisedBy`
+      // lists and the errors the stage raises cannot drift. A row field's is read per entry
+      // (the context's `requiredRowPaths`). A group or a grid with the rule keeps its tick alone.
+      // Read by truthiness, as every rule is: a hand-written `rules: null` or `requiredWhen: null` is no rule.
+      const requiredWhen = Boolean(node.rules?.requiredWhen) && kernelFoldHoldsOwnAnswer(node);
+      // A check across answers is read outside a repeating section only.
       const validWhen = Boolean(node.rules?.validWhen) && kernelFoldHoldsOwnAnswer(node) && !inSection;
       if (
         required ||
@@ -772,6 +772,7 @@ export function createFieldConstraintsStage(
       const { constraints, risky, patterns, collections } = prepared;
       const errors: ValidationResult["errors"] = [];
       const byRule = context.requiredComponents;
+      const byRow = context.requiredRowPaths;
       // The entries each section holds, worked out once and only when a row field is met.
       let entries: Map<string, number[]> | undefined;
       const entriesOf = (collection: string): number[] => {
@@ -829,12 +830,15 @@ export function createFieldConstraintsStage(
         // An empty list for a text is no empty answer: it is the wrong shape.
         const empty = isEmptyValue(value, base) && !kernelAnswerIsWrongShape(base, value);
         // Required OR Required when: the rule adds to the tick, never removes it.
+        // In a row whose own requiredness the runtime read (`requiredRowPaths`), that row's.
         const required =
           constraint.required ||
           (constraint.requiredWhen === true &&
-            byRule !== undefined &&
-            Object.prototype.hasOwnProperty.call(byRule, constraint.componentId) &&
-            byRule[constraint.componentId] === true);
+            (byRow !== undefined && Object.prototype.hasOwnProperty.call(byRow, path)
+              ? byRow[path] === true
+              : byRule !== undefined &&
+                Object.prototype.hasOwnProperty.call(byRule, constraint.componentId) &&
+                byRule[constraint.componentId] === true));
 
         // What the control knows and the empty answer cannot say, in place of `required`.
         const states = context.inputStates;

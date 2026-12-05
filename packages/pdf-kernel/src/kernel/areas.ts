@@ -38,7 +38,7 @@ import type { ExistingTagging } from "./tagging.js";
 import { parseColor } from "./util/color.js";
 import { asText, isolateRuns, truthy } from "./util/fill-value.js";
 import { displayRectToUser, pageSpace, type PageSpace } from "./page-space.js";
-import { drawDrawables, setFieldTooltip, type DrawContext } from "./writer.js";
+import { addTextWidget, drawDrawables, setFieldTooltip, type DrawContext } from "./writer.js";
 
 /** Wide enough that no answer wraps; the clip does the rest. */
 const NO_WRAP_WIDTH = 1e6;
@@ -150,7 +150,7 @@ function placeAreaField(
       }
       created.set(name, field);
     }
-    field.addToPage(page, { ...box, ...NO_PAINT, textColor });
+    addTextWidget(field, page, { ...box, ...NO_PAINT, textColor });
     // After the widget exists: a fresh field's default appearance carries no font operator to
     // resize until an appearance was generated. This marks the field dirty, so the form's
     // appearance pass redraws it at the size asked for.

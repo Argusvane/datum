@@ -558,7 +558,7 @@ describe("field constraints — Required when", () => {
     expect(run(Object.create({ constructor: true, phone: true }) as Record<string, boolean>)).toEqual([]);
   });
 
-  it("collects the rule only where the fold reads it: a group, a static block, a data grid or a row field keeps its tick alone, and raises no required code", () => {
+  it("collects the rule only where the fold reads it: a group, a static block or a data grid keeps its tick alone, and raises no required code; a row field's rule is read per row", () => {
     const gated = form([
       { id: "contact", type: "radio", configuration: {} },
       { id: "extra", type: "fieldset", configuration: {}, rules: { requiredWhen: byPhone } },
@@ -579,10 +579,11 @@ describe("field constraints — Required when", () => {
       { id: "ticked", type: "fieldset", configuration: { required: true }, rules: { requiredWhen: byPhone } }
     ]);
     const constraints = collectFieldConstraints(gated);
-    // Only the ticks are collected; none of the rules is (the grid is, for its row count alone).
-    expect(constraints.map((constraint) => constraint.componentId)).toEqual(["orders", "qty", "ticked"]);
+    // Only the ticks are collected, and the row field's rule (read per row); none of the groups'
+    // rules is (the grid is, for its row count alone).
+    expect(constraints.map((constraint) => constraint.componentId)).toEqual(["orders", "sku", "qty", "ticked"]);
     expect(constraints[0]?.required).toBe(false);
-    expect(constraints.some((constraint) => "requiredWhen" in constraint)).toBe(false);
+    expect(constraints.filter((constraint) => "requiredWhen" in constraint).map((c) => c.componentId)).toEqual(["sku"]);
     // So the messages editor is offered no `required` for a code the stage never raises.
     expect(validationCodesRaisedBy(gated.children!.content![1]!)).toEqual([]);
     expect(validationCodesRaisedBy(gated.children!.content![2]!)).toEqual([]);

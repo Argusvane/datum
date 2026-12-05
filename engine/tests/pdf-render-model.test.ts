@@ -2094,7 +2094,8 @@ describe("buildPdfRenderModel — signatures", () => {
     expect(
       widgets.map((widget) => [widget.field.name, widget.field.kind, widget.label, widget.width, widget.height])
     ).toEqual([
-      ["server-signature", "signature", "Certified by Ada", 200, 56],
+      // The answer keeps its isolate in the caption (FSI…PDI); the tooltip is plain text.
+      ["server-signature", "signature", "Certified by \u2068Ada\u2069", 200, 56],
       ["bare", "signature", undefined, undefined, 40]
     ]);
     expect(widgets[0]!.field.tooltip).toBe("Certified by Ada");

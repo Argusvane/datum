@@ -2399,7 +2399,7 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
       clientDerived: ["annual_income"]
     });
 
-    // a form calculation reading an own answer reads nothing on either side.
+    // a form calculation reading an own answer reads nothing on either side, and is worked out on both.
     const reading = rootWith(
       (root) =>
         void root.children!.content!.push({
@@ -2414,7 +2414,7 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     ).toMatchObject({
       accepted: true,
       values: { ...APPLY_BELOW, first_month: 0 },
-      clientDerived: ["annual_income", "first_month"]
+      clientDerived: ["annual_income"]
     });
 
     // two aliases on branches that exclude each other.
@@ -3170,7 +3170,7 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
     expect(parsed(sent.quickJs).values).toEqual({ a: "hide", secret: "s", other: "o" });
   });
 
-  it("works a calculation out over an omitted optional input, and trusts one that may have been withheld", async () => {
+  it("works a calculation out over an omitted input, whether or not it may have been withheld", async () => {
     const plain = rootOf(
       { id: "a", type: "number", configuration: {} } as ComponentNode,
       { id: "b", type: "number", configuration: {} } as ComponentNode,
@@ -3190,9 +3190,11 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
       } as ComponentNode,
       { id: "total", type: "number", configuration: {}, rules: { value: "a * b" } } as ComponentNode
     );
+    // A hideable input left out is the empty input too: a calculation is never kept as sent.
     const trusted = await both(withheld, { a: 10, total: 999 });
     expect(trusted.quickJs).toBe(trusted.inProcess);
-    expect(parsed(trusted.quickJs).clientDerived).toEqual(["total"]);
+    expect(parsed(trusted.quickJs).values).toEqual({ a: 10 });
+    expect(parsed(trusted.quickJs).clientDerived).toBeUndefined();
   });
 
   describe("plugin validators", () => {
@@ -3895,7 +3897,7 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
     }
   }, 300_000);
 
-  it("reads a row's answers under a data-keyed container as the scan did, and an entry without one stays unanswered", async () => {
+  it("reads a row's answers under a data-keyed container as the scan did, and an entry without one reads it as empty", async () => {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
     const quick = await new QuickJsWasmHostAdapter().instantiate([], abi);
@@ -3942,8 +3944,8 @@ describe("QuickJS vs in-process kernel parity: the evaluator fast paths", () => 
         "lines[1].plain": "BB",
         "lines[2].plain": "CC"
       });
-      // The entry with no city leaves the calculation reading it unanswered, as it always did.
-      expect(outcome.values?.["lines[2].label"]).toBeUndefined();
+      // The entry with no city is worked out over the empty read, as the browser works it out.
+      expect(outcome.values?.["lines[2].label"]).toBe("C:");
     } finally {
       quick.dispose?.();
     }

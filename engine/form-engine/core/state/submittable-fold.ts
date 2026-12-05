@@ -36,12 +36,22 @@ import { kernelReadEnum, kernelReadFlag } from "./semantic-state.js";
  *
  * Once the view has settled, the fold works out each component's **requiredness** over it: `configuration.required`, or its `rules.requiredWhen` holding over that same
  * view — the rule adds to the tick, never removes it. The rule is read only for a component
- * that holds an answer of its own ({@link kernelFoldHoldsOwnAnswer}) and sits in no repeating
- * section ({@link kernelFoldInSection}); everything else keeps its tick. Both sides run this
- * too, so a field the browser marks required is one every server holds to. Beside it, and read
- * on the same components over the same view, each `rules.validWhen`: the components
- * whose check does not hold are listed in `invalid`, for the field-constraints check of either
- * side to refuse a non-empty answer with `rule`.
+ * that holds an answer of its own ({@link kernelFoldHoldsOwnAnswer}); everything else keeps its
+ * tick. Both sides run this too, so a field the browser marks required is one every server holds
+ * to. Beside it, each `rules.validWhen` on such a component in no repeating section
+ * ({@link kernelFoldInSection}): the components whose check does not hold are listed in
+ * `invalid`, for the field-constraints check of either side to refuse a non-empty answer with
+ * `rule`.
+ *
+ * **Rules inside a row.** A component inside a repeating section (a data grid's rows among them)
+ * has its state rules (`visibleWhen`, `enabledWhen`, `readonlyWhen`) and its `requiredWhen` read
+ * once per entry as well ({@link kernelFoldRowPlan}): `row.` binds that entry, `rowIndex()` /
+ * `rowCount()` its place ({@link KernelFoldRow}). Each entry's states (`rows`,
+ * {@link kernelFoldRowStates}) judge that entry's answers in the hidden-value policy, so a cell
+ * hidden in one row and shown in the next is withheld from the first only; each entry's
+ * requiredness is `rowRequired` ({@link kernelFoldRowRequired}). The form-level state of such a
+ * component is its reading with no entry in scope (`row.` empty), which is also what an entry
+ * holding no answer reads. Linear in entries × the components read per entry.
  *
  * **Form rules always hold.** A journey (one page or many) is another way to
  * fill the form, never a way to relax it. A form field the journey places on no page is folded
@@ -117,6 +127,42 @@ export interface KernelFoldJourney {
   evaluate: (expression: Expression, values: Record<string, unknown>, today?: string) => unknown;
 }
 
+/**
+ * One entry of a repeating section (a data grid's row among them), as a rule evaluated for that
+ * entry reads it: the entry's answers under `row.`, its place among the entries for `rowIndex()`
+ * and `rowCount()`, and where the node's own answer sits in it. Handed to
+ * {@link KernelFoldInput.resolve} and {@link KernelFoldInput.ruleRequired} for a node inside a
+ * section, once per entry ({@link kernelFoldRowStates}); absent for the form-level reading.
+ */
+export interface KernelFoldRow {
+  /** The entry's answers keyed within it (`amount`, `address.city`), from the view the rules read. */
+  values: Record<string, unknown>;
+  /** The entry's 1-based position among the section's entries. */
+  index: number;
+  /** How many entries the section holds. */
+  count: number;
+  /** The entry's key prefix: `items[0]`. */
+  entry: string;
+  /** The node's own answer key in this entry (`items[0].b`); absent for a group. */
+  key?: string;
+}
+
+/**
+ * Which nodes the fold evaluates entry by entry ({@link kernelFoldRowPlan}): each section's
+ * collection path -> its nodes read per entry, in document order. `rowState` names those whose
+ * shown / enabled / read-only state is worked out per entry (a state rule of their own, or an
+ * ancestor inside the same entry with one), `requiredRule` those whose `requiredWhen` is read per
+ * entry, `suffixOf` where a node's answer sits within an entry.
+ */
+export interface KernelFoldRowPlan {
+  collections: Record<string, true>;
+  members: Record<string, string[]>;
+  rowState: Record<string, true>;
+  stateRule: Record<string, true>;
+  requiredRule: Record<string, true>;
+  suffixOf: Record<string, string>;
+}
+
 export interface KernelFoldInput {
   /** Every node id, root first, in document (pre-)order. */
   order: string[];
@@ -149,12 +195,15 @@ export interface KernelFoldInput {
   rowFields?: Record<string, { collection: string; suffix: string }>;
   /**
    * A node's own semantic state — its configuration flags and its `visibleWhen` /
-   * `enabledWhen` / `readonlyWhen` rules — over the current view (keyed both ways).
+   * `enabledWhen` / `readonlyWhen` rules — over the current view (keyed both ways). With `row`,
+   * the state of a node inside a repeating section for that one entry: `row.` reads the
+   * entry's answers, `rowIndex()` / `rowCount()` its place, `component` its answer there.
    */
   resolve: (
     node: ComponentNode,
     idValues: Record<string, unknown>,
-    pathValues: Record<string, unknown>
+    pathValues: Record<string, unknown>,
+    row?: KernelFoldRow
   ) => SemanticNodeState;
   /** The active journey, when there is one: its path folds everything off it to hidden. */
   journey?: KernelFoldJourney;
@@ -168,14 +217,17 @@ export interface KernelFoldInput {
   defines?: (key: string) => boolean;
   /**
    * Whether `node`'s `rules.requiredWhen` holds over the settled view, keyed both ways. Called once per component the fold reads the rule for, after the view has
-   * settled — never for a component without the rule, one holding no answer of its own, or one
-   * inside a repeating section. Absent: only `configuration.required` counts. The kernel's
-   * answers `false` for a rule reading `host.`, which a server cannot evaluate.
+   * settled — never for a component without the rule or one holding no answer of its own. For a
+   * component inside a repeating section it is called once with no `row` (what an entry with no
+   * answer reads) and once per entry with that entry's `row`. Absent: only
+   * `configuration.required` counts. The kernel's answers `false` for a rule reading `host.`,
+   * which a server cannot evaluate.
    */
   ruleRequired?: (
     node: ComponentNode,
     idValues: Record<string, unknown>,
-    pathValues: Record<string, unknown>
+    pathValues: Record<string, unknown>,
+    row?: KernelFoldRow
   ) => boolean;
   /**
    * Whether `node`'s `rules.validWhen` holds over the settled view, keyed both ways.
@@ -232,6 +284,21 @@ export interface KernelFoldResult {
    * raised, is the field-constraints check's to decide, on both sides.
    */
   invalid: Record<string, boolean>;
+  /**
+   * The state of each node inside a repeating section whose state is worked out per entry
+   * ({@link kernelFoldRowStates}): entry key prefix (`items[0]`) -> component id -> its effective
+   * state in that entry, its ancestors in the entry and the section's own state folded in. A node
+   * or an entry not listed takes the node's state in {@link effective}, which is what an entry
+   * with no answer reads. Present only when some node in a section carries a state rule.
+   */
+  rows?: Record<string, Record<string, EffectiveNodeState>>;
+  /**
+   * Each entry's requiredness of the fields in a section with a `requiredWhen`
+   * ({@link kernelFoldRowRequired}): entry key prefix -> component id -> `configuration.required`
+   * or the rule holding for that entry, before the hidden-required policy. A field or an entry
+   * not listed takes {@link required}. Present only when some such field exists.
+   */
+  rowRequired?: Record<string, Record<string, boolean>>;
   /**
    * What each data grid's bound formulas came to over the settled view
    * ({@link kernelFoldRowBounds}): grid id -> `{ min?, max? }`, the values as evaluated, for
@@ -407,6 +474,313 @@ export function kernelFoldRowFieldOf(rowFieldIds: Record<string, string> | undef
   return kernelOwn(rowFieldIds, key.slice(0, open) + "[]" + key.slice(close + 1));
 }
 
+/**
+ * The entry key prefix of an entry's answer key: `items[0].b` -> `items[0]` (up to its first
+ * `]`); `undefined` for a key with no `]`. A collection path never holds a bracket of its own (one
+ * written with brackets defines no key), so the first `]` closes the entry's index.
+ */
+export function kernelFoldRowEntryOf(key: string): string | undefined {
+  const close = key.indexOf("]");
+  return close > 0 ? key.slice(0, close + 1) : undefined;
+}
+
+/**
+ * A node's state in the entry an answer key belongs to ({@link KernelFoldResult.rows}):
+ * `rows[entry][id]`, else `undefined` (the node's form-level state then stands).
+ */
+export function kernelFoldRowStateOf(
+  rows: Record<string, Record<string, EffectiveNodeState>> | undefined,
+  key: string,
+  id: string
+): EffectiveNodeState | undefined {
+  if (rows === undefined) {
+    return undefined;
+  }
+  const entry = kernelFoldRowEntryOf(key);
+  const states = entry !== undefined ? kernelOwn(rows, entry) : undefined;
+  return states !== undefined ? kernelOwn(states, id) : undefined;
+}
+
+/**
+ * Which nodes are read entry by entry ({@link KernelFoldRowPlan}), from the tree alone: every node
+ * inside a repeating section (its innermost one: a section nested in another starts its own
+ * entries, at its own collection path) that carries a `visibleWhen`, `enabledWhen` or
+ * `readonlyWhen`, or sits under such a node inside the same entry, has its state worked out per
+ * entry; a field holding an answer of its own with a `requiredWhen` has its requiredness worked
+ * out per entry. A section node itself is never read per entry of an outer one: its entries live
+ * at its own collection path, not inside the outer entry. Read by truthiness, as every rule is.
+ * `undefined` when no node qualifies, so a form without such a rule pays nothing. `order` is
+ * document pre-order, so a parent is met before its children.
+ */
+export function kernelFoldRowPlan(
+  order: string[],
+  nodeById: Record<string, ComponentNode>,
+  parentOf: Record<string, string>,
+  collectionOwners: Record<string, string> | undefined,
+  rowFields: Record<string, { collection: string; suffix: string }> | undefined
+): KernelFoldRowPlan | undefined {
+  if (collectionOwners === undefined) {
+    return undefined;
+  }
+  const pathOfSection = kernelRecord() as Record<string, string>;
+  for (const path of Object.keys(collectionOwners)) {
+    const id = collectionOwners[path] as string;
+    if (kernelOwn(pathOfSection, id) === undefined && path.indexOf("[") < 0 && path.indexOf("]") < 0) {
+      pathOfSection[id] = path;
+    }
+  }
+  /** Each node's innermost section's collection path ("" for none). */
+  const sectionPath = kernelRecord() as Record<string, string>;
+  const plan: KernelFoldRowPlan = {
+    collections: kernelRecord() as Record<string, true>,
+    members: kernelRecord() as Record<string, string[]>,
+    rowState: kernelRecord() as Record<string, true>,
+    stateRule: kernelRecord() as Record<string, true>,
+    requiredRule: kernelRecord() as Record<string, true>,
+    suffixOf: kernelRecord() as Record<string, string>
+  };
+  let any = false;
+  for (let position = 1; position < order.length; position += 1) {
+    const id = order[position] as string;
+    const node = kernelOwn(nodeById, id);
+    const parent = kernelOwn(parentOf, id);
+    if (node === undefined || parent === undefined) {
+      continue;
+    }
+    const parentNode = kernelOwn(nodeById, parent);
+    const path =
+      parentNode !== undefined && parentNode.collection !== undefined
+        ? (kernelOwn(pathOfSection, parent) ?? "")
+        : (kernelOwn(sectionPath, parent) ?? "");
+    sectionPath[id] = path;
+    if (path === "" || node.collection !== undefined) {
+      continue;
+    }
+    const rules = node.rules;
+    const stateRule = Boolean(rules && (rules.visibleWhen || rules.enabledWhen || rules.readonlyWhen));
+    const inherits =
+      parentNode !== undefined &&
+      parentNode.collection === undefined &&
+      kernelOwn(plan.rowState, parent) === true &&
+      kernelOwn(sectionPath, parent) === path;
+    const requiredRule = Boolean(rules && rules.requiredWhen) && kernelFoldHoldsOwnAnswer(node);
+    if (!stateRule && !inherits && !requiredRule) {
+      continue;
+    }
+    if (stateRule) {
+      plan.stateRule[id] = true;
+    }
+    if (stateRule || inherits) {
+      plan.rowState[id] = true;
+    }
+    if (requiredRule) {
+      plan.requiredRule[id] = true;
+    }
+    const field = rowFields !== undefined ? kernelOwn(rowFields, id) : undefined;
+    if (field !== undefined && field.collection === path) {
+      plan.suffixOf[id] = field.suffix;
+    }
+    let list = kernelOwn(plan.members, path);
+    if (list === undefined) {
+      list = [];
+      plan.members[path] = list;
+      plan.collections[path] = true;
+    }
+    list.push(id);
+    any = true;
+  }
+  return any ? plan : undefined;
+}
+
+/**
+ * The entries of each collection in `collections`, from one pass over the keys of `values`:
+ * collection path -> its entries' indexes, ascending, each once, and -> each entry's answers keyed
+ * within it (`row.` reads them; an answer holding `undefined` left out). A key is an entry's
+ * answer when it reads `collection[n].rest`, `n` digits with no leading zero.
+ */
+export function kernelFoldRowEntries(
+  values: Record<string, unknown>,
+  collections: Record<string, true>
+): { indexes: Record<string, number[]>; answers: Record<string, Record<string, Record<string, unknown>>> } {
+  const indexes = kernelRecord() as Record<string, number[]>;
+  const answers = kernelRecord() as Record<string, Record<string, Record<string, unknown>>>;
+  for (const key of Object.keys(values)) {
+    const open = key.indexOf("[");
+    if (open < 1) {
+      continue;
+    }
+    const collection = key.slice(0, open);
+    if (kernelOwn(collections, collection) !== true) {
+      continue;
+    }
+    const close = key.indexOf("]", open);
+    if (close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
+      continue;
+    }
+    const digits = key.slice(open + 1, close);
+    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
+      continue;
+    }
+    let entries = kernelOwn(answers, collection);
+    if (entries === undefined) {
+      entries = kernelRecord() as Record<string, Record<string, unknown>>;
+      answers[collection] = entries;
+      indexes[collection] = [];
+    }
+    let entry = kernelOwn(entries, digits);
+    if (entry === undefined) {
+      entry = kernelRecord() as Record<string, unknown>;
+      entries[digits] = entry;
+      (indexes[collection] as number[]).push(Number(digits));
+    }
+    const value = values[key];
+    if (value !== undefined) {
+      entry[key.slice(close + 2)] = value;
+    }
+  }
+  for (const collection of Object.keys(indexes)) {
+    (indexes[collection] as number[]).sort(function (a: number, b: number): number {
+      return a - b;
+    });
+  }
+  return { indexes, answers };
+}
+
+/**
+ * The state of each node the plan reads per entry, in each entry `values` holds
+ * ({@link KernelFoldResult.rows}). A node with a state rule of its own is resolved for the entry
+ * (`resolve` with the entry's {@link KernelFoldRow}, its answers read from `view`, the
+ * rules' view), then placed by `place` (a journey's placement, when there is one); any other
+ * keeps its form-level `semantic`. Each is folded with its ancestors (`computeEffectiveNodeState`),
+ * an ancestor inside the entry by its own state there, every other by its form-level one, so a
+ * cell under a group hidden in one entry is hidden in that entry. Linear in entries × nodes read
+ * per entry (times the depth for the ancestor chain).
+ */
+export function kernelFoldRowStates(
+  plan: KernelFoldRowPlan,
+  values: Record<string, unknown>,
+  view: Record<string, unknown>,
+  idValues: Record<string, unknown>,
+  semantic: Record<string, SemanticNodeState>,
+  nodeById: Record<string, ComponentNode>,
+  parentOf: Record<string, string>,
+  resolve: KernelFoldInput["resolve"],
+  place: ((id: string, own: SemanticNodeState) => SemanticNodeState) | undefined
+): Record<string, Record<string, EffectiveNodeState>> {
+  const out = kernelRecord() as Record<string, Record<string, EffectiveNodeState>>;
+  const listed = kernelFoldRowEntries(values, plan.collections);
+  const read = kernelFoldRowEntries(view, plan.collections);
+  for (const collection of Object.keys(plan.members)) {
+    const members = plan.members[collection] as string[];
+    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const byEntry = kernelOwn(read.answers, collection);
+    for (let at = 0; at < indexes.length; at += 1) {
+      const digits = String(indexes[at]);
+      const entry = collection + "[" + digits + "]";
+      const answers = byEntry !== undefined ? kernelOwn(byEntry, digits) : undefined;
+      const rowValues = answers ?? (kernelRecord() as Record<string, unknown>);
+      const own = kernelRecord() as Record<string, SemanticNodeState>;
+      const states = kernelRecord() as Record<string, EffectiveNodeState>;
+      let anyState = false;
+      for (const id of members) {
+        if (kernelOwn(plan.rowState, id) !== true) {
+          continue;
+        }
+        const node = kernelOwn(nodeById, id);
+        const formLevel = kernelOwn(semantic, id);
+        if (node === undefined || formLevel === undefined) {
+          continue;
+        }
+        let state = formLevel;
+        if (kernelOwn(plan.stateRule, id) === true) {
+          const row: KernelFoldRow = { values: rowValues, index: at + 1, count: indexes.length, entry };
+          const suffix = kernelOwn(plan.suffixOf, id);
+          if (suffix !== undefined) {
+            row.key = entry + suffix;
+          }
+          state = resolve(node, idValues, view, row);
+          if (place !== undefined) {
+            state = place(id, state);
+          }
+        }
+        own[id] = state;
+        const chain: SemanticNodeState[] = [];
+        let parent = kernelOwn(parentOf, id);
+        for (let step = 1; parent !== undefined && step < kernelMaxComponentDepth(); step += 1) {
+          const ancestor = kernelOwn(own, parent) ?? kernelOwn(semantic, parent);
+          if (ancestor !== undefined) {
+            chain.push(ancestor);
+          }
+          parent = kernelOwn(parentOf, parent);
+        }
+        states[id] = computeEffectiveNodeState(state, chain);
+        anyState = true;
+      }
+      if (anyState) {
+        out[entry] = states;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Each entry's requiredness of the fields the plan reads a `requiredWhen` for
+ * ({@link KernelFoldResult.rowRequired}): `configuration.required`, else — unless the field is in
+ * `ruleUnread` (its tick alone counts) — the rule holding for that entry (`ruleRequired` with the
+ * entry's {@link KernelFoldRow}). In every entry `values` holds, over the settled `view`.
+ * `undefined` when the plan reads no such field or there is no `ruleRequired`.
+ */
+export function kernelFoldRowRequired(
+  plan: KernelFoldRowPlan,
+  values: Record<string, unknown>,
+  view: Record<string, unknown>,
+  idValues: Record<string, unknown>,
+  nodeById: Record<string, ComponentNode>,
+  ruleRequired: KernelFoldInput["ruleRequired"],
+  ruleUnread?: Record<string, boolean>
+): Record<string, Record<string, boolean>> | undefined {
+  if (ruleRequired === undefined || Object.keys(plan.requiredRule).length === 0) {
+    return undefined;
+  }
+  const out = kernelRecord() as Record<string, Record<string, boolean>>;
+  const listed = kernelFoldRowEntries(values, plan.collections);
+  const read = kernelFoldRowEntries(view, plan.collections);
+  for (const collection of Object.keys(plan.members)) {
+    const members = plan.members[collection] as string[];
+    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const byEntry = kernelOwn(read.answers, collection);
+    for (let at = 0; at < indexes.length; at += 1) {
+      const digits = String(indexes[at]);
+      const entry = collection + "[" + digits + "]";
+      const answers = byEntry !== undefined ? kernelOwn(byEntry, digits) : undefined;
+      const rowValues = answers ?? (kernelRecord() as Record<string, unknown>);
+      let required: Record<string, boolean> | undefined;
+      for (const id of members) {
+        const node = kernelOwn(nodeById, id);
+        if (kernelOwn(plan.requiredRule, id) !== true || node === undefined) {
+          continue;
+        }
+        let value = kernelReadFlag(node.configuration, "required");
+        if (!value && (ruleUnread === undefined || kernelOwn(ruleUnread, id) !== true)) {
+          const row: KernelFoldRow = { values: rowValues, index: at + 1, count: indexes.length, entry };
+          const suffix = kernelOwn(plan.suffixOf, id);
+          if (suffix !== undefined) {
+            row.key = entry + suffix;
+          }
+          value = ruleRequired(node, idValues, view, row) === true;
+        }
+        if (required === undefined) {
+          required = kernelRecord() as Record<string, boolean>;
+          out[entry] = required;
+        }
+        required[id] = value;
+      }
+    }
+  }
+  return out;
+}
+
 /** {@link KernelFoldInput.rowFields} as the lookup {@link kernelFoldRowFieldOf} reads: `collection[]suffix` -> id. */
 export function kernelFoldRowFieldIds(
   rowFields: Record<string, { collection: string; suffix: string }> | undefined
@@ -535,7 +909,8 @@ export function kernelRekeyById(
  * The hidden-value policy over path-keyed answers: an excluded answer is dropped, a cleared one
  * kept as `undefined`, the rest pass through. A key is judged by its owning component, else by
  * the key itself as an id, else — an entry of a repeating section — by its own field while the
- * section shows (`rowFieldIds`, {@link kernelFoldRowFieldOf}: a cell hidden on its own account),
+ * section shows (`rowFieldIds`, {@link kernelFoldRowFieldOf}: a cell hidden on its own account,
+ * in that entry when `rows` holds its state there, {@link kernelFoldRowStates}),
  * else by the section whose collection path holds it, else by its leading segment. `applyHiddenValuePolicy`'s reading,
  * with the collection owners it is given alongside. With a `report`, it sets `report.changed`
  * when it dropped or cleared an answer; left alone, the result holds every key of `values` as
@@ -547,7 +922,8 @@ export function kernelApplyValuePolicy(
   idsByPath: Record<string, string[]>,
   collectionOwners?: Record<string, string>,
   report?: { changed: boolean },
-  rowFieldIds?: Record<string, string>
+  rowFieldIds?: Record<string, string>,
+  rows?: Record<string, Record<string, EffectiveNodeState>>
 ): Record<string, unknown> {
   const out = kernelRecord() as Record<string, unknown>;
   for (const key of Object.keys(values)) {
@@ -561,6 +937,7 @@ export function kernelApplyValuePolicy(
     const state =
       (ownerId !== undefined ? kernelOwn(effective, ownerId) : undefined) ??
       kernelOwn(effective, key) ??
+      (fieldId !== undefined ? kernelFoldRowStateOf(rows, key, fieldId) : undefined) ??
       (fieldId !== undefined ? kernelOwn(effective, fieldId) : undefined) ??
       section ??
       kernelOwn(effective, kernelFoldLeadingSegment(key));
@@ -792,7 +1169,8 @@ export function kernelFoldValidReadsHost(
  * and for its answer's hidden-value policy, which is untouched (a forged value for a field
  * hidden to some viewers is kept). The browser, which can replay the rule, keeps
  * its own reading. `order` is document pre-order, root first, so a parent is read before its
- * children; the root is never relaxed. Returns the ids whose own `visibleWhen` was skipped, in
+ * children; the root is never relaxed. With `rowRequired`, a field's requiredness in each entry
+ * is set aside the same way. Returns the ids whose own `visibleWhen` was skipped, in
  * document order, which the outcome lists as `visibilitySkipped`. `hostKnown`: the run was given
  * a host context, so a visibility reading `host.` was replayed and is not relaxed here.
  */
@@ -802,7 +1180,8 @@ export function kernelFoldRelaxUnreplayable(
   parentOf: Record<string, string>,
   required: Record<string, boolean>,
   today: string | undefined,
-  hostKnown?: boolean
+  hostKnown?: boolean,
+  rowRequired?: Record<string, Record<string, boolean>>
 ): string[] {
   const skipped: string[] = [];
   const covered = kernelRecord() as Record<string, boolean>;
@@ -830,6 +1209,19 @@ export function kernelFoldRelaxUnreplayable(
       kernelReadEnum(node.configuration, "hiddenRequiredBehavior", ["required", "not-required"]) !== "required"
     ) {
       required[id] = false;
+    }
+    // The same in every entry a field's requiredness is read for (`kernelFoldRowRequired`).
+    if (
+      unreplayable &&
+      rowRequired !== undefined &&
+      kernelReadEnum(node.configuration, "hiddenRequiredBehavior", ["required", "not-required"]) !== "required"
+    ) {
+      for (const entry of Object.keys(rowRequired)) {
+        const states = rowRequired[entry] as Record<string, boolean>;
+        if (kernelOwn(states, id) === true) {
+          states[id] = false;
+        }
+      }
     }
   }
   return skipped;
@@ -910,9 +1302,9 @@ export function kernelFoldHoldsOwnAnswer(node: ComponentNode): boolean {
 
 /**
  * Whether a component sits inside a repeating section: an ancestor with a `collection`. Its
- * answers live in the entries, one per row, which neither side folds row by row (the kernel
- * skips such calculations too), so a `requiredWhen` there is never read: the rule
- * would hold a form-level answer against every entry at once.
+ * answers live in the entries, one per row. A `validWhen` there is never read (a check across
+ * answers is the form's, not an entry's); a `requiredWhen` and the state rules are read entry by
+ * entry ({@link kernelFoldRowPlan}).
  */
 export function kernelFoldInSection(
   id: string,
@@ -934,8 +1326,9 @@ export function kernelFoldInSection(
 /**
  * Each component's requiredness over the settled view: `configuration.required`
  * (read as `kernelReadFlag` reads every flag), or — for a component that holds an answer of its
- * own and sits in no repeating section — its `rules.requiredWhen` holding, as `ruleRequired`
- * says. The rule adds to the tick and never removes it: both checkers already held a ticked
+ * own — its `rules.requiredWhen` holding, as `ruleRequired` says (for a field inside a repeating
+ * section, read with no entry in scope: what an entry with no answer reads; the entries holding
+ * answers are read one by one, {@link kernelFoldRowRequired}). The rule adds to the tick and never removes it: both checkers already held a ticked
  * field to its tick whatever the rule said, so letting the rule win would loosen enforced
  * verdicts. Every node but the root (`order[0]`), in document order, in a prototype-free record;
  * without `ruleRequired`, only the tick counts. A component in `ruleUnread` (the components on
@@ -968,9 +1361,10 @@ export function kernelFoldRequired(
       rules &&
       rules.requiredWhen &&
       (ruleUnread === undefined || kernelOwn(ruleUnread, id) !== true) &&
-      kernelFoldHoldsOwnAnswer(node) &&
-      !kernelFoldInSection(id, nodeById, parentOf)
+      kernelFoldHoldsOwnAnswer(node)
     ) {
+      // Inside a repeating section this is the reading of an entry with no answer (no `row`):
+      // each entry holding answers is read on its own (`kernelFoldRowRequired`).
       value = ruleRequired(node, idValues, pathValues) === true;
     }
     required[id] = value;
@@ -1113,6 +1507,8 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   const collectionOwners =
     input.collectionOwners ?? (input.journey !== undefined ? input.journey.ownership.collectionOwners : undefined);
   const rowFieldIds = kernelFoldRowFieldIds(input.rowFields);
+  // The nodes inside a section read entry by entry: a static fact, worked out once.
+  const rowPlan = kernelFoldRowPlan(input.order, input.nodeById, input.parentOf, collectionOwners, input.rowFields);
   const values = kernelJsonAnswers(input.values);
   let view: Record<string, unknown> = kernelFoldRuleView(values, input.defines);
   // Whether `view` is still the rule view of the raw answers: until a pass changes it, a policy
@@ -1122,6 +1518,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   let converged = false;
   let semantic = kernelRecord() as Record<string, SemanticNodeState>;
   let effective = kernelRecord() as Record<string, EffectiveNodeState>;
+  let rows: Record<string, Record<string, EffectiveNodeState>> | undefined;
   let submittable: Record<string, unknown> = values;
   let trace: JourneyTrace | undefined;
   let placements: Record<string, JourneyPlacement> | undefined;
@@ -1185,6 +1582,27 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
         );
       }
       const beforePath = kernelFoldEffective(input.order, input.parentOf, placedUnassigned);
+      const rowsBeforePath =
+        rowPlan !== undefined
+          ? kernelFoldRowStates(
+              rowPlan,
+              values,
+              view,
+              idValues,
+              placedUnassigned,
+              input.nodeById,
+              input.parentOf,
+              input.resolve,
+              function (id: string, state: SemanticNodeState): SemanticNodeState {
+                return kernelPlacedSemanticState(
+                  state,
+                  kernelOwn(unassigned, id),
+                  offPathValues,
+                  kernelOwn(hostBound, id) === true
+                );
+              }
+            )
+          : undefined;
       // The journey's conditions read the day the fold was given, as every rule does.
       const journeyEvaluate = input.journey.evaluate;
       const today = input.today;
@@ -1193,7 +1611,15 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
       trace = walk(input.journey.journey, {
         values: kernelRekeyById(
           kernelFoldRuleView(
-            kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners, undefined, rowFieldIds),
+            kernelApplyValuePolicy(
+              values,
+              beforePath,
+              input.idsByPath,
+              collectionOwners,
+              undefined,
+              rowFieldIds,
+              rowsBeforePath
+            ),
             input.defines
           ),
           input.idsByPath,
@@ -1236,8 +1662,41 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
     }
 
     effective = kernelFoldEffective(input.order, input.parentOf, semantic);
+    // Each entry's own states of the nodes read per entry, placed as the form-level ones were.
+    if (rowPlan !== undefined) {
+      const placedBy = placements;
+      const offPath = input.journey !== undefined ? input.journey.journey.offPathValues : undefined;
+      rows = kernelFoldRowStates(
+        rowPlan,
+        values,
+        view,
+        idValues,
+        semantic,
+        input.nodeById,
+        input.parentOf,
+        input.resolve,
+        input.journey !== undefined
+          ? function (id: string, state: SemanticNodeState): SemanticNodeState {
+              return kernelPlacedSemanticState(
+                state,
+                placedBy !== undefined ? kernelOwn(placedBy, id) : undefined,
+                offPath,
+                kernelOwn(hostBound, id) === true
+              );
+            }
+          : undefined
+      );
+    }
     const policy = { changed: false };
-    submittable = kernelApplyValuePolicy(values, effective, input.idsByPath, collectionOwners, policy, rowFieldIds);
+    submittable = kernelApplyValuePolicy(
+      values,
+      effective,
+      input.idsByPath,
+      collectionOwners,
+      policy,
+      rowFieldIds,
+      rows
+    );
     if (viewIsRaw && !policy.changed) {
       converged = true;
       break;
@@ -1278,6 +1737,17 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
     converged,
     passes
   };
+  if (rows !== undefined) {
+    result.rows = rows;
+  }
+  // Each entry's requiredness, over the same settled view.
+  const rowRequired =
+    rowPlan !== undefined
+      ? kernelFoldRowRequired(rowPlan, values, view, idValues, input.nodeById, input.ruleRequired, ruleUnread)
+      : undefined;
+  if (rowRequired !== undefined) {
+    result.rowRequired = rowRequired;
+  }
   // A data grid's bound formulas, over the same settled view as the requiredness.
   const rowBounds = kernelFoldRowBounds(input.order, input.nodeById, idValues, view, input.ruleRowBound);
   if (rowBounds !== undefined) {
@@ -1302,6 +1772,12 @@ export const SUBMITTABLE_FOLD_FUNCTIONS: readonly ((...args: never[]) => unknown
   kernelFoldLeadingSegment,
   kernelFoldCollectionOwner,
   kernelFoldRowFieldOf,
+  kernelFoldRowEntryOf,
+  kernelFoldRowStateOf,
+  kernelFoldRowPlan,
+  kernelFoldRowEntries,
+  kernelFoldRowStates,
+  kernelFoldRowRequired,
   kernelFoldRowFieldIds,
   kernelSectionEntries,
   kernelRekeyById,

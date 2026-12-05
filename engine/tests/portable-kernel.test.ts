@@ -1464,7 +1464,7 @@ describe("portable kernel: runKernel enforces requiredWhen", () => {
     expect(adult.values).toEqual({ birth_year: 1990, age: 36 });
   });
 
-  it("never reads the rule on a data grid, a childless fieldset or a row field, whose own value is always empty", () => {
+  it("never reads the rule on a data grid or a childless fieldset, whose own value is always empty; a row field's is read for its row", () => {
     const gated = formOf(
       contact,
       {
@@ -1484,11 +1484,20 @@ describe("portable kernel: runKernel enforces requiredWhen", () => {
       }
     );
     const outcome = runKernel(
-      { formId: "f", values: { contact: "phone", "items[0].sku": "" }, locale: "en", form: gated, logLevel: "debug" },
+      { formId: "f", values: { contact: "phone", orders: [{ qty: 1 }] }, locale: "en", form: gated, logLevel: "debug" },
       []
     );
     expect(outcome.errors).toEqual([]);
-    expect(constraintLog(outcome)).toBeUndefined();
+    // The row field's rule holds with no row in scope (it reads a form answer), so it is listed.
+    expect(constraintLog(outcome)).toEqual({ requiredByRule: ["sku"] });
+    // The row field's rule reads the form's answer for its row: required there.
+    const row = runKernel(
+      { formId: "f", values: { contact: "phone", "items[0].sku": "" }, locale: "en", form: gated },
+      []
+    );
+    expect(row.errors.map((error) => `${error.componentId}:${error.code}:${error.path}`)).toEqual([
+      "sku:required:items[0].sku"
+    ]);
   });
 });
 
@@ -2086,11 +2095,11 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
   const run = (form: ComponentNode, values: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     runKernel({ formId: "f", values, locale: "en", form, ...extra }, [], undefined, formulaFunctionSignatures());
 
-  it("lists a calculation it kept unrecomputed while a value was there: one reading host., one with an unanswered read the browser may have withheld", () => {
+  it("lists a calculation it kept unrecomputed while a value was there: one reading host. with no host context; an unanswered read is the empty input, never a reason to trust", () => {
     const form = formOf27(
       number("seeded", "host.limit"),
-      // only an input that can be hidden and left out of the submission
-      // makes its absence untrustworthy; an optional input never hidden is the person's own empty answer.
+      // An input that can be hidden and left out of the submission is worked out over like any
+      // other: its absence is the empty input, whatever the browser held.
       {
         id: "nickname",
         type: "text",
@@ -2101,10 +2110,10 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
       number("cost"),
       number("total", "cost + 1")
     );
-    const outcome = run(form, { seeded: 5, greeting: "Hi ", cost: 2, total: 3 });
+    const outcome = run(form, { seeded: 5, greeting: "forged", cost: 2, total: 3 });
     expect(outcome.errors).toEqual([]);
     expect(outcome.values).toEqual({ seeded: 5, greeting: "Hi ", cost: 2, total: 3 });
-    expect(outcome.clientDerived).toEqual(["seeded", "greeting"]);
+    expect(outcome.clientDerived).toEqual(["seeded"]);
     // With its input answered the kernel works `greeting` out itself: nothing taken on trust.
     expect(run(form, { nickname: "Ada", greeting: "forged", cost: 2 }).clientDerived).toBeUndefined();
     expect(run(form, { nickname: "Ada", greeting: "forged", cost: 2 }).values).toEqual({
@@ -2133,8 +2142,8 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
     const forged = run(form, { income: 1200, ratio: 7, per_person: 7 });
     expect(forged.values).toEqual({ income: 1200, per_person: 0 });
     expect(forged.clientDerived).toBeUndefined();
-    // An input the browser may have hidden and left out is a read the server cannot tell from an empty
-    // one: a number sent for the calculation with that input missing is taken on trust, and so is what reads it.
+    // An input the browser may have hidden and left out is worked out over all the same: a hidden
+    // answer is no input to a calculation, on either side, so its absence is the empty input.
     const withheld = formOf27(
       number("income"),
       {
@@ -2147,8 +2156,8 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
       number("per_person", "coalesce(ratio, 0)")
     );
     const trusted = run(withheld, { income: 1200, ratio: 7, per_person: 7 });
-    expect(trusted.values).toEqual({ income: 1200, ratio: 7, per_person: 7 });
-    expect(trusted.clientDerived).toEqual(["ratio", "per_person"]);
+    expect(trusted.values).toEqual({ income: 1200, per_person: 0 });
+    expect(trusted.clientDerived).toBeUndefined();
   });
 
   it("works a calculation over a missing or zero operand out to no answer: no key, no NaN, nothing taken on trust", () => {
@@ -2211,7 +2220,7 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
     const worked = run(plain, { fee: 9 });
     expect(worked.values).toEqual({ fee: 0 });
     expect(worked.clientDerived).toBeUndefined();
-    // …unless the field can be hidden and left out of the submission: then it is not reproducible, kept as sent, listed.
+    // …and so is one that can be hidden and left out of the submission: a hidden answer is no input either.
     const hideable = formOf27(
       {
         id: "members",
@@ -2222,8 +2231,8 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
       number("fee", "coalesce(members, 0)")
     );
     const kept = run(hideable, { fee: 9 });
-    expect(kept.values).toEqual({ fee: 9 });
-    expect(kept.clientDerived).toEqual(["fee"]);
+    expect(kept.values).toEqual({ fee: 0 });
+    expect(kept.clientDerived).toBeUndefined();
   });
 
   it("lists every calculation that reads one of them, through any number of others, in document order", () => {
@@ -2248,7 +2257,7 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
     expect(fold.clientDerived).toEqual(["last", "base", "middle", "box.deep"]);
   });
 
-  it("lists only what is submitted, but follows a withheld answer into what read it", () => {
+  it("lists only what is submitted, and a withheld answer is no input to what reads it", () => {
     const hiddenAway = { hiddenValueBehavior: "exclude-from-submission", hidden: true };
     const form = formOf27(
       number("base", "host.start", hiddenAway),
@@ -2256,9 +2265,10 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
       number("cleared", "host.other", { hidden: true, hiddenValueBehavior: "clear" })
     );
     const outcome = run(form, { base: 10, cleared: 3 });
-    // `base` is withheld and `cleared` cleared: neither is a judged value. `reads` was worked out from `base`.
-    expect(outcome.values).toEqual({ reads: 11 });
-    expect(outcome.clientDerived).toEqual(["reads"]);
+    // `base` is withheld and `cleared` cleared: neither is a judged value, and `reads` reads `base`
+    // as empty (a hidden answer is no input to a calculation), so nothing taken on trust is left.
+    expect(outcome.values).toEqual({});
+    expect(outcome.clientDerived).toBeUndefined();
   });
 
   it("reports them on a run that blocked too: they describe the answers judged", () => {
@@ -2285,13 +2295,13 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
     const outcome = run(form, { "lines[0].qty": 2, "lines[0].double": 5 });
     expect(outcome.values).toEqual({ "lines[0].qty": 2, "lines[0].double": 4 });
     expect(outcome.clientDerived).toBeUndefined();
-    // An entry the person sent no input of cannot be worked out: kept as sent, listed by the entry's key.
+    // An entry the person sent no input of is worked out over the empty input: no answer, not the forged 9.
     const lacking = run(form, { "lines[0].qty": 2, "lines[0].double": 4, "lines[1].double": 9 });
-    expect(lacking.values).toEqual({ "lines[0].qty": 2, "lines[0].double": 4, "lines[1].double": 9 });
-    expect(lacking.clientDerived).toEqual(["lines[1].double"]);
+    expect(lacking.values).toEqual({ "lines[0].qty": 2, "lines[0].double": 4 });
+    expect(lacking.clientDerived).toBeUndefined();
   });
 
-  it("reports what the recompute kept: the value paths, in document order, a null and an absent one left out", () => {
+  it("reports what the recompute kept (one it cannot replay): the value paths, in document order, a null and an absent one left out", () => {
     const form = formOf27(
       number("b", "missing"),
       number("a", "host.x"),
@@ -2309,8 +2319,10 @@ describe("portable kernel: answers worked out in the browser and kept as sent (c
       kernelValuePaths(compiled),
       kernelComponentIdsByPath(compiled)
     );
-    expect(result.unreproduced).toEqual(["b", "a"]);
-    expect(result.recalculated).toEqual(["fine"]);
+    // `b` reads a name nothing owns: worked out over the empty read, to no answer. `a` reads `host.`
+    // with no host context: kept as sent.
+    expect(result.unreproduced).toEqual(["a"]);
+    expect(result.recalculated).toEqual(["b", "fine"]);
     expect(result.converged).toBe(true);
     // Nothing calculated at all: the values as given, and nothing to report.
     const plain = formOf27(number("n"));
@@ -3639,11 +3651,15 @@ describe("portable kernel: the gate gaps", () => {
       });
       expect(outcome.values).toMatchObject({ "rows[0].total": 6, "rows[1].total": 20 });
     });
-    it("takes an entry on trust that lacks an input, lists it by its key, and holds it to the field's checks", () => {
+    it("works an entry that lacks an input out over the empty input, never taking its result on trust", () => {
       const outcome = judge(rowsForm, { "rows[0].qty": 2, "rows[0].price": 3, "rows[1].qty": 4, "rows[1].total": 7 });
-      expect(outcome.values).toMatchObject({ "rows[0].total": 6, "rows[1].total": 7 });
-      expect(outcome.clientDerived).toEqual(["rows[1].total"]);
-      expect(codesOf(judge(rowsForm, { "rows[0].qty": 2, "rows[0].total": "abc" }))).toEqual(["total:number"]);
+      expect(outcome.values).toEqual({ "rows[0].qty": 2, "rows[0].price": 3, "rows[0].total": 6, "rows[1].qty": 4 });
+      expect(outcome.clientDerived).toBeUndefined();
+      // A wrong-shape result sent for it is worked out again (to no answer), never judged as sent.
+      expect(judge(rowsForm, { "rows[0].qty": 2, "rows[0].total": "abc" })).toMatchObject({
+        errors: [],
+        values: { "rows[0].qty": 2 }
+      });
     });
     it("reads rowIndex() and rowCount() as the entry's 1-based place among the entries sent", () => {
       const counted = formOfNodes({
@@ -3683,7 +3699,7 @@ describe("portable kernel: the gate gaps", () => {
         "rows[0].scaled": 6
       });
     });
-    it("leaves an aggregate over the whole section as sent, as before", () => {
+    it("works an aggregate over a dotted read into the section out over the empty read, never as sent", () => {
       const summed = formOfNodes(rowsForm.children!.content![0]!, {
         id: "sum",
         type: "number",
@@ -3691,8 +3707,8 @@ describe("portable kernel: the gate gaps", () => {
         rules: { value: "sum(rows.total)" }
       });
       const outcome = judge(summed, { "rows[0].qty": 2, "rows[0].price": 3, sum: 99 });
-      expect(outcome.values).toMatchObject({ "rows[0].total": 6, sum: 99 });
-      expect(outcome.clientDerived).toEqual(["sum"]);
+      expect(outcome.values).toEqual({ "rows[0].qty": 2, "rows[0].price": 3, "rows[0].total": 6, sum: 0 });
+      expect(outcome.clientDerived).toBeUndefined();
     });
     it("lists the entry paths a recompute changed, in document order, through kernelRecomputeCalculations", () => {
       // The trees a compiled definition holds: this entry point reads no formula string.
@@ -4180,7 +4196,9 @@ describe("portable kernel: fail closed on the gate", () => {
     });
   });
 
-  describe("an optional input's absence is the person's, a withheld one's is not", () => {
+  // A calculation is always worked out over the judged answers: an input left out, hidden and
+  // excluded, cleared or naming nothing is the empty input, never a reason to keep the sent value.
+  describe("an input's absence is the empty input, whatever the reason it is absent", () => {
     const calc = (input: ComponentNode, ...more: ComponentNode[]) =>
       formOfNodes(
         { id: "a", type: "number", configuration: {} },
@@ -4203,7 +4221,7 @@ describe("portable kernel: fail closed on the gate", () => {
       expect(outcome.clientDerived).toBeUndefined();
     });
 
-    it("keeps trusting an input that is hidden and excluded, cleared, or behind a hidden ancestor", () => {
+    it("replaces the sent value when an input is hidden and excluded, cleared, or behind a hidden ancestor", () => {
       const rule = { visibleWhen: "a > 5" };
       for (const behavior of ["exclude-from-submission", "clear"]) {
         const outcome = run(
@@ -4215,8 +4233,8 @@ describe("portable kernel: fail closed on the gate", () => {
           } as ComponentNode),
           { a: 10, total: 999 }
         );
-        expect(outcome.values, behavior).toEqual({ a: 10, total: 999 });
-        expect(outcome.clientDerived, behavior).toEqual(["total"]);
+        expect(outcome.values, behavior).toEqual({ a: 10 });
+        expect(outcome.clientDerived, behavior).toBeUndefined();
       }
       const hiddenFlag = run(
         calc({
@@ -4226,7 +4244,8 @@ describe("portable kernel: fail closed on the gate", () => {
         } as ComponentNode),
         { a: 10, total: 999 }
       );
-      expect(hiddenFlag.clientDerived).toEqual(["total"]);
+      expect(hiddenFlag.values).toEqual({ a: 10 });
+      expect(hiddenFlag.clientDerived).toBeUndefined();
       const behind = formOfNodes(
         { id: "a", type: "number", configuration: {} },
         {
@@ -4240,7 +4259,7 @@ describe("portable kernel: fail closed on the gate", () => {
         } as ComponentNode,
         { id: "total", type: "number", configuration: {}, rules: { value: "a * b" } } as ComponentNode
       );
-      expect(run(behind, { a: 10, total: 999 }).clientDerived).toEqual(["total"]);
+      expect(run(behind, { a: 10, total: 999 }).values).toEqual({ a: 10 });
     });
 
     it("retaining hidden inputs are the person's own: a hideable input whose hidden answer is retained is recomputed", () => {
@@ -4257,21 +4276,27 @@ describe("portable kernel: fail closed on the gate", () => {
       expect(outcome.clientDerived).toBeUndefined();
     });
 
-    it("a hideable input that sets nothing leaves its hidden answer out, so a calculation reading it is trusted as sent", () => {
+    it("a hideable input that sets nothing is worked out over too: its absence is the empty input", () => {
       const outcome = run(
         calc({ id: "b", type: "number", configuration: {}, rules: { visibleWhen: "a > 5" } } as ComponentNode),
         { a: 10, total: 999 }
       );
-      expect(outcome.values).toEqual({ a: 10, total: 999 });
-      expect(outcome.clientDerived).toEqual(["total"]);
+      expect(outcome.values).toEqual({ a: 10 });
+      expect(outcome.clientDerived).toBeUndefined();
+      // Hidden, its sent answer is no input either: worked out as if empty, as the browser does.
+      const hidden = run(
+        calc({ id: "b", type: "number", configuration: {}, rules: { visibleWhen: "a > 50" } } as ComponentNode),
+        { a: 10, b: 3, total: 30 }
+      );
+      expect(hidden.values).toEqual({ a: 10 });
     });
 
-    it("a journey recomputes over an optional input that is on the path and omitted, and trusts a read it cannot place", () => {
+    it("a journey recomputes over an optional input that is on the path and omitted, hideable or not", () => {
       const journey: Journey = { id: "j", pages: [{ id: "p1", components: ["a", "b", "total"] }] };
       const outcome = run(calc(plainB), { a: 10, total: 999 }, { journey });
       expect(outcome.values).toEqual({ a: 10 });
       expect(outcome.clientDerived).toBeUndefined();
-      // A hideable input that is excluded when hidden stays a maybe, journey or not.
+      // A hideable input that is excluded when hidden is the empty input too, journey or not.
       const hideable = calc({
         id: "b",
         type: "number",
@@ -4279,11 +4304,11 @@ describe("portable kernel: fail closed on the gate", () => {
         rules: { visibleWhen: "a > 5" }
       } as ComponentNode);
       const kept = run(hideable, { a: 10, total: 999 }, { journey });
-      expect(kept.values).toMatchObject({ total: 999 });
-      expect(kept.clientDerived).toEqual(["total"]);
+      expect(kept.values).toEqual({ a: 10 });
+      expect(kept.clientDerived).toBeUndefined();
     });
 
-    it("keeps trusting a read that names no component of the form", () => {
+    it("works a read that names no component of the form out as the empty input", () => {
       const form = formOfNodes({ id: "a", type: "number", configuration: {} }, {
         id: "total",
         type: "number",
@@ -4291,8 +4316,8 @@ describe("portable kernel: fail closed on the gate", () => {
         rules: { value: "a * nothing_here" }
       } as ComponentNode);
       const outcome = run(form, { a: 10, total: 999 });
-      expect(outcome.values).toEqual({ a: 10, total: 999 });
-      expect(outcome.clientDerived).toEqual(["total"]);
+      expect(outcome.values).toEqual({ a: 10 });
+      expect(outcome.clientDerived).toBeUndefined();
     });
   });
 });

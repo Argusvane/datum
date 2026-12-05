@@ -61,7 +61,8 @@ describe("a checkboxes answer with an entry that is not text", () => {
       root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [picks] } }
     } as FormDefinition;
     const runtime = runtimeOf(form);
-    runtime.setValues({ picks: value });
+    // `setValue`, which stores what it is given: `setValues` refuses a list no choice takes.
+    runtime.setValue("picks", value);
     const model = await buildPrintModel(runtime, {
       render: { journeyKit: EagerJourneyRenderKit },
       today: "2026-03-15",

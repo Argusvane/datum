@@ -41,6 +41,8 @@ const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\
  * more exactly: "9007199254740993" would be stored as ...992), and, where "." is neither the
  * locale's decimal mark nor its grouping mark (French), dot-grouped digits such as "1.000" or
  * "12.345.678", which a reader of another locale means as a thousand and this one as a fraction.
+ * Nor is a numeral with a non-zero digit that a double reads as zero ("1e-400", "0." and 400
+ * zeros then "1"): it would be stored as 0.
  */
 export function readTypedNumber(text: string, locale: string): number | undefined {
   const trimmed = text.trim();
@@ -65,13 +67,20 @@ export function readTypedNumber(text: string, locale: string): number | undefine
     const integer = match[2]!.replace(/\D/g, "");
     if (tooPrecise(integer + (match[3] ?? ""))) return undefined;
     const value = Number(`${match[1]}${integer}${match[3] !== undefined ? `.${match[3]}` : ""}`);
+    if (vanishes(integer + (match[3] ?? ""), value)) return undefined;
     if (Number.isFinite(value)) return value;
   }
   // Decimal numerals only: `Number()` alone would read `0x10`, `0b101` and `0o17` as other numbers.
   if (!DECIMAL_NUMERAL.test(trimmed)) return undefined;
   if (tooPrecise(trimmed.replace(/e.*$/i, "").replace(/\D/g, ""))) return undefined;
   const plain = Number(trimmed);
+  if (vanishes(trimmed.replace(/e.*$/i, ""), plain)) return undefined;
   return Number.isFinite(plain) ? plain : undefined;
+}
+
+/** Whether a numeral whose digits (`digits`, marks aside) hold a non-zero one was read as zero: too small for a double. */
+function vanishes(digits: string, value: number): boolean {
+  return value === 0 && /[1-9]/.test(digits);
 }
 
 const DECIMAL_NUMERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;

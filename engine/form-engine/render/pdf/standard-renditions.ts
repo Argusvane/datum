@@ -94,10 +94,22 @@ function storedChoices(value: unknown): string[] {
 function choiceItems(context: PdfRenditionContext): PdfChoiceItem[] {
   const items = [...(context.value.items ?? [])];
   const listed = new Set(items.map((item) => item.value));
+  // The unlisted labels are answers: together with the chosen options' they are cut to
+  // limits.answerChars, as the answer's text (the labels joined by ", ") is, so an item never
+  // draws what the text left out. `budget` counts the separator before the next label.
+  let budget = items
+    .filter((item) => item.checked)
+    .reduce((left, item) => left - item.label.length - 2, context.answerChars + 2);
   for (const stored of storedChoices(context.model.value)) {
     if (!listed.has(stored)) {
       listed.add(stored);
-      items.push({ value: stored, label: stripAnswerBidi(stored), checked: true });
+      const label = stripAnswerBidi(stored);
+      items.push({
+        value: stored,
+        label: budget > 2 ? context.cutAnswer(label, budget - 2) : context.cutAnswer(label, 0).trimStart(),
+        checked: true
+      });
+      budget -= label.length + 2;
     }
   }
   return items;

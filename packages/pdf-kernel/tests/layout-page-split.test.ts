@@ -13,7 +13,10 @@ import { resolveLayoutSettings } from "../src/kernel/settings.js";
 import { buildFromInputs } from "../src/model/build-document.js";
 import { document, fonts, PLAIN_GEOMETRY } from "./helpers.js";
 
-async function lay(doc: PdfDocument): Promise<{ pages: LaidOutPage[]; warnings: string[] }> {
+async function lay(
+  doc: PdfDocument,
+  images = new Map<string, { width: number; height: number }>()
+): Promise<{ pages: LaidOutPage[]; warnings: string[] }> {
   const pdf = await PDFDocument.create();
   const ctx: LayoutContext = {
     fonts: new FontSet(pdf, await fonts()),
@@ -21,7 +24,7 @@ async function lay(doc: PdfDocument): Promise<{ pages: LaidOutPage[]; warnings: 
     colors: doc.colors,
     settings: resolveLayoutSettings(doc),
     textDirection: "ltr",
-    images: new Map(),
+    images,
     warnings: []
   };
   const laid = await layoutDocument(doc, ctx);
@@ -169,7 +172,8 @@ describe("content taller than a page", () => {
             {
               id: "c",
               blocks: [
-                { id: "w", kind: "widget", componentId: "x", field: { name: "big", kind: "multiline" }, height: 2000 }
+                // (A widget is never taller than a page: its box is capped at the page's content.)
+                { id: "w", kind: "image", resourceId: "tall", alt: "x", role: "Figure", width: 100, height: 2000 }
               ]
             }
           ]
@@ -178,8 +182,9 @@ describe("content taller than a page", () => {
       repeatHeader: false,
       borders: "none"
     } as never;
-    const first = await lay(document([tall, tall]));
-    const second = await lay(document([tall]));
+    const images = new Map([["tall", { width: 100, height: 2000 }]]);
+    const first = await lay(document([tall, tall]), images);
+    const second = await lay(document([tall]), images);
     expect(first.warnings.filter((code) => code === "table.rowOverflow")).toHaveLength(1);
     expect(second.warnings).toContain("table.rowOverflow");
   });

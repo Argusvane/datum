@@ -1,0 +1,106 @@
+/**
+ * A timestamp token's time is the signing time only once the TSA's signature over it holds:
+ * an unsigned or forged token is a claim, so "valid at signing" falls back to the signer's own
+ * signing time.
+ */
+import { describe, expect, it } from "vitest";
+import type { PdfSignatureReport } from "@argusvane/datum-engine";
+import { inspectPdfSignatures } from "../src/signatures/pdf.js";
+
+const subtle = globalThis.crypto.subtle;
+const ECDSA_SHA256 = "1.2.840.10045.4.3.2";
+
+function base64(bytes: ArrayBuffer | Uint8Array): string {
+  return Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString("base64");
+}
+
+async function keyPair() {
+  const pair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publicKey = base64(await subtle.exportKey("spki", pair.publicKey));
+  const sign = async (data: Uint8Array) =>
+    base64(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, data as BufferSource));
+  return { publicKey, sign };
+}
+
+const signerOf = (publicKey: string) => ({
+  certificate: base64(new Uint8Array([1, 2, 3])),
+  publicKey,
+  subject: "CN=Signer",
+  issuer: "CN=Signer",
+  serialNumber: "01",
+  // The certificate expired before the signer says it signed, but was valid at the token's time.
+  notBefore: "2026-01-01T00:00:00Z",
+  notAfter: "2026-06-30T00:00:00Z"
+});
+
+async function reportWith(tsaSignature: "genuine" | "forged"): Promise<PdfSignatureReport> {
+  const signer = await keyPair();
+  const tsa = await keyPair();
+  const toBeVerified = new Uint8Array([0x31, 0x03, 0x02, 0x01, 0x07]);
+  const tokenAttributes = new Uint8Array([0x31, 0x03, 0x02, 0x01, 0x09]);
+  const tokenSignature = await (tsaSignature === "genuine" ? tsa : await keyPair()).sign(tokenAttributes);
+  return {
+    field: "Signature1",
+    subFilter: "ETSI.CAdES.detached",
+    byteRange: [0, 10, 20, 10],
+    coversDocument: true,
+    digestMatches: true,
+    certificateMatches: true,
+    signer: signerOf(signer.publicKey),
+    certificates: [],
+    signatureAlgorithm: ECDSA_SHA256,
+    toBeVerified: base64(toBeVerified),
+    signature: "",
+    signatureP1363: await signer.sign(toBeVerified),
+    signingTime: "2026-09-01T00:00:00Z",
+    signingTimeAttribute: "2026-09-01T00:00:00Z",
+    certification: null,
+    timestamp: {
+      time: "2026-03-01T00:00:00Z",
+      coversSignature: true,
+      digestAlgorithm: "2.16.840.1.101.3.4.2.1",
+      toBeVerified: base64(tokenAttributes),
+      signatureAlgorithm: ECDSA_SHA256,
+      signature: "",
+      signatureP1363: tokenSignature,
+      signer: signerOf(tsa.publicKey),
+      signerSource: "token",
+      messageDigestMatches: true,
+      contentTypeMatches: true,
+      certificateMatches: true
+    }
+  } as unknown as PdfSignatureReport;
+}
+
+async function inspect(report: PdfSignatureReport) {
+  const result = await inspectPdfSignatures(new Uint8Array(), {
+    verify: async () => ({ signatures: [report], attachments: [], warnings: [] }),
+    subtle
+  });
+  return result.signatures[0]!;
+}
+
+describe("a timestamp token's time", () => {
+  it("is the signing time when the TSA's signature over the token verifies", async () => {
+    const verdict = await inspect(await reportWith("genuine"));
+    expect(verdict.checks.signatureValid).toBe(true);
+    expect(verdict.checks.timestampVerified).toBe(true);
+    expect(verdict.checks.validAtSigning).toBe(true);
+  });
+
+  it("is only a claim when the TSA's signature does not verify", async () => {
+    const verdict = await inspect(await reportWith("forged"));
+    expect(verdict.checks.signatureValid).toBe(true);
+    expect(verdict.checks.timestampVerified).toBe(false);
+    // Judged at the signer's own time instead: after the certificate expired.
+    expect(verdict.checks.validAtSigning).toBe(false);
+    expect(verdict.status).toBe("invalid");
+  });
+
+  it("is only a claim when the kernel found the token's facts do not hold", async () => {
+    const report = await reportWith("genuine");
+    const verdict = await inspect({ ...report, timestamp: { ...report.timestamp!, messageDigestMatches: false } });
+    expect(verdict.checks.timestampVerified).toBe(false);
+    expect(verdict.checks.validAtSigning).toBe(false);
+  });
+});

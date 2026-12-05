@@ -136,7 +136,7 @@ export const TESTS_EN = {
   "tests.reason.unreplayable.secret": "its rule uses a server secret",
   "tests.reason.unreplayable.clock": "its rule reads today's date; add a `given today` line",
   "tests.reason.unreplayable.browser": "its rule runs only in the browser",
-  "tests.reason.unreplayable.clientDerived": "a calculation reads an answer the server was not sent",
+  "tests.reason.unreplayable.clientDerived": "a calculation reads an answer the server took as sent",
   "tests.reason.refused.rows.max": "the section already holds the most rows it may",
   "tests.reason.refused.rows.min": "the section would fall below the fewest rows it may hold",
   "tests.reason.refused.operations.add": "the section does not allow adding rows",

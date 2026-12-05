@@ -458,7 +458,7 @@ describe("step: the failed expectations the browser runtime really reports", () 
       "unreplayable.secret": "its rule uses a server secret",
       "unreplayable.clock": "its rule reads today's date; add a `given today` line",
       "unreplayable.browser": "its rule runs only in the browser",
-      "unreplayable.clientDerived": "a calculation reads an answer the server was not sent"
+      "unreplayable.clientDerived": "a calculation reads an answer the server took as sent"
     };
     for (const [code, why] of Object.entries(reasons)) {
       expect(words.step({ line: 4, status: "skipped", code }, undefined)).toBe(`Not judged here: ${why}.`);

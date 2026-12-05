@@ -18,11 +18,14 @@ import {
   PDFString,
   PDFTextField,
   clip,
+  defaultTextFieldAppearanceProvider,
   concatTransformationMatrix,
   endPath,
   popGraphicsState,
   pushGraphicsState,
   rectangle,
+  type AppearanceProviderFor,
+  type PDFFont,
   type PDFForm,
   type PDFPage,
   type PDFRef
@@ -66,6 +69,178 @@ interface WidgetPlacement {
   ref: PDFRef;
 }
 
+/**
+ * The most characters of a multi-line text field pdf-lib lays out for its appearance: its layout
+ * of more grows faster than the square of the length (about 10 s at 2,000 characters).
+ */
+export const MULTILINE_APPEARANCE_CHARS = 1000;
+
+/**
+ * Runs `work` with every long multi-line field among `names` holding a cut value, then puts the whole value
+ * back in `/V` and asks the viewer to redraw (`NeedAppearances`); a `field.overflow` warning says so. When the
+ * form is flattened there is no field left to hold the value nor a viewer to redraw it: the page draws the cut
+ * text alone (pdf-lib's layout of more is too slow to offer), and the warning says what is not in the output.
+ */
+export async function withClampedMultiline(
+  pdf: PDFDocument,
+  form: PDFForm,
+  names: readonly string[],
+  warnings: PdfWarning[],
+  flatten: boolean,
+  work: () => void | Promise<void>
+): Promise<void> {
+  const restore: Array<() => void> = [];
+  for (const name of names) {
+    const field = form.getFieldMaybe(name);
+    if (!(field instanceof PDFTextField) || !field.isMultiline()) {
+      continue;
+    }
+    const full = field.getText() ?? "";
+    if (full.length <= MULTILINE_APPEARANCE_CHARS) {
+      continue;
+    }
+    const cut = full.slice(0, MULTILINE_APPEARANCE_CHARS);
+    field.setText(/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut);
+    if (!flatten) {
+      restore.push(() => field.acroField.setValue(PDFHexString.fromText(full)));
+    }
+    warnings.push({
+      code: "field.overflow",
+      message: flatten
+        ? `Field "${name}" holds ${full.length} characters; the flattened page draws only the first ${MULTILINE_APPEARANCE_CHARS}, the rest is not in the output.`
+        : `Field "${name}" holds ${full.length} characters; its appearance shows the first ${MULTILINE_APPEARANCE_CHARS} and the viewer redraws the rest (the value is kept whole).`
+    });
+  }
+  try {
+    await work();
+  } finally {
+    for (const put of restore) {
+      try {
+        put();
+      } catch {
+        // The field was flattened away: its value went with it.
+      }
+    }
+    if (restore.length > 0) {
+      form.acroForm.dict.set(PDFName.of("NeedAppearances"), pdf.context.obj(true));
+    }
+  }
+}
+
+/**
+ * `field.addToPage`, which draws the new widget's appearance at once: a multi-line field's from a
+ * cut copy of a long value (see {@link MULTILINE_APPEARANCE_CHARS}), the whole value put back after.
+ */
+export function addTextWidget(
+  field: PDFTextField,
+  page: PDFPage,
+  options: Parameters<PDFTextField["addToPage"]>[1]
+): void {
+  const full = field.isMultiline() ? field.getText() : undefined;
+  if (full === undefined || full.length <= MULTILINE_APPEARANCE_CHARS) {
+    field.addToPage(page, options);
+    return;
+  }
+  const cut = full.slice(0, MULTILINE_APPEARANCE_CHARS);
+  field.setText(/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut);
+  try {
+    field.addToPage(page, options);
+  } finally {
+    field.acroField.setValue(PDFHexString.fromText(full));
+  }
+}
+
+/**
+ * Past this many characters, a generated layout's multi-line widget is not laid out by pdf-lib
+ * (whose multi-line layout grows faster than the square of the length): the kernel wraps the value
+ * itself, in linear time and only as far as the widget shows, and pdf-lib draws those lines.
+ */
+const LINEAR_APPEARANCE_CHARS = 500;
+
+/**
+ * A multi-line value broken into lines `width` wide at `size`, word by word (each word measured
+ * once), stopping after `maxLines`: what the widget shows of it, in time linear in what it shows.
+ */
+function prewrap(text: string, font: PDFFont, size: number, width: number, maxLines: number): string {
+  const out: string[] = [];
+  const space = font.widthOfTextAtSize(" ", size);
+  // As pdf-lib reads a value: tabs and the separators as spaces, its own line breaks.
+  const paragraphs = text
+    .replace(/\t|\u0085|\u2028|\u2029/g, "    ")
+    .replace(/[\b\v]/g, "")
+    // eslint-disable-next-line no-control-regex -- the line breaks pdf-lib splits on
+    .split(/[\n\f\r\u000B]/);
+  for (const paragraph of paragraphs) {
+    let line: string | undefined;
+    let lineWidth = 0;
+    for (const word of paragraph.split(" ")) {
+      const wordWidth = font.widthOfTextAtSize(word, size);
+      if (line === undefined) {
+        line = word;
+        lineWidth = wordWidth;
+      } else if (lineWidth + space + wordWidth < width) {
+        line += ` ${word}`;
+        lineWidth += space + wordWidth;
+      } else {
+        out.push(line);
+        if (out.length >= maxLines) {
+          return out.join("\n");
+        }
+        line = word;
+        lineWidth = wordWidth;
+      }
+    }
+    out.push(line ?? "");
+    if (out.length >= maxLines) {
+      break;
+    }
+  }
+  return out.join("\n");
+}
+
+/** pdf-lib's text field appearance, drawn from the lines {@link prewrap} breaks the value into. */
+function prewrappedAppearance(size: number): AppearanceProviderFor<PDFTextField> {
+  return (field, widget, font) => {
+    const full = field.getText() ?? "";
+    const rect = widget.getRectangle();
+    const inset = 2 * ((widget.getBorderStyle()?.getWidth() ?? 0) + 1);
+    const lineHeight = font.heightAtSize(size) * 1.2;
+    const maxLines = Math.max(1, Math.ceil((rect.height - inset) / lineHeight) + 1);
+    // A little narrower than the widget: pdf-lib measures each whole line, which kerning may widen.
+    const wrapped = prewrap(full, font, size, Math.max(1, (rect.width - inset) * 0.97), maxLines);
+    field.acroField.setValue(PDFHexString.fromText(wrapped));
+    try {
+      return defaultTextFieldAppearanceProvider(field, widget, font);
+    } finally {
+      field.acroField.setValue(PDFHexString.fromText(full));
+    }
+  };
+}
+
+/** Whether a field's appearance is drawn from {@link prewrap}'s lines rather than laid out by pdf-lib. */
+function longMultiline(field: PDFTextField): boolean {
+  return field.isMultiline() && (field.getText()?.length ?? 0) > LINEAR_APPEARANCE_CHARS;
+}
+
+/** `field.addToPage` with a long multi-line value held back: addToPage draws an appearance at once. */
+function addGeneratedTextWidget(
+  field: PDFTextField,
+  page: PDFPage,
+  options: Parameters<PDFTextField["addToPage"]>[1]
+): void {
+  if (!longMultiline(field)) {
+    field.addToPage(page, options);
+    return;
+  }
+  const full = field.getText() ?? "";
+  field.acroField.setValue(PDFHexString.fromText(""));
+  try {
+    field.addToPage(page, options);
+  } finally {
+    field.acroField.setValue(PDFHexString.fromText(full));
+  }
+}
+
 /** A top-down layout rectangle in PDF space: the page's own coordinates, y from the bottom. */
 export function pdfRect(
   page: PDFPage,
@@ -99,6 +274,17 @@ export async function writePages(pages: readonly LaidOutPage[], ctx: WriteContex
     }
     tagging?.closeContent(page);
   });
+  // A long multi-line answer's appearance is drawn from the kernel's own line breaks: pdf-lib's
+  // multi-line layout is super-quadratic. `/V` keeps the whole answer.
+  const size = ctx.settings.controls.fontSize ?? ctx.model.typography.body.size;
+  for (const field of fields.values()) {
+    if (field instanceof PDFTextField && longMultiline(field)) {
+      if (ctx.settings.controls.fontSize === undefined) {
+        field.setFontSize(size);
+      }
+      field.updateAppearances(ctx.widgetFont.font, prewrappedAppearance(size));
+    }
+  }
   form.updateFieldAppearances(ctx.widgetFont.font);
   tagging?.finish();
 }
@@ -352,7 +538,7 @@ function drawWidget(
           }
           setTooltip(field, spec);
         }
-        field.addToPage(page, fieldOptions(rect, ctx));
+        addGeneratedTextWidget(field, page, fieldOptions(rect, ctx));
         sizeAppearance(field, spec, rect, ctx);
         return lastWidget(field, ctx);
       }

@@ -37,7 +37,9 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
   constructor(
     public readonly id: string,
     private readonly baseUrl: string,
-    private readonly fetcher: FetchLike = fetch,
+    // The global fetch, called through a closure: stored and called as `this.fetcher(...)` it would
+    // get the provider as `this`, which a browser's fetch refuses ("Illegal invocation").
+    private readonly fetcher: FetchLike = (input, init) => fetch(input, init),
     options: RemoteDataSourceProviderOptions = {}
   ) {
     if (options.environments) {
@@ -61,7 +63,9 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
 
     // The body carries every answer, so the request is held to the address it was given:
     // `redirect: "error"`, so a 307/308 cannot re-post the answers somewhere else.
-    const response = await this.fetcher(url.toString(), {
+    // Called unbound, so a fetcher passed in as `window.fetch` itself is not handed the provider as `this`.
+    const fetcher = this.fetcher;
+    const response = await fetcher(url.toString(), {
       method: "POST",
       headers: {
         "content-type": "application/json"

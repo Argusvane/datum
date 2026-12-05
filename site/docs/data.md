@@ -51,7 +51,8 @@ By default, the answer of a hidden field is not sent. This covers a field hidden
 
 - The answer stays in the form while the field is hidden, so it shows again when the field does, and a saved draft keeps it.
 - A PDF or a printed copy of the form does not show it either.
-- A field inside a data grid or a repeating section that is hidden (by `hidden` or its own show rule) is hidden in its rows, and each row's answer for it follows its `hiddenValueBehavior`, in the browser and on the server alike.
+- A calculation does not read it: while the field is hidden and its answer left out, a calculation reads it as empty, in the browser and on the server alike. A retained answer is read as typed.
+- A field inside a data grid or a repeating section is judged row by row. Hidden by `hidden`, it is hidden in every row. Hidden by its own show rule, it is hidden in the rows where the rule does not hold (`row.` names that row), and only those rows' answers follow its `hiddenValueBehavior`. The browser and the server agree on every row.
 
 Each field holding an answer can choose differently. The setting is `hiddenValueBehavior` in the field's configuration, under **When hidden** in the inspector's Data section. A show or hide rule in the Logic workspace and the Data workspace change the same setting.
 

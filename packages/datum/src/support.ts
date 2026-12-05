@@ -756,12 +756,19 @@ export function attributeOriginProblem(
 ): string | undefined {
   let origin: string;
   let scheme: string;
+  let credentials: boolean;
   try {
     const parsed = new URL(url);
     origin = parsed.origin;
     scheme = parsed.protocol;
+    credentials = parsed.username !== "" || parsed.password !== "";
   } catch {
     return `The ${attribute} attribute was not used: "${url}" is not a URL.`;
+  }
+  if (credentials) {
+    // fetch() refuses such a URL outright, so nothing could be asked of the server before loading it
+    // (see moduleRedirectProblem); a URL that names a user or password is never taken from markup.
+    return `The ${attribute} attribute was not used: it names a URL with a user name or password in it, and an attribute never carries credentials (the ${property} property may name any URL).`;
   }
   if (origin !== "null") {
     const own = host.ownerDocument?.location?.origin ?? globalThis.location?.origin;
@@ -782,26 +789,36 @@ export function attributeOriginProblem(
  * (`redirect: "manual"`, the body cancelled once the answer starts) and a redirect refuses it.
  * Integrity is the strong guarantee — the bytes checked are the bytes run, wherever they came
  * from — and a module held to it is not asked for here. A URL with no network behind it
- * (`data:`, `blob:`) cannot redirect; a probe that fails outright (offline, a CORS refusal, a
- * page whose `connect-src` blocks it) says nothing, and the import that follows meets the same
- * server under the same rules: a cross-origin redirect needs CORS there too. `undefined` when the
- * module may be imported. The loaders reject with it as a `ChunkLoadError` naming the module.
+ * (`data:`, `blob:`, `file:`) cannot redirect and is not asked for. An http(s) URL fails closed:
+ * one that does not parse, or whose probe fails outright (offline, a CORS refusal, a
+ * page whose `connect-src` blocks it, a URL carrying a user name or password, which fetch()
+ * refuses before sending anything) is refused, since nothing then shows where the import would
+ * end up. `undefined` when the module may be imported. The loaders reject with it as a
+ * `ChunkLoadError` naming the module.
  */
 export async function moduleRedirectProblem(url: string): Promise<string | undefined> {
   let scheme: string;
   try {
-    scheme = new URL(url).protocol;
+    // A relative specifier is resolved as import() resolves it: against this bundle's own URL.
+    const resolved = new URL(url, import.meta.url);
+    scheme = resolved.protocol;
+    url = resolved.href;
   } catch {
+    return `its URL does not parse, so where it would load from cannot be checked.`;
+  }
+  if (scheme !== "http:" && scheme !== "https:") {
+    // Only an http(s) answer can redirect.
     return undefined;
   }
-  if ((scheme !== "http:" && scheme !== "https:") || typeof fetch !== "function") {
-    return undefined;
+  if (typeof fetch !== "function") {
+    return `this page has no fetch() to check that the server does not redirect it, and a module with no integrity set is not loaded unchecked. Set its integrity.`;
   }
   let response: Response;
   try {
     response = await fetch(url, { method: "GET", redirect: "manual", credentials: "same-origin" });
-  } catch {
-    return undefined;
+  } catch (error) {
+    const reason = error instanceof Error && error.message !== "" ? ` (${error.message})` : "";
+    return `the request that checks it is not redirected failed${reason}, and a module with no integrity set loads only once its URL is seen not to redirect. Check the URL (it may not carry a user name or password) and the page's connect-src, or set its integrity.`;
   }
   // Only the answer's kind is wanted, not the module's bytes: the import fetches those.
   response.body?.cancel().catch(() => undefined);

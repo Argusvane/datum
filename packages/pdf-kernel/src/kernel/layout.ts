@@ -31,6 +31,7 @@ import { PdfKernelError, resolvePdfRenderLimits } from "@argusvane/datum-engine/
 import type { FontSet } from "./fonts.js";
 import type { LayoutSettings } from "./settings.js";
 import { listItemIds } from "./tagging.js";
+import { isolateRuns } from "./util/fill-value.js";
 import { layoutLines, resolveRuns, weightOf, type LinePiece, type TextLine, type TextStyle } from "./text.js";
 
 export interface Rect {
@@ -524,6 +525,12 @@ function stepTagStyle(ctx: LayoutContext): TextStyle {
   return roleStyle(ctx.typography.stepTag, ctx.colors.muted, small, 700);
 }
 
+/** Whether a caption's last run is an answer's isolate. */
+function endsInIsolate(label: string): boolean {
+  const runs = isolateRuns(label);
+  return runs[runs.length - 1]?.isolate === true;
+}
+
 /** The label's runs: the caption, then the required marker in its own type. */
 function labelRuns(
   label: string,
@@ -531,12 +538,14 @@ function labelRuns(
   labelStyleUsed: TextStyle,
   ctx: LayoutContext
 ): PdfTextRun[] {
+  // An answer in a caption (a signature caption's `{{path}}`) comes wrapped in FSI…PDI: an isolate run.
+  const caption: PdfTextRun[] = isolateRuns(label);
   if (suffix === undefined || suffix === "") {
-    return [{ text: label }];
+    return caption;
   }
   const marker = requiredStyle(ctx, labelStyleUsed);
   return [
-    { text: label },
+    ...caption,
     {
       text: suffix,
       weight: marker.weight ?? 400,
@@ -1005,15 +1014,19 @@ async function placeChoiceItems(
       });
     }
     const rowHeight = Math.max(...measured.map((entry) => entry.height));
-    flow.ensure(rowHeight);
-    const top = flow.y;
-    measured.forEach((entry, index) => {
-      const column = ctx.textDirection === "rtl" ? columns - 1 - index : index;
-      for (const drawable of translate(entry.drawables, region.x + column * columnWidth, top)) {
-        flow.add(drawable);
-      }
-    });
-    flow.advance(rowHeight + choice.optionGap);
+    // The row moves whole to the next page when it fits one; a row taller than a page is split
+    // across pages between its lines, never laid out past the page's bottom.
+    placeSplit(
+      flow,
+      measured.flatMap((entry, index) => {
+        const column = ctx.textDirection === "rtl" ? columns - 1 - index : index;
+        return translate(entry.drawables, region.x + column * columnWidth, 0);
+      }),
+      rowHeight,
+      ctx,
+      blockId
+    );
+    flow.advance(choice.optionGap);
   }
 }
 
@@ -1316,18 +1329,16 @@ async function layoutLabelValue(
     const column = inlineLabelWidth(region, ctx);
     if (column === undefined) {
       const runs: PdfTextRun[] = [
-        ...labelRuns(block.label, block.labelSuffix, label, ctx).map((run, index) =>
-          index === 0
-            ? {
-                ...run,
-                text: block.labelSuffix ? run.text : `${run.text}  `,
-                bold: true,
-                size: label.size,
-                color: label.color
-              }
-            : run
-        ),
-        ...(block.labelSuffix ? [{ text: "  " }] : []),
+        ...labelRuns(block.label, block.labelSuffix, label, ctx).map((run, index, all) => {
+          const captionRuns = all.length - (block.labelSuffix ? 1 : 0);
+          if (index >= captionRuns) {
+            return run;
+          }
+          // The gap after the caption joins its last run, unless that is an answer's isolate.
+          const gap = !block.labelSuffix && index === captionRuns - 1 && !run.isolate;
+          return { ...run, text: gap ? `${run.text}  ` : run.text, bold: true, size: label.size, color: label.color };
+        }),
+        ...(block.labelSuffix || endsInIsolate(block.label) ? [{ text: "  " }] : []),
         ...affixRuns(block, body, ctx)
       ];
       await placeText(runs, body, flow, region, ctx, { blockId: block.id });
@@ -1565,7 +1576,25 @@ async function layoutWidget(block: PdfWidgetBlock, flow: Flow, region: Region, c
     block.width !== undefined && block.width > 0
       ? Math.min(block.width, widgetRegion.width)
       : controlWidth(undefined, widgetRegion, ctx);
-  const height = await widgetHeight(field, block, width, ctx);
+  const grown = await widgetHeight(field, block, width, ctx);
+  // A widget is drawn whole, never split: a multi-line answer taller than a page gets a box as
+  // tall as the page's content, and the viewer scrolls the rest (the value is kept whole).
+  const pageSetup = flow.currentSetup();
+  const pageContent =
+    pdfPageDimensions(pageSetup).height -
+    pageSetup.margins.top -
+    pageSetup.margins.bottom -
+    (pageSetup.header?.height ?? 0) -
+    (pageSetup.footer?.height ?? 0);
+  const height = Math.max(1, Math.min(grown, pageContent));
+  if (grown > height) {
+    warnOnce(ctx, {
+      code: "field.overflow",
+      message:
+        "A field's box would be taller than a page; it is drawn as tall as the page's content, and a viewer scrolls a longer answer.",
+      blockId: block.id
+    });
+  }
   const affix = affixStyle(ctx);
   const affixWidth = async (text: string | undefined): Promise<number> => {
     if (text === undefined) {
@@ -1801,12 +1830,10 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
   };
 
   const header = block.header ? await layoutRow(block.header, true) : undefined;
-  const rows: LaidRow[] = [];
-  for (const row of block.rows) {
-    rows.push(await layoutRow(row, false));
-  }
+  const firstRow = block.rows[0];
+  const first = firstRow ? await layoutRow(firstRow, false) : undefined;
   if (header) {
-    flow.ensure(header.height + (rows[0]?.height ?? 0));
+    flow.ensure(header.height + (first?.height ?? 0));
     placeRow(header, true, false);
   }
   const repeat = (): void => {
@@ -1814,13 +1841,13 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
       placeRow(header, true, false);
     }
   };
-  rows.forEach((laid, index) => {
+  // Each row is placed as soon as it is laid out: a table past the page cap is refused at the
+  // page that runs past it, before the rows after it are laid out.
+  for (let index = 0; index < block.rows.length; index += 1) {
+    const laid = index === 0 && first ? first : await layoutRow(block.rows[index]!, false);
     // A row that fits a page moves whole to the next; one taller than a page is split across
     // pages between its lines, the header repeated above each part.
     placeSplit(flow, rowDrawables(laid, false, index % 2 === 1), laid.height, ctx, block.id, repeat);
-  });
-  if (block.borders === "horizontal" && header && rows.length === 0) {
-    // A header alone still closes with a line.
   }
 }
 
@@ -1897,6 +1924,53 @@ function anchorPages(page: PdfAnchoredBox["anchor"]["page"], count: number): num
   return page >= 1 && page <= count ? [page - 1] : [];
 }
 
+/**
+ * Content laid out from 0 cut to the band `[0, height)` of a region of fixed height (a running
+ * band, an anchored box): what is drawn whole (a line of text, an image, a widget) stays only when
+ * it ends inside the band, fills and borders are cut at its edge, so nothing lands over the body
+ * or off the page. When a line of text was left out, the last line kept gives way to `[…]`.
+ */
+function cutToBand(
+  drawables: readonly Drawable[],
+  height: number,
+  ctx: LayoutContext
+): { drawables: Drawable[]; cut: boolean } {
+  const EPSILON = 0.01;
+  const kept: Drawable[] = [];
+  const rest: Drawable[] = [];
+  let cut = false;
+  let textCut = false;
+  for (const drawable of drawables) {
+    const atom = atomExtent(drawable);
+    if (!atom) {
+      rest.push(drawable);
+    } else if (atom[1] <= height + EPSILON) {
+      kept.push(drawable);
+    } else {
+      cut = true;
+      textCut ||= drawable.kind === "text";
+    }
+  }
+  const sliced = sliceDrawables(rest, 0, Math.max(0, height), false, 0);
+  cut ||= sliced.length !== rest.length;
+  if (textCut) {
+    const texts = kept.filter((drawable): drawable is Extract<Drawable, { kind: "text" }> => drawable.kind === "text");
+    const baseline = Math.max(...texts.map((text) => text.baselineY));
+    const line = texts.filter((text) => text.baselineY === baseline);
+    if (line.length > 0) {
+      const first = line.reduce((a, b) => (b.x < a.x ? b : a));
+      const font = first.piece.font;
+      const text = ctx.fonts.covers(font, "\u2026") ? "[\u2026]" : "[...]";
+      const marker: Drawable = {
+        ...first,
+        piece: { ...first.piece, text, x: 0, width: font.font.widthOfTextAtSize(text, first.piece.size) }
+      };
+      return { drawables: [...kept.filter((drawable) => !line.includes(drawable as never)), marker, ...sliced], cut };
+    }
+  }
+  return { drawables: [...kept, ...sliced], cut };
+}
+
 async function placeAnchored(entry: PdfAnchoredBox, pages: LaidOutPage[], ctx: LayoutContext): Promise<void> {
   const { anchor, box } = entry;
   const padding = box.padding ?? ctx.settings.box.padding;
@@ -1905,11 +1979,14 @@ async function placeAnchored(entry: PdfAnchoredBox, pages: LaidOutPage[], ctx: L
   for (const index of anchorPages(anchor.page, pages.length)) {
     const page = pages[index]!;
     const measured = await measureBlocks(box.blocks, inner, page.setup, ctx);
-    if (measured.extent + 2 * padding > anchor.height && !warned) {
+    // The content stops at the box's inner edge, and at the page's bottom.
+    const room = Math.min(anchor.height - 2 * padding, page.height - anchor.y - padding);
+    const fitted = cutToBand(measured.drawables, room, ctx);
+    if ((measured.extent > room || fitted.cut) && !warned) {
       warned = true;
       ctx.warnings.push({
         code: "anchored.overflow",
-        message: `Anchored box "${entry.id}" holds more than its height.`,
+        message: `Anchored box "${entry.id}" holds more than its height; what does not fit was left out.`,
         blockId: box.id
       });
     }
@@ -1923,7 +2000,7 @@ async function placeAnchored(entry: PdfAnchoredBox, pages: LaidOutPage[], ctx: L
         blockId: box.id
       });
     }
-    page.drawables.push(...translate(measured.drawables, anchor.x + padding, anchor.y + padding));
+    page.drawables.push(...translate(fitted.drawables, anchor.x + padding, anchor.y + padding));
   }
 }
 
@@ -1945,17 +2022,19 @@ async function placeRunning(
   const withTokens = blocks.map((block) => substituteTokens(block, tokens));
   await layoutBlocks(withTokens, scratch, region, ctx);
   const used = scratch.contentExtent();
-  if (used > height && !warned[band]) {
+  // The content stops at the band's edge: never over the body, never off the page.
+  const fitted = cutToBand(translate(scratch.page.drawables, 0, -scratch.contentTop()), height, ctx);
+  if ((used > height || fitted.cut) && !warned[band]) {
     warned[band] = true;
     ctx.warnings.push({
       code: `${band}.overflow`,
-      message: `The ${band} needs ${Math.ceil(used)}pt but its band is ${height}pt.`
+      message: `The ${band} needs ${Math.ceil(used)}pt but its band is ${height}pt; what does not fit was left out.`
     });
   }
   const top = band === "header" ? page.setup.margins.top : page.height - page.setup.margins.bottom - height;
   // A running region is pagination furniture: readers skip it, so its content is an artifact.
   page.drawables.push(
-    ...translate(scratch.page.drawables, page.setup.margins.left, top - scratch.contentTop()).map((drawable) => ({
+    ...translate(fitted.drawables, page.setup.margins.left, top).map((drawable) => ({
       ...drawable,
       artifact: true
     }))

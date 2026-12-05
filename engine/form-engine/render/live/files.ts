@@ -7,11 +7,13 @@
  *   which files were picked in the field's status region (cleared FILE_STATUS_CLEAR_MS later, so
  *   no stale line is left). A file the field's own limits refuse — larger than `maxFileSizeMb`
  *   (`maxFileSize`), not of a type `accept` names (`fileType`), or past the files the field takes
- *   (`fileCount`: `maxFiles`, else 100, on a multi-file field) — never reaches the storage: it is
+ *   (`fileCount`: `maxFiles`, else 100, on a multi-file field, counting the files an earlier pick
+ *   is still storing) — never reaches the storage: it is
  *   checked as the validation stage checks an attachment, and worded as that stage's error would
  *   be (the field's `messages`, its containers', the page's, then the translations and the
  *   engine's sentence). The words are drawn in the field's error slot, as a validation error is,
- *   until the next pick or drop, a removal, or a change in the field's errors; and said in the
+ *   until the next pick or drop, a removal, or a change in the field's errors after the pick's own
+ *   write and check have landed; and said in the
  *   status region. A storage that is not registered, or
  *   that rejects, leaves the field as it was and is reported (`datum-binding-error`).
  * - `on.remove(id)` drops one attachment (a single-file field goes back to holding nothing),
@@ -37,7 +39,12 @@
  * a Remove bound to it removes that file or, once it is gone, nothing.
  */
 import type { PresentationField } from "../core/presentation-tree.js";
-import { DEFAULT_FILE_STORAGE_RESOLVER, decodeBase64, type FileStorageResolver } from "../core/file-storage.js";
+import {
+  DEFAULT_FILE_STORAGE_RESOLVER,
+  decodeBase64,
+  type FileStorage,
+  type FileStorageResolver
+} from "../core/file-storage.js";
 import {
   formatFileSize,
   isBase64FileAttachment,
@@ -176,10 +183,16 @@ function refusalOf(file: File, configuration: FileUploadConfiguration): Refusal 
   return undefined;
 }
 
-/** The refusals a field shows in its error slot, and the field's errors when they were made. */
+/**
+ * The refusals a field shows in its error slot, and the field's errors they stand against. While
+ * the pick they came from is still being stored, written and checked (`settling`), the field's
+ * errors are its own doing (its stored file clears `required`, say) and do not clear them; once it
+ * has settled, `errors` is the mark of the field's errors then, and a later change clears them.
+ */
 interface ShownRefusals {
   refusals: Refusal[];
   errors: string;
+  settling: boolean;
 }
 
 /** The refusals each file field shows, by instance key: the renderer's own, kept across draws. */
@@ -246,6 +259,11 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
   const stores = new Map<string, (files: readonly File[]) => void>();
   /** The status regions holding words to clear, with the timer that clears them. */
   const clearing = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  /**
+   * The files each multi-file field (by instance key) has handed to its storage and not yet
+   * written: a pick made meanwhile counts them against `maxFiles`, as it counts the files held.
+   */
+  const inFlight = new Map<string, number>();
 
   /**
    * Once the draw that follows has landed, writes `words` into the field's status region.
@@ -342,7 +360,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
       if (refused === undefined) {
         return next;
       }
-      if (refused.errors !== errorsMark(node.model)) {
+      if (!refused.settling && refused.errors !== errorsMark(node.model)) {
         // The field's errors changed since (a check ran): theirs stand alone.
         shown.delete(state.key);
         return next;
@@ -446,7 +464,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           return refusal === undefined;
         });
         const heldAt = configuration.multiple ? target() : undefined;
-        const held = heldAt === undefined ? 0 : current(heldAt).length;
+        const held = heldAt === undefined ? 0 : current(heldAt).length + (inFlight.get(key) ?? 0);
         const room = Math.max(0, maxFiles - held);
         const taken = configuration.multiple ? fitting.slice(0, room) : fitting;
         if (taken.length < fitting.length) {
@@ -454,8 +472,10 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         }
         /** Each refusal worded as the field's validation error would be. */
         const refused = (): string[] => (refusals.length > 0 ? wordRefusals(live, node.model, refusals) : []);
-        if (refusals.length > 0) {
-          shown.set(key, { refusals, errors: errorsMark(node.model) });
+        const entry: ShownRefusals | undefined =
+          refusals.length > 0 ? { refusals, errors: errorsMark(node.model), settling: taken.length > 0 } : undefined;
+        if (entry !== undefined) {
+          shown.set(key, entry);
         }
         if (refusals.length > 0 || wasShown) {
           live.redraw();
@@ -464,6 +484,44 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           announce(live, key, state.words, () => refused().join(". "));
           return;
         }
+        // The taken files hold their places in the field until written (or dropped), so a pick
+        // made while they are being stored cannot take the same room.
+        if (configuration.multiple) {
+          inFlight.set(key, (inFlight.get(key) ?? 0) + taken.length);
+        }
+        try {
+          await storeAndWrite(taken, storage, refused);
+        } finally {
+          if (configuration.multiple) {
+            const left = (inFlight.get(key) ?? 0) - taken.length;
+            if (left > 0) {
+              inFlight.set(key, left);
+            } else {
+              inFlight.delete(key);
+            }
+          }
+          // The refusals stand against the field's errors as they are once this pick's own write
+          // and check have landed, not as they were when it was made.
+          if (entry !== undefined) {
+            void live.updated().then(
+              () => {
+                if (shown.get(key) === entry) {
+                  entry.errors = errorsMark(live.field(key)?.node.model ?? node.model);
+                  entry.settling = false;
+                }
+              },
+              () => undefined
+            );
+          }
+        }
+      };
+
+      /** Hands `taken` to `storage` and, if the field still takes it, writes what comes back. */
+      const storeAndWrite = async (
+        taken: readonly File[],
+        storage: FileStorage,
+        refused: () => string[]
+      ): Promise<void> => {
         // A field that holds one file holds the latest pick: an earlier pick whose storage answers
         // after it writes nothing. A field that holds several keeps every pick.
         const latest = configuration.multiple ? () => true : hold(newest(live, `files:${key}`));

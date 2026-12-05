@@ -128,23 +128,29 @@ export function kernelAnswerKindCode(type: string, value: unknown, kinds?: unkno
 }
 
 /**
- * Whether an answer of a component of `type` is of the wrong shape although it reads as empty:
- * an empty list sent for a `text` or `textarea`, or anything but a boolean or a blank text for a
- * lone `checkbox`.
+ * Whether an answer of a component of `type` is of the wrong shape although it may read as
+ * empty: an empty list sent for a `text` or `textarea`; anything but a number or a blank text
+ * for a `number` (an empty list, a record); anything but a text for a `date`; anything but a
+ * boolean or a blank text for a lone `checkbox`.
  * `isEmptyValue` calls a list with no item empty for every type, and a checkbox not `true`
  * unanswered, which would let `[]` or `"yes"` through as "no answer" and be stored.
- * `null` and `undefined` stay no answer.
+ * `null` and `undefined` stay no answer, and so does a blank text: what the browser stores for
+ * an emptied number or date box, and what a data-model export's optional answer may be sent as.
  */
 export function kernelAnswerIsWrongShape(type: string, value: unknown, kinds?: unknown): boolean {
   const base = kernelKindBase(type, kinds);
+  if (value === undefined || value === null) {
+    return false;
+  }
+  const blank = typeof value === "string" && value.trim() === "";
   if (base === "checkbox") {
-    // A blank text is no answer, as for every other type (a data-model export's blank).
-    return (
-      value !== undefined &&
-      value !== null &&
-      typeof value !== "boolean" &&
-      !(typeof value === "string" && value.trim() === "")
-    );
+    return typeof value !== "boolean" && !blank;
+  }
+  if (base === "number") {
+    return typeof value !== "number" && !blank;
+  }
+  if (base === "date") {
+    return typeof value !== "string";
   }
   return (base === "text" || base === "textarea") && Array.isArray(value);
 }

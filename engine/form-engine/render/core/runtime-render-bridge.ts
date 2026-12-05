@@ -37,6 +37,10 @@ export interface RenderableRuntime {
   errors(): FormError[];
   effectiveStatesMap(): ReadonlyMap<string, EffectiveNodeState>;
   requiredMap(): ReadonlyMap<string, boolean>;
+  /** A node's state in one entry of a section, where its rules are read per entry (`FormRuntime.rowState`). */
+  rowState?(entry: string, componentId: string): EffectiveNodeState | undefined;
+  /** A field's requiredness in one entry of a section (`FormRuntime.rowRequired`). */
+  rowRequired?(entry: string, componentId: string): boolean | undefined;
   componentTree(): ComponentTree;
   resolveDataSource: DataSourceResolver["resolveDataSource"];
   /** Host-supplied translations (`FormRuntimeDependencies.translationCatalog`), if any. */
@@ -303,6 +307,12 @@ export function buildRuntimeRenderOutput(
     errors,
     effectiveStates: runtime.effectiveStatesMap(),
     requiredByComponent: runtime.requiredMap(),
+    ...(runtime.rowState
+      ? { rowStateOf: (entry: string, componentId: string) => runtime.rowState?.(entry, componentId) }
+      : {}),
+    ...(runtime.rowRequired
+      ? { rowRequiredOf: (entry: string, componentId: string) => runtime.rowRequired?.(entry, componentId) }
+      : {}),
     componentTree: presentation?.tree ?? runtime.componentTree(),
     ...(runtime.entryKeysByCollection ? { entryKeys: runtime.entryKeysByCollection() } : {}),
     ...(presentation

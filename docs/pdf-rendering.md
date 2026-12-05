@@ -622,7 +622,17 @@ The document's page is the layout's `page` over the PDF theme's over the default
 the theme's paper size, orientation and margins.
 
 Content flows through `body`; explicit breaks and keep-together control pagination; the header
-and footer bands repeat on every page; anchored boxes are drawn last on the page they name.
+and footer bands repeat on every page; anchored boxes are drawn last on the page they name. A
+band or an anchored box is of fixed height: content that does not fit stops at its edge (never
+over the body, never off the page), the last line kept giving way to `[…]`, with a
+`header.overflow`, `footer.overflow` or `anchored.overflow` warning. A `field` rendition of a long
+answer is a widget no taller than the page's content box (`field.overflow`; the viewer scrolls the
+rest), and past 500 characters its appearance is drawn from the kernel's own line breaks, only as
+far as the widget shows (pdf-lib's own multi-line layout grows faster than the square of the
+length), while `/V` keeps the answer whole. Images are checked before they are decoded: at most 25 million
+pixels each, and 40 million for all of a document's images together, a 16-bit PNG weighed double
+and a transparent one (alpha or `tRNS`) double again, since decoding those costs more
+(`image.invalid` leaves out what does not fit).
 Pages are an output of measurement, not an input: there are no page slots, and the designer's
 page edges come from the kernel's `layout` operation (a page report, no bytes).
 
@@ -797,7 +807,10 @@ file field (`applicant.doc`, `items[0].receipt`) writes the files' names and siz
 upload's envelope; a placeholder in a `template` source, as in a `pdf-text` block, reads a path
 through the component it names — by id, by value path, or as an entry's field at its indexed path
 (`{{items[0].pick}}`) — so it prints an option's label and a file's name, and a generated document cuts it to
-`limits.answerChars` as it cuts that field's answer. Each answer in a `template` source is wrapped
+`limits.answerChars` as it cuts that field's answer. A `template` source's whole text and an `expression`
+source's result are cut to 20,000 characters (the default `limits.answerChars`; a template layout has no
+`limits` of its own) with ` […]` after the cut and `render.truncated`, as a generated document cuts a
+`pdf-text` expression's result and a choice answer no option lists. Each answer in a `template` source is wrapped
 in FSI…PDI (U+2068, U+2069), as a generated document lays an answer out as an isolate: an area
 draws each as an isolate run, and a field keeps the marks in `/V` for a viewer that redraws it
 while the appearance the kernel draws leaves them out (and a value cut to a `/MaxLen` drops them
@@ -1502,6 +1515,15 @@ decoys, so the classifier reads as a reader does and does not trust the attacker
   encryption makes the analysis undecidable (the signature's `laterRevisions` is absent and a
   warning says why), never partial; so does a wrong stream `/Length`, no `startxref` in the last
   kilobyte, a TIFF predictor (2) or a partial predictor row.
+- Cross-reference tables are read to the letter (ISO 32000-1 §7.5.4): two-integer subsection
+  headers, entries of exactly 20 bytes ending SP CR, SP LF or CR LF, and `trailer` right after the
+  last entry; object 0 in use, a subsection from 1 opening with a free entry (pdf.js renumbers it)
+  and a cross-reference stream entry of a reserved type are refused too. A section a viewer would
+  drop is undecidable, never read loosely: a viewer that drops one rebuilds the file by scanning
+  it, where the last object written wins.
+- Every `n g obj` written after the signed revision must be listed by a later section, and the
+  newest entry for its number must be its last definition; otherwise it is `other` (only a
+  scanning reader would see it).
 - Roles (page, annotation, field, widget, the lists that hold them) come from the signed revision
   for every object that existed there; only objects new in an update take a role from the later
   structure, and a stream never has one, so page content cannot pass for a form field.
@@ -1512,6 +1534,14 @@ decoys, so the classifier reads as a reader does and does not trust the attacker
   inside the range; exactly one field or widget names the dictionary, with its widgets and
   appearances written in the same revision. A dictionary that fails is `other` ("a signature
   dictionary that seals nothing"), and a document timestamp with no widget is never relied on.
+  Each range and CMS is digested once, and more than 64 new signature dictionaries make the
+  analysis undecidable.
+- A signature widget new in an update must be invisible (a `/Rect` of zero width or height),
+  whichever field it joins: a visible one is `other`, since its appearance can paint over the
+  certified page (the Sneaky Signature Attack, Mainka et al. 2021). Only a signature field the
+  certified document declared is signed visibly. So a document certified with P=2 or P=3 gets an
+  invisible field when `sign` adds one, with a `signature.appearance` warning unless
+  `appearance: false` asked for that.
   The kernel cannot check the signature value, so `reliedOnSignatures` lists each one relied on
   (`{ field, byteRange }`; `field` is "" when no signature report matches, which a host treats as
   invalid).
@@ -1520,8 +1550,8 @@ decoys, so the classifier reads as a reader does and does not trust the attacker
   entry in the section that seal closes, otherwise it is `other`; a new widget attached to a field
   only through `/Parent`, and not listed in that field's `/Kids` in the sealing section, is
   `other`.
-- Moved objects are found to a fixpoint (an object stream whose indirect `/Length` moved, and every
-  slot in it). Indirect `/Filter` and `/DecodeParms` are resolved, parameters paired with their
+- Moved objects are found to a fixpoint (an object stream whose indirect `/Length`, `/Filter` or
+  `/DecodeParms` moved, and every slot in it). Indirect `/Filter` and `/DecodeParms` are resolved, parameters paired with their
   filter, and a predictor (an indirect `/Predictor` too) honoured only on the last filter.
 - The file is loaded twice (the signed revision and the whole), which a large file pays for;
   nothing is computed for a signature that covers the whole file.

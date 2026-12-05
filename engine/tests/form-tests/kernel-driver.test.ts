@@ -555,7 +555,8 @@ describe("the kernel driver: the skip reasons of rules it leaves unevaluated", (
             configuration: { hiddenValueBehavior: "exclude-from-submission" },
             rules: { visibleWhen: "flag = true" }
           },
-          { id: "doubled", type: "number", configuration: {}, rules: { value: "maybe * 2" } },
+          // Worked out on the server, but from `browser_total`, which the server keeps as sent.
+          { id: "doubled", type: "number", configuration: {}, rules: { value: "browser_total * 2" } },
           {
             id: "browser_note",
             type: "text",
@@ -588,8 +589,10 @@ describe("the kernel driver: the skip reasons of rules it leaves unevaluated", (
   it("names a calculation kept as sent `unreplayable.clientDerived`, once the run says so", async () => {
     const driver = createFormTestKernelDriver(reasonsForm, { host });
     await driver.start([none]);
-    // `maybe` is unanswered and may be withheld (hidden until `flag` is ticked, then left out), so the server cannot
-    // work `doubled` out: it keeps what was sent.
+    // `browser_total` runs only in the browser, so the server keeps what was sent for it, and
+    // `doubled`, worked out from it, rests on an answer taken on trust. (An unanswered input is no
+    // longer a reason: a calculation is always worked out over the empty input.)
+    await driver.set("browser_total", 5);
     await driver.set("doubled", 10);
     await driver.submit();
     const snapshot = await driver.snapshot();
@@ -600,12 +603,13 @@ describe("the kernel driver: the skip reasons of rules it leaves unevaluated", (
     const result = await run(
       `test "kept as sent"
   given journey = none
+  set browser_total = 5
   set doubled = 10
   submit
   expect doubled = 10`,
       reasonsForm
     );
-    expect(result.steps.at(-1)).toEqual({ line: 5, status: "skipped", code: "unreplayable.clientDerived" });
+    expect(result.steps.at(-1)).toEqual({ line: 6, status: "skipped", code: "unreplayable.clientDerived" });
   });
 
   it("skips an expectation on a browser-scoped field with its own reason", async () => {

@@ -108,6 +108,14 @@ export interface PdfRenditionContext {
   rowFields(): RenderComponentModel[];
   /** Formats another component's value the way {@link value} was formatted. */
   format(model: RenderComponentModel, value: unknown): PdfFormattedValue;
+  /** The most characters of one answer drawn: the layout's `limits.answerChars`, which {@link value} is cut to. */
+  answerChars: number;
+  /**
+   * An answer text the rendition draws on its own (not through {@link format}) cut to `limit`
+   * characters (default {@link answerChars}) with the ` […]` marker, warning `render.truncated`
+   * once for the component when anything is left out.
+   */
+  cutAnswer(text: string, limit?: number): string;
   /** Registers an image for the document and returns its resource id. */
   addImage(resource: PdfImageResource): string;
   /**

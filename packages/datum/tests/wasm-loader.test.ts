@@ -79,7 +79,7 @@ describe("a module imported by its URL", () => {
     );
   });
 
-  it("goes on to the import when the server answers the URL itself, or cannot be asked", async () => {
+  it("goes on to the import when the server answers the URL itself", async () => {
     answering({});
     const served = await loadWasmValidationHost("https://cdn.example/served/datum-wasm.js", []).then(
       () => undefined,
@@ -88,7 +88,10 @@ describe("a module imported by its URL", () => {
     // The import itself fails here (nothing serves cdn.example), but not for a redirect.
     expect(served).toBeInstanceOf(ChunkLoadError);
     expect((served as Error).message).not.toContain("redirect");
+  });
 
+  // Fail closed: a probe that cannot be made shows nothing of where the import would end up.
+  it("is refused when the server cannot be asked, before anything is imported", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")))
@@ -97,7 +100,27 @@ describe("a module imported by its URL", () => {
       () => undefined,
       (reason: unknown) => reason
     );
-    expect((offline as Error).message).not.toContain("redirect");
+    expect(offline).toBeInstanceOf(ChunkLoadError);
+    expect((offline as Error).message).toContain("checks it is not redirected failed");
+    const pdf = await loadPdfSupport("https://cdn.example/offline/datum-pdf.js").then(
+      () => undefined,
+      (reason: unknown) => reason
+    );
+    expect((pdf as Error).message).toContain("checks it is not redirected failed");
+  });
+
+  // fetch()'s Request constructor throws for a URL carrying credentials; that used to skip the probe.
+  it("is refused for a URL carrying a user name or password, which fetch() will not ask for", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        new Request(input as string, init);
+        return { type: "opaqueredirect", redirected: false, body: null, status: 0 } as unknown as Response;
+      })
+    );
+    await expect(loadWasmValidationHost("https://u:p@cdn.example/go?to=https://evil.example/m.js", [])).rejects.toThrow(
+      /checks it is not redirected failed/
+    );
   });
 
   it("asks nothing of a URL that cannot redirect", async () => {

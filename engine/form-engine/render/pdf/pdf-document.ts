@@ -140,6 +140,7 @@ export type PdfControlKind = "text" | "textarea" | "select" | "date" | "file" | 
 
 export interface PdfLabelValueBlock extends PdfBlockBase {
   kind: "labelValue";
+  /** The caption. An answer in it (a signature caption's `{{path}}`) is wrapped in FSI…PDI and laid out as an isolate. */
   label: string;
   value: PdfTextRun[];
   arrangement: "stacked" | "inline" | "ruled";

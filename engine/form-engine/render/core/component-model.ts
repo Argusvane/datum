@@ -10,7 +10,7 @@ import {
   readButtonSize,
   readButtonVariant
 } from "../../core/schema/button.js";
-import { HTML_COMPONENT_TYPE, sanitizeStaticHtml } from "../../core/schema/static-html.js";
+import { HTML_COMPONENT_TYPE, htmlBlockIdPrefix, sanitizeStaticHtml } from "../../core/schema/static-html.js";
 import { IMAGE_COMPONENT_TYPE, readImageConfiguration } from "../../core/schema/image.js";
 import {
   FILE_COMPONENT_TYPE,
@@ -180,7 +180,10 @@ export function buildComponentModels(
     containerPath: string[],
     instance?: RowInstance
   ): RenderComponentModel => {
-    const effective = context.effectiveStates?.get(node.id);
+    // In a row: the node's state in that entry where its rules are read per entry.
+    const entry = instance !== undefined ? `${instance.row.collectionPath}[${instance.row.index}]` : undefined;
+    const effective =
+      (entry !== undefined ? context.rowStateOf?.(entry, node.id) : undefined) ?? context.effectiveStates?.get(node.id);
     const configReadOnly = readBooleanConfiguration(node.configuration, "readOnly");
     const configDisabled = readBooleanConfiguration(node.configuration, "disabled");
     const configHidden = readBooleanConfiguration(node.configuration, "hidden");
@@ -197,8 +200,10 @@ export function buildComponentModels(
     });
     // Required OR Required when: the runtime's map already ORs the tick in, and a
     // map that leaves a component out (a test's, a host's) still shows its tick.
+    const inRow = entry !== undefined ? context.rowRequiredOf?.(entry, node.id) : undefined;
     const required =
-      context.requiredByComponent?.get(node.id) === true || readBooleanConfiguration(node.configuration, "required");
+      (inRow ?? context.requiredByComponent?.get(node.id)) === true ||
+      readBooleanConfiguration(node.configuration, "required");
     // In a row, only the errors raised at that entry's key are the control's.
     const errors = (context.errorsByComponent?.get(node.id) ?? []).filter(
       (error) =>
@@ -298,7 +303,8 @@ export function buildComponentModels(
       buttonSignature: node.type === BUTTON_COMPONENT_TYPE ? readButtonSignature(node.configuration) : undefined,
       staticHtml:
         node.type === HTML_COMPONENT_TYPE
-          ? sanitizeStaticHtml(text("content") ?? "", { idPrefix: node.id })
+          ? // The instance's id (a row's path in it), so each row of a repeating section mints its own ids.
+            sanitizeStaticHtml(text("content") ?? "", { idPrefix: htmlBlockIdPrefix(accessibility.fieldId) })
           : undefined,
       image:
         node.type === IMAGE_COMPONENT_TYPE

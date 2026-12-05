@@ -562,6 +562,26 @@ export function kernelRowValues(
 }
 
 /**
+ * Whether the fold read a node's state entry by entry in some entry (`rows`, the fold's
+ * per-entry states): such a field is checked at each entry where it shows, even when its
+ * form-level state (an entry with no answer) is hidden.
+ */
+export function kernelFieldReadPerEntry(
+  rows: Record<string, Record<string, EffectiveNodeState>> | undefined,
+  id: string
+): boolean {
+  if (rows === undefined) {
+    return false;
+  }
+  for (const entry of Object.keys(rows)) {
+    if (kernelOwn(rows[entry] as Record<string, EffectiveNodeState>, id) !== undefined) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The schema-declared constraints (`required` / `minLength` / `maxLength` / `pattern`),
  * enforced with the exact semantics of `createFieldConstraintsStage` — one error per field,
  * in that precedence — but reported as the sandbox's own stage (`stage: "field-constraints"`,
@@ -588,9 +608,11 @@ export function kernelRowValues(
  * The fields of a repeating section are held per entry: each entry the
  * values carry (`items[0].sku`, {@link kernelRowIndexes}) is checked at its own key, which the
  * error's `path` names, with the component's id. A `required` field is reported only for the
- * entries missing it, and a section with no entry reports nothing. The field's state in
- * `effective` is the component's, the same for every entry (the fold does not fold entry by
- * entry); `requiredWhen` is still not read inside a section.
+ * entries missing it, and a section with no entry reports nothing. At each entry the field is
+ * held by its state in that entry where the fold read it per entry (`options.rowStates`: hidden
+ * there, it is not checked or only held to its shape) and by its requiredness there
+ * (`options.rowRequiredBy`, its `requiredWhen` read for that entry); elsewhere by the
+ * component's state in `effective` and its requiredness in `requiredBy`.
  *
  * With `effective` (the fold's states), a required component where requiredness does not
  * apply is not reported empty, and a component whose state skips validation is held only to
@@ -640,6 +662,13 @@ export function kernelRunFieldConstraints(
     riskyPatterns?: string | undefined;
     prepared?: KernelPrepared | undefined;
     invalidBy?: Record<string, boolean> | undefined;
+    /**
+     * Each entry's state of the nodes the fold read per entry (the fold's `rows`): a field of a
+     * section is held, at each entry's key, by its state in that entry where listed.
+     */
+    rowStates?: Record<string, Record<string, EffectiveNodeState>> | undefined;
+    /** Each entry's requiredness of the fields in a section with a `requiredWhen` (the fold's `rowRequired`). */
+    rowRequiredBy?: Record<string, Record<string, boolean>> | undefined;
     /** Rows posted as `{}` ({@link kernelFlattenRows}): present rows with no key. */
     emptyRows?: string[] | undefined;
     /** What each grid's bound formulas came to (the fold's `rowBounds`). */
@@ -660,6 +689,8 @@ export function kernelRunFieldConstraints(
   const kinds = options !== undefined ? options.kinds : undefined;
   // The components whose `validWhen` does not hold (the fold's `invalid`).
   const invalidBy = options !== undefined ? options.invalidBy : undefined;
+  const rowStates = options !== undefined ? options.rowStates : undefined;
+  const rowRequiredBy = options !== undefined ? options.rowRequiredBy : undefined;
   const paths = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
   /** The entries each section holds, worked out once and only when a row field is met. */
@@ -771,16 +802,17 @@ export function kernelRunFieldConstraints(
     node: ComponentNode,
     componentId: string,
     state: EffectiveNodeState | undefined,
-    shapeOnly: boolean
+    columnShapeOnly: boolean,
+    columnChecked: boolean
   ): void {
-    const requiredApplies = (state === undefined || state.requiredApplies) && !shapeOnly;
+    const columnRequiredApplies = (state === undefined || state.requiredApplies) && !columnShapeOnly;
     const configuration = kernelConfigurationOf(node);
     // Required OR Required when: the rule adds to the flag, never removes it.
     // The fold's record already holds the tick (`kernelFoldRequired`) and is the last word: a
     // component whose visibility this side cannot replay is set aside there.
     // The tick is read from the configuration only when the record has no entry.
     const folded = requiredBy !== undefined ? kernelOwn(requiredBy, node.id) : undefined;
-    const required = folded !== undefined ? folded === true : configuration.required === true;
+    const columnRequired = folded !== undefined ? folded === true : configuration.required === true;
     const patternSource =
       typeof configuration.pattern === "string" && configuration.pattern.length > 0 ? configuration.pattern : undefined;
     // Compiled once per component checked, so an uncompilable pattern is logged whether or
@@ -825,13 +857,36 @@ export function kernelRunFieldConstraints(
       for (let at = 0; at < checked; at += 1) {
         where.push(row.collection + "[" + held[at] + "]" + row.suffix);
       }
-    } else {
+    } else if (columnChecked) {
       where.push(kernelOwn(paths, node.id) ?? componentId);
     }
     for (const path of where) {
       // Past the cap the rest is cut anyway: stop looking (a million empty rows would be a million errors).
       if (errors.length > kernelErrorCap()) {
         return;
+      }
+      // In an entry the fold read the field for on its own, its state and requiredness there.
+      let requiredApplies = columnRequiredApplies;
+      let required = columnRequired;
+      let shapeOnly = columnShapeOnly;
+      if (row !== undefined) {
+        const entry = row.collection + path.slice(row.collection.length, path.indexOf("]") + 1);
+        const inEntry = rowStates !== undefined ? kernelOwn(rowStates, entry) : undefined;
+        const entryState = inEntry !== undefined ? kernelOwn(inEntry, node.id) : undefined;
+        if (entryState !== undefined) {
+          shapeOnly = !entryState.runValidation && entryState.submitValue && !entryState.clearValue;
+          if (!entryState.runValidation && !shapeOnly) {
+            continue;
+          }
+          requiredApplies = entryState.requiredApplies && !shapeOnly;
+        } else if (!columnChecked) {
+          continue;
+        }
+        const heldBy = rowRequiredBy !== undefined ? kernelOwn(rowRequiredBy, entry) : undefined;
+        const entryRequired = heldBy !== undefined ? kernelOwn(heldBy, node.id) : undefined;
+        if (entryRequired !== undefined) {
+          required = entryRequired;
+        }
       }
       const raised = errors.length;
       const value = kernelOwn(values, path);
@@ -1100,11 +1155,13 @@ export function kernelRunFieldConstraints(
         : undefined;
     // Hidden, not validated, but its answer still submitted: its format still holds.
     const shapeOnly = state !== undefined && !state.runValidation && state.submitValue && !state.clearValue;
-    if (node.type !== "form" && (state === undefined || state.runValidation || shapeOnly)) {
-      checkField(node, node.id, state, shapeOnly);
+    const checked = state === undefined || state.runValidation || shapeOnly;
+    // A field read per entry is checked in the entries where it shows, whatever its form-level state.
+    if (node.type !== "form" && (checked || kernelFieldReadPerEntry(rowStates, node.id))) {
+      checkField(node, node.id, state, shapeOnly, checked);
       // A data grid's row count; a grid held only to the shape of what it
       // still submits is held to the row cap alone (see checkRows).
-      if (node.type === "dataGrid") {
+      if (node.type === "dataGrid" && checked) {
         checkRows(node, shapeOnly);
       }
     }
@@ -1137,6 +1194,7 @@ export const KERNEL_FIELD_CONSTRAINT_FUNCTIONS: readonly ((...args: never[]) => 
   kernelFormatFileSize,
   kernelRowFields,
   kernelRowKeyParts,
+  kernelFieldReadPerEntry,
   kernelRowIndexes,
   kernelRowValues,
   kernelRunFieldConstraints

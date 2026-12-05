@@ -257,6 +257,12 @@ export interface ValidationContext {
    */
   requiredComponents?: Readonly<Record<string, boolean>>;
   /**
+   * A row cell's requiredness in that row, by the cell's value key (`items[1].reason`): where
+   * the cell's `rules.requiredWhen` is read per entry (`row.` binding that entry), the runtime's
+   * reading for each entry. Wins over `requiredComponents` at that key. Browser-only like it.
+   */
+  requiredRowPaths?: Readonly<Record<string, boolean>>;
+  /**
    * Component id -> `true` where the field's `rules.validWhen` does not hold over the runtime's
    * settled view: the fold's `invalid`, which `FormRuntime` and the builder's Try it
    * set beside `requiredComponents`, and the field-constraints stage then refuses a non-empty

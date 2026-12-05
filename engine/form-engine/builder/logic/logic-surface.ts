@@ -2572,9 +2572,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (kind === "show" || kind === "hide") {
       return nodes.filter(({ node }) => node.type !== "step").map(({ node, label }) => ({ id: node.id, label }));
     }
-    // A field inside a repeating section is left out of Validate and Require: the fold never reads
-    // those rules there, so a saved check would do nothing on either side.
-    const inSection = kind === "validate" || kind === "require" ? this.sectionMembers() : new Set<string>();
+    // A field inside a repeating section is left out of Validate: the fold never reads that rule
+    // there, so a saved check would do nothing on either side. Require is read per row.
+    const inSection = kind === "validate" ? this.sectionMembers() : new Set<string>();
     return nodes
       .filter(({ node }) => kernelFoldHoldsOwnAnswer(node) && !inSection.has(node.id))
       .map(({ node, label }) => ({ id: node.id, label }));

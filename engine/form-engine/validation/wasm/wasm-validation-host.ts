@@ -61,7 +61,7 @@ export interface WasmSandboxPolicy {
  */
 export interface WasmSubmissionContext extends Omit<
   ValidationContext,
-  "requiredComponents" | "invalidComponents" | "inputStates" | "signal"
+  "requiredComponents" | "requiredRowPaths" | "invalidComponents" | "inputStates" | "signal"
 > {
   /** The form schema root. */
   form: ComponentNode;
@@ -290,6 +290,13 @@ export interface WasmSubmissionOutcome {
       clearValue: boolean;
     }
   >;
+  /**
+   * The state of each node inside a repeating section whose rules the fold read per entry, by the
+   * entry's key prefix (`items[0]`) then component id: what judges an error at that entry's key
+   * in place of `effectiveState` (`kernelErrorPassesFold`'s third argument). Present only when
+   * there is one and the fold ran.
+   */
+  effectiveRowState?: Record<string, Record<string, NonNullable<WasmSubmissionOutcome["effectiveState"]>[string]>>;
   /** The judged values of a run that blocked and so carries no `values`. */
   submittable?: Record<string, unknown>;
   /** The journey's path through the answers; present when the context carried a usable journey and the fold ran. */
@@ -476,7 +483,7 @@ export class JsonWasmAbi implements WasmAbi {
     // The server's host context crosses as JSON too, under the same bounds: what JSON would
     // reshape (a function dropped, `NaN` as `null`) is refused rather than read as something else.
     assertSerializableExternalData(context.hostContext, undefined, "host context");
-    // The browser's `requiredComponents`, `invalidComponents` and
+    // The browser's `requiredComponents` (and `requiredRowPaths`), `invalidComponents` and
     // `inputStates` are not part of the ABI and the kernel ignores them. A caller
     // that spreads a `ValidationContext` into this one still carries them — TypeScript checks no
     // excess property on a spread — so they are dropped by name here, and every host serializes
@@ -498,6 +505,7 @@ export class JsonWasmAbi implements WasmAbi {
       dataGridRowBounds?: unknown;
       signal?: unknown;
     };
+    delete (crossing as { requiredRowPaths?: unknown }).requiredRowPaths;
     return stableStringify(crossing);
   }
 

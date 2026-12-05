@@ -17,6 +17,7 @@ import {
 
 import { bytesToHex } from "../digest.js";
 import type { DeliveredDocument, SignatureStatus, SignatureStatusSummary } from "../types.js";
+import { counterWentBack, keySha256Of, signedDigestOf, type SignatureUseStore } from "./use-store.js";
 
 /**
  * Whether the signatures on a delivered envelope hold, attribute by attribute: a
@@ -297,16 +298,88 @@ export async function inspectEnvelopeSignatures(
     return { ...base, status: "valid", ...detail };
   });
 
+  return { placement, format, scopedDigest, signatures: results, summary: summaryOf(results) };
+}
+
+function summaryOf(results: readonly EnvelopeSignatureVerdict[]): SignatureStatusSummary {
   return {
-    placement,
-    format,
-    scopedDigest,
-    signatures: results,
-    summary: {
-      ...summarize(results.map((entry) => entry.status)),
-      ...(results.length > 0
-        ? { scope: narrowestScope(results.flatMap((entry) => (entry.format ? [entry.format.scope] : []))) }
-        : {})
-    }
+    ...summarize(results.map((entry) => entry.status)),
+    ...(results.length > 0
+      ? { scope: narrowestScope(results.flatMap((entry) => (entry.format ? [entry.format.scope] : []))) }
+      : {})
   };
+}
+
+/** The reason on a signature whose key signed the same text before, on another record: `replay`. */
+export const REPLAY_REASON = "replay: this passkey signed this same document before, so it was already sent";
+/** The reason on a signature whose counter did not go up: `counter`. */
+export const COUNTER_REASON = "counter: the signature counter did not go up, so the passkey may have been copied";
+
+/** A valid signature's use, still to be recorded with the record it is stored with. */
+export interface PendingSignatureUse {
+  /** Where the signature sits in the document's `signatures` list (and in the report's). */
+  index: number;
+  keySha256: string;
+  digest: string;
+  credentialId: string;
+  signCount: number;
+}
+
+/**
+ * The replay guard over a report {@link inspectEnvelopeSignatures} made: each valid signature
+ * of a registered credential whose key signed the same text before (on a record other than
+ * `record`) is made `invalid` with {@link REPLAY_REASON}; with `counter`, one whose counter is
+ * at or below the key's last recorded one (either not 0) is made `invalid` with
+ * {@link COUNTER_REASON}. The signatures still valid and not yet recorded come back as `pending`,
+ * for the caller to {@link SignatureUseStore.record} in the step that stores the record.
+ */
+export async function guardSignatureUses(
+  document: DeliveredDocument,
+  report: EnvelopeSignatureReport,
+  deps: EnvelopeVerifierDeps,
+  uses: SignatureUseStore,
+  options: { record?: string; counter: boolean }
+): Promise<{ report: EnvelopeSignatureReport; pending: PendingSignatureUse[] }> {
+  const signatures = signaturesOf(document);
+  const pending: PendingSignatureUse[] = [];
+  const results: EnvelopeSignatureVerdict[] = [];
+  for (const [index, verdict] of report.signatures.entries()) {
+    const signature = signatures[index];
+    const credentialId = verdict.credential?.id;
+    const known = credentialId === undefined ? undefined : deps.credentials(credentialId);
+    const text = signature === undefined ? undefined : signedCanonicalForSignature(document, signature);
+    if (
+      verdict.status !== "valid" ||
+      verdict.provider !== "webauthn" ||
+      credentialId === undefined ||
+      known === undefined ||
+      text === undefined
+    ) {
+      results.push(verdict);
+      continue;
+    }
+    const keySha256 = keySha256Of(known.publicKey);
+    const digest = signedDigestOf(text);
+    const signCount = verdict.signCount ?? 0;
+    const found = await uses.find(keySha256, digest);
+    if (found !== undefined && found.submission !== options.record) {
+      results.push({ ...verdict, status: "invalid", reason: REPLAY_REASON });
+    } else if (found === undefined && options.counter && counterWentBack(signCount, await uses.counter(keySha256))) {
+      results.push({ ...verdict, status: "invalid", reason: COUNTER_REASON });
+    } else {
+      results.push(verdict);
+      if (found === undefined) {
+        pending.push({ index, keySha256, digest, credentialId, signCount });
+      }
+    }
+  }
+  return { report: withVerdicts(report, results), pending };
+}
+
+/** The report with its verdicts replaced, and its summary worked out again. */
+export function withVerdicts(
+  report: EnvelopeSignatureReport,
+  results: readonly EnvelopeSignatureVerdict[]
+): EnvelopeSignatureReport {
+  return { ...report, signatures: [...results], summary: summaryOf(results) };
 }

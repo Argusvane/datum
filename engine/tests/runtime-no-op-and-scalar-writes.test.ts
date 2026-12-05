@@ -120,14 +120,15 @@ describe("a write of the value already stored is silent", () => {
     }
     runtime.setValue("bio", "x");
     const first = new Map([["a", 1]]);
-    runtime.setValues({ pets: first });
+    // `setValue`, which stores what it is given: `setValues` refuses a shape no choice takes.
+    runtime.setValue("pets", first);
     seen.length = 0;
 
     // Two maps (or two uploads) JSON would both carry as `{}` are still two values.
-    runtime.setValues({ pets: new Map([["b", 2]]) });
+    runtime.setValue("pets", new Map([["b", 2]]));
     expect(changes(seen)).toHaveLength(1);
-    runtime.setValues({ pets: new Upload("a") });
-    runtime.setValues({ pets: new Upload("a") });
+    runtime.setValue("pets", new Upload("a"));
+    runtime.setValue("pets", new Upload("a"));
     expect(changes(seen)).toHaveLength(3);
   });
 

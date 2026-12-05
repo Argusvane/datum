@@ -177,7 +177,7 @@ A side skips what it cannot replay, with the reason, and never fails it. A scena
 | `unreplayable.secret` | A rule uses a server secret. |
 | `unreplayable.browser` | A rule runs only in the browser, so the kernel does not apply it. |
 | `unreplayable.clock` | A rule reads today's date and the scenario has no `given today`. |
-| `unreplayable.clientDerived` | A calculation reads an answer the server was not sent. |
+| `unreplayable.clientDerived` | A calculation reads an answer the server took as sent (one worked out only in the browser). |
 
 Two more cases skip:
 

@@ -142,6 +142,7 @@ import {
 } from "../../validation/wasm/wasm-validation-host.js";
 import {
   kernelOptionChoiceOf,
+  kernelOptionPicked,
   kernelOptionQuestions,
   type KernelOptionSnapshot
 } from "../../validation/wasm/portable-options.js";
@@ -240,7 +241,7 @@ export class NonScalarAnswerError extends Error {
  * never converted: it is left out and reported, so a field the person may not see (hidden with
  * its answer retained) never holds an answer validation refuses with nothing on screen to fix it.
  * `kind` is the code validation would raise (`number`, `date`, `text`, `checkbox`, `file`,
- * `file.storage`).
+ * `file.storage`, and `option.notAllowed` for a choice's answer of a shape no choice takes).
  */
 export class WrongShapeAnswerError extends Error {
   public readonly code = "value.wrongShape";
@@ -1562,6 +1563,26 @@ export class FormRuntime {
   }
 
   /**
+   * A node's state in one entry of a repeating section or a data grid (`entry` the entry's key
+   * prefix, `items[0]`), as of the last recompute: its `visibleWhen`, `enabledWhen` and
+   * `readonlyWhen` read for that entry (`row.` its answers, `rowIndex()` its place), an
+   * ancestor inside the entry folded in. `undefined` where the node's {@link effectiveState} is
+   * its state in every entry — no state rule of its own or on a group around it in the entry.
+   */
+  public rowState(entry: string, componentId: string): EffectiveNodeState | undefined {
+    return this.orchestrator.rowNodeStateOf(entry, componentId);
+  }
+
+  /**
+   * Whether a field is required in one entry (its `configuration.required`, or its
+   * `requiredWhen` read for that entry), before the hidden-required policy; `undefined` where
+   * {@link isRequired} is its requiredness in every entry.
+   */
+  public rowRequired(entry: string, componentId: string): boolean | undefined {
+    return this.orchestrator.rowRequiredOf(entry, componentId);
+  }
+
+  /**
    * Effective semantic state for every component from the last recompute (for renderers): the
    * form's components in document order, then — while a presentation runs — its own
    * nodes and reference placeholders in the presentation's order.
@@ -1606,7 +1627,8 @@ export class FormRuntime {
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
       (key) => this.orchestrator.collectionOwnerOf(key),
-      (key) => this.orchestrator.rowFieldOf(key)
+      (key) => this.orchestrator.rowFieldOf(key),
+      (key) => this.orchestrator.rowStateOf(key)
     );
   }
 
@@ -2066,7 +2088,8 @@ export class FormRuntime {
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
       (key) => this.orchestrator.collectionOwnerOf(key),
-      (key) => this.orchestrator.rowFieldOf(key)
+      (key) => this.orchestrator.rowFieldOf(key),
+      (key) => this.orchestrator.rowStateOf(key)
     );
   }
 
@@ -2177,7 +2200,9 @@ export class FormRuntime {
   /**
    * Appends a row; honours `operations.add`. Returns the new row index. Throws a
    * {@link NonScalarAnswerError} for a cell that is not a scalar in a field that holds one value,
-   * as a write of that cell would, before the row is added.
+   * as a write of that cell would, and a {@link WrongShapeAnswerError} for a cell whose shape the
+   * field's kind refuses (text for a number, a number for a choice; never converted), before the
+   * row is added: a row is added whole or not at all.
    */
   public addRow(collectionPath: string, row: Record<string, unknown> = {}): number {
     const { operations } = this.requireCollection(collectionPath);
@@ -2186,6 +2211,7 @@ export class FormRuntime {
     }
     this.assertRowRoom(collectionPath, 1);
     this.assertScalarCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
+    this.rightShapeCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
     // Every field of the new row present, unanswered where the caller gave nothing.
     this.collectionRuntime.addRow(collectionPath, this.emptyRow(collectionPath, this.storedCells(collectionPath, row)));
     const index = this.collectionRuntime.count(collectionPath) - 1;
@@ -2201,7 +2227,8 @@ export class FormRuntime {
    * Appends several rows like as many {@link addRow} calls, syncing the answers, publishing
    * the change and recomputing once for all of them: an import of hundreds of rows would
    * otherwise fold the whole form once per row. Returns the new rows' indices. A row with a cell
-   * {@link addRow} refuses refuses the whole call, before any row is added.
+   * {@link addRow} refuses (a {@link NonScalarAnswerError} or a {@link WrongShapeAnswerError})
+   * refuses the whole call, before any row is added.
    */
   public addRows(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>): number[] {
     const { operations } = this.requireCollection(collectionPath);
@@ -2213,6 +2240,7 @@ export class FormRuntime {
     }
     this.assertRowRoom(collectionPath, rows.length);
     this.assertScalarCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
+    this.rightShapeCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
     const indices: number[] = [];
     for (const row of rows) {
       this.collectionRuntime.addRow(
@@ -2441,7 +2469,10 @@ export class FormRuntime {
    * skipped and handed back (its path and the error) with the rest still written. An answer
    * already stored is neither written again nor reported. An answer whose shape the field's
    * kind refuses (a {@link WrongShapeAnswerError}: text for a number, a non-boolean for a lone
-   * checkbox) is never converted: it is not written and is handed back the same way.
+   * checkbox, a number for a choice) is never converted: it is not written and is handed back the
+   * same way. Rows written whole (`items: [...]`) are held cell by cell: each cell of the wrong
+   * shape is left out of its row and handed back under its entry key (`items[0].amount`), the
+   * rest of the rows written.
    */
   public setValues(values: Record<string, unknown>): Array<{ path: string; error: unknown }> {
     const failed: Array<{ path: string; error: unknown }> = [];
@@ -2456,7 +2487,7 @@ export class FormRuntime {
             continue;
           }
         }
-        if (this.writeValue(path, value)) {
+        if (this.writeValue(path, value, undefined, failed)) {
           written.push(path);
         }
       } catch (error) {
@@ -2469,8 +2500,18 @@ export class FormRuntime {
     return failed;
   }
 
-  /** Writes one answer (or a collection's rows whole) and publishes it; `false` when it was already stored, and nothing happened. */
-  private writeValue(path: string, value: unknown, options?: SetValueOptions): boolean {
+  /**
+   * Writes one answer (or a collection's rows whole) and publishes it; `false` when it was already
+   * stored, and nothing happened. A row cell of the wrong shape ({@link rightShapeCells}) is left
+   * out and handed to `refused` when given; without it the first such cell is thrown, before
+   * anything is written.
+   */
+  private writeValue(
+    path: string,
+    value: unknown,
+    options?: SetValueOptions,
+    refused?: Array<{ path: string; error: unknown }>
+  ): boolean {
     const parsed = parseComponentPath(path);
     const key = stringifyComponentPath(parsed);
     // A collection's rows written whole (`items: [{ sku: "A" }, {}]`) are its
@@ -2478,7 +2519,7 @@ export class FormRuntime {
     // reports the rows as they now stand.
     if (this.collections.has(key) && isRowList(value)) {
       this.assertScalarCells(key, value, 0);
-      const rows = this.storedRows(key, value);
+      const rows = this.rightShapeCells(key, this.storedRows(key, value), 0, refused);
       if (this.rowsStored(key, rows)) {
         return false;
       }
@@ -2555,6 +2596,38 @@ export class FormRuntime {
         this.assertScalarAnswer(`${collectionPath}[${first + offset}].${field}`, flat[field]);
       }
     });
+  }
+
+  /**
+   * `rows` (flattened and stored for the check, as {@link storedRows} reads them) held to their
+   * fields' kinds ({@link wrongShapeAnswer}), each cell named by the entry key it will take
+   * (`first` for the first of `rows`). Without `refused` the first cell of the wrong shape is
+   * thrown; with it each one is taken out of its row (the rows edited in place) and handed back.
+   * The rows, as given.
+   */
+  private rightShapeCells<T extends Record<string, unknown>>(
+    collectionPath: string,
+    rows: ReadonlyArray<T>,
+    first: number,
+    refused?: Array<{ path: string; error: unknown }>
+  ): ReadonlyArray<T> {
+    rows.forEach((row, offset) => {
+      const cells =
+        refused !== undefined ? row : this.storedCells(collectionPath, this.flattenRow(collectionPath, row));
+      for (const field of Object.keys(cells)) {
+        const path = `${collectionPath}[${first + offset}].${field}`;
+        const wrong = this.wrongShapeAnswer(path, cells[field]);
+        if (wrong === undefined) {
+          continue;
+        }
+        if (refused === undefined) {
+          throw wrong;
+        }
+        refused.push({ path, error: wrong });
+        delete row[field];
+      }
+    });
+    return rows;
   }
 
   /**
@@ -2677,6 +2750,14 @@ export class FormRuntime {
       kind = kernelAnswerKindCode(base, value) ?? base;
     } else if (!kernelIsEmptyValue(value, base)) {
       kind = kernelAnswerKindCode(base, value);
+    }
+    if (kind === null) {
+      // A choice's answer of a shape no choice takes (a number for a radio, a record of other than
+      // booleans for checkboxes): the kernel's option check refuses it (`option.notAllowed`).
+      const choice = kernelOptionChoiceOf(node, (type) => kernelKindBase(type, this.form.kinds));
+      if (choice !== undefined && kernelOptionPicked(choice.kind, value) === null) {
+        kind = "option.notAllowed";
+      }
     }
     return kind !== null ? new WrongShapeAnswerError(this.form.id, key, node.id, node.type, kind) : undefined;
   }
@@ -2912,7 +2993,12 @@ export class FormRuntime {
    * a field that holds one value), or one whose shape the field's kind refuses (a
    * {@link WrongShapeAnswerError}: a numeral as text for a number field, an answer of another
    * storage for a file field; never converted), is left out and the rest restored: it resolves
-   * with each one dropped, and `DRAFT_LOADED` names their paths as `dropped`.
+   * with each one dropped, and `DRAFT_LOADED` names their paths as `dropped`. Text a person typed
+   * into a number or date box that the box keeps as typed (a 16-digit numeral, `"1.000"` in
+   * French) is the exception while that field is on screen to correct (visible, neither disabled
+   * nor read-only, once the draft's answers are worked out): it is restored as typed, for
+   * validation to name, and the next draft saved keeps it. Only where nothing on screen could
+   * clear it (a field hidden with its answer retained, one locked) is it dropped.
    */
   public async hydrateFromDraft(draft: FormDraft): Promise<DraftRestoreResult> {
     if (!isRecord(draft)) {
@@ -2940,6 +3026,8 @@ export class FormRuntime {
     // Rows a draft holds whole (`items: [...]`) are put back as the entries' keys.
     const values = this.withRowListsAsKeys(read.values);
     const dropped: DraftRestoreResult["dropped"] = [];
+    // Typed text of the wrong shape, restored for now: kept only where its field is on screen.
+    const typed: Array<{ path: string; error: WrongShapeAnswerError }> = [];
     for (const key of Object.keys(values)) {
       const refused = this.nonScalarAnswer(key, values[key]);
       if (refused !== undefined) {
@@ -2948,12 +3036,16 @@ export class FormRuntime {
         continue;
       }
       const stored = this.storedAnswer(key, values[key]);
-      // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out.
+      // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out,
+      // unless it is text a box keeps as typed (decided below, once visibility is known).
       const wrong = this.wrongShapeAnswer(key, stored);
-      if (wrong !== undefined) {
+      if (wrong !== undefined && !this.typedTextAnswer(key, stored)) {
         dropped.push({ path: key, error: wrong });
         delete values[key];
       } else {
+        if (wrong !== undefined) {
+          typed.push({ path: key, error: wrong });
+        }
         values[key] = stored;
       }
     }
@@ -2989,10 +3081,22 @@ export class FormRuntime {
     // Restored state must be recomputed and transiently revalidated. A journey
     // resumes where the draft left it, and only the pages already continued from
     // are revalidated: the page the person comes back to shows no errors before they act.
-    if (this.journeyNavigation.restoreFromDraft(read.journey)) {
+    const journeyRestored = this.journeyNavigation.restoreFromDraft(read.journey);
+    if (!journeyRestored) {
+      this.recompute();
+    }
+    // Typed text on a field nobody can correct on screen is dropped after all.
+    const unclearable = typed.filter((entry) => !this.correctableOnScreen(entry.path));
+    if (unclearable.length > 0) {
+      for (const entry of unclearable) {
+        this.clearStoredAnswer(entry.path);
+        dropped.push(entry);
+      }
+      this.recompute();
+    }
+    if (journeyRestored) {
       await this.validateCompletedPages();
     } else {
-      this.recompute();
       await this.validate();
     }
 
@@ -3011,6 +3115,42 @@ export class FormRuntime {
         dropped.length > 0 ? { draftId: draft.id, dropped: dropped.map((entry) => entry.path) } : { draftId: draft.id }
     });
     return { dropped };
+  }
+
+  /**
+   * Whether `value` at `key` is text a person typed into a box drawn for a number or a date that
+   * the box keeps as typed when it cannot read it (`typed-answers.ts`): a string in such a field.
+   */
+  private typedTextAnswer(key: string, value: unknown): boolean {
+    if (typeof value !== "string") {
+      return false;
+    }
+    const node = this.answerFieldAt(key);
+    const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
+    return base === "number" || base === "date";
+  }
+
+  /** Whether the field whose answer `key` holds is on screen to correct as of the last recompute: visible, neither disabled nor read-only. */
+  private correctableOnScreen(key: string): boolean {
+    const node = this.answerFieldAt(key);
+    const state = node !== undefined ? this.effectiveState(node.id) : undefined;
+    return state !== undefined && state.visible && !state.disabled && !state.readonly;
+  }
+
+  /**
+   * Clears the answer at `key` without publishing it: an entry's field keeps its key, unanswered
+   * (as {@link writeEntryKeys} gives one), and is cleared in its collection too; any other key goes.
+   */
+  private clearStoredAnswer(key: string): void {
+    for (const collectionPath of this.collections.keys()) {
+      const entry = entryKeyOf(key, collectionPath);
+      if (entry !== undefined) {
+        this.stateStore.setComputedValue(parseComponentPath(key), undefined);
+        this.collectionRuntime.setRowField(collectionPath, entry.index, entry.field, undefined);
+        return;
+      }
+    }
+    this.stateStore.removeValue(parseComponentPath(key));
   }
 
   /**
@@ -3431,6 +3571,9 @@ export class FormRuntime {
       // Required OR Required when, from the same recompute: the field-constraints
       // stage holds a field to its `requiredWhen` as the kernel does. Never sent to the sandbox.
       requiredComponents: Object.fromEntries(this.orchestrator.requiredComponents()),
+      // Each row's own requiredness of a cell whose requiredWhen is read per entry, by its key:
+      // what the stage holds that row's cell to in place of the column's.
+      requiredRowPaths: this.orchestrator.rowRequiredPaths(),
       // The fields whose Validate rule does not hold, from the same recompute: the
       // stage refuses their answers with `rule` as the kernel does. Never sent to the sandbox.
       invalidComponents: this.orchestrator.invalidComponents(),
@@ -4475,7 +4618,8 @@ export class FormRuntime {
       this.orchestrator.effectiveStates(),
       (path) => this.orchestrator.componentIdForPath(path),
       (key) => this.orchestrator.collectionOwnerOf(key),
-      (key) => this.orchestrator.rowFieldOf(key)
+      (key) => this.orchestrator.rowFieldOf(key),
+      (key) => this.orchestrator.rowStateOf(key)
     );
     // Every row drawn is sent as one list per collection, an empty one included, so the
     // kernel counts what the browser did; the rows drawn are
@@ -4924,7 +5068,8 @@ export class FormRuntime {
             this.orchestrator.effectiveStates(),
             (path) => this.orchestrator.componentIdForPath(path),
             (key) => this.orchestrator.collectionOwnerOf(key),
-            (key) => this.orchestrator.rowFieldOf(key)
+            (key) => this.orchestrator.rowFieldOf(key),
+            (key) => this.orchestrator.rowStateOf(key)
           ),
           drawn()
         )
@@ -5352,14 +5497,24 @@ export class FormRuntime {
     code: string;
     stage: string;
     componentId?: string | undefined;
+    path?: string | ComponentPath | undefined;
     parameters?: Record<string, unknown> | undefined;
   }): boolean {
     if (!error.componentId) {
       return true;
     }
-    // The one lookup: a node the running presentation owns by the overlay, a form
-    // component by the fold.
-    const effective = this.orchestrator.stateOf(error.componentId)?.effective;
+    // An error at one entry's key is judged by the cell's state in that entry, where the fold
+    // read it per entry; else the one lookup: a node the running presentation owns by the
+    // overlay, a form component by the fold.
+    let at: string | undefined;
+    if (error.path !== undefined) {
+      at = typeof error.path === "string" ? error.path : stringifyComponentPath(error.path);
+    }
+    const inRow = at !== undefined ? this.orchestrator.rowStateOf(at) : undefined;
+    const effective =
+      inRow !== undefined && this.orchestrator.rowFieldOf(at as string) === error.componentId
+        ? inRow
+        : this.orchestrator.stateOf(error.componentId)?.effective;
     if (!effective) {
       return true;
     }

@@ -192,7 +192,7 @@ describe("a formula naming a section reads its entries", () => {
     expect(submitted.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["why:required"]);
   });
 
-  it("a hidden, excluded section reads as empty to the rules, and its total is taken on trust when nothing was sent", () => {
+  it("a hidden, excluded section reads as empty to the rules and to a calculation, on both sides", () => {
     const root = formOf(
       { id: "show", type: "checkbox", configuration: {} },
       section("items", [number("amount")], {
@@ -209,12 +209,13 @@ describe("a formula naming a section reads its entries", () => {
     runtime.setValue("show", false);
     // The rules read the submittable view: the section's entries are gone from it.
     expect(runtime.effectiveState("note")?.visible).toBe(false);
-    // The calculation reads the stored answers, as every calculation does: the server, sent no
-    // entry of a section that can be hidden, cannot tell, and keeps the total as sent.
-    expect(runtime.state().values.total).toBe(4);
+    // A calculation reads the submittable view too: the hidden entries are no input, so the total
+    // is 0 in the browser, and the server works the same 0 out whatever total is sent.
+    expect(runtime.state().values.total).toBe(0);
     const outcome = judge(root, { show: false, total: 4 });
-    expect(outcome.values).toMatchObject({ total: 4 });
-    expect(outcome.clientDerived).toEqual(["total"]);
+    expect(outcome.values).toMatchObject({ total: 0 });
+    expect(outcome.clientDerived).toBeUndefined();
+    expect(judge(root, { show: false, "items[0].amount": 4, total: 4 }).values).toEqual({ show: false, total: 0 });
     // Shown and sent, the total is worked out again.
     expect(judge(root, { show: true, "items[0].amount": 4, total: 99 }).values).toMatchObject({ total: 4 });
   });

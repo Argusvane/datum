@@ -53,6 +53,14 @@ export interface PdfSignatureVerdict {
     validAtSigning: boolean | undefined;
     /** The timestamp token covers this signature value, when there is one. */
     timestampCoversSignature: boolean | undefined;
+    /**
+     * The timestamp token holds whole: the TSA's signature over its signed attributes verifies
+     * under the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the
+     * content type is TSTInfo, the signing-certificate attribute binds that certificate, and the
+     * imprint is this signature value's. Only then is its time used as the signing time;
+     * otherwise it is a claim. Undefined when there is no token or WebCrypto could not run.
+     */
+    timestampVerified: boolean | undefined;
   };
   signer: {
     subject: string;
@@ -132,6 +140,43 @@ function trustOf(report: PdfSignatureReport, deps: PdfVerifierDeps): { trust: Pd
   return { trust: selfSigned ? "self-signed" : "unknown", selfSigned };
 }
 
+/** Whether the signature's timestamp token holds whole (see `timestampVerified`). */
+async function timestampHolds(
+  timestamp: PdfSignatureReport["timestamp"],
+  subtle: SubtleCrypto | undefined
+): Promise<boolean | undefined> {
+  if (!timestamp) {
+    return undefined;
+  }
+  const { toBeVerified, signature, signatureAlgorithm, signer } = timestamp;
+  if (
+    !timestamp.coversSignature ||
+    timestamp.messageDigestMatches !== true ||
+    timestamp.contentTypeMatches !== true ||
+    timestamp.certificateMatches !== true ||
+    !toBeVerified ||
+    (!signature && !timestamp.signatureP1363) ||
+    !signatureAlgorithm ||
+    !signer
+  ) {
+    return false;
+  }
+  try {
+    return await verifyWithWebCrypto(
+      {
+        toBeVerified,
+        signature: signature ?? "",
+        signatureAlgorithm,
+        signer,
+        ...(timestamp.signatureP1363 !== undefined ? { signatureP1363: timestamp.signatureP1363 } : {})
+      },
+      subtle
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 function within(instant: string | null | undefined, notBefore: string, notAfter: string): boolean | undefined {
   if (!instant) {
     return undefined;
@@ -154,8 +199,11 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       signatureValid = undefined;
     }
     const { trust, selfSigned } = trustOf(signature, deps);
+    // A token's time counts only once the TSA's signature over it holds; until then it is a claim
+    // like any other, and the signer's own claims are what is left.
+    const timestampVerified = await timestampHolds(signature.timestamp, deps.subtle);
     const signingInstant =
-      signature.timestamp?.time ??
+      (timestampVerified === true ? signature.timestamp?.time : undefined) ??
       signature.signingTimeAttribute ??
       signature.signingTime ??
       (deps.clock ?? (() => new Date()))().toISOString();
@@ -168,7 +216,8 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       certificateMatches: signature.certificateMatches,
       signatureValid,
       validAtSigning,
-      timestampCoversSignature: signature.timestamp ? signature.timestamp.coversSignature : undefined
+      timestampCoversSignature: signature.timestamp ? signature.timestamp.coversSignature : undefined,
+      timestampVerified
     };
     let status: PdfSignatureVerdict["status"] = "valid";
     let reason: string | undefined;

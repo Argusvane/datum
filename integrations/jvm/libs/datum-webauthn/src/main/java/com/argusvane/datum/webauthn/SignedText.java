@@ -15,8 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
  * shared {@code webauthn-engine.json}).
  *
  * <p>The envelope without its signatures; the part the scope names (the envelope, its submission, or the
- * submission's values); wrapped as {@code {document, statement}} when there is a statement; in RFC 8785. Its
- * SHA-256 is the WebAuthn challenge the engine signed.
+ * submission's values); always wrapped as {@code {"document": <the part>, "statement": <the statement, or null>}},
+ * so a signature with a statement is never the same text as one without; in RFC 8785. Its SHA-256 is the WebAuthn
+ * challenge the engine signed.
  *
  * <p>JCS is datum-core's {@link Jcs}, which formats numbers exactly as ECMAScript's Number::toString does (one
  * formatter shared with {@code CanonicalJson}, held to a node-generated oracle of more than 340,000 doubles and to
@@ -37,7 +38,7 @@ public final class SignedText {
      * @param envelope the envelope as delivered (under the wrapper placement, the payload)
      * @param scope the format's scope: envelope, submission or values (anything else reads as envelope, as
      *     the engine's {@code signedCanonicalOf} reads an unknown scope)
-     * @param statement the signing statement, or null for none
+     * @param statement the signing statement, or null (or empty) for none, signed as a JSON null
      * @throws IllegalArgumentException when the part has no canonical form: a number JSON cannot hold (not
      *     finite, or past a double's range), a value that is not JSON, or a string with an unpaired UTF-16
      *     surrogate (RFC 8785 calls such input invalid)
@@ -57,14 +58,14 @@ public final class SignedText {
             case "submission" -> member(unsigned, "submission");
             default -> unsigned;
         };
-        JsonNode signed = part;
-        if (statement != null) {
-            ObjectNode wrapped = JsonNodeFactory.instance.objectNode();
-            wrapped.set("document", part);
+        ObjectNode wrapped = JsonNodeFactory.instance.objectNode();
+        wrapped.set("document", part);
+        if (statement == null || statement.isEmpty()) {
+            wrapped.putNull("statement");
+        } else {
             wrapped.put("statement", statement);
-            signed = wrapped;
         }
-        return canonicalize(signed);
+        return canonicalize(wrapped);
     }
 
     /**

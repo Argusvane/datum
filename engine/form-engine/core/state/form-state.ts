@@ -171,6 +171,11 @@ export class FormStateStore {
     this.state.values[stringifyComponentPath(path)] = value;
   }
 
+  /** Removes the answer stored at a value path, its key too (an answer dropped after it was put back). */
+  public removeValue(path: ComponentPath): void {
+    delete this.state.values[stringifyComponentPath(path)];
+  }
+
   /**
    * Replaces every `collectionPath[i].field` value with the given rows, so form state
    * stays consistent with the collection runtime after a structural row op

@@ -296,7 +296,7 @@ A side cannot replay everything. The browser never runs a rule marked `run: "ser
 | `unreplayable.server` | runtime | every rule on the field runs only on the server (`run: "server"`) |
 | `unreplayable.secret` | both | the field has a `server-secret` rule; a test cannot carry the secret context without leaking it into the definition |
 | `unreplayable.browser` | kernel | a rule the form runs only in the browser (`run: "browser"`), or a calculation scoped to it |
-| `unreplayable.clientDerived` | kernel | a calculation that reads an answer the server was not sent, so the server keeps the value as sent |
+| `unreplayable.clientDerived` | kernel | a calculation that reads an answer the server keeps as sent (one reading `host.` with no host context, or running only in the browser), so its result rests on that answer |
 | `unreplayable.clock` | kernel | a rule needs the day and none was given; a scenario on a clock-reading form must `given today`, so this is rare |
 
 The skip reaches further than the field. An expectation about the run as a whole (`expect accepted`, `expect refused`, `expect no errors`, `expect submitted …`) skips when a rule that side could not replay could have decided the verdict, and the page, path, path-end, on-path, withheld and submitted expectations skip when a route reads something it could not replay, because the path it drew would not be the person's. A formula that reads an unreplayable field skips with that field's reason.

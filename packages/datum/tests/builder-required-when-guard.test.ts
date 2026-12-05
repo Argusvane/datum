@@ -154,21 +154,19 @@ describe("Required when on the Rules tab", () => {
     expect(notes[0]!.severity).toBe("warning");
   });
 
-  it("leaves it out inside a repeating section, and notes a rule already there", async () => {
+  it("offers it inside a repeating section, read per row, with no note that it is not enforced", async () => {
     const element = await mount();
     await select(element, "qty");
-    expect(await rulesOffered(element)).not.toContain("requiredWhen");
+    expect(await rulesOffered(element)).toContain("requiredWhen");
 
     await select(element, "sku");
     expect(await rulesOffered(element)).toContain("requiredWhen");
-    const notes = requiredWhenNotes(element);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]!.text).toMatch(/^Not enforced inside a repeating section:/);
+    expect(requiredWhenNotes(element)).toHaveLength(0);
   });
 });
 
 describe("a data grid and Required when", () => {
-  it("offers the grid no Required when of its own, and its fields the rule with the repeating-section note", async () => {
+  it("offers the grid no Required when of its own, and its fields the rule, read per row", async () => {
     const element = await mount();
     await select(element, "dependants");
     const offered = await rulesOffered(element);
@@ -177,13 +175,11 @@ describe("a data grid and Required when", () => {
     expect(offered).toEqual(expect.arrayContaining(["visibleWhen", "value", "defaultValue"]));
 
     await select(element, "depAge");
-    expect(await rulesOffered(element)).not.toContain("requiredWhen");
+    expect(await rulesOffered(element)).toContain("requiredWhen");
 
     await select(element, "depName");
     expect(await rulesOffered(element)).toContain("requiredWhen");
-    const notes = requiredWhenNotes(element);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]!.text).toMatch(/^Not enforced inside a repeating section:/);
+    expect(requiredWhenNotes(element)).toHaveLength(0);
   });
 });
 

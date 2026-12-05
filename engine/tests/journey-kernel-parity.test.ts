@@ -2091,7 +2091,8 @@ describe("presentations parity at the kernel: a journey that asks the form throu
       expect(outcome.errors, unknownFields).toEqual([]);
       expect(outcome.values, unknownFields).toEqual(APPLY_ABOVE);
     }
-    // A form calculation that reads one (the kernel half): unanswered here, so its result is kept as sent and listed.
+    // A form calculation that reads one (the kernel half): unanswered here, so it is worked out over
+    // the empty read, as the browser works it out, and not listed as client-derived.
     const reading = presentationRoot();
     reading.children!.content!.push({
       id: "first_month",
@@ -2110,7 +2111,7 @@ describe("presentations parity at the kernel: a journey that asks the form throu
       []
     );
     expect(calculated.values).toEqual({ ...APPLY_BELOW, first_month: 0 });
-    expect(calculated.clientDerived).toEqual(["annual_income", "first_month"]);
+    expect(calculated.clientDerived).toEqual(["annual_income"]);
   });
 
   it("a node that breaks a usability rule is ignored: the kernel judges as if it were not there", () => {
@@ -2900,7 +2901,7 @@ describe("presentations parity in the browser: the runtime's verdict is the kern
     expect(keyed.outcome.values).toEqual({ email: "a@b.co", annual_income: 1 });
   });
 
-  it("a form calculation that reads an own answer reads nothing, in the browser as in the kernel, and is listed as client-derived", async () => {
+  it("a form calculation that reads an own answer reads nothing, in the browser as in the kernel, and is worked out on both sides", async () => {
     const reading = presentationRoot();
     reading.children!.content!.push({
       id: "first_month",
@@ -2913,7 +2914,7 @@ describe("presentations parity in the browser: the runtime's verdict is the kern
     expect(result.browser.runtime.state().values).toMatchObject({ "@apply.m1": 12000, first_month: 0 });
     expect(result.browser).toMatchObject({ accepted: true, values: { ...APPLY_BELOW, first_month: 0 } });
     expect(result.outcome.values).toEqual({ ...APPLY_BELOW, first_month: 0 });
-    expect(result.outcome.clientDerived).toEqual(["annual_income", "first_month"]);
+    expect(result.outcome.clientDerived).toEqual(["annual_income"]);
   });
 
   it("two aliases on branches that exclude each other fill one field, each showing its errors on its own page", async () => {
@@ -3161,7 +3162,8 @@ describe("keep stores an unknown key unread: a forged key steers no calculation"
         []
       ).values
     ).toEqual(answered);
-    // The keys it keeps sit where they were sent; a calculation's result still comes after them.
+    // The keys it keeps sit where they were sent. The calculation reads the kept key as nothing: it
+    // is worked out over the empty read to no answer, never kept as sent.
     const withCalc = runKernel(
       {
         formId: definition.id,
@@ -3173,17 +3175,9 @@ describe("keep stores an unknown key unread: a forged key steers no calculation"
       },
       []
     );
-    expect(Object.keys(withCalc.values ?? {})).toEqual([
-      "email",
-      "@apply.m1",
-      "proof_at",
-      "proof_id",
-      "proof_box",
-      "total_at"
-    ]);
-    // Sent while unreadable here, the calculation's answer is kept as sent and listed as the browser's.
-    expect(withCalc.values?.total_at).toBe(7);
-    expect(withCalc.clientDerived).toEqual(["total_at"]);
+    expect(Object.keys(withCalc.values ?? {})).toEqual(["email", "@apply.m1", "proof_at", "proof_id", "proof_box"]);
+    expect(withCalc.values?.total_at).toBeUndefined();
+    expect(withCalc.clientDerived).toBeUndefined();
   });
 });
 

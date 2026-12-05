@@ -458,6 +458,26 @@ def _blank(ch: str) -> bool:
     return any(low <= point <= high for low, high in _BLANK_RANGES)
 
 
+# Most combining marks kept on one base character: enough for any script's real text, too few to stack ink
+# upward over the lines the agent wrote.
+_MAX_MARKS = 2
+
+
+def _fewer_marks(text: str) -> str:
+    """`text` with each run of combining marks (category M*) cut to its first _MAX_MARKS."""
+    out = []
+    run = 0
+    for ch in text:
+        if unicodedata.category(ch).startswith("M"):
+            run += 1
+            if run > _MAX_MARKS:
+                continue
+        else:
+            run = 0
+        out.append(ch)
+    return "".join(out)
+
+
 def one_line(value: Any, limit: int) -> str | None:
     """A page-supplied string flattened to one line — control characters, bidi overrides, line
     breaks and every character that renders blank become spaces, and runs of spaces one — so it
@@ -465,14 +485,27 @@ def one_line(value: Any, limit: int) -> str | None:
     if not isinstance(value, str):
         return None
     flat = "".join(" " if _blank(ch) else ch for ch in value)
-    flat = " ".join(flat.split())
+    flat = _fewer_marks(" ".join(flat.split()))
     if not flat:
         return None
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
-# Curly and other double quotation marks a page could close the dialog's quote with.
-_QUOTES = str.maketrans(dict.fromkeys("\u201c\u201d\u201e\u201f\u2033\u301d\u301e\u301f\uff02", '"'))
+# Curly and other quotation marks, and the characters drawn like them, a page could close the dialog's quote with
+# (a pair of single ones reads as a double one): each double becomes a straight double quote, each single a straight
+# apostrophe.
+_QUOTES = str.maketrans(
+    {
+        **dict.fromkeys(
+            "\u201c\u201d\u201e\u201f\u2033\u301d\u301e\u301f\uff02\u02ba\u02dd\u02ee\u05f4\u275d\u275e\u2e42\u3003",
+            '"',
+        ),
+        **dict.fromkeys(
+            "\u2018\u2019\u201a\u201b\u02bc\u05f3\u275b\u275c\uff07\u0060\u00b4",
+            "'",
+        ),
+    }
+)
 
 
 def prompt_text(origin: str, context: dict, entry: dict, signed: SignedAttributesView) -> str:

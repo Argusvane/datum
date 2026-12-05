@@ -217,7 +217,7 @@ What is hashed depends on `format.scope`, and each is written as RFC 8785 canoni
 - Its `submission` block.
 - Its `values`.
 
-With a statement, the text is `{ "document": <that part>, "statement": <the words> }`. The SHA-256 of that text is the challenge the authenticator signed.
+That part is always wrapped as `{ "document": <that part>, "statement": <the words> }`, with `"statement": null` when there are no words, so a signature with a statement is never the same text as one without. The SHA-256 of that text is the challenge the authenticator signed.
 
 ## What the server checks
 
@@ -235,7 +235,7 @@ The server rebuilds the signed bytes from the document, hashes them and checks, 
 
 - The scope the signature was made under (`envelope` unless you allow others) and, when you name one, the signing statement.
 
-The Spring Boot host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `verifyWebAuthnSubmission` runs the checks above in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document. It keeps no state: refusing a replay (the same document verified again), a counter that went backwards and a stale signature are yours to do.
+The Spring Boot host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `@argusvane/datum-submissions` refuses the first two the same way: its service keeps each signed digest under the SHA-256 of the key that signed it, and each key's counter, in a `SignatureUseStore` (see [Submissions](/submissions#signed-submissions-sent-twice)). `verifyWebAuthnSubmission` runs the checks above in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document. It keeps no state: refusing a replay (the same document verified again), a counter that went backwards and a stale signature are yours to do.
 
 ```js
 const verdicts = await verifyWebAuthnSubmission(document, {

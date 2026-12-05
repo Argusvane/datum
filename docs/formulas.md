@@ -58,16 +58,16 @@ required when the tick is set **or** the rule holds. The rule never lowers the t
 required marker follows the same reading, so a ticked field keeps its asterisk while its rule is
 false. The browser, the server sandbox and every server hold the field to it.
 
-- **Where it is read.** On a component that holds an answer of its own, outside a repeating
-  section, over the answers as they would be submitted: an answer that is hidden and excluded, or
+- **Where it is read.** On a component that holds an answer of its own, over the answers as they
+  would be submitted (inside a repeating section or a data grid, once per row: see "Rules inside
+  a row" below): an answer that is hidden and excluded, or
   on a page the journey's path skips and excludes, reads as absent, a calculation that came out
   `NaN` reads as `null` (as JSON carries it), and a hand-written `rules: null` or
   `requiredWhen: null` is no rule. The result is then subject to the field's
   `hiddenRequiredBehavior`, as the tick is.
 - **Where it is not read.** On a form root, a group, a repeating section or data grid, a button,
   static HTML, an image or a signature (their value is always empty, so the rule would refuse
-  every submission), and on any component inside a repeating section or data grid, where only the
-  tick is held, per entry. The server cannot tell a plugin's display component from a field, so a
+  every submission). The server cannot tell a plugin's display component from a field, so a
   rule there is enforced; the builder's Rules tab offers "Required when" only to a node the
   engine reads it on, and shows a rule already on any other node under a note that it is never
   enforced (a rule reading `host.` under one saying only the browser checks it).
@@ -133,7 +133,7 @@ Components in a repeating section (a data grid's rows are one, ADR 0153) are rea
 
 | Prefix | Reads |
 |---|---|
-| `row.amount` | A sibling in the same entry of the repeating section. Not read in a grid's `rules.minRows` / `rules.maxRows`: the bound belongs to the whole grid, so a `row.` read there is the warning `rule.unsupportedScope`. |
+| `row.amount` | A sibling in the same entry of the repeating section: in a rule or a calculation on a cell, the entry that cell sits in (see "Rules inside a row"). Not read in a grid's `rules.minRows` / `rules.maxRows`: the bound belongs to the whole grid, so a `row.` read there is the warning `rule.unsupportedScope`. |
 | `ancestor.total` | A field outside the current section, from inside it. |
 | `host.region` | A value the host page supplies, not an answer (`host.` reads are never replayed on a server that was not given them). |
 | `component` (or `component.x`) | The component being evaluated. |
@@ -475,12 +475,44 @@ rule, a calculation and a PDF layout's condition alike.
 
 A calculation over a section's entries (`sum(pluck(items, "amount"))`) is worked out again on the
 server like any other, after the calculations of the entries it reads, so a total over a line
-total is right on both sides. It reads the entries the submission carries. When none came and the
-section can be hidden with its answers left out, or sits on a page a journey may skip, the server
-cannot tell an empty section from one the browser withheld: it keeps the value as sent and lists
-it in `clientDerived`, as it does for a calculation over a field. A calculation inside an entry may
+total is right on both sides. It reads the entries the submission carries and judges: when none
+came, or the section is hidden with its answers left out, it reads an empty list, and the server
+works it out over that, never keeping the value as sent. A calculation inside an entry may
 read its own section (a line's share of the total, `row.amount / sum(pluck(items, "amount"))`);
 one whose result feeds back into what it sums never settles, and is refused naming the cycle.
+
+### Rules inside a row
+
+The `visibleWhen`, `enabledWhen`, `readonlyWhen` and `requiredWhen` of a component inside a
+repeating section or a data grid are read for each entry, in the browser as on the server: `row.`
+reads the entry the component sits in, `rowIndex()` and `rowCount()` its place, and `component`
+its answer there. So a cell can be shown in one row and hidden in the next
+(`{ "visibleWhen": "row.hasSecondId" }`), required only in the rows that need it
+(`{ "requiredWhen": "row.kind = \"other\"" }`), or read-only once its own row is confirmed.
+
+- **Drawn per row.** The live form, the read-only copy, a print, a PDF made in the browser and the
+  Check answers page draw each row's cell by its state in that row. A grid's column is drawn while
+  its cell shows in any row; a row where it is hidden leaves the cell empty.
+- **Submitted per row.** A cell's answer is left out of the submission (or cleared, or kept, by
+  its `hiddenValueBehavior`) only in the rows where it is hidden, and the server withholds the
+  same answers from the same rows.
+- **Required per row.** A cell is held to Required only in the rows where it shows (or says
+  hidden fields stay required) and where its tick is set or its `requiredWhen` holds for that row.
+  The server raises `required` at that row's key, as the browser does.
+- **A group in a row.** A group inside the row (a fieldset, a panel) hidden in one entry hides
+  its fields in that entry.
+- **A row with no answer** (one just added, or posted as `{}`) reads every rule with `row.` empty,
+  as the column's own state does: `row.x` reads as no answer there.
+- **Form answers too.** A rule inside a row may read the form's answers as anywhere else
+  (`requiredWhen: "needsReasons"`); it then holds in every row alike.
+- **Nested sections.** A section inside another keeps its entries at its own collection path, so
+  a cell of the inner section binds `row.` to its inner entry; the inner section's own rules read
+  no outer entry. Drawing a section inside a row is not supported (ADR 0153).
+- **Not per row.** `validWhen` is not read inside a section (the warning `rule.unsupportedScope`),
+  and a grid's `minRows` / `maxRows` belong to the whole grid.
+
+Rows are read one by one, so the cost grows with rows times the components of a row, within the
+grid's row cap.
 
 A calculation on a field inside a repeating section or a data grid is worked out for each entry,
 in the browser as on the server (ADR 0153, ADR 0142): `row.` reads that entry, `rowIndex()` is the
@@ -571,9 +603,12 @@ a form that has a journey. A form with no readable journey gets the form-level p
 A visibility the server cannot replay (it reads `host.`, runs `browser`, or reads a clock with no
 day) does not make the server demand the field: its requiredness is dropped, the node stays
 visible for the other checks, and the outcome's `visibilitySkipped` lists it (ADR 0142). A
-calculation whose optional, never-hidden input is missing is worked out over the empty answer, and
-a forged sent value is replaced (`recalculated`); only an input that may have been withheld keeps
-the value as sent. A `value` rule on a field inside a repeating section runs for each entry, with
+calculation reads only the answers that are submitted and judged, in the browser and on the server
+alike: an answer hidden and left out of the submission (or cleared), or on a page the journey's
+path skips, counts as empty, and so does an input the submission does not carry. The server
+always works a calculation out again and replaces a sent value that differs (`recalculated`); it
+keeps one as sent (and lists it in `clientDerived`) only when it cannot replay the rule at all: it
+reads `host.` with no host context, runs `browser`, or reads the clock with no day. A `value` rule on a field inside a repeating section runs for each entry, with
 `row.` reading that entry, `rowIndex()` and `rowCount()`.
 
 **The fold's results ride in the outcome when asked.** A host that sets the

@@ -2044,9 +2044,6 @@
   "engine/form-engine/validation/wasm/kernel/fold.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "no-useless-assignment": {
-      "count": 2
     }
   },
   "engine/form-engine/validation/wasm/kernel/form-test-op.ts": {
@@ -2068,11 +2065,6 @@
       "count": 12
     },
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/validation/wasm/kernel/rules.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },

@@ -17,7 +17,6 @@ import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   kernelEvaluateExpression,
   kernelExprReadPaths,
-  kernelExprReadScopedPath,
   kernelExprReadsClock,
   kernelExprReadsHost,
   type RuleEvaluationContext
@@ -27,18 +26,20 @@ import {
   kernelOwn,
   kernelCompiledRule,
   kernelRuleSkipped,
-  kernelFoldInSection,
   kernelRekeyById,
   kernelJsonAnswers,
   kernelJsonValue,
-  kernelFoldHoldsOwnAnswer
+  kernelFoldHoldsOwnAnswer,
+  kernelFoldRowStateOf,
+  type KernelFoldRow
 } from "../../../core/state/submittable-fold.js";
 import type { EffectiveNodeState, SemanticNodeState } from "../../../core/state/effective-state.js";
-import { kernelBaseSemanticState, kernelReadEnum, kernelReadFlag } from "../../../core/state/semantic-state.js";
+import { kernelBaseSemanticState } from "../../../core/state/semantic-state.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import { kernelCalculationInput, kernelFindCalculationCycle } from "../../../rules/dependencies/calculation-cycle.js";
 import { kernelCollectionPathOf, kernelClaimsData, kernelTreeIndex, kernelValuePaths } from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
+import { kernelTreeReadsRow } from "../../../core/expressions/compile.js";
 import { kernelRowFields, kernelRowIndexes, kernelRowValues } from "./field-constraints.js";
 import { kernelStableStringify } from "./serialization.js";
 import type { KernelEvaluation } from "../portable-kernel.js";
@@ -62,7 +63,9 @@ export function kernelMarkRule(evaluation: KernelEvaluation | undefined, compone
  * the server supplied one (`evaluation.hostContext`); without it, no rule reading `host.` gets
  * this far. One builder for every rule the kernel evaluates —
  * {@link kernelResolveSemanticState} and {@link kernelRuleRequired} — so their readings cannot
- * drift.
+ * drift. With `row` (the fold's per-entry reading of a node inside a repeating section), the
+ * entry's answers under `row.`, its place for `rowIndex()` / `rowCount()`, and the node's own
+ * answer at its key in that entry, as the browser's `ruleContext` reads the same row.
  */
 export function kernelRuleContext(
   node: ComponentNode,
@@ -70,7 +73,8 @@ export function kernelRuleContext(
   pathValues: Record<string, unknown>,
   pathOf: Record<string, string>,
   parentOf: Record<string, string>,
-  evaluation?: KernelEvaluation
+  evaluation?: KernelEvaluation,
+  row?: KernelFoldRow
 ): RuleEvaluationContext {
   const ancestorValues = kernelRecord() as Record<string, unknown>;
   let parent = kernelOwn(parentOf, node.id);
@@ -78,11 +82,22 @@ export function kernelRuleContext(
     ancestorValues[parent] = kernelOwn(pathValues, kernelOwn(pathOf, parent) ?? parent);
     parent = kernelOwn(parentOf, parent);
   }
+  let componentValue: unknown;
+  if (row === undefined) {
+    componentValue = kernelOwn(pathValues, kernelOwn(pathOf, node.id) ?? node.id);
+  } else if (row.key !== undefined) {
+    componentValue = kernelOwn(pathValues, row.key);
+  }
   const context: RuleEvaluationContext = {
     values: idValues,
-    componentValue: kernelOwn(pathValues, kernelOwn(pathOf, node.id) ?? node.id),
+    componentValue,
     ancestorValues
   };
+  if (row !== undefined) {
+    context.rowValues = row.values;
+    context.rowIndex = row.index;
+    context.rowCount = row.count;
+  }
   if (evaluation !== undefined && evaluation.today !== undefined) {
     context.today = evaluation.today;
   }
@@ -104,7 +119,8 @@ export function kernelRuleContext(
 /**
  * Mirrors `RulesSemanticStateResolver` (runtime/browser/runtime-orchestrator.ts): the node's
  * configuration flags, then its `visibleWhen` / `enabledWhen` / `readonlyWhen` over the same
- * rule context the browser builds ({@link kernelRuleContext}).
+ * rule context the browser builds ({@link kernelRuleContext}), for one entry of a section when
+ * the fold hands a `row`.
  *
  * One difference, by necessity: a rule that reads a `host.` path is left unevaluated, and the
  * node keeps its configured state for that rule, unless the server supplied a host context of its
@@ -121,7 +137,8 @@ export function kernelResolveSemanticState(
   pathValues: Record<string, unknown>,
   pathOf: Record<string, string>,
   parentOf: Record<string, string>,
-  evaluation?: KernelEvaluation
+  evaluation?: KernelEvaluation,
+  row?: KernelFoldRow
 ): SemanticNodeState {
   const state = kernelBaseSemanticState(node);
   const rules = node.rules;
@@ -130,7 +147,7 @@ export function kernelResolveSemanticState(
   }
   const today = evaluation !== undefined ? evaluation.today : undefined;
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
-  const context = kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation);
+  const context = kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation, row);
   const visibleWhen = kernelCompiledRule(rules.visibleWhen);
   if (
     visibleWhen !== undefined &&
@@ -176,7 +193,8 @@ export function kernelRuleRequired(
   pathValues: Record<string, unknown>,
   pathOf: Record<string, string>,
   parentOf: Record<string, string>,
-  evaluation?: KernelEvaluation
+  evaluation?: KernelEvaluation,
+  row?: KernelFoldRow
 ): boolean {
   // By truthiness, as every rule is read: a hand-written `rules: null` or `requiredWhen: null` is no rule.
   const source = node.rules ? node.rules.requiredWhen : undefined;
@@ -196,7 +214,8 @@ export function kernelRuleRequired(
   }
   kernelMarkRule(evaluation, node.id, "requiredWhen");
   return (
-    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation)) === true
+    kernelEvaluateExpression(rule, kernelRuleContext(node, idValues, pathValues, pathOf, parentOf, evaluation, row)) ===
+    true
   );
 }
 
@@ -298,79 +317,6 @@ export function kernelCollectionOwners(index: {
 }
 
 /**
- * Whether an unanswered read of a calculation might have been an answer the browser held and
- * the submission left out, so the server cannot tell "the person
- * left it empty" from "the browser read it and withheld it". Only then is the calculation taken
- * on trust. `read` names a component by id. It is a withheld read when it names no data-holding
- * component of this form (a `host.` path, a collection path that is not the section's id, an entry's `row.`
- * field, a name nothing owns), when the component sits in a repeating section, when a journey
- * runs (a page the path skips drops its answers, by default excluded), or when the component can
- * be hidden (`hidden`, or a `visibleWhen`, on it or an ancestor) and does not say a hidden answer is
- * kept and sent (`hiddenValueBehavior: "retain"`; by default it is left out of the submission). A component the journey's path
- * is known to skip (`offPath`, the fold's own placement of it) is no
- * longer a maybe: withheld for certain, its read is the empty operand; one on the path is judged
- * as a form without a journey judges it. Any other component, optional
- * or required, never hidden or one whose hidden answer is retained, is an input the browser
- * would have sent had it held an answer: its absence is the person's, and the calculation is
- * worked out over the empty operand, as the browser worked it out. A section named by its id is
- * judged as a component is, its empty list of entries the unanswered read.
- */
-export function kernelReadMayBeWithheld(
-  read: string,
-  index: { order: string[]; nodeById: Record<string, ComponentNode>; parentOf: Record<string, string> },
-  journeyed: boolean,
-  offPath?: Record<string, true>
-): boolean {
-  const node = kernelOwn(index.nodeById, read);
-  if (node === undefined || !kernelClaimsData(node) || kernelFoldInSection(read, index.nodeById, index.parentOf)) {
-    return true;
-  }
-  if (journeyed) {
-    // Before the fold has placed anything (`offPath` absent) any component under a journey might
-    // have been left out. Once it has, a component only on pages the path skips is withheld for
-    // certain: the calculation is worked out over the empty operand, as the
-    // browser's is over the settled view. Any other component is the form's own kind of input:
-    // on the path and never hidden, its absence is the person's, and the
-    // calculation is worked out over it; only one that can be hidden and excluded stays a maybe.
-    if (offPath === undefined) {
-      return true;
-    }
-    if (kernelOwn(offPath, read) === true) {
-      return false;
-    }
-  }
-  // Only a component whose hidden answer is kept and sent cannot have been withheld: one that says
-  // `retain`, or says nothing and asks to be required or validated while hidden (the default of
-  // `computeEffectiveNodeState`). By default a hidden answer is left out of the submission.
-  const behavior = kernelReadEnum(node.configuration, "hiddenValueBehavior", [
-    "retain",
-    "clear",
-    "exclude-from-submission"
-  ]);
-  if (
-    behavior === "retain" ||
-    (behavior === undefined &&
-      (kernelReadEnum(node.configuration, "hiddenRequiredBehavior", ["required", "not-required"]) === "required" ||
-        kernelReadEnum(node.configuration, "hiddenValidationBehavior", ["validate", "skip"]) === "validate"))
-  ) {
-    return false;
-  }
-  let current: string | undefined = read;
-  while (current !== undefined) {
-    const one = kernelOwn(index.nodeById, current);
-    if (
-      one !== undefined &&
-      (kernelReadFlag(one.configuration, "hidden") ||
-        (one.rules !== undefined && one.rules !== null && Boolean(one.rules.visibleWhen)))
-    ) {
-      return true;
-    }
-    current = kernelOwn(index.parentOf, current);
-  }
-  return false;
-}
-
-/**
  * The calculations (`rules.value`) worked out again from what was submitted, before the fold
  * reads them: the browser's `RuntimeOrchestrator.runValueRules`, defaults aside. A
  * calculated answer is not one the person gave. Taken as sent, a forged one could hide a
@@ -379,22 +325,17 @@ export function kernelReadMayBeWithheld(
  * fixpoint, and its result laid over the submitted one: the fold, the conditions, the checks
  * and the returned values all read the server's own result.
  *
- * A calculation keeps its submitted value where the server cannot reproduce the browser's:
- * - it reads `host.` and the server supplied no host context (with one, it is worked out against
- *   it, a key the context lacks reading as no answer); or its `run` is `browser` — the author
- *   asked the server not to replay it; or it reads the clock and the context gave no day
- *   (`kernelRuleSkipped`);
- * - one of its reads comes back `undefined` and the answer might have been withheld
- *   ({@link kernelReadMayBeWithheld}) — an answer the server was not sent, maybe one the browser
- *   read while it was hidden and excluded (calculations read the stored answers). A read that
- *   cannot have been withheld (an optional input never hidden, or one whose hidden answer is
- *   retained) is the person's own empty answer, and the calculation is worked out over it as
- *   the browser worked it out (omitting an optional input cannot turn a forged
- *   result into a trusted one). A read of another calculation this side works out is answered all the same: its answer is
- *   whatever this side worked out, no answer included (arithmetic over a missing operand or by
- *   zero is `undefined`, never `NaN`), so `coalesce(ratio, 0)` is reproduced over a `ratio` that
- *   came to nothing;
- * - it is, or sits inside, a repeating section — entries are not computed one by one here.
+ * A calculation is always worked out here, never taken as sent: its inputs are the answers it
+ * is handed, which {@link kernelFoldSubmission} trims to those submitted and judged (an answer
+ * hidden and excluded, or on a page the path skips, is no input: it counts as empty, as it does
+ * in the browser, whose calculations read the same submittable view). A read that comes back
+ * `undefined` is the empty operand whatever the reason it is empty — never a reason to trust the
+ * sent value (arithmetic over a missing operand or by zero is `undefined`, never `NaN`, so
+ * `coalesce(credit, 0)` is reproduced over a `credit` left out). It keeps its submitted value
+ * only where the server cannot replay the rule at all: it reads `host.` and the server
+ * supplied no host context (with one, it is worked out against it, a key the context lacks
+ * reading as no answer); or its `run` is `browser` — the author asked the server not to replay
+ * it; or it reads the clock and the context gave no day (`kernelRuleSkipped`).
  *
  * A calculation on a node that holds no data (a button, static HTML, a plain group) is not
  * worked out at all: such a node defines no key ({@link kernelKnownKeyShapes}), so
@@ -409,8 +350,7 @@ export function kernelReadMayBeWithheld(
  * value paths whose answer changed, in document order; the records are prototype-free.
  *
  * `unreproduced` lists the value paths of the calculations kept as sent while a value
- * was there — one that reads `host.`, one a read of which came back unanswered in the last
- * pass — in document order: answers worked out in the browser that this side took on trust
+ * was there — one this side cannot replay (`kernelRuleSkipped`) — in document order: answers worked out in the browser that this side took on trust
  * ({@link kernelClientDerived}). A kept `null` (JSON's spelling of a calculation that came to
  * nothing) is no value.
  *
@@ -419,19 +359,17 @@ export function kernelReadMayBeWithheld(
  * rule is evaluated with `row.` reading that entry's answers (keyed as the entry keys them,
  * `address.city` under a container), `rowIndex()` the entry's 1-based position among those
  * submitted and `rowCount()` how many there are, and its result laid over the entry's own key,
- * so a forged `items[0].total` is replaced. A result in `recalculated`, an entry's calculation
- * taken on trust (it reads `host.`, runs in the browser, or reads an answer the entry lacks) in
- * `unreproduced`, both by the entry's key. The entries are
+ * so a forged `items[0].total` is replaced, a cell the entry lacks read as empty. A result in
+ * `recalculated`, an entry's calculation taken on trust (it reads `host.` with no host context,
+ * or runs in the browser) in `unreproduced`, both by the entry's key. The entries are
  * read from the values as they came, so an entry a calculation alone would create does not
  * exist: an entry is one the person submitted a field of.
  *
  * A calculation that names a section (`sum(pluck(items, "total"))`) reads its entries as one list
  * (`kernelSectionEntries`, as the browser does), each entry's results as this side worked them
  * out, and is worked out again like any other. It runs after the calculations of the section's
- * entries, and a cycle through them is named as one. A section with no entry is
- * an unanswered read: when its entries might have been withheld (the section can be hidden and
- * excluded, or a journey may skip it), the calculation is kept as sent, as for a field. A
- * dotted read into a section (`sum(items.total)`) names no answer and is kept as sent.
+ * entries, and a cycle through them is named as one. A section with no entry is an empty list.
+ * A dotted read into a section (`sum(items.total)`) names no answer and reads as empty.
  */
 export function kernelRecomputeCalculations(
   root: ComponentNode,
@@ -440,9 +378,7 @@ export function kernelRecomputeCalculations(
   pathOf: Record<string, string>,
   idsByPath: Record<string, string[]>,
   evaluation?: KernelEvaluation,
-  journeyed?: boolean,
-  prepared?: KernelPrepared,
-  offPath?: Record<string, true>
+  prepared?: KernelPrepared
 ): {
   values: Record<string, unknown>;
   recalculated: string[];
@@ -451,8 +387,6 @@ export function kernelRecomputeCalculations(
   cycle?: string[];
   /** Every path a worked-out calculation reads; absent when there is none. */
   reads?: Record<string, true>;
-  /** True when the last pass kept a calculation as sent because a read came back unanswered. */
-  deferred?: boolean;
   /** The value paths this side worked out (a calculation whose reads were all answered); absent when there is none. */
   workedOut?: Record<string, true>;
 } {
@@ -471,16 +405,10 @@ export function kernelRecomputeCalculations(
   const kept: ComponentNode[] = [];
   /** The fields of a repeating section among `kept`: where their entries keep them. */
   const rowOf = kernelRecord() as Record<string, { collection: string; suffix: string }>;
-  /** `row.<key>` reads that name a calculation worked out in the entry: answered whatever the result. */
-  const rowCalculated = kernelRecord() as Record<string, Record<string, true>>;
   const rowCollections = kernelRecord() as Record<string, true>;
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
   // Collection path -> section id: the rules read each section's entries as a list under its id.
   const owners = kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index));
-  const sections = kernelRecord() as Record<string, true>;
-  for (const collection of Object.keys(owners)) {
-    sections[owners[collection] as string] = true;
-  }
   /** Section id -> the calculations of its entries' fields: what a read of the section reads. */
   const members = kernelRecord() as Record<string, string[]>;
   for (const id of index.order) {
@@ -518,9 +446,6 @@ export function kernelRecomputeCalculations(
       ) {
         calculated.push(node);
         if (rowField !== undefined) {
-          const named = kernelOwn(rowCalculated, rowField.collection) ?? kernelRecord();
-          named["row." + rowField.suffix.slice(1)] = true;
-          rowCalculated[rowField.collection] = named;
           const section = kernelOwn(owners, rowField.collection);
           if (section !== undefined) {
             const list = kernelOwn(members, section) ?? [];
@@ -620,8 +545,6 @@ export function kernelRecomputeCalculations(
   for (const key of Object.keys(values)) {
     working[key] = values[key];
   }
-  // The calculations the last pass could not work out, by the value path of the answer: a read came back unanswered.
-  let unanswered = kernelRecord() as Record<string, true>;
   let converged = calculated.length === 0;
   /** The calculations that changed in the last pass: what is named when no static cycle is. */
   let lastChanged: string[] = [];
@@ -630,7 +553,6 @@ export function kernelRecomputeCalculations(
   for (let pass = 0; pass <= calculated.length + 1 && !converged; pass += 1) {
     let changed = false;
     lastChanged = [];
-    unanswered = kernelRecord() as Record<string, true>;
     // Rules read values by component id, as of the start of the pass; a node's own answer and
     // its ancestors' as they stand — the browser's contexts. Each as the envelope carries it:
     // a calculation reading another that came to nothing reads undefined, as the
@@ -690,34 +612,6 @@ export function kernelRecomputeCalculations(
         if (evaluation !== undefined && evaluation.regexCache !== undefined) {
           context.regexCache = evaluation.regexCache;
         }
-        // Where reproducibility is decided: every path the calculation reads must come back
-        // answered from the context, which holds the answers by component id and the node's own
-        // and ancestors' values (and an entry's, under `row.`), or name another calculation
-        // this side works out: that one's answer is known here whatever it is, no answer
-        // included, so `coalesce(ratio, 0)` over a `ratio` divided by a missing or zero
-        // household is worked out again, not taken on trust.
-        // A read of a repeating section (`lines` in `sum(pluck(lines, "price"))`) is its entries
-        // as one list; a section with no entry is unanswered, for its entries may have been
-        // withheld as a field's answer may.
-        let reproducible = true;
-        const named = rowField !== undefined ? kernelOwn(rowCalculated, rowField.collection) : undefined;
-        for (const read of kernelExprReadPaths(expression)) {
-          const got = kernelExprReadScopedPath(read, context);
-          if (
-            (got === undefined || (Array.isArray(got) && got.length === 0 && kernelOwn(sections, read) === true)) &&
-            !(hostKnown && read.indexOf("host.") === 0) &&
-            kernelOwn(calculatedById, read) !== true &&
-            (named === undefined || kernelOwn(named, read) !== true) &&
-            kernelReadMayBeWithheld(read, index, journeyed === true, offPath)
-          ) {
-            reproducible = false;
-            break;
-          }
-        }
-        if (!reproducible) {
-          unanswered[rowField !== undefined ? path : node.id] = true;
-          continue;
-        }
         kernelMarkRule(evaluation, node.id, "value");
         const next = kernelEvaluateExpression(expression, context);
         if (kernelStableStringify(next) === kernelStableStringify(kernelOwn(working, path))) {
@@ -774,9 +668,7 @@ export function kernelRecomputeCalculations(
         rowField !== undefined
           ? rowField.collection + "[" + entry + "]" + rowField.suffix
           : (kernelOwn(pathOf, node.id) ?? node.id);
-      if (kernelOwn(unanswered, rowField !== undefined ? path : node.id) !== true) {
-        workedOut[path] = true;
-      }
+      workedOut[path] = true;
       if (
         kernelOwn(recalculatedSeen, path) !== true &&
         kernelStableStringify(kernelOwn(working, path)) !== kernelStableStringify(kernelOwn(values, path))
@@ -802,7 +694,7 @@ export function kernelRecomputeCalculations(
       if (value === undefined || value === null || kernelOwn(unreproducedSeen, path) === true) {
         continue;
       }
-      if (kernelOwn(unanswered, rowField !== undefined ? path : node.id) === true || skipped) {
+      if (skipped) {
         unreproducedSeen[path] = true;
         unreproduced.push(path);
       }
@@ -815,7 +707,6 @@ export function kernelRecomputeCalculations(
     converged: boolean;
     cycle?: string[];
     reads: Record<string, true>;
-    deferred: boolean;
     workedOut: Record<string, true>;
   } = {
     values: working,
@@ -823,7 +714,6 @@ export function kernelRecomputeCalculations(
     unreproduced,
     converged,
     reads,
-    deferred: Object.keys(unanswered).length > 0,
     workedOut
   };
   if (cycle !== undefined) {
@@ -835,9 +725,13 @@ export function kernelRecomputeCalculations(
 /**
  * The answers sent for locked components that are not the answers the form holds there: a
  * component the settled fold reads as disabled or read-only (`configuration.disabled` /
- * `readonly`, `rules.enabledWhen` / `readonlyWhen`, or an ancestor's) whose answer is submitted,
- * that holds an answer of its own outside any repeating section, is no calculation (those are
- * worked out again) and has a `rules.defaultValue`. The person cannot change such an answer, so
+ * `readonly`, `rules.enabledWhen` / `readonlyWhen`, or an ancestor's) whose answer is submitted
+ * (not hidden with `hiddenValueBehavior: "clear"`, which submits none), that holds an answer of
+ * its own, is no calculation (those are worked out again) and has a `rules.defaultValue`. A field
+ * of a repeating section's entries is held entry by entry: each entry the values carry
+ * (`kernelRowIndexes`) that the entry's own state (`rows`, the fold's per-entry states, else the
+ * field's state) locks and submits holds its own copy of the default at its own key
+ * (`items[0].unit`), unless the default itself reads the entry (`row.`, `rowIndex()`). The person cannot change such an answer, so
  * the browser submits the default it seeded, and anything else was not typed into the form.
  *
  * Only a default that reads neither an answer nor the clock is held to here: a literal, or one
@@ -858,19 +752,17 @@ export function kernelLockedAnswers(
   values: Record<string, unknown>,
   effective: Record<string, EffectiveNodeState>,
   evaluation?: KernelEvaluation,
-  prepared?: KernelPrepared
+  prepared?: KernelPrepared,
+  rows?: Record<string, Record<string, EffectiveNodeState>>
 ): Array<{ componentId: string; path: string; expected: unknown }> {
   const found: Array<{ componentId: string; path: string; expected: unknown }> = [];
   const index = kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root));
   const pathOf = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
+  const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
     if (node === undefined || id === root.id || !node.rules || node.rules.value || !kernelFoldHoldsOwnAnswer(node)) {
-      continue;
-    }
-    const state = kernelOwn(effective, id);
-    if (state === undefined || !state.submitValue || (!state.disabled && !state.readonly)) {
       continue;
     }
     const source: unknown = node.rules.defaultValue;
@@ -897,25 +789,54 @@ export function kernelLockedAnswers(
       inSection = ancestor !== undefined && ancestor.collection !== undefined;
       parent = kernelOwn(index.parentOf, parent);
     }
-    if (inSection) {
+    // A field of a repeating section's entries is held entry by entry, at each entry's key, by
+    // that entry's state; one nested deeper (a bracketed path), or whose default reads the
+    // entry, is not held at all.
+    const rowField = inSection ? kernelOwn(rowFields, id) : undefined;
+    if (inSection && (rowField === undefined || kernelTreeReadsRow(expression))) {
       continue;
     }
-    kernelMarkRule(evaluation, id, "defaultValue");
-    const context = kernelRuleContext(
-      node,
-      kernelRecord() as Record<string, unknown>,
-      kernelRecord() as Record<string, unknown>,
-      pathOf,
-      index.parentOf,
-      evaluation
-    );
-    const expected = kernelJsonValue(kernelEvaluateExpression(expression, context));
-    const path = kernelOwn(pathOf, id) ?? id;
-    const sent = kernelJsonValue(kernelOwn(values, path));
-    const held = expected === null ? undefined : expected;
-    const given = sent === null ? undefined : sent;
-    if (kernelStableStringify(given) !== kernelStableStringify(held)) {
-      found.push({ componentId: id, path, expected: held });
+    let paths: string[];
+    if (rowField !== undefined) {
+      const collections = kernelRecord() as Record<string, true>;
+      collections[rowField.collection] = true;
+      paths = (kernelOwn(kernelRowIndexes(values, collections), rowField.collection) ?? []).map(function (
+        entry: number
+      ): string {
+        return rowField.collection + "[" + entry + "]" + rowField.suffix;
+      });
+    } else {
+      paths = [kernelOwn(pathOf, id) ?? id];
+    }
+    let held: unknown;
+    let worked = false;
+    for (const path of paths) {
+      const state =
+        (rowField !== undefined ? kernelFoldRowStateOf(rows, path, id) : undefined) ?? kernelOwn(effective, id);
+      // A field hidden with `hiddenValueBehavior: "clear"` submits no answer, whatever its lock:
+      // the browser clears it, so there is nothing to hold.
+      if (state === undefined || !state.submitValue || state.clearValue || (!state.disabled && !state.readonly)) {
+        continue;
+      }
+      if (!worked) {
+        worked = true;
+        kernelMarkRule(evaluation, id, "defaultValue");
+        const context = kernelRuleContext(
+          node,
+          kernelRecord() as Record<string, unknown>,
+          kernelRecord() as Record<string, unknown>,
+          pathOf,
+          index.parentOf,
+          evaluation
+        );
+        const expected = kernelJsonValue(kernelEvaluateExpression(expression, context));
+        held = expected === null ? undefined : expected;
+      }
+      const sent = kernelJsonValue(kernelOwn(values, path));
+      const given = sent === null ? undefined : sent;
+      if (kernelStableStringify(given) !== kernelStableStringify(held)) {
+        found.push({ componentId: id, path, expected: held });
+      }
     }
   }
   return found;
@@ -930,7 +851,6 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelRuleValid,
   kernelRuleRowBound,
   kernelCollectionOwners,
-  kernelReadMayBeWithheld,
   kernelRecomputeCalculations,
   kernelLockedAnswers
 ];

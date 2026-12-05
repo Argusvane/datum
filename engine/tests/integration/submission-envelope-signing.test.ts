@@ -173,9 +173,11 @@ describe("signing by name and the signing format", () => {
       trigger: { componentId: "send" },
       format: { scope: "envelope", placement: "embedded" }
     });
-    // The canonical the provider saw is the envelope without signatures, sorted.
+    // The canonical the provider saw is the envelope without signatures, sorted, wrapped as {document, statement}.
     const { signatures: _s, ...unsigned } = result.canonicalSubmission!;
-    expect((seen[0] as { canonical: string }).canonical).toBe(serializeCanonicalSubmission(unsigned));
+    expect((seen[0] as { canonical: string }).canonical).toBe(
+      `{"document":${serializeCanonicalSubmission(unsigned)},"statement":null}`
+    );
     expect((seen[0] as { canonical: string }).canonical).not.toContain("signatures");
   });
 
@@ -262,7 +264,7 @@ describe("signing by name and the signing format", () => {
       digest: "sha-256",
       canonicalization: "jcs"
     });
-    expect(seen[0]).toBe(JSON.stringify(wrapped.canonicalSubmission!.submission.values));
+    expect(seen[0]).toBe(JSON.stringify({ document: wrapped.canonicalSubmission!.submission.values, statement: null }));
     // Per call: the submission block, embedded.
     const embedded = await runtime.submit("signed", clientCtx(), {
       signing: { scope: "submission", placement: "embedded" }
@@ -274,7 +276,12 @@ describe("signing by name and the signing format", () => {
       digest: "sha-256",
       canonicalization: "jcs"
     });
-    expect(seen[1]).toBe(JSON.stringify({ locale: "en", values: embedded.canonicalSubmission!.submission.values }));
+    expect(seen[1]).toBe(
+      JSON.stringify({
+        document: { locale: "en", values: embedded.canonicalSubmission!.submission.values },
+        statement: null
+      })
+    );
     // Submission handlers see the wrapper document beside the envelope.
     const contexts: unknown[] = [];
     const handlers = new SubmissionHandlerRegistry();
@@ -336,7 +343,7 @@ describe("signing by name and the signing format", () => {
     await runtime.submit("signed", clientCtx(), { signing: { statement: "Other words." } });
     expect(seen[1]?.canonical).toContain('"statement":"Other words."');
     const bare = await runtime.submit("signed", clientCtx(), { signing: { statement: "" } });
-    expect(seen[2]?.canonical).toBe('{"name":"Ada"}');
+    expect(seen[2]?.canonical).toBe('{"document":{"name":"Ada"},"statement":null}');
     expect(seen[2]?.statement).toBeUndefined();
     expect(bare.signatures?.[0]?.statement).toBeUndefined();
   });

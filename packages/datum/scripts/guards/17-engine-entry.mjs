@@ -70,7 +70,9 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // Raised to 322 for the fixed locked defaults put back while a field is locked, the drop of a
 // wrong-shaped draft or prefill answer, the row-scoped hidden-value policy and the choice-shape check
 // (318.7 KB measured), plus 3 KB.
-export const budgets = { "datum-engine.js": 322 };
+// Raised to 330 for rules read per row, calculations from judged answers, locked cells held per entry and
+// the wrong-shape check per row cell and choice (326.5 KB measured), plus 3 KB, rounded up.
+export const budgets = { "datum-engine.js": 330 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";
