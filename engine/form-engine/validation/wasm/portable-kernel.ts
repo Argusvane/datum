@@ -231,7 +231,6 @@ import {
   kernelRuleValid,
   kernelRuleRowBound,
   kernelCollectionOwners,
-  kernelReadMayBeWithheld,
   kernelRecomputeCalculations,
   kernelLockedAnswers,
   KERNEL_RULE_FUNCTIONS
@@ -244,7 +243,6 @@ export {
   kernelRuleValid,
   kernelRuleRowBound,
   kernelCollectionOwners,
-  kernelReadMayBeWithheld,
   kernelRecomputeCalculations,
   kernelLockedAnswers
 };
@@ -610,6 +608,12 @@ export interface KernelOutcome {
    * requiredness not applying), by id; a component not listed passes every error. Present only when there is one and the fold ran.
    */
   effectiveState?: Record<string, EffectiveNodeState>;
+  /**
+   * The fold's per-entry states of the nodes inside a section it read per entry (`fold.rows`):
+   * an error at an entry's key is judged by these ({@link kernelErrorPassesFold}). Present only
+   * when there is one and the fold ran.
+   */
+  effectiveRowState?: Record<string, Record<string, EffectiveNodeState>>;
   /** The judged values of a run that blocked, which carries no `values`. */
   submittable?: Record<string, unknown>;
   /** The journey's path, when the context carried a journey. */
@@ -1160,6 +1164,8 @@ export function runKernel(
   }
 
   let effective: Record<string, EffectiveNodeState> | undefined;
+  /** Each entry's states of the nodes the fold read per entry (`fold.rows`). */
+  let effectiveRows: Record<string, Record<string, EffectiveNodeState>> | undefined;
   // Calculations that do not settle: no one stored value to judge, refused below.
   let unsettledCalculations: string[] | undefined;
   let clientDerived: string[] = [];
@@ -1235,7 +1241,7 @@ export function runKernel(
     // Answers on locked components that are not the form's: refused, or under `reset` put back
     // to the form's and folded again, so no rule reads the answer that was sent. One that is
     // still not the form's after that (a reset that unlocked or locked another) is refused.
-    let locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared);
+    let locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared, fold.rows);
     if (locked.length > 0 && context.lockedAnswers === "reset") {
       const reset: Record<string, unknown> = kernelRecord() as Record<string, unknown>;
       for (const key of Object.keys(values)) {
@@ -1255,7 +1261,7 @@ export function runKernel(
       });
       values = reset;
       fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
-      locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared);
+      locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared, fold.rows);
     }
     for (const entry of locked) {
       errors.push({
@@ -1274,6 +1280,7 @@ export function runKernel(
       });
     }
     effective = fold.effective;
+    effectiveRows = fold.rows;
     foldTrace = fold.trace;
     clientDerived = fold.clientDerived;
     clockDependent = fold.clockDependent;
@@ -1376,6 +1383,8 @@ export function runKernel(
       riskyPatterns: context.riskyPatterns,
       prepared,
       invalidBy: fold.invalid,
+      rowStates: fold.rows,
+      rowRequiredBy: fold.rowRequired,
       emptyRows,
       rowBoundsBy: fold.rowBounds,
       translations: context.translations,
@@ -1503,8 +1512,11 @@ export function runKernel(
       throw new Error("validator " + (index + 1) + " " + fault);
     }
     const folded = effective;
+    const foldedRows = effectiveRows;
     const kept =
-      folded !== undefined ? result.errors.filter((error) => kernelErrorPassesFold(error, folded)) : result.errors;
+      folded !== undefined
+        ? result.errors.filter((error) => kernelErrorPassesFold(error, folded, foldedRows))
+        : result.errors;
     // Only `warning` and `info` let a submission through; a severity nobody defined (a typo, a
     // number) is an error.
     for (const error of kept) {
@@ -1593,6 +1605,13 @@ export function runKernel(
     }
     if (Object.keys(state).length > 0) {
       outcome.effectiveState = state;
+    }
+    if (effectiveRows !== undefined && Object.keys(effectiveRows).length > 0) {
+      const rowState: Record<string, Record<string, EffectiveNodeState>> = {};
+      for (const entry of Object.keys(effectiveRows)) {
+        rowState[entry] = { ...(effectiveRows[entry] as Record<string, EffectiveNodeState>) };
+      }
+      outcome.effectiveRowState = rowState;
     }
     if (outcome.values === undefined) {
       outcome.submittable = { ...values };

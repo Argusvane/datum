@@ -29,9 +29,10 @@ const EAGER = ["datum-pdf", "datum-plain"];
 
 // datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 
-// The renderer's PDF service chunk carries the theme and layout logic: measured 88.1 KB, plus 2 KB,
+// The renderer's PDF service chunk carries the theme and layout logic: measured 91.4 KB (with the cut of
+// unlisted choice labels, expression results and template sources to limits.answerChars), plus 2 KB,
 // rounded up. It equals FORM_PDF_CHUNK_BUDGET_KB in check-bundles.mjs, which must be raised to match.
-const PDF_SERVICE_CHUNK_BUDGET_KB = 91;
+const PDF_SERVICE_CHUNK_BUDGET_KB = 94;
 
 export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourcesOf, coreOf }) {
   const entry = entryText("datum-form.js");

@@ -12,8 +12,10 @@ import type { FormValues } from "./form-state.js";
  *
  * Keys with no matching effective state are passed through unchanged. Nested / collection
  * path keys (`foo[0].bar`) are judged, while their section shows, by the field `rowFieldOf`
- * names for them (a cell hidden by `hidden` or its own `visibleWhen` is left out of every row,
- * as the screen draws it hidden in every row), else by the repeating section
+ * names for them — by its state in that entry when `rowStateOf` has one (a cell whose
+ * `visibleWhen` reads `row.` is left out only of the rows it is hidden in, as the screen draws
+ * it), else by the field's own state (a cell hidden by `hidden` is left out of every row) — else
+ * by the repeating section
  * `collectionOwnerOf` names for them — wherever its `collectionPath` puts its entries — else by
  * their leading segment. The order — owner, key as an id, row field, section, leading segment —
  * is the submittable fold's (`kernelApplyValuePolicy`), so the browser leaves out exactly what
@@ -40,7 +42,13 @@ export function applyHiddenValuePolicy(
    * The field inside a repeating section an entry's key holds the answer of (the runtime
    * orchestrator's `rowFieldOf`): `items[0].b` to `b`. Omit and an entry is judged by its section.
    */
-  rowFieldOf?: (key: string) => string | undefined
+  rowFieldOf?: (key: string) => string | undefined,
+  /**
+   * The cell's state in the entry an entry's key belongs to (the runtime orchestrator's
+   * `rowStateOf`, the fold's `rows`): `items[0].b` to the state of `b` in `items[0]`. Omit, or
+   * answer `undefined`, and the field's own state judges every entry.
+   */
+  rowStateOf?: (key: string) => EffectiveNodeState | undefined
 ): FormValues {
   const output: FormValues = {};
 
@@ -54,6 +62,7 @@ export function applyHiddenValuePolicy(
     const state =
       (ownerId !== undefined ? effectiveStates.get(ownerId) : undefined) ??
       effectiveStates.get(key) ??
+      (fieldId !== undefined ? rowStateOf?.(key) : undefined) ??
       (fieldId !== undefined ? effectiveStates.get(fieldId) : undefined) ??
       section ??
       effectiveStates.get(leadingSegment(key));

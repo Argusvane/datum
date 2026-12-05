@@ -18,8 +18,11 @@ import {
   kernelJsonAnswers,
   kernelJsonValue,
   kernelOwn,
+  kernelFoldRowEntryOf,
+  kernelFoldRowStateOf,
   type KernelFoldJourney,
-  type KernelFoldResult
+  type KernelFoldResult,
+  type KernelFoldRow
 } from "../../core/state/submittable-fold.js";
 import {
   buildComponentIdsByPath,
@@ -37,7 +40,7 @@ import {
   type RuleEvaluationContext
 } from "../../rules/evaluator/evaluator.js";
 import type { Expression } from "../../core/expressions/expression.js";
-import { kernelRuleExpression, kernelRuleRunsOn } from "../../core/expressions/compile.js";
+import { kernelRuleExpression, kernelRuleRunsOn, kernelTreeReadsRow } from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
@@ -73,6 +76,14 @@ export interface SemanticResolutionContext {
    * which then reads a tree rule as written.
    */
   rule?: (rules: ComponentRules, key: ComponentRuleKey) => Expression | undefined;
+  /**
+   * The entry of a repeating section a rule is evaluated for (the fold's per-entry reading,
+   * `kernelFoldRowStates`): `row.` reads its answers, `rowIndex()` / `rowCount()` its place, and
+   * `component` the node's answer in it. Absent for the form-level reading.
+   */
+  row?: KernelFoldRow;
+  /** The answer stored at a value path, in the view this context reads: what `component` reads in an entry. */
+  valueAt?(path: string): unknown;
 }
 
 /** The rule keys a component carries. */
@@ -109,10 +120,20 @@ export interface SemanticStateResolver {
 }
 
 function ruleContext(node: ComponentNode, context: SemanticResolutionContext): RuleEvaluationContext {
+  // In one entry of a section: that entry's answers under `row.`, its place, and the node's own
+  // answer there — the kernel's `kernelRuleContext` with the same row.
+  const row = context.row;
+  let componentValue: unknown;
+  if (row === undefined) {
+    componentValue = context.valueOf(node.id);
+  } else if (row.key !== undefined && context.valueAt !== undefined) {
+    componentValue = context.valueAt(row.key);
+  }
   return {
     values: context.values,
     hostContext: context.hostContext,
-    componentValue: context.valueOf(node.id),
+    componentValue,
+    ...(row !== undefined ? { rowValues: row.values, rowIndex: row.index, rowCount: row.count } : {}),
     ancestorValues: context.ancestorValuesFor(node.id),
     ...(context.today !== undefined ? { today: context.today } : {}),
     ...(context.functions !== undefined ? { functions: context.functions } : {}),
@@ -293,6 +314,12 @@ export class RuntimeOrchestrator {
   private readonly resolver: SemanticStateResolver;
   /** What `host.` reads; replaced whole by {@link setHostContext}, never edited in place. */
   private hostContext: Record<string, unknown>;
+  /**
+   * Whether the page gave a host context at all (at construction or through
+   * {@link setHostContext}): without one a default reading `host.` is not held to, as the
+   * kernel's `kernelLockedAnswers` holds it only with the server's host context.
+   */
+  private hostKnown: boolean;
   private readonly dependencyGraph = new DependencyGraph();
   /** See {@link valueRuleReads}. */
   /** Each field of a section's entries -> its collection and its key within an entry (`kernelRowFields`), read once. */
@@ -399,6 +426,9 @@ export class RuntimeOrchestrator {
    * settled view (the fold's `rowBounds`); `undefined` when no grid carries such a rule.
    */
   private lastRowBounds: Record<string, { min?: unknown; max?: unknown }> | undefined;
+  /** The last recompute's per-entry states and requiredness (the fold's `rows`, `rowRequired`). */
+  private lastRows: Record<string, Record<string, EffectiveNodeState>> | undefined;
+  private lastRowRequired: Record<string, Record<string, boolean>> | undefined;
   /** The form's data grids, in document order, read once. */
   private readonly gridNodes: ComponentNode[] = [];
   /** Whether some grid carries a bound formula: only then is the fold asked to read them. */
@@ -452,6 +482,7 @@ export class RuntimeOrchestrator {
     this.resolver = deps.semanticStateResolver ?? new RulesSemanticStateResolver();
     this.journeyEngine = deps.journeyEngine ?? defaultJourneyEngine();
     this.hostContext = deps.hostContext ?? {};
+    this.hostKnown = deps.hostContext !== undefined;
     this.signatures = deps.signatures !== undefined ? [...deps.signatures] : formulaFunctionSignatures();
     this.functions = this.recordingFunctions(deps.functions);
     this.valuePaths = buildValuePaths(this.tree.getRoot());
@@ -622,8 +653,11 @@ export class RuntimeOrchestrator {
     let settled = true;
     // A locked field whose default is fixed holds that default, as the server's kernel holds it
     // (`kernelLockedAnswers`): when a rule locks a field typed into while editable, the default
-    // is put back and everything folded again. Twice at most, as the kernel's `reset` does.
-    for (let round = 0; round < 3; round += 1) {
+    // is put back and everything folded again, until no fixed default is put back: a default put
+    // back can lock another field (a chain of locks), so the rounds are bounded by the number of
+    // fixed-default nodes, plus the round that finds nothing to put back.
+    const resetRounds = this.fixedDefaultNodes().length + 1;
+    for (let round = 0; round <= resetRounds; round += 1) {
       if (round > 0) {
         const reset = this.lockedDefaultWrites(working, fold);
         if (reset.length === 0) {
@@ -657,15 +691,13 @@ export class RuntimeOrchestrator {
         settled = rounds.settled;
       }
 
-      // With a journey, a calculation reads the settled view:
-      // where one reads an answer the fold withheld, it is worked out again without
-      // that answer and the fold re-run, as the server's kernel does over what it is sent.
-      if (journey !== undefined) {
-        const settledAgain = this.settleValueRules(working, fold, state.locale, journey, note);
-        fold = settledAgain.fold;
-        if (!settledAgain.settled) {
-          fold.converged = false;
-        }
+      // A calculation reads the settled view: where one reads an answer the fold withheld
+      // (hidden and excluded, or off a journey's path), it is worked out again without that
+      // answer and the fold re-run, as the server's kernel does over what it is sent.
+      const settledAgain = this.settleValueRules(working, fold, state.locale, journey, note);
+      fold = settledAgain.fold;
+      if (!settledAgain.settled) {
+        fold.converged = false;
       }
     }
 
@@ -688,6 +720,8 @@ export class RuntimeOrchestrator {
     this.mergedRequiredMap = undefined;
     this.lastSettled = settled;
     this.lastRowBounds = fold.rowBounds;
+    this.lastRows = fold.rows;
+    this.lastRowRequired = fold.rowRequired;
 
     const computedWrites = [...writes].map(([componentId, value]) => ({ componentId, value }));
     this.deps.eventBus.publish({
@@ -817,7 +851,7 @@ export class RuntimeOrchestrator {
 
   /**
    * The calculation inputs: the ids every calculation and default reads, from the dependency
-   * graph (a superset: a node's other rules count too). Worked out once, when a journey asks.
+   * graph (a superset: a node's other rules count too). Worked out once, when first asked.
    */
   private valueRuleReads(): ReadonlySet<string> {
     if (this.valueRuleReadIds === undefined) {
@@ -849,8 +883,8 @@ export class RuntimeOrchestrator {
   }
 
   /**
-   * The calculations worked out over the settled view: with a journey, an
-   * answer the fold withheld is no input to a calculation, so where one reads such an answer the
+   * The calculations worked out over the settled view: an answer the fold withheld (hidden
+   * and excluded, or off a journey's path) is no input to a calculation, so where one reads such an answer the
    * calculations run again over the answers less the withheld ones and the fold over all of them
    * (the fold decides afresh each round, so a key withheld once is not
    * withheld for good), until the withheld answers stop changing. The same loop as
@@ -861,7 +895,7 @@ export class RuntimeOrchestrator {
     working: FormValues,
     first: KernelFoldResult,
     locale: string,
-    journey: KernelFoldJourney,
+    journey: KernelFoldJourney | undefined,
     note: (round: ReadonlyArray<{ componentId: string; value: unknown }>) => void
   ): { fold: KernelFoldResult; settled: boolean } {
     const reads = this.valueRuleReads();
@@ -954,19 +988,21 @@ export class RuntimeOrchestrator {
       collectionOwners: this.foldCollectionOwners,
       rowFields: this.rowFieldsOf(),
       defines: this.foldDefines,
-      resolve: (node, idValues, pathValues) => {
+      resolve: (node, idValues, pathValues, row) => {
         this.evaluating = "rules:" + node.id;
-        return this.resolver.resolve(node, contextOver(idValues, pathValues));
+        const base = contextOver(idValues, pathValues);
+        return this.resolver.resolve(node, row !== undefined ? { ...base, row } : base);
       },
       // Only called for a node with the rule; with the host context, unlike the
       // kernel. A rule scoped to the server is no rule here.
-      ruleRequired: (node, idValues, pathValues) => {
+      ruleRequired: (node, idValues, pathValues, row) => {
         const rule = this.ruleOf(node.rules, "requiredWhen");
         if (!rule) {
           return false;
         }
         this.evaluating = "rules:" + node.id + ":requiredWhen";
-        return evaluateExpression(rule, ruleContext(node, contextOver(idValues, pathValues))) === true;
+        const base = contextOver(idValues, pathValues);
+        return evaluateExpression(rule, ruleContext(node, row !== undefined ? { ...base, row } : base)) === true;
       },
       // A field's own check, where the fold reads it, with the host context. A rule
       // scoped to the server is no rule here: it holds. Only a yes-or-no `true` holds; a rule
@@ -1027,6 +1063,9 @@ export class RuntimeOrchestrator {
    */
   public setHostContext(hostContext: Record<string, unknown> | undefined): void {
     this.hostContext = hostContext ?? {};
+    this.hostKnown = hostContext !== undefined;
+    // Which defaults are fixed depends on whether `host.` is known: worked out again.
+    this.fixedDefaults = undefined;
   }
 
   public definesKey(key: string): boolean {
@@ -1058,8 +1097,10 @@ export class RuntimeOrchestrator {
    */
   /**
    * The nodes whose locked answer the server holds to their default (`kernelLockedAnswers`): a
-   * field holding its own answer outside any repeating section, with no calculation, whose
-   * default reads neither an answer nor the clock (a literal, or `host.` with the host context).
+   * field holding its own answer, with no calculation, whose default reads neither an answer nor
+   * the clock (a literal, or `host.` with the host context). A field of a repeating section's
+   * entries counts, held entry by entry by each entry's state (`fold.rows`), unless its default
+   * reads the entry.
    */
   private fixedDefaultNodes(): ReadonlyArray<{ node: ComponentNode; expression: Expression }> {
     if (this.fixedDefaults !== undefined) {
@@ -1072,9 +1113,12 @@ export class RuntimeOrchestrator {
         expression === undefined ||
         node.rules?.value ||
         !kernelFoldHoldsOwnAnswer(node) ||
-        this.inCollection(node.id) ||
+        // A field of a section's entries is held entry by entry, as the kernel holds it: one
+        // nested deeper, or whose default reads the entry, is not held.
+        (this.inCollection(node.id) &&
+          (kernelOwn(this.rowFieldsOf(), node.id) === undefined || kernelTreeReadsRow(expression))) ||
         kernelExprReadsClock(expression) ||
-        (this.deps.hostContext === undefined && kernelExprReadsHost(expression)) ||
+        (!this.hostKnown && kernelExprReadsHost(expression)) ||
         kernelExprReadPaths(expression).some((read) => read.indexOf("host.") !== 0)
       ) {
         continue;
@@ -1088,7 +1132,8 @@ export class RuntimeOrchestrator {
   /**
    * The fixed defaults ({@link fixedDefaultNodes}) to put back: each submitted, disabled or
    * read-only field whose answer is not its default, written into `working`. A default that
-   * comes to nothing is left alone.
+   * comes to nothing (`undefined` / `null`) expects no answer, as the kernel holds it: a locked
+   * field holding one is cleared (`undefined` written).
    */
   private lockedDefaultWrites(working: FormValues, fold: KernelFoldResult): Array<{ path: string; value: unknown }> {
     const out: Array<{ path: string; value: unknown }> = [];
@@ -1098,21 +1143,37 @@ export class RuntimeOrchestrator {
     }
     let context: SemanticResolutionContext | undefined;
     for (const { node, expression } of nodes) {
-      const state = kernelOwn(fold.effective, node.id);
-      if (state === undefined || !state.submitValue || (!state.disabled && !state.readonly)) {
-        continue;
-      }
-      context ??= this.calculationContext(working);
-      this.evaluating = "rules:" + node.id + ":defaultValue";
-      const expected = kernelJsonValue(evaluateExpression(expression, ruleContext(node, context)));
-      if (expected === undefined || expected === null) {
-        continue;
-      }
-      const path = this.pathOf(node.id);
-      const held = kernelJsonValue(kernelOwn(working, path));
-      if (kernelStableStringify(held === null ? undefined : held) !== kernelStableStringify(expected)) {
-        working[path] = expected;
-        out.push({ path, value: expected });
+      // A field of a section's entries: each entry's own copy, at the entry's key, by the entry's state.
+      const rowField = kernelOwn(this.rowFieldsOf(), node.id);
+      const paths =
+        rowField !== undefined
+          ? (kernelRowIndexes(working, { [rowField.collection]: true })[rowField.collection] ?? []).map(
+              (entry) => `${rowField.collection}[${entry}]${rowField.suffix}`
+            )
+          : [this.pathOf(node.id)];
+      let expected: unknown;
+      let worked = false;
+      for (const path of paths) {
+        const state =
+          (rowField !== undefined ? kernelFoldRowStateOf(fold.rows, path, node.id) : undefined) ??
+          kernelOwn(fold.effective, node.id);
+        // Hidden with `hiddenValueBehavior: "clear"`, the field submits no answer: nothing to hold.
+        if (state === undefined || !state.submitValue || state.clearValue || (!state.disabled && !state.readonly)) {
+          continue;
+        }
+        if (!worked) {
+          worked = true;
+          context ??= this.calculationContext(working);
+          this.evaluating = "rules:" + node.id + ":defaultValue";
+          const value = kernelJsonValue(evaluateExpression(expression, ruleContext(node, context)));
+          expected = value === null ? undefined : value;
+        }
+        const held = kernelJsonValue(kernelOwn(working, path));
+        if (kernelStableStringify(held === null ? undefined : held) !== kernelStableStringify(expected)) {
+          // `undefined` kept under the key, as the store keeps a cleared answer (an entry's key stays).
+          working[path] = expected;
+          out.push({ path, value: expected });
+        }
       }
     }
     return out;
@@ -1299,6 +1360,67 @@ export class RuntimeOrchestrator {
     return kernelFoldRowFieldOf(this.rowFieldIds, key);
   }
 
+  /**
+   * A cell's state in the entry its answer key belongs to (`items[0].b` -> the state of `b` in
+   * entry `items[0]`), as of the last recompute: the fold's per-entry reading of a node inside a
+   * repeating section whose state rules are read entry by entry (`kernelFoldRowStates`).
+   * `undefined` for any other key, and for a cell whose state is the same in every entry — its
+   * {@link effectiveStateFor} then stands.
+   */
+  public rowStateOf(key: string): EffectiveNodeState | undefined {
+    const id = this.rowFieldOf(key);
+    return id !== undefined ? kernelFoldRowStateOf(this.lastRows, key, id) : undefined;
+  }
+
+  /**
+   * A node's state in one entry (`entry` the key prefix, `items[0]`), group or field, as of the
+   * last recompute; `undefined` where its form-level state stands. What a renderer draws a
+   * row's controls and groups by.
+   */
+  public rowNodeStateOf(entry: string, componentId: string): EffectiveNodeState | undefined {
+    const states = this.lastRows !== undefined ? kernelOwn(this.lastRows, entry) : undefined;
+    return states !== undefined ? kernelOwn(states, componentId) : undefined;
+  }
+
+  /**
+   * A field's requiredness in one entry (its `configuration.required` or its `requiredWhen`
+   * holding for that entry), before the hidden-required policy; `undefined` where
+   * {@link isRequired} stands.
+   */
+  public rowRequiredOf(entry: string, componentId: string): boolean | undefined {
+    const required = this.lastRowRequired !== undefined ? kernelOwn(this.lastRowRequired, entry) : undefined;
+    return required !== undefined ? kernelOwn(required, componentId) : undefined;
+  }
+
+  /**
+   * Every cell's requiredness in every entry it is read for, keyed by the cell's answer key
+   * (`items[0].b`): what the field-constraints stage holds a row's cell to in place of the
+   * column's. Empty for a form without a `requiredWhen` inside a section.
+   */
+  public rowRequiredPaths(): Record<string, boolean> {
+    const out: Record<string, boolean> = {};
+    const byEntry = this.lastRowRequired;
+    if (byEntry === undefined) {
+      return out;
+    }
+    const rowFields = this.rowFieldsOf();
+    for (const entry of Object.keys(byEntry)) {
+      const required = byEntry[entry] as Record<string, boolean>;
+      for (const id of Object.keys(required)) {
+        const field = kernelOwn(rowFields, id);
+        if (field !== undefined && kernelFoldRowEntryOf(entry + field.suffix) === entry) {
+          Object.defineProperty(out, entry + field.suffix, {
+            value: required[id] === true,
+            enumerable: true,
+            writable: true,
+            configurable: true
+          });
+        }
+      }
+    }
+    return out;
+  }
+
   /** Where a component's answer is stored. Its own id unless a container or a data key moved it. */
   public valuePathOf(componentId: string): string {
     return this.pathOf(componentId);
@@ -1402,6 +1524,7 @@ export class RuntimeOrchestrator {
       // Own keys only, as the kernel reads them: a component `constructor` left empty is
       // empty, never `Object.prototype.constructor`.
       valueOf: (componentId) => kernelOwn(values, this.pathOf(componentId)),
+      valueAt: (path) => kernelOwn(values, path),
       // Nearest first, from the parent map built once at construction (the tree is not edited
       // while a runtime holds it): O(depth), where `tree.ancestorsOf` searched the whole tree
       // for every level.

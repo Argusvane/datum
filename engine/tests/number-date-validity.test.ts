@@ -202,11 +202,8 @@ describe("the number and date predicates", () => {
       const values = { amount: value, when: "2026-02-03" };
       const label = `number ${JSON.stringify(value) ?? String(value)}`;
       expect(clientCodes(values), label).toEqual(kernelCodes(values));
-      const empty =
-        value === "" ||
-        value === "  " ||
-        (typeof value === "number" && !Number.isFinite(value)) ||
-        (Array.isArray(value) && value.length === 0);
+      // An empty list is of the wrong shape for a number (`kernelAnswerIsWrongShape`), not empty.
+      const empty = value === "" || value === "  " || (typeof value === "number" && !Number.isFinite(value));
       expect(clientCodes(values), label).toEqual(passes ? [] : empty ? ["amount:required"] : ["amount:number"]);
     }
     for (const [value, passes] of DATES) {

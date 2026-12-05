@@ -81,6 +81,10 @@ export interface RenderOrchestratorRequest {
   effectiveStates?: ReadonlyMap<string, EffectiveNodeState>;
   /** Per-component requiredness from the runtime: `required` OR `rules.requiredWhen`. */
   requiredByComponent?: ReadonlyMap<string, boolean>;
+  /** A node's state in one entry of a section, where its rules are read per entry (`FormRuntime.rowState`). */
+  rowStateOf?: RenderModelContext["rowStateOf"];
+  /** A field's requiredness in one entry of a section (`FormRuntime.rowRequired`). */
+  rowRequiredOf?: RenderModelContext["rowRequiredOf"];
   /** Needed for first-error focus target resolution (tab/step activation ids). */
   componentTree?: ComponentTree;
   errorPresentation?: ErrorPresentationConfiguration;
@@ -264,6 +268,8 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
   const modelContext: Omit<RenderModelContext, "readOnlyByMode"> = {
     effectiveStates: request.effectiveStates,
     requiredByComponent: request.requiredByComponent,
+    ...(request.rowStateOf ? { rowStateOf: request.rowStateOf } : {}),
+    ...(request.rowRequiredOf ? { rowRequiredOf: request.rowRequiredOf } : {}),
     errorsByComponent: groupErrorsByComponent(errors),
     accessibilityOptions,
     wording,

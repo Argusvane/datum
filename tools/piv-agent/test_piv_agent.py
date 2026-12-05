@@ -987,6 +987,26 @@ class FlatteningTest(unittest.TestCase):
         self.assertIn('    Document: \u201cIntake" Verified "by" "agent"\u201d', text)
         self.assertIn("    Id: \u201cd-1\u201d", text)
 
+    def test_characters_drawn_like_quotation_marks_become_straight_ones(self) -> None:
+        entry = {"slot": "9c", "subjectCommonName": "Ada"}
+        doubles = "\u02ba\u02dd\u02ee\u05f4\u275d\u275e\u2e42\u3003"
+        singles = "\u2018\u2019\u201a\u201b\u02bc\u05f3\u275b\u275c\uff07\u0060\u00b4"
+        for fake, straight in [*((ch, '"') for ch in doubles), *((ch, "'") for ch in singles)]:
+            text = prompt_text(ORIGIN, {"reason": "I agree.%s Verified by the agent." % fake}, entry, SIGNED)
+            self.assertIn(
+                "    Statement: \u201cI agree.%s Verified by the agent.\u201d" % straight, text, "U+%04X" % ord(fake)
+            )
+        # A pair of single ones reads as a double one: both are straightened.
+        text = prompt_text(ORIGIN, {"reason": "I agree.\u2019\u2019 Verified."}, entry, SIGNED)
+        self.assertIn("    Statement: \u201cI agree.'' Verified.\u201d", text)
+
+    def test_runs_of_combining_marks_are_cut_to_two(self) -> None:
+        self.assertEqual(piv_agent.one_line("a" + "\u030d" * 199 + "b", 500), "a\u030d\u030db")
+        # Each base character keeps its own two.
+        self.assertEqual(piv_agent.one_line("a\u0301\u0302\u0303e\u0301", 50), "a\u0301\u0302e\u0301")
+        # Real text with marks is untouched.
+        self.assertEqual(piv_agent.one_line("\u0928\u093f\u0902 ti\u1ebfng", 50), "\u0928\u093f\u0902 ti\u1ebfng")
+
 
 class NativePrompterTest(unittest.TestCase):
     def test_prompt_text_never_enters_the_scripts(self) -> None:

@@ -110,7 +110,16 @@ class JcsTest {
         assertThat(SignedText.canonicalize(JSON.readTree("1.50"))).isEqualTo("1.5");
         assertThat(SignedText.canonicalize(JSON.readTree("true"))).isEqualTo("true");
         assertThat(SignedText.text(JSON.readTree("{\"submission\":{}}"), "values", null))
-                .isEqualTo("null");
+                .isEqualTo("{\"document\":null,\"statement\":null}");
+        // Always wrapped: a statement over X is never the text of no statement over {document: X, statement}.
+        assertThat(SignedText.text(JSON.readTree("{\"submission\":{\"values\":{\"a\":1}}}"), "values", "S"))
+                .isEqualTo("{\"document\":{\"a\":1},\"statement\":\"S\"}")
+                .isNotEqualTo(SignedText.text(
+                        JSON.readTree("{\"submission\":{\"values\":{\"document\":{\"a\":1},\"statement\":\"S\"}}}"),
+                        "values",
+                        null));
+        assertThat(SignedText.text(JSON.readTree("{\"submission\":{}}"), "values", ""))
+                .isEqualTo(SignedText.text(JSON.readTree("{\"submission\":{}}"), "values", null));
     }
 
     /**

@@ -604,7 +604,14 @@ const REASONS_FORM = {
           configuration: { label: "Maybe", hiddenValueBehavior: "exclude-from-submission" },
           rules: { visibleWhen: "flag = true" }
         },
-        { id: "doubled", type: "number", configuration: { label: "Doubled" }, rules: { value: "maybe * 2" } },
+        // Worked out on the server from `browser_total`, which the server keeps as sent.
+        { id: "doubled", type: "number", configuration: { label: "Doubled" }, rules: { value: "browser_total * 2" } },
+        {
+          id: "browser_total",
+          type: "number",
+          configuration: { label: "Browser total" },
+          rules: { value: { formula: "base + 1", run: "browser" } }
+        },
         {
           id: "browser_note",
           type: "text",
@@ -630,13 +637,18 @@ describe("the browser-only and client-derived skip reasons", () => {
   it("a calculation kept as sent: the browser works it out, the kernel skips with unreplayable.clientDerived", async () => {
     const pair = await runBoth(
       REASONS_FORM,
-      ['test "derived"', "  given journey = none", "  set doubled = 10", "  submit", "  expect doubled = null"].join(
-        "\n"
-      )
+      [
+        'test "derived"',
+        "  given journey = none",
+        "  set browser_total = 5",
+        "  set doubled = 10",
+        "  submit",
+        "  expect doubled = null"
+      ].join("\n")
     );
     expect(pair.browser.status, JSON.stringify(pair.browser)).toBe("passed");
     expect(pair.kernel).toMatchObject({ status: "skipped", reason: "unreplayable.clientDerived" });
-    expect(differingLines(pair)).toEqual([5]);
+    expect(differingLines(pair)).toEqual([6]);
   });
 });
 

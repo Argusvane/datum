@@ -259,6 +259,15 @@ export interface RenderModelContext {
    * Per-component requiredness from the runtime (`requiredMap`): `required` OR `requiredWhen`. The marker shows when this says so or the static tick is set.
    */
   requiredByComponent?: ReadonlyMap<string, boolean> | undefined;
+  /**
+   * A node's state in one entry of a collection-bound container (`entry` the entry's key prefix,
+   * `items[1]`), where its rules are read per entry (`FormRuntime.rowState`): a row's model is
+   * drawn by it in place of {@link effectiveStates}. `undefined` where the node's state is the
+   * same in every entry.
+   */
+  rowStateOf?: ((entry: string, componentId: string) => EffectiveNodeState | undefined) | undefined;
+  /** A field's requiredness in one entry (`FormRuntime.rowRequired`), in place of {@link requiredByComponent}. */
+  rowRequiredOf?: ((entry: string, componentId: string) => boolean | undefined) | undefined;
   errorsByComponent?: ReadonlyMap<string, FormError[]> | undefined;
   accessibilityOptions?: AccessibilityOptions | undefined;
   /** The page's message catalog and form texts the errors are worded from; the definition's own wording applies without it. */

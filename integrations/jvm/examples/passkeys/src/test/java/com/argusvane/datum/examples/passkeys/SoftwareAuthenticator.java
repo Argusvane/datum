@@ -317,15 +317,14 @@ public final class SoftwareAuthenticator {
             default -> envelope;
         };
         String statement = (String) options.get("statement");
-        String text;
+        ObjectNode wrapped = JSON.createObjectNode();
+        wrapped.set("document", part);
         if (statement != null) {
-            ObjectNode wrapped = JSON.createObjectNode();
-            wrapped.set("document", part);
             wrapped.put("statement", statement);
-            text = jcs(wrapped);
         } else {
-            text = jcs(part);
+            wrapped.putNull("statement");
         }
+        String text = jcs(wrapped);
         Map<String, Object> overrides = new LinkedHashMap<>();
         for (String key : List.of("uv", "origin", "counter", "crossOrigin")) {
             if (options.containsKey(key)) {

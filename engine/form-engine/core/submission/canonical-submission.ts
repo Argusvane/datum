@@ -79,9 +79,12 @@ export function serializeCanonicalSubmission(submission: CanonicalSubmission): s
  * the signed string, so the delivered envelope's key order (the runtime appends `signatures`
  * last) does not matter.
  *
- * Written in RFC 8785 (`"jcs"`). With a signing statement (a non-empty string), the text is the
- * canonical `{ "document": <the scoped part>, "statement": <the statement> }` — the words the
- * signer agreed to are signed with the answers.
+ * Written in RFC 8785 (`"jcs"`), always as the canonical
+ * `{ "document": <the scoped part>, "statement": <the statement, or null> }`: the words the
+ * signer agreed to are signed with the answers, and a signature with a statement can never be
+ * the same text as one without (the statement is `null` when there is none, so a document
+ * that itself has `document` and `statement` keys is still wrapped a level down). An empty
+ * statement is none.
  */
 export function signedCanonicalOf(
   document: CanonicalSubmission | SignedSubmissionDocument,
@@ -93,7 +96,7 @@ export function signedCanonicalOf(
   const part =
     scope === "values" ? unsigned.submission.values : scope === "submission" ? unsigned.submission : unsigned;
   const words = signingStatementOf(statement);
-  return canonicalizeJcs(words === undefined ? part : { document: part, statement: words });
+  return canonicalizeJcs({ document: part, statement: words ?? null });
 }
 
 /**

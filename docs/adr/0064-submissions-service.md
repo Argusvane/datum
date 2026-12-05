@@ -121,7 +121,11 @@ the same code.
     `unverifiable` is kept apart from `invalid`: the demo provider, an unknown algorithm, a
     credential not registered here and a certificate not trusted here are not failures, they are
     things this verifier cannot vouch for. The same report serves a stored record and a file
-    inspected without being stored.
+    inspected without being stored. The service keeps a replay guard (`SignatureUseStore`,
+    in memory by default, pluggable as `signatureUses`): each valid WebAuthn signature's (SHA-256
+    of the key's SPKI, signed digest) is recorded with the record that keeps it, and the same pair
+    on another record is `invalid` (`replay`), as is a counter that did not go up when it or the
+    key's last is not 0 (`counter`), matching the Spring Boot host's `PasskeyUseStore`.
 
 13. **`inspect` may return embedded files.** `attachments: "none" | "digest" | "data"` on the
     request, and `attachments` on the info with each file's name, digest, type and, for `data`, its

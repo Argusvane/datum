@@ -211,7 +211,9 @@ const BASE_BUDGETS_KB = {
   // the form-test driver for the `test` op. The budget is the measurement plus 3 KB, rounded up:
   // measured 1,013,567 B (989.8 KB), so 993 KB: 3 KB more than the 990 it replaces, which left 193 B,
   // so the next small fix to the sandbox would have tripped it, not an import that crept in.
-  "datum-wasm.js": 993,
+  // Raised to 1000 for rules read per row, calculations worked out from judged answers only and locked
+  // cells held per entry (996.3 KB measured), plus 3 KB, rounded up.
+  "datum-wasm.js": 1000,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -225,8 +227,13 @@ const BASE_BUDGETS_KB = {
   // structure walk (one IHDR first, no APNG, the IDAT inflated in steps against its bound through fflate's
   // streaming Unzlib, the JPEG segment walk) and the page split of a table row or label column taller than a
   // page: about 7.3 KB minified in the kernel, the engine's PDF modules a little smaller without the answer
-  // mask (measured locally 1604.8 KB), plus 3 KB.
-  "datum-pdf.js": 1608,
+  // mask (measured locally 1604.8 KB), plus 3 KB. Raised to 1624 for the third renderer review: the
+  // running bands and anchored boxes cut at their edge, the kernel's own line breaks for a long multi-line
+  // widget's appearance, the JPEG frame read as pdf-lib's embedder reads it, the weighed image budget, and the
+  // engine's cut of unlisted choice labels, expression results and template sources to limits.answerChars —
+  // measured locally 1620.6 KB in a checkout that also carried the PDF signature verification and the
+  // validation kernel's work of the same branch, plus 3 KB.
+  "datum-pdf.js": 1624,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -267,7 +274,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // datum-builder.js raised to 565,600 for the builder issue fixes: the edit guards (slots, reserved ids,
 // size and language caps), the history cap, the `$` placeholder names, the nested translation exchange,
 // XLIFF reading and the Tests panel's stale results (measured 565,076 B).
-const GZIP_GATE = { "datum-form.js": 226_200, "datum-builder.js": 565_600 };
+// Raised to 229,700 and 569,000 for rules read per row, calculations from judged answers, locked defaults
+// held per entry and after a late host context, the wrong-shape check per row cell and choice, the bounded
+// html id prefix and the files counted in flight (measured 229,116 B and 568,425 B).
+const GZIP_GATE = { "datum-form.js": 229_700, "datum-builder.js": 569_000 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
@@ -284,9 +294,10 @@ for (const [name, gate] of Object.entries(GZIP_GATE)) {
 // which the engine's side-effect-free marking keeps to what it uses. It holds the theme and layout
 // logic, the PDF render caps, the attachment-type sniff, the decoded-length size check and the
 // structural sniffer, the component style checks, the value-path model index, the stored-answer
-// fallback of the choice renditions and the attachment refusal by name. Measured 88.1 KB at the
-// last raise; lazy chunks get measured + 2.
-const FORM_PDF_CHUNK_BUDGET_KB = 91;
+// fallback of the choice renditions and the attachment refusal by name, and the cut of an unlisted
+// choice label, an expression result and a template source to limits.answerChars. Measured 91.4 KB at
+// the last raise; lazy chunks get measured + 2, rounded up.
+const FORM_PDF_CHUNK_BUDGET_KB = 94;
 // The builder's Journeys designer chunk, the one the Journeys side loads when it is first opened:
 // the designer, its Step view, the Check answers step, the findings wording and the preview
 // surface's session, surface and styles; the runtime it builds comes from datum-builder.js. The

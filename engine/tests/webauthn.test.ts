@@ -304,12 +304,14 @@ describe("the WebAuthn signing provider and its verifier", () => {
     const signed = { ...envelope, signatures: [{ signature: "x", algorithm: "y", signedAt: 1, participantId: "p" }] };
     expect(signedCanonicalOf(signed)).toBe(signedCanonicalOf(envelope));
     expect(signedCanonicalOf(envelope)).toBe(
-      '{"submission":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"versionContext":{"client":{"rendererVersion":"1","runtimeVersion":"1","schemaVersion":"1"},"form":{"id":"intake","version":"3"}}}'
+      '{"document":{"submission":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"versionContext":{"client":{"rendererVersion":"1","runtimeVersion":"1","schemaVersion":"1"},"form":{"id":"intake","version":"3"}}},"statement":null}'
     );
     expect(signedCanonicalOf(envelope, "submission")).toBe(
-      '{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}}'
+      '{"document":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"statement":null}'
     );
-    expect(signedCanonicalOf(envelope, "values")).toBe('{"alpha":{"a":1,"b":2},"zeta":"z"}');
+    expect(signedCanonicalOf(envelope, "values")).toBe(
+      '{"document":{"alpha":{"a":1,"b":2},"zeta":"z"},"statement":null}'
+    );
     const wrapper: SignedSubmissionDocument = {
       format: normalizeSigningFormat({ placement: "wrapper" }),
       payload: envelope,
@@ -443,9 +445,11 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
 
   it("writes JCS", () => {
     expect(signedCanonicalOf(envelope, "values")).toBe(
-      '{"10":3,"2":4,"Text2":"c","a-b":1,"a_b":2,"text1":"b","text_1":"a"}'
+      '{"document":{"10":3,"2":4,"Text2":"c","a-b":1,"a_b":2,"text1":"b","text_1":"a"},"statement":null}'
     );
-    expect(signedCanonicalOf(envelope, "values")).toBe(canonicalizeJcs(envelope.submission.values));
+    expect(signedCanonicalOf(envelope, "values")).toBe(
+      canonicalizeJcs({ document: envelope.submission.values, statement: null })
+    );
   });
 
   it("reads a delivered format strictly: a known scope and placement, sha-256 and jcs, or nothing", () => {
@@ -460,14 +464,21 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
     expect(readSigningFormat("jcs")).toBeUndefined();
   });
 
-  it("folds a statement in as {document, statement}; an empty one is none", () => {
+  it("always signs {document, statement}: a statement or null, and an empty one is none", () => {
     const statement = "I confirm these answers are true.";
     const text = signedCanonicalOf(envelope, "submission", statement);
     expect(text).toBe(canonicalizeJcs({ document: envelope.submission, statement }));
-    expect(text).toBe(
-      `{"document":${signedCanonicalOf(envelope, "submission")},"statement":${JSON.stringify(statement)}}`
+    expect(text).toBe(`{"document":${canonicalizeJcs(envelope.submission)},"statement":${JSON.stringify(statement)}}`);
+    expect(signedCanonicalOf(envelope, "submission")).toBe(
+      `{"document":${canonicalizeJcs(envelope.submission)},"statement":null}`
     );
     expect(signedCanonicalOf(envelope, "submission", "")).toBe(signedCanonicalOf(envelope, "submission"));
+    // Domain separation: a statement over X is never the text of no statement over {document: X, statement}.
+    const relabelled: CanonicalSubmission = {
+      ...envelope,
+      submission: { ...envelope.submission, values: { document: envelope.submission.values, statement } }
+    };
+    expect(signedCanonicalOf(envelope, "values", statement)).not.toBe(signedCanonicalOf(relabelled, "values"));
     const signature = { format: normalizeSigningFormat({ scope: "submission" }), statement };
     expect(signedCanonicalForSignature(envelope, signature)).toBe(text);
     // A signature without a format covers no text a verifier can rebuild.

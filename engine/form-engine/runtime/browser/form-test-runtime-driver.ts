@@ -56,7 +56,7 @@ import {
 } from "../../validation/wasm/portable-kernel.js";
 import { kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
 import { kernelOptionChoiceOf } from "../../validation/wasm/portable-options.js";
-import type { CheckValuesResult, FormRuntime } from "./form-runtime.js";
+import type { CheckValuesResult, FormRuntime, WrongShapeAnswerError } from "./form-runtime.js";
 
 /**
  * The browser runtime's driver for form tests: a scenario's actions played
@@ -787,7 +787,20 @@ export function createFormTestRuntimeDriver(
       }
       // Each cell as a `set` of it stores it: a list on a checkbox group is the group's record.
       const cells = kernelFormTestServerRowAnswers(path, form.rows(path).length, values, storedValue);
-      form.addRow(path, cells === undefined ? {} : (cells as Record<string, unknown>));
+      try {
+        form.addRow(path, cells === undefined ? {} : (cells as Record<string, unknown>));
+      } catch (error) {
+        if ((error as Partial<WrongShapeAnswerError> | null)?.code !== "value.wrongShape" || cells === undefined) {
+          throw error;
+        }
+        // `addRow` refuses a cell of the wrong shape (text for a number) whole; a person typing
+        // it into the row's box stores it as typed, as a `set` of the cell does: the row is
+        // added, then each cell set.
+        const index = form.addRow(path, {});
+        for (const [field, value] of Object.entries(cells as Record<string, unknown>)) {
+          form.setValue(`${path}[${index}].${field}`, value);
+        }
+      }
       return undefined;
     },
 

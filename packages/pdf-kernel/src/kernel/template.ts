@@ -61,7 +61,7 @@ import { applyPdfA, declaredPdfA, pdfAPartOf } from "./pdfa.js";
 import { findSignatureFields } from "./signature/field.js";
 import { ExistingTagging } from "./tagging.js";
 import { asText, truthy, withoutIsolateMarks } from "./util/fill-value.js";
-import { pdfDateString } from "./writer.js";
+import { pdfDateString, withClampedMultiline } from "./writer.js";
 import { loadPdfDocument } from "./util/parse-depth.js";
 
 export interface FilledTemplate {
@@ -913,63 +913,10 @@ export async function fillTemplate(
  * `FIELD_TEXT_MAX_LEN_CAP`, under the ~65k pdf-lib argument limit), else `FIELD_TEXT_MAX_CHARS`.
  * pdf-lib lays a multi-line field's text out in time that grows faster than the square of the length
  * (about 10 s at 2,000 characters), so the appearance of such a field is drawn from at most
- * `MULTILINE_APPEARANCE_CHARS` characters while `/V` keeps the whole value.
+ * `MULTILINE_APPEARANCE_CHARS` characters while `/V` keeps the whole value (writer.ts `withClampedMultiline`).
  */
 const FIELD_TEXT_MAX_CHARS = 4096;
 const FIELD_TEXT_MAX_LEN_CAP = 32000;
-const MULTILINE_APPEARANCE_CHARS = 1000;
-
-/**
- * Runs `work` with every long multi-line field among `names` holding a cut value, then puts the whole value
- * back in `/V` and asks the viewer to redraw (`NeedAppearances`); a `field.overflow` warning says so. When the
- * form is flattened there is no field left to hold the value nor a viewer to redraw it: the page draws the cut
- * text alone (pdf-lib's layout of more is too slow to offer), and the warning says what is not in the output.
- */
-async function withClampedMultiline(
-  pdf: PDFDocument,
-  form: PDFForm,
-  names: readonly string[],
-  warnings: PdfWarning[],
-  flatten: boolean,
-  work: () => void | Promise<void>
-): Promise<void> {
-  const restore: Array<() => void> = [];
-  for (const name of names) {
-    const field = form.getFieldMaybe(name);
-    if (!(field instanceof PDFTextField) || !field.isMultiline()) {
-      continue;
-    }
-    const full = field.getText() ?? "";
-    if (full.length <= MULTILINE_APPEARANCE_CHARS) {
-      continue;
-    }
-    const cut = full.slice(0, MULTILINE_APPEARANCE_CHARS);
-    field.setText(/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut);
-    if (!flatten) {
-      restore.push(() => field.acroField.setValue(PDFHexString.fromText(full)));
-    }
-    warnings.push({
-      code: "field.overflow",
-      message: flatten
-        ? `Field "${name}" holds ${full.length} characters; the flattened page draws only the first ${MULTILINE_APPEARANCE_CHARS}, the rest is not in the output.`
-        : `Field "${name}" holds ${full.length} characters; its appearance shows the first ${MULTILINE_APPEARANCE_CHARS} and the viewer redraws the rest (the value is kept whole).`
-    });
-  }
-  try {
-    await work();
-  } finally {
-    for (const put of restore) {
-      try {
-        put();
-      } catch {
-        // The field was flattened away: its value went with it.
-      }
-    }
-    if (restore.length > 0) {
-      form.acroForm.dict.set(PDFName.of("NeedAppearances"), pdf.context.obj(true));
-    }
-  }
-}
 
 /**
  * Runs `work` with every text field holding its value without the isolate marks around a

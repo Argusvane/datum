@@ -232,7 +232,12 @@ function defaultLines(
   return lines;
 }
 
-async function acquire(pdf: PDFDocument, spec: PdfSignatureSpec, tooltip: string | undefined): Promise<AcquiredField> {
+async function acquire(
+  pdf: PDFDocument,
+  spec: PdfSignatureSpec,
+  tooltip: string | undefined,
+  invisible: boolean
+): Promise<AcquiredField> {
   const entries = findSignatureFields(pdf);
   if (spec.field !== undefined && spec.field !== "") {
     return existingField(pdf, entries, spec.field);
@@ -249,7 +254,7 @@ async function acquire(pdf: PDFDocument, spec: PdfSignatureSpec, tooltip: string
   }
   const box = appearance === false ? undefined : appearance?.rect;
   const rect =
-    appearance === false
+    appearance === false || invisible
       ? { x: 0, y: 0, width: 0, height: 0 }
       : box
         ? pdfRect(page, { x: box[0], y: box[1], width: box[2], height: box[3] })
@@ -314,7 +319,18 @@ export async function prepareSignature(
     spec.appearance && spec.appearance.lines && spec.appearance.lines.length > 0
       ? spec.appearance.lines
       : defaultLines(spec, leaf, env, certify);
-  const field = await acquire(pdf, spec, lines[0]);
+  // A certification allows signing, but a signature field added after it may not draw on the
+  // certified page (revisions.ts refuses it: the Sneaky Signature Attack); a new field is
+  // invisible there, and only a field the certified document declared shows an appearance.
+  const newFieldInvisible = permissions !== undefined && (spec.field === undefined || spec.field === "");
+  if (newFieldInvisible && spec.appearance !== false) {
+    warnings.push({
+      code: "signature.appearance",
+      message:
+        "The document is certified: a signature field added after a certification may not show an appearance, so this signature is invisible. Sign a signature field the certified document declares to show one."
+    });
+  }
+  const field = await acquire(pdf, spec, lines[0], newFieldInvisible);
   const claim = declaredPdfA(pdf);
   if (spec.appearance === false || field.rect.width <= 0 || field.rect.height <= 0) {
     emptyAppearance(pdf, field);

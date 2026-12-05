@@ -88,7 +88,13 @@ function attestedCredentialKey(
   credentialId: Uint8Array,
   extensionData: boolean
 ): CoseKeySpki | undefined {
-  const key = coseKeySpkiAt(authenticatorData, 37 + 16 + 2 + credentialId.length);
+  let key: CoseKeySpki | undefined;
+  try {
+    key = coseKeySpkiAt(authenticatorData, 37 + 16 + 2 + credentialId.length);
+  } catch {
+    // Bytes the reader cannot take are a key that does not read: an invalid verdict, never a throw.
+    return undefined;
+  }
   if (key === undefined) {
     return undefined;
   }

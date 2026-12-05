@@ -56,12 +56,17 @@ import { walkValueFields } from "./aggregate/field-index.js";
 import { recordsToCsv, recordsToJson } from "./export/csv.js";
 import { parseSubmissionDocument, type ParsedSubmissionDocument } from "./signatures/document.js";
 import {
+  COUNTER_REASON,
+  REPLAY_REASON,
+  guardSignatureUses,
   inspectEnvelopeSignatures,
   signatureEntryProblem,
   summarize,
+  withVerdicts,
   type EnvelopeSignatureReport,
   type EnvelopeVerifierDeps
 } from "./signatures/envelope.js";
+import { InMemorySignatureUseStore, type SignatureUse, type SignatureUseStore } from "./signatures/use-store.js";
 import { inspectPdfSignatures, type PdfSignatureReportSet } from "./signatures/pdf.js";
 import type { SubmissionStore } from "./store/submission-store.js";
 import {
@@ -103,6 +108,15 @@ export interface SubmissionServiceDeps {
   keys?: ServerKeys;
   /** The relying-party context signatures on an envelope are checked against; without it, signatures are reported unverifiable. */
   envelopeVerifier?: EnvelopeVerifierDeps;
+  /**
+   * The replay guard: the digests each passkey's key signed on records stored here, and each
+   * key's counter. A valid signature whose key signed the same text before is stored `invalid`
+   * (reason `replay`), as is one whose counter did not go up (`counter`); each valid signature's
+   * use is recorded with the record that keeps it. Default: an {@link InMemorySignatureUseStore},
+   * which forgets on restart and is not shared between processes, so a service that runs on more
+   * than one, or keeps records past a restart, hands in a store over its database.
+   */
+  signatureUses?: SignatureUseStore;
   /** Certificates this server trusts on PDFs beside its own, DER base64. */
   trustedCertificates?: readonly string[];
   /**
@@ -846,6 +860,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
   const clock = deps.clock ?? (() => new Date());
   const ids = deps.ids ?? (() => globalThis.crypto.randomUUID());
   const { store } = deps;
+  const signatureUses = deps.signatureUses ?? new InMemorySignatureUseStore();
 
   async function entryFor(formId: string, formVersion: string): Promise<FormCatalogEntry> {
     const entry = await store.getCatalogEntry(catalogKeyOf(formId, formVersion));
@@ -1178,6 +1193,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const runner = deps.serverValidationRunner;
     if (runner && !blocks(errors)) {
       const effectiveState = (outcome.effectiveState ?? {}) as Parameters<typeof kernelErrorPassesFold>[1];
+      // A cell whose rules the fold read per entry is judged by its state in the error's entry.
+      const effectiveRowState = outcome.effectiveRowState as Parameters<typeof kernelErrorPassesFold>[2];
       const whole = outcome.values ?? { ...(outcome.submittable ?? {}) };
       const values = page !== undefined ? page.upTo(whole) : whole;
       const hookScope: ServerValidationScope = {
@@ -1195,7 +1212,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           scope: hookScope
         })
       );
-      errors.push(...result.errors.filter((error) => kernelErrorPassesFold(error, effectiveState) && inScope(error)));
+      errors.push(
+        ...result.errors.filter(
+          (error) => kernelErrorPassesFold(error, effectiveState, effectiveRowState) && inScope(error)
+        )
+      );
     }
 
     const trace = options.trace && journey ? outcome.trace : undefined;
@@ -1426,7 +1447,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const id = ids();
     const receivedAt = clock().toISOString();
 
-    const signatureReport = await envelopeSignatures(document);
+    const guarded = await guardSignatureUses(
+      document,
+      await envelopeSignatures(document),
+      deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
+      signatureUses,
+      { counter: true }
+    );
+    let signatureReport = guarded.report;
     const record: SubmissionRecord = {
       id,
       formId: entry.formId,
@@ -1475,6 +1503,39 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ];
     }
 
+    // Each valid signature's use is claimed in the step that stores the record: one another
+    // delivery claimed meanwhile makes this signature a replay; all are given back if the record
+    // is not stored after all.
+    const recorded: SignatureUse[] = [];
+    if (guarded.pending.length > 0) {
+      const results = [...signatureReport.signatures];
+      for (const pending of guarded.pending) {
+        const use: SignatureUse = {
+          keySha256: pending.keySha256,
+          digest: pending.digest,
+          credentialId: pending.credentialId,
+          submission: id,
+          signCount: pending.signCount,
+          at: receivedAt
+        };
+        const outcome = await signatureUses.record(use);
+        if (outcome === "recorded") {
+          recorded.push(use);
+        } else {
+          const verdict = results[pending.index];
+          if (verdict) {
+            results[pending.index] = {
+              ...verdict,
+              status: "invalid",
+              reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
+            };
+          }
+        }
+      }
+      signatureReport = withVerdicts(signatureReport, results);
+      record.signatures = { ...record.signatures, envelope: signatureReport.summary };
+    }
+
     if (accepted) {
       try {
         const result = await renderPdfFor(record, entry, hostContext);
@@ -1499,7 +1560,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
     }
 
-    await store.putRecord(record);
+    try {
+      await store.putRecord(record);
+    } catch (error) {
+      for (const use of recorded) {
+        await signatureUses.release(use);
+      }
+      throw error;
+    }
 
     if (!accepted) {
       return { record, errors: hostErrorsOf(verdict.errors) };
@@ -1906,7 +1974,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       if (!record) {
         throw new SubmissionServiceError("unknown_record", `No record ${id} here.`);
       }
-      const envelope = await envelopeSignatures(record.document);
+      // A signature whose text its key signed for another record is a replay, as it was on arrival.
+      const { report: envelope } = await guardSignatureUses(
+        record.document,
+        await envelopeSignatures(record.document),
+        deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
+        signatureUses,
+        { record: record.id, counter: false }
+      );
       if (!record.pdf) {
         return { envelope };
       }

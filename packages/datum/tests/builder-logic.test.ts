@@ -653,7 +653,7 @@ describe("the Logic workspace", () => {
     expect(box(element).value).toBe('email != ""');
   });
 
-  it("Validate and Require offer no field inside a repeating section, Show still does", async () => {
+  it("Validate offers no field inside a repeating section; Require and Show do, read per row", async () => {
     const element = document.createElement("datum-form-builder");
     const definition = sampleDefinition();
     definition.root.children!.content!.push({
@@ -678,7 +678,7 @@ describe("the Logic workspace", () => {
     expect(choices("validate")).toContain("fullName");
     expect(choices("validate")).not.toContain("sku");
     logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
-    expect(choices("require")).not.toContain("sku");
+    expect(choices("require")).toContain("sku");
     logic(element).querySelector<HTMLButtonElement>("[data-logic-discard], [data-logic-close]")?.click();
     expect(choices("show")).toContain("sku");
   });

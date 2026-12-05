@@ -132,8 +132,10 @@ For each WebAuthn signature on the document:
 1. Take the envelope (the `payload` under the wrapper placement, else the document) and remove
    `signatures`.
 2. Take the part `format.scope` names: the envelope, its `submission`, or its `submission.values`.
-3. When the signature has a non-empty `statement`, wrap the part as
-   `{ "document": <part>, "statement": <statement> }`.
+3. Always wrap the part as `{ "document": <part>, "statement": <statement> }`, with the
+   signature's `statement` when it is a non-empty string and `null` otherwise (an empty one is
+   none). The wrapper is there with no statement too, so a signature with a statement never signs
+   the same text as one without.
 4. Refuse the signature as invalid unless `format.canonicalization` is `"jcs"` (a signature with no
    readable format is invalid, never merely unverifiable), then canonicalize with RFC 8785. Libraries
    exist for it (Python `rfc8785`, Node `canonicalize`, Java `java-json-canonicalization`, Go

@@ -6,6 +6,7 @@ import {
   bytesToBase64Url
 } from "../form-engine/core/submission/webauthn-assertion.js";
 import { ecdsaDerToP1363, verifyAssertion } from "../form-engine/render/webauthn/assertion.js";
+import { cborMapEnd, coseKeySpkiAt } from "../form-engine/render/webauthn/cose-key.js";
 import { registerCredential, verifyRegistration } from "../form-engine/render/webauthn/registration.js";
 import { createSoftwareAuthenticator, type SoftwareAuthenticator } from "./webauthn-fixture.js";
 
@@ -78,7 +79,11 @@ describe("verifyRegistration ties the reported public key to the attested creden
       authenticator.coseKey.subarray(0, authenticator.coseKey.length - 5),
       new Uint8Array([...authenticator.coseKey, 0x00]),
       new Uint8Array([0xbf, ...authenticator.coseKey.subarray(1), 0xff]),
-      new Uint8Array(0)
+      new Uint8Array(0),
+      // A label that is text of invalid UTF-8: an invalid verdict, never a thrown TypeError.
+      new Uint8Array([0xa1, 0x61, 0xff, 0x01]),
+      // ...and a value that is.
+      new Uint8Array([0xa1, 0x01, 0x61, 0xff])
     ];
     for (const key of variants) {
       const verdict = verifyRegistration(
@@ -135,5 +140,19 @@ describe("ES256 signatures are read as strict DER", () => {
     expect(ecdsaDerToP1363(sequence(one, integer([0x00, 0x80])))).toEqual(
       new Uint8Array([...new Array<number>(31).fill(0), 1, ...new Array<number>(31).fill(0), 0x80])
     );
+  });
+});
+
+describe("the CBOR readers decode text as the JVM's CborGate does", () => {
+  it("answers undefined for a text label of invalid UTF-8", () => {
+    expect(coseKeySpkiAt(new Uint8Array([0xa1, 0x61, 0xff, 0x01]), 0)).toBeUndefined();
+    expect(cborMapEnd(new Uint8Array([0xa1, 0x61, 0xff, 0x01]), 0)).toBeUndefined();
+  });
+
+  it("keeps a leading BOM as part of a text key", () => {
+    // map(2) { "a": 1, "\uFEFFa": 2 }: two distinct keys.
+    expect(cborMapEnd(new Uint8Array([0xa2, 0x61, 0x61, 0x01, 0x64, 0xef, 0xbb, 0xbf, 0x61, 0x02]), 0)).toBe(10);
+    // map(1) { "\uFEFF1": 0 }: a key that does not spell an integer.
+    expect(cborMapEnd(new Uint8Array([0xa1, 0x64, 0xef, 0xbb, 0xbf, 0x31, 0x00]), 0)).toBe(7);
   });
 });

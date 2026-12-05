@@ -1887,7 +1887,11 @@ describe("<datum-form> signing", () => {
       trigger: { componentId: "sign" },
       format: { scope: "values", placement: "embedded" }
     });
-    expect(JSON.parse(requests[0]!.canonical)).toMatchObject({ fullName: "Ada Lovelace" });
+    // The signed text is always the wrapped shape: the scoped document beside the statement (none here).
+    expect(JSON.parse(requests[0]!.canonical)).toMatchObject({
+      document: { fullName: "Ada Lovelace" },
+      statement: null
+    });
 
     // The wrapper placement leaves the envelope untouched and hands the signed document over.
     element.setAttribute("signing-placement", "wrapper");

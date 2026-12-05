@@ -7,8 +7,8 @@
     {
       "algorithm": -7,
       "registration": {
-        "id": "Qrn8sYo2gqmU48SUZ9_3qw",
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDTzXXeGetSyodOSX0JY9A0o7NOygTBxmbM32xjTT1ZwBVE0uHlxqy6busMOYF+7tDDO+2eXxsDYBMkYVXqS4nQ==",
+        "id": "NG9jYldyzhi5Zp2nOWmLQg",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQ4JJfqWaCUpqsCEbOmWI7Ausva2BS3FWS3AGsbvVTN86lOhgHn3IhUoawo5UesYVdoQ+cIGSP+NNJskhXdswaA==",
         "algorithm": -7,
         "transports": [
           "internal",
@@ -17,8 +17,8 @@
         "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
         "response": {
           "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3YyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-          "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEK5_LGKNoKplOPElGff96ulAQIDJiABIVggDTzXXeGetSyodOSX0JY9A0o7NOygTBxmbM32xjTT1ZwiWCABVE0uHlxqy6busMOYF-7tDDO-2eXxsDYBMkYVXqS4nQ",
-          "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUSZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEK5_LGKNoKplOPElGff96ulAQIDJiABIVggDTzXXeGetSyodOSX0JY9A0o7NOygTBxmbM32xjTT1ZwiWCABVE0uHlxqy6busMOYF-7tDDO-2eXxsDYBMkYVXqS4nQ",
+          "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEDRvY2JXcs4YuWadpzlpi0KlAQIDJiABIVggQ4JJfqWaCUpqsCEbOmWI7Ausva2BS3FWS3AGsbvVTN8iWCA6lOhgHn3IhUoawo5UesYVdoQ-cIGSP-NNJskhXdswaA",
+          "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUSZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEDRvY2JXcs4YuWadpzlpi0KlAQIDJiABIVggQ4JJfqWaCUpqsCEbOmWI7Ausva2BS3FWS3AGsbvVTN8iWCA6lOhgHn3IhUoawo5UesYVdoQ-cIGSP-NNJskhXdswaA",
           "transports": [
             "internal",
             "hybrid"
@@ -71,8 +71,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "MEQCIAVPHXcsk3gd_omW3znI1Hq8HkOaoQAr2D5bE6TQ9jk4AiB7a5zKuddLIwceyRoCahfneJoeCGpUlIuaoGkxUYrOMg",
-                "signedAt": 1791544775447,
+                "signature": "MEUCIHKMVAkoK3AhET51vISTJYND4C99-wnyrW4b31PbPgQIAiEAhmvy3DR4RqBWsNoh8ux8Qpcpfm3LDQzG3g7XRimWv_Q",
+                "signedAt": 1796476770683,
                 "format": {
                   "scope": "envelope",
                   "placement": "embedded",
@@ -81,15 +81,15 @@
                 },
                 "statement": "I confirm these answers are true.",
                 "webauthn": {
-                  "credentialId": "Qrn8sYo2gqmU48SUZ9_3qw",
+                  "credentialId": "NG9jYldyzhi5Zp2nOWmLQg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAQ",
                   "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoickFUX19QS2hHYWZfTGNROS16MV9JT0V3Um5xRWRucVJhSmFwTXBjMnNVVSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "MEQCIAVPHXcsk3gd_omW3znI1Hq8HkOaoQAr2D5bE6TQ9jk4AiB7a5zKuddLIwceyRoCahfneJoeCGpUlIuaoGkxUYrOMg",
+                  "signature": "MEUCIHKMVAkoK3AhET51vISTJYND4C99-wnyrW4b31PbPgQIAiEAhmvy3DR4RqBWsNoh8ux8Qpcpfm3LDQzG3g7XRimWv_Q",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.447Z"
+                  "signedAt": "2026-12-05T13:19:30.683Z"
                 }
               }
             ]
@@ -99,7 +99,7 @@
           "name": "values, no statement",
           "scope": "values",
           "statement": null,
-          "canonical": "{\"10\":10,\"2\":2,\"B\":1,\"a\":2,\"agreed\":true,\"big\":1e+21,\"emoji\":\"😀\",\"fullName\":\"Zoë Ångström\",\"items\":[{\"qty\":3,\"sku\":\"A-1\"}],\"note\":null,\"quote\":\"say \\\"hi\\\" / \\\\\",\"ratio\":0.1,\"text1\":\"y\",\"text_1\":\"x\"}",
+          "canonical": "{\"document\":{\"10\":10,\"2\":2,\"B\":1,\"a\":2,\"agreed\":true,\"big\":1e+21,\"emoji\":\"😀\",\"fullName\":\"Zoë Ångström\",\"items\":[{\"qty\":3,\"sku\":\"A-1\"}],\"note\":null,\"quote\":\"say \\\"hi\\\" / \\\\\",\"ratio\":0.1,\"text1\":\"y\",\"text_1\":\"x\"},\"statement\":null}",
           "document": {
             "versionContext": {
               "form": {
@@ -140,8 +140,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "MEUCIQC7iVxHbFSJ2iWIgRV3bPYDy3IHvuvKwQOuNQWNdYLvLwIgeyuCNKBrPKP0ga7VE8VxVFU1guYnB4LFSFG8nnvHle0",
-                "signedAt": 1791544775448,
+                "signature": "MEUCIQDg1k7kqseaH8F6wLupW2_GTIsrScDLTy-__4mosSwakgIgXb1LgNC_Pxg3djCX2Q9ElK1ge93lhH9Abp32mfNQB48",
+                "signedAt": 1796476770685,
                 "format": {
                   "scope": "values",
                   "placement": "embedded",
@@ -149,15 +149,15 @@
                   "canonicalization": "jcs"
                 },
                 "webauthn": {
-                  "credentialId": "Qrn8sYo2gqmU48SUZ9_3qw",
+                  "credentialId": "NG9jYldyzhi5Zp2nOWmLQg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAg",
-                  "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiREhFRnNfUkg1XzRpY3lnYm5Cc2JRYjBoMXBhSzEwb05nNV9vOFliU0ZGYyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "MEUCIQC7iVxHbFSJ2iWIgRV3bPYDy3IHvuvKwQOuNQWNdYLvLwIgeyuCNKBrPKP0ga7VE8VxVFU1guYnB4LFSFG8nnvHle0",
+                  "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibk9xbUJTekZpaHZZQVFsNnhEQkJKS2dqRTBIU19uYjRGR040VHFhaFdGMCIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                  "signature": "MEUCIQDg1k7kqseaH8F6wLupW2_GTIsrScDLTy-__4mosSwakgIgXb1LgNC_Pxg3djCX2Q9ElK1ge93lhH9Abp32mfNQB48",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.448Z"
+                  "signedAt": "2026-12-05T13:19:30.685Z"
                 }
               }
             ]
@@ -208,8 +208,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "MEQCID1Lwq9TXr3AMKBYtTN5GpDz_ce8Vw3uSZOg9qL5zZhbAiBDJHPUSHzwWLnE4BwDgOxwVgwREC5MqAWjhILoNwflqw",
-                "signedAt": 1791544775449,
+                "signature": "MEUCIQCmdQw-xyJYg05dSj531Y12T4EOqFcFQZFwmLNRUwhLMQIgEYqGhISUYhuTMFdFUyQDkoeX9hYFT-2SG46ohtK9xWY",
+                "signedAt": 1796476770687,
                 "format": {
                   "scope": "submission",
                   "placement": "embedded",
@@ -218,15 +218,15 @@
                 },
                 "statement": "Je confirme « ces réponses » — \"vraies\".",
                 "webauthn": {
-                  "credentialId": "Qrn8sYo2gqmU48SUZ9_3qw",
+                  "credentialId": "NG9jYldyzhi5Zp2nOWmLQg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAw",
                   "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibnJHQnhlWS11UG1US3FxYW5DUWplV25HMEJVSkJIcnNHQ3hjeng3VzJJWSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "MEQCID1Lwq9TXr3AMKBYtTN5GpDz_ce8Vw3uSZOg9qL5zZhbAiBDJHPUSHzwWLnE4BwDgOxwVgwREC5MqAWjhILoNwflqw",
+                  "signature": "MEUCIQCmdQw-xyJYg05dSj531Y12T4EOqFcFQZFwmLNRUwhLMQIgEYqGhISUYhuTMFdFUyQDkoeX9hYFT-2SG46ohtK9xWY",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.449Z"
+                  "signedAt": "2026-12-05T13:19:30.687Z"
                 }
               }
             ]
@@ -237,8 +237,8 @@
     {
       "algorithm": -257,
       "registration": {
-        "id": "HislQ3jnx4aVWcCM3AOV5A",
-        "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAySTgFwaUZlubJdZsEf4TzLuZ9qZ0IUfnGF1qCz+jcGx3oEo4grx6gKEbp3hdkNFPVltylINH+iqBfZbEkPci2blkxK5wfTYdKp/sDdfBsI/nPWZs4IuOZ7i44DOMbxRsIa6oijP6DdQXZEVdRHqVQ01e2zItrl9vw1ZNOwqnwbevpMLaWJrdkfEY8D6hX5WQsaknFge29R8HyBnWOdLdQTomWo0NLqSIIOmR8gXTLCbwEX8oNnpuuzrhFA9nT8E4/m2wYd5WyDbPv1OercgRjvsGbr3vu8E9J5ED9jOlYtBsIvhitTFLWtp0tUBETVCTaVzagGlsNigovsFTZSExFwIDAQAB",
+        "id": "hbBhUmZKdNCtidE_lQfxNg",
+        "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhXuLu63kczArjg+dTtThAkTAVc95J2/2zOKPVut8BNUOvKtS8EaWQ1B68g2vZyFFs5HqYlNVDFvs/98LdF/yNXK5RtRx0WVLOGI88tJNDi7b2RGBTgGnV0D8hQbS88y5tljkLURWGb1RiNrD/fMWc6ALyIk0iUZb4cxdSNEjxj3fN5jeNx897idcHmtjzcxMToftEETb5LFsB6kiKj0EZdzYevXBDcBIGzBeW7QRiicEcjRvYJErjw8hZhYTgq1hPRP1WdkIb41vM+UO7abGBGQX8BZbqsLOqN+3npw2h8ILaLJr3muS3jUcywbykfwRVfKMqKmm4cGmP7KDHWgs0QIDAQAB",
         "algorithm": -257,
         "transports": [
           "internal",
@@ -247,8 +247,8 @@
         "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
         "response": {
           "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3YyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-          "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEB4rJUN458eGlVnAjNwDleSkAQMDOQEAIFkBAMkk4BcGlGZbmyXWbBH-E8y7mfamdCFH5xhdags_o3Bsd6BKOIK8eoChG6d4XZDRT1ZbcpSDR_oqgX2WxJD3Itm5ZMSucH02HSqf7A3XwbCP5z1mbOCLjme4uOAzjG8UbCGuqIoz-g3UF2RFXUR6lUNNXtsyLa5fb8NWTTsKp8G3r6TC2lia3ZHxGPA-oV-VkLGpJxYHtvUfB8gZ1jnS3UE6JlqNDS6kiCDpkfIF0ywm8BF_KDZ6brs64RQPZ0_BOP5tsGHeVsg2z79Tnq3IEY77Bm6977vBPSeRA_YzpWLQbCL4YrUxS1radLVARE1Qk2lc2oBpbDYoKL7BU2UhMRchQwEAAQ",
-          "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkBV0mWDeWIDoxodDQXD2R2YFuP5K65ooYyx5lc87qDHZdjRQAAAAAAAAAAAAAAAAAAAAAAAAAAABAeKyVDeOfHhpVZwIzcA5XkpAEDAzkBACBZAQDJJOAXBpRmW5sl1mwR_hPMu5n2pnQhR-cYXWoLP6NwbHegSjiCvHqAoRuneF2Q0U9WW3KUg0f6KoF9lsSQ9yLZuWTErnB9Nh0qn-wN18Gwj-c9Zmzgi45nuLjgM4xvFGwhrqiKM_oN1BdkRV1EepVDTV7bMi2uX2_DVk07CqfBt6-kwtpYmt2R8RjwPqFflZCxqScWB7b1HwfIGdY50t1BOiZajQ0upIgg6ZHyBdMsJvARfyg2em67OuEUD2dPwTj-bbBh3lbINs-_U56tyBGO-wZuve-7wT0nkQP2M6Vi0Gwi-GK1MUta2nS1QERNUJNpXNqAaWw2KCi-wVNlITEXIUMBAAE",
+          "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEIWwYVJmSnTQrYnRP5UH8TakAQMDOQEAIFkBAIV7i7ut5HMwK44PnU7U4QJEwFXPeSdv9szij1brfATVDryrUvBGlkNQevINr2chRbOR6mJTVQxb7P_fC3Rf8jVyuUbUcdFlSzhiPPLSTQ4u29kRgU4Bp1dA_IUG0vPMubZY5C1EVhm9UYjaw_3zFnOgC8iJNIlGW-HMXUjRI8Y93zeY3jcfPe4nXB5rY83MTE6H7RBE2-SxbAepIio9BGXc2Hr1wQ3ASBswXlu0EYonBHI0b2CRK48PIWYWE4KtYT0T9VnZCG-NbzPlDu2mxgRkF_AWW6rCzqjft56cNofCC2iya95rkt41HMsG8pH8EVXyjKippuHBpj-ygx1oLNEhQwEAAQ",
+          "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkBV0mWDeWIDoxodDQXD2R2YFuP5K65ooYyx5lc87qDHZdjRQAAAAAAAAAAAAAAAAAAAAAAAAAAABCFsGFSZkp00K2J0T-VB_E2pAEDAzkBACBZAQCFe4u7reRzMCuOD51O1OECRMBVz3knb_bM4o9W63wE1Q68q1LwRpZDUHryDa9nIUWzkepiU1UMW-z_3wt0X_I1crlG1HHRZUs4Yjzy0k0OLtvZEYFOAadXQPyFBtLzzLm2WOQtRFYZvVGI2sP98xZzoAvIiTSJRlvhzF1I0SPGPd83mN43Hz3uJ1wea2PNzExOh-0QRNvksWwHqSIqPQRl3Nh69cENwEgbMF5btBGKJwRyNG9gkSuPDyFmFhOCrWE9E_VZ2QhvjW8z5Q7tpsYEZBfwFluqws6o37eenDaHwgtosmvea5LeNRzLBvKR_BFV8oyoqabhwaY_soMdaCzRIUMBAAE",
           "transports": [
             "internal",
             "hybrid"
@@ -301,8 +301,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "IwTp31YJs52nH-T2LO1nB-yUUA3AO60TAPG1R9fmPfgFzvdbixkoa2zPuuRfOM9mEqxKuPIaacc8FiqGz-hY51h-hyN-v3BP_sOaT7q_HKg9FnTZ9laXnbFzc7J3H2NulLuHARcdc2vexcex-1Q508Zau2QOnyL7RHga_AQ_sTGOE5RkNEb9YW3qOjWTEcM83Zp4_g2kaHPcUVCeFyN2cJB04sGkuO9lkiIgEhZ4pk2SHzMKem3W2SyR_eVq0-6nLUsGrSbRXl5tF1eY6c2JqJaORZnIYPb8y15igmzMqLa6wLMQ_BlS1hlDyD47HxIHiSLCZB7RNL9R7gRlQDYceg",
-                "signedAt": 1791544775552,
+                "signature": "b81grydA0X6rOteqNrq9kTImMZA1Fhqrzfjo1o3CbzNVZxELjx-AJVBMVVI9XZvIJywzJhFUmvP1WJs7TwtvIw-dPQUIgT50B9QXM_KBLLIRTyYGzuWkVQP89lAohh9g3zYyJEdG6nA-3Br5hpglm7LM-AvTbVjtHHKVtRsst2maGQwJYZIZS77HCFt1B_fMx35nzOEo_52K3bIoMzgYAtLOTlLDZkd2UcKkCxMAq6YzMIn47JrV6RwAdlwxSxLoNqTYaWtHzox3MK-trsoxtDR7TprvIp0Nx2sKdSJGly0MS3ceiMESfRsIhtkBItOEAZhzt4RlGdhdCfZ-AWM2pA",
+                "signedAt": 1796476770881,
                 "format": {
                   "scope": "envelope",
                   "placement": "embedded",
@@ -311,15 +311,15 @@
                 },
                 "statement": "I confirm these answers are true.",
                 "webauthn": {
-                  "credentialId": "HislQ3jnx4aVWcCM3AOV5A",
+                  "credentialId": "hbBhUmZKdNCtidE_lQfxNg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAQ",
                   "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoickFUX19QS2hHYWZfTGNROS16MV9JT0V3Um5xRWRucVJhSmFwTXBjMnNVVSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "IwTp31YJs52nH-T2LO1nB-yUUA3AO60TAPG1R9fmPfgFzvdbixkoa2zPuuRfOM9mEqxKuPIaacc8FiqGz-hY51h-hyN-v3BP_sOaT7q_HKg9FnTZ9laXnbFzc7J3H2NulLuHARcdc2vexcex-1Q508Zau2QOnyL7RHga_AQ_sTGOE5RkNEb9YW3qOjWTEcM83Zp4_g2kaHPcUVCeFyN2cJB04sGkuO9lkiIgEhZ4pk2SHzMKem3W2SyR_eVq0-6nLUsGrSbRXl5tF1eY6c2JqJaORZnIYPb8y15igmzMqLa6wLMQ_BlS1hlDyD47HxIHiSLCZB7RNL9R7gRlQDYceg",
+                  "signature": "b81grydA0X6rOteqNrq9kTImMZA1Fhqrzfjo1o3CbzNVZxELjx-AJVBMVVI9XZvIJywzJhFUmvP1WJs7TwtvIw-dPQUIgT50B9QXM_KBLLIRTyYGzuWkVQP89lAohh9g3zYyJEdG6nA-3Br5hpglm7LM-AvTbVjtHHKVtRsst2maGQwJYZIZS77HCFt1B_fMx35nzOEo_52K3bIoMzgYAtLOTlLDZkd2UcKkCxMAq6YzMIn47JrV6RwAdlwxSxLoNqTYaWtHzox3MK-trsoxtDR7TprvIp0Nx2sKdSJGly0MS3ceiMESfRsIhtkBItOEAZhzt4RlGdhdCfZ-AWM2pA",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.552Z"
+                  "signedAt": "2026-12-05T13:19:30.881Z"
                 }
               }
             ]
@@ -329,7 +329,7 @@
           "name": "values, no statement",
           "scope": "values",
           "statement": null,
-          "canonical": "{\"10\":10,\"2\":2,\"B\":1,\"a\":2,\"agreed\":true,\"big\":1e+21,\"emoji\":\"😀\",\"fullName\":\"Zoë Ångström\",\"items\":[{\"qty\":3,\"sku\":\"A-1\"}],\"note\":null,\"quote\":\"say \\\"hi\\\" / \\\\\",\"ratio\":0.1,\"text1\":\"y\",\"text_1\":\"x\"}",
+          "canonical": "{\"document\":{\"10\":10,\"2\":2,\"B\":1,\"a\":2,\"agreed\":true,\"big\":1e+21,\"emoji\":\"😀\",\"fullName\":\"Zoë Ångström\",\"items\":[{\"qty\":3,\"sku\":\"A-1\"}],\"note\":null,\"quote\":\"say \\\"hi\\\" / \\\\\",\"ratio\":0.1,\"text1\":\"y\",\"text_1\":\"x\"},\"statement\":null}",
           "document": {
             "versionContext": {
               "form": {
@@ -370,8 +370,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "nHQWR5kFfAlSUuTq3Tsm2z174RUtbF9AMnvlbLm1teOy6GYdc1Yvp2wuTTF2RHuSnb8qrOob1EwoBzdiLY7Qi-a9ZO9J26d6c-1R4o3jDHZlETQfcZw6v6O63Gl8gZcYvHRFHYC_5ynip_tHxbRgj4GjO6gvbevNZoBxGcK8nXE55zGiFqLQxG5T--Ze_dzW75bGj1--aPx3KJuegedCN6FohJ9gHihjpq2-3WjLoYM6sF7I0NwgTnqiLof4ZGTxIumC7HIOd-vTfWIooX9TcYjmYj0Zg6r7RTJDTPxHc5gEgLRLuTP7-uCmNE-MncVaI0G3wHNjNNvHT5fV3eMNpQ",
-                "signedAt": 1791544775554,
+                "signature": "HNYw-dT9feJvQknno4Ho5A9mM_y_ZBe6EySfKEGzbFLBsZod8Av_tJE4cNsTkNmbT1GnykuFKfN7WSqSH25chj_XLAzjcJrKxt1h56YxXwuA1jz6q0zECcYLx7Xomvlx8hSFupzi3Ya98rWK8LPuYzwnf4QGTOKkKKFBXCs8dtOVli9lPShCdZ6DdQeMkD9vQPsRU4P6JwvM_-rNCISlpZR6FCYeaaqmpMwisyUuWk4BlfLPKQ9V_S6ZdGAHQkJ89oBrX7_Q_MV7nbwdUT_ASxrctxO6GBEKoWSW8Fd8l4taAnsIsyRYGHTCFtVLUebtpuRJtzvTXMWv2OQbpqrPHw",
+                "signedAt": 1796476770883,
                 "format": {
                   "scope": "values",
                   "placement": "embedded",
@@ -379,15 +379,15 @@
                   "canonicalization": "jcs"
                 },
                 "webauthn": {
-                  "credentialId": "HislQ3jnx4aVWcCM3AOV5A",
+                  "credentialId": "hbBhUmZKdNCtidE_lQfxNg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAg",
-                  "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiREhFRnNfUkg1XzRpY3lnYm5Cc2JRYjBoMXBhSzEwb05nNV9vOFliU0ZGYyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "nHQWR5kFfAlSUuTq3Tsm2z174RUtbF9AMnvlbLm1teOy6GYdc1Yvp2wuTTF2RHuSnb8qrOob1EwoBzdiLY7Qi-a9ZO9J26d6c-1R4o3jDHZlETQfcZw6v6O63Gl8gZcYvHRFHYC_5ynip_tHxbRgj4GjO6gvbevNZoBxGcK8nXE55zGiFqLQxG5T--Ze_dzW75bGj1--aPx3KJuegedCN6FohJ9gHihjpq2-3WjLoYM6sF7I0NwgTnqiLof4ZGTxIumC7HIOd-vTfWIooX9TcYjmYj0Zg6r7RTJDTPxHc5gEgLRLuTP7-uCmNE-MncVaI0G3wHNjNNvHT5fV3eMNpQ",
+                  "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibk9xbUJTekZpaHZZQVFsNnhEQkJKS2dqRTBIU19uYjRGR040VHFhaFdGMCIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                  "signature": "HNYw-dT9feJvQknno4Ho5A9mM_y_ZBe6EySfKEGzbFLBsZod8Av_tJE4cNsTkNmbT1GnykuFKfN7WSqSH25chj_XLAzjcJrKxt1h56YxXwuA1jz6q0zECcYLx7Xomvlx8hSFupzi3Ya98rWK8LPuYzwnf4QGTOKkKKFBXCs8dtOVli9lPShCdZ6DdQeMkD9vQPsRU4P6JwvM_-rNCISlpZR6FCYeaaqmpMwisyUuWk4BlfLPKQ9V_S6ZdGAHQkJ89oBrX7_Q_MV7nbwdUT_ASxrctxO6GBEKoWSW8Fd8l4taAnsIsyRYGHTCFtVLUebtpuRJtzvTXMWv2OQbpqrPHw",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.554Z"
+                  "signedAt": "2026-12-05T13:19:30.883Z"
                 }
               }
             ]
@@ -438,8 +438,8 @@
               {
                 "participantId": "submitter",
                 "algorithm": "webauthn-es256",
-                "signature": "jiHJC8y6FKsI7HQqGxiukQ-_Jw7ybL8SpryUQO5pFPSVhKkDuCXRI0quIb9TEnV8NSvtNhfp3VvyERhzM7Xk_d-oJyobznDYUu0msewdl6IHYOjeZepbNoXowqHgASZB1unMNV6sKw3f8ypBhdUu2sAFj4y5hMhwrjr9l09j-4je0LwwMy_jVzldjWJjiWSRppkIOJBNrawXdAy7mEPU-Giy1ctSEJemkTkVardO8QSEXQDt5dAg0SgnZvrexGLiFBazZg8r6dgBxB5LL3ObrT1-ZQlW-c_j2h9tj11FDYWHifOo8drCAaRLxNqEPK2qj61Vww7qcjjbm2otzee40A",
-                "signedAt": 1791544775556,
+                "signature": "YNmyzX7YvbOLpeYnZ6ibtqfT1g7I1b9Z4pQBee1HWBeUiC7S2gdWguRbc43vOF1u4ereIJRgThH5DHYgGmoeVv_ooD0VWBS6hgVM2hbw6q51mBDtrR_LbD0212z7rwvB-ak2_X1brtmajMPUOGampHdUQPA3sC056_oJ_l1iV7jmWSyCDoeRl02jmf32yvUqBNn44xivnJH4Y9bb_INnZXqTkw1d8-t7pTrx6xWuYnP_X-4PGnurUkdwLPVUuJb1NlzGA8qw58YyWFgwLGuFyuJ-0QQiaT3taM-nLQF_4w4Mw2HHpI6zZQik1jMpFWXhy86vvHxmfpB0WQBR6WYXGg",
+                "signedAt": 1796476770887,
                 "format": {
                   "scope": "submission",
                   "placement": "embedded",
@@ -448,15 +448,15 @@
                 },
                 "statement": "Je confirme « ces réponses » — \"vraies\".",
                 "webauthn": {
-                  "credentialId": "HislQ3jnx4aVWcCM3AOV5A",
+                  "credentialId": "hbBhUmZKdNCtidE_lQfxNg",
                   "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAw",
                   "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoibnJHQnhlWS11UG1US3FxYW5DUWplV25HMEJVSkJIcnNHQ3hjeng3VzJJWSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
-                  "signature": "jiHJC8y6FKsI7HQqGxiukQ-_Jw7ybL8SpryUQO5pFPSVhKkDuCXRI0quIb9TEnV8NSvtNhfp3VvyERhzM7Xk_d-oJyobznDYUu0msewdl6IHYOjeZepbNoXowqHgASZB1unMNV6sKw3f8ypBhdUu2sAFj4y5hMhwrjr9l09j-4je0LwwMy_jVzldjWJjiWSRppkIOJBNrawXdAy7mEPU-Giy1ctSEJemkTkVardO8QSEXQDt5dAg0SgnZvrexGLiFBazZg8r6dgBxB5LL3ObrT1-ZQlW-c_j2h9tj11FDYWHifOo8drCAaRLxNqEPK2qj61Vww7qcjjbm2otzee40A",
+                  "signature": "YNmyzX7YvbOLpeYnZ6ibtqfT1g7I1b9Z4pQBee1HWBeUiC7S2gdWguRbc43vOF1u4ereIJRgThH5DHYgGmoeVv_ooD0VWBS6hgVM2hbw6q51mBDtrR_LbD0212z7rwvB-ak2_X1brtmajMPUOGampHdUQPA3sC056_oJ_l1iV7jmWSyCDoeRl02jmf32yvUqBNn44xivnJH4Y9bb_INnZXqTkw1d8-t7pTrx6xWuYnP_X-4PGnurUkdwLPVUuJb1NlzGA8qw58YyWFgwLGuFyuJ-0QQiaT3taM-nLQF_4w4Mw2HHpI6zZQik1jMpFWXhy86vvHxmfpB0WQBR6WYXGg",
                   "userHandle": "YSByYW5kb20gaGFuZGxlIQ",
                   "algorithm": -7,
                   "rpId": "localhost",
                   "origin": "http://localhost",
-                  "signedAt": "2026-10-09T11:19:35.556Z"
+                  "signedAt": "2026-12-05T13:19:30.887Z"
                 }
               }
             ]

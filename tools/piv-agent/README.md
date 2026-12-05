@@ -151,9 +151,11 @@ description — the document's title, id and field, and the statement (`reason`)
 *As described by `<origin>` (not checked by the agent)*: the agent cannot know what a PDF says,
 so those lines are only as true as the page. They are flattened to one line each — line breaks,
 control and format characters, and every character that renders blank (the default-ignorable
-code points, the Hangul fillers, the braille blank) become spaces, and runs of spaces one — and
-each is shown in quotation marks (a quotation mark of the page's own becomes a straight `"`), so
-they cannot draw lines of their own, nor pad themselves onto what looks like one. The text reaches
+code points, the Hangul fillers, the braille blank) become spaces, runs of spaces one, and runs
+of combining marks on one character two at most — and each is shown in quotation marks (a
+quotation mark of the page's own, or a character drawn like one, becomes a straight `"` or `'`),
+so they cannot draw lines of their own, stack ink over the agent's, nor pad themselves onto what
+looks like one. The text reaches
 the dialog through environment variables or argv — it is never spliced into a script. For a token the prompt asks the PIN; for an
 encrypted file, its passphrase; for a file with no passphrase it is a Sign / Cancel
 confirmation with nothing to type.

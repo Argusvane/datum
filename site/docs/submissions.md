@@ -79,7 +79,21 @@ A signature covers a different text:
 
 - It is the envelope, its submission block or its `values` alone (the `signing-scope`), written in the form RFC 8785 defines (JSON Canonicalization Scheme).
 - `signatures` never enters the signed text, so a verifier gets the same bytes from an embedded or a wrapped document.
+- It is always wrapped as `{ "document": <that part>, "statement": <the signing statement, or null> }`, so a signature with a statement never covers the same text as one without.
 - `canonicalizeJcs` and `signedCanonicalOf` are exported from `datum-form.js` for a page that verifies in the browser; see [JavaScript exports](/exports).
+
+### Signed submissions sent twice
+
+A passkey signs the hash of the document with no server nonce, so a captured signed document could be posted again under a fresh `submissionKey`. `createSubmissionService` from `@argusvane/datum-submissions` keeps a replay guard, as the Spring Boot host does:
+
+- Each valid signature's use is recorded with the record that keeps it: the SHA-256 of the signed text under the SHA-256 of the registered key (its SPKI), never under the credential id, which a copy repeats.
+- The same signed text from the same key again is stored with that signature `invalid`, reason `replay`, and stays so when the record is inspected later.
+- A counter at or below the key's last recorded one is `invalid`, reason `counter` (the passkey may have been copied). An authenticator that keeps no counter, always 0, is not refused.
+- A retry under the same `submissionKey` is the same record, not a replay. A record that is not stored after all gives its uses back.
+
+The default store is `InMemorySignatureUseStore`: one process, forgotten on restart. A service that runs on more than one process, or keeps records past a restart, passes `signatureUses`, its own `SignatureUseStore` over its database: `find(keySha256, digest)`, `counter(keySha256)`, `record(use)` (claim the digest and move the counter as one atomic step, answering `"recorded"`, `"replay"` or `"counter"`) and `release(use)`. Uses are kept for ever: a replay guard must outlive the key it guards.
+
+Nothing in the signed text is per submission, so an honest second submission with identical answers and the same passkey is also refused as a replay; a form where that is expected carries something per attempt in its answers, such as a reference or the date.
 
 ## Holding the form while the server answers
 

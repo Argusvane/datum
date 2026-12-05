@@ -59,43 +59,20 @@ import { refreshFooterLive } from "./inspector-problems.js";
  * fold reads it. The fold reads the rule only on a component that holds an answer of its own —
  * none of the engine's groups, grids and static blocks (`kernelFoldHoldsOwnAnswer`), and none
  * of a plugin's display components, which the kernel cannot tell from a field except by the
- * `required` capability their definitions leave out (`typeOffersRequired`) — and outside a
- * repeating section, whose rows neither side folds one by one. On any other node the rule is
- * never read, so the tab says so rather than "checked in the browser and by the server".
+ * `required` capability their definitions leave out (`typeOffersRequired`). Inside a repeating
+ * section it is read for each row, `row.` naming that row. On any other node the rule is never
+ * read, so the tab says so rather than "checked in the browser and by the server".
  */
 function requiredWhenGap(
   controller: BuilderController,
   node: ComponentNode,
-  nodeId: string,
+  _nodeId: string,
   words?: BuilderTextOptions
 ): string | undefined {
   if (!kernelFoldHoldsOwnAnswer(node) || !controller.typeOffersRequired(node.type)) {
     return builderText("gap.noAnswer", undefined, words);
   }
-  if (insideRepeatingSection(controller.snapshot(), nodeId)) {
-    return builderText("gap.repeating", undefined, words);
-  }
   return undefined;
-}
-
-/** Whether the component `id` sits under a repeating section (an ancestor with a `collection`), as the fold's `kernelFoldInSection` reads it. */
-function insideRepeatingSection(root: ComponentNode, id: string): boolean {
-  const walk = (node: ComponentNode, ancestorsHaveCollection: boolean): boolean | undefined => {
-    const childrenInSection = ancestorsHaveCollection || node.collection !== undefined;
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        if (child.id === id) {
-          return childrenInSection;
-        }
-        const found = walk(child, childrenInSection);
-        if (found !== undefined) {
-          return found;
-        }
-      }
-    }
-    return undefined;
-  };
-  return walk(root, false) === true;
 }
 
 /** How long a failed Logic model load is left alone before a rule draw asks again, unless another selection is opened. */

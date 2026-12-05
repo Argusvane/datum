@@ -120,8 +120,8 @@ import { collectionPathOf } from "../../core/tree/data-scope.js";
 import {
   PdfModelIndex,
   formatPdfValue,
+  cutPdfAnswer,
   readCollectionRows,
-  stripAnswerBidi,
   type PdfFormattedValue
 } from "./pdf-values.js";
 import { resolveFieldMappings, resolveTemplateFillOptions, type PdfFillPlan } from "./pdf-template.js";
@@ -537,21 +537,28 @@ class LayoutRenderer {
   public answerChars = DEFAULT_PDF_RENDER_LIMITS.answerChars;
   private readonly truncatedReported = new Set<string>();
 
+  /**
+   * An answer's text cut to `limit` characters (default `answerChars`) with the ` […]` marker;
+   * `render.truncated` warns once for `id` when anything was left out.
+   */
+  private cutAnswer(id: string, text: string, limit = this.answerChars): { text: string; bidiStripped: boolean } {
+    const cut = cutPdfAnswer(text, limit);
+    if (cut.cut && !this.truncatedReported.has(id)) {
+      this.truncatedReported.add(id);
+      this.warn(
+        "render.truncated",
+        `The answer of "${id}" runs past ${this.answerChars} characters; the rest was left out of the PDF.`,
+        id
+      );
+    }
+    return cut;
+  }
+
   private format(model: RenderComponentModel, value: unknown): PdfFormattedValue {
     let formatted = formatPdfValue(model, this.texts, value, this.locale);
     if (formatted.text.length > this.answerChars) {
-      // Cut first, then strip again: a cut can leave an isolate open that the whole text closed.
-      const head = formatted.text.slice(0, this.answerChars).replace(/[\uD800-\uDBFF]$/, "");
-      const balanced = stripAnswerBidi(head);
-      formatted = { ...formatted, text: balanced + " [\u2026]", ...(balanced !== head ? { bidiStripped: true } : {}) };
-      if (!this.truncatedReported.has(model.id)) {
-        this.truncatedReported.add(model.id);
-        this.warn(
-          "render.truncated",
-          `The answer of "${model.id}" runs past ${this.answerChars} characters; the rest was left out of the PDF.`,
-          model.id
-        );
-      }
+      const cut = this.cutAnswer(model.id, formatted.text);
+      formatted = { ...formatted, text: cut.text, ...(cut.bidiStripped ? { bidiStripped: true } : {}) };
     }
     if (formatted.bidiStripped && !this.bidiReported) {
       this.bidiReported = true;
@@ -823,6 +830,8 @@ class LayoutRenderer {
       rows: () => readCollectionRows(this.state.values, collectionPathOf(node) ?? node.id),
       rowFields: () => this.rowFieldsOf(node),
       format: (other, otherValue) => this.format(other, otherValue),
+      answerChars: this.answerChars,
+      cutAnswer: (text, limit) => this.cutAnswer(model.id, text, limit).text,
       addImage: (resource) => this.addImage(resource),
       addAttachment: (file, options) =>
         this.attachmentCollector.add(
@@ -1041,12 +1050,9 @@ class LayoutRenderer {
     const config = readConfig(node);
     let runs: PdfTextRun[];
     if (isRecord(config.expression) && typeof config.expression.kind === "string") {
-      runs = [
-        {
-          text: evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope)),
-          isolate: true
-        }
-      ];
+      // An expression's result is an answer's worth of text: cut to limits.answerChars as one is.
+      const result = evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope));
+      runs = [{ text: this.cutAnswer(node.id, result).text, isolate: true }];
     } else {
       const text = this.nodeText(node, "text") ?? "";
       runs = this.templateRuns(text, scope);
@@ -1328,7 +1334,11 @@ class LayoutRenderer {
   private renderSignature(node: ComponentNode, scope: RowScope | undefined): PdfBlock[] {
     const config = readConfig(node);
     const caption = this.nodeText(node, "label");
-    const label = caption ? runsText(this.templateRuns(caption, scope)) : undefined;
+    const runs = caption ? this.templateRuns(caption, scope) : undefined;
+    // Each answer keeps its isolate in the caption string (FSI…PDI, read back by the kernel):
+    // a right-to-left answer cannot reorder the author's text around it.
+    const label = runs ? runs.map((run) => (run.isolate ? `\u2068${run.text}\u2069` : run.text)).join("") : undefined;
+    const tooltip = runs ? runsText(runs) : undefined;
     if (config.mode === "line") {
       return [
         {
@@ -1357,7 +1367,7 @@ class LayoutRenderer {
       {
         id: this.nextId("signature"),
         kind: "widget",
-        field: { name: fieldName, kind: "signature", ...(label ? { tooltip: label } : {}) },
+        field: { name: fieldName, kind: "signature", ...(tooltip ? { tooltip } : {}) },
         ...(label ? { label, labelPosition: "above" } : {}),
         height,
         ...(width !== undefined ? { width } : {})

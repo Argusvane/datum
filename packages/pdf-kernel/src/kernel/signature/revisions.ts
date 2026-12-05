@@ -142,6 +142,8 @@ const MAX_DEPTH = 64;
 /** Cross-reference sections and entries past any real file: the chain is refused. */
 const MAX_SECTIONS = 4096;
 const MAX_ENTRIES = 2_000_000;
+/** New signature dictionaries checked for sealing their update, past any real file: the updates are not judged. */
+const MAX_SEALS = 64;
 /** Readers look for `startxref` in the file's last kilobyte. */
 const STARTXREF_WINDOW = 1024;
 
@@ -321,8 +323,13 @@ class Revision {
   readonly sectionEntries = new Map<number, Array<[number, XrefEntry]>>();
   trailer!: PDFDict;
   readonly context = PDFContext.create();
-  /** Streams whose `/Length` is another object: their parse depends on it. */
-  readonly lengthDependencies = new Map<PDFRef, PDFRef>();
+  /** Where the chain's cross-reference streams sit: objects no entry needs to list. */
+  readonly streamSections = new Set<number>();
+  /**
+   * Objects whose reading depends on others: a stream on an indirect `/Length`, an object
+   * stream on an indirect `/Filter` or `/DecodeParms` (or anything inside them).
+   */
+  readonly dependencies = new Map<PDFRef, Set<PDFRef>>();
   private readonly cache = new Map<PDFRef, PDFObject | null>();
   private readonly resolving = new Set<PDFRef>();
   private readonly objectStreams = new Map<number, ObjectStream>();
@@ -426,35 +433,59 @@ class Revision {
     return this.readStreamSection(offset, offset);
   }
 
+  /**
+   * A cross-reference table, read to the letter of ISO 32000-1 §7.5.4: subsection headers of
+   * two integers, each entry exactly 20 bytes (10 digits, a space, 5 digits, a space, `n` or
+   * `f`, then SP CR, SP LF or CR LF), and `trailer` right after the last entry. A table a
+   * viewer would drop is refused rather than read loosely: a viewer that drops one rebuilds the
+   * file by scanning it, where the last object written wins, including objects no table lists.
+   * pdf.js's own repairs are refused too: object 0 in use, and a subsection starting at 1 whose
+   * first entry is free (pdf.js renumbers it from 0).
+   */
   private readTable(section: number, from: number): PDFDict {
     const data = this.data;
+    const malformed: (what: string) => never = (what) =>
+      fail(this.where, `the cross-reference table at ${section} is malformed (${what})`);
+    if (!isWhitespace(data[from])) {
+      malformed("the xref keyword runs on");
+    }
     let pos = from;
     for (;;) {
-      pos = skipWhitespace(data, pos);
+      pos = skipBlank(data, pos);
       if (startsWith(data, pos, "trailer")) {
+        const next = data[pos + 7];
+        if (!isWhitespace(next) && next !== 0x3c && next !== 0x25) {
+          malformed("the trailer keyword runs on");
+        }
         pos += 7;
         break;
       }
       const [first, afterFirst] = readInt(data, pos);
-      const [count, afterCount] = readInt(data, skipWhitespace(data, afterFirst));
-      if (first === undefined || count === undefined) {
-        fail(this.where, `a cross-reference table at ${section} is malformed`);
+      if (first === undefined || !isWhitespace(data[afterFirst])) {
+        malformed("a subsection header is not two integers");
       }
-      pos = afterCount;
+      const [count, afterCount] = readInt(data, skipBlank(data, afterFirst));
+      if (count === undefined || !isWhitespace(data[afterCount])) {
+        malformed("a subsection header is not two integers");
+      }
+      pos = skipBlank(data, afterCount);
       for (let i = 0; i < count; i += 1) {
-        const [field1, after1] = readInt(data, skipWhitespace(data, pos));
-        const [field2, after2] = readInt(data, skipWhitespace(data, after1));
-        const typeAt = skipWhitespace(data, after2);
-        const type = data[typeAt];
-        if (field1 === undefined || field2 === undefined || (type !== 0x6e && type !== 0x66)) {
-          fail(this.where, `a cross-reference table at ${section} has a malformed entry`);
+        const entry = readTableEntry(data, pos);
+        if (!entry) {
+          malformed(`entry ${i} of subsection ${first} is not a 20-byte entry`);
         }
-        pos = typeAt + 1;
+        pos += 20;
+        if (i === 0 && first === 1 && entry.free) {
+          malformed("a subsection starting at 1 opens with a free entry");
+        }
+        if (first + i === 0 && !entry.free) {
+          malformed("object 0 is listed in use");
+        }
         this.merge(
           first + i,
-          type === 0x66
-            ? { kind: "free", generation: field2, section }
-            : { kind: "offset", generation: field2, offset: field1, section }
+          entry.free
+            ? { kind: "free", generation: entry.generation, section }
+            : { kind: "offset", generation: entry.generation, offset: entry.offset, section }
         );
       }
     }
@@ -475,6 +506,7 @@ class Revision {
 
   private readStreamSection(section: number, offset: number): PDFDict {
     this.checkOffset(offset);
+    this.streamSections.add(offset);
     const { object } = this.parseIndirect(offset, undefined, directLength);
     if (!(object instanceof PDFRawStream) || object.dict.get(PDFName.of("Type")) !== PDFName.of("XRef")) {
       fail(this.where, `offset ${offset} holds no cross-reference stream`);
@@ -517,13 +549,17 @@ class Revision {
         const type = typeWidth === 0 ? 1 : field(typeWidth);
         const second = field(secondWidth);
         const third = field(thirdWidth);
-        // A type the standard reserves reads as a reference to null.
+        // The standard reads a reserved type as a reference to null, but pdf.js drops the
+        // whole section for one and rebuilds the file by scanning it: refused.
+        if (type > 2) {
+          fail(this.where, `the cross-reference stream at ${offset} has an entry of reserved type ${type}`);
+        }
         const entry: XrefEntry =
           type === 1
             ? { kind: "offset", generation: third, offset: second, section }
             : type === 2
               ? { kind: "stream", stream: second, index: third, section }
-              : { kind: "free", generation: type === 0 ? third : 0, section };
+              : { kind: "free", generation: third, section };
         this.merge(first + i, entry);
       }
     }
@@ -558,13 +594,19 @@ class Revision {
     }
   }
 
+  private depend(ref: PDFRef, on: PDFRef): void {
+    const set = this.dependencies.get(ref) ?? new Set<PDFRef>();
+    set.add(on);
+    this.dependencies.set(ref, set);
+  }
+
   private lengthResolver(ref: PDFRef): (value: PDFObject | undefined) => number | undefined {
     return (value) => {
       if (value instanceof PDFNumber) {
         return value.asNumber();
       }
       if (value instanceof PDFRef) {
-        this.lengthDependencies.set(ref, value);
+        this.depend(ref, value);
         const resolved = this.lookup(value);
         return resolved instanceof PDFNumber ? resolved.asNumber() : undefined;
       }
@@ -610,7 +652,8 @@ class Revision {
       if (!entry || entry.kind !== "offset") {
         return fail(this.where, `object stream ${streamNumber} is not at an offset`);
       }
-      const object = this.lookup(PDFRef.of(streamNumber, entry.generation));
+      const streamRef = PDFRef.of(streamNumber, entry.generation);
+      const object = this.lookup(streamRef);
       if (!(object instanceof PDFRawStream) || object.dict.get(PDFName.of("Type")) !== PDFName.of("ObjStm")) {
         return fail(this.where, `object ${streamNumber} is not an object stream`);
       }
@@ -619,7 +662,11 @@ class Revision {
       if (!(n instanceof PDFNumber) || !(first instanceof PDFNumber)) {
         return fail(this.where, `object stream ${streamNumber} has no /N or /First`);
       }
-      const data = decodeStream(object, this.where, (value) => this.lookup(value));
+      // An indirect /Filter or /DecodeParms redefined later changes every object the stream holds.
+      const data = decodeStream(object, this.where, (value) => {
+        this.depend(streamRef, value);
+        return this.lookup(value);
+      });
       const slots: Array<[number, number]> = [];
       let pos = 0;
       for (let i = 0; i < n.asNumber(); i += 1) {
@@ -823,6 +870,53 @@ function skipWhitespace(data: Uint8Array, from: number): number {
     }
   }
   return pos;
+}
+
+/** Skips whitespace only: a table's lines carry no comments. */
+function skipBlank(data: Uint8Array, from: number): number {
+  let pos = from;
+  while (pos < data.length && isWhitespace(data[pos])) {
+    pos += 1;
+  }
+  return pos;
+}
+
+function isDigit(code: number | undefined): boolean {
+  return code !== undefined && code >= 0x30 && code <= 0x39;
+}
+
+/** One 20-byte cross-reference table entry at `at`, or undefined when it is not exactly one. */
+function readTableEntry(
+  data: Uint8Array,
+  at: number
+): { offset: number; generation: number; free: boolean } | undefined {
+  if (at + 20 > data.length) {
+    return undefined;
+  }
+  let offset = 0;
+  for (let i = 0; i < 10; i += 1) {
+    const code = data[at + i];
+    if (!isDigit(code)) {
+      return undefined;
+    }
+    offset = offset * 10 + (code! - 0x30);
+  }
+  let generation = 0;
+  for (let i = 11; i < 16; i += 1) {
+    const code = data[at + i];
+    if (!isDigit(code)) {
+      return undefined;
+    }
+    generation = generation * 10 + (code! - 0x30);
+  }
+  const type = data[at + 17];
+  const eol1 = data[at + 18];
+  const eol2 = data[at + 19];
+  const eol = (eol1 === 0x20 && (eol2 === 0x0d || eol2 === 0x0a)) || (eol1 === 0x0d && eol2 === 0x0a);
+  if (data[at + 10] !== 0x20 || data[at + 16] !== 0x20 || (type !== 0x6e && type !== 0x66) || !eol) {
+    return undefined;
+  }
+  return { offset, generation, free: type === 0x66 };
 }
 
 function readInt(data: Uint8Array, from: number): [number | undefined, number] {
@@ -1184,6 +1278,9 @@ class Analysis {
   private owners = new Map<PDFRef, Owner[]>();
   private readonly sealing = new Map<PDFRef, boolean>();
   private readonly relied = new Map<PDFRef, ReliedOnSignature>();
+  /** Whether a CMS digests a range, by range and contents; and how many new signature dictionaries were checked. */
+  private readonly digests = new Map<string, boolean>();
+  private sealChecks = 0;
 
   constructor(
     private readonly bytes: Uint8Array,
@@ -1227,9 +1324,9 @@ class Analysis {
         }
       };
       for (const revision of [this.signed, this.full]) {
-        for (const [stream, length] of revision.lengthDependencies) {
-          if (moved.has(length.objectNumber)) {
-            mark(stream.objectNumber);
+        for (const [dependent, on] of revision.dependencies) {
+          if ([...on].some((ref) => moved.has(ref.objectNumber))) {
+            mark(dependent.objectNumber);
           }
         }
         for (const [number, entry] of revision.entries) {
@@ -1249,6 +1346,7 @@ class Analysis {
       }
     }
 
+    this.compareDefinitions();
     this.compareTrailer();
     this.compareCatalog();
     this.compareForm();
@@ -1473,6 +1571,64 @@ class Analysis {
       }
     }
     return { reach, owners };
+  }
+
+  /**
+   * Every `n g obj` written after the signed revision must be one a cross-reference section
+   * after it lists, and the newest entry for its number must be its last definition: a reader
+   * that rebuilds the file by scanning it (as pdf.js does when it drops a section it cannot
+   * read) takes the last object written for each number, listed or not, so anything else is a
+   * change only some readers see.
+   */
+  private compareDefinitions(): void {
+    const signedEnd = this.signed.data.length;
+    const full = this.full;
+    const listed = new Map<number, string>();
+    for (const section of full.sections) {
+      if (section < signedEnd) {
+        continue;
+      }
+      for (const [number, entry] of full.sectionEntries.get(section) ?? []) {
+        if (entry.kind === "offset") {
+          listed.set(skipWhitespace(this.bytes, entry.offset), `${number} ${entry.generation}`);
+        }
+      }
+    }
+    for (const at of full.streamSections) {
+      if (at >= signedEnd) {
+        listed.set(skipWhitespace(this.bytes, at), "*");
+      }
+    }
+    const last = new Map<number, { at: number; generation: number }>();
+    const pattern = /(\d+)[\0\t\n\f\r ]+(\d+)[\0\t\n\f\r ]+obj/g;
+    const tail = latin1(this.bytes.subarray(signedEnd));
+    for (const match of tail.matchAll(pattern)) {
+      const at = signedEnd + match.index;
+      const number = Number(match[1]);
+      const generation = Number(match[2]);
+      const ref = `${number} ${generation} R`;
+      const names = listed.get(at);
+      if (names !== "*" && names !== `${number} ${generation}`) {
+        this.add(ref, {
+          kind: "other",
+          detail: "an object written after the signature that no cross-reference section lists"
+        });
+      }
+      if (names !== "*") {
+        last.set(number, { at, generation });
+      }
+    }
+    for (const [number, { at, generation }] of last) {
+      const entry = full.entries.get(number);
+      const newest =
+        entry?.kind === "offset" && entry.generation === generation && skipWhitespace(this.bytes, entry.offset) === at;
+      if (!newest) {
+        this.add(`${number} ${generation} R`, {
+          kind: "other",
+          detail: "a reader rebuilding the file would read a later definition than the cross-reference names"
+        });
+      }
+    }
   }
 
   private compareTrailer(): void {
@@ -1720,6 +1876,13 @@ class Analysis {
     if (!dict || !isSignatureDict(this.full, dict) || !this.isNew(ref)) {
       return false;
     }
+    this.sealChecks += 1;
+    if (this.sealChecks > MAX_SEALS) {
+      throw new PdfKernelError(
+        "signature",
+        `The later updates carry more than ${MAX_SEALS} new signature dictionaries; they are not judged`
+      );
+    }
     const range = dict.get(PDFName.of("ByteRange"));
     const contents = dict.get(PDFName.of("Contents"));
     if (!(range instanceof PDFArray) || range.size() !== 4 || !(contents instanceof PDFHexString)) {
@@ -1747,19 +1910,25 @@ class Analysis {
     ) {
       return false;
     }
-    let digestMatches = false;
-    try {
-      const cms = parseSignedData(fromHex(hex));
-      const algorithm = cms.digestAlgorithm;
-      if ((algorithm === OID.sha256 || algorithm === OID.sha384 || algorithm === OID.sha512) && cms.messageDigest) {
-        const digest = digestFor(
-          algorithm,
-          concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)])
-        );
-        digestMatches = digest !== undefined && bytesEqual(digest, cms.messageDigest);
-      }
-    } catch {
+    // Many dictionaries may name one range and one CMS: each pair is digested once.
+    const digestKey = `${numbers.join(" ")}|${hex}`;
+    let digestMatches = this.digests.get(digestKey);
+    if (digestMatches === undefined) {
       digestMatches = false;
+      try {
+        const cms = parseSignedData(fromHex(hex));
+        const algorithm = cms.digestAlgorithm;
+        if ((algorithm === OID.sha256 || algorithm === OID.sha384 || algorithm === OID.sha512) && cms.messageDigest) {
+          const digest = digestFor(
+            algorithm,
+            concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)])
+          );
+          digestMatches = digest !== undefined && bytesEqual(digest, cms.messageDigest);
+        }
+      } catch {
+        digestMatches = false;
+      }
+      this.digests.set(digestKey, digestMatches);
     }
     if (!digestMatches) {
       return false;
@@ -1926,7 +2095,15 @@ class Analysis {
             return { kind: "other", detail: "outside the signature that would vouch for it" };
           }
         }
-        return this.newSignatureValue(fieldRef, ref);
+        const signed = this.newSignatureValue(fieldRef, ref);
+        // The Sneaky Signature Attack (Mainka et al., 2021): a signature field added after a
+        // certification draws whatever its appearance holds over the certified page. Signing
+        // may fill a signature field the certified document declared; a widget new in an update
+        // must be invisible (a /Rect of zero width or height), whichever field it joins.
+        if (signed.kind === "signature-field" && drawsOnPage(this.full, after)) {
+          return { kind: "other", detail: "a new signature widget with a visible appearance rectangle" };
+        }
+        return signed;
       }
       if (fieldBefore?.has(PDFName.of("V"))) {
         return { kind: "other", detail: "an earlier signature's field changed" };
@@ -2083,6 +2260,21 @@ class Analysis {
       }
     }
   }
+}
+
+/** Whether an annotation's `/Rect` has an area: absent or degenerate does not, anything unreadable does. */
+function drawsOnPage(view: Revision, dict: PDFDict): boolean {
+  const value = view.get(dict, "Rect");
+  if (value === undefined) {
+    return false;
+  }
+  const rect = value instanceof PDFArray ? value.asArray().map((entry) => view.resolve(entry)) : [];
+  const numbers = rect.map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : NaN));
+  if (numbers.length !== 4 || !numbers.every((n) => Number.isFinite(n))) {
+    return true;
+  }
+  const [x1, y1, x2, y2] = numbers as [number, number, number, number];
+  return x1 !== x2 && y1 !== y2;
 }
 
 function slashed(keys: readonly string[]): string {

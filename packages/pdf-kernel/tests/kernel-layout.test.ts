@@ -136,7 +136,8 @@ describe("pagination", () => {
     expect(text[0]).not.toContain("LAST ONLY");
     expect(text[text.length - 1]).toContain("LAST ONLY");
     expect(text.every((page) => page.includes("EVERY PAGE"))).toBe(true);
-    expect(text[1]).toContain("A box far too tall");
+    // Content that does not fit an anchored box stops at its edge: none of it fits eight points.
+    expect(text[1]).not.toContain("A box far too tall");
     expect(rendered.warnings).toEqual([expect.objectContaining({ code: "anchored.overflow" })]);
   });
 

@@ -24,6 +24,7 @@ import {
   kernelFoldCollectionOwner,
   kernelFoldRelaxUnreplayable,
   kernelFoldHoldsOwnAnswer,
+  kernelFoldRowStateOf,
   kernelRuleSkipped,
   type KernelFoldResult,
   type KernelFoldInput
@@ -354,11 +355,11 @@ export function kernelFoldSubmission(
     return out;
   }
   // The calculations worked out over the answers less `withheld` (the first round leaves none out),
-  // with `offPath` the components the path skips, and the values the fold reads with them. A
+  // and the values the fold reads with them. A
   // withheld answer is no input to a calculation but stays in the fold's input:
   // the fold decides afresh each round whether the path still skips it, so a key withheld
   // once is not withheld for good. A calculation's own result is never put back as it was sent.
-  function calculate(withheld: Record<string, true> | undefined, offPath: Record<string, true> | undefined) {
+  function calculate(withheld: Record<string, true> | undefined) {
     const live = withheld === undefined ? answers : without(answers, withheld);
     const liveDefined = withheld === undefined ? defined : without(defined, withheld);
     const worked = kernelRecomputeCalculations(
@@ -368,9 +369,7 @@ export function kernelFoldSubmission(
       pathOf,
       idsByPath,
       evaluation,
-      journey !== undefined,
-      prepared,
-      offPath
+      prepared
     );
     let folded = worked.values;
     if (keptUnread) {
@@ -407,7 +406,7 @@ export function kernelFoldSubmission(
     }
     return { worked, folded };
   }
-  const first = calculate(undefined, undefined);
+  const first = calculate(undefined);
   let calculations = first.worked;
   let foldValues = first.folded;
   // With a journey, what each page places: its components, and what its own nodes reference,
@@ -423,11 +422,11 @@ export function kernelFoldSubmission(
     idsByPath,
     collectionOwners: kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index)),
     rowFields: kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root)),
-    resolve: function (node, idValues, pathValues) {
-      return kernelResolveSemanticState(node, idValues, pathValues, pathOf, index.parentOf, evaluation);
+    resolve: function (node, idValues, pathValues, row) {
+      return kernelResolveSemanticState(node, idValues, pathValues, pathOf, index.parentOf, evaluation, row);
     },
-    ruleRequired: function (node, idValues, pathValues) {
-      return kernelRuleRequired(node, idValues, pathValues, pathOf, index.parentOf, evaluation);
+    ruleRequired: function (node, idValues, pathValues, row) {
+      return kernelRuleRequired(node, idValues, pathValues, pathOf, index.parentOf, evaluation, row);
     },
     ruleValid: function (node, idValues, pathValues) {
       return kernelRuleValid(node, idValues, pathValues, pathOf, index.parentOf, evaluation);
@@ -471,28 +470,22 @@ export function kernelFoldSubmission(
     };
   }
   let fold = kernelFoldSubmittable(input);
-  // With a journey, a calculation reads the settled view:
-  // the answers the fold withheld, and the components on pages the path skips, are no input
-  // to it, as in the browser, whose calculations run over the same view. So where a calculation
-  // reads either, it is worked out again over the answers less those the last fold left out, and
-  // the fold re-run over all of them, until the answers withheld and the pages skipped stop
-  // changing. Also once where the first round kept a calculation as sent because a read was
-  // unanswered: the fold's placement now says whether that was the
-  // person's own empty answer. Never where no calculation reads either, which is every
-  // submission to a form without such a calculation. A view that comes back to one already
-  // tried (a calculation that moves the page that feeds it) or does not
-  // settle within the bound is `fold.unsettled`, here and in the browser alike.
-  if (journey !== undefined) {
-    let withheld = kernelRecord() as Record<string, true>;
-    let offPath = kernelRecord() as Record<string, true>;
+  // A calculation reads the settled view: the answers the fold withheld (hidden and
+  // excluded, or on pages a journey's path skips) are no input to it, as in the browser, whose
+  // calculations run over the same view. So where a calculation reads one, it is worked out again
+  // over the answers less those the last fold left out, and the fold re-run over all of them,
+  // until the answers withheld stop changing. Never where no calculation reads one, which is
+  // every submission to a form without such a calculation. A view that comes back to one already
+  // tried (a calculation that hides the field that feeds it) or does not settle within the bound
+  // is `fold.unsettled`, here and in the browser alike.
+  {
     let settled = false;
     const readBy = calculations.reads ?? (kernelRecord() as Record<string, true>);
-    /** The views tried, in order; the first is the one worked out before any placement was known. */
+    /** The views tried, in order; the first is the one worked out before any answer was withheld. */
     const tried: string[] = ["?"];
-    let triedRead = calculations.deferred === true;
+    let triedRead = false;
     for (let again = 0; again <= 5 && !settled; again += 1) {
       const nextWithheld = kernelRecord() as Record<string, true>;
-      const nextOff = kernelRecord() as Record<string, true>;
       let read = false;
       const submittable = fold.submittable;
       for (const key of Object.keys(answers)) {
@@ -514,18 +507,7 @@ export function kernelFoldSubmission(
           }
         }
       }
-      const placements = fold.placements;
-      if (placements !== undefined) {
-        for (const id of index.order) {
-          if (kernelOwn(placements, id) === "off") {
-            nextOff[id] = true;
-            if (kernelOwn(readBy, id) === true) {
-              read = true;
-            }
-          }
-        }
-      }
-      const key = Object.keys(nextWithheld).sort().join("\n") + "\u0000" + Object.keys(nextOff).sort().join("\n");
+      const key = Object.keys(nextWithheld).sort().join("\n") + "\u0000";
       if (key === tried[tried.length - 1]) {
         settled = true;
       } else if (!read && !triedRead) {
@@ -535,9 +517,7 @@ export function kernelFoldSubmission(
       } else if (again < 5) {
         tried.push(key);
         triedRead = read;
-        withheld = nextWithheld;
-        offPath = nextOff;
-        const again2 = calculate(withheld, offPath);
+        const again2 = calculate(nextWithheld);
         calculations = again2.worked;
         foldValues = again2.folded;
         input.values = foldValues;
@@ -549,14 +529,15 @@ export function kernelFoldSubmission(
     }
   }
   // A visibility this side cannot replay may be hiding the field in the browser: the server never
-  // demands an answer the browser may have hidden. Edits `fold.required`.
+  // demands an answer the browser may have hidden. Edits `fold.required` (and each entry's, `fold.rowRequired`).
   const visibilitySkipped = kernelFoldRelaxUnreplayable(
     index.order,
     index.nodeById,
     index.parentOf,
     fold.required,
     today,
-    evaluation !== undefined && evaluation.hostContext !== undefined
+    evaluation !== undefined && evaluation.hostContext !== undefined,
+    fold.rowRequired
   );
   const requiredByRule: string[] = [];
   for (const id of Object.keys(fold.required)) {
@@ -565,9 +546,26 @@ export function kernelFoldSubmission(
       requiredByRule.push(id);
     }
   }
+  // A field of a section whose rule held in some entry.
+  if (fold.rowRequired !== undefined) {
+    for (const entry of Object.keys(fold.rowRequired)) {
+      const held = fold.rowRequired[entry] as Record<string, boolean>;
+      for (const id of Object.keys(held)) {
+        const node = kernelOwn(index.nodeById, id);
+        if (
+          held[id] === true &&
+          node !== undefined &&
+          kernelConfigurationOf(node).required !== true &&
+          requiredByRule.indexOf(id) < 0
+        ) {
+          requiredByRule.push(id);
+        }
+      }
+    }
+  }
   // What the rules this side reads turned on: the clock, and the scopes the browser
   // never ran. A state rule counts where this side resolves it; a required rule where the fold
-  // reads one (a component with an answer of its own, outside a section); a calculation where
+  // reads one (a component with an answer of its own; a `validWhen` outside a section); a calculation where
   // it is worked out here (a node holding data, outside a section).
   const clockDependent: string[] = [];
   const serverRules: string[] = [];
@@ -598,7 +596,10 @@ export function kernelFoldSubmission(
       if ((key === "minRows" || key === "maxRows") && (node.type !== "dataGrid" || kernelTreeReadsRow(expression))) {
         continue;
       }
-      if ((key === "requiredWhen" || key === "validWhen") && (!kernelFoldHoldsOwnAnswer(node) || inSection)) {
+      if (
+        (key === "requiredWhen" && !kernelFoldHoldsOwnAnswer(node)) ||
+        (key === "validWhen" && (!kernelFoldHoldsOwnAnswer(node) || inSection))
+      ) {
         continue;
       }
       if (key === "value" && (!kernelClaimsData(node) || inSection)) {
@@ -908,15 +909,19 @@ export function kernelIsJourney(value: unknown): value is Journey {
  */
 export function kernelErrorPassesFold(
   error: KernelValidationError,
-  effective: Record<string, EffectiveNodeState>
+  effective: Record<string, EffectiveNodeState>,
+  rows?: Record<string, Record<string, EffectiveNodeState>>
 ): boolean {
   if (!error.componentId) {
     return true;
   }
-  if (!Object.prototype.hasOwnProperty.call(effective, error.componentId)) {
+  // An error at one entry's key is judged by the component's state in that entry, when the fold
+  // read it per entry (`fold.rows`).
+  const inRow = typeof error.path === "string" ? kernelFoldRowStateOf(rows, error.path, error.componentId) : undefined;
+  if (inRow === undefined && !Object.prototype.hasOwnProperty.call(effective, error.componentId)) {
     return true;
   }
-  const state = effective[error.componentId] as EffectiveNodeState;
+  const state = inRow !== undefined ? inRow : (effective[error.componentId] as EffectiveNodeState);
   const code = typeof error.code === "string" ? error.code : "";
   if (!state.runValidation) {
     return (

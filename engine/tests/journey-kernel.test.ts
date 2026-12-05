@@ -772,10 +772,11 @@ describe("journey kernel: calculations worked out again", () => {
       []
     );
     expect(entries.values).toEqual({ "lines[0].qty": 2, "lines[0].double": 4 });
-    // An entry the person did not send the input of is taken on trust, as a top-level calculation is.
+    // An entry the person did not send the input of is worked out over the empty input, as a
+    // top-level calculation is: no answer, never the sent one.
     const lacking = runKernel({ formId: "f", values: { "lines[0].double": 5 }, locale: "en", form: rows }, []);
-    expect(lacking.values).toEqual({ "lines[0].double": 5 });
-    expect(lacking.clientDerived).toEqual(["lines[0].double"]);
+    expect(lacking.values).toEqual({});
+    expect(lacking.clientDerived).toBeUndefined();
   });
 
   it("works a route on a calculated answer out from the server's own result", () => {

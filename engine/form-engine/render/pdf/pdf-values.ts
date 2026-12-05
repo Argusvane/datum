@@ -109,6 +109,23 @@ export function stripAnswerBidi(text: string): string {
   return text.replace(ANSWER_BIDI_CONTROLS, "");
 }
 
+/** What follows an answer cut to `limits.answerChars`: the reader sees that the rest was left out. */
+export const PDF_CUT_MARKER = " […]";
+
+/**
+ * An answer's text cut to `limit` characters, followed by {@link PDF_CUT_MARKER} when anything
+ * was left out: no lone high surrogate at the cut, and stripped of direction controls again (a
+ * cut can leave open an isolate the whole text closed). `cut` says whether it was shortened.
+ */
+export function cutPdfAnswer(text: string, limit: number): { text: string; cut: boolean; bidiStripped: boolean } {
+  if (text.length <= limit) {
+    return { text, cut: false, bidiStripped: false };
+  }
+  const head = text.slice(0, Math.max(0, limit)).replace(/[\uD800-\uDBFF]$/, "");
+  const balanced = stripAnswerBidi(head);
+  return { text: balanced + PDF_CUT_MARKER, cut: true, bidiStripped: balanced !== head };
+}
+
 /**
  * Formats one component's value for paper. `value` left out is the model's own; a repeating
  * region passes the row's value for the same component instead, and a row with no answer at

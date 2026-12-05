@@ -139,24 +139,25 @@ describe("draft and prefill answers of the wrong shape are dropped and reported,
   };
 
   it("restores a draft without them, and nothing blocks on a field the person cannot see", async () => {
+    // A visible number field's text is the exception: restored as typed, for validation to name.
     const runtime = browserOf(definition);
     const result = await runtime.hydrateFromDraft(
       draftOf({ name: "x", amount: "12", shown: "7", agree: "on", consent: "true", doc: urlFile })
     );
-    expect(result.dropped.map((entry) => entry.path).sort()).toEqual(["agree", "amount", "doc", "shown"]);
+    expect(result.dropped.map((entry) => entry.path).sort()).toEqual(["agree", "amount", "doc"]);
     for (const entry of result.dropped) {
       expect(entry.error).toBeInstanceOf(WrongShapeAnswerError);
     }
     expect(result.dropped.find((entry) => entry.path === "doc")?.error).toMatchObject({ kind: "file.storage" });
     const values = runtime.formValues();
     expect(values).not.toHaveProperty("amount");
-    expect(values).not.toHaveProperty("shown");
+    expect(values.shown).toBe("7");
     expect(values).not.toHaveProperty("agree");
     expect(values).not.toHaveProperty("doc");
     // The existing "true" / "false" spelling of a lone checkbox is still read as the boolean.
     expect(values.consent).toBe(true);
     await runtime.validate();
-    expect(codesOf(runtime)).toEqual([]);
+    expect(codesOf(runtime)).toEqual(["shown:number"]);
   });
 
   it("leaves them out of a host prefill and hands them back", async () => {
@@ -172,7 +173,7 @@ describe("draft and prefill answers of the wrong shape are dropped and reported,
 
 describe("a row cell hidden by its own rule is withdrawn per row", () => {
   for (const kind of ["dataGrid", "repeatingSection"] as const) {
-    it(`is left out of the submitted and printed answers, as the server leaves it out (${kind})`, () => {
+    it(`is left out of the submitted and printed answers in the rows it is hidden in, as the server leaves it out (${kind})`, () => {
       const cells = [
         { id: "a", type: "checkbox", configuration: { label: "Has a second ID" } },
         { id: "b", type: "text", configuration: { label: "Second ID" }, rules: { visibleWhen: "row.a" } }
@@ -199,12 +200,19 @@ describe("a row cell hidden by its own rule is withdrawn per row", () => {
       runtime.setValue("items[0].a", true);
       runtime.setValue("items[0].b", "WITHDRAWN-123");
       runtime.setValue("items[0].a", false);
+      // A second row whose own `a` is ticked shows its `b`: the rule reads each row's own `a`.
+      (runtime as unknown as { addRow(path: string): number }).addRow("items");
+      runtime.setValue("items[1].a", true);
+      runtime.setValue("items[1].b", "KEPT-456");
       expect(runtime.submittableValues()).not.toHaveProperty("items[0].b");
       expect(runtime.printableValues()).not.toHaveProperty("items[0].b");
       expect(runtime.submittableValues()["items[0].a"]).toBe(false);
+      expect(runtime.submittableValues()["items[1].b"]).toBe("KEPT-456");
+      expect(runtime.printableValues()["items[1].b"]).toBe("KEPT-456");
       const judged = server(definition, runtime.formValues());
       expect(judged.errors).toEqual([]);
       expect(judged.values).not.toHaveProperty("items[0].b");
+      expect(judged.values?.["items[1].b"]).toBe("KEPT-456");
     });
   }
 });
@@ -229,7 +237,9 @@ describe("choice answers: drawn, checked and judged as the kernel takes them", (
       { kinds: { "ds-checks": "checkboxes" } }
     );
     const runtime = runtimeOf(definition);
-    runtime.setValues({ mapped: ["a"], r: 1 });
+    // A host prefill leaves the number out (`option.notAllowed`); `setValue` stores it as given.
+    expect(runtime.setValues({ mapped: ["a"], r: 1 }).map((entry) => entry.path)).toEqual(["r"]);
+    runtime.setValue("r", 1);
     const sent = runtime.submittableValues();
     expect(sent.mapped).toEqual({ a: true, b: false });
 

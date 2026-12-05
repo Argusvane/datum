@@ -198,7 +198,7 @@ describe("the browser runtime and the sandbox kernel agree on a hidden answer", 
     });
   }
 
-  it("treats a calculation over a hidden, defaulted input as possibly withheld, and over a retained one as the person's", () => {
+  it("works a calculation over a hidden input out as over an empty one, and over a retained one as sent", () => {
     const calc = (behaviour: Behaviour): FormDefinition => {
       const definition = form(behaviour);
       (definition.root.children!.content as ComponentNode[]).push({
@@ -209,10 +209,14 @@ describe("the browser runtime and the sandbox kernel agree on a hidden answer", 
       });
       return definition;
     };
-    // Nothing sent for `detail`: by default it may have been withheld, so the sent `echo` is kept as sent.
-    expect(kernelValues(calc(undefined), { more: false, echo: "forged" })?.echo).toBe("forged");
-    // Retained, the absence is the person's: the server works `echo` out again, to no answer.
+    // Nothing sent for `detail`: it is the empty input, whatever the browser held, so the sent
+    // `echo` is worked out again, to no answer.
+    expect(kernelValues(calc(undefined), { more: false, echo: "forged" })?.echo).toBeUndefined();
+    // Sent while hidden and left out, it is no input either.
+    expect(kernelValues(calc(undefined), { more: false, detail: "secret", echo: "forged" })?.echo).toBeUndefined();
+    // Retained, the hidden answer is submitted and read.
     expect(kernelValues(calc("retain"), { more: false, echo: "forged" })?.echo).toBeUndefined();
+    expect(kernelValues(calc("retain"), { more: false, detail: "kept", echo: "forged" })?.echo).toBe("kept");
   });
 });
 

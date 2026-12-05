@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RemoteDataSourceProvider } from "../form-engine/data/providers/remote-data-source-provider.js";
 
@@ -55,5 +55,35 @@ describe("remote data source provider", () => {
     );
 
     await expect(provider.load({ sourceId: "countries" }, { environment: "server" })).rejects.toThrow(/503/);
+  });
+
+  describe("calling fetch as a browser requires (`this` the global or undefined)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function browserFetch(this: unknown): Promise<Response> {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+      return Promise.resolve(new Response(JSON.stringify({ items: [{ value: "CA", label: "Canada" }] })));
+    }
+
+    it("calls the default global fetch without the provider as `this`", async () => {
+      vi.stubGlobal("fetch", browserFetch as typeof fetch);
+      const provider = new RemoteDataSourceProvider("products", "https://api.example.com/options");
+      await expect(provider.load({ sourceId: "products" }, { environment: "client" })).resolves.toEqual({
+        items: [{ value: "CA", label: "Canada" }]
+      });
+    });
+
+    it("calls a fetcher passed in as the bare global fetch unbound", async () => {
+      const provider = new RemoteDataSourceProvider(
+        "products",
+        "https://api.example.com/options",
+        browserFetch as typeof fetch
+      );
+      await expect(provider.load({ sourceId: "products" }, { environment: "client" })).resolves.toMatchObject({
+        items: [{ value: "CA" }]
+      });
+    });
   });
 });

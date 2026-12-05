@@ -881,7 +881,8 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
       type: "dataGrid",
       configuration: { label: "orders", initialRows: 0, ...configuration },
       collection: { collectionPath: "orders" },
-      children: { content: [column("qty"), column("sku")] },
+      // qty is a number column: the rows hold numbers, and a text column refuses one.
+      children: { content: [{ id: "qty", type: "number", configuration: {} }, column("sku")] },
       rules: { visibleWhen: eq("kind", "full") }
     };
     return kernelNormalizeDataGrids(
@@ -1013,7 +1014,7 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
         type: "dataGrid",
         configuration: { initialRows: 0 },
         collection: { collectionPath: "orders" },
-        children: { content: [column("qty"), column("sku")] }
+        children: { content: [{ id: "qty", type: "number", configuration: {} }, column("sku")] }
       },
       field("note")
     );
@@ -1220,7 +1221,7 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
     expect(result.required.ticked).toBe(true);
   });
 
-  it("reads no rule inside a repeating section: a row field keeps its tick alone", () => {
+  it("reads a row field's rule per row, and with no row in scope for the column; the section's own rule is never read", () => {
     const section: ComponentNode = {
       id: "items",
       type: "repeatingSection",
@@ -1238,8 +1239,45 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
     const input = foldInput(root, { contact: "phone" });
     const result = kernelFoldSubmittable(input);
     expect(result.required.items).toBe(false);
-    expect(result.required.sku).toBe(false);
+    expect(result.required.sku).toBe(true);
     expect(result.required.qty).toBe(true);
+    // Per entry: `row.` binds each entry, the tick still wins.
+    const rowRule: ComponentNode = {
+      ...section,
+      children: {
+        content: [
+          field("sku", {}, { requiredWhen: "row.urgent" }),
+          field("urgent"),
+          group("cell", "panel", [field("qty", { required: true }, { requiredWhen: eq("contact", "never") })])
+        ]
+      }
+    };
+    const rowInput = foldInput(form(field("contact"), rowRule), {
+      contact: "phone",
+      "items[0].urgent": true,
+      "items[1].urgent": false
+    });
+    rowInput.collectionOwners = { items: "items" };
+    rowInput.rowFields = {
+      sku: { collection: "items", suffix: ".sku" },
+      urgent: { collection: "items", suffix: ".urgent" },
+      qty: { collection: "items", suffix: ".qty" }
+    };
+    const columnRule = rowInput.ruleRequired!;
+    rowInput.ruleRequired = (node, idValues, pathValues, row) =>
+      row === undefined
+        ? columnRule(node, idValues, pathValues)
+        : evaluateExpression(node.rules?.requiredWhen as Expression, {
+            values: idValues,
+            rowValues: row.values,
+            rowIndex: row.index,
+            rowCount: row.count
+          }) === true;
+    const perRow = kernelFoldSubmittable(rowInput);
+    expect(perRow.required.sku).toBe(false);
+    expect(perRow.rowRequired?.["items[0]"]?.sku).toBe(true);
+    expect(perRow.rowRequired?.["items[1]"]?.sku).toBe(false);
+    expect(perRow.rowRequired?.["items[0]"]?.qty).toBe(true);
     expect(kernelFoldInSection("sku", input.nodeById, input.parentOf)).toBe(true);
     expect(kernelFoldInSection("qty", input.nodeById, input.parentOf)).toBe(true);
     expect(kernelFoldInSection("items", input.nodeById, input.parentOf)).toBe(false);

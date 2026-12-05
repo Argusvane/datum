@@ -1115,9 +1115,10 @@ describe("a later signature vouches only for what it covers", () => {
           number: n,
           body: `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents <${"0".repeat(16384)}> /M (D:20260905101112Z) >>`
         },
+        // Invisible: a signature widget new after a certification may not draw on the page.
         {
           number: n + 1,
-          body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Hand) /Rect [36 100 216 148] /F 4 /P ${page.ref.toString()} /V ${n} 0 R /AP << /N ${n + 2} 0 R >> >>`
+          body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Hand) /Rect [0 0 0 0] /F 4 /P ${page.ref.toString()} /V ${n} 0 R /AP << /N ${n + 2} 0 R >> >>`
         },
         // The appearance draws /X1, an object number nothing defines yet.
         {

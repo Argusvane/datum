@@ -70,9 +70,23 @@ function itemAt(bytes: Uint8Array, offset: number): { value: CborValue; next: nu
       return undefined;
     }
     const body = bytes.subarray(head.next, end);
-    return { value: head.major === 2 ? body : new TextDecoder("utf-8", { fatal: true }).decode(body), next: end };
+    if (head.major === 2) {
+      return { value: body, next: end };
+    }
+    // Text that is not UTF-8 is no item (never a thrown TypeError: a label is read before any
+    // guard); a leading BOM is kept, as the JVM's CborGate keeps it.
+    try {
+      return { value: utf8Decoder().decode(body), next: end };
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
+}
+
+/** A strict UTF-8 decoder that keeps a leading BOM as text (`ignoreBOM`), for parity with the JVM reader. */
+function utf8Decoder(): TextDecoder {
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 }
 
 function readCoseMap(bytes: Uint8Array, offset: number): { entries: Map<number, CborValue>; end: number } | undefined {
@@ -267,7 +281,7 @@ function cborItemEnd(bytes: Uint8Array, offset: number, depth: number, keys?: Se
       if (major === 3) {
         let text: string;
         try {
-          text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(next, end));
+          text = utf8Decoder().decode(bytes.subarray(next, end));
         } catch {
           throw new CborRefusal();
         }

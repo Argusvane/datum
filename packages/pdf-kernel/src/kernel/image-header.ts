@@ -9,7 +9,8 @@
  * header says it holds (each row's bytes and its filter byte), checked by inflating it in small
  * steps and stopping past the bound. A JPEG is walked segment by segment from its SOI: every
  * segment starts with 0xFF, a frame header (SOFn) comes before the first scan, and a second frame
- * header of another size is refused. Anything that cannot be read this way is refused.
+ * header of another size is refused; the frame header must be the one pdf-lib's embedder reads
+ * (it takes JPG and DAC segments for one). Anything that cannot be read this way is refused.
  */
 import { Unzlib } from "fflate";
 
@@ -26,6 +27,10 @@ export interface PngStructure extends ImageSize {
   idat: Uint8Array[];
   /** The most bytes the image data may inflate to. */
   inflatedBound: number;
+  /** The bits of each sample (1 to 16). */
+  bitDepth: number;
+  /** Whether the picture has transparency: an alpha channel or a tRNS chunk (pdf-lib makes it a soft mask). */
+  alpha: boolean;
 }
 
 /** Thrown for a picture the walk refuses; the message says why. */
@@ -85,7 +90,8 @@ export function readPngStructure(bytes: Uint8Array): PngStructure {
   }
   const kept: Uint8Array[] = [bytes.subarray(0, 8)];
   const idat: Uint8Array[] = [];
-  let size: (ImageSize & { bitsPerPixel: number; interlace: number }) | undefined;
+  let size: (ImageSize & { bitsPerPixel: number; interlace: number; bitDepth: number; colour: number }) | undefined;
+  let transparent = false;
   let offset = 8;
   let ended = false;
   while (offset < bytes.length && !ended) {
@@ -120,13 +126,15 @@ export function readPngStructure(bytes: Uint8Array): PngStructure {
       if (!PNG_DEPTHS[colour]?.includes(depth) || data[10] !== 0 || data[11] !== 0 || interlace > 1) {
         throw new ImageStructureError("the PNG's header names a format the decoder does not read");
       }
-      size = { width, height, bitsPerPixel: depth * PNG_CHANNELS[colour]!, interlace };
+      size = { width, height, bitsPerPixel: depth * PNG_CHANNELS[colour]!, interlace, bitDepth: depth, colour };
     } else if (PNG_REFUSED.has(type)) {
       throw new ImageStructureError(
         type === "CgBI" ? "the PNG is Apple's CgBI variant" : "the PNG is animated (APNG), which is not supported"
       );
     } else if (type === "IDAT") {
       idat.push(data);
+    } else if (type === "tRNS") {
+      transparent = true;
     } else if (type === "IEND") {
       ended = true;
     } else if (!PNG_KEPT.has(type) && (type.charCodeAt(0) & 0x20) === 0) {
@@ -146,7 +154,7 @@ export function readPngStructure(bytes: Uint8Array): PngStructure {
   if (!ended) {
     kept.push(new Uint8Array([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]));
   }
-  const { width, height, bitsPerPixel, interlace } = size;
+  const { width, height, bitsPerPixel, interlace, bitDepth, colour } = size;
   const inflatedBound =
     interlace === 0
       ? scanBytes(width, height, bitsPerPixel)
@@ -163,7 +171,15 @@ export function readPngStructure(bytes: Uint8Array): PngStructure {
     out.set(part, at);
     at += part.length;
   }
-  return { width, height, bytes: out, idat, inflatedBound };
+  return {
+    width,
+    height,
+    bytes: out,
+    idat,
+    inflatedBound,
+    bitDepth,
+    alpha: transparent || colour === 4 || colour === 6
+  };
 }
 
 /** The input given the inflater at a time: deflate expands at most about 1032:1, so each step's output stays small. */
@@ -209,16 +225,74 @@ function isFrameMarker(marker: number): boolean {
   return marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
 }
 
+/** A JPEG's frame as the strict walk read it: its size and its number of components. */
+export interface JpegFrame extends ImageSize {
+  components: number;
+}
+
+/**
+ * The frame header pdf-lib's embedder reads, walked as it walks: from offset 2, a marker and a
+ * length per segment, no fill bytes, no scan data, and the first of 0xFFC0–0xFFCF less DHT
+ * (JPG at 0xC8 and DAC at 0xCC included) taken as the frame header. `undefined` where it would fail.
+ */
+function pdfLibJpegFrame(bytes: Uint8Array): JpegFrame | undefined {
+  let pos = 2;
+  while (pos + 2 <= bytes.length) {
+    const marker = (bytes[pos]! << 8) | bytes[pos + 1]!;
+    pos += 2;
+    if (marker >= 0xffc0 && marker <= 0xffcf && marker !== 0xffc4) {
+      if (pos + 8 > bytes.length) {
+        return undefined;
+      }
+      return {
+        height: (bytes[pos + 3]! << 8) | bytes[pos + 4]!,
+        width: (bytes[pos + 5]! << 8) | bytes[pos + 6]!,
+        components: bytes[pos + 7]!
+      };
+    }
+    if (pos + 2 > bytes.length) {
+      return undefined;
+    }
+    pos += (bytes[pos]! << 8) | bytes[pos + 1]!;
+  }
+  return undefined;
+}
+
 /**
  * Walks a JPEG's segments and returns its frame size: every segment starts with 0xFF, a frame
  * header comes before the first scan, and every frame header gives the same size. Throws
  * {@link ImageStructureError} otherwise.
  */
 export function readJpegSize(bytes: Uint8Array): ImageSize {
+  const { width, height } = readJpegFrame(bytes);
+  return { width, height };
+}
+
+/**
+ * {@link readJpegSize}, with the frame's components, checked against the frame header pdf-lib's
+ * embedder reads: a JPG (0xC8) or DAC (0xCC) segment before the frame header — which the embedder
+ * takes for one — is refused, and so is any file where the embedder would read another size or
+ * number of components than the strict walk does (it writes those into the image XObject).
+ */
+export function readJpegFrame(bytes: Uint8Array): JpegFrame {
+  const frame = walkJpeg(bytes);
+  const embedded = pdfLibJpegFrame(bytes);
+  if (
+    !embedded ||
+    embedded.width !== frame.width ||
+    embedded.height !== frame.height ||
+    embedded.components !== frame.components
+  ) {
+    throw new ImageStructureError("the JPEG's frame header is not where the embedder looks for it");
+  }
+  return frame;
+}
+
+function walkJpeg(bytes: Uint8Array): JpegFrame {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
     throw new ImageStructureError("the JPEG start-of-image marker is missing");
   }
-  let size: ImageSize | undefined;
+  let size: JpegFrame | undefined;
   let offset = 2;
   while (offset < bytes.length) {
     if (bytes[offset] !== 0xff) {
@@ -249,18 +323,26 @@ export function readJpegSize(bytes: Uint8Array): ImageSize {
     if (length < 2) {
       throw new ImageStructureError("a JPEG segment is shorter than its own length field");
     }
+    if (size === undefined && (marker === 0xc8 || marker === 0xcc)) {
+      // Not a frame header, but the embedder takes the first of 0xC0–0xCF for one.
+      throw new ImageStructureError("the JPEG has a JPG or DAC segment before its frame header");
+    }
     if (isFrameMarker(marker)) {
-      if (length < 8 || offset + 7 > bytes.length) {
+      if (length < 8 || offset + 8 > bytes.length) {
         throw new ImageStructureError("a JPEG frame header is cut short");
       }
       const frame = {
         height: (bytes[offset + 3]! << 8) | bytes[offset + 4]!,
-        width: (bytes[offset + 5]! << 8) | bytes[offset + 6]!
+        width: (bytes[offset + 5]! << 8) | bytes[offset + 6]!,
+        components: bytes[offset + 7]!
       };
       if (frame.width === 0 || frame.height === 0) {
         throw new ImageStructureError("a JPEG frame header gives no size");
       }
-      if (size && (size.width !== frame.width || size.height !== frame.height)) {
+      if (
+        size &&
+        (size.width !== frame.width || size.height !== frame.height || size.components !== frame.components)
+      ) {
         throw new ImageStructureError("the JPEG has frame headers of different sizes");
       }
       size = frame;

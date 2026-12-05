@@ -22,9 +22,12 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   text must send a number (ADR 0122 is amended).
 - A lone checkbox's answer must be `true` or `false`; anything else raises the new code `checkbox`.
 - An answer on a field the form holds disabled or read-only (`disabled`, `readOnly`, `enabledWhen`, `readonlyWhen`,
-  or an ancestor), outside a repeating section, not a calculation and with a fixed default (a literal or a `host.`
-  value, never one that reads the day or other answers), must hold that default: the server refuses a submission
-  that changed it with `field.locked`, and the browser puts the default back for as long as the field is locked. The new host setting
+  or an ancestor), not a calculation and with a fixed default (a literal or a `host.` value, never one that reads the
+  day or other answers), must hold that default, in each entry of a repeating section or grid too: the server refuses
+  a submission that changed it with `field.locked` (at the entry's path for a row cell), and the browser puts the
+  default back for as long as the field is locked, also when the host context arrives after the form is built. A
+  default that comes to nothing means the field holds no answer. A field hidden with `hiddenValueBehavior: "clear"`
+  is not held. The new host setting
   `lockedAnswers` (`datum.host.locked-answers` on Spring Boot, `datum.host.locked_answers` on FastAPI,
   `settings.validation.lockedAnswers` in `@argusvane/datum-submissions`) puts the defaults back instead with
   `"reset"`; the default is `"refuse"`.
@@ -66,11 +69,38 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
 - An unknown `certify` value, in a layout or an override, is an error instead of an approval signature with no
   lock (a layout's warns `signature.certify`; `""` still means an approval signature), and an `undefined` signature
   override no longer erases the layout's `certify`, `timestamp` or `required`.
-- A row cell hidden by its own rule (`visibleWhen: "row.a"`) is left out of the submission, the print and the PDF
-  like any hidden answer, in the browser and in the validation program alike.
-- An answer drawn in a PDF is never placed below the page: a table row or a label column taller than a page is
-  split across pages between lines, and the one thing that cannot split (an image or widget) warns
-  `table.rowOverflow` once per document.
+- Calculations are worked out from the answers that are submitted and judged, in the browser and on the server
+  alike: a hidden answer counts as empty, and the server always works a calculation out again instead of keeping
+  the value sent. A sender could drop an optional input, or hide one, and have a forged total kept and read by every
+  rule (`grand > 1000` dodged with a total of 1). A sent value is kept, and listed in `clientDerived`, only when the
+  server cannot run the rule at all (a `host.` read with no host context, a `browser`-scoped rule, a rule that reads
+  the day with none given).
+- `visibleWhen`, `enabledWhen`, `readonlyWhen` and `requiredWhen` on a cell of a repeating section or data grid are
+  read once per entry, with `row.`, `rowIndex()` and `rowCount()` bound to that entry, in the browser and on the
+  server alike: a cell can be shown, required or locked in one row and not another, and its answer is left out only
+  in the rows where it is hidden. They were read once for the whole column before, so `visibleWhen: "row.a"` hid
+  the cell in every row. `requiredWhen` inside a section is enforced.
+- A certified PDF can no longer be changed while verification reports no changes: cross-reference sections are read
+  strictly, a section a viewer would repair or rebuild makes the verdict undecidable, and an object definition after
+  the signed revision that no later section lists is a change. A new signature widget with a visible area added
+  after certification is a change that is not permitted, and the kernel makes its own countersignature on a
+  certified document invisible (with a `signature.appearance` warning). The seal check caches its digests and stops
+  past 64 new signature dictionaries, and an object stream's indirect filters are followed.
+- `@argusvane/datum-submissions` uses a timestamp token's time as the signing time only when the timestamp
+  authority's signature over it verifies (`checks.timestampVerified`), refuses a replayed WebAuthn signature or one
+  whose counter went backwards through a pluggable `SignatureUseStore` (in memory by default), as Spring Boot does.
+- The signed text of a WebAuthn signature is always `{"document": …, "statement": …}` (`null` with no statement),
+  so one signature can never verify for two readings. Signatures made before this change no longer verify.
+- The `wasm` and `pdf` modules are refused when the redirect probe fails, as with an address carrying a user name and
+  password, which an origin-bound attribute now refuses outright; the builder's Save refuses redirects.
+- An answer drawn in a PDF is never placed below the page: a table row, a label column or a checklist row taller
+  than a page is split across pages between lines, a running header or footer and an anchored box cut their content
+  at their edge with `[…]`, and a multi-line widget is never taller than the page.
+- A long answer in a fillable multi-line field no longer takes the PDF renderer hours (20,000 characters took longer
+  than any deadline): its appearance is laid out by the kernel. A JPEG is embedded only when the frame header
+  pdf-lib reads is the one the strict walk read (a DAC or JPG segment placed first could claim any size, or CMYK
+  under PDF/A). The decoded-pixel budget per document is 40 megapixels, a 16-bit or transparent PNG weighing double.
+  Every answer, expression result and template source is cut to `limits.answerChars`.
 
 ### Changed
 
@@ -111,8 +141,21 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   15 significant digits (which it could not hold), nor `1.000` where `.` is neither the decimal nor the grouping
   mark.
 - A draft restored, or answers set by the host, that hold an answer of the wrong shape (a number as text, a
-  checkbox that is not a boolean, a file in another storage) leave it out and report it (`value.wrongShape` in the
-  restore's `dropped` and in `setValues`' failures), instead of storing an answer nothing on screen could clear.
+  checkbox that is not a boolean, a choice the options cannot hold, a file in another storage) leave it out and
+  report it (`value.wrongShape` in the restore's `dropped` and in `setValues`' failures), whole rows cell by cell,
+  instead of storing an answer nothing on screen could clear; `addRow` and `addRows` throw for one. Text typed into
+  a field still on screen comes back from a draft as typed, for its check to name.
+- The validation program refuses `[]` and `{}` on a number field, and anything but text on a date field.
+- The remote data source works with the browser's own `fetch` (it was called with the wrong `this`). A file picked
+  while another upload is in flight counts toward the field's file count, and a refused file's error stays on the
+  field when the same pick clears another error. A text box drawn for a number keeps a numeral too small for a
+  double as text.
+- An `html` block's ids are written under the block's instance, so repeated rows get distinct ids; a hand-written
+  id with characters outside the id grammar cannot split or shadow them, a long one is shortened with a hash, an
+  id list keeps at most 32 ids, and `aria-*` attributes are kept only by known name.
+- `verifyRegistration` refuses a COSE key whose label is not UTF-8 instead of throwing, and both CBOR readers keep a
+  leading byte-order mark, as the JVM's do. The PIV agent's dialog reads quote look-alikes as plain quotes and keeps
+  at most two combining marks on a letter.
 - A choice answer on a type the `kinds` map names is stored, drawn and checked in the browser as the validation
   program reads it: a list ticks no box, and a number is not the option `"1"`.
 - A picked file that breaks the field's `accept`, size or count is never handed to storage; the field shows the

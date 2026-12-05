@@ -2838,6 +2838,8 @@ export class DatumFormBuilderElement extends ElementBase {
         method: this.saveMethodValue,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(definition),
+        // `save` is held to the page's origin; an open redirect there must not carry the definition on.
+        redirect: "error",
         signal: AbortSignal.timeout(SAVE_TIMEOUT_MS)
       });
     } catch (error) {

@@ -499,10 +499,21 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
       ? { add: false, remove: false, reorder: false }
       : { add: live && operations.add, remove: live && operations.remove, reorder: live && operations.reorder };
     const locked = model.disabled || model.readOnly;
-    // The template's children in slot order name the columns; a column hidden by a rule is not drawn.
+    // The template's children in slot order name the columns; a column hidden by a rule is not
+    // drawn — unless a rule read per entry (`row.`) shows its cell in some row: the column is drawn
+    // and each row draws or leaves out its own cell. One pass over the rows' models.
+    const shownInRows = new Set<string>();
+    for (const entry of rows.entries) {
+      for (const candidate of entry) {
+        if (candidate.parentId === model.id && shown(candidate)) {
+          shownInRows.add(candidate.id);
+        }
+      }
+    }
     const columnsModels = slotsOf(model, scope)
       .flatMap((slot) => slot.models)
-      .filter((child) => shown(child) || includeHidden);
+      .filter((child) => shown(child) || includeHidden || shownInRows.has(child.id))
+      .map((child) => (!shown(child) && shownInRows.has(child.id) ? { ...child, visible: true } : child));
     const columns = columnsModels.map((child) => ({
       id: child.id,
       label: hasConfiguredLabel(child.node) ? child.label : "",

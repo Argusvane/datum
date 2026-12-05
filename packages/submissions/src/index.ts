@@ -8,6 +8,7 @@ export * from "./digest.js";
 export * from "./strict-json.js";
 export * from "./signatures/document.js";
 export * from "./signatures/envelope.js";
+export * from "./signatures/use-store.js";
 export * from "./signatures/pdf.js";
 export * from "./pdf/pdf-renderer.js";
 export * from "./pdf/submission-attachment.js";

@@ -111,9 +111,9 @@ export function signingStatementOf(value: unknown): string | undefined {
 
 export interface SigningRequest {
   /**
-   * The exact text being signed: the `format.scope` part of the envelope in the format's
-   * canonicalization — or, with a `statement`, the canonical `{ "document": <that part>,
-   * "statement": <the statement> }` (see `signedCanonicalOf`).
+   * The exact text being signed: the canonical `{ "document": <the format.scope part of the
+   * envelope>, "statement": <the statement, or null> }` in the format's canonicalization (see
+   * `signedCanonicalOf`).
    */
   canonical: string;
   participants: SignatureParticipant[];
