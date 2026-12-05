@@ -92,6 +92,12 @@ export interface LayoutContext {
   /** Natural sizes of the embedded images, by resource id; absent means the image was not embedded. */
   images: Map<string, { width: number; height: number }>;
   warnings: PdfWarning[];
+  /**
+   * The most height a scratch flow (a table cell, a label column, a running band) may lay out
+   * before the document is refused as past its page cap: the cap's pages of content, set by
+   * `layoutDocument`. Absent: unbounded (a template area, clipped to its own box).
+   */
+  scratchLimit?: number;
 }
 
 interface Region {
@@ -113,12 +119,13 @@ class Flow {
   private pageEmpty = true;
   /** The spacing advanced after the last block, with no content since: what a fixed-height region need not hold. */
   private trailing = 0;
-  private static warnedRow = false;
 
   constructor(
     setup: ResolvedPdfPageSetup,
-    private readonly bounded: boolean,
-    private readonly pageCap: number = Infinity
+    public readonly bounded: boolean,
+    private readonly pageCap: number = Infinity,
+    /** For a scratch flow, the height past which the document is refused (see `LayoutContext.scratchLimit`). */
+    private readonly scratchLimit: number = Infinity
   ) {
     this.setup = setup;
     this.newPage();
@@ -188,6 +195,21 @@ class Flow {
     if (this.bounded && this.remaining() < height && !this.pageEmpty) {
       this.newPage();
     }
+    this.checkScratch(height);
+  }
+
+  /**
+   * A scratch flow is charged against the page cap too: content laid out off the page (a
+   * table cell, a label column) is refused once it is taller than the cap's pages could hold,
+   * before the work of laying out more of it is done.
+   */
+  private checkScratch(height: number): void {
+    if (!this.bounded && this.y + Math.max(0, height) - this.contentTop() > this.scratchLimit) {
+      throw new PdfKernelError(
+        "render_limit",
+        "render.pageCap: the document runs past its page cap; shorten the answers or raise the layout's limits.pages."
+      );
+    }
   }
 
   public add(drawable: Drawable): void {
@@ -201,6 +223,7 @@ class Flow {
     if (height > 0) {
       this.pageEmpty = false;
       this.trailing = 0;
+      this.checkScratch(0);
     }
   }
 
@@ -225,13 +248,165 @@ class Flow {
   public contentExtent(): number {
     return this.scratchHeight() - this.trailing;
   }
+}
 
-  public static warnRowOnce(): boolean {
-    if (Flow.warnedRow) {
-      return false;
+/** A flow with no page to break on, for content measured before it is placed. */
+function scratchFlow(setup: ResolvedPdfPageSetup, ctx: LayoutContext): Flow {
+  return new Flow(setup, false, Infinity, ctx.scratchLimit ?? Infinity);
+}
+
+/** Pushes a warning once per document: not again when the document already carries one of its code. */
+function warnOnce(ctx: LayoutContext, warning: PdfWarning): void {
+  if (!ctx.warnings.some((existing) => existing.code === warning.code)) {
+    ctx.warnings.push(warning);
+  }
+}
+
+/** Kinds that are drawn whole or not at all: a page break may fall above or below one, never through it. */
+function atomExtent(drawable: Drawable): [number, number] | undefined {
+  switch (drawable.kind) {
+    case "text":
+      // A glyph's box about its baseline: most of the size above, a descender's worth below.
+      return [drawable.baselineY - drawable.piece.size * 0.8, drawable.baselineY + drawable.piece.size * 0.2];
+    case "image":
+    case "widget":
+    case "checkmark":
+      return [drawable.rect.y, drawable.rect.y + drawable.rect.height];
+    default:
+      return undefined;
+  }
+}
+
+/** The drawables of the band `[from, to)` of content laid out from 0, moved so `from` sits at `top`. */
+function sliceDrawables(
+  drawables: readonly Drawable[],
+  from: number,
+  to: number,
+  last: boolean,
+  top: number
+): Drawable[] {
+  const out: Drawable[] = [];
+  const dy = top - from;
+  const inBand = (y: number): boolean => y >= from && (last || y < to);
+  for (const drawable of drawables) {
+    const atom = atomExtent(drawable);
+    if (atom) {
+      if (inBand(atom[0])) {
+        out.push(...translate([drawable], 0, dy));
+      }
+      continue;
     }
-    Flow.warnedRow = true;
-    return true;
+    if (drawable.kind === "rect") {
+      // A cell's fill or border is cut at the break: each page closes its own part of it.
+      const y0 = Math.max(drawable.rect.y, from);
+      const y1 = last ? drawable.rect.y + drawable.rect.height : Math.min(drawable.rect.y + drawable.rect.height, to);
+      if (y1 > y0) {
+        out.push({ ...drawable, rect: { ...drawable.rect, y: y0 + dy, height: y1 - y0 } });
+      }
+    } else if (drawable.kind === "line") {
+      if (drawable.y1 === drawable.y2) {
+        if (inBand(drawable.y1)) {
+          out.push(...translate([drawable], 0, dy));
+        }
+      } else {
+        const low = Math.min(drawable.y1, drawable.y2);
+        const high = Math.max(drawable.y1, drawable.y2);
+        const y0 = Math.max(low, from);
+        const y1 = last ? high : Math.min(high, to);
+        if (y1 > y0) {
+          out.push({ ...drawable, y1: y0 + dy, y2: y1 + dy });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Places content laid out from 0 and `height` tall at the flow's cursor. Content that fits
+ * what is left of the page lands whole; content that fits a page moves whole to the next; content
+ * taller than a page is split across pages, each break between lines of text (never through
+ * one), the fills and borders cut and closed on each page. `onNewPage` runs after each break the
+ * placement makes (a table repeats its header there).
+ */
+function placeSplit(
+  flow: Flow,
+  drawables: readonly Drawable[],
+  height: number,
+  ctx: LayoutContext,
+  blockId: string,
+  onNewPage?: () => void
+): void {
+  const place = (from: number, to: number, last: boolean): void => {
+    for (const drawable of sliceDrawables(drawables, from, to, last, flow.y)) {
+      flow.add(drawable);
+    }
+  };
+  if (!flow.bounded || height <= flow.remaining()) {
+    place(0, height, true);
+    flow.advance(height);
+    return;
+  }
+  // The spans no break may fall inside: every atom's extent, overlapping ones merged.
+  const spans: Array<[number, number]> = [];
+  for (const extent of drawables
+    .map(atomExtent)
+    .filter((entry): entry is [number, number] => entry !== undefined)
+    .sort((a, b) => a[0] - b[0])) {
+    const open = spans[spans.length - 1];
+    if (open && extent[0] < open[1]) {
+      open[1] = Math.max(open[1], extent[1]);
+    } else {
+      spans.push([extent[0], extent[1]]);
+    }
+  }
+  // Content that fits a page moves whole to the next; content taller than one starts here when
+  // its first line fits what is left of this page, else at the top of the next.
+  if (!flow.atPageTop() && (height <= flow.contentHeight() || flow.remaining() < (spans[0]?.[1] ?? height))) {
+    flow.newPage();
+    onNewPage?.();
+    if (height <= flow.remaining()) {
+      place(0, height, true);
+      flow.advance(height);
+      return;
+    }
+  }
+  const EPSILON = 0.01;
+  let from = 0;
+  for (;;) {
+    const room = flow.remaining();
+    if (height - from <= room || room <= EPSILON) {
+      if (height - from > room) {
+        warnOnce(ctx, {
+          code: "table.rowOverflow",
+          message: "Content is taller than a page and could not be split across pages; part of it overflows the page.",
+          blockId
+        });
+      }
+      place(from, height, true);
+      flow.advance(height - from);
+      return;
+    }
+    let to = from + room;
+    const straddled = spans.find(([top, bottom]) => top < to && bottom > to);
+    if (straddled) {
+      if (straddled[0] > from + EPSILON) {
+        to = straddled[0];
+      } else {
+        // One thing taller than a page (an image, a widget) is drawn from this page's top, and
+        // the break falls after what starts above it.
+        warnOnce(ctx, {
+          code: "table.rowOverflow",
+          message: "Content is taller than a page and could not be split across pages; part of it overflows the page.",
+          blockId
+        });
+      }
+    }
+    place(from, to, false);
+    flow.advance(Math.min(to - from, flow.remaining()));
+    from = to;
+    flow.newPage();
+    onNewPage?.();
   }
 }
 
@@ -469,7 +644,7 @@ async function measureBlocks(
   setup: ResolvedPdfPageSetup,
   ctx: LayoutContext
 ): Promise<{ height: number; extent: number; drawables: Drawable[] }> {
-  const scratch = new Flow(setup, false);
+  const scratch = scratchFlow(setup, ctx);
   await layoutBlocks(blocks, scratch, { x: 0, width }, ctx);
   // `height` keeps the last block's trailing spacing (a flow box draws it); `extent` does not.
   return {
@@ -813,7 +988,7 @@ async function placeChoiceItems(
     const row = items.slice(start, start + columns);
     const measured: Array<{ height: number; drawables: Drawable[] }> = [];
     for (const item of row) {
-      const scratch = new Flow(flow.currentSetup(), false);
+      const scratch = scratchFlow(flow.currentSetup(), ctx);
       await placeChoiceItem(
         item,
         size,
@@ -1161,7 +1336,7 @@ async function layoutLabelValue(
       const labelRegion: Region = { x: region.x, width: column - fields.labelToValue };
       const valueRegion: Region = { x: region.x + column, width: Math.max(1, region.width - column) };
       const setup = flow.currentSetup();
-      const left = new Flow(setup, false);
+      const left = scratchFlow(setup, ctx);
       await placeText(
         labelRuns(block.label, block.labelSuffix, label, ctx),
         label,
@@ -1170,7 +1345,7 @@ async function layoutLabelValue(
         ctx,
         { blockId: block.id }
       );
-      const right = new Flow(setup, false);
+      const right = scratchFlow(setup, ctx);
       if (block.frame) {
         await placeFramedValue(block, body, right, { x: 0, width: valueRegion.width }, ctx);
       } else {
@@ -1179,15 +1354,18 @@ async function layoutLabelValue(
         });
       }
       const height = Math.max(left.scratchHeight(), right.scratchHeight());
-      flow.ensure(height);
-      const top = flow.y;
-      for (const drawable of translate(left.page.drawables, labelRegion.x, top - left.contentTop())) {
-        flow.add(drawable);
-      }
-      for (const drawable of translate(right.page.drawables, valueRegion.x, top - right.contentTop())) {
-        flow.add(drawable);
-      }
-      flow.advance(height);
+      // The row moves whole to the next page when it fits one; a value taller than a page is
+      // split across pages between its lines, never laid out past the page's bottom.
+      placeSplit(
+        flow,
+        [
+          ...translate(left.page.drawables, labelRegion.x, -left.contentTop()),
+          ...translate(right.page.drawables, valueRegion.x, -right.contentTop())
+        ],
+        height,
+        ctx,
+        block.id
+      );
       if (block.hint !== undefined) {
         flow.advance(fields.labelToHint);
         await placeHint(block.hint, flow, valueRegion, ctx, block.id);
@@ -1233,7 +1411,13 @@ async function layoutLabelValue(
     // never only its first line.
     const written =
       value.trim().length > 0
-        ? layoutLines(await resolveRuns(block.value, body, ctx.fonts), region.width, ctx.textDirection, body.lineHeight)
+        ? layoutLines(
+            // The field's prefix and suffix around the answer, as the other arrangements draw them.
+            await resolveRuns(affixRuns(block, body, ctx), body, ctx.fonts),
+            region.width,
+            ctx.textDirection,
+            body.lineHeight
+          )
         : [];
     const lines = Math.max(1, block.lines ?? 1, written.length);
     for (let line = 0; line < lines; line += 1) {
@@ -1425,7 +1609,7 @@ async function layoutWidget(block: PdfWidgetBlock, flow: Flow, region: Region, c
     // The label in its column beside the widget, the row the taller of the two.
     const label = labelStyle(ctx);
     const setup = flow.currentSetup();
-    const left = new Flow(setup, false);
+    const left = scratchFlow(setup, ctx);
     await placeText(
       labelRuns(block.label, block.labelSuffix, label, ctx),
       label,
@@ -1561,18 +1745,20 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
     return { height: Math.max(height, table.rowMinHeight), cells };
   };
 
-  const placeRow = (laid: LaidRow, header: boolean, stripe: boolean): void => {
-    const top = flow.y;
+  /** A row's drawables from its top at 0. */
+  const rowDrawables = (laid: LaidRow, header: boolean, stripe: boolean): Drawable[] => {
+    const out: Drawable[] = [];
+    const top = 0;
     for (const cell of laid.cells) {
       if (header || cell.header) {
-        flow.add({
+        out.push({
           kind: "rect",
           rect: { x: cell.x, y: top, width: cell.width, height: laid.height },
           fill: table.headerFill ?? ctx.colors.surface,
           blockId: block.id
         });
       } else if (stripe && table.stripeFill !== undefined) {
-        flow.add({
+        out.push({
           kind: "rect",
           rect: { x: cell.x, y: top, width: cell.width, height: laid.height },
           fill: table.stripeFill,
@@ -1580,7 +1766,7 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
         });
       }
       if (block.borders === "all") {
-        flow.add({
+        out.push({
           kind: "rect",
           rect: { x: cell.x, y: top, width: cell.width, height: laid.height },
           stroke: { width: table.borderWidth, color: ctx.colors.border },
@@ -1588,12 +1774,12 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
         });
       }
       for (const drawable of translate(cell.drawables, cell.x + table.cellPadding, top + table.cellPadding)) {
-        flow.add({ ...drawable, blockId: drawable.blockId ?? block.id });
+        out.push({ ...drawable, blockId: drawable.blockId ?? block.id });
       }
     }
     if (block.borders === "horizontal") {
       const y = top + laid.height;
-      flow.add({
+      out.push({
         kind: "line",
         x1: region.x,
         y1: y,
@@ -1603,6 +1789,13 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
         color: ctx.colors.border,
         blockId: block.id
       });
+    }
+    return out;
+  };
+
+  const placeRow = (laid: LaidRow, header: boolean, stripe: boolean): void => {
+    for (const drawable of translate(rowDrawables(laid, header, stripe), 0, flow.y)) {
+      flow.add(drawable);
     }
     flow.advance(laid.height);
   };
@@ -1616,21 +1809,15 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
     flow.ensure(header.height + (rows[0]?.height ?? 0));
     placeRow(header, true, false);
   }
+  const repeat = (): void => {
+    if (header && block.repeatHeader) {
+      placeRow(header, true, false);
+    }
+  };
   rows.forEach((laid, index) => {
-    if (flow.remaining() < laid.height && !flow.atPageTop()) {
-      flow.newPage();
-      if (header && block.repeatHeader) {
-        placeRow(header, true, false);
-      }
-    }
-    if (laid.height > flow.contentHeight() && Flow.warnRowOnce()) {
-      ctx.warnings.push({
-        code: "table.rowOverflow",
-        message: "A table row is taller than a page and overflows it.",
-        blockId: block.id
-      });
-    }
-    placeRow(laid, false, index % 2 === 1);
+    // A row that fits a page moves whole to the next; one taller than a page is split across
+    // pages between its lines, the header repeated above each part.
+    placeSplit(flow, rowDrawables(laid, false, index % 2 === 1), laid.height, ctx, block.id, repeat);
   });
   if (block.borders === "horizontal" && header && rows.length === 0) {
     // A header alone still closes with a line.
@@ -1752,7 +1939,7 @@ async function placeRunning(
   if (!height || blocks.length === 0) {
     return;
   }
-  const scratch = new Flow(page.setup, false);
+  const scratch = scratchFlow(page.setup, ctx);
   const region = { x: 0, width: scratch.contentWidth() };
   // Running regions lay out with the page's numbers substituted, so every page measures its own.
   const withTokens = blocks.map((block) => substituteTokens(block, tokens));
@@ -1822,8 +2009,14 @@ export interface LayoutResult {
   report: PdfPageReport[];
 }
 
-export async function layoutDocument(document: PdfDocument, ctx: LayoutContext): Promise<LayoutResult> {
-  const flow = new Flow(document.page, true, resolvePdfRenderLimits(document.limits).pages);
+export async function layoutDocument(document: PdfDocument, given: LayoutContext): Promise<LayoutResult> {
+  const pageCap = resolvePdfRenderLimits(document.limits).pages;
+  // Content measured off the page is charged against the cap too: no more than its pages hold.
+  const ctx: LayoutContext = {
+    ...given,
+    scratchLimit: given.scratchLimit ?? pageCap * pdfPageDimensions(document.page).height
+  };
+  const flow = new Flow(document.page, true, pageCap);
   for (let index = 0; index < document.blocks.length; index += 1) {
     const region = { x: flow.contentX(), width: flow.contentWidth() };
     await layoutBlock(document.blocks[index]!, document.blocks[index + 1], flow, region, ctx);

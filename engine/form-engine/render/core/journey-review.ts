@@ -8,7 +8,7 @@ import {
   PRESENTATION_VALUE_TYPE
 } from "../../core/schema/journey.js";
 import { baseTypeOf } from "../../registry/kinds.js";
-import { ANSWER_MASK, answerTextOf, isMaskedAnswerType } from "../print/field-answer.js";
+import { answerTextOf } from "../print/field-answer.js";
 import type { RenderComponentModel } from "./component-model.js";
 import { rowHeadingOf } from "./error-wording.js";
 import { asRecord } from "../../core/util/values.js";
@@ -31,8 +31,8 @@ import { asRecord } from "../../core/util/values.js";
  * - A row's wording is the page's `review.labels` entry for it (worded for the locale), else the
  *   field's label; an answer asked through an alias is worded, required and in error as the alias
  *   (the question the person was asked). Its value is the answer as print words it
- *   ({@link answerTextOf}); a password's is a mask ({@link REVIEW_MASK}). A required
- *   answer not given is `missing`: no value, and an `enter` link ("Enter {{label}}") to its step. An
+ *   ({@link answerTextOf}). A required answer not given is `missing`: no value, and an `enter`
+ *   link ("Enter {{label}}") to its step. An
  *   optional one is `notProvided` ("Not provided"), or not listed when `review.emptyOptional` says
  *   `"omit"` (unless it is in error). Its blocking errors, worded, are `errors`.
  * - A Change link (`change`) on every row with an answer or none given, unless `review.change` is
@@ -212,9 +212,6 @@ export function journeyReviewComponentIds(view: Pick<JourneyView, "path" | "jour
   );
 }
 
-/** What a given masked answer shows in its place. */
-export const REVIEW_MASK = ANSWER_MASK;
-
 /** A link's name split where the binding draws it: `text` visible, the rest visually hidden. */
 export function reviewAction(pageId: string, text: string, name: string): ReviewAction {
   if (name === text) {
@@ -296,8 +293,6 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
     if (status === "notProvided" && settings.emptyOptional === "omit" && errors.length === 0) {
       return undefined;
     }
-    // A password is never shown back, on a screen anyone at the device can read.
-    const masked = isMaskedAnswerType(model.type, base);
     const row: ReviewRow = {
       kind: "row",
       key: model.valuePath,
@@ -305,14 +300,7 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       valuePath: model.valuePath,
       pageId,
       label,
-      value:
-        status === "answered"
-          ? masked
-            ? REVIEW_MASK
-            : answer.text
-          : status === "notProvided"
-            ? text("notProvided")
-            : "",
+      value: status === "answered" ? answer.text : status === "notProvided" ? text("notProvided") : "",
       status,
       errors
     };

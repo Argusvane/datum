@@ -11,12 +11,13 @@ import type { FormValues } from "./form-state.js";
  *  - otherwise                -> the value is passed through unchanged (`retain`)
  *
  * Keys with no matching effective state are passed through unchanged. Nested / collection
- * path keys (`foo[0].bar`) are judged by the repeating section `collectionOwnerOf` names for
- * them — wherever its `collectionPath` puts its entries — else by their leading
- * segment; unmatched keys pass through until the collection runtime supplies per-row
- * effective state. The order — owner, key as an id, section, leading segment — is
- * the submittable fold's (`kernelApplyValuePolicy`), so the browser leaves out exactly what the
- * validation kernel does.
+ * path keys (`foo[0].bar`) are judged, while their section shows, by the field `rowFieldOf`
+ * names for them (a cell hidden by `hidden` or its own `visibleWhen` is left out of every row,
+ * as the screen draws it hidden in every row), else by the repeating section
+ * `collectionOwnerOf` names for them — wherever its `collectionPath` puts its entries — else by
+ * their leading segment. The order — owner, key as an id, row field, section, leading segment —
+ * is the submittable fold's (`kernelApplyValuePolicy`), so the browser leaves out exactly what
+ * the validation kernel does.
  */
 export function applyHiddenValuePolicy(
   values: FormValues,
@@ -34,17 +35,27 @@ export function applyHiddenValuePolicy(
    * for a form whose sections keep their entries under their own id, which the leading
    * segment already finds.
    */
-  collectionOwnerOf?: (key: string) => string | undefined
+  collectionOwnerOf?: (key: string) => string | undefined,
+  /**
+   * The field inside a repeating section an entry's key holds the answer of (the runtime
+   * orchestrator's `rowFieldOf`): `items[0].b` to `b`. Omit and an entry is judged by its section.
+   */
+  rowFieldOf?: (key: string) => string | undefined
 ): FormValues {
   const output: FormValues = {};
 
   for (const [key, value] of Object.entries(values)) {
     const ownerId = componentIdForPath?.(key);
     const sectionId = collectionOwnerOf?.(key);
+    const section = sectionId !== undefined ? effectiveStates.get(sectionId) : undefined;
+    // The cell's own state decides only inside a section that shows: a hidden section's
+    // entries follow the section's own policy (the fold's reading).
+    const fieldId = section === undefined || section.visible ? rowFieldOf?.(key) : undefined;
     const state =
       (ownerId !== undefined ? effectiveStates.get(ownerId) : undefined) ??
       effectiveStates.get(key) ??
-      (sectionId !== undefined ? effectiveStates.get(sectionId) : undefined) ??
+      (fieldId !== undefined ? effectiveStates.get(fieldId) : undefined) ??
+      section ??
       effectiveStates.get(leadingSegment(key));
     if (!state) {
       output[key] = value;

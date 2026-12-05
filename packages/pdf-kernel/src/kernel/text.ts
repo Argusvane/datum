@@ -68,6 +68,9 @@ const bidi = bidiFactory();
 /** FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE: the bounds of an answer's isolate. */
 const FSI = "\u2068";
 const PDI = "\u2069";
+/** Characters of bidi class B (paragraph separator) or S (segment separator), each one UTF-16 unit. */
+// eslint-disable-next-line no-control-regex -- the separators are what this matches
+const ISOLATE_BREAKING = /[\t\n\u000B\r\u001C-\u001F\u0085\u2029]/g;
 
 /** A page token's widest plausible rendering, so a line laid out before pagination still fits. */
 const TOKEN_PLACEHOLDER = "999";
@@ -483,7 +486,10 @@ function reorderForDirection(
     for (let i = 0; i < piece.text.length; i += 1) {
       marks.push(false);
     }
-    full += piece.text;
+    // Inside an answer, a paragraph or segment separator (classes B and S: a line feed, a tab,
+    // U+001C to U+001F, U+0085, U+2029) reads as a space: either would end the isolate and let the
+    // answer's direction reach the author's text. The algorithm's copy only; the piece is drawn as is.
+    full += isolate !== undefined ? piece.text.replace(ISOLATE_BREAKING, " ") : piece.text;
     if (isolate !== undefined && pieces[index + 1]?.run.isolate !== isolate) {
       mark(PDI);
     }

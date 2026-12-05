@@ -1,6 +1,6 @@
 /**
  * The engine's half of what a submitter's answers can no longer do in a PDF: carry invisible
- * direction characters, read a password back through a template mapping, point an upload at the
+ * direction characters, run a template source's answer into the author's words, point an upload at the
  * host's assets, or slip an executable past the attachment gate; and a theme's `__proto__` key
  * is nothing but a key.
  */
@@ -65,8 +65,8 @@ const templateLayout = (fields: Array<[string, unknown]>): PdfTemplateLayout => 
   fields: fields.map(([pdfField, source]) => ({ pdfField, source }) as PdfFieldMapping)
 });
 
-describe("a template mapping never writes a password back", () => {
-  it("masks it whichever source names it: component, path, template text or an expression that reads it", () => {
+describe("a template source's answers keep to themselves", () => {
+  it("wraps each answer of a template source in FSI…PDI; the other sources write the answer as it is", () => {
     const context = {
       modelsById: new Map([
         ["pin", model("pin", "password", "hunter2")],
@@ -80,32 +80,37 @@ describe("a template mapping never writes a password back", () => {
       templateLayout([
         ["ByComponent", { kind: "component", componentId: "pin" }],
         ["ByPath", { kind: "path", path: "pin" }],
-        ["ByTemplate", { kind: "template", text: "{{pin}}" }],
-        ["ByExpression", { kind: "expression", expression: 'concat(pin, "!")' }],
-        ["Name", { kind: "path", path: "name" }],
-        ["NameExpression", { kind: "expression", expression: 'concat(name, "!")' }]
+        ["ByTemplate", { kind: "template", text: "Ref {{name}} / {{pin}}" }],
+        ["ByExpression", { kind: "expression", expression: 'concat(pin, "!")' }]
       ]),
       context
     );
-    expect(values).toMatchObject({
-      ByComponent: "••••••••",
-      ByPath: "••••••••",
-      ByTemplate: "••••••••",
-      ByExpression: "••••••••",
-      Name: "Ada",
-      NameExpression: "Ada!"
+    expect(values).toEqual({
+      ByComponent: "hunter2",
+      ByPath: "hunter2",
+      ByTemplate: "Ref \u2068Ada\u2069 / \u2068hunter2\u2069",
+      ByExpression: "hunter2!"
     });
   });
 
-  it("leaves an unanswered password blank", () => {
+  it("looks a template source's value map up by the text without the marks", () => {
     const context = {
-      modelsById: new Map([["pin", model("pin", "password", "")]]),
-      values: { pin: "" },
+      modelsById: new Map([["name", model("name", "text", "Ada")]]),
+      values: { name: "Ada" },
       locale: "en",
       texts: { yes: "Yes", no: "No" }
     };
-    const { values } = resolveFieldMappings(templateLayout([["ByPath", { kind: "path", path: "pin" }]]), context);
-    expect(values.ByPath === null || values.ByPath === "").toBe(true);
+    const layout: PdfTemplateLayout = {
+      ...templateLayout([]),
+      fields: [
+        { pdfField: "Mapped", source: { kind: "template", text: "{{name}}" }, values: { Ada: "A" } },
+        { pdfField: "Unmapped", source: { kind: "template", text: "Hi {{name}}" }, values: { Ada: "A" } }
+      ] as PdfFieldMapping[]
+    };
+    const { values, warnings } = resolveFieldMappings(layout, context);
+    expect(values.Mapped).toBe("A");
+    expect(values.Unmapped).toBe("Hi \u2068Ada\u2069");
+    expect(warnings.map((w) => w.code)).toEqual(["mapping.unmappedValue"]);
   });
 });
 

@@ -58,6 +58,7 @@
     "@argusvane/datum-quickjs-wasm-host": "file:../quickjs-wasm-host",
     "bidi-js": "1.1.0",
     "dejavu-fonts-ttf": "2.37.3",
+    "fflate": "0.8.3",
     "fontkit": "3.0.0",
     "linebreak": "2.0.0"
   },

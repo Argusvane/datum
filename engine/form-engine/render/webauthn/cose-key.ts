@@ -1,13 +1,14 @@
 /**
  * The credential public key inside attested credential data (WebAuthn §6.5.1), a COSE_Key
  * (RFC 9052 §7) in CBOR, read just far enough to build the SPKI the browser reports through
- * `getPublicKey()`: ES256 on P-256 (kty 2, crv 1, 32-byte x and y) or RS256 (kty 3, n, e). The
+ * `getPublicKey()`: ES256 on P-256 (kty 2, crv 1, 32-byte x and y that are a point on the curve)
+ * or RS256 (kty 3, n of at least 2048 bits, e odd from 3 to 2^32 - 1 and below n). The
  * JVM verifier makes the same comparison (`CoseKey.fromCose`, then byte equality with the SPKI).
  * Anything else, and any CBOR this reader does not take (indefinite lengths, tags, floats,
  * nested maps or arrays inside the key, duplicate labels), is refused: the caller fails closed.
  */
 import { COSE_ALGORITHM } from "../../core/submission/webauthn-assertion.js";
-import { MIN_RSA_MODULUS_BITS } from "./spki.js";
+import { MIN_RSA_MODULUS_BITS, isAcceptableRsaExponent, isP256Point } from "./spki.js";
 
 export interface CoseKeySpki {
   /** The key as DER `SubjectPublicKeyInfo`, encoded the one way DER allows. */
@@ -145,7 +146,8 @@ function modulusBits(n: Uint8Array): number {
 }
 
 /**
- * The SPKI of the COSE key at `offset` (ES256 on P-256, or RS256 of at least 2048 bits), its
+ * The SPKI of the COSE key at `offset` (ES256 on P-256, or RS256 of at least 2048 bits with an
+ * accepted public exponent), its
  * algorithm and where it ends; `undefined` for any key or CBOR this site does not take.
  */
 export function coseKeySpkiAt(bytes: Uint8Array, offset: number): CoseKeySpki | undefined {
@@ -160,7 +162,14 @@ export function coseKeySpkiAt(bytes: Uint8Array, offset: number): CoseKeySpki | 
     const crv = entries.get(-1);
     const x = entries.get(-2);
     const y = entries.get(-3);
-    if (crv !== 1 || !(x instanceof Uint8Array) || !(y instanceof Uint8Array) || x.length !== 32 || y.length !== 32) {
+    if (
+      crv !== 1 ||
+      !(x instanceof Uint8Array) ||
+      !(y instanceof Uint8Array) ||
+      x.length !== 32 ||
+      y.length !== 32 ||
+      !isP256Point(x, y)
+    ) {
       return undefined;
     }
     return { spki: new Uint8Array([...EC_P256_SPKI_PREFIX, ...x, ...y]), algorithm: COSE_ALGORITHM.ES256, end };
@@ -172,7 +181,8 @@ export function coseKeySpkiAt(bytes: Uint8Array, offset: number): CoseKeySpki | 
       !(n instanceof Uint8Array) ||
       !(e instanceof Uint8Array) ||
       e.length === 0 ||
-      modulusBits(n) < MIN_RSA_MODULUS_BITS
+      modulusBits(n) < MIN_RSA_MODULUS_BITS ||
+      !isAcceptableRsaExponent(n, e)
     ) {
       return undefined;
     }
@@ -181,4 +191,134 @@ export function coseKeySpkiAt(bytes: Uint8Array, offset: number): CoseKeySpki | 
     return { spki: new Uint8Array(spki), algorithm: COSE_ALGORITHM.RS256, end };
   }
   return undefined;
+}
+
+/** How deep {@link cborMapEnd} lets a structure nest: the JVM `CborGate`'s bound. */
+const MAX_CBOR_DEPTH = 16;
+
+/** Thrown inside {@link cborMapEnd}'s walk; never escapes it. */
+class CborRefusal extends Error {}
+
+/** The argument of an initial byte (in it, or in the 1, 2, 4 or 8 bytes after) and where the item's content starts. */
+function argumentAt(bytes: Uint8Array, offset: number, info: number): { value: bigint; next: number } {
+  if (info < 24) {
+    return { value: BigInt(info), next: offset };
+  }
+  // 28 to 30 are reserved, 31 is an indefinite length (or, alone, the break byte).
+  const size = (info === 27 ? 8 : ARGUMENT_SIZES[info]) ?? 0;
+  if (size === 0 || offset + size > bytes.length || (size === 8 && bytes[offset]! >= 0x80)) {
+    throw new CborRefusal();
+  }
+  let value = 0n;
+  for (let index = 0; index < size; index += 1) {
+    value = (value << 8n) | BigInt(bytes[offset + index]!);
+  }
+  return { value, next: offset + size };
+}
+
+/** Whether a text is the decimal name of an integer label (`"1"`, `"-2"`): such a key reads as the integer to the JVM. */
+function spellsAnInteger(text: string): boolean {
+  if (!/^(0|-?[1-9][0-9]{0,18})$/.test(text)) {
+    return false;
+  }
+  const value = BigInt(text);
+  return value >= -(2n ** 63n) && value < 2n ** 63n;
+}
+
+/**
+ * One CBOR item at `offset`; the offset after it. With `keys` given the item is a map key: an
+ * integer or text, named as the JVM reader names it, never seen before in that map.
+ */
+function cborItemEnd(bytes: Uint8Array, offset: number, depth: number, keys?: Set<string>): number {
+  if (depth > MAX_CBOR_DEPTH || offset >= bytes.length) {
+    throw new CborRefusal();
+  }
+  const initial = bytes[offset]!;
+  const major = initial >> 5;
+  const info = initial & 0x1f;
+  if (major === 7) {
+    // false, true, null and undefined; no floats, no other simple values, no break byte.
+    if (info < 20 || info > 23 || keys) {
+      throw new CborRefusal();
+    }
+    return offset + 1;
+  }
+  const { value, next } = argumentAt(bytes, offset + 1, info);
+  const left = BigInt(bytes.length - next);
+  const claim = (name: string): void => {
+    if (keys) {
+      if (keys.has(name)) {
+        throw new CborRefusal();
+      }
+      keys.add(name);
+    }
+  };
+  switch (major) {
+    case 0:
+    case 1:
+      claim(String(major === 0 ? value : -1n - value));
+      return next;
+    case 2:
+    case 3: {
+      if (value > left) {
+        throw new CborRefusal();
+      }
+      const end = next + Number(value);
+      if (major === 3) {
+        let text: string;
+        try {
+          text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(next, end));
+        } catch {
+          throw new CborRefusal();
+        }
+        if (keys && spellsAnInteger(text)) {
+          throw new CborRefusal();
+        }
+        claim(text);
+      } else if (keys) {
+        throw new CborRefusal();
+      }
+      return end;
+    }
+    case 4:
+    case 5: {
+      // Each member takes a byte at least: a count past what is left can only run past the end.
+      if (keys || (major === 5 ? value * 2n : value) > left) {
+        throw new CborRefusal();
+      }
+      const mapKeys = major === 5 ? new Set<string>() : undefined;
+      let at = next;
+      for (let index = 0; index < Number(value); index += 1) {
+        if (mapKeys) {
+          at = cborItemEnd(bytes, at, depth + 1, mapKeys);
+        }
+        at = cborItemEnd(bytes, at, depth + 1);
+      }
+      return at;
+    }
+    default:
+      // A tag (major type 6): its content is what is read, as a key too.
+      return cborItemEnd(bytes, next, depth + 1, keys);
+  }
+}
+
+/**
+ * Where the CBOR map at `offset` ends (the authenticator data's extensions, WebAuthn §6.5.1);
+ * `undefined` when no map of the plain, definite CBOR an authenticator writes starts there. The
+ * walk is the JVM `CborGate`'s: at most 16 levels deep, no indefinite lengths, floats or simple
+ * values but false, true, null and undefined, text that is UTF-8, map keys that are integers or
+ * text (a text key never spelling an integer), and no key named twice in one map.
+ */
+export function cborMapEnd(bytes: Uint8Array, offset: number): number | undefined {
+  if (offset >= bytes.length || bytes[offset]! >> 5 !== 5) {
+    return undefined;
+  }
+  try {
+    return cborItemEnd(bytes, offset, 0);
+  } catch (error) {
+    if (error instanceof CborRefusal) {
+      return undefined;
+    }
+    throw error;
+  }
 }

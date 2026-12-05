@@ -22,8 +22,9 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   text must send a number (ADR 0122 is amended).
 - A lone checkbox's answer must be `true` or `false`; anything else raises the new code `checkbox`.
 - An answer on a field the form holds disabled or read-only (`disabled`, `readOnly`, `enabledWhen`, `readonlyWhen`,
-  or an ancestor), outside a repeating section, not a calculation and with a default that reads no answers, must
-  hold that default: the server refuses a submission that changed it with `field.locked`. The new host setting
+  or an ancestor), outside a repeating section, not a calculation and with a fixed default (a literal or a `host.`
+  value, never one that reads the day or other answers), must hold that default: the server refuses a submission
+  that changed it with `field.locked`, and the browser puts the default back for as long as the field is locked. The new host setting
   `lockedAnswers` (`datum.host.locked-answers` on Spring Boot, `datum.host.locked_answers` on FastAPI,
   `settings.validation.lockedAnswers` in `@argusvane/datum-submissions`) puts the defaults back instead with
   `"reset"`; the default is `"refuse"`.
@@ -31,29 +32,50 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   leaves such an upload out, and hands the template resolver a second argument, `{ kind: "upload", componentId }`.
   A submitter could otherwise name `storage: "url"` and a `ref` of the host's own, and get that file fetched and
   embedded in the PDF.
-- An answer can no longer reorder the author's text in a PDF: every invisible direction character is stripped from
-  answers (marks and balanced isolates too), and each answer is laid out as an isolate.
+- An answer can no longer reorder the author's text in a PDF: every invisible direction character and every C0 or C1
+  control but tab and line breaks is stripped from answers, and each answer is laid out as an isolate, in generated
+  layouts, template areas and form-field values alike.
 - PDF images are refused with `image.invalid` above 25 megapixels, or past 100 megapixels in one document, before
-  they are decoded: a 4 KB PNG could decode to hundreds of megabytes.
-- A password is shown as the mask in a print header or footer slot, in the read-only render model's
-  `displayValue`, in Datum's live text box (now `type="password"`, typed or read-only), in a PDF template field
-  mapped by `component`, `path` or `expression`, and in the PDF/A-3 `answers.json` data attachment.
+  they are decoded: a 4 KB PNG could decode to hundreds of megabytes. A PNG must have one IHDR, first, and no
+  animation chunks, its image data is inflated against the size its header allows, and a JPEG's segments are
+  walked strictly; an image whose header cannot be read is refused.
 - `verifyRegistration` requires the reported public key to equal the key in the attested credential data, byte for
-  byte, and its algorithm to match, as the Spring Boot verifier does. ES256 signatures must be strict DER.
+  byte, and its algorithm to match, as the Spring Boot verifier does. ES256 signatures must be strict DER. An RSA
+  key must have an odd public exponent from 3 to 2^32 − 1 (an exponent of 1 let anyone holding the public key forge
+  its signatures), on registration and on every assertion, in the engine and on Spring Boot; an ES256 key must be a
+  point on P-256; and extension data after the key must be one well-formed CBOR map.
+- `@argusvane/datum-submissions` pairs each signature with its own verdict by position: a forged copy of a genuine
+  signature, carrying other words, was reported valid. A malformed signature entry is `bad_document` on receipt and
+  invalid in an inspection, instead of an error.
+- The FastAPI host refuses an envelope with embedded signatures with 503 `signing.not_set_up`, as it refuses the
+  wrapper placement, instead of storing the signatures unchecked.
 - `verifyWebAuthnSubmission` takes `expectedScope` (default `"envelope"`) and `expectedStatement`; a signature
   under another scope, or covering other words, is invalid (`checks.scope`, `checks.statement`). A `values`
   signature names no form, so it verified on a submission of any form whose answers matched. Pass your form's
   `signing-scope` when it is not `envelope`.
-- `validate-url` and the `draft-store` URL store refuse redirects, so an open redirect on the page's origin cannot
-  carry the answers to another origin.
+- `validate-url`, the `draft-store` URL store and the remote data source refuse redirects, so an open redirect on
+  the endpoint's origin cannot carry the answers to another origin. Without an integrity hash, the `wasm` and `pdf`
+  modules are refused when their address redirects; give `*-integrity` to load from behind a redirect.
 - The PIV signing agent signs only the CMS signed attributes of a PDF signature (one contentType of id-data and one
   SHA-256 messageDigest), and refuses anything else before it asks for the PIN. Its dialog shows the digest being
-  signed and marks the page's title and reason as the page's words.
+  signed and marks the page's title and reason as the page's words, each quoted and flattened to one line with
+  blank-looking characters read as spaces.
 - PDF attachments are also refused by `.chm`, `.url`, `.desktop`, `.command`, `.scf`, `.appref-ms`, `.application`,
   `.msc`, `.xll`, macro-enabled Office, `.py`, `.shtml`, `.webarchive`, disk-image and shortcut names, with
   invisible padding stripped first, and as a Windows executable wherever its header points.
-- An unknown `certify` value is an error instead of an approval signature with no lock, and an `undefined`
-  signature override no longer erases the layout's `certify`, `timestamp` or `required`.
+- An unknown `certify` value, in a layout or an override, is an error instead of an approval signature with no
+  lock (a layout's warns `signature.certify`; `""` still means an approval signature), and an `undefined` signature
+  override no longer erases the layout's `certify`, `timestamp` or `required`.
+- A row cell hidden by its own rule (`visibleWhen: "row.a"`) is left out of the submission, the print and the PDF
+  like any hidden answer, in the browser and in the validation program alike.
+- An answer drawn in a PDF is never placed below the page: a table row or a label column taller than a page is
+  split across pages between lines, and the one thing that cannot split (an image or widget) warns
+  `table.rowOverflow` once per document.
+
+### Removed
+
+- Answer masking. A `password`-typed component is an ordinary text answer, shown as typed in the field, on Check
+  answers, in print and in a PDF: Datum is not meant for collecting secrets.
 
 ### Fixed
 
@@ -65,16 +87,28 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
 - FastAPI refuses a JSON body that names a charset other than UTF-8 (415), as Spring Boot does.
 - A runaway field `pattern` is no longer written to the browser's own `pattern` attribute, where the browser ran it
   on every change of the value.
-- An `html` block's ids, its in-page links and its cells' `headers` are written under the block's id
-  (`<component>--<id>`), and a chrome `html` part's under `chrome-<part>--`, so an author's `<h2 id="email">` can
-  no longer take the `email` field's label.
+- An `html` block's ids, its in-page links (a `#` written as a character reference too), its cells' `headers` and
+  its `aria-*` id references are written under the block's id (`<component>:<id>`), and a chrome `html` part's under
+  `chrome.<part>:`, so an author's `<h2 id="email">` can no longer take the `email` field's label, nor an author's
+  `aria-labelledby="email"` name a region by the person's answer.
 - A checkboxes answer with an entry that is not text no longer crashes printing or the Check answers page.
 - An option whose value is `""` is no longer drawn chosen on an unanswered radio or select.
-- A text box drawn for a number no longer reads `0x10`, `0b101` or `0o17` as numbers.
+- A text box drawn for a number no longer reads `0x10`, `0b101` or `0o17` as numbers, nor a numeral of more than
+  15 significant digits (which it could not hold), nor `1.000` where `.` is neither the decimal nor the grouping
+  mark.
+- A draft restored, or answers set by the host, that hold an answer of the wrong shape (a number as text, a
+  checkbox that is not a boolean, a file in another storage) leave it out and report it (`value.wrongShape` in the
+  restore's `dropped` and in `setValues`' failures), instead of storing an answer nothing on screen could clear.
+- A choice answer on a type the `kinds` map names is stored, drawn and checked in the browser as the validation
+  program reads it: a list ticks no box, and a number is not the option `"1"`.
+- A picked file that breaks the field's `accept`, size or count is never handed to storage; the field shows the
+  error as its validation would word it.
 - A design system's stylesheet stays adopted when the form is mounted again while it is still loading, and a
   redirected stylesheet resolves its imports and `url()`s against where it was served.
 - Grid row buttons do nothing while a submission is in flight, and a second press acts on the same row.
-- The `ruled` PDF rendition draws every line of an answer instead of the first.
+- The `ruled` PDF rendition draws every line of an answer instead of the first, with the field's prefix and
+  suffix; a theme's `ruledLines` is 1 to 50, and content laid out off the page counts toward the page cap.
+- A file field's `image` PDF rendition draws an upload only when its storage is the field's.
 - A `__proto__` key in a PDF style or components map, or a container whose id is `__proto__`, no longer replaces
   the result's prototype.
 

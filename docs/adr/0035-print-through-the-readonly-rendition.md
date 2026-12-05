@@ -143,7 +143,7 @@ collapsed part must also not keep what it holds off the paper.
     output, with every word already chosen: choice labels with each option marked (a stored value
     no option lists as a chosen option of its own), dates and numbers formatted for the locale
     through `Intl` (a date the calendar does not have as stored), "Not answered" (for text of
-    spaces alone too), a password's answer as a mask, prefixes and suffixes. It
+    spaces alone too), prefixes and suffixes. It
     carries:
     - the rendition (`answers`, `blank`, `filled`; decision 9). A call that names none prints the
       form's default rendition (ADR 0174). `filled` reuses the shapes of the other two: a text

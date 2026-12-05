@@ -59,6 +59,7 @@ import {
   type KernelKeyMemo
 } from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
+import { kernelRowFields } from "./field-constraints.js";
 import {
   kernelRecomputeCalculations,
   kernelCollectionOwners,
@@ -421,6 +422,7 @@ export function kernelFoldSubmission(
     pathOf,
     idsByPath,
     collectionOwners: kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index)),
+    rowFields: kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root)),
     resolve: function (node, idValues, pathValues) {
       return kernelResolveSemanticState(node, idValues, pathValues, pathOf, index.parentOf, evaluation);
     },

@@ -149,7 +149,7 @@ export interface AssertionVerdict {
     userVerified: boolean;
     /** The flags are consistent: a credential reported backed up (BS) is backup eligible (BE). */
     backupState: boolean;
-    /** A key is at hand and meets the policy: ES256 on P-256, or RS256 of at least 2048 bits. */
+    /** A key is at hand and meets the policy: ES256 with a point on P-256, or RS256 of at least 2048 bits with an accepted exponent. */
     publicKey: boolean;
     signature: boolean;
   };
@@ -233,7 +233,7 @@ export function ecdsaDerToP1363(der: Uint8Array, size = 32): Uint8Array {
   return out;
 }
 
-/** The verification key, when the key and the algorithm meet the policy: ES256 on P-256, RS256 of at least 2048 bits. */
+/** The verification key, when the key and the algorithm meet the policy ({@link meetsKeyPolicy}): ES256 on P-256, RS256 of at least 2048 bits. */
 async function importVerificationKey(
   spki: Uint8Array,
   algorithm: number,
@@ -371,6 +371,7 @@ const REASONS: Record<keyof AssertionVerdict["checks"], string> = {
   userPresent: "the authenticator reports no user presence",
   userVerified: "user verification was required and not performed",
   backupState: "the authenticator reports a backed-up credential that is not backup eligible",
-  publicKey: "the public key is not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits)",
+  publicKey:
+    "the public key is not one the verifier accepts (ES256 on P-256, or RS256 of at least 2048 bits with an odd public exponent from 3 to 2^32 - 1)",
   signature: "the signature does not verify with the registered public key"
 };

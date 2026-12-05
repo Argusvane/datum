@@ -63,7 +63,7 @@ public final class CoseKey {
      * The SPKI DER and algorithm of a credential's COSE key as webauthn4j read it, held to this site's key policy: an EC2
      * key labelled ES256 on P-256 with coordinates of 32 bytes each and a point on the curve, or an RSA key labelled
      * RS256 with a modulus of at least 2048 bits (bits, not bytes: a short modulus padded with zero bytes is still short)
-     * and an exponent. The SPKI is the JCA's encoding of the key webauthn4j built ({@code getPublicKey().getEncoded()}),
+     * and an odd exponent from 3 to 2^32 - 1. The SPKI is the JCA's encoding of the key webauthn4j built ({@code getPublicKey().getEncoded()}),
      * the same bytes as a hand-written DER encoding (pinned by {@code SpkiContinuityTest}), so the
      * stored keys and their hashes, which the duplicate-key refusal reads, do not move.
      *
@@ -161,9 +161,24 @@ public final class CoseKey {
     public static boolean fits(PublicKey key, int algorithm) {
         return switch (algorithm) {
             case ES256 -> key instanceof ECPublicKey ec && isP256(ec.getParams());
-            case RS256 -> key instanceof RSAPublicKey rsa && rsa.getModulus().bitLength() >= 2048;
+            case RS256 ->
+                key instanceof RSAPublicKey rsa
+                        && rsa.getModulus().bitLength() >= 2048
+                        && acceptableExponent(rsa.getPublicExponent(), rsa.getModulus());
             default -> false;
         };
+    }
+
+    /**
+     * Whether an RSA public exponent is one this site takes: odd, at least 3, at most 2^32 - 1 and below the modulus. An
+     * exponent of 1 makes every signature forgeable by anyone holding the public key; an even one is no RSA key.
+     */
+    static boolean acceptableExponent(BigInteger e, BigInteger n) {
+        return e != null
+                && e.testBit(0)
+                && e.compareTo(BigInteger.valueOf(3)) >= 0
+                && e.bitLength() <= 32
+                && e.compareTo(n) < 0;
     }
 
     static boolean isP256(ECParameterSpec params) {

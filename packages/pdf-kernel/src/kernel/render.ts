@@ -22,6 +22,13 @@ import { resolveLayoutSettings } from "./settings.js";
 import { weightOf } from "./text.js";
 import { layoutDocument, type LayoutContext } from "./layout.js";
 import { applyPdfA } from "./pdfa.js";
+import {
+  ImageStructureError,
+  checkPngInflation,
+  readJpegSize,
+  readPngStructure,
+  type PngStructure
+} from "./image-header.js";
 import { writeMetadata, writePages } from "./writer.js";
 
 export interface RenderedDocument {
@@ -54,35 +61,22 @@ export const IMAGE_PIXEL_CAP = 25_000_000;
 export const IMAGE_PIXEL_BUDGET = 100_000_000;
 
 /**
- * An image's width and height read from its header, before anything is decoded: a PNG's IHDR, a
- * JPEG's first frame header (SOFn). `undefined` when the header cannot be found.
+ * An image's width and height read from its header, before anything is decoded, its structure
+ * walked strictly (see image-header.ts): a PNG's one IHDR, a JPEG's frame header (SOFn).
+ * `undefined` when the header cannot be read, which refuses the image.
  */
 export function imageDimensions(bytes: Uint8Array, type: string): { width: number; height: number } | undefined {
-  if (type === "image/png") {
-    // Signature (8), then the IHDR chunk: length (4), "IHDR" (4), width (4), height (4).
-    const ihdr = [0x49, 0x48, 0x44, 0x52];
-    if (bytes.length < 24 || !ihdr.every((byte, i) => bytes[12 + i] === byte)) {
-      return undefined;
+  try {
+    if (type === "image/png") {
+      const { width, height } = readPngStructure(bytes);
+      return { width, height };
     }
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    return { width: view.getUint32(16), height: view.getUint32(20) };
-  }
-  if (type === "image/jpeg") {
-    let offset = 2;
-    while (offset + 8 < bytes.length && bytes[offset] === 0xff) {
-      const marker = bytes[offset + 1]!;
-      if (marker === 0xff) {
-        offset += 1;
-        continue;
-      }
-      const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
-      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-        return {
-          height: (bytes[offset + 5]! << 8) | bytes[offset + 6]!,
-          width: (bytes[offset + 7]! << 8) | bytes[offset + 8]!
-        };
-      }
-      offset += 2 + length;
+    if (type === "image/jpeg") {
+      return readJpegSize(bytes);
+    }
+  } catch (error) {
+    if (!(error instanceof ImageStructureError)) {
+      throw error;
     }
   }
   return undefined;
@@ -107,10 +101,30 @@ async function embedImages(
     }
     try {
       // The size is read from the header and checked before anything is decoded: a picture of a
-      // few kilobytes can stand for gigabytes of pixels.
-      const header = imageDimensions(base64ToBytes(resource.data), resource.type);
-      const area = header ? header.width * header.height : 0;
-      if (header && (area > IMAGE_PIXEL_CAP || pixels + area > IMAGE_PIXEL_BUDGET)) {
+      // few kilobytes can stand for gigabytes of pixels. A header that cannot be read refuses the
+      // picture; the walk that reads it is strict, so the decoder reads the same size.
+      const bytes = base64ToBytes(resource.data);
+      let png: PngStructure | undefined;
+      let header: { width: number; height: number };
+      try {
+        if (resource.type === "image/png") {
+          png = readPngStructure(bytes);
+          header = png;
+        } else {
+          header = readJpegSize(bytes);
+        }
+      } catch (error) {
+        if (!(error instanceof ImageStructureError)) {
+          throw error;
+        }
+        warnings.push({
+          code: "image.invalid",
+          message: `Image "${id}" could not be read: ${error.message}; it was left out.`
+        });
+        continue;
+      }
+      const area = header.width * header.height;
+      if (area > IMAGE_PIXEL_CAP || pixels + area > IMAGE_PIXEL_BUDGET) {
         warnings.push({
           code: "image.invalid",
           message:
@@ -120,8 +134,23 @@ async function embedImages(
         });
         continue;
       }
+      // Charged before it is decoded: a picture that then fails still spent its share of the budget.
       pixels += area;
-      if (strict && resource.type === "image/jpeg" && jpegIsCmyk(base64ToBytes(resource.data))) {
+      if (png) {
+        try {
+          checkPngInflation(png);
+        } catch (error) {
+          if (!(error instanceof ImageStructureError)) {
+            throw error;
+          }
+          warnings.push({
+            code: "image.invalid",
+            message: `Image "${id}" could not be read: ${error.message}; it was left out.`
+          });
+          continue;
+        }
+      }
+      if (strict && resource.type === "image/jpeg" && jpegIsCmyk(bytes)) {
         // DeviceCMYK needs a CMYK output intent, which the document does not declare.
         warnings.push({
           code: "pdfa.image",
@@ -130,7 +159,8 @@ async function embedImages(
         continue;
       }
       const image =
-        resource.type === "image/png" ? await pdf.embedPng(resource.data) : await pdf.embedJpg(resource.data);
+        // A PNG is embedded as rebuilt from the chunks kept: no text chunk reaches the decoder.
+        png ? await pdf.embedPng(png.bytes) : await pdf.embedJpg(bytes);
       images.set(id, image);
       sizes.set(id, { width: image.width, height: image.height });
     } catch (error) {

@@ -15,6 +15,7 @@
 import type { PdfPageRasterizer, RenderableRuntime, RenderFormPdfResult } from "@argusvane/datum-engine";
 import { ChunkLoadError, importUrl, noteImportFailure } from "./chunk-load-error.js";
 import type { IntegrityManifest, PdfModuleIntegrity } from "./integrity.js";
+import { moduleRedirectProblem } from "./support.js";
 import type { DatumPdfSupport, RenderPdfOptions } from "./pdf.js";
 
 export type { PdfModuleIntegrity } from "./integrity.js";
@@ -57,7 +58,8 @@ function moduleOptions(url: string, pin: PdfModuleIntegrity): Promise<ModuleOpti
 }
 
 /**
- * The module at `url`: imported by its URL, or with `integrity` fetched and checked first. A module
+ * The module at `url`: imported by its URL (refused when the server answers it with a redirect, see
+ * moduleRedirectProblem), or with `integrity` fetched and checked first. A module
  * that cannot be had (deleted from the server, blocked, a 404) rejects as a `ChunkLoadError` naming
  * the URL, and one whose bytes do not match as the `IntegrityError` that says so; either way the
  * next load asks for `<url>?retry=<n>`, and a checked load checks the retry too.
@@ -67,13 +69,22 @@ function importModule<T>(url: string, integrity: string | undefined, what: strin
     ? import("./integrity.js").then(({ importWithIntegrity }) =>
         importWithIntegrity<T>(importUrl(url), integrity, `${what} at ${url}`)
       )
-    : import(/* @vite-ignore */ importUrl(url));
+    : importUnredirected<T>(importUrl(url));
   return imported.catch((error: unknown): never => {
     noteImportFailure(url);
     throw error instanceof Error && error.name === "IntegrityError"
       ? error
       : new ChunkLoadError(`${what} (${url})`, error);
   });
+}
+
+/** The module at `url` imported by its URL, once the server is seen not to redirect it (see moduleRedirectProblem). */
+async function importUnredirected<T>(url: string): Promise<T> {
+  const problem = await moduleRedirectProblem(url);
+  if (problem !== undefined) {
+    throw new Error(problem);
+  }
+  return (await import(/* @vite-ignore */ url)) as T;
 }
 
 /** Where `"auto"` points: the PDF module beside this bundle (`import.meta.url` is the bundle's own URL). */

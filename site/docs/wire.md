@@ -112,7 +112,7 @@ A submission is the form's envelope in a wrapper that also carries the key of th
 
 The wrapper holds no other member. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
 
-A signed delivery (`{ format, payload, signatures }`) is answered 503 `signing.not_set_up` by a host that has no passkey verification: FastAPI always does today. See [Signing](/signing).
+A signed delivery (`{ format, payload, signatures }`, or an envelope whose own `signatures` list is not empty) is answered 503 `signing.not_set_up` by a host that has no passkey verification: FastAPI always does today. See [Signing](/signing).
 
 ### POST /api/submissions
 

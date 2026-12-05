@@ -664,8 +664,10 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 
 `HostOptionsCustomizer` and `RulesProvider` take the same `SubmissionContext` as the other hooks (channel, principal,
 client address, user agent, the request's headers without `Authorization`, `Proxy-Authorization` and `Cookie`, the body's
-SHA-256), whatever the channel. The same service answers a signed wrapper with 503 `signing.not_set_up`, because the
-signature slot takes only `None` (see the table above). The dry run (`POST /submissions/test`) runs every stage up to the handler
+SHA-256), whatever the channel. The same service answers a signed wrapper, and an envelope that carries embedded
+signatures (a non-empty `signatures` list; one that is not a list is 400 `bad_document`), with 503
+`signing.not_set_up`, because the signature slot takes only `None` (see the table above): nothing signed is taken
+unverified. The dry run (`POST /submissions/test`) runs every stage up to the handler
 and answers one flat report; it keeps nothing, publishes no event, and counts under the `test` throttle kind, as does
 `POST /inspect`. The report is the same object on every Datum host, with these members in this order:
 

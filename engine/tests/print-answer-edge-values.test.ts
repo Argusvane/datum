@@ -22,7 +22,7 @@ import { definitionOf, runtimeOf } from "./live-chrome-harness.js";
 /*
  * Answers print and Check answers word alike (`answerTextOf` is print's own wording): a value no
  * option lists still reads as stored, text of spaces alone is no answer, only `true` ticks a lone
- * checkbox, and a secret's answer is a mask.
+ * checkbox, and a password's answer is text like any other.
  */
 
 function definition(children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
@@ -155,7 +155,7 @@ describe("a lone checkbox", () => {
   });
 });
 
-describe("a secret's answer", () => {
+describe("a password's answer", () => {
   for (const [name, node, kinds] of [
     ["a password type", { id: "pw", type: "password", configuration: { label: "Password" } }, undefined],
     [
@@ -164,15 +164,15 @@ describe("a secret's answer", () => {
       { password: "text" }
     ]
   ] as Array<[string, ComponentNode, Record<string, string> | undefined]>) {
-    it(`prints as a mask: ${name}`, async () => {
+    it(`prints as typed: ${name}`, async () => {
       const runtime = runtimeOf(definition([node], kinds ? { kinds } : {}));
       runtime.setValue("pw", "hunter2");
       for (const rendition of ["answers", "filled"] as const) {
         const model = await printOf(runtime, rendition);
-        expect(printAnswerText(fieldOf(model, "pw")), rendition).toBe("••••••••");
-        expect(buildPrintDocument(model), rendition).not.toContain("hunter2");
+        expect(printAnswerText(fieldOf(model, "pw")), rendition).toBe("hunter2");
+        expect(buildPrintDocument(model), rendition).toContain("hunter2");
       }
-      expect((await answerOf(runtime, "pw", kinds?.[node.type] ?? node.type))?.text).toBe("••••••••");
+      expect((await answerOf(runtime, "pw", kinds?.[node.type] ?? node.type))?.text).toBe("hunter2");
     });
   }
 });

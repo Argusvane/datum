@@ -23,7 +23,7 @@ import {
   type ResolvedPdfAreaDraw,
   type ResolvedPdfAreaField
 } from "../../core/schema/pdf-layout.js";
-import { kernelExprReadPaths, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
@@ -33,12 +33,22 @@ import {
   PdfModelIndex,
   formatPdfPlainValue,
   formatPdfValue,
-  isMaskedPdfAnswer,
   stripAnswerBidi,
   type PdfValueTexts
 } from "./pdf-values.js";
-import { PDF_ANSWER_MASK } from "./standard-renditions.js";
-import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText } from "./template-text.js";
+import {
+  evaluateTemplateExpression,
+  pdfRegexCache,
+  renderTemplateText,
+  type TemplateSegment
+} from "./template-text.js";
+
+/**
+ * FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE: the marks around each answer in a `template`
+ * source's value, so its direction never reaches the author's words around it.
+ */
+export const PDF_FILL_FSI = "\u2068";
+export const PDF_FILL_PDI = "\u2069";
 
 /** What an AcroForm field can be set to: text, a checkbox state, one option, or several. */
 export type PdfFillValue = string | boolean | string[] | null;
@@ -250,15 +260,14 @@ function componentValue(
   return formatted.empty ? null : formatted.text;
 }
 
-/** A fill value as written for a source that reads a secret answer: the mask for anything non-empty. */
-function maskedFill(value: PdfFillValue, masked: boolean): PdfFillValue {
-  if (!masked || value === null || typeof value === "boolean") {
-    return value;
+/** A template segment as a fill value writes it: an answer wrapped in FSI…PDI, a page token as nothing. */
+function isolatedSegmentText(segment: TemplateSegment): string {
+  if (segment.kind !== "text") {
+    return "";
   }
-  if (Array.isArray(value)) {
-    return value.some((entry) => entry.trim() !== "") ? PDF_ANSWER_MASK : value;
-  }
-  return value.trim() === "" ? value : PDF_ANSWER_MASK;
+  return segment.isolate === true && segment.text !== ""
+    ? `${PDF_FILL_FSI}${segment.text}${PDF_FILL_PDI}`
+    : segment.text;
 }
 
 function modelIndexOf(context: FieldMappingContext): PdfModelIndex {
@@ -292,6 +301,8 @@ function resolveBinding(
   warnings: PdfWarning[]
 ): PdfFillValue {
   let value: PdfFillValue = null;
+  /** A `template` source's text without the isolate marks around its answers. */
+  let plainTemplate: string | undefined;
   const source = binding.source;
   // The binding's value map: a component source translates the raw answer inside
   // `componentValue`; any other source's resolved value is translated here, before the format.
@@ -318,7 +329,7 @@ function resolveBinding(
         });
         break;
       }
-      value = maskedFill(componentValue(model, binding, context, translator), isMaskedPdfAnswer(model));
+      value = componentValue(model, binding, context, translator);
       break;
     }
     case "path": {
@@ -334,8 +345,6 @@ function resolveBinding(
             : Array.isArray(raw)
               ? raw.map((entry) => stripAnswerBidi(scalarText(entry)))
               : formatPdfPlainValue(raw);
-      // A password's answer is never written back in clear, whatever source names it.
-      value = maskedFill(value, model !== undefined && isMaskedPdfAnswer(model));
       break;
     }
     case "template": {
@@ -352,12 +361,15 @@ function resolveBinding(
           if (!model) {
             return undefined;
           }
-          // A password's answer is never written back in clear: the mask the renditions print.
-          const formatted = formatPdfValue(model, context.texts, raw);
-          return !formatted.empty && isMaskedPdfAnswer(model) ? PDF_ANSWER_MASK : formatted.text;
+          return formatPdfValue(model, context.texts, raw).text;
         }
       });
-      value = rendered.segments.map((segment) => (segment.kind === "text" ? segment.text : "")).join("");
+      // Each answer is wrapped in FSI…PDI, as a generated document lays it out as an isolate: in
+      // a field's value a viewer's bidi pass honours them, and the kernel draws an area's answers
+      // as isolate runs from them. The engine strips both marks from every answer, so the only
+      // ones here are these. A values map is looked up by the text without them.
+      plainTemplate = rendered.segments.map((segment) => (segment.kind === "text" ? segment.text : "")).join("");
+      value = rendered.segments.map(isolatedSegmentText).join("");
       break;
     }
     case "expression": {
@@ -376,14 +388,6 @@ function resolveBinding(
         break;
       }
       value = evaluateTemplateExpression(expression, ruleContext(context));
-      // An expression that reads a password's answer prints the mask, whatever it made of it.
-      value = maskedFill(
-        value,
-        kernelExprReadPaths(expression).some((path) => {
-          const read = modelIndexOf(context).at(path.startsWith("row.") ? path.slice(4) : path);
-          return read !== undefined && isMaskedPdfAnswer(read);
-        })
-      );
       break;
     }
     case "literal": {
@@ -398,7 +402,10 @@ function resolveBinding(
       });
   }
   if (translator) {
-    if (source.kind !== "component") {
+    if (plainTemplate !== undefined) {
+      const translated = translator.translate(plainTemplate) as PdfFillValue;
+      value = translated === plainTemplate ? value : translated;
+    } else if (source.kind !== "component") {
       value = translator.translate(value) as PdfFillValue;
     }
     if (translator.unmapped.length > 0) {

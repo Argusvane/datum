@@ -38,7 +38,6 @@ Every component type offers a few *renditions* and a default. The engine's own t
 | `checkbox`, `boolean` | `checkmark`, `field`, `text` |
 | `checkboxes` | `checklist` (every option, chosen ones ticked), `field`, `text` |
 | `select`, `multiselect`, `radio` | `text`, `field`, `checklist`, `ruled` (a stored answer no option lists — one from before the list changed, or one whose data source failed — prints after the options as a chosen item labelled by its value, in `checklist` and `field` alike) |
-| `password` (a host's or a plugin's type) | the generic set; its answer prints as `••••••••`, the review's mask, and a `field` widget is left empty. The mask holds wherever the answer is written: a placeholder, a template field mapped by `component`, `path`, `template` or an `expression` that reads it, and the submission attachment |
 | `file` | `text`, `field`, `image` — and, apart from the rendition, *Attach uploaded files to the PDF* embeds the files themselves (see [Attachments](#attachments-uploaded-files)) |
 | `image` | `image` |
 | `html` | `text` |
@@ -197,7 +196,7 @@ value (or nothing, for an optional field). The source of the types is
 | `table`, `box`, `panel`, `list` | cell padding, border width, row minimum, header fill and weight, a stripe fill; a `pdf-box`'s defaults with a radius; the `panel` rendition's border, radius, padding, fill, header fill and padding; indent, gap and bullet |
 | `spacing` | `[before, after]` per block kind, over the kernel's own |
 | `texts` | `yes`, `no`, `empty`, `pageOf`, `required` (`""` draws none, as the live form reads empty wording), `stepOf` (`""` draws none), `attachmentDescription`, `signatureAlt` |
-| `components[type].style` | `spacingBefore`, `spacingAfter`, `labelArrangement`, `ruledLines`, `widgetHeight`, `width` (a narrower frame or widget for a type), `color`, `size`. A value of the wrong kind (`"12"`, a negative or infinite number, an arrangement other than `stacked` / `inline`) is dropped with a `style.invalid` warning, the rest kept (`readPdfComponentStyle`, which a `pdf-field` binding's `style` goes through too) |
+| `components[type].style` | `spacingBefore`, `spacingAfter`, `labelArrangement`, `ruledLines` (1 to 50), `widgetHeight`, `width` (a narrower frame or widget for a type), `color`, `size`. A value of the wrong kind (`"12"`, a negative or infinite number, an arrangement other than `stacked` / `inline`) is dropped with a `style.invalid` warning, the rest kept (`readPdfComponentStyle`, which a `pdf-field` binding's `style` goes through too) |
 | `scale` | a multiplier over every point size and gap, applied at resolve time; ratios, counts, fractions and page margins are not scaled. A host prints a screen-scale theme smaller with `{ ...GCDS_PDF_THEME, pdf: { ...GCDS_PDF_THEME.pdf, scale: 0.8 } }` |
 
 The document model carries the resolved blocks beside `typography` and `colors`, and the blocks
@@ -238,7 +237,12 @@ keeps `strong`/`b`, `em`/`i` and `a` as runs, `br` as a break and `ul`/`ol` as l
 What the kernel does with it: a frame wraps the answer and grows, never clips or shrinks; a box
 that fits a page but not what is left of one moves whole to the next page with its label and hint;
 one taller than a page flows without its frame with a `frame.overflow` warning, as a `pdf-box`
-does. Rounded corners are pdf-lib's `rx` / `ry` and a radio is a circle; choice rows taller than a
+does. A table row taller than a page, and an inline label's value taller than one, is split
+across pages between its lines (never through one, never below the page's bottom), its fills and
+borders closed on each page and a repeating header drawn above each part; only an item that is
+itself taller than a page (a picture, a widget) cannot be split, and warns `table.rowOverflow`
+once per document. Content measured off the page (a table cell, a label column) is charged
+against `limits.pages` too. Rounded corners are pdf-lib's `rx` / `ry` and a radio is a circle; choice rows taller than a
 line centre the caption beside the box, and `columns` lays options out row by row. Widgets take the
 theme's border width, control colour and fill and, when the theme names `fontSize`, a sized
 appearance unless a single-line value would overflow, where the viewer's automatic size stays;
@@ -754,9 +758,12 @@ field and the component. Rows map one `path` source per cell (`items[0].sku`,
 file field (`applicant.doc`, `items[0].receipt`) writes the files' names and sizes, never the
 upload's envelope; a placeholder in a `template` source, as in a `pdf-text` block, reads a path
 through the component it names — by id, by value path, or as an entry's field at its indexed path
-(`{{items[0].pick}}`) — so it prints an option's label and a file's name, a `password`'s answer as
-the same `••••••••` mask its rendition prints, and a generated document cuts it to
-`limits.answerChars` as it cuts that field's answer.
+(`{{items[0].pick}}`) — so it prints an option's label and a file's name, and a generated document cuts it to
+`limits.answerChars` as it cuts that field's answer. Each answer in a `template` source is wrapped
+in FSI…PDI (U+2068, U+2069), as a generated document lays an answer out as an isolate: an area
+draws each as an isolate run, and a field keeps the marks in `/V` for a viewer that redraws it
+while the appearance the kernel draws leaves them out (and a value cut to a `/MaxLen` drops them
+first). A `values` map is looked up by the text without them.
 
 A template that carries JavaScript keeps it: a document `/OpenAction`, `/AA` additional actions
 on the document, its pages or its fields, and the `/Names` JavaScript tree pass through a fill
@@ -1000,8 +1007,8 @@ since a template keeps its own intent. A theme's profile still applies when the 
 
 The **submission attachment** (`attachData` under `3b` / `3u`) is `{ form, layout, locale,
 values }` as stable-key JSON, `application/json`, `/AFRelationship /Data`, under the configured
-name and localized description (defaults `submission.json`, "Submission data"). A password's
-answer is written as the mask, as on the page. Everything else is the raw submission: it carries
+name and localized description (defaults `submission.json`, "Submission data"). It is the raw
+submission: it carries
 every upload's envelope with its bytes, including files the attachment gate refused
 (`attachment.refusedType`) or the budget skipped (`attachment.skipped`), so whoever reads the
 attachment must treat it as untrusted data. Under part 2 nothing is attached and
@@ -1207,7 +1214,7 @@ are sealed — the policy is authoring; the certificates and the key are the hos
 | Key | Meaning |
 |---|---|
 | `field` | the `pdf-signature` block's field name (or a template's own signature field) the signature lands in; empty: a field of its own, at the bottom of the last page |
-| `certify` | `"noChanges"` (DocMDP P=1: any later change breaks it — the server's record), `"formFilling"` (P=2: fields may still be filled and further signatures added), `"annotations"` (P=3), or `false` / absent for an approval signature. Any other value (`true`, `"FormFilling"`) is refused with the `signature` code, never read as an approval signature. A certification must be the document's first signature. A host's override key that is present but `undefined` leaves the layout's setting as it is |
+| `certify` | `"noChanges"` (DocMDP P=1: any later change breaks it — the server's record), `"formFilling"` (P=2: fields may still be filled and further signatures added), `"annotations"` (P=3), or `false` / absent / `""` (the designer's "Approval signature") for an approval signature. Any other value (`true`, `"FormFilling"`) warns `signature.certify` and is refused with the `signature` code when signing, never read as an approval signature. A certification must be the document's first signature. A host's override key that is present but `undefined` leaves the layout's setting as it is |
 | `reason`, `location`, `contactInfo`, `name` | what the signature says about itself (the reason localized in the document's language; the name defaults to the certificate's common name) — in the signature dictionary, covered by the byte range |
 | `commitment` | what the signer *means* by signing (ADR 0062): `type` is a CAdES commitment type (`id-aa-ets-commitmentType`) — `approval`, `origin`, `receipt`, `delivery`, `sender`, `creation` — and `statement` free text the signer supplied, carried as a qualifier under a Datum OID; both are signed attributes the key itself covers (`reason` sits in the signature dictionary, covered by the byte range, and is not a signed attribute); `complete` recomputes the attributes with its own `commitment`, so a statement or type changed between `sign` and `complete` is caught by `toBeSignedDigest` when `complete` carries it; `verify` reports them back as `commitment`. |
 | `subFilter` | `ETSI.CAdES.detached` (default) or `adbe.pkcs7.detached`, the older Adobe profile with a signingTime attribute |

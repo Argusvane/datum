@@ -348,9 +348,8 @@ describe("field capabilities in the rendered markup", () => {
   it("flanks a single-line box with its prefix and suffix, decorative, and leaves every other control alone", async () => {
     const both = await html({ label: "Price", prefix: "£", suffix: "per item" });
     expect(both).toContain(
-      '<span class="datum-form__control-group"><span aria-hidden="true" class="datum-form__affix datum-form__affix--prefix">£</span><input id="name"'
+      '<span class="datum-form__control-group"><span aria-hidden="true" class="datum-form__affix datum-form__affix--prefix">£</span><input type="text" id="name"'
     );
-    expect(both).toMatch(/<input id="name"[^>]* type="text"/);
     expect(both).toContain(
       '><span aria-hidden="true" class="datum-form__affix datum-form__affix--suffix">per item</span></span>'
     );

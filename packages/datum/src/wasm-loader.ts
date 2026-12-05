@@ -9,6 +9,7 @@
 import { WASM_ABI_VERSION, type WasmPluginModule, type WasmValidationHost } from "@argusvane/datum-engine";
 
 import { ChunkLoadError, importUrl, noteImportFailure } from "./chunk-load-error.js";
+import { moduleRedirectProblem } from "./support.js";
 import type { CreateWasmValidationHostOptions } from "./wasm.js";
 
 interface WasmModule {
@@ -43,7 +44,8 @@ export interface LoadWasmOptions {
   /**
    * Subresource Integrity the module is held to (`sha384-...`, as `<script integrity>` takes it).
    * Set, the module is fetched, its bytes are checked, and those bytes are imported from a `blob:`
-   * URL; a module that does not match is never run. Unset, the module is imported by its URL.
+   * URL; a module that does not match is never run. Unset, the module is imported by its URL, and
+   * refused when the server answers that URL with a redirect.
    */
   integrity?: string | undefined;
 }
@@ -88,6 +90,15 @@ export function loadWasmValidationHost(
   });
 }
 
+/** The module at `url` imported by its URL, once the server is seen not to redirect it (see moduleRedirectProblem). */
+async function importUnredirected<T>(url: string): Promise<T> {
+  const problem = await moduleRedirectProblem(url);
+  if (problem !== undefined) {
+    throw new Error(problem);
+  }
+  return (await import(/* @vite-ignore */ url)) as T;
+}
+
 async function loadHost(
   spec: string,
   plugins: readonly WasmPluginModule[],
@@ -104,7 +115,7 @@ async function loadHost(
       ? import("./integrity.js").then(({ importWithIntegrity }) =>
           importWithIntegrity<WasmModule>(url, integrity.trim(), `The sandbox module at ${url}`)
         )
-      : import(/* @vite-ignore */ importUrl(url));
+      : importUnredirected<WasmModule>(importUrl(url));
     load = imported.then(
       (module: WasmModule) => {
         // A module that loaded but is unusable is retried through a fresh URL too, so a corrected

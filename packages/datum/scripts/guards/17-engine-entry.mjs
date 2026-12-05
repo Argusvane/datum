@@ -67,7 +67,10 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // route sites the server runs (CI measured 312.2 KB).
 // Raised by 2 KB more for a section read as the list of its entries, its reads in the
 // dependency graph and the row bounds the browser works out from rule text (313.9 KB measured).
-export const budgets = { "datum-engine.js": 315 };
+// Raised to 322 for the fixed locked defaults put back while a field is locked, the drop of a
+// wrong-shaped draft or prefill answer, the row-scoped hidden-value policy and the choice-shape check
+// (318.7 KB measured), plus 3 KB.
+export const budgets = { "datum-engine.js": 322 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";

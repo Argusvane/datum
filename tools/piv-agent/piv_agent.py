@@ -422,16 +422,57 @@ def grouped_hex(data: bytes, group: int = 4, per_line: int = 4) -> list[str]:
     return [" ".join(groups[i : i + per_line]) for i in range(0, len(groups), per_line)]
 
 
+# Code points that draw nothing, or a blank glyph, without being whitespace or a control (category C):
+# Default_Ignorable_Code_Point (Unicode DerivedCoreProperties: the soft hyphen, the combining grapheme joiner, the Hangul
+# fillers U+115F U+1160 U+3164 U+FFA0, the Khmer inherent vowels, the Mongolian selectors and vowel separator, the
+# variation selectors, the Khitan filler, the tag characters), and the braille blank U+2800. A page could pad its words
+# with them so that a wrapping dialog starts its text on what looks like a line of the agent's own.
+_BLANK_RANGES: tuple[tuple[int, int], ...] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x2800, 0x2800),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x16FE4, 0x16FE4),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+
+
+def _blank(ch: str) -> bool:
+    """Whether a character shows as nothing or as blank space: whitespace, a control or format character, or one of `_BLANK_RANGES`."""
+    if ch.isspace() or unicodedata.category(ch).startswith("C"):
+        return True
+    point = ord(ch)
+    return any(low <= point <= high for low, high in _BLANK_RANGES)
+
+
 def one_line(value: Any, limit: int) -> str | None:
-    """A page-supplied string flattened to one line — control characters, bidi overrides and line
-    breaks become spaces — so it cannot draw lines of its own into the dialog."""
+    """A page-supplied string flattened to one line — control characters, bidi overrides, line
+    breaks and every character that renders blank become spaces, and runs of spaces one — so it
+    cannot draw lines of its own into the dialog, nor pad itself onto what looks like one."""
     if not isinstance(value, str):
         return None
-    flat = "".join(" " if ch.isspace() or unicodedata.category(ch).startswith("C") else ch for ch in value)
+    flat = "".join(" " if _blank(ch) else ch for ch in value)
     flat = " ".join(flat.split())
     if not flat:
         return None
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+# Curly and other double quotation marks a page could close the dialog's quote with.
+_QUOTES = str.maketrans(dict.fromkeys("\u201c\u201d\u201e\u201f\u2033\u301d\u301e\u301f\uff02", '"'))
 
 
 def prompt_text(origin: str, context: dict, entry: dict, signed: SignedAttributesView) -> str:
@@ -461,10 +502,12 @@ def prompt_text(origin: str, context: dict, entry: dict, signed: SignedAttribute
             ("Statement", "reason", 500),
         ]
     ]
-    supplied = [(label, value) for label, value in supplied if value]
-    if supplied:
+    shown = [(label, value) for label, value in supplied if value]
+    if shown:
         lines.extend(["", "As described by %s (not checked by the agent):" % (origin or "the page")])
-        lines.extend("    %s: %s" % (label, value) for label, value in supplied)
+        # Each value in quotation marks, so where the page's words end is plain; a quotation mark of the page's own
+        # becomes a straight one, so it cannot close the quote early.
+        lines.extend("    %s: \u201c%s\u201d" % (label, value.translate(_QUOTES)) for label, value in shown)
     if is_file_entry(entry):
         if needs_secret(entry):
             lines.extend(["", "Enter the passphrase of %s to sign." % file_name])

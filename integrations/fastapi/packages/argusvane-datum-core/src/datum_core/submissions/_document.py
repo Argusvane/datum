@@ -120,12 +120,19 @@ def _check_of(body: Mapping[str, JsonValue], given: JourneyCheck | None) -> Jour
 def _envelope_of(delivered: Mapping[str, JsonValue]) -> Mapping[str, JsonValue] | Malformed | Unavailable:  # noqa: PLR0911 - one return per rule
     """Return the envelope, or the refusal.
 
-    The plain document is its own envelope. A signed wrapper of the right shape is refused as `signing.not_set_up`
-    until the signature check exists; one out of shape is `Malformed`.
+    The plain document is its own envelope. A signed wrapper of the right shape, and an envelope that carries
+    embedded signatures (a non-empty `signatures` list), are refused as `signing.not_set_up` until the signature check
+    exists: nothing signed is taken unverified. A wrapper out of shape, or an envelope whose `signatures` is not a list,
+    is `Malformed`.
     """
     if "payload" not in delivered:
         if _CHECK_MEMBERS.intersection(delivered):
             return Malformed("the envelope carries check members")
+        embedded = delivered.get("signatures")
+        if embedded is not None and not isinstance(embedded, list):
+            return Malformed("an envelope lists its signatures")
+        if embedded:
+            return Unavailable("signing.not_set_up", _SIGNING_REASON)
         return delivered
     if frozenset(delivered) != _SIGNED:
         return Malformed("a signed document holds exactly format, payload and signatures")

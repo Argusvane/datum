@@ -36,7 +36,7 @@ import { measureFragment, translate, type Drawable, type LayoutContext } from ".
 import { resolveLayoutSettings } from "./settings.js";
 import type { ExistingTagging } from "./tagging.js";
 import { parseColor } from "./util/color.js";
-import { asText, truthy } from "./util/fill-value.js";
+import { asText, isolateRuns, truthy } from "./util/fill-value.js";
 import { displayRectToUser, pageSpace, type PageSpace } from "./page-space.js";
 import { drawDrawables, setFieldTooltip, type DrawContext } from "./writer.js";
 
@@ -318,7 +318,12 @@ export async function drawAreas(
     const block: PdfBlock = {
       id: area.id,
       kind: "paragraph",
-      runs: [{ text, ...(style.bold ? { bold: true } : {}), ...(style.color ? { color: style.color } : {}) }],
+      // A `template` source's answers come wrapped in FSI…PDI: each is drawn as an isolate run.
+      runs: isolateRuns(text).map((run) => ({
+        ...run,
+        ...(style.bold ? { bold: true } : {}),
+        ...(style.color ? { color: style.color } : {})
+      })),
       // Wrapped text is aligned line by line by the measurer; a single unwrapped line is shifted below.
       style: { size: style.fontSize, spacingBefore: 0, spacingAfter: 0, ...(style.wrap ? { align: style.align } : {}) }
     };

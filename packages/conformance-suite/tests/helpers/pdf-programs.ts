@@ -62,7 +62,7 @@ export function literalFilespecMutant(text: string): string | undefined {
  */
 export function bidiKeepingMutant(text: string): string | undefined {
   const pattern =
-    /var (\w+)=\/\[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\]\/gu;function (\w+)\((\w+)\)\{return \3\.replace\(\1,""\)\}/;
+    /var ([\w$]+)=\/\[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\]\/gu;function ([\w$]+)\(([\w$]+)\)\{return \3\.replace\(\1,""\)\}/;
   return pattern.test(text)
     ? text.replace(
         pattern,

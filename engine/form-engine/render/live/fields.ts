@@ -188,9 +188,13 @@ function optionsOf(state: FieldState, node: PresentationField, checked: (value: 
   });
 }
 
-/** Whether option `value` is the answer: never on an unanswered field, even for an option whose value is `""`. */
+/**
+ * Whether option `value` is the answer: never on an unanswered field, even for an option whose
+ * value is `""`, and only for a text answer equal to it — the one shape the validation kernel
+ * takes for a radio or a select (a number `1` is not option `"1"`, and is refused there).
+ */
 function isChosen(state: FieldState, value: string): boolean {
-  return state.answer !== undefined && state.answer !== null && state.answer !== "" && value === state.value;
+  return typeof state.answer === "string" && state.answer !== "" && value === state.answer;
 }
 
 function radioState(state: FieldState, node: PresentationField): RadioFieldState {
@@ -207,13 +211,18 @@ function selectState(state: FieldState, node: PresentationField): SelectFieldSta
   };
 }
 
-/** The options a checkboxes answer picks: Datum's object of one boolean per option, or a list of chosen values. */
+/**
+ * The options a checkboxes answer picks: Datum's record of booleans, one per option, the one shape
+ * the validation kernel takes. A list of chosen values (or any other shape) picks nothing, as
+ * the kernel refuses it: the runtime stores a list written for a checkbox group as its record.
+ */
 function pickedOf(answer: unknown): Record<string, unknown> {
-  if (Array.isArray(answer)) {
-    // Only text entries pick: a hostile entry (a record with its own `toString`) is no pick, never a throw.
-    return Object.fromEntries(answer.flatMap((value) => (typeof value === "string" ? [[value, true]] : [])));
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) {
+    return {};
   }
-  return answer !== null && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
+  const record = answer as Record<string, unknown>;
+  // A record with an entry that is not a boolean is refused whole by the kernel: it picks nothing.
+  return Object.values(record).every((entry) => typeof entry === "boolean") ? record : {};
 }
 
 function checkboxesState(state: FieldState, node: PresentationField): CheckboxesFieldState {

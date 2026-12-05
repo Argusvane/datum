@@ -430,7 +430,7 @@ The rules this follows, which hold for every field adapter:
     then `link.go()`. When `link.reordered`, `link.text` is `aria-hidden` and `link.hidden` is the
     whole name. A link on a row (or card) in error carries `link.describedBy`, its `errorId`: put
     it in the link's `aria-describedby`. A form that is not interactive gets no links at all (a
-    missing answer's value is then empty). A password's value is a mask, never the answer. The
+    missing answer's value is then empty). The
     renderer owns where the links go and focus: the error summary links to
     `row.id`, and focus comes back to the row's first link. Left out, Datum's own drawing
     (`state.content`) stands; it ships in the journeys chunk. GOV.UK draws `govuk-summary-list`

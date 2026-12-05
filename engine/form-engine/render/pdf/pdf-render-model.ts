@@ -120,7 +120,6 @@ import { collectionPathOf } from "../../core/tree/data-scope.js";
 import {
   PdfModelIndex,
   formatPdfValue,
-  isMaskedPdfAnswer,
   readCollectionRows,
   stripAnswerBidi,
   type PdfFormattedValue
@@ -129,8 +128,7 @@ import { resolveFieldMappings, resolveTemplateFillOptions, type PdfFillPlan } fr
 import {
   COLLECTION_PDF_RENDITIONS,
   GENERIC_CONTAINER_PDF_RENDITIONS,
-  GENERIC_LEAF_PDF_RENDITIONS,
-  PDF_ANSWER_MASK
+  GENERIC_LEAF_PDF_RENDITIONS
 } from "./standard-renditions.js";
 import {
   evaluateTemplateExpression,
@@ -264,9 +262,15 @@ function readNumber(value: unknown, fallback: number, min = 0): number {
 }
 
 /** A hex colour (`#rgb` to `#rrggbbaa`), else `undefined`: the one colour the PDF reads, and the canvas draws. */
-/** The storage a file field keeps its uploads in; `undefined` for anything else. */
-function fileStorageOf(node: ComponentNode | undefined): string | undefined {
-  return node?.type === FILE_COMPONENT_TYPE ? readFileUploadConfiguration(node.configuration).storage : undefined;
+/**
+ * The storage a component keeps its uploads in: a file field's `configuration.storage`, and the
+ * same read for any other component (a plugin's type that attaches files), so a component that
+ * names none keeps them inline (`base64`), as a file field does. The collector attaches only an
+ * envelope of that storage: a host storage's reference never reaches the resolver through a
+ * component that did not name it.
+ */
+function fileStorageOf(node: ComponentNode | undefined): string {
+  return readFileUploadConfiguration(node?.configuration).storage;
 }
 
 export function readColor(value: unknown): string | undefined {
@@ -579,10 +583,9 @@ class LayoutRenderer {
     return model ? this.placeholderText(model, raw) : undefined;
   }
 
-  /** A component's answer as a placeholder prints it: formatted, and masked for a type whose answer is never printed back (a password), as its rendition masks it. */
+  /** A component's answer as a placeholder prints it: formatted, as its rendition prints it. */
   private placeholderText(model: RenderComponentModel, raw: unknown): string {
-    const formatted = this.format(model, raw);
-    return !formatted.empty && isMaskedPdfAnswer(model) ? PDF_ANSWER_MASK : formatted.text;
+    return this.format(model, raw).text;
   }
 
   /** Text with placeholders resolved, as runs. */

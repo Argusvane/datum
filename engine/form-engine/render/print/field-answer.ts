@@ -13,7 +13,6 @@ import { printAnswerText } from "./answer-text.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model-types.js";
 import { asRecord } from "../../core/util/values.js";
-import { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES } from "../core/answer-mask.js";
 
 /** A configuration as a record (never `null`, never an array). */
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
@@ -197,8 +196,6 @@ export interface FieldContext {
   signGap: string;
 }
 
-export { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES };
-
 /** A checkbox entry that is not a string, as its text when it has a plain one; nothing otherwise. */
 function scalarOrNothing(entry: unknown): string[] {
   const text = scalarText(entry);
@@ -367,10 +364,6 @@ export function fieldOf(
         return undefined;
       }
       answer = { shape: "text", text: stored, lines: 1, multiline: false };
-  }
-  // A secret's answer is never printed: a mask stands in its place, as on Check answers.
-  if (!empty && answer.shape === "text" && isMaskedAnswerType(model.type, base)) {
-    answer = { shape: "text", text: ANSWER_MASK, lines: answer.lines, multiline: answer.multiline };
   }
   const field: PrintField = {
     kind: "field",

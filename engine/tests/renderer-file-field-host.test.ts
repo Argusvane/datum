@@ -136,7 +136,9 @@ describe("a file field through the element", () => {
     });
 
     pick(root, [new File(["x"], "notes.txt", { type: "text/plain" })]);
-    await until(() => runtime.state().values.doc);
+    // The refused file is never stored (it would reach the storage first), so no answer is
+    // written: the refusal is drawn in the field's error slot, worded as validation words it,
+    // and a check that changes none of the field's errors leaves it standing.
     await element.validate();
     await until(() => {
       const control = box(root, "doc").querySelector("input");
@@ -147,5 +149,6 @@ describe("a file field through the element", () => {
         root.getElementById(described)?.textContent === "“notes.txt” is not accepted here (.pdf)."
       );
     });
+    expect(runtime.state().values.doc).toBeUndefined();
   });
 });

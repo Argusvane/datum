@@ -116,6 +116,7 @@ Datum ships no access policy, and the hosts do not decide who may call them. A r
 - It is not a penetration-tested product. The conformance suite sends the gate's attack vectors, and a pass means every case that ran behaved. It is not an audit.
 - It makes no promise about code written to attack the sandbox from inside a rule module.
 - It does not make a form accessible or private by itself. Accessibility evidence is automated checks only: see [Accessibility](/accessibility).
+- It is not meant for collecting secrets such as passwords. A field of type `password` is an ordinary text answer, shown as typed wherever answers are shown: in the field, on Check answers, in print and in a PDF.
 - Datum is pre-release. The definition format and the program contracts can change in 0.x: see [Release status](/introduction#release-status).
 
 ## Next

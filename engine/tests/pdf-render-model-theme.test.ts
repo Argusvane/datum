@@ -230,7 +230,7 @@ describe("the render model under a theme", () => {
       { text: "Read the " },
       { text: "terms", bold: true },
       { text: " and " },
-      { text: "the notice", link: "#intro--terms" },
+      { text: "the notice", link: "#intro:terms" },
       { text: ".\nThen sign." }
     ]);
     const list = blocks[1] as Extract<PdfBlock, { kind: "list" }>;

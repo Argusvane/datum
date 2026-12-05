@@ -22,6 +22,7 @@ import {
   type ResolvedPdfConformance
 } from "../../core/schema/pdf-layout.js";
 import { resolvePdfSignatureConfiguration } from "../../core/schema/pdf-signature-configuration.js";
+import { signatureCertifyOf } from "../../core/schema/pdf-layout-read.js";
 import { kernelStableStringify } from "../../validation/wasm/portable-kernel.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
@@ -29,8 +30,6 @@ import type { PdfAttachment, PdfDocumentConformance, PdfOutputIntent, PdfWarning
 import { bytesToBase64 } from "./pdf-provider.js";
 import type { ResolvedPdfTheme } from "./pdf-theme.js";
 import { isRecord } from "../../core/util/values.js";
-import { buildDataPaths } from "../../core/tree/data-scope.js";
-import { ANSWER_MASK, isMaskedAnswerType } from "../core/answer-mask.js";
 
 /**
  * A layout's text in `locale`, from the `pdf › <layoutId> › <path>` entry of the form's map or
@@ -115,6 +114,12 @@ export function signatureSettings(
   if (!configuration) {
     return undefined;
   }
+  if (configuration.certify !== undefined && signatureCertifyOf(configuration.certify) === undefined) {
+    warnings.push({
+      code: "signature.certify",
+      message: `The layout's signature asks for certify ${String(JSON.stringify(configuration.certify))}, which is not false, "noChanges", "formFilling" or "annotations"; the document is not signed rather than signed without the lock it asked for.`
+    });
+  }
   const { reason, ...rest } = configuration;
   const resolvedReason = layoutText(reason, layoutId, "signature.reason", locale, sources);
   if (configuration.field !== undefined && knownFields !== undefined && !knownFields.includes(configuration.field)) {
@@ -175,55 +180,6 @@ function resolveConformanceFor(
   };
 }
 
-/** A value written as the mask: a non-empty answer of a secret type; no answer stays as it is. */
-function maskedValue(value: unknown): unknown {
-  return value === undefined || value === null || (typeof value === "string" && value.trim() === "")
-    ? value
-    : ANSWER_MASK;
-}
-
-/**
- * The submission values with every secret answer (a password) written as the mask, as the page
- * prints it. A field is found by its data path (`pin`, `billing.pin`, `items[].pin`), whether the
- * values hold its entries as a list of rows or as flat indexed keys (`items[0].pin`).
- */
-function maskedSubmissionValues(root: ComponentNode, values: Record<string, unknown>): Record<string, unknown> {
-  const masked = new Set<string>();
-  const paths = buildDataPaths(root);
-  const walk = (node: ComponentNode): void => {
-    if (isMaskedAnswerType(node.type)) {
-      const path = paths.get(node.id);
-      if (path !== undefined) {
-        masked.add(path);
-      }
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(walk);
-    }
-  };
-  walk(root);
-  if (masked.size === 0) {
-    return values;
-  }
-  const visit = (value: unknown, shape: string): unknown => {
-    if (masked.has(shape)) {
-      return maskedValue(value);
-    }
-    if (Array.isArray(value)) {
-      return value.map((entry) => visit(entry, `${shape}[]`));
-    }
-    if (isRecord(value)) {
-      const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-      for (const [key, inner] of Object.entries(value)) {
-        out[key] = visit(inner, shape === "" ? key.replace(/\[\d+\]/g, "[]") : `${shape}.${key}`);
-      }
-      return out;
-    }
-    return value;
-  };
-  return visit(values, "") as Record<string, unknown>;
-}
-
 /** The submission values as an associated file: stable-key JSON, so the same answers give the same bytes on every host. */
 function submissionAttachment(
   root: ComponentNode,
@@ -238,7 +194,7 @@ function submissionAttachment(
     form: root.id,
     layout: layoutId,
     locale,
-    values: maskedSubmissionValues(root, values)
+    values
   });
   return {
     name: attachment.name,

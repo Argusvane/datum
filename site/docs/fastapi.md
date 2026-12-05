@@ -255,7 +255,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `data_sources` | Providers for option lists |
 | `throttle` | Your own rate limiter, in place of the one built from `datum.web.throttle` |
 | `pdf_signer`, `timestamper` | The seal key and where seals get their timestamps |
-| `signature_check` | Checks a signed submission's signature (the passkey routes are not served, so a signed wrapper answers 503 `signing.not_set_up` by default) |
+| `signature_check` | Checks a signed submission's signature (the passkey routes are not served, so a signed wrapper, or an envelope with embedded signatures, answers 503 `signing.not_set_up` by default) |
 | `timestamp_request_customizers`, `tsa_key_material`, `tsa_serial_allocator`, `tsa_log`, `tsa_client_store`, `tsa_time_source`, `tsa_transport` | The timestamp server's policy hooks, signing key, serial numbers, issue log, clients, clock and the transport of the client |
 | `pdf_middleware`, `sandbox_middleware`, `pdf_trust_policy` | Wrap the PDF program or the sandbox; decide which anchors make a signer `trusted` |
 | `pre_check_statuses` | Maps a pre-check's refusal to a status (403 and 429 by default) |

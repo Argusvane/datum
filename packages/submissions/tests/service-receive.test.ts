@@ -316,3 +316,36 @@ describe("SubmissionService: inspecting documents", () => {
     await expect(service.inspectRecord("missing")).rejects.toMatchObject({ code: "unknown_record" });
   });
 });
+
+describe("SubmissionService: signature entries of the wrong shape", () => {
+  it("answers bad_document, never a 500, to a delivered or inspected document with a malformed signature entry", async () => {
+    const service = createSubmissionService({
+      store: new InMemorySubmissionStore(),
+      validator: createKernelValidator()
+    });
+    await service.register(INTAKE);
+    const document = envelopeOf(GOOD_VALUES);
+    const format = { scope: "envelope", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" };
+    const entries: unknown[] = [
+      null,
+      { participantId: "p", algorithm: "x", signature: "", signedAt: "not a time" },
+      { participantId: "p", algorithm: "webauthn-es256", signature: "", signedAt: 0, webauthn: { credentialId: 1 } }
+    ];
+    for (const entry of entries) {
+      const embedded = { ...document, signatures: [entry] };
+      const wrapper = { format, payload: document, signatures: [entry] };
+      for (const body of [embedded, wrapper]) {
+        await expect(
+          service.receive({ submissionKey: crypto.randomUUID(), document: body as never })
+        ).rejects.toMatchObject({ code: "bad_document", message: expect.stringContaining("Signature 1") });
+        await expect(service.inspectDocument({ kind: "json", text: JSON.stringify(body) })).rejects.toMatchObject({
+          code: "bad_document",
+          message: expect.stringContaining("signature 1")
+        });
+      }
+    }
+    await expect(
+      service.receive({ submissionKey: crypto.randomUUID(), document: { ...document, signatures: {} } as never })
+    ).rejects.toMatchObject({ code: "bad_document" });
+  });
+});

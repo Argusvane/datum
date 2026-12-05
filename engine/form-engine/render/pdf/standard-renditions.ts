@@ -16,7 +16,11 @@
 import type { ComponentPdfDefinition } from "../../core/schema/contracts.js";
 import { HTML_COMPONENT_TYPE } from "../../core/schema/static-html.js";
 import { IMAGE_COMPONENT_TYPE } from "../../core/schema/image.js";
-import { FILE_COMPONENT_TYPE, isBase64FileAttachment } from "../../core/schema/file-upload.js";
+import {
+  FILE_COMPONENT_TYPE,
+  isBase64FileAttachment,
+  readFileUploadConfiguration
+} from "../../core/schema/file-upload.js";
 import { BUTTON_COMPONENT_TYPE } from "../../core/schema/button.js";
 import { BUTTON_GROUP_COMPONENT_TYPE } from "../../core/schema/button-group.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
@@ -47,7 +51,6 @@ import type { PdfRenditionContext, PdfRenditionRenderer } from "./pdf-renditions
 import { stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { isRecord } from "../../core/util/values.js";
-import { ANSWER_MASK, isMaskedAnswerType } from "../core/answer-mask.js";
 import { htmlToPdfBlocks } from "./pdf-html-blocks.js";
 
 // Authored HTML as blocks has its own module; its importers still find it here.
@@ -57,21 +60,13 @@ export const GENERIC_PDF_RENDITION_ID = "text";
 
 type Renderer = PdfRenditionRenderer;
 
-/** What a given masked answer prints in its place, the mask the review and print surfaces show. */
-export const PDF_ANSWER_MASK = ANSWER_MASK;
-
-/** Whether a component's answer prints as {@link PDF_ANSWER_MASK}: by its type (after the `kinds` map was applied), as the review masks it. */
-function isMasked(model: RenderComponentModel): boolean {
-  return isMaskedAnswerType(model.type);
-}
-
-/** A formatted answer as the text drawn for it: the theme's empty word for none, the mask for a masked type. */
-function answerText(model: RenderComponentModel, formatted: PdfFormattedValue, empty: string): string {
-  return formatted.empty ? empty : isMasked(model) ? PDF_ANSWER_MASK : formatted.text;
+/** A formatted answer as the text drawn for it: the theme's empty word for none. */
+function answerText(formatted: PdfFormattedValue, empty: string): string {
+  return formatted.empty ? empty : formatted.text;
 }
 
 function valueRuns(context: PdfRenditionContext): PdfTextRun[] {
-  return [{ text: answerText(context.model, context.value, context.texts.empty), isolate: true }];
+  return [{ text: answerText(context.value, context.texts.empty), isolate: true }];
 }
 
 /** The option values a stored choice answer picks: one, several, or the ticked keys of a checkboxes object. */
@@ -241,7 +236,7 @@ function fieldSpec(context: PdfRenditionContext, kind: PdfFormFieldKind): PdfFor
     // The form counts characters (code points), a PDF field UTF-16 units: the limit is widened to
     // the answer's own length in units, so an answer of astral characters within the limit, or
     // one stored past it, is written whole rather than refused by the field.
-    const answer = !context.value.empty && !isMasked(context.model) ? context.value.text.length : 0;
+    const answer = !context.value.empty ? context.value.text.length : 0;
     spec.maxLength = Math.max(context.model.maxLength, answer);
   }
   const tooltip = context.model.description ?? context.model.tooltip;
@@ -276,8 +271,7 @@ function widget(
 function textFieldRendition(kind: "text" | "multiline"): Renderer {
   return (_node, context) => {
     const field = fieldSpec(context, kind);
-    // A masked answer is not written into the field, whose value a reader could copy out.
-    if (!context.value.empty && !isMasked(context.model)) {
+    if (!context.value.empty) {
       field.value = context.value.text;
     }
     return [widget(context, field)];
@@ -382,7 +376,17 @@ const fileFieldRendition: Renderer = (_node, context) => {
 /** The attached pictures themselves, when the attachment carries PNG or JPEG bytes; else the names. */
 const fileImageRendition: Renderer = (node, context) => {
   const blocks: PdfBlock[] = [];
+  // The storage rule the attachments follow: an upload is drawn only from the storage its field
+  // names, so an inline envelope on a field kept in a host's storage is not the author's file.
+  const storage = readFileUploadConfiguration(context.model.node.configuration).storage;
   for (const attachment of context.model.file?.attachments ?? []) {
+    if (attachment.storage !== storage) {
+      context.warn(
+        "image.unavailable",
+        `"${attachment.name}" is not drawn: its storage "${attachment.storage}" is not the field's "${storage}".`
+      );
+      continue;
+    }
     if (isBase64FileAttachment(attachment) && (attachment.type === "image/png" || attachment.type === "image/jpeg")) {
       const resourceId = context.addImage({ type: attachment.type, data: attachment.data });
       blocks.push({
@@ -667,7 +671,7 @@ const collectionTableRendition: Renderer = (_node, context) => {
           {
             id: context.nextId("td-p"),
             kind: "paragraph",
-            runs: [{ text: answerText(field, formatted, ""), isolate: true }]
+            runs: [{ text: answerText(formatted, ""), isolate: true }]
           }
         ]
       } satisfies PdfTableCell;
@@ -729,7 +733,7 @@ const collectionSectionsRendition: Renderer = (_node, context) => {
             kind: "labelValue",
             componentId: field.id,
             label: field.label,
-            value: [{ text: answerText(field, formatted, context.texts.empty), isolate: true }],
+            value: [{ text: answerText(formatted, context.texts.empty), isolate: true }],
             arrangement,
             ...affixes(field),
             ...frameFor(context, arrangement, field.type)

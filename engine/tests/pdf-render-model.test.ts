@@ -1415,7 +1415,8 @@ describe("buildPdfRenderModel — template layout", () => {
       options: { flatten: true, readOnly: false, appearances: "regenerate" }
     });
     expect(model.fill!.values).toEqual({
-      Name: "Ada Lovelace",
+      // A template source's answers are each wrapped in FSI…PDI, an isolate a viewer honours.
+      Name: "\u2068Ada\u2069 \u2068Lovelace\u2069",
       Country: "CA",
       Agree: true,
       Prefs: ["email"],
@@ -1471,8 +1472,11 @@ describe("buildPdfRenderModel — template layout", () => {
       { locale: "fr-CA", translations },
       { layout: greeting }
     );
-    expect(model.fill!.values).toEqual({ "topmostSubform[0].Page1[0].Name[0]": "Chère Ada", Other: "Hello Lovelace" });
-    expect(model.fill!.areas[0]!.value).toBe("Signé Ada");
+    expect(model.fill!.values).toEqual({
+      "topmostSubform[0].Page1[0].Name[0]": "Chère \u2068Ada\u2069",
+      Other: "Hello \u2068Lovelace\u2069"
+    });
+    expect(model.fill!.areas[0]!.value).toBe("Signé \u2068Ada\u2069");
     const english = await buildPdfRenderModel(
       root(),
       state(),
@@ -1480,7 +1484,7 @@ describe("buildPdfRenderModel — template layout", () => {
       { locale: "en", translations },
       { layout: greeting }
     );
-    expect(english.fill!.values).toMatchObject({ "topmostSubform[0].Page1[0].Name[0]": "Dear Ada" });
+    expect(english.fill!.values).toMatchObject({ "topmostSubform[0].Page1[0].Name[0]": "Dear \u2068Ada\u2069" });
   });
 
   it("resolves areas through the same sources, with their drawing defaults filled in", async () => {
@@ -1549,7 +1553,7 @@ describe("buildPdfRenderModel — template layout", () => {
         label: "Full name",
         page: 1,
         rect: { x: 60, y: 40, width: 200, height: 14 },
-        value: "Ada Lovelace",
+        value: "\u2068Ada\u2069 \u2068Lovelace\u2069",
         draw: DEFAULT_PDF_AREA_DRAW
       },
       {

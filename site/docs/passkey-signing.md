@@ -75,7 +75,7 @@ Beyond that:
 - **More than one instance** needs shared stores for the passkeys, the replay guard and the challenges. Without them the start is refused unless `datum.webauthn.allow-memory-stores` says there is one instance. See [Server hosts](/server-hosts#running-more-than-one-instance).
 - **Hooks**: `RegistrationCustomizer`, `RegistrationValidator` and `SignatureCheckCustomizer`, which can only tighten a form's signature check. See [Spring Boot](/spring-boot).
 
-The FastAPI host serves no passkey routes and does not verify submission signatures, so a form cannot require a passkey there. Use the functions below with your own storage.
+The FastAPI host serves no passkey routes and does not verify submission signatures, so a form cannot require a passkey there: it answers a signed submission, a wrapper or an envelope with embedded signatures, with 503 `signing.not_set_up` rather than take it unverified. Use the functions below with your own storage.
 
 ## On your own page
 
@@ -169,7 +169,7 @@ It resolves with the record:
 A server that handed out the challenge checks the registration with `verifyRegistration(result, { expectedChallenge, expectedOrigins, rpId, requireUserVerification })`, where `result` carries the `id`, the `publicKey` (and the `algorithm`, when known) and the `response`. It returns:
 
 - `valid`.
-- Per-check `checks`: `type`, `challenge`, `origin`, `crossOrigin` (not made in a cross-origin frame), `rpId`, `userPresent`, `userVerified`, `backupState` (not backed up without being backup eligible), `attestedCredential`, `credentialId`, `publicKey` (ES256 on P-256, or RS256 of at least 2048 bits, matching `algorithm`).
+- Per-check `checks`: `type`, `challenge`, `origin`, `crossOrigin` (not made in a cross-origin frame), `rpId`, `userPresent`, `userVerified`, `backupState` (not backed up without being backup eligible), `attestedCredential`, `credentialId`, `publicKey` (ES256 with a point on P-256, or RS256 of at least 2048 bits with an odd public exponent from 3 to 2^32 − 1, matching `algorithm` and the key the authenticator data carries; with the extension-data flag set, exactly one well-formed CBOR extensions map may follow that key, and nothing else).
 - A `reason`.
 
 The attestation itself is not judged. A page that is its own relying party stores the record without `response` and `userHandle`.
@@ -230,7 +230,7 @@ The server rebuilds the signed bytes from the document, hashes them and checks, 
 - That the person was present.
 - That the person was verified, when it requires that.
 - That the backup flags agree: a credential is not backed up without being backup eligible.
-- The key: ES256 on P-256, or RS256 of at least 2048 bits.
+- The key: ES256 with a point on P-256, or RS256 of at least 2048 bits with an odd public exponent from 3 to 2^32 − 1. A key stored before these checks is refused when it signs.
 - The signature against the registered key.
 
 - The scope the signature was made under (`envelope` unless you allow others) and, when you name one, the signing statement.
@@ -256,6 +256,7 @@ if (!verdicts.length || !verdicts.every((verdict) => verdict.valid)) reject();
 | `reason` | The first check that failed, in words |
 | `key` | The key the signature was checked with: `registered` (from `publicKeyFor`) or `archived` (the one in the signature, only without `publicKeyFor`). Absent when there was none |
 | `flags`, `signCount` | The authenticator's flags and counter. A counter that went backwards is yours to refuse |
+| `signatureIndex` | Where the signature sits in the document's `signatures` list. Pair a verdict with its signature by this index, never by `participantId` or `credentialId`, which a copied signature repeats |
 | `participantId`, `credentialId`, `algorithm` | Who signed, with which credential. `participantId`, `algorithm` and the signature's `signedAt` are labels the signature does not cover: anyone who relays the document can change them, so never decide on them alone |
 | `format`, `statement` | The scope and placement the signature was made under, and the words it covers |
 

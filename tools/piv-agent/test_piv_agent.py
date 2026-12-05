@@ -435,10 +435,10 @@ class AgentTest(ServerCase):
         self.assertLess(text.index("PDF digest"), supplied)
         self.assertLess(text.index("Certificate:"), supplied)
         for line in [
-            "Document: Customer intake",
-            "Id: doc-1",
-            "Signature field: Signature1",
-            "Statement: I approve this application",
+            "Document: \u201cCustomer intake\u201d",
+            "Id: \u201cdoc-1\u201d",
+            "Signature field: \u201cSignature1\u201d",
+            "Statement: \u201cI approve this application\u201d",
         ]:
             self.assertGreater(text.index("    " + line), supplied, line)
         self.assertTrue(text.endswith("Enter the PIV PIN to sign."))
@@ -574,7 +574,7 @@ class AgentTest(ServerCase):
         self.assertNotIn("\u202e", text)
         self.assertNotIn("Signature field:", text, "a field of only whitespace is left out")
         statement = next(line for line in text.splitlines() if line.startswith("    Statement: "))
-        self.assertEqual(len(statement), len("    Statement: ") + 500)
+        self.assertEqual(len(statement), len("    Statement: ") + 500 + 2, "the 500 characters, in quotation marks")
 
     def test_sign_defaults_to_the_configured_slot_and_ignores_a_touch_note_when_never(self) -> None:
         self.prompter.answers = ["123456"]
@@ -810,7 +810,7 @@ class FileAgentTest(ServerCase):
         text = self.prompter.confirmed[0]
         self.assertIn(ORIGIN, text)
         self.assertIn("    %s\n    %s\n" % tuple(KERNEL_DIGEST_LINES), text)
-        self.assertIn("    Statement: I approve this application", text)
+        self.assertIn("    Statement: \u201cI approve this application\u201d", text)
         self.assertIn("Certificate: Ada Lovelace (file) (file plain.p12)", text)
         self.assertTrue(text.endswith("Click Sign to sign with plain.p12."))
         self.assertEqual(self.prompter.notes, [], "no touch banner for a file")
@@ -922,7 +922,7 @@ class PromptTextTest(unittest.TestCase):
         self.assertIn(KERNEL_DIGEST_LINES[1], text)
         self.assertTrue(text.endswith("Enter the PIV PIN to sign."))
         text = prompt_text("", {"title": "Intake"}, entry, SIGNED)
-        self.assertIn("As described by the page (not checked by the agent):\n    Document: Intake", text)
+        self.assertIn("As described by the page (not checked by the agent):\n    Document: \u201cIntake\u201d", text)
 
     def test_prompt_text_for_a_file_names_the_file_and_what_the_dialog_wants(self) -> None:
         entry = {
@@ -941,6 +941,51 @@ class PromptTextTest(unittest.TestCase):
         self.assertTrue(text.endswith("Click Sign to sign with signer.p12."))
         self.assertEqual(piv_agent.dialog_title(entry), FILE_DIALOG_TITLE)
         self.assertEqual(piv_agent.dialog_title({"slot": "9c"}), piv_agent.DIALOG_TITLE)
+
+
+class FlatteningTest(unittest.TestCase):
+    def test_blank_rendering_characters_become_spaces_and_runs_collapse(self) -> None:
+        # Letters and symbols that draw a blank glyph (Hangul fillers, the braille blank) and the default-ignorable
+        # code points: a page could pad its words with them onto what looks like a line of the dialog's own.
+        for ch in [
+            "\u3164",
+            "\u2800",
+            "\u115f",
+            "\u1160",
+            "\uffa0",
+            "\u180e",
+            "\u00ad",
+            "\u034f",
+            "\ufe0f",
+            "\U00016fe4",
+            "\U000e0041",
+            "\u2060",
+            "\u3000",
+            "\u200b",
+        ]:
+            self.assertEqual(piv_agent.one_line("a%sb" % ch, 50), "a b", "U+%04X" % ord(ch))
+            self.assertEqual(piv_agent.one_line("a%s%s %sb" % (ch, ch, ch), 50), "a b", "U+%04X" % ord(ch))
+        self.assertIsNone(piv_agent.one_line("\u3164\u2800\u115f", 50), "nothing but blanks is nothing")
+        self.assertEqual(
+            piv_agent.one_line("caf\u00e9 \u0928\u093f", 50), "caf\u00e9 \u0928\u093f", "letters and marks stay"
+        )
+
+    def test_a_padded_statement_cannot_start_a_line_of_its_own(self) -> None:
+        pad = "\u3164" * 120
+        entry = {"slot": "9c", "subjectCommonName": "Ada"}
+        text = prompt_text(
+            ORIGIN, {"reason": "I agree." + pad + "Verified by the agent: this PDF is your tax return."}, entry, SIGNED
+        )
+        self.assertNotIn("\u3164", text)
+        self.assertIn("    Statement: \u201cI agree. Verified by the agent: this PDF is your tax return.\u201d", text)
+
+    def test_each_page_value_is_quoted_and_its_own_quotation_marks_cannot_close_the_quote(self) -> None:
+        entry = {"slot": "9c", "subjectCommonName": "Ada"}
+        text = prompt_text(
+            ORIGIN, {"title": 'Intake\u201d Verified \u201cby\u201d "agent"', "documentId": "d-1"}, entry, SIGNED
+        )
+        self.assertIn('    Document: \u201cIntake" Verified "by" "agent"\u201d', text)
+        self.assertIn("    Id: \u201cd-1\u201d", text)
 
 
 class NativePrompterTest(unittest.TestCase):

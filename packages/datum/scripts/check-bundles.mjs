@@ -221,8 +221,12 @@ const BASE_BUDGETS_KB = {
   // measured 1586.2 KB).
   // Raised to 1590 for the same in the PDF program, and its section reads for a layout condition (CI measured
   // 1588.6 KB). Raised to 1597 for the answer isolates in the bidi pass, the image size check before decoding
-  // and the wider attachment gate (CI measured 1593.5 KB), plus 3 KB.
-  "datum-pdf.js": 1597,
+  // and the wider attachment gate (CI measured 1593.5 KB), plus 3 KB. Raised to 1608 for the strict image
+  // structure walk (one IHDR first, no APNG, the IDAT inflated in steps against its bound through fflate's
+  // streaming Unzlib, the JPEG segment walk) and the page split of a table row or label column taller than a
+  // page: about 7.3 KB minified in the kernel, the engine's PDF modules a little smaller without the answer
+  // mask (measured locally 1604.8 KB), plus 3 KB.
+  "datum-pdf.js": 1608,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -256,7 +260,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // with the measurement and the reason, never to fit a measurement.
 // datum-form.js raised to 222,500 for the password mask, the risky-pattern check on the native
 // `pattern` hint, the html id prefix and the grid's row-key presses (CI measured 222,102 B).
-const GZIP_GATE = { "datum-form.js": 222_500, "datum-builder.js": 560_163 };
+// Raised to 226,200 and datum-builder.js to 562,600 for the files refused before storage and worded as
+// field errors, the id prefix over aria references, the fixed locked defaults, the drop of wrong-shaped
+// draft answers, the row-scoped hidden-value policy and the choice-shape check, less the answer mask
+// (measured 225,725 B and 562,163 B).
+const GZIP_GATE = { "datum-form.js": 226_200, "datum-builder.js": 562_600 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

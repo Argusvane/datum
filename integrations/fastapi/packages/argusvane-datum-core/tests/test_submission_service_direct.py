@@ -1,8 +1,8 @@
 """Cases through a directly built `SubmissionService`.
 
 the kernel's warning and info items ride on the dry-run report and on `Checked`, never on `Accepted`;
-a well-formed signed wrapper is refused with the catalog's `signing.not_set_up` while signed submissions are not set
-up;
+a well-formed signed wrapper, and an envelope with embedded signatures, are refused with the catalog's
+`signing.not_set_up` while signed submissions are not set up;
 `MemoryError`, `KeyboardInterrupt`, `SystemExit` and cancellation propagate out of every hook, repository and
 store wrapper, never `Unavailable`; a stale dry run is the 409 `form.outdated`.
 """
@@ -171,6 +171,46 @@ def test_the_signed_wrapper_answers_the_catalogs_503_row_without_retry_after() -
     assert "Retry-After" not in reply.headers
     assert json.loads(reply.body) == {"errors": [{"code": "signing.not_set_up"}]}
     assert any(row.status == 503 and "signing.not_set_up" in row.codes and not row.headers for row in ANSWER_ROWS)
+
+
+EMBEDDED_SIGNATURE: dict[str, JsonValue] = {
+    "participantId": "applicant",
+    "algorithm": "webauthn-es256",
+    "signature": "AAAA",
+    "signedAt": 0,
+    "format": {"scope": "envelope", "placement": "embedded", "digest": "sha-256", "canonicalization": "jcs"},
+    "webauthn": {"credentialId": "AAAA", "authenticatorData": "AAAA", "clientDataJSON": "AAAA", "signature": "AAAA"},
+}
+
+
+@pytest.mark.parametrize("call", ["submit", "validate", "test"])
+def test_an_envelope_with_embedded_signatures_is_refused_as_signing_not_set_up_and_costs_nothing(call: str) -> None:
+    parts = Parts()
+    signed = body_for(call, {**envelope(), "signatures": [EMBEDDED_SIGNATURE]})
+    if call == "submit":
+        signed = wrapped(signed)
+    outcome = getattr(parts.service(), call)(FormRef.from_document(), signed, bus())
+    assert isinstance(outcome, Unavailable)
+    assert outcome.code == "signing.not_set_up"
+    assert parts.trail == []
+    assert parts.handler.calls == []
+    assert parts.events == []
+
+
+@pytest.mark.parametrize("signatures", [[], None])
+def test_an_envelope_with_no_embedded_signatures_is_taken(signatures: Any) -> None:
+    parts = Parts()
+    outcome = parts.service().submit(FormRef.from_document(), wrapped({**envelope(), "signatures": signatures}), bus())
+    assert isinstance(outcome, Accepted)
+    assert len(parts.handler.calls) == 1
+
+
+@pytest.mark.parametrize("signatures", [{}, "AAAA", 1])
+def test_an_envelope_whose_signatures_are_not_a_list_is_malformed(signatures: Any) -> None:
+    parts = Parts()
+    outcome = parts.service().submit(FormRef.from_document(), wrapped({**envelope(), "signatures": signatures}), bus())
+    assert isinstance(outcome, Malformed)
+    assert parts.handler.calls == []
 
 
 def _bad_wrappers() -> list[Any]:

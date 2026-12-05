@@ -159,6 +159,161 @@ describe("live files: picking", () => {
   });
 });
 
+describe("live files: the field's own limits come before the storage", () => {
+  /** A bucket storage that records every file handed to it. */
+  function recording(): { storage: FileStorage; uploaded: string[] } {
+    const uploaded: string[] = [];
+    return {
+      uploaded,
+      storage: {
+        kind: "bucket",
+        store: async (picked) => {
+          uploaded.push(picked.name);
+          return { storage: "bucket", name: picked.name, type: picked.type, size: picked.size };
+        }
+      }
+    };
+  }
+
+  it("never hands the storage a file of a type the field does not accept, or larger than it takes", async () => {
+    const { storage, uploaded } = recording();
+    const { root, runtime, form, errors } = await mounted(
+      definitionOf([
+        {
+          id: "doc",
+          type: "file",
+          configuration: { label: "Doc", storage: "bucket", accept: ".pdf", maxFileSizeMb: 0.001 }
+        }
+      ]),
+      { features: [createFilesFeature({ storage: createFileStorageResolver([storage]) })] }
+    );
+    handed.get("doc")?.files?.([new File(["x"], "payload.exe", { type: "application/x-msdownload" })]);
+    await stored(form);
+    expect(uploaded).toEqual([]);
+    expect(runtime.state().values["doc"]).toBeUndefined();
+    // Said in the validation stage's words for the same code.
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe(
+      "payload.exe is not a type of file this field accepts"
+    );
+
+    handed.get("doc")?.files?.([new File([new Uint8Array(4096)], "big.pdf", { type: "application/pdf" })]);
+    await stored(form);
+    expect(uploaded).toEqual([]);
+    expect(runtime.state().values["doc"]).toBeUndefined();
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe(
+      "big.pdf is larger than the 1 KB this field accepts"
+    );
+
+    handed.get("doc")?.files?.([new File(["%PDF"], "ok.pdf", { type: "application/pdf" })]);
+    await stored(form);
+    expect(uploaded).toEqual(["ok.pdf"]);
+    expect(runtime.state().values["doc"]).toMatchObject({ name: "ok.pdf" });
+    // A refusal is the person's to fix, not a binding error.
+    expect(errors).toEqual([]);
+  });
+
+  it("is said even where the face does not ask for picks to be said", async () => {
+    const { root, form } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", accept: ".pdf" } }]),
+      { features: [createFilesFeature()] }
+    );
+    wrapper(root, "doc").querySelector(".status")?.removeAttribute("data-file-announce");
+    handed.get("doc")?.files?.([file("a.txt")]);
+    await stored(form);
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe(
+      "a.txt is not a type of file this field accepts"
+    );
+  });
+
+  it("draws the refusal in the field's error slot, worded by the field's messages over the page's, until the next pick", async () => {
+    const { root, runtime, form, errors } = await mounted(
+      definitionOf([
+        {
+          id: "doc",
+          type: "file",
+          configuration: { label: "Doc", accept: ".pdf", messages: { fileType: "Not {file}: only {accept}" } }
+        }
+      ]),
+      { features: [createFilesFeature()], messages: { fileType: "Page words", maxFileSize: "Too big" } }
+    );
+    const error = (): Element | null => wrapper(root, "doc").querySelector(".error");
+    handed.get("doc")?.files?.([file("a.txt")]);
+    await stored(form);
+    // The page's catalog sits over the field's for every code it names, as for a validation error.
+    expect(error()?.textContent).toBe("Page words");
+    // Under the field's error id, which the control is described by (the kit draws no describedby).
+    expect(error()?.id).toBe("doc__error");
+    expect(runtime.state().values["doc"]).toBeUndefined();
+
+    // A pick the field takes clears it.
+    handed.get("doc")?.files?.([file("ok.pdf")]);
+    await stored(form);
+    expect(error()).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it("words the refusal by the field's own messages where the page names none, and drops it when the field's errors change", async () => {
+    const definition = definitionOf([
+      {
+        id: "doc",
+        type: "file",
+        configuration: {
+          label: "Doc",
+          accept: ".pdf",
+          required: true,
+          messages: { fileType: "Not {file}: only {accept}" }
+        }
+      }
+    ]);
+    const { root, runtime, form } = await mounted(definition, { features: [createFilesFeature()] });
+    const error = (): Element | null => wrapper(root, "doc").querySelector(".error");
+    handed.get("doc")?.files?.([file("a.txt")]);
+    await stored(form);
+    expect(error()?.textContent).toBe("Not a.txt: only .pdf");
+
+    // A check that raises the field's own error takes its place.
+    await runtime.validate();
+    await stored(form);
+    expect(error()?.textContent).not.toContain("a.txt");
+  });
+
+  it("stores the files a multi-file field takes, up to maxFiles, and says what it refused", async () => {
+    const { storage, uploaded } = recording();
+    const { root, runtime, form } = await mounted(
+      definitionOf([
+        {
+          id: "doc",
+          type: "file",
+          configuration: { label: "Docs", storage: "bucket", multiple: true, accept: ".pdf", maxFiles: 2 }
+        }
+      ]),
+      { features: [createFilesFeature({ storage: createFileStorageResolver([storage]) })] }
+    );
+    handed.get("doc")?.files?.([file("a.pdf"), file("b.txt")]);
+    await stored(form);
+    expect(uploaded).toEqual(["a.pdf"]);
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe(
+      "You have selected the file: a.pdf. b.txt is not a type of file this field accepts"
+    );
+
+    handed.get("doc")?.files?.([file("c.pdf"), file("d.pdf")]);
+    await stored(form);
+    expect(uploaded).toEqual(["a.pdf", "c.pdf"]);
+    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((entry) => entry.name)).toEqual([
+      "a.pdf",
+      "c.pdf"
+    ]);
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe(
+      "You have selected the file: c.pdf. Too many files: the most allowed is 2"
+    );
+
+    handed.get("doc")?.files?.([file("e.pdf")]);
+    await stored(form);
+    expect(uploaded).toEqual(["a.pdf", "c.pdf"]);
+    expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe("Too many files: the most allowed is 2");
+  });
+});
+
 describe("live files: removing and downloading", () => {
   const embedded: Base64FileAttachment = {
     storage: "base64",

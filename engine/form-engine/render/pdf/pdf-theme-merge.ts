@@ -341,6 +341,9 @@ export function mergeTexts(over: PdfThemeTexts | undefined): Required<PdfThemeTe
   };
 }
 
+/** The most rules a `ruled` rendition draws for a blank answer: a page's worth, about. */
+export const PDF_RULED_LINES_MAX = 50;
+
 /** What each style field a built-in rendition reads must be, and how it is read. */
 const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => unknown; expected: string }> = {
   spacingBefore: { read: nonNegative, expected: "a number of points, 0 or more" },
@@ -349,7 +352,13 @@ const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => 
     read: (value) => oneOf(value, ["stacked", "inline"] as const),
     expected: '"stacked" or "inline"'
   },
-  ruledLines: { read: positiveInteger, expected: "a whole number above 0" },
+  ruledLines: {
+    read: (value) => {
+      const lines = positiveInteger(value);
+      return lines !== undefined && lines <= PDF_RULED_LINES_MAX ? lines : undefined;
+    },
+    expected: "a whole number from 1 to 50"
+  },
   widgetHeight: { read: positive, expected: "a number of points above 0" },
   width: { read: positive, expected: "a number of points above 0" },
   color: { read: color, expected: "a colour" },

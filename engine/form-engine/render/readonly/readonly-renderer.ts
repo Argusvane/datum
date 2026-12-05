@@ -3,7 +3,6 @@ import { formatFileSize, readFileAttachments } from "../../core/schema/file-uplo
 import type { FormState } from "../../core/state/form-state.js";
 import type { DataSourceResolver } from "../core/component-options.js";
 import { resolveOptionStatesForTree } from "../core/component-options.js";
-import { ANSWER_MASK, isMaskedAnswerType } from "../core/answer-mask.js";
 import { buildComponentModels, type RenderComponentModel, type RenderModelContext } from "../core/component-model.js";
 
 export interface ReadonlyComponentModel extends RenderComponentModel {
@@ -42,10 +41,6 @@ function displayValue(value: unknown): string {
   }
 }
 
-function maskedDisplay(type: string, text: string): string {
-  return text.trim() !== "" && isMaskedAnswerType(type) ? ANSWER_MASK : text;
-}
-
 export async function buildReadonlyRenderModel(
   root: ComponentNode,
   state: FormState,
@@ -72,8 +67,7 @@ export async function buildReadonlyRenderModel(
     mode: "readonly",
     components: models.map((model) => ({
       ...model,
-      // A secret answer is worded as the mask here as everywhere else an answer is worded.
-      displayValue: maskedDisplay(model.type, displayValue(model.value))
+      displayValue: displayValue(model.value)
     }))
   };
 }

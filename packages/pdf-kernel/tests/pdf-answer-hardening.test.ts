@@ -1,8 +1,9 @@
 /**
  * What a submitter's answers can no longer do to the printed record: reorder the author's text
  * or their own digits through direction characters, lose all but the first line on a ruled
- * rendition, cost gigabytes through a tiny picture, or leak a password into the submission
- * attachment. And a signature setting the kernel does not know is refused, not downgraded.
+ * rendition, or cost gigabytes through a tiny picture. A password is an answer like any other:
+ * the submission attachment carries it as submitted. And a signature setting the kernel does not
+ * know is refused, not downgraded.
  */
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "@cantoo/pdf-lib";
@@ -206,8 +207,8 @@ describe("a picture is measured before it is decoded", () => {
   }, 60_000);
 });
 
-describe("the submission attachment keeps a password masked", () => {
-  it("writes a password's answer as the mask in answers.json, the rest as submitted", async () => {
+describe("the submission attachment and a password", () => {
+  it("writes a password's answer as submitted, like any other answer", async () => {
     const form = {
       id: "f",
       type: "form",
@@ -237,12 +238,10 @@ describe("the submission attachment keeps a password masked", () => {
     const data = files.find((file) => file.mimeType === "application/json");
     expect(data).toBeDefined();
     const json = new TextDecoder().decode(base64ToBytes((data as { data: string }).data));
-    expect(json).not.toContain("hunter2");
-    expect(json).not.toContain("s3cret");
     const parsed = JSON.parse(json) as { values: Record<string, unknown> };
     expect(parsed.values.name).toBe("Ada");
-    expect(parsed.values.pin).toBe("••••••••");
-    expect(parsed.values.items).toEqual([{ secret: "••••••••" }, { secret: "" }]);
+    expect(parsed.values.pin).toBe("hunter2");
+    expect(parsed.values.items).toEqual([{ secret: "s3cret" }, { secret: "" }]);
   }, 60_000);
 });
 
