@@ -107,6 +107,8 @@ export const PDF_EN = {
   "pdf.skip.none": "Nothing can be built for it.",
   "pdf.source.componentMissing":
     'Filled from "{id}", which the form no longer has: nothing is printed here. Choose another component, or Create form fields builds one.',
+  "pdf.source.template.unknown": "Reads {names}, which no field of the form holds: nothing is printed for it here.",
+  "pdf.source.template.renderer": "{name} names no field; the PDF's own name is {suggestion}.",
   "pdf.source.expression.unknown":
     "Filled from {names}, which the form no longer has: nothing is printed for it here. Choose another source, or Create form fields builds one.",
   "pdf.fieldName.period":

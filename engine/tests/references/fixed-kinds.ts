@@ -220,3 +220,47 @@ export function withoutPdfFieldBindingsIdAndPath<T>(pdf: T, root: ComponentNode)
 export function isComponentIdThatIsNoId(key: string, value: unknown): boolean {
   return (key === "componentId" || key === "source.componentId") && typeof value === "string" && /[.[]/.test(value);
 }
+
+/**
+ * For a duplicate (`copyOf`): the key each rule of the copy reads in its grid row (`row.<key>`).
+ * A copied row field with no data key takes its row key from its id, which the copy renames, so
+ * the copy's rules now read the copy's keys (#59); the frozen copy left them reading the
+ * original's. Each such read is masked to `row.*`, in a copy of the copied subtree.
+ */
+export function withRowKeyReadsMasked<T>(node: T): T {
+  return withRowKeyReadsMaskedIn(node, () => true);
+}
+
+/** Each rule's `row.<key>` read masked to `row.*`, in place, in a rules object. */
+export function maskRowKeyReads(rules: Record<string, unknown>): void {
+  const mask = (text: string): string => text.replace(/(^|[^A-Za-z0-9_.`])row\.[A-Za-z_][A-Za-z0-9_-]*/g, "$1row.*");
+  for (const [key, rule] of Object.entries(rules)) {
+    if (typeof rule === "string") {
+      rules[key] = mask(rule);
+    } else if (isRecord(rule) && typeof rule.formula === "string") {
+      rule.formula = mask(rule.formula);
+    }
+  }
+}
+
+/**
+ * {@link withRowKeyReadsMasked} over a whole tree, for the nodes `masked` picks by id alone: a
+ * run that duplicates components and goes on editing (the controller fuzz) masks the copies'
+ * reads, every other node's rules still held to the oracle byte for byte.
+ */
+export function withRowKeyReadsMaskedIn<T>(node: T, masked: (id: string) => boolean): T {
+  const copy = structuredClone(node);
+  const walk = (value: unknown): void => {
+    if (!isRecord(value)) {
+      return;
+    }
+    if (isRecord(value.rules) && typeof value.id === "string" && masked(value.id)) {
+      maskRowKeyReads(value.rules);
+    }
+    for (const group of isRecord(value.children) ? Object.values(value.children) : []) {
+      (Array.isArray(group) ? group : []).forEach(walk);
+    }
+  };
+  walk(copy);
+  return copy;
+}

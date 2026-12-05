@@ -264,7 +264,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // field errors, the id prefix over aria references, the fixed locked defaults, the drop of wrong-shaped
 // draft answers, the row-scoped hidden-value policy and the choice-shape check, less the answer mask
 // (measured 225,725 B and 562,163 B).
-const GZIP_GATE = { "datum-form.js": 226_200, "datum-builder.js": 562_600 };
+// datum-builder.js raised to 565,600 for the builder issue fixes: the edit guards (slots, reserved ids,
+// size and language caps), the history cap, the `$` placeholder names, the nested translation exchange,
+// XLIFF reading and the Tests panel's stale results (measured 565,076 B).
+const GZIP_GATE = { "datum-form.js": 226_200, "datum-builder.js": 565_600 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

@@ -1,7 +1,7 @@
 import { isFileAttachment } from "../../core/schema/file-upload.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import { areaWords } from "../data/data-texts-en.js";
-import { MAX_SCHEMA_NODES } from "./from-json-schema.js";
+import { MAX_DEPTH, MAX_SCHEMA_NODES } from "./from-json-schema.js";
 import {
   addNote,
   assignKeys,
@@ -31,7 +31,9 @@ type Shape =
   | { kind: "file"; nullable: boolean }
   | { kind: "array"; nullable: boolean; items: Shape | undefined }
   | { kind: "object"; nullable: boolean; keys: Map<string, Shape> }
-  | { kind: "mixed"; nullable: boolean; kinds: Set<string> };
+  | { kind: "mixed"; nullable: boolean; kinds: Set<string> }
+  /** A list or object nested deeper than a read looks, left open. */
+  | { kind: "deep"; nullable: boolean; was: "array" | "object" };
 
 export interface DataModelFromSampleOptions {
   /** Text longer than this many characters reads as multi-line; default 80. */
@@ -64,96 +66,125 @@ function formatOf(value: string): StringFormat | "none" {
   return "none";
 }
 
-function shapeOf(value: unknown, longText: number): Shape {
-  if (value === null || value === undefined) {
-    return { kind: "null" };
+/** One read of a sample: its options, and the places its shapes hold so far. */
+interface SampleRead {
+  longText: number;
+  words: BuilderWords;
+  /** Distinct places made so far: the top, each key of an object, each list's entries. */
+  places: number;
+}
+
+/** Counts one more place, and ends the read past the schema reader's cap. */
+function countPlace(read: SampleRead): void {
+  read.places += 1;
+  if (read.places > MAX_SCHEMA_NODES) {
+    throw new Error(read.words.text("dataModel.sample.tooBig", { max: MAX_SCHEMA_NODES.toLocaleString("en-US") }));
   }
-  if (typeof value === "boolean") {
-    return { kind: "boolean", nullable: false };
-  }
-  if (typeof value === "number") {
-    return { kind: "number", nullable: false };
-  }
-  if (typeof value === "string") {
-    const blank = value.trim() === "";
-    return {
-      kind: "string",
-      nullable: false,
-      // An empty value says nothing about the format the others agree on.
-      formats: blank ? new Set() : new Set([formatOf(value)]),
-      multiline: value.includes("\n") || value.length > longText
-    };
+}
+
+/** The kind a value reads as, as a shape names it; anything JSON lacks reads as its `typeof`. */
+function kindOf(value: unknown, depth: number): Shape["kind"] | { other: string } {
+  if (typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
+    return typeof value as "boolean" | "number" | "string";
   }
   if (Array.isArray(value)) {
-    let items: Shape | undefined;
-    for (const entry of value) {
-      const shape = shapeOf(entry, longText);
-      items = items ? merge(items, shape) : shape;
-    }
-    return { kind: "array", nullable: false, items };
+    return depth > MAX_DEPTH ? "deep" : "array";
   }
-  if (typeof value === "object") {
+  if (typeof value === "object" && value !== null) {
     if (isFileAttachment(value)) {
-      return { kind: "file", nullable: false };
+      return "file";
     }
-    const keys = new Map<string, Shape>();
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      keys.set(key, shapeOf(entry, longText));
-    }
-    return { kind: "object", nullable: false, keys };
+    return depth > MAX_DEPTH ? "deep" : "object";
   }
-  return { kind: "mixed", nullable: false, kinds: new Set([typeof value]) };
+  return { other: typeof value };
 }
 
-function withNull<T extends Shape>(shape: T): Shape {
-  return shape.kind === "null" ? shape : { ...shape, nullable: true };
+/** The kind a shape adds to a mixed one: a place left open by depth still names its own kind. */
+function kindsOf(shape: Exclude<Shape, { kind: "null" }>): string[] {
+  if (shape.kind === "mixed") {
+    return [...shape.kinds];
+  }
+  return [shape.kind === "deep" ? shape.was : shape.kind];
 }
 
-function merge(a: Shape, b: Shape): Shape {
-  if (a.kind === "null") {
-    return withNull(b);
+/**
+ * Folds one value of the sample into the shape read so far at its place, in place: `into` is
+ * this read's own, so a list's entries merge into one shape and every key costs one visit, however
+ * many entries a list has. A value nested deeper than `MAX_DEPTH` is not looked into.
+ */
+function absorb(into: Shape | undefined, value: unknown, read: SampleRead, depth: number): Shape {
+  if (into === undefined) {
+    countPlace(read);
   }
-  if (b.kind === "null") {
-    return withNull(a);
+  if (value === null || value === undefined) {
+    if (into === undefined || into.kind === "null") {
+      return { kind: "null" };
+    }
+    into.nullable = true;
+    return into;
   }
-  const nullable = a.nullable || b.nullable;
-  if (a.kind === "mixed" || b.kind === "mixed" || a.kind !== b.kind) {
-    const kinds = new Set<string>();
-    for (const shape of [a, b]) {
-      if (shape.kind === "mixed") {
-        shape.kinds.forEach((kind) => kinds.add(kind));
-      } else {
-        kinds.add(shape.kind);
-      }
+  const kind = kindOf(value, depth);
+  if (into !== undefined && into.kind !== "null") {
+    const same = typeof kind === "string" && into.kind === kind;
+    if (!same || into.kind === "mixed") {
+      const kinds = new Set(kindsOf(into));
+      kinds.add(kindsOf(fresh(kind, value))[0]!);
+      return { kind: "mixed", nullable: into.nullable, kinds };
     }
-    return { kind: "mixed", nullable, kinds };
+    absorbSame(into, value, read, depth);
+    return into;
   }
-  switch (a.kind) {
-    case "string": {
-      const other = b as Extract<Shape, { kind: "string" }>;
-      return {
-        kind: "string",
-        nullable,
-        formats: new Set([...a.formats, ...other.formats]),
-        multiline: a.multiline || other.multiline
-      };
-    }
-    case "array": {
-      const other = b as Extract<Shape, { kind: "array" }>;
-      const items = a.items && other.items ? merge(a.items, other.items) : (a.items ?? other.items);
-      return { kind: "array", nullable, items };
-    }
-    case "object": {
-      const other = b as Extract<Shape, { kind: "object" }>;
-      const keys = new Map(a.keys);
-      for (const [key, shape] of other.keys) {
-        const existing = keys.get(key);
-        keys.set(key, existing ? merge(existing, shape) : shape);
-      }
-      return { kind: "object", nullable, keys };
-    }
+  const shape = fresh(kind, value);
+  if (into?.kind === "null") {
+    shape.nullable = true;
+  }
+  absorbSame(shape, value, read, depth);
+  return shape;
+}
+
+/** An empty shape of a value's kind, which `absorbSame` then fills from the value. */
+function fresh(kind: ReturnType<typeof kindOf>, value: unknown): Exclude<Shape, { kind: "null" }> {
+  if (typeof kind !== "string") {
+    return { kind: "mixed", nullable: false, kinds: new Set([kind.other]) };
+  }
+  switch (kind) {
+    case "string":
+      return { kind, nullable: false, formats: new Set(), multiline: false };
+    case "array":
+      return { kind, nullable: false, items: undefined };
+    case "object":
+      return { kind, nullable: false, keys: new Map() };
+    case "deep":
+      return { kind, nullable: false, was: Array.isArray(value) ? "array" : "object" };
     default:
-      return { ...a, nullable };
+      return { kind: kind as "boolean" | "number" | "file", nullable: false };
+  }
+}
+
+/** Folds a value into a shape of its own kind. */
+function absorbSame(shape: Exclude<Shape, { kind: "null" }>, value: unknown, read: SampleRead, depth: number): void {
+  switch (shape.kind) {
+    case "string": {
+      const text = value as string;
+      // An empty value says nothing about the format the others agree on.
+      if (text.trim() !== "") {
+        shape.formats.add(formatOf(text));
+      }
+      shape.multiline ||= text.includes("\n") || text.length > read.longText;
+      return;
+    }
+    case "array":
+      for (const entry of value as unknown[]) {
+        shape.items = absorb(shape.items, entry, read, depth + 1);
+      }
+      return;
+    case "object":
+      for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+        shape.keys.set(key, absorb(shape.keys.get(key), entry, read, depth + 1));
+      }
+      return;
+    default:
+      return;
   }
 }
 
@@ -186,6 +217,11 @@ function toNode(shape: Shape, key: string, path: string, words: BuilderWords, co
       } else if (shape.multiline) {
         node.format = "multiline";
       }
+      return node;
+    }
+    case "deep": {
+      const node: DataModelNode = { key, path, kind: "unknown", ...(shape.nullable ? { nullable: true } : {}) };
+      addNote(node, { code: "too-deep", level: "warning", message: words.text("dataModel.sample.tooDeep") });
       return node;
     }
     case "mixed": {
@@ -243,6 +279,8 @@ export function dataModelFromSample(value: unknown, options: DataModelFromSample
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(areaWords(options.words).text("dataModel.sample.notObject"));
   }
-  const root = toNode(shapeOf(value, options.longText ?? 80), "", "", areaWords(options.words), { places: 0 });
+  const words = areaWords(options.words);
+  const shape = absorb(undefined, value, { longText: options.longText ?? 80, words, places: 0 }, 0);
+  const root = toNode(shape, "", "", words, { places: 0 });
   return { source: "sample", root, notes: [] };
 }

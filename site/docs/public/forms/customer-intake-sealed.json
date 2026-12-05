@@ -362,7 +362,7 @@
                       "id": "footer-pages",
                       "type": "pdf-text",
                       "configuration": {
-                        "text": "Page {{page}} of {{pages}}",
+                        "text": "Page {{$page}} of {{$pages}}",
                         "variant": "muted",
                         "align": "end",
                         "style": {

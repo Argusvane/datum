@@ -98,7 +98,7 @@ import {
   JOURNEY_ROOT_TYPE,
   JOURNEY_ROUTES_SLOT
 } from "./journey-mode-model.js";
-import { emptyJourneyTree, journeyFromTree, treeFromJourney } from "./journey-tree.js";
+import { emptyJourneyTree, journeyFromTree, treeFromJourney, withoutStaleMissingTarget } from "./journey-tree.js";
 import { createJourneyStepView, type JourneyStepView } from "./step-view.js";
 import { createStepCanvas } from "./step-canvas-adapter.js";
 import { journeyReviewListing, reviewDropsEntry } from "./step-review.js";
@@ -770,6 +770,9 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       notes: (edited, _tree, componentId) => journeyNotes(faces, edited, componentId),
       foldedSections: (node) => journeyFoldedSections(node),
       fieldPlaceholder: (node, field) => journeyFieldPlaceholder(node, field),
+      // A route whose author picked a target forgets the unknown one the file held, in the
+      // same undo step, so a later blank pick means no target.
+      normalizeCommit: (edited) => withoutStaleMissingTarget(edited),
       // A deleted page's node id is never handed out again: a route may still name it, and
       // would quietly go to a new page given it. Nor is a question's read
       // from a reference as written, which a new question would be written as.

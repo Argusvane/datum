@@ -1693,6 +1693,8 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
         return this.t("languages.code.problem.tooLong", { value: issue.value, max: issue.max });
       case "taken":
         return this.t("languages.code.problem.taken", { value: issue.value });
+      case "tooMany":
+        return this.t("languages.code.problem.tooMany", { max: issue.max });
     }
   }
 

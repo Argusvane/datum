@@ -602,7 +602,7 @@ describe("data keys: the PDF", () => {
     ]);
   });
 
-  it("reads {{row.<key>}}, and names an entry's field by its key", async () => {
+  it("reads {{$row.<key>}}, and names an entry's field by its key", async () => {
     const layout: PdfGeneratedLayout = {
       id: "letter",
       kind: "generated",
@@ -620,7 +620,11 @@ describe("data keys: the PDF", () => {
               configuration: { collectionPath: "order.items" },
               children: {
                 row: [
-                  { id: "rt", type: "pdf-text", configuration: { text: "{{rowNumber}}. {{row.name}} x {{row.qty}}" } },
+                  {
+                    id: "rt",
+                    type: "pdf-text",
+                    configuration: { text: "{{$rowNumber}}. {{$row.name}} x {{$row.qty}}" }
+                  },
                   { id: "rf", type: "pdf-field", configuration: { componentId: "item_name", rendition: "field" } }
                 ]
               }

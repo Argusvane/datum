@@ -64,7 +64,7 @@ describe("held work in the builder", () => {
   const NEEDS_NO_TICKET: Record<string, string> = {
     "shell/file-actions.ts: shell.activeController.requestLeave(() => {":
       "Save, New and Download read the host's file actions and the form live when the prompt lets them run; nothing is decided before it.",
-    "shell/file-actions.ts: return result.then(":
+    "shell/file-actions.ts: return Promise.resolve(result).then(":
       "The host's own save settling: the Saving… latch and the languages baseline it puts back belong to this save, whatever happened since.",
     "shell/inspection.ts: holdInspected(":
       "holdInspected is the shell's own slot over the inspected component's prompt: a newer move replaces one waiting, and the controller's events settle it.",

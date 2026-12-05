@@ -32,6 +32,7 @@ import type { OutsideDocument } from "../../form-engine/core/localization/locale
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
+import { maskRowKeyReads, withRowKeyReadsMaskedIn } from "./fixed-kinds.js";
 import { generatedDefinition, idsOf, rng } from "./fixtures.js";
 
 const holder = (type: string): ComponentDefinition => ({
@@ -271,6 +272,9 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     probe.start = treeAndTranslations(ctrl);
   }
   const heard: unknown[] = [];
+  // The components a duplicate made, followed through renames: their rules' reads of a grid row's
+  // keys follow the copy's keys now (#59; fixed-kinds.ts), so they are masked in the digest.
+  const copies = new Set<string>();
   const followPdf = (from: string, to: string, moves: readonly ValuePathMove[] | undefined): void => {
     if (held.pdf!.value === undefined) {
       return;
@@ -331,6 +335,9 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     });
     const root = ctrl.snapshot();
     const rename = event.renamed ?? event.renameStepped;
+    if (rename && copies.delete(rename.from)) {
+      copies.add(rename.to);
+    }
     if (rename && rename.from !== rename.to) {
       const dataPath = event.renamed?.dataPath;
       followPdf(rename.from, rename.to, dataPath ? [dataPath] : undefined);
@@ -359,10 +366,17 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     createHash("sha256")
       .update(
         JSON.stringify({
-          root: ctrl.snapshot(),
-          drafts: idsOf(ctrl.snapshot()).map((id) =>
-            ctrl.hasPendingChanges(id) ? [id, ctrl.draftRules(id) ?? null] : null
-          ),
+          root: withRowKeyReadsMaskedIn(ctrl.snapshot(), (id) => copies.has(id)),
+          drafts: idsOf(ctrl.snapshot()).map((id) => {
+            if (!ctrl.hasPendingChanges(id)) {
+              return null;
+            }
+            const rules = structuredClone(ctrl.draftRules(id) ?? null) as Record<string, unknown> | null;
+            if (rules && copies.has(id)) {
+              maskRowKeyReads(rules);
+            }
+            return [id, rules];
+          }),
           translations: ctrl.translations(),
           journeys: held.journeys!.value,
           pdf: held.pdf!.value,
@@ -419,10 +433,16 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
           ctrl.commitDraft(id);
           break;
         }
-        case 9:
+        case 9: {
           // A duplicate: a section with its rows and rules, a field others read.
-          heard.push({ duplicated: ctrl.duplicate(id) ?? null });
+          const duplicated = ctrl.duplicate(id);
+          const copy = duplicated === undefined ? undefined : find(ctrl.snapshot(), duplicated);
+          for (const copied of copy ? idsOf(copy) : []) {
+            copies.add(copied);
+          }
+          heard.push({ duplicated: duplicated ?? null });
           break;
+        }
         case 10: {
           // A language renamed, and back now and then: the layouts' document language follows.
           const codes = (ctrl.localization()?.supportedLocales ?? []).map((entry) => entry.code);

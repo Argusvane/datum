@@ -161,12 +161,12 @@ describe("export", () => {
       form: string;
       defaultLocale: string;
       locales: string[];
-      texts: Array<Record<string, string>>;
+      texts: Array<Record<string, unknown>>;
     };
     expect(out).toMatchObject({ form: "permit-form", defaultLocale: "en", locales: ["fr"] });
     expect(out.texts.find((t) => t.kind === "components" && t.key === "name" && t.path === "label")).toMatchObject({
       default: "Full name",
-      fr: "Nom complet"
+      translations: { fr: "Nom complet" }
     });
   });
 
@@ -331,6 +331,20 @@ describe("import", () => {
     );
     // Nothing changed yet.
     expect(JSON.stringify(controller.translations())).toBe(before);
+  });
+
+  it("says how many XLIFF units it left out as not translated yet, even when nothing else is left", async () => {
+    const { root } = mount();
+    click(q(root, "[data-languages-import]"));
+    pick(
+      root,
+      "t.xlf",
+      `<?xml version="1.0"?><xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="fr"><file id="f"><unit id="components/name/label"><segment state="initial"><source>Full name</source><target>Full name</target></segment></unit></file></xliff>`
+    );
+    await vi.waitFor(() => expect(root.querySelector('[data-exchange-count="initial"]')).not.toBeNull());
+    expect(root.querySelector("[data-exchange-table]")).toBeNull();
+    expect(q(root, '[data-exchange-count="initial"]').textContent).toContain("Not translated yet");
+    expect(q(root, '[data-exchange-count="initial"] strong').textContent).toBe("1");
   });
 
   it("applies the edits as one undo step, adding the language the author kept", async () => {

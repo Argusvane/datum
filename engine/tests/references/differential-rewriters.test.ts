@@ -18,7 +18,7 @@ import {
 import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { generatedDefinitions, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
+import { generatedDefinitions, withoutRendererPlaceholders, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
 import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
   renameEntry as legacyRenameEntry,
@@ -80,8 +80,10 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         const before = legacyRenamePdfLayoutConditions(legacy, from, to, dataPath);
         expect(JSON.stringify(next), `${name} step ${step}`).toBe(JSON.stringify(before));
         expect(next.configuration === current, `${name} step ${step}`).toBe(before.configuration === legacy);
-        current = next.configuration;
-        legacy = before.configuration;
+        // A rename can make a placeholder spell a renderer's name (a field renamed `row` or `page`),
+        // which the two read differently by design (#92): out of both before the next edit.
+        current = withoutRendererPlaceholders(next.configuration);
+        legacy = withoutRendererPlaceholders(before.configuration);
         operations += 1;
       }
     });

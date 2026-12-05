@@ -4,7 +4,8 @@
  * sources over the parser's spans (`renameInRuleSource`), a field's component id as the id it is
  * or the value path it is, a template's component source as the id it is, a repeat's or a table's collection path and a template's path
  * source by the data's move when the rename carries one, else by the leading name, the
- * placeholders of a text by the same rule as a path, and a text block's expression tree by its
+ * placeholders of a text by the same rule as a path (and a `{{$row.<key>}}` by the move of its key
+ * in the rows of the repeat it sits in), and a text block's expression tree by its
  * `path` nodes. A formula the parser rejects is left as written and reported.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
@@ -18,7 +19,7 @@ import {
 } from "../formula/rename.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { isRecord } from "../../core/util/values.js";
-import { collectPdfReferences } from "./collect-pdf.js";
+import { collectPdfReferences, pdfRowCollectionAt } from "./collect-pdf.js";
 import { applyDocumentEdits, type DocumentEdit } from "./document-edits.js";
 import type { Reference } from "./reference-types.js";
 
@@ -59,10 +60,20 @@ export function renameInExpressionTree(value: unknown, from: string, to: string)
   return changed ? Object.fromEntries(entries) : value;
 }
 
-/** A text, or each text of a localized value, with its placeholders renamed; the value itself when none changes. */
-export function renamePlaceholdersIn(value: unknown, from: string, to: string, dataPath?: ValuePathMoves): unknown {
+/**
+ * A text, or each text of a localized value, with its placeholders renamed; the value itself when
+ * none changes. `rowCollection` is the collection path of the repeat the text sits in, which its
+ * `{{$row.<key>}}` placeholders read ({@link renamePlaceholderPaths}).
+ */
+export function renamePlaceholdersIn(
+  value: unknown,
+  from: string,
+  to: string,
+  dataPath?: ValuePathMoves,
+  rowCollection?: string
+): unknown {
   if (typeof value === "string") {
-    return renamePlaceholderPaths(value, from, to, dataPath);
+    return renamePlaceholderPaths(value, from, to, dataPath, rowCollection);
   }
   if (!isRecord(value)) {
     return value;
@@ -70,7 +81,7 @@ export function renamePlaceholdersIn(value: unknown, from: string, to: string, d
   let changed = false;
   const next = Object.fromEntries(
     Object.entries(value).map(([locale, text]) => {
-      const renamed = typeof text === "string" ? renamePlaceholderPaths(text, from, to, dataPath) : text;
+      const renamed = typeof text === "string" ? renamePlaceholderPaths(text, from, to, dataPath, rowCollection) : text;
       changed ||= renamed !== text;
       return [locale, renamed];
     })
@@ -127,7 +138,8 @@ function renamedValue(
   to: string,
   dataPath: ValuePathMoves | undefined,
   report: (formula: string) => void,
-  formIds?: ReadonlySet<string>
+  formIds?: ReadonlySet<string>,
+  configuration?: PdfConfiguration
 ): unknown {
   const { target } = reference;
   switch (target.type) {
@@ -146,7 +158,14 @@ function renamedValue(
     case "value-path":
       return renameBinding(target.path, from, to, dataPath, reference.site.property);
     case "template":
-      return renamePlaceholdersIn(target.text, from, to, dataPath);
+      // A text inside a repeat or a table reads its rows' keys with `{{$row.<key>}}`.
+      return renamePlaceholdersIn(
+        target.text,
+        from,
+        to,
+        dataPath,
+        configuration === undefined ? undefined : pdfRowCollectionAt(configuration, reference.site.path)
+      );
     case "expression":
       return renameInExpressionTree(target.tree, from, to);
     default:
@@ -199,7 +218,8 @@ export function renamePdfReferences(
       to,
       dataPath,
       (formula) => unparsed.push({ layoutId: layout.id, where, formula }),
-      formIds
+      formIds,
+      configuration
     );
     if (next !== current) {
       edits.push({ path: reference.site.path, op: "set", value: next });

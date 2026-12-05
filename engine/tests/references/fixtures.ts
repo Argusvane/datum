@@ -118,6 +118,43 @@ function definitionsIn(value: unknown, out: FormDefinition[], depth = 0): void {
 
 let repoCache: Array<{ name: string; definition: FormDefinition }> | undefined;
 
+/**
+ * A renderer's name in a placeholder, in either spelling: the `$` names (`{{$page}}`, `{{$row.qty}}`)
+ * and the bare words they were spelt with before (`{{page}}`, `{{row.qty}}`, `{{host.x}}`). The
+ * frozen legacy oracles read the old words as the renderer's and a `$` name as a field's; the
+ * code under test reads a bare name as a field's and a `$` name as the renderer's (#92), so the
+ * two disagree on both by design.
+ */
+const RENDERER_PLACEHOLDER =
+  /\{\{\s*(?:\$[^{}]*?|page|pages|pageNumber|pageCount|rowNumber|rowIndex|rowCount|title|date|(?:host|receipt|row|ancestor)\.[^{}]*?)\s*\}\}/g;
+
+/**
+ * `value` with every placeholder naming one of the renderer's names taken out of each of its
+ * strings ({@link RENDERER_PLACEHOLDER}), so the differentials hold the code under test to the
+ * oracles on the placeholders whose meaning did not change: those that read a field. A string
+ * with no such placeholder, and so every formula, stays as it is.
+ */
+export function withoutRendererPlaceholders<T>(value: T): T {
+  if (typeof value === "string") {
+    return value.replace(RENDERER_PLACEHOLDER, "") as T;
+  }
+  if (Array.isArray(value)) {
+    const next = value.map((item) => withoutRendererPlaceholders(item));
+    return (next.some((item, at) => item !== value[at]) ? next : value) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const entries: Array<[string, unknown]> = [];
+    let changed = false;
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      const next = withoutRendererPlaceholders(item);
+      changed = changed || next !== item;
+      entries.push([key, next]);
+    }
+    return (changed ? Object.fromEntries(entries) : value) as T;
+  }
+  return value;
+}
+
 /** The repository's fixture definitions, each named by its file (and its place in the file). */
 export function repositoryDefinitions(): Array<{ name: string; definition: FormDefinition }> {
   if (repoCache) {
@@ -142,7 +179,7 @@ export function repositoryDefinitions(): Array<{ name: string; definition: FormD
       const key = JSON.stringify(definition);
       if (!seen.has(key)) {
         seen.add(key);
-        found.push({ name: `${relative(REPO, file)}#${at}`, definition });
+        found.push({ name: `${relative(REPO, file)}#${at}`, definition: withoutRendererPlaceholders(definition) });
       }
     });
   }
@@ -178,7 +215,7 @@ export function repositoryDefinitions(): Array<{ name: string; definition: FormD
       const key = JSON.stringify(definition);
       if (!seen.has(key)) {
         seen.add(key);
-        found.push({ name: `${name}#${at}`, definition: structuredClone(definition) });
+        found.push({ name: `${name}#${at}`, definition: withoutRendererPlaceholders(structuredClone(definition)) });
       }
     });
   }
@@ -657,7 +694,7 @@ export function generatedDefinition(seed: number): FormDefinition {
   definition.pdf = makePdf(r, made) as never;
   definition.translations = makeTranslations(r, made, definition) as never;
   definition.tests = makeTests(r, made) as never;
-  return definition;
+  return withoutRendererPlaceholders(definition);
 }
 
 /**

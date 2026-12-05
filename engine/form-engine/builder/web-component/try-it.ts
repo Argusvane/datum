@@ -1932,6 +1932,15 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         release?.();
       }
       problems = outcome.problems;
+      // The session's checks came to no verdict (its validation threw, its runtime was replaced):
+      // never on to the stand-in, whose answer would be a verdict on answers nobody checked. The
+      // session has said what went wrong; the submit ends as one that could not be sent.
+      if (outcome.unjudged === true) {
+        if (!live()) {
+          return "dropped";
+        }
+        return finishSubmit({ state: "failed", at: new Date() }, { outcome: "failed", answers: tried });
+      }
       const serverErrors = (await runServerChecks(root, tried, locale)) ?? [];
       if (!live()) {
         return "dropped";
@@ -2157,8 +2166,16 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         throw new Error(words().text("try.pdf.nothing"));
       }
       const url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: "application/pdf" }));
-      const opened = typeof window !== "undefined" ? window.open(url, "_blank", "noopener") : null;
-      if (!opened) {
+      // Not `noopener`: with it `window.open` always answers null, so a tab that did open would be
+      // followed by the download too. The tab is cut off from this page by clearing its opener.
+      const opened = typeof window !== "undefined" ? window.open(url, "_blank") : null;
+      if (opened) {
+        try {
+          opened.opener = null;
+        } catch {
+          // A browser that will not let the opener be cleared still opened the tab: no download.
+        }
+      } else {
         // A blocked window: the file comes as a download instead.
         const link = document.createElement("a");
         link.href = url;

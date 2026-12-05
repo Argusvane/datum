@@ -21,7 +21,8 @@ import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
 import { HIDDEN_VALUE_FIELD } from "../../registry/capabilities/field-capabilities.js";
 import { defaultHiddenValueBehaviorFor } from "../../core/state/effective-state.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
-import { isValidPattern } from "../../core/schema/pattern-validity.js";
+import { isValidPattern, patternRefusal } from "../../core/schema/pattern-validity.js";
+import { kernelRegexPatternMax } from "../../core/expressions/compile.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { EMAIL_PRESET_MESSAGE, EMAIL_PRESET_PATTERN, readControlHints } from "../../core/schema/control-hints.js";
 import { ruleText } from "./rule-source.js";
@@ -509,14 +510,22 @@ export function valueMapWith(current: unknown, key: string, target: string): Rec
   if (current && typeof current === "object" && !Array.isArray(current)) {
     for (const [entryKey, entry] of Object.entries(current)) {
       if (typeof entry === "string" && entryKey !== key) {
-        next[entryKey] = entry;
+        setValueEntry(next, entryKey, entry);
       }
     }
   }
   if (target !== "") {
-    next[key] = target;
+    setValueEntry(next, key, target);
   }
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * Sets `key` on a value map as a plain data property: assigning a `__proto__` key would run the
+ * prototype setter and lose the entry, so an option whose value is `__proto__` keeps its row.
+ */
+function setValueEntry(map: Record<string, string>, key: string, value: string): void {
+  Object.defineProperty(map, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /**
@@ -529,7 +538,7 @@ export function valueMapWithout(current: unknown, keys: readonly string[]): Reco
   if (current && typeof current === "object" && !Array.isArray(current)) {
     for (const [entryKey, entry] of Object.entries(current)) {
       if (typeof entry === "string" && !keys.includes(entryKey)) {
-        next[entryKey] = entry;
+        setValueEntry(next, entryKey, entry);
       }
     }
   }
@@ -960,7 +969,9 @@ function numericBound(raw: unknown): number | undefined {
 
 /**
  * What keeps Apply from taking `node`: a pattern the runtime cannot compile (the check the
- * markup uses before it writes the `pattern` attribute), a minimum length above the maximum, a
+ * markup uses before it writes the `pattern` attribute, which also refuses groups nested past the
+ * kernel's cap) or one longer than the kernel reads (`component.pattern.tooLong` at Save), a
+ * minimum length above the maximum, a
  * Number's minimum above its maximum. Equal bounds are allowed. An empty list means Apply is
  * free; a message is worded for the box it names.
  */
@@ -968,7 +979,10 @@ export function applyBlockers(node: ComponentNode, words?: BuilderTextOptions): 
   const configuration = configurationOf(node);
   const blockers: InspectorNotice[] = [];
   const pattern = configuration.pattern;
-  if (typeof pattern === "string" && pattern !== "" && !isValidPattern(pattern)) {
+  if (typeof pattern === "string" && pattern !== "" && patternRefusal(pattern) === "tooLong") {
+    const max = kernelRegexPatternMax().toLocaleString("en-US");
+    blockers.push({ fieldId: "pattern", message: builderText("inspector.block.patternTooLong", { max }, words) });
+  } else if (typeof pattern === "string" && pattern !== "" && !isValidPattern(pattern)) {
     blockers.push({ fieldId: "pattern", message: builderText("inspector.block.pattern", undefined, words) });
   }
   const minLength = numericBound(configuration.minLength);

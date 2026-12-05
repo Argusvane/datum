@@ -99,7 +99,7 @@ describe("deriveDefaultPdfLayout", () => {
     expect(footer.children!.r1c1![0]).toMatchObject({ type: "pdf-text", configuration: { variant: "muted" } });
     expect(footer.children!.r1c2![0]).toMatchObject({
       type: "pdf-text",
-      configuration: { text: "Page {{page}} of {{pages}}", align: "end" }
+      configuration: { text: "Page {{$page}} of {{$pages}}", align: "end" }
     });
   });
 
@@ -128,13 +128,13 @@ describe("deriveDefaultPdfLayout", () => {
   });
 
   it("words the footer's page count from the theme's own wording, host data a layout's text cannot be", () => {
-    const pageOf = { default: "Page {{page}} of {{pages}}", locales: { fr: "Page {{page}} sur {{pages}}" } };
+    const pageOf = { default: "Page {{$page}} of {{$pages}}", locales: { fr: "Page {{$page}} sur {{$pages}}" } };
     const footerText = (locale?: string): unknown => {
       const layout = deriveDefaultPdfLayout(form(), { pageOf, ...(locale ? { locale } : {}) });
       return (layout.root.children!.footer![0]!.children!.r1c2![0]!.configuration as { text: unknown }).text;
     };
-    expect(footerText("fr")).toBe("Page {{page}} sur {{pages}}");
-    expect(footerText()).toBe("Page {{page}} of {{pages}}");
+    expect(footerText("fr")).toBe("Page {{$page}} sur {{$pages}}");
+    expect(footerText()).toBe("Page {{$page}} of {{$pages}}");
   });
 
   it("marks every section and grid table it makes skip-when-empty, so a container a rule hides leaves no orphan heading", () => {

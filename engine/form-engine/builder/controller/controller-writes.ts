@@ -183,7 +183,8 @@ export function setPropertyUnrecorded(
     if (!isPlainObject(draft.configuration)) {
       draft.configuration = {};
     }
-    setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, value);
+    // A copy: the caller editing its object later never changes what Save commits.
+    setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
   }
   controller.emitChange("edit");
 }

@@ -163,7 +163,7 @@ describe("the print page's running title", () => {
         size: "auto",
         margin: "16mm"
       },
-      words: { pageNumber: "Page {{page}} of {{pages}}" }
+      words: { pageNumber: "Page {{$page}} of {{$pages}}" }
     }) as never;
 
   it.each(["\r", "\f", "\n", "\r\n", "\u0000", "\u000b", "\u007f"])("cannot end its CSS string with %j", (control) => {

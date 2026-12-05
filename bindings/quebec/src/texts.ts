@@ -78,7 +78,7 @@ export const QUEBEC_TEXTS: LanguagePackTable = {
     tabFallback: "Onglet {{n}}",
     printOnlyIf: "À remplir seulement si cela s'applique à vous.",
     printEmpty: "Aucune réponse",
-    printPageNumber: "Page {{page}} de {{pages}}",
+    printPageNumber: "Page {{$page}} de {{$pages}}",
     printChosen: "Choisi",
     printRowNumber: "N°",
     dataGridAdd: "Ajouter une ligne",

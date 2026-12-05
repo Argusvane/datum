@@ -3312,7 +3312,8 @@ export class DatumFormBuilderElement extends ElementBase {
     // A file picked into the inspector (an ICC profile) is embedded as base64: it is weighed
     // against the cap a load holds a definition to before it lands (see definitionBytes). It is
     // weighed the way Download writes it (indented, one closing newline): the heaviest form the
-    // file takes, so one that fits here opens again whichever way it was saved.
+    // file takes, so one that fits here opens again whichever way it was saved. The builder holds
+    // a paste, a duplicate or a replaced subtree to the same cap.
     builder.embedBudget = (extra) => ({
       size: utf8Length(`${JSON.stringify(this.composeDefinition(), null, 2)}\n`) + extra,
       limit: this.maxDefinitionBytesValue

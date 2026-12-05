@@ -123,6 +123,40 @@ describe("reading a JSON sample", () => {
     expect(() => dataModelFromSample([1, 2])).toThrow(/object at the top/);
     expect(() => dataModelFromSample("text")).toThrow(/object at the top/);
   });
+
+  it("ends a list of many distinct keys at the place cap promptly, merging each entry in place", () => {
+    const list = Array.from({ length: 20_000 }, (_, index) => ({ [`k${index}`]: 0 }));
+    const started = Date.now();
+    expect(() => dataModelFromSample({ list })).toThrow(`${MAX_SCHEMA_NODES.toLocaleString("en-US")} places`);
+    expect(Date.now() - started).toBeLessThan(1000);
+    // Many entries that share their keys are still few places.
+    const same = Array.from({ length: 50_000 }, (_, index) => ({ sku: `A${index}`, qty: index }));
+    expect(at(dataModelFromSample({ same }), "same[].qty")).toMatchObject({ kind: "number" });
+  });
+
+  it("leaves a place nested past the read's depth open, with a worded note, never a stack overflow", () => {
+    let value: unknown = 1;
+    for (let level = 0; level < 50_000; level += 1) {
+      value = { a: value };
+    }
+    const model = dataModelFromSample(value);
+    let node = model.root;
+    let depth = 0;
+    while (node.children?.[0]) {
+      node = node.children[0];
+      depth += 1;
+    }
+    expect(depth).toBeLessThan(40);
+    expect(node.kind).toBe("unknown");
+    expect(node.notes).toEqual([expect.objectContaining({ code: "too-deep", level: "warning" })]);
+    expect(node.notes![0]!.message).toMatch(/nests deeper/);
+    // A list nested as deep reads the same way.
+    let list: unknown = [1];
+    for (let level = 0; level < 50_000; level += 1) {
+      list = [list];
+    }
+    expect(() => dataModelFromSample({ list })).not.toThrow();
+  });
 });
 
 describe("reading a JSON Schema", () => {

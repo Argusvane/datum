@@ -143,7 +143,7 @@ const HOSTILE: Record<string, string> = {
   surrogate: "lone\uD800hi\uDC00lo",
   bidi: "\u202Eevil\u202C and \u2067x",
   zerowidth: "a\u200Bb\u200Dc\uFEFFd\u2060e",
-  tokens: "{{page}} of {{pages}} {{host.x}} {{f}}",
+  tokens: "{{$page}} of {{$pages}} {{$host.x}} {{f}}",
   eof: "%PDF-1.7 %%EOF startxref 0"
 };
 
@@ -299,7 +299,7 @@ describe("text layout", () => {
         header: [],
         footer: [],
         body: [
-          { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }
+          { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{$page}} of {{$pages}} - DENIED" } }
         ]
       }
     }

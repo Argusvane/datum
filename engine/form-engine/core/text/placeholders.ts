@@ -1,9 +1,14 @@
 /**
- * `{{placeholders}}` in a line of text: `"Page {{page}} of {{pages}}"`, `"{{ firstName }} {{lastName}}"`.
+ * `{{placeholders}}` in a line of text: `"Page {{$page}} of {{$pages}}"`, `"{{ firstName }} {{lastName}}"`.
  * One scanner for every text that names values by path — a PDF's template text, a printed
  * form's header and footer, a builder rename that follows a field into such text — so they agree
  * on what a placeholder is: two braces, a path with no brace in it, two braces; the whitespace
  * inside the braces is not part of the path. A brace that opens no placeholder is literal text.
+ *
+ * Two kinds of name, told apart by a `$` sigil a field's id cannot hold: a bare path always reads
+ * a field of the form by value path (`{{applicant.email}}`, and `{{page}}` reads a field at
+ * `page`), and a `$` name is one the renderer supplies (`{{$page}}`, `{{$row.qty}}`,
+ * {@link RENDERER_KEYWORDS}, {@link RENDERER_SCOPES}).
  */
 
 /** A run of literal text, or a placeholder's path (trimmed). */
@@ -69,4 +74,51 @@ export function rewritePlaceholders(template: string, rewrite: (path: string) =>
     return whole.slice(0, at) + rewritten + whole.slice(at + path.length);
   });
   return changed ? next : template;
+}
+
+/** The sigil that opens a name the renderer supplies rather than a field's value path. */
+export const RENDERER_SIGIL = "$";
+
+/**
+ * The bare names the renderer supplies (without the sigil): the page counters (`$page` and
+ * `$pageNumber` alike, `$pages` and `$pageCount` alike), a repeat's row counters, and a printed
+ * header's or footer's `$title` and `$date`. Which of them a surface reads is the surface's own.
+ */
+export const RENDERER_KEYWORDS: readonly string[] = [
+  "page",
+  "pages",
+  "pageNumber",
+  "pageCount",
+  "rowNumber",
+  "rowIndex",
+  "rowCount",
+  "title",
+  "date"
+];
+
+/**
+ * The scopes a `$` name reads into (without the sigil and the dot): the host's context
+ * (`$host.role`), the host's receipt (`$receipt.reference`), a repeat's entry (`$row.qty`) and an
+ * enclosing entry by its collection path (`$ancestor.orders.ref`).
+ */
+export const RENDERER_SCOPES: readonly string[] = ["host", "receipt", "row", "ancestor"];
+
+/** Whether a placeholder's path is a name the renderer supplies (`$page`, `$row.qty`), never a field. */
+export function isRendererPlaceholder(path: string): boolean {
+  return path.startsWith(RENDERER_SIGIL);
+}
+
+/**
+ * The renderer's name a bare `path` used to spell before those names took the `$` sigil
+ * (`page` → `$page`, `row.qty` → `$row.qty`), for a note that says a bare placeholder naming no
+ * field may mean it; `undefined` for any other path.
+ */
+export function rendererSpellingOf(path: string): string | undefined {
+  if (RENDERER_KEYWORDS.includes(path)) {
+    return RENDERER_SIGIL + path;
+  }
+  const dot = path.indexOf(".");
+  return dot > 0 && dot < path.length - 1 && RENDERER_SCOPES.includes(path.slice(0, dot))
+    ? RENDERER_SIGIL + path
+    : undefined;
 }

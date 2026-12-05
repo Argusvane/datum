@@ -125,7 +125,22 @@ Every exported text carries:
 - the default text and its `source` fingerprint
 - each language with a status of fresh, stale or missing
 
-A CSV names its language columns `lang:` and the code, for example `lang:fr`. In the prompt a stale translation is written as an empty cell, so the assistant words it afresh.
+A CSV names its language columns `lang:` and the code, for example `lang:fr`. JSON keeps each text's translations in a `translations` object keyed by language, apart from the text's own fields, so any language code works, `key` and `id` among them:
+
+```json
+{
+  "kind": "components",
+  "key": "fullName",
+  "path": "label",
+  "where": "Full name · Label",
+  "default": "Full name",
+  "source": "13z0t9r",
+  "status": { "fr-CA": "fresh", "es": "missing" },
+  "translations": { "fr-CA": "Nom complet", "es": "" }
+}
+```
+
+In the prompt a stale translation is written as an empty cell, so the assistant words it afresh.
 
 On import the workspace reads a JSON, CSV or XLIFF file and shows a preview before it changes anything:
 
@@ -142,6 +157,8 @@ A language in the file that the form does not have is listed with an "Add" box t
 
 - A text in the file whose `source` no longer matches the form's default is imported and flagged "Source changed". So is one the file marks `stale` (its status column, or XLIFF's `subState="datum:stale"`), even into a form that has no translation there. When you refresh a stale translation in the file, set its status to `fresh`.
 - A text the form does not have is skipped.
+- An XLIFF unit with a segment still in the `initial` state is left out, since a translation tool fills such a target with the source text, and the preview counts those it left out. Set a segment you translate by hand to `translated`.
+- An XLIFF unit split into segments is read with the `<ignorable>` text between them, and inline markup is rebuilt from its `equiv` attributes (`equivStart` and `equivEnd` for a `<pc>` pair). A unit whose markup names nothing to rebuild is listed as a problem and left out.
 - An XML document type in an XLIFF file is refused.
 - A file is read with limits:
   - 4 MiB

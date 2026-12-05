@@ -124,7 +124,9 @@ describe("parseBuilderFeatures", () => {
     expect(listed("-form")).toEqual([]);
     expect(listed("-all")).toEqual([]);
     expect(warn).toHaveBeenCalledTimes(3);
-    expect(String(warn.mock.calls[0]?.[0])).toContain('unknown feature "-pfd" ignored');
+    expect(String(warn.mock.calls[0]?.[0])).toContain(
+      'unknown feature "pfd" in "-pfd": the list is no longer exclusions only, so it starts from nothing'
+    );
   });
 
   it("never reads an unknown token as everything", () => {

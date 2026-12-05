@@ -22,7 +22,7 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /** The Print workspace's settings card as a pure model over the form root's `configuration.print`. */
 
-const WORDS = { pageNumber: "Page {{page}} of {{pages}}" };
+const WORDS = { pageNumber: "Page {{$page}} of {{$pages}}" };
 
 /** The edits applied to a configuration, as the controller's setProperties would write them. */
 function apply(configuration: Record<string, unknown>, edits: readonly PrintEdit[]): Record<string, unknown> {
@@ -53,10 +53,10 @@ describe("printSettingsView", () => {
     expect(view.scalePercent).toBe(100);
     expect(view.journeyPageBreaks).toBe(false);
     expect(view.slots.map((slot) => [slot.propertyPath, slot.value, slot.authored])).toEqual([
-      ["print.header.start", "{{title}}", false],
+      ["print.header.start", "{{$title}}", false],
       ["print.header.end", "", false],
-      ["print.footer.start", "{{title}}", false],
-      ["print.footer.end", "Page {{page}} of {{pages}}", false]
+      ["print.footer.start", "{{$title}}", false],
+      ["print.footer.end", "Page {{$page}} of {{$pages}}", false]
     ]);
   });
 
@@ -69,7 +69,7 @@ describe("printSettingsView", () => {
           titleOnFirstPage: false,
           scale: 0.8,
           header: { end: "" },
-          footer: { end: "{{date}}" },
+          footer: { end: "{{$date}}" },
           journeyPageBreaks: true
         }
       },
@@ -83,9 +83,9 @@ describe("printSettingsView", () => {
     expect(view.journeyPageBreaks).toBe(true);
     expect(view.slots[1]).toMatchObject({ value: "", authored: true });
     expect(view.slots[3]).toMatchObject({
-      value: "{{date}}",
+      value: "{{$date}}",
       authored: true,
-      defaultText: "Page {{page}} of {{pages}}"
+      defaultText: "Page {{$page}} of {{$pages}}"
     });
   });
 
@@ -214,26 +214,26 @@ describe("the page, the slots and the journey breaks", () => {
   });
 
   it("writes a slot as typed, empty included, and a reset clears it back to the default", () => {
-    expect(slotEdits("header", "end", "Ref {{receipt.reference}}")).toEqual([
-      { propertyPath: "print.header.end", value: "Ref {{receipt.reference}}" }
+    expect(slotEdits("header", "end", "Ref {{$receipt.reference}}")).toEqual([
+      { propertyPath: "print.header.end", value: "Ref {{$receipt.reference}}" }
     ]);
     expect(slotEdits("footer", "start", "")).toEqual([{ propertyPath: "print.footer.start", value: "" }]);
-    const config = apply({ print: { footer: { end: "{{date}}" } } }, slotResetEdits("footer", "end"));
+    const config = apply({ print: { footer: { end: "{{$date}}" } } }, slotResetEdits("footer", "end"));
     const view = printSettingsView(config, WORDS);
-    expect(view.slots[3]).toMatchObject({ value: "Page {{page}} of {{pages}}", authored: false });
+    expect(view.slots[3]).toMatchObject({ value: "Page {{$page}} of {{$pages}}", authored: false });
   });
 
   it("words the insert shortcuts and puts them at the caret, spaced from the words around", () => {
-    expect(insertionText("title", WORDS)).toBe("{{title}}");
-    expect(insertionText("pages", WORDS)).toBe("Page {{page}} of {{pages}}");
-    expect(insertionText("date", WORDS)).toBe("{{date}}");
-    expect(insertionText("receipt", WORDS)).toBe("{{receipt.reference}}");
+    expect(insertionText("title", WORDS)).toBe("{{$title}}");
+    expect(insertionText("pages", WORDS)).toBe("Page {{$page}} of {{$pages}}");
+    expect(insertionText("date", WORDS)).toBe("{{$date}}");
+    expect(insertionText("receipt", WORDS)).toBe("{{$receipt.reference}}");
     expect(insertionText("field", WORDS, "address.zip")).toBe("{{address.zip}}");
     expect(insertionText("field", WORDS)).toBe("");
-    expect(insertAt("Ref", 3, 3, "{{date}}")).toEqual({ text: "Ref {{date}}", caret: 12 });
-    expect(insertAt("Ref end", 3, 3, "{{date}}")).toEqual({ text: "Ref {{date}} end", caret: 12 });
-    expect(insertAt("", 0, 0, "{{title}}")).toEqual({ text: "{{title}}", caret: 9 });
-    expect(insertAt("Hello world", 6, 11, "{{title}}")).toEqual({ text: "Hello {{title}}", caret: 15 });
+    expect(insertAt("Ref", 3, 3, "{{$date}}")).toEqual({ text: "Ref {{$date}}", caret: 13 });
+    expect(insertAt("Ref end", 3, 3, "{{$date}}")).toEqual({ text: "Ref {{$date}} end", caret: 13 });
+    expect(insertAt("", 0, 0, "{{$title}}")).toEqual({ text: "{{$title}}", caret: 10 });
+    expect(insertAt("Hello world", 6, 11, "{{$title}}")).toEqual({ text: "Hello {{$title}}", caret: 16 });
   });
 });
 

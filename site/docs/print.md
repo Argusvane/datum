@@ -69,19 +69,23 @@ A line is plain text with placeholders in double braces, filled in as it prints.
 
 | Placeholder | Prints |
 |---|---|
-| <code v-pre>{{title}}</code> | The form's title |
-| <code v-pre>{{date}}</code> | The day it is printed |
-| <code v-pre>{{page}}</code>, <code v-pre>{{pages}}</code> | The page number and the number of pages |
-| <code v-pre>{{receipt.reference}}</code> | A value from the receipt (below). Any path in the receipt works |
-| <code v-pre>{{host.userName}}</code> | A value the page gave the form as host context |
+| <code v-pre>{{$title}}</code> | The form's title |
+| <code v-pre>{{$date}}</code> | The day it is printed |
+| <code v-pre>{{$page}}</code>, <code v-pre>{{$pages}}</code> | The page number and the number of pages. <code v-pre>{{$pageNumber}}</code> and <code v-pre>{{$pageCount}}</code> read the same |
+| <code v-pre>{{$receipt.reference}}</code> | A value from the receipt (below). Any path in the receipt works |
+| <code v-pre>{{$host.userName}}</code> | A value the page gave the form as host context |
 | <code v-pre>{{applicant.name}}</code> | An answer, by the path it is stored at |
+
+Every name the form supplies itself starts with `$`. No field id can contain `$`, so a placeholder without one always reads an answer: <code v-pre>{{page}}</code> reads a field stored at `page`. The page numbers and <code v-pre>{{$host.key}}</code> work in a [PDF layout](/pdf-layouts#placeholders) too; the title, date and receipt are print's alone.
+
+The spellings without `$` (<code v-pre>{{title}}</code>, <code v-pre>{{date}}</code>, <code v-pre>{{page}}</code>, <code v-pre>{{pages}}</code>, <code v-pre>{{receipt.reference}}</code>, <code v-pre>{{host.userName}}</code>) are not read as the form's names any more. Where no field has that path they print nothing, and the Print workspace says so under the line and suggests the new spelling: "<code v-pre>{{page}}</code> names no field; the page number is <code v-pre>{{$page}}</code>".
 
 A placeholder is a path, not a formula. Only text and numbers print, and as plain text.
 
 - A placeholder with no value prints nothing.
-- A line whose placeholders all print nothing is left off the page, whatever words surround them: <code v-pre>Reference {{receipt.reference}}</code> prints nothing until a receipt exists.
+- A line whose placeholders all print nothing is left off the page, whatever words surround them: <code v-pre>Reference {{$receipt.reference}}</code> prints nothing until a receipt exists.
 - A page number always counts as printed.
-- An answer's placeholder follows the field in the builder: rename it, or change where its answer is stored, and the lines and their translations read the new path. The title, date, page, receipt and host placeholders never change.
+- An answer's placeholder follows the field in the builder: rename it, or change where its answer is stored, and the lines and their translations read the new path. The `$` placeholders never change.
 
 Each line is translated with the rest of the form's text: the Languages workspace lists them under Print.
 
@@ -96,8 +100,8 @@ Either one removes that line's translations, so an empty line prints nothing and
     "title": "Customer Intake",
     "print": {
       "renditions": ["answers", "blank"],
-      "header": { "start": "{{title}}", "end": "{{date}}" },
-      "footer": { "start": "Reference {{receipt.reference}}" }
+      "header": { "start": "{{$title}}", "end": "{{$date}}" },
+      "footer": { "start": "Reference {{$receipt.reference}}" }
     }
   }
 }
@@ -119,7 +123,7 @@ form.addEventListener("datum-submit", (event) => {
 });
 ```
 
-With the footer line <code v-pre>Reference {{receipt.reference}}</code>, a print after delivery ends each page with "Reference GC-48213", and a print before it shows no footer line.
+With the footer line <code v-pre>Reference {{$receipt.reference}}</code>, a print after delivery ends each page with "Reference GC-48213", and a print before it shows no footer line.
 
 A page that shows its own notice sets `data` on it, `form.setNotice({ title: "Received", data: { reference } })`. The receipt is read by print only; it does not change the form's rules.
 

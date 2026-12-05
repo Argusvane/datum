@@ -164,9 +164,12 @@ export function parseBuilderFeatures(value: string | readonly string[] | null | 
     } else if ((BUILDER_FEATURES as readonly string[]).includes(token)) {
       listed.add(token as BuilderFeature);
     } else if (!KNOWN.has(token)) {
+      const known = [...BUILDER_FEATURE_PRESETS, ...BUILDER_FEATURES].join(", ");
       warnBuilderFeatureOnce(
         `unknown:${token}`,
-        `unknown feature "${token}" ignored (known: ${[...BUILDER_FEATURE_PRESETS, ...BUILDER_FEATURES].join(", ")}, and -<feature> to leave one out)`
+        token.startsWith("-")
+          ? `unknown feature "${token.slice(1)}" in "${token}": the list is no longer exclusions only, so it starts from nothing and only the features it names are on. Check the spelling (known: ${known})`
+          : `unknown feature "${token}" ignored (known: ${known}, and -<feature> to leave one out)`
       );
     }
   }

@@ -144,9 +144,21 @@ describe("the Languages workspace in <datum-form-builder>", () => {
           defaultLocale: "en",
           locales: ["fr-CA"],
           texts: [
-            { kind: "components", key: "fullName", path: "label", default: "Full name", "fr-CA": "Prénom et nom" },
-            { kind: "components", key: "country", path: "label", default: "Country", "fr-CA": "Pays" },
-            { kind: "components", key: "nothing", path: "label", default: "Nothing", "fr-CA": "Rien" }
+            {
+              kind: "components",
+              key: "fullName",
+              path: "label",
+              default: "Full name",
+              translations: { "fr-CA": "Prénom et nom" }
+            },
+            {
+              kind: "components",
+              key: "country",
+              path: "label",
+              default: "Country",
+              translations: { "fr-CA": "Pays" }
+            },
+            { kind: "components", key: "nothing", path: "label", default: "Nothing", translations: { "fr-CA": "Rien" } }
           ]
         })
       ],

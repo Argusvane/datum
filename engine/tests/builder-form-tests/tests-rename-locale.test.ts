@@ -65,4 +65,12 @@ describe("a renamed language in the scenarios", () => {
     expect(testsNamingLocale(block1, "de")).toBe(0);
     expect(testsNamingLocale(undefined, "fr")).toBe(0);
   });
+
+  it("renames and counts with every line break the parser reads: CRLF, LF and a lone CR", () => {
+    for (const eol of ["\r\n", "\n", "\r"]) {
+      const source = ['test "t"', '  given locale = "fr"', "  set x = 1"].join(eol);
+      expect(renamed(source, "fr", "fr-CA")).toBe(['test "t"', '  given locale = "fr-CA"', "  set x = 1"].join(eol));
+      expect(testsNamingLocale(tests(source), "fr")).toBe(1);
+    }
+  });
 });

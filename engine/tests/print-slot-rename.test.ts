@@ -17,7 +17,7 @@ function form(): ComponentNode {
       title: "Claim",
       print: {
         header: { start: "Ref {{ ref }} for {{applicant.name}}" },
-        footer: { end: "{{date}} · {{title}} · {{page}}/{{pages}} · {{host.ref}} · {{receipt.ref}}" }
+        footer: { end: "{{$date}} · {{$title}} · {{$page}}/{{$pages}} · {{$host.ref}} · {{$receipt.ref}}" }
       }
     },
     children: {
@@ -96,7 +96,7 @@ describe("a print header or footer after a rename", () => {
     const controller = new BuilderController({ initialRoot: form() });
     controller.renameId("date", "lossDate");
     expect(print(controller).footer!.end).toBe(
-      "{{date}} · {{title}} · {{page}}/{{pages}} · {{host.ref}} · {{receipt.ref}}"
+      "{{$date}} · {{$title}} · {{$page}}/{{$pages}} · {{$host.ref}} · {{$receipt.ref}}"
     );
   });
 });

@@ -229,7 +229,7 @@ export function runSave(shell: ShellInternals, trigger?: "agent"): Promise<Build
     return Promise.resolve({ status: "busy" });
   }
   flushPrintWrites(shell);
-  let result: void | Promise<void>;
+  let result: unknown;
   const localeChanges = shell.ctrl.localeChangesSinceSave();
   const changed = localeChanges.removed.length > 0 || localeChanges.renamed.length > 0;
   const asked = trigger === undefined ? {} : { trigger };
@@ -242,7 +242,9 @@ export function runSave(shell: ShellInternals, trigger?: "agent"): Promise<Build
     fileActionDone(shell, { action: "save", ...(changed ? { localeChanges } : {}), ...asked });
     return { status: "saved", ...(changed ? { localeChanges } : {}) };
   };
-  if (!(result instanceof Promise)) {
+  // Any thenable is a save still running, not only this realm's Promise: an iframe's Promise or a
+  // promise library's fails `instanceof Promise`, and a failure it reports later must still show.
+  if (!isThenable(result)) {
     shell.ctrl.markLocalesSaved();
     shell.localeTargets = new Map();
     return Promise.resolve(saved());
@@ -252,7 +254,7 @@ export function runSave(shell: ShellInternals, trigger?: "agent"): Promise<Build
   const unsaved = shell.ctrl.markLocalesSaving();
   shell.localeTargets = new Map();
   setSaving(shell, true, trigger);
-  return result.then(
+  return Promise.resolve(result).then(
     () => {
       setSaving(shell, false);
       return saved();
@@ -264,6 +266,21 @@ export function runSave(shell: ShellInternals, trigger?: "agent"): Promise<Build
       return saveFailed(shell, error);
     }
   );
+}
+
+/**
+ * Whether a value is a thenable: an object or function with a callable `then`. A `then` getter that
+ * throws counts as one, so `Promise.resolve` adopts it and the throw is the save's failure.
+ */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  if ((typeof value !== "object" || value === null) && typeof value !== "function") {
+    return false;
+  }
+  try {
+    return typeof (value as { then?: unknown }).then === "function";
+  } catch {
+    return true;
+  }
 }
 
 /**

@@ -96,13 +96,28 @@ export function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
   return notes;
 }
 
-export function validateId(controller: ControllerInternals, currentId: string, nextIdRaw: string): string | undefined {
+/**
+ * Why `nextIdRaw` cannot be `currentId`'s new id, or `undefined`. `reserved: false` leaves out an
+ * id kept off new nodes ({@link BuilderController.reservedIdError}), for a caller that says it
+ * after the tree owner's own word on the id ({@link problemsOf}).
+ */
+export function validateId(
+  controller: ControllerInternals,
+  currentId: string,
+  nextIdRaw: string,
+  options: { reserved?: boolean } = {}
+): string | undefined {
   const nextId = nextIdRaw.trim();
   if (nextId === currentId) {
     return undefined;
   }
   if (nextId.length === 0) {
     return "ID is required.";
+  }
+  // The form's root is the definition, not a component: its id is never re-seated (`renameWith`
+  // refuses it), so a new one is refused as it is typed rather than at Save.
+  if (currentId === controller.rootId()) {
+    return controller.builderWords().text("controller.renameFailed");
   }
   if (controller.editor.componentTree().find(nextId)) {
     return `ID "${nextId}" already exists.`;
@@ -118,7 +133,10 @@ export function validateId(controller: ControllerInternals, currentId: string, n
   }
   // A Save writes the draft's configuration with the id: a data key it clears or sets moves
   // the answer as much as the id does, so the two are checked together.
-  return renameDataProblem(controller, currentId, nextId, controller.drafts.get(currentId)?.configuration);
+  return (
+    renameDataProblem(controller, currentId, nextId, controller.drafts.get(currentId)?.configuration) ??
+    (options.reserved === false ? undefined : controller.reservedIdError(nextId))
+  );
 }
 
 /**
@@ -142,7 +160,7 @@ export function problemsOf(controller: ControllerInternals, componentId: string 
   }
   const problems: BuilderProblem[] = [];
   const draft = controller.drafts.get(componentId);
-  const idProblem = draft ? validateId(controller, componentId, draft.id) : undefined;
+  const idProblem = draft ? validateId(controller, componentId, draft.id, { reserved: false }) : undefined;
   if (idProblem) {
     problems.push({ target: "id", message: idProblem });
   } else {
@@ -176,7 +194,13 @@ export function problemsOf(controller: ControllerInternals, componentId: string 
   problems.push(...pageIdProblemsFor(controller, componentId));
   problems.push(...nestingProblemsFor(controller, componentId));
   problems.push(...paperOnlyProblemsFor(controller, componentId));
-  for (const problem of [...ruleProblemsFor(controller, componentId), ...hookProblemsFor(controller, componentId)]) {
+  // An id kept off new nodes is said last, when nothing more telling (the tree owner's word) is.
+  const reserved = draft && draft.id.trim() !== componentId ? controller.reservedIdError(draft.id.trim()) : undefined;
+  for (const problem of [
+    ...ruleProblemsFor(controller, componentId),
+    ...hookProblemsFor(controller, componentId),
+    ...(reserved ? [{ target: "id", message: reserved }] : [])
+  ]) {
     if (!problems.some((known) => known.target === problem.target)) {
       problems.push(problem);
     }

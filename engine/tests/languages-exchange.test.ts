@@ -131,7 +131,7 @@ describe("the fixture as exchange rows", () => {
 });
 
 describe("export", () => {
-  it("writes JSON with a header and one object per text, a source and a column per language", () => {
+  it("writes JSON with a header and one object per text, a source and its translations by language", () => {
     const out = JSON.parse(exportJson(TEXTS, LOCALES, "all", HEADER)) as {
       form: string;
       defaultLocale: string;
@@ -155,12 +155,56 @@ describe("export", () => {
       default: "Full name",
       source: sourceHash("Full name"),
       status: { "fr-CA": "fresh", es: "fresh" },
-      "fr-CA": "Nom complet",
-      es: "Nombre completo"
+      translations: { "fr-CA": "Nom complet", es: "Nombre completo" }
     });
     const title = out.texts.find((row) => row.kind === "form");
-    expect(title).toMatchObject({ key: "", path: "title", es: "", status: { es: "missing" } });
+    expect(title).toMatchObject({ key: "", path: "title", translations: { es: "" }, status: { es: "missing" } });
     expect(out.texts.find((row) => row.path === "options/phone/description")).toBeDefined();
+  });
+
+  it("keeps a language whose code is a row column's name (key, path, kind) apart from that column, and reads it back", () => {
+    // `key` is ISO 639-3 for Kupia: it once overwrote the row's own `key` column.
+    const locales = ["key", "path", "kind", "status"];
+    const text = one({
+      address: { kind: "components", owner: "email", path: ["label"] },
+      default: "Email",
+      texts: { key: "K-mail", path: "P-mail", kind: "Kind-mail", status: "S-mail" },
+      sources: Object.fromEntries(locales.map((locale) => [locale, sourceHash("Email")]))
+    });
+    const file = exportJson([text], locales, "all", HEADER);
+    const row = (JSON.parse(file) as { texts: Array<Record<string, unknown>> }).texts[0];
+    expect(row).toMatchObject({
+      kind: "components",
+      key: "email",
+      path: "label",
+      translations: { key: "K-mail", path: "P-mail", kind: "Kind-mail", status: "S-mail" }
+    });
+    const back = previewImport({ name: "f", text: file }, [text], ["en", ...locales], {
+      mode: "replace",
+      defaultLocale: "en"
+    });
+    expect(back.problems).toEqual([]);
+    expect(back.rows.map((entry) => [entry.locale, entry.text, entry.status])).toEqual([
+      ["key", "K-mail", "unchanged"],
+      ["path", "P-mail", "unchanged"],
+      ["kind", "Kind-mail", "unchanged"],
+      ["status", "S-mail", "unchanged"]
+    ]);
+  });
+
+  it("reads a JSON row's translations from its translations object only, never from the row's own keys", () => {
+    const flat = JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", fr: "Nom" }] });
+    const result = preview(flat, "replace", [one()]);
+    expect(result.rows).toEqual([]);
+    expect(result.problems).toEqual([{ code: "unrecognizedShape", row: 1 }]);
+    // Inside it every key is a language: `id` is Indonesian, not a row's id column.
+    const nested = JSON.stringify({
+      texts: [{ kind: "components", key: "a", path: "label", id: "row-7", translations: { id: "Nama", fr: "Nom" } }]
+    });
+    expect(preview(nested, "replace", [one()]).rows.map((row) => [row.locale, row.text])).toEqual([
+      ["id", "Nama"],
+      ["fr", "Nom"]
+    ]);
   });
 
   it("omits the exportedAt and form a caller did not give, and writes no note", () => {
@@ -453,14 +497,74 @@ describe("reading XLIFF", () => {
         unit(
           "components/a/label",
           "Name",
-          'Nom <ph id="1" equiv="{{n}}"/>de <ph id="3" disp="[x]"/><pc id="2">famille</pc>'
+          'Nom <ph id="1" equiv="{{n}}"/>de <ph id="3" disp="[x]"/><pc id="2" equivStart="&lt;i&gt;" equivEnd="&lt;/i&gt;">famille</pc> <mrk id="m1">ok</mrk>'
         )
       ),
       "replace",
       [one()]
     );
-    expect(result.rows[0]?.text).toBe("Nom {{n}}de [x]famille");
+    expect(result.rows[0]?.text).toBe("Nom {{n}}de [x]<i>famille</i> ok");
     expect(result.problems).toEqual([]);
+  });
+
+  it("rebuilds paired markup from its equivStart and equivEnd, its disp ones failing that", () => {
+    const result = preview(
+      doc(unit("components/a/label", "Name", 'Cliquez <pc id="1" equivStart="<b>" equivEnd="</b>">ici</pc>')),
+      "replace",
+      [one()]
+    );
+    expect(result.problems).toEqual([]);
+    expect(result.rows[0]?.text).toBe("Cliquez <b>ici</b>");
+    const shown = preview(
+      doc(unit("components/a/label", "Name", 'Cliquez <pc id="1" dispStart="[" dispEnd="]">ici</pc>')),
+      "replace",
+      [one()]
+    );
+    expect(shown.rows[0]?.text).toBe("Cliquez [ici]");
+  });
+
+  it("reports paired markup with nothing to stand for either tag instead of keeping only its text", () => {
+    for (const pc of ['<pc id="1">ici</pc>', '<pc id="1" equivStart="<b>">ici</pc>']) {
+      const result = preview(doc(unit("components/a/label", "Name", `Cliquez ${pc}`)), "replace", [one()]);
+      expect(result.rows).toEqual([]);
+      expect(result.problems).toEqual([{ code: "badCell", row: 1, detail: "components/a/label" }]);
+    }
+  });
+
+  it("keeps the text a tool put between segments in <ignorable>, in document order", () => {
+    const body = `<unit id="components/a/label"><segment><source>One.</source><target>Un.</target></segment><ignorable><source> </source></ignorable><segment><source>Two.</source><target>Deux.</target></segment></unit>`;
+    const result = preview(doc(body), "replace", [one({ default: "One. Two.", texts: { fr: "Un. Deux." } })]);
+    expect(result.problems).toEqual([]);
+    expect(result.rows).toMatchObject([{ text: "Un. Deux.", status: "unchanged", stale: false }]);
+    // An ignorable's own target, when it has one, is the one read.
+    const translated = body.replace("<source> </source>", "<source> </source><target> </target>");
+    expect(preview(doc(translated), "replace", [one({ default: "One. Two." })]).rows[0]?.text).toBe("Un. Deux.");
+  });
+
+  it("leaves out a segment still in the initial state, and says how many units it left", () => {
+    const initial = (id: string, target: string) =>
+      `<unit id="${id}"><segment state="initial"><source>Name</source><target>${target}</target></segment></unit>`;
+    const body = `${initial("components/a/label", "Name")}${initial("components/b/label", "")}${unit("components/c/label", "Name", "Nom")}`;
+    const texts = [
+      one(),
+      one({ address: { kind: "components", owner: "b", path: ["label"] } }),
+      one({ address: { kind: "components", owner: "c", path: ["label"] } })
+    ];
+    for (const mode of ["replace", "fill"] as const) {
+      const result = preview(doc(body), mode, texts);
+      expect(result.problems).toEqual([]);
+      expect(result.rows.map((row) => [row.address.owner, row.text])).toEqual([["c", "Nom"]]);
+      // The empty initial target is the ordinary "not translated yet", not a skipped translation.
+      expect(result.initialCount).toBe(1);
+      expect(applyImport(result, { addLocales: ["fr"], mode }).edits).toEqual([
+        { locale: "fr", address: { kind: "components", owner: "c", path: ["label"] }, text: "Nom" }
+      ]);
+    }
+    // A unit split in segments is left whole when one of them is initial: half a translation is no translation.
+    const split = `<unit id="components/a/label"><segment state="translated"><source>One.</source><target>Un.</target></segment><segment state="initial"><source>Two.</source><target>Two.</target></segment></unit>`;
+    const left = preview(doc(split), "replace", [one({ default: "One.Two." })]);
+    expect(left.rows).toEqual([]);
+    expect(left.initialCount).toBe(1);
   });
 
   it("reports a placeholder with nothing to stand for it instead of importing a shortened text", () => {
@@ -749,11 +853,11 @@ describe("unknown addresses and hostile files", () => {
     expect(xliff.problems.map((p) => p.code)).toEqual(["unsafeSegment"]);
   });
 
-  it("holds against __proto__ keys in JSON: as a column, a row, a path array and a header", () => {
+  it("holds against __proto__ keys in JSON: as a language, a row, a path array and a header", () => {
     const text = `{"__proto__":{"polluted":true},"texts":[
-      {"kind":"components","key":"a","path":"label","__proto__":"x","fr-CA":"Nom","constructor":"y"},
-      {"__proto__":{"kind":"components"},"kind":"components","key":"a","path":["__proto__","label"],"fr-CA":"Z"},
-      {"kind":"components","key":"a","path":["label"],"fr-CA":"Nom 2"}
+      {"kind":"components","key":"a","path":"label","__proto__":"x","translations":{"__proto__":"x","fr-CA":"Nom","constructor":"y"}},
+      {"__proto__":{"kind":"components"},"kind":"components","key":"a","path":["__proto__","label"],"translations":{"__proto__":{"polluted":true},"fr-CA":"Z"}},
+      {"kind":"components","key":"a","path":["label"],"translations":{"fr-CA":"Nom 2"}}
     ]}`;
     const result = preview(text, "replace", [one()]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -768,7 +872,7 @@ describe("unknown addresses and hostile files", () => {
   });
 
   it("tells a JSON array from an object and refuses anything else", () => {
-    const row = { kind: "components", key: "a", path: "label", "fr-CA": "Nom" };
+    const row = { kind: "components", key: "a", path: "label", translations: { "fr-CA": "Nom" } };
     const asArray = preview(JSON.stringify([row]), "replace", [one()]);
     const asObject = preview(JSON.stringify({ defaultLocale: "en", texts: [row] }), "replace", [one()]);
     expect(asArray.rows).toEqual(asObject.rows);
@@ -800,7 +904,12 @@ describe("unknown addresses and hostile files", () => {
     const csv = `kind,key,path,lang:fr-CA\n${Array.from({ length: rows }, (_, i) => `components,a${i},label,x`).join("\n")}`;
     expect(preview(csv).problems).toEqual([{ code: "tooManyRows" }]);
     const json = JSON.stringify(
-      Array.from({ length: rows }, (_, i) => ({ kind: "components", key: `a${i}`, path: "label", "fr-CA": "x" }))
+      Array.from({ length: rows }, (_, i) => ({
+        kind: "components",
+        key: `a${i}`,
+        path: "label",
+        translations: { "fr-CA": "x" }
+      }))
     );
     expect(preview(json).problems).toEqual([{ code: "tooManyRows" }]);
     const units = Array.from(

@@ -100,7 +100,7 @@ describe("a collection entry with no answer at a field's key", () => {
     ]);
   });
 
-  it("prints a repeat's field and its {{row.key}} placeholder blank", async () => {
+  it("prints a repeat's field and its {{$row.key}} placeholder blank", async () => {
     const layout: PdfGeneratedLayout = {
       id: "repeat",
       kind: "generated",
@@ -117,7 +117,7 @@ describe("a collection entry with no answer at a field's key", () => {
               children: {
                 row: [
                   { id: "b-email", type: "pdf-field", configuration: { componentId: "people_email" } },
-                  { id: "t", type: "pdf-text", configuration: { text: "{{row.name}} <{{row.email}}>" } }
+                  { id: "t", type: "pdf-text", configuration: { text: "{{$row.name}} <{{$row.email}}>" } }
                 ]
               }
             }

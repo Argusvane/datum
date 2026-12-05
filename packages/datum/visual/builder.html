@@ -168,9 +168,9 @@
                   defaultLocale: "en",
                   locales: ["fr-CA", "es"],
                   texts: [
-                    { kind: "components", key: "fullName", path: "label", default: fullName?.default ?? "", "fr-CA": "Nom et prénom", es: "Nombre completo" },
-                    { kind: "components", key: "country", path: "label", default: "Country", source: "0000", "fr-CA": "Pays de résidence" },
-                    { kind: "components", key: "noSuchField", path: "label", default: "Nothing", "fr-CA": "Rien" }
+                    { kind: "components", key: "fullName", path: "label", default: fullName?.default ?? "", translations: { "fr-CA": "Nom et prénom", es: "Nombre completo" } },
+                    { kind: "components", key: "country", path: "label", default: "Country", source: "0000", translations: { "fr-CA": "Pays de résidence" } },
+                    { kind: "components", key: "noSuchField", path: "label", default: "Nothing", translations: { "fr-CA": "Rien" } }
                   ]
                 })
               ],

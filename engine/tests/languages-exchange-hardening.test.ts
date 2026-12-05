@@ -37,10 +37,11 @@ const run = (
 
 describe("a JSON file with many language columns", () => {
   it("is read in linear time and offers the first hundred new languages", () => {
-    const row: Record<string, string> = { kind: "components", key: "a", path: "label" };
+    const translations: Record<string, string> = {};
     for (let i = 0; i < 50_000; i += 1) {
-      row[`fr-${i.toString(36).padStart(4, "0")}`] = "x";
+      translations[`fr-${i.toString(36).padStart(4, "0")}`] = "x";
     }
+    const row = { kind: "components", key: "a", path: "label", translations };
     const started = Date.now();
     const result = run("many.json", JSON.stringify({ texts: [row] }), [label("a", "Hi")], ["en"]);
     expect(Date.now() - started).toBeLessThan(2000);
@@ -49,16 +50,11 @@ describe("a JSON file with many language columns", () => {
   }, 30000);
 
   it("counts only new languages against the cap", () => {
-    const row: Record<string, string> = {
-      kind: "components",
-      key: "a",
-      path: "label",
-      fr: "Salut",
-      "NOT A LANGUAGE": "x"
-    };
+    const translations: Record<string, string> = { fr: "Salut", "NOT A LANGUAGE": "x" };
     for (let i = 0; i < 100; i += 1) {
-      row[`xx-${i.toString(36).padStart(3, "0")}`] = "x";
+      translations[`xx-${i.toString(36).padStart(3, "0")}`] = "x";
     }
+    const row = { kind: "components", key: "a", path: "label", translations };
     const result = run("cap.json", JSON.stringify({ texts: [row] }), [label("a", "Hi")], ["en", "fr"]);
     expect(result.newLocales).toHaveLength(100);
     expect(result.problems.filter((problem) => problem.code === "tooManyLocales")).toEqual([]);
@@ -66,7 +62,12 @@ describe("a JSON file with many language columns", () => {
   });
 
   it("reads one tag spelled three ways as one new language", () => {
-    const row = { kind: "components", key: "a", path: "label", "fr-CA": "A", FR_ca: "B", "fr-ca": "C" };
+    const row = {
+      kind: "components",
+      key: "a",
+      path: "label",
+      translations: { "fr-CA": "A", FR_ca: "B", "fr-ca": "C" }
+    };
     const result = run("case.json", JSON.stringify({ texts: [row] }), [label("a", "Hi")], ["en"]);
     expect(result.newLocales).toEqual(["fr-CA"]);
     expect(result.rows).toHaveLength(1);
@@ -101,8 +102,9 @@ describe("cells are trimmed", () => {
   it("trims JSON cells the same way", () => {
     const result = run(
       "pad.json",
-      JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", fr: "  \t " }] })
+      JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", translations: { fr: "  \t " } }] })
     );
+    expect(result.problems).toEqual([]);
     expect(result.rows).toEqual([]);
   });
 });
@@ -137,7 +139,7 @@ describe("an imported source fingerprint", () => {
   it("is stored only when it has the shape of a hash", () => {
     const long = "z".repeat(500_000);
     const body = JSON.stringify({
-      texts: [{ kind: "components", key: "a", path: "label", source: long, fr: "Salut" }]
+      texts: [{ kind: "components", key: "a", path: "label", source: long, translations: { fr: "Salut" } }]
     });
     const result = run("long.json", body);
     expect(result.rows[0]?.source).toBeUndefined();

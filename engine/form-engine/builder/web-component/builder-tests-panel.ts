@@ -355,6 +355,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   private functionsKey = "";
   private results = new Map<string, FormTestScenarioResult>();
   private resultAt = new Map<string, number>();
+  /** The source each result ran: a result is about that text, and Accept rewrites only it. */
+  private resultSource = new Map<string, string>();
   /** Results from before the last change of the form, shown dimmed until a run replaces them. */
   private stale = new Set<string>();
   private runningId: string | undefined;
@@ -674,12 +676,21 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const root = controller.snapshot();
     const definition = this.wholeDefinition(root);
     const text = this.textOptions();
-    const rule = buildLogicModel(root, {
-      definition,
-      signatures: this.signatures(),
-      ...(text.locale !== undefined ? { locale: text.locale } : {}),
-      ...(text.catalog !== undefined ? { catalog: text.catalog } : {})
-    }).rules.find((candidate) => candidate.id === ruleId);
+    let rules: ReturnType<typeof buildLogicModel>["rules"];
+    try {
+      rules = buildLogicModel(root, {
+        definition,
+        signatures: this.signatures(),
+        ...(text.locale !== undefined ? { locale: text.locale } : {}),
+        ...(text.catalog !== undefined ? { catalog: text.catalog } : {})
+      }).rules;
+    } catch {
+      // A rule the Logic model cannot read leaves the panel standing: nothing is written.
+      this.statusText = this.text("tests.panel.write.none");
+      this.paint();
+      return;
+    }
+    const rule = rules.find((candidate) => candidate.id === ruleId);
     if (!rule) {
       return;
     }
@@ -795,6 +806,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.testsKey = "";
     this.results.clear();
     this.resultAt.clear();
+    this.resultSource.clear();
     this.stale.clear();
     this.lastSummary = undefined;
     this.resultsKey = undefined;
@@ -864,6 +876,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       this.cancelRun();
       this.results.clear();
       this.resultAt.clear();
+      this.resultSource.clear();
       this.stale.clear();
       this.lastSummary = undefined;
       this.resultsKey = undefined;
@@ -982,6 +995,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       if (!ids.has(id) || entry?.scenario === undefined) {
         this.results.delete(id);
         this.resultAt.delete(id);
+        this.resultSource.delete(id);
         this.stale.delete(id);
       }
     }
@@ -1041,13 +1055,35 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** What the form is now, as a run reads it: the committed tree, the block, and the rest of the definition. */
   private formKey(): string {
+    return this.keyOf(true);
+  }
+
+  /**
+   * The same without the block: what one scenario's result depends on besides its own source, so
+   * an edit of another scenario leaves it current.
+   */
+  private formOnlyKey(): string {
+    return this.keyOf(false);
+  }
+
+  private keyOf(withTests: boolean): string {
     const whole = this.definitionSource?.();
     let rest: Record<string, unknown> | null = null;
     if (whole !== undefined) {
       const { root: _root, tests: _tests, ...others } = whole as FormDefinition & Record<string, unknown>;
       rest = others;
     }
-    return JSON.stringify([this.ctrl?.snapshot() ?? null, this.tests() ?? null, rest]);
+    const tree = this.ctrl?.snapshot() ?? null;
+    return JSON.stringify(withTests ? [tree, this.tests() ?? null, rest] : [tree, rest]);
+  }
+
+  /**
+   * Whether a result that just landed is about the form and the scenario as they are now: its
+   * entry's source is still the one it ran, and the form is still the one the run started on.
+   */
+  private resultCurrent(entry: TestsEntryModel, formOnly: string): boolean {
+    const now = this.entries.find((candidate) => candidate.id === entry.id);
+    return now?.source === entry.source && this.formOnlyKey() === formOnly;
   }
 
   private scheduleRun(): void {
@@ -1113,6 +1149,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const ticket = hold(() => this.runToken);
     const entries = this.entries;
     const key = this.formKey();
+    const formOnly = this.formOnlyKey();
     const runnable = entries.filter((entry) => entry.scenario !== undefined);
     this.runningId = runnable[0]?.id;
     this.runningKey = key;
@@ -1126,7 +1163,13 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           }
           this.results.set(entry.id, result);
           this.resultAt.set(entry.id, Date.now());
-          this.stale.delete(entry.id);
+          this.resultSource.set(entry.id, entry.source);
+          // A result about a source or a form edited since the run started lands stale, never as fresh.
+          if (this.resultCurrent(entry, formOnly)) {
+            this.stale.delete(entry.id);
+          } else {
+            this.stale.add(entry.id);
+          }
           const at = runnable.findIndex((candidate) => candidate.id === entry.id);
           this.runningId = runnable[at + 1]?.id;
           this.paint();
@@ -1786,7 +1829,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const controller = this.ctrl;
     const rule = controller ? decidingRuleOf(controller.snapshot(), step) : undefined;
     const accept =
-      working.id !== undefined ? acceptNewBehaviour(entry.source, scenario, step) : { refused: "action" as const };
+      working.id !== undefined && this.resultSource.get(entry.id) === entry.source
+        ? acceptNewBehaviour(entry.source, scenario, step)
+        : { refused: "action" as const };
     const offerAccept = "source" in accept;
     return `<section class="note why" data-tone="error" data-tests-failure aria-label="${esc(this.text("tests.panel.failure.label"))}">
         <p class="wt">${WARN_SVG}<span>${esc(this.text("tests.panel.failure.line", { line: step.line }))} · ${esc(words.step(step, scenario))}</span></p>
@@ -2257,7 +2302,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     }
     const entry = this.workingEntry(working);
     const step = entry?.status === "stale" ? undefined : this.failingStep(entry?.result);
-    if (!entry || !entry.scenario || !step) {
+    // A result about another text of the scenario: its step's line is not this text's.
+    if (!entry || !entry.scenario || !step || this.resultSource.get(entry.id) !== entry.source) {
       return undefined;
     }
     return { entry, scenario: entry.scenario, step };

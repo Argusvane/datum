@@ -578,6 +578,7 @@ function refusedPreview(name: string, code: ImportProblem["code"]): ImportPrevie
     newLocales: [],
     unknownCount: 0,
     noTargetCount: 0,
+    initialCount: 0,
     counts: { new: 0, changed: 0, unchanged: 0, unknown: 0, skipped: 0, stale: 0 },
     problems: [{ code }]
   };
@@ -679,6 +680,10 @@ class ImportDialog extends ExchangeDialog {
       preview.noTargetCount > 0
         ? `<li data-exchange-count="noTarget"><span>${esc(this.w("languages.exchange.counts.noTarget"))}</span> <strong>${preview.noTargetCount}</strong></li>`
         : "";
+    const initial =
+      preview.initialCount > 0
+        ? `<li data-exchange-count="initial"><span>${esc(this.w("languages.exchange.counts.initial"))}</span> <strong>${preview.initialCount}</strong></li>`
+        : "";
     const problems = preview.problems.length
       ? `<section class="ex-set" aria-labelledby="${this.titleId}-problems" data-exchange-problems>
           <h3 class="card-heading" id="${this.titleId}-problems">${esc(this.w("languages.exchange.problems.title"))}</h3>
@@ -686,7 +691,9 @@ class ImportDialog extends ExchangeDialog {
         </section>`
       : "";
     if (preview.rows.length === 0) {
-      return `<p class="ex-note small" data-exchange-file-name>${esc(this.w("languages.exchange.file.name", { name: preview.name }))}</p>${problems}`;
+      // A file of nothing but untranslated units still says what it left, and why.
+      const left = noTarget + initial;
+      return `<p class="ex-note small" data-exchange-file-name>${esc(this.w("languages.exchange.file.name", { name: preview.name }))}</p>${left === "" ? "" : `<ul class="ex-counts" aria-label="${esc(this.w("languages.exchange.counts.label"))}">${left}</ul>`}${problems}`;
     }
     const newLocales = preview.newLocales.length
       ? `<fieldset class="ex-set" data-exchange-new-locales><legend>${esc(this.w("languages.exchange.newLocales.title"))}</legend>
@@ -732,7 +739,7 @@ class ImportDialog extends ExchangeDialog {
       </table></div>
       ${preview.rows.length > shown.length ? `<p class="ex-note small" data-exchange-more>${esc(this.w("languages.exchange.table.more", { shown: shown.length, total: preview.rows.length }))}</p>` : ""}`;
     return `<p class="ex-note small" data-exchange-file-name>${esc(this.w("languages.exchange.file.name", { name: preview.name }))}</p>
-      <ul class="ex-counts" aria-label="${esc(this.w("languages.exchange.counts.label"))}">${counts}${skipped}${stale}${noTarget}</ul>
+      <ul class="ex-counts" aria-label="${esc(this.w("languages.exchange.counts.label"))}">${counts}${skipped}${stale}${noTarget}${initial}</ul>
       ${problems}${newLocales}
       <fieldset class="ex-set"><legend>${esc(this.w("languages.exchange.mode.label"))}</legend>${modes}</fieldset>
       ${table}

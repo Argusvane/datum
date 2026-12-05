@@ -29,6 +29,7 @@ export const LANGUAGES_EN = {
   "languages.code.problem.pattern": "“{value}” is not a language code (e.g. “en” or “fr-CA”).",
   "languages.code.problem.tooLong": "“{value}” is longer than {max} characters.",
   "languages.code.problem.taken": "“{value}” is already one of the form's languages.",
+  "languages.code.problem.tooMany": "A form can have at most {max} languages.",
   "languages.default.badge": "Default",
   "languages.default.note": "The form starts in it",
   "languages.default.make": "Make default",

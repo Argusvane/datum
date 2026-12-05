@@ -60,7 +60,7 @@ export interface ShellInternals extends HTMLElement {
   formulaReferenceHrefValue: DatumBuilderElement["formulaReferenceHrefValue"];
   fullWindow: DatumBuilderElement["fullWindow"];
   fullWindowAnnounced: DatumBuilderElement["fullWindowAnnounced"];
-  heldDocumentOverflow: DatumBuilderElement["heldDocumentOverflow"];
+  lockedDocument: DatumBuilderElement["lockedDocument"];
   readonly hiddenModes: DatumBuilderElement["hiddenModes"];
   hiddenPanelsValue: DatumBuilderElement["hiddenPanelsValue"];
   historyStep: DatumBuilderElement["historyStep"];

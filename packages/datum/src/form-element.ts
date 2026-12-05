@@ -581,7 +581,7 @@ function receiptReference(replies: readonly unknown[]): string | undefined {
 }
 
 /**
- * The bounds of a notice's `data` (what `{{receipt.<path>}}` reads in a printed header or footer):
+ * The bounds of a notice's `data` (what `{{$receipt.<path>}}` reads in a printed header or footer):
  * nested at most {@link NOTICE_DATA_MAX_DEPTH} objects or arrays below the top one, at most
  * {@link NOTICE_DATA_MAX_VALUES} values read in all (every key and array slot counts, kept or
  * not), and no string longer than {@link NOTICE_DATA_MAX_STRING} characters (a key or a value:
@@ -3208,7 +3208,7 @@ export class DatumFormElement extends ElementBase {
    * Draws the built-in confirmation as a success notice (`confirmation`), focused unless an agent
    * submitted (the notice is drawn, focus stays where the person left it).
    * `data` is the receipt as plain JSON (the reply's, else the page's), which a printed header or
-   * footer reads as `{{receipt.<path>}}`.
+   * footer reads as `{{$receipt.<path>}}`.
    */
   private showConfirmation(
     reference: string | undefined,

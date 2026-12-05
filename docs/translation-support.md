@@ -353,6 +353,7 @@ The builder keeps the map in step with the form, one undo step each time:
 | Duplicate or paste a component (or a subtree) | copies the entries to the new ids; pasting from another form carries what the clipboard holds |
 | Replace a component, or the form's content, with one that reuses an id | keeps that id's entries, as an edit of its configuration would: those of an option, message or tab the new one lacks are pruned; the ids that are not reused lose theirs |
 | Rename a component id, an option value, a part id or a page id | moves the entries to the new key |
+| Rename a component, or move where its answer is stored | rewrites the field paths in the translated print header and footer lines and PDF layout text as in the default text: a bare `{{path}}`, and a `{{$row.<key>}}` through the repeat around it; the renderer's other `$` names stay as written |
 | Swap two options' values, each label staying where it was | moves each option's entries to the value its label now has |
 | Rename or remove a language, or make another the default | follows (section 1) |
 
@@ -547,7 +548,8 @@ its texts and imports the result. Both live in the Texts header.
 **Export** takes the texts out as one of three formats, for all texts, for the texts that are
 missing or whose source changed, or for one group:
 
-- **JSON** — a header and one object per text.
+- **JSON** — a header and one object per text, its translations in a `translations` object
+  keyed by language.
 - **CSV** — the spreadsheet format (RFC 4180 quoting). The file starts with a UTF-8 byte-order
   mark so Excel opens its accents correctly (the pasted prompt has none), and a byte-order mark is
   tolerated when a file is read back.
@@ -580,8 +582,7 @@ JSON:
       "default": "Customer Intake",
       "source": "18gf023",
       "status": { "fr-CA": "fresh", "es": "missing" },
-      "fr-CA": "Accueil des clients",
-      "es": ""
+      "translations": { "fr-CA": "Accueil des clients", "es": "" }
     },
     {
       "kind": "components",
@@ -591,8 +592,7 @@ JSON:
       "default": "Full name",
       "source": "13z0t9r",
       "status": { "fr-CA": "fresh", "es": "fresh" },
-      "fr-CA": "Nom complet",
-      "es": "Nombre completo"
+      "translations": { "fr-CA": "Nom complet", "es": "Nombre completo" }
     },
     {
       "kind": "components",
@@ -602,8 +602,7 @@ JSON:
       "default": "Email",
       "source": "inbfc7",
       "status": { "fr-CA": "fresh", "es": "fresh" },
-      "fr-CA": "Courriel",
-      "es": "Correo electrónico"
+      "translations": { "fr-CA": "Courriel", "es": "Correo electrónico" }
     }
   ]
 }
@@ -639,7 +638,10 @@ matches, so every text comes back as it went out. JSON and XLIFF are not guarded
 XLIFF (`fr-CA`; a file per language). The segment's `state` is `translated` for a fresh
 translation and `initial` for a text with no translation yet, written with an empty target. A
 stale translation is `translated` with `subState="datum:stale"`; these are the states XLIFF 2.0
-allows. The import reads `subState="datum:stale"` as the CSV's `stale`, and ignores `state`:
+allows. The import reads `subState="datum:stale"` as the CSV's `stale`. It leaves out a unit with
+a segment still in the `initial` state, since a translation tool fills such a target with the
+source text; the preview counts the units it left out this way when their target held wording, so
+set a segment to `translated` (or later) when you translate it by hand:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -680,6 +682,14 @@ A text's address is the pair `kind` and `key` (the owner's id) plus `path`. A se
 holds a slash or a percent sign is written with `%2F` and `%25`, so the path is never
 ambiguous. In XLIFF the address is the unit id (`components/fullName/label`).
 
+A translation tool may split a unit into sentences and mark up its text. The import joins a
+unit's `<segment>` and `<ignorable>` parts in document order (an `<ignorable>` with no target
+stands as its source), so the space between two sentences is kept. Inline codes are rebuilt from
+what they stand for: `<ph>`, `<sc>` and `<ec>` from `equiv` (else `disp`), and a `<pc>` pair from
+`equivStart` and `equivEnd` (else `dispStart` and `dispEnd`). A code without them cannot be
+read back faithfully, so its unit is listed as a problem and left out, rather than imported with
+the markup missing.
+
 **Copy as a prompt** puts a short instruction and the CSV on the clipboard, for an AI
 assistant: it asks for the empty cells of the language columns to be filled (a translation
 whose source text has changed since is written as an empty cell, so it is refreshed), the other
@@ -692,11 +702,11 @@ language code (`lang:de`, `lang:pt-BR`; the prefix may be in any case, and a spa
 colon is fine). A column without the prefix is never a language, so a Notes, Status or ID column
 needs no care, and a prefixed heading that is no language code (`lang:Notes`, or a bare `lang:`, which the
 list names as written) is listed as a problem and skipped. A CSV with records and no `lang:` column is listed as having no language
-column (`noLanguageColumns`), with nothing to import. In JSON the keys carry no prefix, so a key that is a language
-code is a language, except the names a row commonly carries beside its texts (`id`, `ref`,
-`tag`, `uid`, `url`, `row`, `num`, `nr`, `no`): those are listed as a problem and skipped
-unless the form already declares that code as a language. `kind`, `key`, `path`, `where`, `note`,
-`default`, `source` and `status` are never languages.
+column (`noLanguageColumns`), with nothing to import. In JSON a row's languages are the keys of
+its `translations` object, and only those: every language code works there, `key` (Kupia) and
+`id` (Indonesian) among them, a key there that is no language code is listed as a problem and
+skipped, and any other key of the row (an id, a note) is left alone. A row without a
+`translations` object is listed as not shaped like an export (`unrecognizedShape`) and skipped.
 
 **Import** reads a JSON, CSV or XLIFF file made by Export. **Nothing changes until you
 apply.** The dialog first shows a preview:

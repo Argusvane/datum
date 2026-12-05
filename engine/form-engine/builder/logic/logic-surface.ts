@@ -80,7 +80,9 @@ import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "./b
 import { LOGIC_EN, builderPlural, builderText } from "./logic-texts-en.js";
 import {
   buildLogicModelAndWords,
+  createLogicWords,
   expressionReads,
+  failedLogicModel,
   withNodeCopy,
   rulesForFilter,
   type LogicWords
@@ -713,7 +715,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     ) {
       return memo;
     }
-    const built = buildLogicModelAndWords(controller.snapshot(), {
+    const root = controller.snapshot();
+    const options = {
       ...(definition ? { definition } : {}),
       ...(host ? { journeys: host.journeys(), journeysEditable: host.ready() } : {}),
       ...(notes.length > 0 ? { renameNotes: notes } : {}),
@@ -725,7 +728,17 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       // A rule calling one of the host's plugin functions parses as the formula editor parses it.
       signatures,
       ...(this.authoredKinds.size > 0 ? { authoredKinds: this.authoredKinds } : {})
-    });
+    };
+    let built: { model: LogicModel; words: LogicWords };
+    try {
+      built = buildLogicModelAndWords(root, options);
+    } catch (error) {
+      // One rule the model cannot read must not take the workspace down: no rules, and why.
+      built = {
+        model: failedLogicModel(error, { locale: this.localeValue, catalog: this.catalogValue }),
+        words: createLogicWords(root, options)
+      };
+    }
     this.modelMemo = {
       hostStamp,
       stamp: this.changeStamp,
@@ -938,7 +951,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return model.diagnostics
       .map(
         (diagnostic, index) =>
-          `<div class="note diagnostic" data-tone="${diagnostic.severity === "error" ? "error" : "warning"}" role="status" data-logic-diagnostic="${esc(diagnostic.code)}"><span class="diag-mark" aria-hidden="true">!</span><p>${esc(diagnostic.message)}</p><button type="button" class="btn small" data-logic-spotlight="${index}">${esc(this.text("logic.diag.showThem"))}</button></div>`
+          `<div class="note diagnostic" data-tone="${diagnostic.severity === "error" ? "error" : "warning"}" role="status" data-logic-diagnostic="${esc(diagnostic.code)}"><span class="diag-mark" aria-hidden="true">!</span><p>${esc(diagnostic.message)}</p>${diagnostic.ruleIds.length > 0 ? `<button type="button" class="btn small" data-logic-spotlight="${index}">${esc(this.text("logic.diag.showThem"))}</button>` : ""}</div>`
       )
       .join("");
   }

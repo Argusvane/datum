@@ -21,7 +21,7 @@ import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildComponentIdsByPath, buildRowKeys } from "../../core/tree/data-scope.js";
 import type { BuilderTextOptions } from "./builder-texts.js";
 import { buildLogicModel } from "./logic-model.js";
-import type { LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
+import type { LogicModel, LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
 
 /**
  * The status a scenario came to, as the report names it (the form-test package's `ScenarioStatus`
@@ -54,6 +54,8 @@ export interface CoverageReport {
   rules: CoverageRule[];
   tested: number;
   untested: number;
+  /** Why no rule is listed when building the Logic model failed; absent when it built. */
+  failed?: string;
 }
 
 /**
@@ -389,12 +391,18 @@ export function coverageOf(
   options: CoverageOptions = {}
 ): CoverageReport {
   const text = options.text;
-  const model = buildLogicModel(definition.root, {
-    definition,
-    ...(text?.locale !== undefined ? { locale: text.locale } : {}),
-    ...(text?.catalog !== undefined ? { catalog: text.catalog } : {}),
-    ...(options.signatures !== undefined ? { signatures: options.signatures } : {})
-  });
+  let model: LogicModel;
+  try {
+    model = buildLogicModel(definition.root, {
+      definition,
+      ...(text?.locale !== undefined ? { locale: text.locale } : {}),
+      ...(text?.catalog !== undefined ? { catalog: text.catalog } : {}),
+      ...(options.signatures !== undefined ? { signatures: options.signatures } : {})
+    });
+  } catch (error) {
+    // One rule the model cannot read must not take the Tests panel down: no rules, and why.
+    return { rules: [], tested: 0, untested: 0, failed: error instanceof Error ? error.message : String(error) };
+  }
   const read = pathReaderOf(definition.root);
   const counted = (options.reach === "written" ? scenarios : scenarios.filter((entry) => RAN.has(entry.status))).map(
     (entry) => indexScenario(entry.scenario, read)

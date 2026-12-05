@@ -60,6 +60,23 @@ describe("applyBlockers", () => {
     const blockers = applyBlockers(node("text", { pattern: "(", minLength: 9, maxLength: 2 }));
     expect(blockers.map((entry) => entry.fieldId)).toEqual(["pattern", "maxLength"]);
   });
+
+  it("blocks a pattern longer than the kernel reads, as the definition check refuses it", () => {
+    const [blocker, ...rest] = applyBlockers(node("text", { label: "Code", pattern: "a".repeat(2001) }));
+    expect(rest).toEqual([]);
+    expect(blocker?.fieldId).toBe("pattern");
+    expect(blocker?.message).toMatch(/2,000 characters/);
+    expect(applyBlockers(node("text", { label: "Code", pattern: "a".repeat(2000) }))).toEqual([]);
+  });
+
+  it("blocks a pattern whose groups nest past the kernel's cap", () => {
+    const deep = `${"(".repeat(17)}a${")".repeat(17)}`;
+    expect(applyBlockers(node("text", { label: "Code", pattern: deep })).map((entry) => entry.fieldId)).toEqual([
+      "pattern"
+    ]);
+    const atCap = `${"(".repeat(16)}a${")".repeat(16)}`;
+    expect(applyBlockers(node("text", { label: "Code", pattern: atCap }))).toEqual([]);
+  });
 });
 
 describe("inspectorWarnings", () => {

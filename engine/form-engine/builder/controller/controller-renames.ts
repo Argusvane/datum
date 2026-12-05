@@ -7,6 +7,7 @@
  */
 import type { ComponentRules } from "../../core/schema/types.js";
 import {
+  mapRuleSourcePaths,
   pluckKeyMovesOf,
   renamePlaceholderPaths,
   rowKeyMoveOf,
@@ -14,6 +15,7 @@ import {
   type ValuePathMoves
 } from "../formula/rename.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
+import { pdfRowCollectionOfNode } from "../references/collect-pdf.js";
 import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
@@ -82,7 +84,9 @@ export function renameWith(
     controller.emitChange("edit");
     return false;
   }
-  const taken = tree.find(nextId) ? `ID "${nextId}" already exists.` : controller.claimedIdError(nextId);
+  const taken = tree.find(nextId)
+    ? `ID "${nextId}" already exists.`
+    : (controller.claimedIdError(nextId) ?? controller.reservedIdError(nextId));
   if (taken) {
     controller.idError = taken;
     controller.emitChange("edit");
@@ -321,8 +325,15 @@ export function followPdfTextTranslations(
     .outsideDocuments?.()
     .find((document) => document.id === "pdf")
     ?.read() as PdfConfiguration | undefined;
-  const next = rewritePdfTextTranslations(controller.translationsValue, pdf, (text) =>
-    renamePlaceholderPaths(text, from, to, dataPath)
+  // A node's text inside a repeat or a table reads its rows' keys with `{{$row.<key>}}`, which follow the keys that moved.
+  const next = rewritePdfTextTranslations(controller.translationsValue, pdf, (text, where) =>
+    renamePlaceholderPaths(
+      text,
+      from,
+      to,
+      dataPath,
+      where.list === "nodes" ? pdfRowCollectionOfNode(pdf, where.layoutId, where.key) : undefined
+    )
   );
   const command = translationsCommand(controller, controller.translationsValue, next);
   if (command) {
@@ -352,16 +363,31 @@ export function followRowKeys(
       ]);
     }
   }
+  // A field moved out of every row (a move out of the grid) is no key of the row it left: the
+  // rules left in that row read it where it went, by its form path.
+  const leftByCollection = new Map<string, { key: string; path: string }[]>();
+  for (const move of moves) {
+    const at = move.from.lastIndexOf("[].");
+    if (at >= 0 && !move.to.includes("[") && move.to !== "") {
+      const collection = move.from.slice(0, at);
+      const key = move.from.slice(at + 3);
+      if (!key.includes("[")) {
+        leftByCollection.set(collection, [...(leftByCollection.get(collection) ?? []), { key, path: move.to }]);
+      }
+    }
+  }
   const commands: BuilderCommand[] = [];
   const rewritten: string[] = [];
-  if (keysByCollection.size > 0) {
+  if (keysByCollection.size > 0 || leftByCollection.size > 0) {
     // A component's row is the innermost collection it sits in; a grid nested in a row reads that row.
     const rows = buildRowCollections(tree.getRoot());
     const plucked = pluckKeyMovesOf(tree.getRoot(), moves);
     const follow = (id: string, current: ComponentRules): ComponentRules => {
       const collection = rows.get(id);
       const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-      return !keys && plucked.length === 0 ? current : moveRowKeysInRules(current, keys, plucked);
+      const followed = !keys && plucked.length === 0 ? current : moveRowKeysInRules(current, keys, plucked);
+      const left = collection === undefined ? undefined : leftByCollection.get(collection);
+      return left ? readLeftRowKeys(followed, left) : followed;
     };
     for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
       const next = follow(node.id, current);
@@ -381,6 +407,25 @@ export function followRowKeys(
     controller.editor.execute(commands.length === 1 ? one : new CompositeCommand("MOVE_ROW_KEY_RULES", commands));
   }
   return rewritten;
+}
+
+/**
+ * `rules` with each read of a row key in `left` (`row.<key>`, `row.<key>.x`) reading, by its form
+ * path, the field that moved out of the row; each rule the same when nothing in it moved.
+ */
+function readLeftRowKeys(rules: ComponentRules, left: readonly { key: string; path: string }[]): ComponentRules {
+  const map = (path: string): string => {
+    for (const { key, path: to } of left) {
+      const read = `row.${key}`;
+      if (path === read || path.startsWith(`${read}.`) || path.startsWith(`${read}[`)) {
+        return to + path.slice(read.length);
+      }
+    }
+    return path;
+  };
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, rule]) => [key, mapRuleSourcePaths(rule, map)])
+  ) as ComponentRules;
 }
 
 /**

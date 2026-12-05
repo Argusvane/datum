@@ -280,7 +280,7 @@ describe("dependentsOf", () => {
                 { id: "hello", type: "pdf-text", configuration: { text: "Dear {{ amount }}" } },
                 { id: "tr", type: "pdf-text", configuration: { text: { default: "x", fr: "Cher {{amount}}" } } },
                 { id: "sig", type: "pdf-signature", configuration: { label: "Signed {{amount.sub}}" } },
-                { id: "other", type: "pdf-text", configuration: { text: "{{row.amount}} and {{amounts}}" } }
+                { id: "other", type: "pdf-text", configuration: { text: "{{$row.amount}} and {{amounts}}" } }
               ]
             }
           }

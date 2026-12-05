@@ -150,14 +150,14 @@ describe("the Print workspace", () => {
     // A slot the form says nothing about shows what prints there: the header's end prints nothing.
     expect(box().value).toBe("");
     expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe(
-      "Page {{page}} of {{pages}}"
+      "Page {{$page}} of {{$pages}}"
     );
     expect(root.querySelector<HTMLElement>('[data-print-slot-reset="header.end"]')!.hidden).toBe(true);
     const input = box();
-    typeInto(input, "Ref {{receipt.reference}}");
+    typeInto(input, "Ref {{$receipt.reference}}");
     input.setSelectionRange(3, 3);
     await until(
-      () => (printBlock(element)?.header as { end?: string } | undefined)?.end === "Ref {{receipt.reference}}",
+      () => (printBlock(element)?.header as { end?: string } | undefined)?.end === "Ref {{$receipt.reference}}",
       3000
     );
     await surface.previewSettled();
@@ -168,7 +168,7 @@ describe("the Print workspace", () => {
     expect(root.querySelector<HTMLElement>('[data-print-slot-reset="header.end"]')!.hidden).toBe(false);
     // An insert shortcut puts its placeholder at the caret.
     insertFromMenu(root, "header.end", "date");
-    expect((printBlock(element)?.header as { end?: string }).end).toBe("Ref {{date}} {{receipt.reference}}");
+    expect((printBlock(element)?.header as { end?: string }).end).toBe("Ref {{$date}} {{$receipt.reference}}");
     root.querySelector<HTMLButtonElement>('[data-print-slot-reset="header.end"]')!.click();
     expect((printBlock(element)?.header as { end?: string } | undefined)?.end).toBeUndefined();
     expect(box().value).toBe("");
@@ -711,10 +711,10 @@ describe("the Print workspace by keyboard", () => {
     expect(root.activeElement).toBe(items()[0]);
     root.querySelector<HTMLButtonElement>('[data-print-insert-item="header.end|date"]')!.click();
     expect(menu().hidden).toBe(true);
-    expect((printBlock(element)?.header as { end?: string }).end).toBe("{{date}}");
+    expect((printBlock(element)?.header as { end?: string }).end).toBe("{{$date}}");
     const box = root.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!;
     expect(root.activeElement).toBe(box);
-    expect(box.selectionStart).toBe("{{date}}".length);
+    expect(box.selectionStart).toBe("{{$date}}".length);
     controller.undo();
     expect(controller.canUndo()).toBe(false);
   });
@@ -748,15 +748,15 @@ describe("the Print workspace by keyboard", () => {
     const box = root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!;
     const badge = root.querySelector<HTMLElement>('[data-print-slot-default="footer.end"]')!;
     const reset = root.querySelector<HTMLElement>('[data-print-slot-reset="footer.end"]')!;
-    expect(box.value).toBe("Page {{page}} of {{pages}}");
+    expect(box.value).toBe("Page {{$page}} of {{$pages}}");
     expect(badge.hidden).toBe(false);
-    typeInto(box, "Page {{page}} of {{pages}}");
+    typeInto(box, "Page {{$page}} of {{$pages}}");
     // Before the write lands.
     expect(printBlock(element)).toBeUndefined();
     expect(root.querySelector<HTMLElement>('[data-print-slot-default="footer.end"]')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('[data-print-slot-reset="footer.end"]')!.hidden).toBe(false);
     box.dispatchEvent(new Event("change", { bubbles: true }));
-    expect((printBlock(element)?.footer as { end?: string }).end).toBe("Page {{page}} of {{pages}}");
+    expect((printBlock(element)?.footer as { end?: string }).end).toBe("Page {{$page}} of {{$pages}}");
     expect(root.querySelector<HTMLElement>('[data-print-slot-default="footer.end"]')!.hidden).toBe(true);
     expect(
       reset.isConnected ? reset.hidden : root.querySelector<HTMLElement>('[data-print-slot-reset="footer.end"]')!.hidden
@@ -831,15 +831,15 @@ describe("the Print workspace's words", () => {
       ]
     };
     definition.translations = {
-      fr: { texts: { form: { printPageNumber: { text: "Page {{page}} sur {{pages}}", source: "x" } } } }
+      fr: { texts: { form: { printPageNumber: { text: "Page {{$page}} sur {{$pages}}", source: "x" } } } }
     } as unknown as NonNullable<FormDefinition["translations"]>;
     const element = await mount(undefined, definition);
     const { root } = await openPrint(element);
     expect(root.querySelector<HTMLInputElement>('[data-print-slot="footer.end"]')!.value).toBe(
-      "Page {{page}} sur {{pages}}"
+      "Page {{$page}} sur {{$pages}}"
     );
     insertFromMenu(root, "header.end", "pages");
-    expect((printBlock(element)?.header as { end?: string }).end).toBe("Page {{page}} sur {{pages}}");
+    expect((printBlock(element)?.header as { end?: string }).end).toBe("Page {{$page}} sur {{$pages}}");
   });
 
   it("names the sheet's frames and the receipt box's example in the builder's language", async () => {
@@ -870,7 +870,7 @@ describe("the Print workspace's words", () => {
   it("prints Try it's host values where a slot reads host", async () => {
     const element = await mount();
     const { root, surface } = await openPrint(element);
-    typeInto(root.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!, "Office {{host.office}}");
+    typeInto(root.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!, "Office {{$host.office}}");
     element.controller!.setTryHostContext({ office: "Ottawa" });
     await pause(700);
     await surface.previewSettled();

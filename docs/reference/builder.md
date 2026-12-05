@@ -159,7 +159,10 @@ from a `datum-builder-data-surface-*.js` chunk the first time Data opens.
 
 ADR 0125. Each of the two workspaces opens on its own overview:
 Journeys lists the journeys with their pages, what each asks and its problems; PDF lists the
-layouts in the order their rules are tried, the default and each rule. A card's Open goes into its
+layouts in the order their rules are tried, the default and each rule; a placeholder that spells
+one of the renderer's names without its `$` and names no field is flagged with the `$` spelling
+("`{{page}}` names no field; the page number is `{{$page}}`"), as the template designer and the
+Print workspace's Header & footer card flag it. A card's Open goes into its
 designer ("‹ Journeys" or "‹ Layouts" on the canvas comes back), and + New starts a journey or a
 layout. Both load from a `datum-builder-overview-surface-*.js` chunk the first time either opens.
 
@@ -219,15 +222,16 @@ other mode, and a `syntax` a host sets on the panel wins. `rules`: fields by id,
 as itself with its fields as `row.<id>`, then the scopes (`component`, `component.part`, `row.key`,
 `ancestor.containerId`, `host.key`) and the evaluator's functions. `placeholders`: fields by value
 path in braces (a field inside a data-scoping container is `{{applicant.email}}`), each repeating
-section's `{{row.field}}` and the row aliases `{{rowNumber}}`, `{{rowIndex}}` and `{{rowCount}}`,
-`{{ancestor.<outer>.<field>}}` in a nested section, `{{page}}` and `{{pages}}` for a header or
-footer, and `{{host.key}}`. `conditions` (Journeys): the form's fields by id, with no scoped paths
+section's `{{$row.field}}` and the row names `{{$rowNumber}}`, `{{$rowIndex}}` and `{{$rowCount}}`,
+`{{$ancestor.<outer>.<field>}}` in a nested section, `{{$page}}` and `{{$pages}}` for a header or
+footer, and `{{$host.key}}` (every name the renderer supplies carries the `$` sigil, so a bare
+name is always a field's value path: `docs/pdf-rendering.md`, *Placeholders*). `conditions` (Journeys): the form's fields by id, with no scoped paths
 and no entries of a section, since a journey condition reaches a section only as a whole, then the
 functions. By workspace: Data lists each answer at the path it is saved under (its data key, else
 its id; a repeating section at its collection path) with the component id and key beside it, and no
 functions, since nothing in Data takes a formula; Print lists the placeholders for a printed margin line (fields by value path, the page
-counters, `{{title}}`, `{{date}}`, `{{receipt.reference}}` and the receipt's values by path, and
-`{{host.key}}`), without a repeating section's rows or row aliases, since a margin box reads the form's own values; Logic and PDF keep
+counters, `{{$title}}`, `{{$date}}`, `{{$receipt.reference}}` and the receipt's values by path, and
+`{{$host.key}}`), without a repeating section's rows or row aliases, since a margin box reads the form's own values; Logic and PDF keep
 their syntax's list; Journeys adds the journey's
 pages (their ids and `$end`) and its own and worked-out fields. The panel reads the form's own
 controller on every tab. `buildVariablesModel(view, syntax, options)` composes the list from a

@@ -625,3 +625,47 @@ describe("requestSave(): an assistant's Save", () => {
     expect(q<HTMLButtonElement>(element, "[data-file-save]").hasAttribute("aria-busy")).toBe(false);
   });
 });
+
+describe("a host save that answers with a thenable that is not this realm's Promise", () => {
+  /** A promise-like with no tie to this realm's `Promise` (an iframe's, a library's), settled when the test says. */
+  function foreignThenable(): { thenable: PromiseLike<void>; resolve: () => void; reject: (error: unknown) => void } {
+    const inner = deferred();
+    const thenable: PromiseLike<void> = {
+      then: (onFulfilled, onRejected) => inner.promise.then(onFulfilled, onRejected) as never
+    };
+    return { thenable, resolve: inner.resolve, reject: inner.reject };
+  }
+
+  it("waits for it: Saving… while pending, then failed with the host's words, the languages kept unsaved", async () => {
+    const pending = foreignThenable();
+    const element = await mount({ save: () => pending.thenable }, LANGUAGES);
+    const heard = fileActionEvents();
+    expect(element.controller.renameLocale("fr", "fr-CA")).toBe(true);
+    const changes = { removed: [], renamed: [{ from: "fr", to: "fr-CA" }] };
+    const outcome = element.requestSave();
+    await flush();
+    expect(q(element, "[data-file-save]").hasAttribute("aria-busy")).toBe(true);
+    expect(heard).toEqual([]);
+    pending.reject(new Error("Conflict 409"));
+    await expect(outcome).resolves.toEqual({ status: "failed", message: "Conflict 409" });
+    expect(q(element, "[data-file-error-message]").textContent).toContain("Conflict 409");
+    expect(element.controller.localeChangesSinceSave()).toEqual(changes);
+    expect(heard).toEqual([]);
+  });
+
+  it("answers saved only once it resolves", async () => {
+    const pending = foreignThenable();
+    const element = await mount({ save: () => pending.thenable });
+    const heard = fileActionEvents();
+    let settled = false;
+    const outcome = element.requestSave().then((value) => {
+      settled = true;
+      return value;
+    });
+    await flush();
+    expect(settled).toBe(false);
+    pending.resolve();
+    await expect(outcome).resolves.toEqual({ status: "saved" });
+    expect(heard).toEqual([{ action: "save", trigger: "agent" }]);
+  });
+});

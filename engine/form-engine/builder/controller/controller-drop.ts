@@ -12,10 +12,13 @@ import {
   type BuilderDropIntent,
   type DataTransferLike
 } from "../drag-drop/html5-drag-drop.js";
-import { dataPathProblemAfter } from "./controller-data-paths.js";
+import type { RenameStep } from "../history/rename-step.js";
+import { MoveComponentCommand } from "../tree-editor/tree-editor.js";
+import { dataPathProblemAfter, dataPlacesOf, scratchTreeOf } from "./controller-data-paths.js";
 import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
-import { beforeSeededSubmit } from "./controller-inserts.js";
+import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { executeMovingData } from "./controller-renames.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import type { HeldRun } from "./controller-types.js";
@@ -149,20 +152,41 @@ export function offersType(controller: ControllerInternals, type: string): boole
 
 /** Places the drop; whether it landed (a refusal sets {@link dropError}). */
 export function performDrop(controller: ControllerInternals, intent: BuilderDropIntent): boolean {
-  const clash = dataPathProblemAfter(controller, (tree) => {
-    if (intent.kind === "move-existing") {
-      tree.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
-    } else {
-      tree.insert(intent.component, intent.target.parentId, intent.target.slotId, intent.target.index);
-    }
-  });
+  const grown = intent.kind === "insert-template" ? growthProblem(controller, [intent.component], []) : undefined;
+  const clash =
+    grown ??
+    dataPathProblemAfter(controller, (tree) => {
+      if (intent.kind === "move-existing") {
+        tree.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
+      } else {
+        tree.insert(intent.component, intent.target.parentId, intent.target.slotId, intent.target.index);
+      }
+    });
   if (clash) {
     controller.dropError = clash;
     controller.emitChange("edit");
     return false;
   }
+  // A move that changes where the component's answers (or those under it) are stored is run as
+  // a data-key edit is: the moves announced, the row rules that read a moved key following, in
+  // the same step of the history.
+  let moved: RenameStep | undefined;
   try {
-    applyDropIntent(controller.editor, intent, controller.resolver);
+    if (intent.kind === "move-existing" && movesDataPlaces(controller, intent)) {
+      moved = executeMovingData(
+        controller,
+        new MoveComponentCommand(
+          controller.editor.componentTree(),
+          intent.componentId,
+          intent.target.parentId,
+          intent.target.slotId,
+          intent.target.index,
+          controller.resolver
+        )
+      );
+    } else {
+      applyDropIntent(controller.editor, intent, controller.resolver);
+    }
   } catch (error) {
     controller.dropError =
       error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed");
@@ -171,6 +195,29 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
   }
   controller.dropError = undefined;
   controller.selectedId = intent.kind === "insert-template" ? intent.component.id : intent.componentId;
-  controller.emitChange(intent.kind === "insert-template" ? "add" : "move");
+  const reason = intent.kind === "insert-template" ? "add" : "move";
+  // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
+  if (moved) {
+    moved.join(() => controller.emitChange(reason));
+  } else {
+    controller.emitChange(reason);
+  }
   return true;
+}
+
+/** Whether moving the component as `intent` says changes the data place of any component. */
+function movesDataPlaces(
+  controller: ControllerInternals,
+  intent: Extract<BuilderDropIntent, { kind: "move-existing" }>
+): boolean {
+  const before = dataPlacesOf(controller.editor.componentTree());
+  const scratch = scratchTreeOf(controller.editor.snapshot());
+  try {
+    scratch.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
+  } catch {
+    // Refused: the real attempt says why.
+    return false;
+  }
+  const after = dataPlacesOf(scratch);
+  return [...before].some(([id, path]) => after.has(id) && after.get(id) !== path);
 }

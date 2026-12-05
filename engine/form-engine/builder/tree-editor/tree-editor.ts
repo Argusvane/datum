@@ -55,6 +55,35 @@ function copyChildren(
   return children && structuredClone(children);
 }
 
+/**
+ * What an edit adding a child to `parentId`'s `slotId` is about to make there: `"slot"` when the
+ * parent has a children map without that slot, `"children"` when it has no children map at all,
+ * `undefined` when the slot is already there. The tree makes an empty slot for the child, which
+ * an undo takes away again with {@link dropMadeSlot}.
+ */
+type MadeSlot = "slot" | "children" | undefined;
+
+function slotMadeBy(tree: ComponentTree, parentId: string, slotId: string): MadeSlot {
+  const children = tree.find(parentId)?.children;
+  if (!children) {
+    return "children";
+  }
+  return Object.prototype.hasOwnProperty.call(children, slotId) ? undefined : "slot";
+}
+
+/** Takes away the slot (or children map) an undone edit made, when it is still empty. */
+function dropMadeSlot(tree: ComponentTree, parentId: string, slotId: string, made: MadeSlot): void {
+  if (made === undefined) {
+    return;
+  }
+  const children = tree.getChildren(parentId);
+  if (!children || (children[slotId]?.length ?? 0) > 0) {
+    return;
+  }
+  const rest = Object.fromEntries(Object.entries(children).filter(([id]) => id !== slotId));
+  tree.replaceChildren(parentId, made === "children" && Object.keys(rest).length === 0 ? undefined : rest);
+}
+
 /** A command about one component, by its id, which is there before and after it runs. */
 abstract class ComponentCommand {
   constructor(
@@ -67,6 +96,8 @@ export class AddComponentCommand implements BuilderCommand {
   public readonly id = "ADD_COMPONENT";
   /** The command's own copy of the node it adds. */
   private readonly component: ComponentNode;
+  /** The empty slot (or children map) the add made for the node, which an undo takes away. */
+  private madeSlot: MadeSlot;
 
   constructor(
     private readonly tree: ComponentTree,
@@ -97,12 +128,14 @@ export class AddComponentCommand implements BuilderCommand {
       throw new Error(acceptance.reason);
     }
 
+    this.madeSlot = slotMadeBy(this.tree, this.parentId, this.slotId);
     // A copy: the tree's own edits never reach what a redo puts back.
     this.tree.insert(structuredClone(this.component), this.parentId, this.slotId, this.index);
   }
 
   public undo(): void {
     this.tree.remove(this.component.id);
+    dropMadeSlot(this.tree, this.parentId, this.slotId, this.madeSlot);
   }
 }
 
@@ -177,6 +210,8 @@ export class MoveComponentCommand implements BuilderCommand {
   };
   /** Where the node sat, read as it moves. */
   private parentId = "";
+  /** The empty slot (or children map) the move made at its target, which an undo takes away. */
+  private madeSlot: MadeSlot;
 
   constructor(
     private readonly tree: ComponentTree,
@@ -237,6 +272,7 @@ export class MoveComponentCommand implements BuilderCommand {
       index: location.index
     };
     this.parentId = location.parentId;
+    this.madeSlot = slotMadeBy(this.tree, this.newParentId, this.newSlotId);
 
     this.tree.move(this.componentId, this.newParentId, this.newSlotId, this.newIndex);
   }
@@ -247,6 +283,7 @@ export class MoveComponentCommand implements BuilderCommand {
     }
 
     this.tree.move(this.componentId, this.parentId, this.previous.slotId, this.previous.index);
+    dropMadeSlot(this.tree, this.newParentId, this.newSlotId, this.madeSlot);
   }
 }
 

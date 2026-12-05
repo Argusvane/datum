@@ -66,3 +66,61 @@ describe("Try it's Preview PDF while the host takes the PDF support away", () =>
     expect(renderPdf).not.toHaveBeenCalled();
   });
 });
+
+describe("Try it's Preview PDF opens a tab or downloads, never both", () => {
+  /** Presses Preview PDF over a renderer whose PDF arrives at once; answers what `window.open` was asked and what was clicked. */
+  async function previewPdf(openAnswers: Window | null) {
+    const canvas = document.createElement("div");
+    const root = canvas.attachShadow({ mode: "open" });
+    root.innerHTML = `<div data-try-panel></div>`;
+    document.body.append(canvas);
+    const controller = new BuilderController({ initialRoot: tree });
+    const renderer: Record<string, unknown> = {
+      notice: undefined,
+      focusFirstError: () => undefined,
+      revealComponent: () => undefined,
+      setNotice: () => undefined,
+      renderPdf: async () => ({ bytes: new Uint8Array([1]), fileName: "form.pdf" })
+    };
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:try-pdf");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const open = vi.spyOn(window, "open").mockReturnValue(openAnswers);
+    const support = async () => ({ provider: { id: "fake" } });
+    const downloads: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    const tryIt = createTryIt({
+      canvas,
+      root: () => root,
+      controller: () => controller,
+      preview: () => new BuilderPreviewRuntime(tree, { locale: "en" }),
+      renderer: () => renderer as never,
+      trySettings: () => controller,
+      serverChecks: () => undefined,
+      // The host lends its PDF support (the same loader throughout): Preview PDF renders through the canvas's renderer.
+      pdf: () => support as never,
+      mode: () => "interactive",
+      setMode: () => undefined
+    });
+    tryIt.click([{ dataset: { tryPdf: "" } } as unknown as HTMLElement]);
+    await vi.waitFor(() => expect(open).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { open, downloads };
+  }
+
+  it("opens the PDF in a tab, cut off from this page, and downloads nothing when the tab opens", async () => {
+    const tab = { opener: window } as unknown as Window;
+    const { open, downloads } = await previewPdf(tab);
+    expect(open).toHaveBeenCalledTimes(1);
+    // No `noopener`: with it `window.open` always answers null, and the download would follow too.
+    expect(open.mock.calls[0]).toEqual(["blob:try-pdf", "_blank"]);
+    expect(tab.opener).toBeNull();
+    expect(downloads).toEqual([]);
+  });
+
+  it("downloads the file when the tab was blocked", async () => {
+    const { downloads } = await previewPdf(null);
+    expect(downloads).toEqual(["form.pdf"]);
+  });
+});

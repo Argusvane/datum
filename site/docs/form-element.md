@@ -285,7 +285,7 @@ In a journey, an error the server reported stands through the page's own checks 
 | `placement` | A list of `"top"` and `"bottom"`: the ends of the form it is drawn at. Absent or empty means `["top"]`. At both ends, the top copy is the one announced. |
 | `title`, `message` | Plain text, or `{ "default": "...", "locales": { "fr": "..." } }` to follow the language. |
 | `details` | A list of `{ label, value }`, such as `{ label: "Reference", value: "GC-48213" }`. `label` can be worded per language; `value` is a plain string. |
-| `data` | The receipt as plain JSON, such as `{ "reference": "GC-48213" }`. It is never drawn by itself: a printed header or footer reads it as <code v-pre>{{receipt.reference}}</code> (see [Print](/print#a-receipt-in-the-header-or-footer)). A notice with only `data` draws nothing. |
+| `data` | The receipt as plain JSON, such as `{ "reference": "GC-48213" }`. It is never drawn by itself: a printed header or footer reads it as <code v-pre>{{$receipt.reference}}</code> (see [Print](/print#a-receipt-in-the-header-or-footer)). A notice with only `data` draws nothing. |
 
 The notice is drawn where the error summary goes, takes focus, and is printed with the form. The next submit clears it. The `notice` property reads what was last set.
 

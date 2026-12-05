@@ -201,12 +201,13 @@ export interface BuilderFileActions {
   /**
    * Save the form where the host keeps it: the file menu's Save, and Ctrl/Cmd+S in
    * the builder. The builder asks about unapplied edits first, then calls it; while a returned
-   * promise is pending the item says so, and a rejection's message shows beside the menu.
+   * promise (any thenable, an iframe's or a library's too) is pending the item says so, and a
+   * rejection's message shows beside the menu.
    * It is handed the languages changed since the form was loaded or last saved, for a host
    * keeping a translation catalog to apply (see {@link BuilderSaveContext}); once the save
    * succeeds they count from there.
    */
-  save?: (context: BuilderSaveContext) => void | Promise<void>;
+  save?: (context: BuilderSaveContext) => void | PromiseLike<void>;
   /** Save's name in the menu; "Save" unless given (say "Save draft"). */
   saveLabel?: string;
   /**

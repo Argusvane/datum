@@ -47,6 +47,7 @@ export const LANGUAGES_EXCHANGE_EN = {
   "languages.exchange.counts.skipped": "Skipped",
   "languages.exchange.counts.stale": "Source changed",
   "languages.exchange.counts.noTarget": "No translation in the file",
+  "languages.exchange.counts.initial": "Not translated yet (left out)",
   "languages.exchange.newLocales.title": "Languages this form does not have",
   "languages.exchange.newLocales.add": "Add {code}",
   "languages.exchange.newLocales.note":

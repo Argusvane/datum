@@ -100,6 +100,7 @@ import {
 } from "./controller-held-actions.js";
 import { addNode, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import type { DefinitionBudget } from "../definition-budget.js";
 import {
   followLocales,
   translationsCommand,
@@ -1093,21 +1094,24 @@ export class BuilderController {
 
   /**
    * The `tests` block as a history command: Undo and Redo swap the whole block, so the panel's
-   * Apply, Accept new behaviour and a rename's rewrite are each one step.
-   * The block is replaced rather than carried (as {@link localizationCommand} carries): nothing
-   * else edits it between a step and its undo, because every writer goes through {@link setTests}.
+   * Apply, Accept new behaviour and a rename's rewrite are each one step. Each swaps only while
+   * the block is the one the step left (or, for a Redo, found): a silent {@link setTests} (a
+   * host's `tests` property fed in with no step of its own) written since is newer than the
+   * step, and stays, as a value written since with no step stays under the languages commands.
    */
   private testsCommand(
     before: FormTestConfiguration | undefined,
     after: FormTestConfiguration | undefined
   ): BuilderCommand {
-    const put = (value: FormTestConfiguration | undefined): void => {
-      this.testsValue = value ? structuredClone(value) : undefined;
+    const put = (from: FormTestConfiguration | undefined, to: FormTestConfiguration | undefined): void => {
+      if (sameData(this.testsValue, from)) {
+        this.testsValue = to ? structuredClone(to) : undefined;
+      }
     };
     return {
       id: "TESTS",
-      execute: () => put(after),
-      undo: () => put(before)
+      execute: () => put(before, after),
+      undo: () => put(after, before)
     };
   }
 
@@ -2073,6 +2077,14 @@ export class BuilderController {
   public openedKinds: (() => Readonly<Record<string, string>> | undefined) | undefined;
 
   /**
+   * What the whole definition would weigh with `extraBytes` more in it, against the most a load
+   * accepts (the element's `embedBudget`). An edit that copies content into the tree (a paste, a
+   * duplicate, a replaced subtree) is refused, in words, when it would take the form past it:
+   * a form past it saves but can never be opened again. Unset, nothing is weighed.
+   */
+  public definitionBudget: ((extraBytes: number) => DefinitionBudget | undefined) | undefined;
+
+  /**
    * The `kinds` map the form saves with: an entry for every type the committed tree
    * uses that the engine does not know, naming the engine type it reads as. The base comes from
    * the component definitions' own `base` (a plugin's types), then the binding the canvas draws
@@ -2710,6 +2722,20 @@ export class BuilderController {
     for (const claimed of this.claimedIdsHook?.() ?? []) {
       if (claimed === id) {
         return `ID "${id}" is already used by ${this.claimedIdHolderHook?.(id) ?? "a page-only field of a journey"}.`;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Why a node cannot be given `id` explicitly although no node has it: it is kept off new nodes
+   * ({@link BuilderControllerOptions.reservedIds}: a deleted journey page a route may still name).
+   * Read wherever an explicit id is taken (a rename, an insert, an add), as generated ids avoid it.
+   */
+  public reservedIdError(id: string): string | undefined {
+    for (const reserved of this.reservedIdsHook?.() ?? []) {
+      if (reserved === id) {
+        return `ID "${id}" is reserved: something may still name it (a deleted page a route goes to), so a component cannot take it.`;
       }
     }
     return undefined;

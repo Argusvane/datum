@@ -257,7 +257,7 @@ export const GCDS_PDF_THEME: PdfThemeDefinition = {
       yes: { default: "Yes", locales: { fr: "Oui" } },
       no: { default: "No", locales: { fr: "Non" } },
       empty: "—",
-      pageOf: { default: "Page {{page}} of {{pages}}", locales: { fr: "Page {{page}} de {{pages}}" } },
+      pageOf: { default: "Page {{$page}} of {{$pages}}", locales: { fr: "Page {{$page}} de {{$pages}}" } },
       // gcds-label's marker and gcds-stepper's tag, in GC Design System's own words (en/fr).
       required: { default: "(required)", locales: { fr: "(obligatoire)" } },
       stepOf: { default: "Step {{n}} of {{total}}", locales: { fr: "Étape {{n}} sur {{total}}" } }

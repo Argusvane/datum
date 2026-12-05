@@ -408,9 +408,20 @@ export function commitDraft(
   releaseHeldAction(controller, componentId);
   if (nextId !== componentId) {
     // `renameId` re-seats the node and moves the selection; it emits its own change.
-    if (!renameWith(controller, componentId, nextId, edit, nextConfiguration) && edit) {
-      controller.editor.execute(edit);
-      controller.emitChange("edit");
+    if (!renameWith(controller, componentId, nextId, edit, nextConfiguration)) {
+      if (edit) {
+        controller.editor.execute(edit);
+      }
+      // The rename was refused: the draft stays with its pending id, so nothing typed is lost
+      // and the id box still says why (its other edits are saved and match the tree now).
+      const kept =
+        controller.idError !== undefined && controller.editor.componentTree().find(componentId) !== undefined;
+      if (kept) {
+        controller.drafts.set(componentId, draft);
+      }
+      if (edit || kept) {
+        controller.emitChange("edit");
+      }
     }
     return controller.idError === undefined;
   }
@@ -446,7 +457,8 @@ export function keepDraftsInStep(
     kept = true;
     if (edit.target === "rules") {
       const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
-      writeRule(rules, edit.propertyPath, edit.value);
+      // A copy, as for a setting below.
+      writeRule(rules, edit.propertyPath, structuredClone(edit.value));
       draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
     } else {
       if (!isPlainObject(draft.configuration)) {

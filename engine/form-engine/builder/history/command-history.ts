@@ -9,11 +9,17 @@ export interface BuilderCommand {
   absorb?(command: BuilderCommand): boolean;
 }
 
+/** The most undo steps a history keeps; past it the oldest step is dropped (each may hold whole snapshots). */
+export const MAX_UNDO_STEPS = 200;
+
 export class CommandHistory {
   private readonly done: BuilderCommand[] = [];
   private readonly undone: BuilderCommand[] = [];
   /** An entry below the top offered the commands run meanwhile in its place ({@link offerTo}). */
   private offered: BuilderCommand | undefined;
+
+  /** `limit`: the most steps kept on the undo side (default {@link MAX_UNDO_STEPS}). */
+  constructor(private readonly limit: number = MAX_UNDO_STEPS) {}
 
   public peekUndo(): BuilderCommand | undefined {
     return this.done[this.done.length - 1];
@@ -32,6 +38,9 @@ export class CommandHistory {
     // New commands invalidate redo history by design.
     this.undone.length = 0;
     this.done.push(command);
+    if (this.done.length > this.limit) {
+      this.done.splice(0, this.done.length - this.limit);
+    }
   }
 
   /**

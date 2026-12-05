@@ -228,3 +228,62 @@ function generatedNode(
     }
   }
 }
+
+/**
+ * The collection path of the innermost repeat or table (`pdf-repeat`, `pdf-table`) on the way from
+ * `root` along `path`: the rows a text there reads with `{{$row.<key>}}`. `undefined` outside
+ * any. `root` is a configuration or a layout's tree, as `path` starts from it.
+ */
+export function pdfRowCollectionAt(root: unknown, path: readonly PathSegment[]): string | undefined {
+  let collection: string | undefined;
+  let cursor: unknown = root;
+  const look = (value: unknown): void => {
+    if (
+      isRecord(value) &&
+      typeof value.type === "string" &&
+      PDF_BINDING_KEYS[value.type] === "collectionPath" &&
+      isRecord(value.configuration) &&
+      typeof value.configuration.collectionPath === "string"
+    ) {
+      collection = value.configuration.collectionPath;
+    }
+  };
+  look(cursor);
+  for (const segment of path) {
+    if (Array.isArray(cursor)) {
+      cursor = cursor[segment as number];
+    } else {
+      cursor = isRecord(cursor) ? cursor[segment as string] : undefined;
+    }
+    look(cursor);
+  }
+  return collection;
+}
+
+/**
+ * {@link pdfRowCollectionAt} for the node `nodeId` of the generated layout `layoutId` in
+ * `configuration`, as a translation of the node's text names it; `undefined` when there is no such
+ * node or it sits in no repeat.
+ */
+export function pdfRowCollectionOfNode(
+  configuration: PdfConfiguration | undefined,
+  layoutId: string,
+  nodeId: string
+): string | undefined {
+  const layouts = isRecord(configuration) && Array.isArray(configuration.layouts) ? configuration.layouts : [];
+  for (const layout of layouts as unknown[]) {
+    if (!isRecord(layout) || layout.id !== layoutId || layout.kind !== "generated" || !isRecord(layout.root)) {
+      continue;
+    }
+    let found: string | undefined;
+    eachPdfTreeNode(layout.root, [], (node, path) => {
+      if (found === undefined && node.id === nodeId) {
+        found = pdfRowCollectionAt(layout.root, path) ?? "";
+      }
+    });
+    if (found !== undefined) {
+      return found === "" ? undefined : found;
+    }
+  }
+  return undefined;
+}

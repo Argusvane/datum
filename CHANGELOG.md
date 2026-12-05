@@ -72,6 +72,20 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
   split across pages between lines, and the one thing that cannot split (an image or widget) warns
   `table.rowOverflow` once per document.
 
+### Changed
+
+- Every name the renderer supplies in a `{{…}}` placeholder takes a `$`: `{{$page}}`, `{{$pages}}`,
+  `{{$pageNumber}}`, `{{$pageCount}}`, `{{$rowNumber}}`, `{{$rowIndex}}`, `{{$rowCount}}`, a print slot's
+  `{{$title}}` and `{{$date}}`, and the scopes `{{$host.x}}`, `{{$receipt.x}}`, `{{$row.x}}` and `{{$ancestor.x}}`.
+  A bare name always reads a field, so a field called `page` or `host` prints its answer. An old spelling that
+  names no field is reported in the layouts overview, the print settings and the template designer, with the `$`
+  name to use. Rules and formulas keep `host.`, `row.` and `ancestor.` as they are.
+- The JSON translation exchange nests each row's translations under `translations`, so any language code works,
+  `key` included. A file exported in the old flat shape is not read.
+- XLIFF import keeps the text an `<ignorable>` holds between segments, rebuilds `<pc>` markup from
+  `equivStart`/`equivEnd` and refuses it without them, and leaves out a unit still in the `initial` state, saying
+  how many.
+
 ### Removed
 
 - Answer masking. A `password`-typed component is an ordinary text answer, shown as typed in the field, on Check
@@ -111,6 +125,32 @@ release across npm, Maven Central and PyPI. 0.1.0 and 0.2.0 are published to npm
 - A file field's `image` PDF rendition draws an upload only when its storage is the field's.
 - A `__proto__` key in a PDF style or components map, or a container whose id is `__proto__`, no longer replaces
   the result's prototype.
+
+- The builder: an open Options dialog never applies to another document; properties set before
+  `<datum-builder>` is defined are applied at upgrade; `persist-panels` set after connect shows the
+  remembered workspace; a save that returns any thenable is awaited; two builders going full-window
+  give the page its scroll back in any order; a misspelt exclusion in `features` says plainly that the list
+  now starts from nothing; the Tests panel never shows a result for an edited scenario or form as current,
+  nor offers Accept for it; Try it refuses a journey submit whose validation threw and opens its PDF in
+  a tab or downloads it, not both.
+- The builder's edits: a duplicated grid's row rules read the copy's keys; a move that changes a
+  component's data place announces the moved answers and repoints what reads them; paste, duplicate and
+  replace are held to the definition size budget, and adding a language or component past the server's caps
+  is refused in words; values written outside a draft are copied; a component is never placed in a
+  slot its parent's type does not declare; `add` refuses a reserved page id, and ids reserved for
+  deleted journey pages are refused on rename, insert and add; Undo keeps a newer silent `setTests`;
+  the root's id is refused as it is typed, and a failed commit keeps the draft; undoing an add or move
+  restores the container exactly; the undo history keeps the last 200 steps.
+- The Data and Logic workspaces: a JSON sample with many keys imports in linear time and a deep one is read to 32
+  levels with a note; the Logic model and Tests panel survive formulas with very many terms; renaming
+  a path never joins it to the next character of a formula; imported patterns the definition check would
+  refuse are left out with a note, and the inspector's Apply refuses an over-long pattern; a JSON
+  Schema `type` is read as an own key and a malformed `$ref` is reported in words; a `__proto__`
+  option value keeps its row.
+- Journeys and languages: the journey map's layout work is bounded; clearing a route's target leaves no
+  stale target behind; a tests source with lone CR line endings is followed when a language is renamed or
+  counted; a `{{$row.<key>}}` placeholder follows a row-key rename, and the template designer marks a fill
+  whose placeholder names no field.
 
 ## [0.2.0] - 2026-12-04
 

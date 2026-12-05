@@ -313,9 +313,14 @@ export interface JourneyPreviewSessionOptions {
   formIndex?: (() => JourneyFormIndex) | undefined;
 }
 
-/** What `submit()` found: the problems holding the submission back, worded for the Try panel. */
+/**
+ * What `submit()` found: the problems holding the submission back, worded for the Try panel.
+ * `unjudged` when the checks came to no verdict (they threw, the runtime was replaced while they
+ * ran, or there was none): neither problems nor a pass, so nothing goes on as submitted.
+ */
 export interface JourneySubmitOutcome {
   problems: TryCheckProblem[];
+  unjudged?: true;
 }
 
 export interface JourneyPreviewSession {
@@ -576,16 +581,21 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     });
   };
 
-  /** The journey's checks over its runtime, as a submit runs them (the fields marked); `undefined` when the runtime changed meanwhile (a restart). */
+  /**
+   * The journey's checks over its runtime, as a submit runs them (the fields marked); `undefined`
+   * when they came to no verdict: they threw (said through `onError`), or the runtime changed
+   * meanwhile (a restart).
+   */
   const blocking = async (
     target: JourneyPreviewRuntime,
     checked: JourneyPreviewRuntime = target
   ): Promise<Record<string, unknown>[] | undefined> => {
-    let found: Record<string, unknown>[] = [];
+    let found: Record<string, unknown>[];
     try {
       found = blockingErrors(await checked.validate());
     } catch (error) {
       options.onError?.(words("journey.preview.error.answers"), error);
+      return undefined;
     }
     return runtime === target ? found : undefined;
   };
@@ -940,11 +950,11 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     async submit() {
       const target = runtime;
       if (!target) {
-        return { problems: [] };
+        return { problems: [], unjudged: true };
       }
       const found = await blocking(target);
       if (found === undefined) {
-        return { problems: [] };
+        return { problems: [], unjudged: true };
       }
       if (found.length === 0) {
         say(JOURNEY_PREVIEW_SUBMIT_TEXT, target);
@@ -955,8 +965,9 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       const errorPage = errorPageOf(found, view);
       if (errorPage !== undefined && errorPage !== view?.pageId && target.goToPage) {
         await target.goToPage(errorPage, { direction: "error" }).catch(() => undefined);
+        // Replaced on the way (a restart): the checks did judge it, and held it back.
         if (runtime !== target) {
-          return { problems: [] };
+          return { problems: describe(found) };
         }
       }
       say(builderPlural("journey.preview.notSubmitted", found.length, undefined, options.text?.()), target);

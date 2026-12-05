@@ -8,7 +8,16 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { nestsPast } from "../../core/tree/nesting.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";
-import { DATA_KEY_PROPERTY, isDataScopeContainer } from "../../core/tree/data-scope.js";
+import {
+  DATA_KEY_PROPERTY,
+  buildDataPaths,
+  buildRowCollections,
+  holdsData,
+  isDataScopeContainer
+} from "../../core/tree/data-scope.js";
+import { rowKeyMoveOf } from "../formula/rename.js";
+import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
+import { sizeWords } from "../definition-budget.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
   copyTranslations,
@@ -27,14 +36,14 @@ import {
 import type { BuilderCommand } from "../history/command-history.js";
 import { canAcceptInSlot } from "../tree-editor/slot-constraints.js";
 import { slotChildren } from "../../core/tree/slots.js";
-import { followCollectionPath, dataPathProblemAfter } from "./controller-data-paths.js";
+import { followCollectionPath, dataPathProblemAfter, scratchTreeOf } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { addTarget, subtreeSlotProblem } from "./controller-placement.js";
 import { validateId } from "./controller-problems.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import { textsOf } from "./controller-texts.js";
-import { repointCopiedReferences } from "../references/rewrite-rules.js";
+import { moveRowKeysInRules, repointCopiedReferences } from "../references/rewrite-rules.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
 import type {
   AddComponentInit,
@@ -76,7 +85,11 @@ export function addNode(
   // that Submit stays last as fields are added. A named index, a
   // drop, a move, or a Submit the author changed or moved off the end places it where asked, or at the end.
   const position = index ?? beforeSeededSubmit(controller, target);
-  const clash = dataPathProblemAfter(controller, (tree) => tree.insert(node, target.parentId, target.slotId, position));
+  // The same subtree checks an insert makes: a child its slot refuses, a page id no translation could be keyed by.
+  const clash =
+    subtreeSlotProblem(controller, node) ??
+    growthProblem(controller, [node], []) ??
+    dataPathProblemAfter(controller, (tree) => tree.insert(node, target.parentId, target.slotId, position));
   if (clash) {
     controller.dropError = clash;
     controller.emitChange("edit");
@@ -144,6 +157,7 @@ export function insertComponents(
   }
   const tree = controller.editor.componentTree();
   const claimed = new Set(controller.claimedIds());
+  const copied = new Set(Object.keys(options.copiedFrom ?? {}));
   const placed = entries.map((entry) => {
     // A grid arriving with no collection binding is bound at its id before its ids and slots
     // are judged, as a load does (`normalizeRoot`).
@@ -161,6 +175,11 @@ export function insertComponents(
       }
       if (claimed.has(id)) {
         return refuseInsert(controller, controller.claimedIdError(id) as string);
+      }
+      // A duplicate's own ids were made clear of the reserved ones (`copyOf`); any other is checked.
+      const reserved = copied.has(id) ? undefined : controller.reservedIdError(id);
+      if (reserved) {
+        return refuseInsert(controller, reserved);
       }
       taken.add(id);
     }
@@ -191,6 +210,15 @@ export function insertComponents(
       translations = withPastedTranslations(controller, translations, placed[index]!.node, entry.translations);
     }
   });
+  const grown = growthProblem(
+    controller,
+    placed.map(({ node }) => node),
+    [],
+    translations
+  );
+  if (grown) {
+    return refuseInsert(controller, grown);
+  }
   const carried = translationsCommand(controller, controller.translationsValue, translations);
   if (carried) {
     commands.push(carried);
@@ -267,6 +295,11 @@ export function replaceContent(
       if (claimed.has(id)) {
         return refuseInsert(controller, controller.claimedIdError(id) as string);
       }
+      // An id the slot already holds is kept, not taken.
+      const reserved = controller.editor.componentTree().find(id) ? undefined : controller.reservedIdError(id);
+      if (reserved) {
+        return refuseInsert(controller, reserved);
+      }
       taken.add(id);
     }
   }
@@ -284,7 +317,13 @@ export function replaceContent(
     }
   }
   // Checked against an empty form, not the one being replaced: what goes may clash freely.
-  const clash = dataPathProblemAfter(controller, (scratch) => scratch.replaceChildren(root.id, nextChildren));
+  const clash =
+    dataPathProblemAfter(controller, (scratch) => scratch.replaceChildren(root.id, nextChildren)) ??
+    growthProblem(
+      controller,
+      fresh,
+      current.filter((child) => !keep.has(child.id))
+    );
   if (clash) {
     return refuseInsert(controller, clash);
   }
@@ -352,6 +391,11 @@ export function replaceComponent(
     if (claimed.has(id)) {
       return refuseInsert(controller, controller.claimedIdError(id) as string);
     }
+    // An id the replaced component already holds is kept, not taken.
+    const reserved = going.has(id) ? undefined : controller.reservedIdError(id);
+    if (reserved) {
+      return refuseInsert(controller, reserved);
+    }
     taken.add(id);
   }
   const commands: BuilderCommand[] = [
@@ -371,6 +415,7 @@ export function replaceComponent(
   }
   const problem =
     subtreeSlotProblem(controller, fresh) ??
+    growthProblem(controller, [fresh], [location.node]) ??
     dataPathProblemAfter(controller, (scratch) => {
       scratch.remove(componentId);
       scratch.insert(fresh, parentId, slotId, index);
@@ -460,6 +505,43 @@ export function pruneOwnersCommand(
   return translationsCommand(controller, controller.translationsValue, next);
 }
 
+/** UTF-8 bytes of `value`'s JSON, the way a load counts a definition. */
+function jsonBytes(value: unknown): number {
+  return value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+/**
+ * Why placing `added` where `removed` stood would take the form past the kernel's component cap
+ * (`kernelStructureLimits().components`, which a server check refuses) or past the definition
+ * budget ({@link BuilderController.definitionBudget}), in words; `undefined` when it fits. An edit
+ * that adds nothing is never refused here, so a form already past either can still be trimmed.
+ * `translations`: the map as the edit leaves it, when it carries entries in.
+ */
+export function growthProblem(
+  controller: ControllerInternals,
+  added: readonly ComponentNode[],
+  removed: readonly ComponentNode[],
+  translations?: FormTranslations
+): string | undefined {
+  const count = (nodes: readonly ComponentNode[]): number =>
+    nodes.reduce((total, node) => total + collectNodes(node).length, 0);
+  const growth = count(added) - count(removed);
+  const tree = controller.editor.componentTree();
+  const cap = kernelStructureLimits().components;
+  if (growth > 0 && tree.descendantsOf(tree.rootId()).length + growth > cap) {
+    return kernelStructureMessage("definition.tooManyComponents", cap);
+  }
+  const extra =
+    jsonBytes(added) -
+    jsonBytes(removed) +
+    (translations === undefined ? 0 : jsonBytes(translations) - jsonBytes(controller.translationsValue ?? {}));
+  const budget = extra > 0 ? controller.definitionBudget?.(extra) : undefined;
+  if (budget !== undefined && budget.size > budget.limit) {
+    return `This would make the form ${sizeWords(budget.size, "up")}, past the ${sizeWords(budget.limit, "down")} a form may weigh to be opened again.`;
+  }
+  return undefined;
+}
+
 export function refuseInsert(controller: ControllerInternals, error: string): InsertComponentsResult {
   controller.dropError = error;
   controller.emitChange("edit");
@@ -514,6 +596,58 @@ export function copyOf(
   visit(copy, true);
   // The rules read the copies, and the row fields name them: the copied section's rows hold the copies.
   repointCopiedReferences(copy, renames);
+  followCopiedRowKeys(controller, original, copy, renames);
   controller.copiedHook?.(copy, renames);
   return { node: copy, renames };
+}
+
+/**
+ * The rules in `copy` that read a row key (`row.<key>`) of a copied row field read the copy's key:
+ * a field with no data key of its own takes its row key from its id, which the copy renamed. The
+ * keys are read where the copy lands, beside `original`, in place; nothing changes when the copy
+ * cannot be placed there (the insert says why).
+ */
+function followCopiedRowKeys(
+  controller: ControllerInternals,
+  original: ComponentNode,
+  copy: ComponentNode,
+  renames: ReadonlyMap<string, string>
+): void {
+  const tree = controller.editor.componentTree();
+  const place = tree.locate(original.id);
+  if (!place?.parentId || place.slotId === undefined || place.index === undefined) {
+    return;
+  }
+  const scratch = scratchTreeOf(controller.editor.snapshot());
+  try {
+    scratch.insert(structuredClone(copy), place.parentId, place.slotId, place.index + 1);
+  } catch {
+    return;
+  }
+  const paths = buildDataPaths(scratch.getRoot());
+  const keysByCollection = new Map<string, { from: string; to: string }[]>();
+  for (const [from, to] of renames) {
+    // Only a component that stores answers is a row key (a container that scopes no data is none).
+    const copied = scratch.find(to);
+    const before = paths.get(from);
+    const after = paths.get(to);
+    const key =
+      before === undefined || after === undefined || !copied || !holdsData(copied)
+        ? undefined
+        : rowKeyMoveOf({ from: before, to: after });
+    if (key && key.from !== key.to) {
+      keysByCollection.set(key.collection, [...(keysByCollection.get(key.collection) ?? []), key]);
+    }
+  }
+  if (keysByCollection.size === 0) {
+    return;
+  }
+  const rows = buildRowCollections(scratch.getRoot());
+  for (const node of collectNodes(copy)) {
+    const collection = rows.get(node.id);
+    const keys = collection === undefined ? undefined : keysByCollection.get(collection);
+    if (keys && node.rules) {
+      node.rules = moveRowKeysInRules(node.rules, keys, []);
+    }
+  }
 }

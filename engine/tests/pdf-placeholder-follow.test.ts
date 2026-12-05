@@ -68,7 +68,7 @@ const generated = (): PdfGeneratedLayout => ({
         {
           id: "hello",
           type: "pdf-text",
-          configuration: { text: "Dear {{ firstName }}, {{lastName}} (page {{page}})" }
+          configuration: { text: "Dear {{ firstName }}, {{lastName}} (page {{$page}})" }
         },
         { id: "sig", type: "pdf-signature", configuration: { label: "Signed by {{firstName}}" } },
         {
@@ -76,7 +76,7 @@ const generated = (): PdfGeneratedLayout => ({
           type: PDF_REPEAT_COMPONENT_TYPE,
           configuration: { collectionPath: "items" },
           children: {
-            body: [{ id: "row", type: "pdf-text", configuration: { text: "{{row.firstName}} #{{rowNumber}}" } }]
+            body: [{ id: "row", type: "pdf-text", configuration: { text: "{{$row.firstName}} #{{$rowNumber}}" } }]
           }
         }
       ],
@@ -128,10 +128,10 @@ describe("a rename follows into PDF placeholders", () => {
     expect(followed.renamed).toEqual(["letter", "paper"]);
     const [letter, paper] = followed.configuration.layouts! as [PdfGeneratedLayout, PdfTemplateLayout];
     // The spacing inside the braces stays, the page token and the other field stay.
-    expect(textOf(letter, "hello")).toBe("Dear {{ givenName }}, {{lastName}} (page {{page}})");
+    expect(textOf(letter, "hello")).toBe("Dear {{ givenName }}, {{lastName}} (page {{$page}})");
     expect(textOf(letter, "sig")).toBe("Signed by {{givenName}}");
-    // `{{row.firstName}}` reads the repeat's entry by its own key, not the form's field.
-    expect(textOf(letter, "row")).toBe("{{row.firstName}} #{{rowNumber}}");
+    // `{{$row.firstName}}` reads the repeat's entry by its own key, not the form's field.
+    expect(textOf(letter, "row")).toBe("{{$row.firstName}} #{{$rowNumber}}");
     expect(paper.fields[0]!.source).toEqual({ kind: "template", text: "Hello {{givenName}} {{lastName}}" });
     expect(paper.fields[1]!.source).toEqual({ kind: "component", componentId: "lastName" });
     expect(paper.areas![0]!.source).toEqual({ kind: "template", text: "{{givenName}}" });
@@ -154,11 +154,11 @@ describe("a rename follows into PDF placeholders", () => {
     const controller = new BuilderController({ initialRoot: generated().root });
     controller.setDraftProperty("sig", "label", "Draft {{firstName}}");
     expect(followRenameInLayoutTree(controller, "firstName", "givenName")).toBe(true);
-    expect(controller.getProperty("hello", "text")).toBe("Dear {{ givenName }}, {{lastName}} (page {{page}})");
+    expect(controller.getProperty("hello", "text")).toBe("Dear {{ givenName }}, {{lastName}} (page {{$page}})");
     expect(controller.getProperty("sig", "label")).toBe("Signed by {{givenName}}");
     expect(controller.draftProperty("sig", "label")).toBe("Draft {{givenName}}");
     controller.undo();
-    expect(controller.getProperty("hello", "text")).toBe("Dear {{ firstName }}, {{lastName}} (page {{page}})");
+    expect(controller.getProperty("hello", "text")).toBe("Dear {{ firstName }}, {{lastName}} (page {{$page}})");
     expect(followRenameInLayoutTree(controller, "nobody", "somebody")).toBe(false);
   });
 
@@ -214,7 +214,7 @@ describe("a placeholder naming no field is a missing binding", () => {
     ]);
     const layout = generated();
     (layout.root.children!.body![0]!.configuration as Record<string, unknown>).text =
-      "{{applicant.email}} {{nobody.x}} {{host.role}} {{pages}}";
+      "{{applicant.email}} {{nobody.x}} {{$host.role}} {{$pages}}";
     expect(missingLayoutBindings(FORM, { layouts: [layout] })).toEqual([{ layoutId: "letter", name: "nobody" }]);
   });
 });
@@ -232,9 +232,9 @@ describe("removing a field read by a placeholder", () => {
   it('takes the placeholder out of the text with "Also remove references", keeping the rest of the words', () => {
     const cleared = withoutDependents({ root: FORM, pdf: configuration() }, "firstName");
     const [letter, paper] = cleared.pdf!.layouts! as [PdfGeneratedLayout, PdfTemplateLayout];
-    expect(textOf(letter, "hello")).toBe("Dear , {{lastName}} (page {{page}})");
+    expect(textOf(letter, "hello")).toBe("Dear , {{lastName}} (page {{$page}})");
     expect(textOf(letter, "sig")).toBe("Signed by ");
-    expect(textOf(letter, "row")).toBe("{{row.firstName}} #{{rowNumber}}");
+    expect(textOf(letter, "row")).toBe("{{$row.firstName}} #{{$rowNumber}}");
     expect(paper.fields.map((mapping) => mapping.source)).toEqual([
       { kind: "template", text: "Hello  {{lastName}}" },
       { kind: "component", componentId: "lastName" }

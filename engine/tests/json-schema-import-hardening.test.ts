@@ -122,6 +122,43 @@ describe("an imported JSON Schema's allOf expansion is bounded", () => {
   });
 });
 
+describe("hostile JSON Schema input is read in words", () => {
+  it("reads a type named after a built-in object property as unknown", () => {
+    for (const type of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      const schema = JSON.parse(`{"type":"object","properties":{"a":{"type":${JSON.stringify(type)}}}}`);
+      const child = dataModelFromJsonSchema(schema).root.children?.[0];
+      expect(child?.kind).toBe("unknown");
+    }
+  });
+
+  it("notes a $ref whose pointer cannot be decoded as a bad reference, not the engine's URI error", () => {
+    const text = JSON.stringify({
+      type: "object",
+      $defs: { a: { type: "string" } },
+      properties: { p: { $ref: "#/$defs/a%" }, q: { $ref: "#/$defs/a" } }
+    });
+    const read = readDataModelInput(text, "schema");
+    expect(read.ok).toBe(true);
+    const [p, q] = read.ok ? (read.model.root.children ?? []) : [];
+    expect(p?.notes).toEqual([
+      expect.objectContaining({
+        code: "ref-malformed",
+        level: "warning",
+        message: expect.stringContaining("#/$defs/a%")
+      })
+    ]);
+    expect(p?.notes?.[0]?.message).not.toMatch(/URI malformed/);
+    expect(q?.kind).toBe("string");
+  });
+
+  it("does not follow a $ref into the prototype of a schema object", () => {
+    const text = JSON.stringify({ type: "object", properties: { p: { $ref: "#/__proto__" } } });
+    const read = readDataModelInput(text, "schema");
+    const p = read.ok ? read.model.root.children?.[0] : undefined;
+    expect(p?.notes?.map((note) => note.code)).toEqual(["ref-missing"]);
+  });
+});
+
 /**
  * `$defs.e` is `leaf`, and `$defs.d0 … d(levels-1)` each an `allOf` of two `$ref`s to the next, the
  * last a `$ref` to `e`: every expansion of the diamond folds `leaf` in once more.
@@ -161,8 +198,9 @@ describe("an imported JSON Schema's fold stays prompt when its values are large"
     const read = readDataModelInput(text, "schema");
     expect(performance.now() - started).toBeLessThan(1000);
     const notes = read.ok ? (read.model.root.children?.[0]?.notes ?? []) : [];
-    expect(notes.map((note) => note.code)).toEqual(["parts-disagree"]);
-    expect(notes[0]!.message.length).toBeLessThan(400);
+    // The kept pattern is longer than the kernel reads, so it is left out too, its note as short.
+    expect(notes.map((note) => note.code)).toEqual(["parts-disagree", "pattern-refused"]);
+    expect(notes.every((note) => note.message.length < 400)).toBe(true);
   });
 });
 

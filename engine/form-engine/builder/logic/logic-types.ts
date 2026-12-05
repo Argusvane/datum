@@ -137,7 +137,9 @@ export interface LogicDiagnostic {
     /** A secret rule reading a field a browser-only rule may hide. */
     | "rule.secret-reads-browser-hidden"
     /** A number or true/false compared by `=` or `!=` with a choice field, whose options are text: never equal. */
-    | "choice-compared-with-non-text";
+    | "choice-compared-with-non-text"
+    /** Building the model failed, so no rule is listed (see `failedLogicModel`); the panel still paints. */
+    | "model-failed";
   /** Absent: a warning. */
   severity?: "error" | "warning" | undefined;
   message: string;

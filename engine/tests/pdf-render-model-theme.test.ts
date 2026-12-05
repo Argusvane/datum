@@ -286,7 +286,7 @@ describe("the PDF theme's own wording follows the document's language", () => {
     pdf: {
       ...GCDS_LIKE.pdf,
       texts: {
-        pageOf: { default: "Page {{page}} of {{pages}}", locales: { fr: "Page {{page}} sur {{pages}}" } },
+        pageOf: { default: "Page {{$page}} of {{$pages}}", locales: { fr: "Page {{$page}} sur {{$pages}}" } },
         attachmentDescription: { default: "Submission data", locales: { fr: "Données soumises" } },
         signatureAlt: { default: "Signature", locales: { fr: "Signature manuscrite" } }
       },

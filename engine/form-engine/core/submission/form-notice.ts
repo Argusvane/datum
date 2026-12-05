@@ -29,7 +29,7 @@ export interface FormNotice {
   details?: FormNoticeDetail[] | undefined;
   /**
    * The receipt as plain JSON (`{ reference: "GC-48213", receivedAt: "2026-03-15" }`): read by a
-   * printed form's header and footer as `{{receipt.<path>}}`, never drawn by itself. A notice
+   * printed form's header and footer as `{{$receipt.<path>}}`, never drawn by itself. A notice
    * with only `data` draws nothing on screen or on paper.
    */
   data?: Record<string, unknown> | undefined;

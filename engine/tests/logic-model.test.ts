@@ -1169,3 +1169,24 @@ describe("a rule calling a host's plugin function", () => {
     ).toBe(true);
   });
 });
+
+describe("a formula with very many terms", () => {
+  it("builds its rule without overflowing the stack: a long sum, a long call and a long in list", () => {
+    const terms = 100_000;
+    const root = form([
+      field("a", "A", { type: "number" }),
+      field("plus", "Plus", { type: "number", rules: { value: Array.from({ length: terms }, () => "a").join(" + ") } }),
+      field("summed", "Summed", {
+        type: "number",
+        rules: { value: `sum(${Array.from({ length: terms }, () => "a").join(", ")})` }
+      }),
+      field("listed", "Listed", {
+        rules: { visibleWhen: `a in (${Array.from({ length: terms }, (_, index) => index).join(", ")})` }
+      })
+    ]);
+    const model = buildLogicModel(root);
+    expect(ruleById(model.rules, "form:plus:value").reads).toEqual(["a"]);
+    expect(ruleById(model.rules, "form:summed:value").reads).toEqual(["a"]);
+    expect(ruleById(model.rules, "form:listed:visibleWhen").reads).toEqual(["a"]);
+  });
+});
