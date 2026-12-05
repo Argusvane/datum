@@ -363,6 +363,9 @@ const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => 
  * draws. `null` drops a field without a report. A field no built-in reads is kept as given, for a
  * plugin's rendition to read.
  */
+/** Keys that name an object's prototype machinery, never a style field or a component type. */
+const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
 export function readPdfComponentStyle(
   value: unknown,
   report?: (key: string, expected: string) => void
@@ -372,6 +375,10 @@ export function readPdfComponentStyle(
   }
   const out: Record<string, unknown> = {};
   for (const [key, given] of Object.entries(value)) {
+    if (PROTOTYPE_KEYS.has(key)) {
+      // Never a style field: written to a plain object, it would replace the result's prototype.
+      continue;
+    }
     const field = Object.prototype.hasOwnProperty.call(STYLE_FIELDS, key)
       ? STYLE_FIELDS[key as keyof PdfComponentStyle]
       : undefined;
@@ -410,7 +417,7 @@ export function mergeComponents(
     return components;
   }
   for (const [type, choice] of Object.entries(over)) {
-    if (!isRecord(choice)) {
+    if (!isRecord(choice) || PROTOTYPE_KEYS.has(type)) {
       continue;
     }
     const entry: PdfThemeComponentChoice = {};

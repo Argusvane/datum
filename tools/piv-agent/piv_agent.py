@@ -7,7 +7,8 @@ A browser cannot talk to a smart card, so this small process runs on the person'
 computer, bound to the loopback interface, and does the one thing the page cannot: it holds
 the PIV session, asks for the PIN in a native dialog, and signs the bytes the PDF kernel hands
 over. The page never sees the PIN and the agent never sees the PDF — only the DER signed
-attributes (`toBeSigned`) travel over 127.0.0.1, and the value comes back.
+attributes (`toBeSigned`) travel over 127.0.0.1, and the value comes back. The agent checks
+that they are signed attributes, and shows the PDF digest they carry, before it asks the PIN.
 
 The same holds for a certificate the person keeps in a file — a PKCS#12 (`.p12` / `.pfx`) as
 a CA, Keychain or Windows export it, or a PEM key with its PEM certificate: the key is used
@@ -17,9 +18,12 @@ or for a plain confirmation when the file has none, before anything is signed.
 
 Threat model, in one breath: only listed web origins may talk to the agent (the `Origin`
 header is checked on every request, including preflights); it listens on 127.0.0.1 only;
-one signature at a time; the dialog names the origin, the document and the certificate,
-so the person always knows what they are signing; the PIN or passphrase is never stored or
-logged.
+it signs only a CMS SignedAttributes set carrying a contentType of id-data and the PDF's
+messageDigest, and refuses any other bytes before the PIN is asked, so an allowed page (or a
+script injected into one) cannot turn the key into a general signing oracle; one signature at
+a time; the dialog shows the origin, the certificate and the PDF digest it read out of the
+signed attributes, and labels the page's title and statement as the page's own words; the
+PIN or passphrase is never stored or logged.
 
 Runs on Yubico's own `yubikey-manager` package (`pip install yubikey-manager`) and nothing else
 outside the standard library. A certificate file alone needs only PyCA `cryptography`, which
@@ -45,7 +49,6 @@ from __future__ import annotations
 import argparse
 import base64
 import getpass
-import hashlib
 import json
 import os
 import shutil
@@ -53,6 +56,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -211,6 +215,182 @@ def unb64(text: Any, what: str) -> bytes:
         raise AgentError("bad_request", "%s is not valid base64" % what)
 
 
+# --- what the agent agrees to sign ---------------------------------------------------------------
+#
+# The agent signs only a CMS `SignedAttributes` set (RFC 5652 §5.4): the bytes the PDF kernel
+# hands over are `SET OF Attribute`, re-tagged from the SignerInfo's `[0] IMPLICIT`, carrying the
+# PDF's digest in `messageDigest`. Anything else — a raw hash, a JWT, a TLS handshake, another
+# CMS content type — is refused before the PIN is asked, so an allowed page (or a script injected
+# into one) cannot use the key as a general signing oracle. The reader below is a strict DER
+# reader for exactly that shape; the attribute values other than contentType and messageDigest
+# are checked only for being well-formed TLVs.
+
+OID_CONTENT_TYPE = "1.2.840.113549.1.9.3"
+OID_MESSAGE_DIGEST = "1.2.840.113549.1.9.4"
+OID_DATA = "1.2.840.113549.1.7.1"
+# messageDigest lengths -> the digest they are; and the digest an algorithm id names -> its length.
+DIGEST_NAMES = {32: "SHA-256", 48: "SHA-384", 64: "SHA-512"}
+ALGORITHM_DIGEST_LENGTHS = {"SHA256": 32, "SHA384": 48, "SHA512": 64}
+TAG_OCTET_STRING = 0x04
+TAG_OID = 0x06
+TAG_SEQUENCE = 0x30
+TAG_SET = 0x31
+
+
+class DerError(ValueError):
+    """`toBeSigned` is not strict DER of the shape the agent signs."""
+
+
+def _der_tlv(data: bytes, offset: int, end: int) -> tuple[int, int, int]:
+    """`(tag, content_start, content_end)` of the TLV at `offset`: a one-byte tag, a definite
+    length in its shortest form, the content inside `end`."""
+    if offset >= end:
+        raise DerError("it ends where a tag should be")
+    tag = data[offset]
+    if tag & 0x1F == 0x1F:
+        raise DerError("it uses a multi-byte tag")
+    if offset + 1 >= end:
+        raise DerError("it ends where a length should be")
+    first = data[offset + 1]
+    position = offset + 2
+    if first < 0x80:
+        length = first
+    elif first == 0x80:
+        raise DerError("it uses an indefinite length, which DER forbids")
+    else:
+        count = first & 0x7F
+        if count > 4 or position + count > end:
+            raise DerError("a length runs past the data")
+        length_bytes = data[position : position + count]
+        length = int.from_bytes(length_bytes, "big")
+        if length_bytes[0] == 0 or length < 0x80:
+            raise DerError("a length is not in its shortest form, which DER requires")
+        position += count
+    if length > end - position:
+        raise DerError("a length runs past the data")
+    return tag, position, position + length
+
+
+def _der_children(data: bytes, start: int, end: int) -> list[tuple[int, int, int, int]]:
+    """Every TLV between `start` and `end`, back to back, as `(tag, content_start, content_end, tlv_start)`."""
+    found = []
+    offset = start
+    while offset < end:
+        tag, content_start, content_end = _der_tlv(data, offset, end)
+        found.append((tag, content_start, content_end, offset))
+        offset = content_end
+    return found
+
+
+def _der_oid(content: bytes) -> str:
+    """An OBJECT IDENTIFIER's content as dotted text; refuses an empty, cut or padded one."""
+    if not content or content[-1] & 0x80:
+        raise DerError("an object identifier is cut short")
+    parts: list[int] = []
+    value = 0
+    fresh = True
+    for byte in content:
+        if fresh and byte == 0x80:
+            raise DerError("an object identifier is not in its shortest form")
+        value = (value << 7) | (byte & 0x7F)
+        fresh = not byte & 0x80
+        if fresh:
+            parts.append(value)
+            value = 0
+    first = parts[0]
+    head = [0, first] if first < 40 else [1, first - 40] if first < 80 else [2, first - 80]
+    return ".".join(str(part) for part in head + parts[1:])
+
+
+@dataclass(frozen=True)
+class SignedAttributesView:
+    """What the agent read out of `toBeSigned`: the PDF's digest, and the attribute types present."""
+
+    message_digest: bytes
+    attribute_types: tuple[str, ...]
+
+    @property
+    def digest_name(self) -> str:
+        return DIGEST_NAMES[len(self.message_digest)]
+
+
+def parse_signed_attributes(data: bytes) -> SignedAttributesView:
+    """
+    `toBeSigned` as CMS `SignedAttributes`, or `bad_request`: one DER `SET` (0x31) and nothing
+    after it; each element `Attribute ::= SEQUENCE { attrType OID, attrValues SET OF value }`
+    with at least one value; no attribute type twice; exactly one contentType, whose one value
+    is id-data (a PDF signature's detached content), and exactly one messageDigest, whose one
+    value is an OCTET STRING of 32, 48 or 64 bytes (SHA-256, -384, -512). Other attributes
+    (signing-certificate-v2, signingTime, commitment-type, …) are allowed.
+    """
+    try:
+        return _parse_signed_attributes(data)
+    except DerError as error:
+        raise AgentError(
+            "bad_request",
+            "toBeSigned is not the CMS signed attributes of a PDF signature (%s); the agent signs nothing else" % error,
+        )
+
+
+def _parse_signed_attributes(data: bytes) -> SignedAttributesView:
+    tag, start, end = _der_tlv(data, 0, len(data))
+    if tag != TAG_SET:
+        raise DerError("it is not a DER SET (tag 0x31) of attributes")
+    if end != len(data):
+        raise DerError("bytes follow the SET")
+    values_by_type: dict[str, list[tuple[int, int, int]]] = {}
+    order: list[str] = []
+    for element_tag, element_start, element_end, _ in _der_children(data, start, end):
+        if element_tag != TAG_SEQUENCE:
+            raise DerError("an element of the SET is not an Attribute SEQUENCE")
+        fields = _der_children(data, element_start, element_end)
+        if len(fields) != 2 or fields[0][0] != TAG_OID or fields[1][0] != TAG_SET:
+            raise DerError("an Attribute is not SEQUENCE { OBJECT IDENTIFIER, SET OF value }")
+        attr_type = _der_oid(data[fields[0][1] : fields[0][2]])
+        if attr_type in values_by_type:
+            raise DerError("the attribute %s appears twice" % attr_type)
+        values = [
+            (value_tag, value_start, value_end)
+            for value_tag, value_start, value_end, _ in _der_children(data, fields[1][1], fields[1][2])
+        ]
+        if not values:
+            raise DerError("the attribute %s has no value" % attr_type)
+        values_by_type[attr_type] = values
+        order.append(attr_type)
+
+    content_type = values_by_type.get(OID_CONTENT_TYPE)
+    if content_type is None:
+        raise DerError("it has no contentType attribute")
+    if len(content_type) != 1 or content_type[0][0] != TAG_OID:
+        raise DerError("its contentType is not one object identifier")
+    content_type_oid = _der_oid(data[content_type[0][1] : content_type[0][2]])
+    if content_type_oid != OID_DATA:
+        raise DerError("its contentType is %s, not id-data (%s)" % (content_type_oid, OID_DATA))
+
+    message_digest = values_by_type.get(OID_MESSAGE_DIGEST)
+    if message_digest is None:
+        raise DerError("it has no messageDigest attribute")
+    if len(message_digest) != 1 or message_digest[0][0] != TAG_OCTET_STRING:
+        raise DerError("its messageDigest is not one OCTET STRING")
+    digest = data[message_digest[0][1] : message_digest[0][2]]
+    if len(digest) not in DIGEST_NAMES:
+        raise DerError(
+            "its messageDigest is %d bytes, not a SHA-256, SHA-384 or SHA-512 digest (32, 48 or 64)" % len(digest)
+        )
+    return SignedAttributesView(message_digest=bytes(digest), attribute_types=tuple(order))
+
+
+def check_digest_matches_algorithm(view: SignedAttributesView, algorithm: str) -> None:
+    """The messageDigest must be as long as the digest the signature algorithm names (`…-SHA256` → 32 bytes)."""
+    expected = ALGORITHM_DIGEST_LENGTHS.get(algorithm.rsplit("-", 1)[-1])
+    if expected is not None and len(view.message_digest) != expected:
+        raise AgentError(
+            "bad_request",
+            "toBeSigned carries a %d-byte messageDigest, but %s digests with %s (%d bytes)"
+            % (len(view.message_digest), algorithm, DIGEST_NAMES[expected], expected),
+        )
+
+
 # --- the PIN prompt ------------------------------------------------------------------------------
 
 
@@ -235,35 +415,62 @@ def dialog_title(entry: dict) -> str:
     return FILE_DIALOG_TITLE if is_file_entry(entry) else DIALOG_TITLE
 
 
-def prompt_text(origin: str, context: dict, entry: dict, digest_prefix: str) -> str:
-    """What the dialog says: who is asking, what is being signed, with which certificate."""
-    lines = ["%s asks you to sign a PDF." % (origin or "A page on this computer"), ""]
-    title = context.get("title")
-    document_id = context.get("documentId")
-    field_name = context.get("field")
-    if isinstance(title, str) and title:
-        lines.append("Document: %s" % title)
-    if isinstance(document_id, str) and document_id:
-        lines.append("Id: %s" % document_id)
-    if isinstance(field_name, str) and field_name:
-        lines.append("Signature field: %s" % field_name)
-    reason = context.get("reason")
-    if isinstance(reason, str) and reason.strip():
-        # What the page says the person is affirming — the signature's reason or commitment
-        # statement — so the dialog shows the statement the key is about to sign.
-        lines.extend(["", "You are signing: %s" % reason.strip()[:500], ""])
+def grouped_hex(data: bytes, group: int = 4, per_line: int = 4) -> list[str]:
+    """`data` as hex in groups of `group` bytes, `per_line` groups a line — easy to read out and compare."""
+    text = data.hex()
+    groups = [text[i : i + group * 2] for i in range(0, len(text), group * 2)]
+    return [" ".join(groups[i : i + per_line]) for i in range(0, len(groups), per_line)]
+
+
+def one_line(value: Any, limit: int) -> str | None:
+    """A page-supplied string flattened to one line — control characters, bidi overrides and line
+    breaks become spaces — so it cannot draw lines of its own into the dialog."""
+    if not isinstance(value, str):
+        return None
+    flat = "".join(" " if ch.isspace() or unicodedata.category(ch).startswith("C") else ch for ch in value)
+    flat = " ".join(flat.split())
+    if not flat:
+        return None
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def prompt_text(origin: str, context: dict, entry: dict, signed: SignedAttributesView) -> str:
+    """
+    What the dialog says. The agent vouches for the origin, the certificate and the PDF digest it
+    read out of the signed attributes; the title, id, field and statement are the page's own words,
+    shown under a heading that says so.
+    """
+    who = origin or "A page on this computer"
+    lines = ["%s asks you to sign a PDF." % who, ""]
+    lines.append("PDF digest (%s) — what this signature covers:" % signed.digest_name)
+    lines.extend("    %s" % line for line in grouped_hex(signed.message_digest))
+    lines.append("")
     name = entry.get("subjectCommonName") or entry.get("subject")
     if is_file_entry(entry):
         file_name = entry.get("file") or "the certificate file"
         lines.append("Certificate: %s (file %s)" % (name, file_name))
-        lines.append("Digest: %s…" % digest_prefix)
+    else:
+        lines.append("Certificate: %s (slot %s)" % (name, entry["slot"]))
+    supplied = [
+        (label, one_line(context.get(key), limit))
+        for label, key, limit in [
+            ("Document", "title", 200),
+            ("Id", "documentId", 200),
+            ("Signature field", "field", 200),
+            # What the page says the person is affirming — the signature's reason or commitment statement.
+            ("Statement", "reason", 500),
+        ]
+    ]
+    supplied = [(label, value) for label, value in supplied if value]
+    if supplied:
+        lines.extend(["", "As described by %s (not checked by the agent):" % (origin or "the page")])
+        lines.extend("    %s: %s" % (label, value) for label, value in supplied)
+    if is_file_entry(entry):
         if needs_secret(entry):
             lines.extend(["", "Enter the passphrase of %s to sign." % file_name])
         else:
             lines.extend(["", "Click Sign to sign with %s." % file_name])
     else:
-        lines.append("Certificate: %s (slot %s)" % (name, entry["slot"]))
-        lines.append("Digest: %s…" % digest_prefix)
         lines.extend(["", "Enter the PIV PIN to sign."])
     return "\n".join(lines)
 
@@ -293,29 +500,29 @@ $form = New-Object System.Windows.Forms.Form
 $form.Text = $env:DATUM_PIN_TITLE
 $form.TopMost = $true
 $form.StartPosition = 'CenterScreen'
-$form.Width = 520
-$form.Height = 330
+$form.Width = 560
+$form.Height = 440
 $form.FormBorderStyle = 'FixedDialog'
 $label = New-Object System.Windows.Forms.Label
 $label.Text = $env:DATUM_PIN_PROMPT
 $label.Left = 16
 $label.Top = 12
-$label.Width = 480
-$label.Height = 190
+$label.Width = 520
+$label.Height = 300
 $box = New-Object System.Windows.Forms.TextBox
 $box.UseSystemPasswordChar = $true
 $box.Left = 16
-$box.Top = 208
-$box.Width = 480
+$box.Top = 318
+$box.Width = 520
 $ok = New-Object System.Windows.Forms.Button
 $ok.Text = 'Sign'
-$ok.Left = 320
-$ok.Top = 246
+$ok.Left = 360
+$ok.Top = 356
 $ok.DialogResult = 'OK'
 $cancel = New-Object System.Windows.Forms.Button
 $cancel.Text = 'Cancel'
-$cancel.Left = 410
-$cancel.Top = 246
+$cancel.Left = 450
+$cancel.Top = 356
 $cancel.DialogResult = 'Cancel'
 $form.Controls.AddRange(@($label, $box, $ok, $cancel))
 $form.AcceptButton = $ok
@@ -330,24 +537,24 @@ $form = New-Object System.Windows.Forms.Form
 $form.Text = $env:DATUM_PIN_TITLE
 $form.TopMost = $true
 $form.StartPosition = 'CenterScreen'
-$form.Width = 520
-$form.Height = 300
+$form.Width = 560
+$form.Height = 410
 $form.FormBorderStyle = 'FixedDialog'
 $label = New-Object System.Windows.Forms.Label
 $label.Text = $env:DATUM_PIN_PROMPT
 $label.Left = 16
 $label.Top = 12
-$label.Width = 480
-$label.Height = 190
+$label.Width = 520
+$label.Height = 300
 $ok = New-Object System.Windows.Forms.Button
 $ok.Text = 'Sign'
-$ok.Left = 320
-$ok.Top = 214
+$ok.Left = 360
+$ok.Top = 324
 $ok.DialogResult = 'OK'
 $cancel = New-Object System.Windows.Forms.Button
 $cancel.Text = 'Cancel'
-$cancel.Left = 410
-$cancel.Top = 214
+$cancel.Left = 450
+$cancel.Top = 324
 $cancel.DialogResult = 'Cancel'
 $form.Controls.AddRange(@($label, $ok, $cancel))
 $form.AcceptButton = $ok
@@ -942,6 +1149,8 @@ class Agent:
             )
         slot = slot.lower()
         message = unb64(body.get("toBeSigned"), "toBeSigned")
+        # Before the card is touched or the PIN asked: the agent signs CMS signed attributes, nothing else.
+        signed = parse_signed_attributes(message)
         context = body.get("context") if isinstance(body.get("context"), dict) else {}
         entry = next((item for item in self.backend.inventory().get("certificates", []) if item["slot"] == slot), None)
         if entry is None:
@@ -956,6 +1165,7 @@ class Agent:
                 "algorithm_mismatch",
                 "The certificate in slot %s signs with %s, not %s" % (slot, entry["algorithm"], algorithm),
             )
+        check_digest_matches_algorithm(signed, entry["algorithm"])
         if not self.signing.acquire(blocking=False):
             raise AgentError("busy", "Another signature is waiting for the PIN; finish or cancel it first")
         try:
@@ -966,8 +1176,7 @@ class Agent:
                     "The PIN is blocked; unblock it with the PUK (ykman piv access unblock-pin)",
                     attemptsRemaining=0,
                 )
-            digest_prefix = hashlib.sha256(message).hexdigest()[:12]
-            text = prompt_text(origin, context, entry, digest_prefix)
+            text = prompt_text(origin, context, entry, signed)
             title = dialog_title(entry)
             # The dialog is the consent boundary for every signature: a PIN or passphrase when the
             # key has one, a plain Sign / Cancel when a certificate file has none.

@@ -633,7 +633,7 @@ describe("journey kernel: a hidden answer that is still submitted keeps its form
   const forged = {
     by_email: false,
     email: "x".repeat(5000),
-    upload: { storage: "inline", name: "evil.exe", type: "application/x-msdownload", size: 999999999 },
+    upload: { storage: "base64", name: "evil.exe", type: "application/x-msdownload", size: 999999999 },
     cleared: "far too long",
     excluded: "far too long"
   };
@@ -652,7 +652,7 @@ describe("journey kernel: a hidden answer that is still submitted keeps its form
     const wrongType = runKernel(
       {
         formId: "f",
-        values: { by_email: false, upload: { storage: "inline", name: "a.exe", type: "x/y", size: 10 } },
+        values: { by_email: false, upload: { storage: "base64", name: "a.exe", type: "x/y", size: 10 } },
         locale: "en",
         form
       },

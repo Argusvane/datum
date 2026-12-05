@@ -775,9 +775,11 @@ const ANSWER_SHAPE_CODES: ReadonlySet<string> = new Set([
   "number",
   "date",
   "text",
+  "checkbox",
   "file",
   "fileSize",
-  "file.sizeMismatch"
+  "file.sizeMismatch",
+  "file.storage"
 ]);
 
 /**

@@ -10,6 +10,7 @@ import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { printAnswerText } from "./answer-text.js";
+import { scalarText } from "../core/scalar-text.js";
 import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model-types.js";
 import { asRecord } from "../../core/util/values.js";
 import { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES } from "../core/answer-mask.js";
@@ -198,6 +199,12 @@ export interface FieldContext {
 
 export { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES };
 
+/** A checkbox entry that is not a string, as its text when it has a plain one; nothing otherwise. */
+function scalarOrNothing(entry: unknown): string[] {
+  const text = scalarText(entry);
+  return text === "" ? [] : [text];
+}
+
 /** The base types print draws no field for: nothing to answer on paper (a button, a picture), or not covered yet (a signature). */
 const NOT_PRINTED: ReadonlySet<string> = new Set(["button", "button-group", "image", "signature", "pdf-signature"]);
 
@@ -248,7 +255,8 @@ export function fieldOf(
       break;
     case "checkboxes": {
       const picked = Array.isArray(value)
-        ? new Set(value.map((entry) => String(entry)))
+        ? // An entry that is not text (a hostile record with its own `toString`) is no pick, never a throw.
+          new Set(value.flatMap((entry) => (typeof entry === "string" ? [entry] : scalarOrNothing(entry))))
         : value && typeof value === "object"
           ? new Set(Object.entries(value as Record<string, unknown>).flatMap(([key, on]) => (on === true ? [key] : [])))
           : new Set<string>();

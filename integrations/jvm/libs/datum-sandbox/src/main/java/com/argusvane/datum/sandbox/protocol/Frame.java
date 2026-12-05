@@ -60,6 +60,11 @@ public final class Frame {
         }
         int startedEnd = startedAt + started.length;
         int from = beginAt + begin.length;
+        // The markers may share their `@@` (`…:begin@@datum:…:end@@`): each counts once and the order holds, but the
+        // end starts inside the begin, so there is no frame between them.
+        if (from > endAt || startedEnd > beginAt) {
+            return null;
+        }
         if (!blank(stdout, 0, startedAt)
                 || !blank(stdout, startedEnd, beginAt)
                 || !blank(stdout, endAt + end.length, stdout.limit())) {

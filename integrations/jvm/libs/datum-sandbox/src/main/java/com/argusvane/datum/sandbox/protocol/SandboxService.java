@@ -403,6 +403,9 @@ public final class SandboxService implements Sandbox {
     /**
      * A tiny run proving the runtime works: one required field left empty must give exactly one
      * {@code required} error for it; the warm-up runs it.
+     *
+     * @throws SandboxException {@link Reason#BUSY} when every slot stayed taken, or {@link Reason#INTERRUPTED}: nothing
+     *     was judged, so it is no answer about the runtime, and a recheck under load must not read it as a wrong verdict
      */
     @Override
     public Smoke smoke() {
@@ -428,9 +431,20 @@ public final class SandboxService implements Sandbox {
                     ok
                             ? "The sandbox answered as expected."
                             : "The sandbox answered, but not with the expected verdict.");
-        } catch (SandboxException | ProgramUnavailableException e) {
+        } catch (SandboxException e) {
+            if (nothingJudged(e)) {
+                throw e;
+            }
+            return new Smoke(false, 0.0, e.getMessage());
+        } catch (ProgramUnavailableException e) {
             return new Smoke(false, 0.0, e.getMessage());
         }
+    }
+
+    /** Whether a failure says only that no run took place (every slot taken, or the wait interrupted). */
+    public static boolean nothingJudged(RuntimeException e) {
+        return e instanceof SandboxException failure
+                && (failure.reason() == Reason.BUSY || failure.reason() == Reason.INTERRUPTED);
     }
 
     /**
@@ -618,10 +632,11 @@ public final class SandboxService implements Sandbox {
     }
 
     /**
-     * The depth guard over a validation context: the context's form as the definition's root, and its journey as
-     * the one journey, then its values and its document held to {@link DefinitionDepth#MAX_DOCUMENT_DEPTH}, measured
-     * before the guest starts. The submission routes hold the document to that depth before a context is built; an
-     * application that builds its own context is held to it here.
+     * The depth guard over a validation context: the context's form as the definition's root, and its journey in every
+     * shape the kernel reads (one journey {@code {pages}}, the wrapper {@code {journeys: [...]}} or the list), then its
+     * values and its document held to {@link DefinitionDepth#MAX_DOCUMENT_DEPTH}, measured before the guest starts. The
+     * submission routes hold the document to that depth before a context is built; an application that builds its own
+     * context is held to it here. The FastAPI host's {@code assert_context_shallow} reads the journey the same way.
      */
     static void assertShallow(ObjectNode context) {
         DefinitionDepth.assertDocumentDepth(context.get("values"), "values");
@@ -633,13 +648,25 @@ public final class SandboxService implements Sandbox {
             definition.set("root", form);
         }
         JsonNode journey = context.get("journey");
-        if (journey != null && journey.isObject()) {
+        if (journey != null && (journey.isObject() || journey.isArray())) {
             DefinitionDepth.assertRawDepth(journey, "journey");
             ObjectNode journeys = JsonNodeFactory.instance.objectNode();
-            journeys.set("journeys", JsonNodeFactory.instance.arrayNode().add(journey));
+            journeys.set("journeys", journeysOf(journey));
             definition.set("journey", journeys);
         }
         DefinitionDepth.assertComponentDepth(definition);
+    }
+
+    /** A context's journey as the list of journeys: the list itself, a wrapper's non-empty {@code journeys}, or the one journey. */
+    private static ArrayNode journeysOf(JsonNode journey) {
+        if (journey.isArray()) {
+            return (ArrayNode) journey;
+        }
+        JsonNode wrapped = journey.get("journeys");
+        if (wrapped != null && wrapped.isArray() && !wrapped.isEmpty()) {
+            return (ArrayNode) wrapped;
+        }
+        return JsonNodeFactory.instance.arrayNode().add(journey);
     }
 
     private void forwardLog(ObjectNode context, ObjectNode outcome) {

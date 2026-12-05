@@ -92,10 +92,21 @@ describe("SubmissionService: number and date answers", () => {
     }
   });
 
-  it("accepts numeric strings and real dates, both ways, keeping the answers as sent", async () => {
+  it("refuses a numeral sent as text on a number field, both ways", async () => {
     for (const [label, validator] of await validators()) {
       const service = await serviceFor(FORM, validator);
-      for (const members of ["3", " 4 ", 5]) {
+      for (const members of ["3", " 4 ", "1e400"]) {
+        const document = envelopeOf(FORM, { members, moved_in: "2024-02-29" });
+        const verdict = await service.validate({ document });
+        expect(codes(verdict.errors), `${label} ${members}`).toEqual(["members:number"]);
+      }
+    }
+  });
+
+  it("accepts numbers and real dates, both ways, keeping the answers as sent", async () => {
+    for (const [label, validator] of await validators()) {
+      const service = await serviceFor(FORM, validator);
+      for (const members of [3, 4.5, 5]) {
         const document = envelopeOf(FORM, { members, moved_in: "2024-02-29" });
         expect(await service.validate({ document }), `${label} ${String(members)}`).toEqual({
           accepted: true,
@@ -178,7 +189,7 @@ describe("SubmissionService: the gate gaps", () => {
       }
     }
   };
-  const png = { storage: "inline", name: "a.png", type: "image/png", size: 10 };
+  const png = { storage: "base64", name: "a.png", type: "image/png", size: 10 };
 
   it("refuses what the browser's controls never send, both ways, in validate and receive", async () => {
     for (const [label, validator] of await validators()) {

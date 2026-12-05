@@ -250,7 +250,8 @@ A program is pinned to an interface version; a host refuses a program or a defin
 
 ## What is checked
 
-- **Shape**: every answer belongs to a component of the definition, with the type that component declares. Reserved ids are refused. Unknown keys are removed by default; a host can keep them or refuse them with `unknownFields`.
+- **Shape**: every answer belongs to a component of the definition, with the type that component declares. Reserved ids are refused. Unknown keys are removed by default; a host can keep them or refuse them with `unknownFields`. A number field's answer is a JSON number (a numeral sent as text, such as `"12"`, is refused with `number`), a lone checkbox's is `true` or `false` (`checkbox`), and a file's attachments name the storage the field takes (`file.storage`).
+- **Locked answers**: an answer on a disabled or read-only field (by its configuration, its rules or an ancestor's) must be the field's default, since the person could not change it. The server refuses one that is not with `field.locked`, or puts the default back under `lockedAnswers: "reset"`. Only a default the server can work out is checked: a literal, or one reading `host.` (with the host context) or the day. A field the host prefills and locks should take its default from `host.`; one with no default, one inside a repeating section, or one whose default reads other answers is not checked. The browser never lets the person change such a field, so this check is the server's alone.
 - **Rules**: required, shown and hidden, calculated values and option lists are re-derived from the answers, never trusted from the page.
 - **Constraints**: length, range, pattern, choice sets, file budgets. A pattern that could run away is refused unless the host allows it.
 - **Journeys**: the pages a person passed through must form a valid path for the answers given.

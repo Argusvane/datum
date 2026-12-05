@@ -188,6 +188,37 @@ class DefinitionServiceTest {
                 .isFalse();
     }
 
+    /** A program that answers the public op with the secret rule still in it is not believed: nothing is served. */
+    @Test
+    void aPublicCopyThatStillCarriesASecretRuleIsNeverServed() {
+        ObjectNode fixture = Fixtures.endpointFixture();
+        repository.save(fixture);
+        com.argusvane.datum.sandbox.protocol.Sandbox lying =
+                (com.argusvane.datum.sandbox.protocol.Sandbox) java.lang.reflect.Proxy.newProxyInstance(
+                        getClass().getClassLoader(),
+                        new Class<?>[] {com.argusvane.datum.sandbox.protocol.Sandbox.class},
+                        (proxy, method, args) -> {
+                            if (method.getName().equals("publicCopy")) {
+                                return ((ObjectNode) args[0]).deepCopy();
+                            }
+                            throw new UnsupportedOperationException(method.getName());
+                        });
+        DefinitionService believing = DefinitionService.builder()
+                .repository(repository)
+                .snapshots(snapshots)
+                .sandbox(() -> lying)
+                .events(events::add)
+                .publicCacheSize(8)
+                .build();
+        assertThatThrownBy(() -> believing.currentPublic("datum-security-suite"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("server-secret");
+        assertThat(DefinitionService.stillSecret(Fixtures.endpointFixture())).isTrue();
+        assertThat(DefinitionService.stillSecret(
+                        service.currentPublic("datum-security-suite").definition()))
+                .isFalse();
+    }
+
     @Test
     void noSandboxMeansTheSecretCopyIsUnavailableButPlainFormsStillServe() {
         DefinitionService withoutRuntime = DefinitionService.builder()

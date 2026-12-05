@@ -168,6 +168,8 @@ export interface PresentationGridRow {
    * output carries no entry keys.
    */
   key: string;
+  /** The entry's own stable key in its collection (`runtime.entryKeys`), when the output carries one. */
+  rowKey?: string;
   label: string;
   cells: PresentationGridCell[];
   /** The row buttons that can be pressed now (the grid offers them, the bounds allow, nothing is locked). */

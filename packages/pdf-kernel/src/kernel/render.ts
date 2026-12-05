@@ -48,6 +48,46 @@ function jpegIsCmyk(bytes: Uint8Array): boolean {
   return false;
 }
 
+/** The most pixels one image may have: decoded, pdf-lib holds four bytes a pixel and more. */
+export const IMAGE_PIXEL_CAP = 25_000_000;
+/** The most pixels all of a document's images may have together. */
+export const IMAGE_PIXEL_BUDGET = 100_000_000;
+
+/**
+ * An image's width and height read from its header, before anything is decoded: a PNG's IHDR, a
+ * JPEG's first frame header (SOFn). `undefined` when the header cannot be found.
+ */
+export function imageDimensions(bytes: Uint8Array, type: string): { width: number; height: number } | undefined {
+  if (type === "image/png") {
+    // Signature (8), then the IHDR chunk: length (4), "IHDR" (4), width (4), height (4).
+    const ihdr = [0x49, 0x48, 0x44, 0x52];
+    if (bytes.length < 24 || !ihdr.every((byte, i) => bytes[12 + i] === byte)) {
+      return undefined;
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (type === "image/jpeg") {
+    let offset = 2;
+    while (offset + 8 < bytes.length && bytes[offset] === 0xff) {
+      const marker = bytes[offset + 1]!;
+      if (marker === 0xff) {
+        offset += 1;
+        continue;
+      }
+      const length = (bytes[offset + 2]! << 8) | bytes[offset + 3]!;
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return {
+          height: (bytes[offset + 5]! << 8) | bytes[offset + 6]!,
+          width: (bytes[offset + 7]! << 8) | bytes[offset + 8]!
+        };
+      }
+      offset += 2 + length;
+    }
+  }
+  return undefined;
+}
+
 async function embedImages(
   pdf: PDFDocument,
   document: PdfDocument,
@@ -56,6 +96,7 @@ async function embedImages(
 ): Promise<{ images: Map<string, PDFImage>; sizes: Map<string, { width: number; height: number }> }> {
   const images = new Map<string, PDFImage>();
   const sizes = new Map<string, { width: number; height: number }>();
+  let pixels = 0;
   for (const [id, resource] of Object.entries(document.resources.images)) {
     if ("url" in resource) {
       warnings.push({
@@ -65,6 +106,21 @@ async function embedImages(
       continue;
     }
     try {
+      // The size is read from the header and checked before anything is decoded: a picture of a
+      // few kilobytes can stand for gigabytes of pixels.
+      const header = imageDimensions(base64ToBytes(resource.data), resource.type);
+      const area = header ? header.width * header.height : 0;
+      if (header && (area > IMAGE_PIXEL_CAP || pixels + area > IMAGE_PIXEL_BUDGET)) {
+        warnings.push({
+          code: "image.invalid",
+          message:
+            area > IMAGE_PIXEL_CAP
+              ? `Image "${id}" is ${header.width} × ${header.height} pixels, more than the ${IMAGE_PIXEL_CAP} one image may have; it was left out.`
+              : `Image "${id}" would take the document's images past ${IMAGE_PIXEL_BUDGET} pixels; it was left out.`
+        });
+        continue;
+      }
+      pixels += area;
       if (strict && resource.type === "image/jpeg" && jpegIsCmyk(base64ToBytes(resource.data))) {
         // DeviceCMYK needs a CMYK output intent, which the document does not declare.
         warnings.push({

@@ -347,8 +347,13 @@ describe("field constraints — file limits", () => {
     const constraints = collectFieldConstraints(root);
     expect(constraints.map((constraint) => constraint.componentId)).toEqual(["doc", "photos"]);
     // And how many attachments the field takes (one unless `multiple`, else `maxFiles`, else 100).
-    expect(constraints[0]?.file).toEqual({ maxFileSize: MB, accept: [".pdf", "image/*"], maxFiles: 1 });
-    expect(constraints[1]?.file).toEqual({ accept: ["image/*"], maxFiles: 100 });
+    expect(constraints[0]?.file).toEqual({
+      storage: "base64",
+      maxFileSize: MB,
+      accept: [".pdf", "image/*"],
+      maxFiles: 1
+    });
+    expect(constraints[1]?.file).toEqual({ storage: "base64", accept: ["image/*"], maxFiles: 100 });
     expect(collectFieldConstraints(requiredRoot)[0]).toMatchObject({ componentId: "any", required: true });
     expect(collectFieldConstraints(requiredRoot)[0]?.file).toBeUndefined();
   });

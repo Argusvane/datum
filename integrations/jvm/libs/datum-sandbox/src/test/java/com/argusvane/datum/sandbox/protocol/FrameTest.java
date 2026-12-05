@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The answer frame: only a framed answer is an outcome, bytes outside the frame refuse the
- * run, and the 29-case table of framed-golden.json ({@link FrameGolden}).
+ * run, and the 31-case table of framed-golden.json ({@link FrameGolden}).
  */
 class FrameTest {
 
@@ -43,7 +43,7 @@ class FrameTest {
         JsonNode golden = Fixtures.json("framed-golden.json");
         assertThat(golden).isEqualTo(FrameGolden.golden());
         String nonce = golden.get("nonce").stringValue();
-        assertThat(golden.get("cases").size()).isEqualTo(29);
+        assertThat(golden.get("cases").size()).isEqualTo(31);
         for (JsonNode row : golden.get("cases").values()) {
             String label = row.get("label").stringValue();
             byte[] stdout = Base64.getDecoder().decode(row.get("stdoutBase64").stringValue());

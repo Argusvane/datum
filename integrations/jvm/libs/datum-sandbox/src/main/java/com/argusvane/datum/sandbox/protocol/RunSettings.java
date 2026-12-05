@@ -18,6 +18,9 @@ public final class RunSettings {
     /** The unknown-field policies a program reads; {@code strip} is the kernel's default. */
     public static final List<String> UNKNOWN_FIELDS = List.of("strip", "keep", "reject");
 
+    /** What a program does with an answer on a locked component that is not its default; {@code refuse} is the kernel's default. */
+    public static final List<String> LOCKED_ANSWERS = List.of("refuse", "reset");
+
     /** The run log levels a program reads; {@code warn} is the kernel's default. */
     public static final List<String> LOG_LEVELS = List.of("off", "error", "warn", "info", "debug");
 

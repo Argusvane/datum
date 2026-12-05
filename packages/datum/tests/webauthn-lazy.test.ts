@@ -193,7 +193,7 @@ describe("the WebAuthn chunk", () => {
     // The verifier is a wrapper too, and agrees with what signed.
     const verdicts = await verifyWebAuthnSubmission(
       { ...envelope, signatures: results },
-      { expectedOrigins: [ORIGIN], rpId: RP, requireUserVerification: true }
+      { expectedOrigins: [ORIGIN], rpId: RP, requireUserVerification: true, expectedScope: "values" }
     );
     expect(verdicts).toHaveLength(1);
     expect(verdicts[0]).toMatchObject({ valid: true, participantId: "applicant", credentialId: authenticator.id });

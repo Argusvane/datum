@@ -63,16 +63,19 @@ class RunClassifierTest {
                 .isEqualTo(Reason.THREW);
     }
 
-    /** The budget words stay as labels, and a stop is the guest's own only after it started. */
+    /**
+     * QuickJS's own memory report, as stderr's whole first line, is the memory stop; and it is the guest's own only after
+     * it started.
+     */
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             value = {
-                "134 | Caused by: wasm trap: interrupt | BUDGET",
-                "1   | InternalError: out of memory    | MEMORY",
-                "134 | memory size exceeded            | MEMORY",
+                "1   | InternalError: out of memory                      | MEMORY",
+                "1   | '  InternalError: out of memory  \\n    at <eval>'  | MEMORY",
             })
-    void budgetLabels(int exit, String stderr, Reason reason) {
+    void budgetLabels(int exit, String text, Reason reason) {
+        String stderr = text.replace("\\n", "\n");
         SandboxException after = sandboxFailure(RunOutput.exited(exit, utf8(started() + "\n"), utf8(stderr)));
         assertThat(after.reason()).isEqualTo(reason);
         assertThat(after.guestStopped()).isTrue();
@@ -80,6 +83,29 @@ class RunClassifierTest {
         SandboxException before = sandboxFailure(RunOutput.exited(exit, utf8(""), utf8(stderr)));
         assertThat(before.reason()).isEqualTo(reason);
         assertThat(before.guestStopped()).isFalse();
+    }
+
+    /**
+     * Words a thrown message can carry are a throw, wherever they stand: a time stop is the runtime's structural report,
+     * and the memory stop is QuickJS's whole first line only (as the FastAPI host reads it). So a definition's own text
+     * never makes a check answer {@code definition.tooCostly}.
+     */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "134 | Caused by: wasm trap: interrupt",
+                "134 | memory size exceeded",
+                "1   | Error: the field named out of memory is invalid",
+                "1   | Error: boom\\nInternalError: out of memory",
+                "1   | InternalError: out of memory, said the rule",
+            })
+    void stopWordsInAThrownMessageAreAThrow(int exit, String stderr) {
+        SandboxException e =
+                sandboxFailure(RunOutput.exited(exit, utf8(started() + "\n"), utf8(stderr.replace("\\n", "\n"))));
+        assertThat(e.reason()).isEqualTo(Reason.THREW);
+        assertThat(e.guestStopped()).isFalse();
+        assertThat(SandboxService.classifyCheck(e).typedCode()).isNull();
     }
 
     @Test

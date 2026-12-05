@@ -97,7 +97,7 @@ from datum_sandbox.protocol._run_script import (
     program_run,
     run_script,
 )
-from datum_sandbox.protocol._service import RunLog, RunLogEntry, SandboxService, log_run_entry
+from datum_sandbox.protocol._service import RunLog, RunLogEntry, SandboxService, log_run_entry, nothing_judged
 from datum_sandbox.protocol._watch import ANSWERS, RunRecord, RunRecorder, is_failed
 
 __all__ = [
@@ -177,6 +177,7 @@ __all__ = [
     "log_run_entry",
     "marker",
     "new_nonce",
+    "nothing_judged",
     "packaged",
     "pdf_program",
     "program_run",

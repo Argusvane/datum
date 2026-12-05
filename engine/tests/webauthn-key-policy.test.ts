@@ -4,7 +4,7 @@ import { bytesToBase64 } from "../form-engine/core/schema/file-upload.js";
 import { COSE_ALGORITHM, bytesToBase64Url } from "../form-engine/core/submission/webauthn-assertion.js";
 import { verifyAssertion } from "../form-engine/render/webauthn/assertion.js";
 import { registerCredential, verifyRegistration } from "../form-engine/render/webauthn/registration.js";
-import { SoftwareAuthenticator } from "./webauthn-fixture.js";
+import { SoftwareAuthenticator, coseKeyOf } from "./webauthn-fixture.js";
 
 const RP = "localhost";
 const ORIGIN = "http://localhost:5173";
@@ -18,7 +18,7 @@ async function authenticatorWith(
 ): Promise<SoftwareAuthenticator> {
   const pair = (await subtle.generateKey(params, true, ["sign", "verify"])) as CryptoKeyPair;
   const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
-  return new SoftwareAuthenticator(
+  const authenticator = new SoftwareAuthenticator(
     RP,
     ORIGIN,
     algorithm,
@@ -29,6 +29,8 @@ async function authenticatorWith(
     {},
     subtle
   );
+  authenticator.coseKey = await coseKeyOf(pair.publicKey, algorithm, subtle);
+  return authenticator;
 }
 
 const rsa = (modulusLength: number): RsaHashedKeyGenParams => ({
@@ -71,8 +73,19 @@ describe("the key policy: ES256 on P-256, RS256 of at least 2048 bits", () => {
     expect(verdict.reason).toMatch(/2048/);
 
     const strong = await authenticatorWith(rsa(2048), COSE_ALGORITHM.RS256);
-    const accepted = { ...result, publicKey: bytesToBase64(strong.publicKeySpki) };
+    const accepted = await registerCredential({
+      rpId: RP,
+      rpName: "Datum",
+      user: { id: "AQID", name: "n", displayName: "n" },
+      name: "Key",
+      challenge: serverChallenge,
+      credentials: strong.container()
+    });
     expect(verifyRegistration(accepted, verifyOptions).checks.publicKey).toBe(true);
+    // The weak registration with a strong key put in its place: not the key it attests.
+    expect(
+      verifyRegistration({ ...result, publicKey: bytesToBase64(strong.publicKeySpki) }, verifyOptions).checks.publicKey
+    ).toBe(false);
     expect(verifyRegistration({ ...accepted, algorithm: COSE_ALGORITHM.ES256 }, verifyOptions).checks.publicKey).toBe(
       false
     );

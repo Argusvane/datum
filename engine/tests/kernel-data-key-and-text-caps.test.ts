@@ -96,7 +96,7 @@ describe("a data grid's column constraints are enforced per cell", () => {
     }
   };
   const form = formOf(grid);
-  const file = (name: string, size: number) => ({ storage: "s", name, type: "application/pdf", size });
+  const file = (name: string, size: number) => ({ storage: "base64", name, type: "application/pdf", size });
 
   it("raises the codes a standalone field would, against the field inside the row, at the cell's path", () => {
     const outcome = run(form, {

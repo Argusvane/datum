@@ -70,8 +70,8 @@ describe("sanitizeAttachmentName", () => {
     expect(sanitizeAttachmentName("lone\uD800.txt")).toBe("lone.txt");
     expect(sanitizeAttachmentName("\u{1F600}.txt")).toBe("\u{1F600}.txt");
   });
-  // Joiners and direction marks belong to real names; device names, streams and trailing dots do not.
-  it("keeps the joiners and direction marks real names use, and still strips what reorders or hides", () => {
+  // Joiners belong to real names; direction marks, device names, streams and trailing dots do not.
+  it("keeps the joiners real names use, and strips what reorders or hides, the direction marks included", () => {
     expect(sanitizeAttachmentName("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf")).toBe(
       "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf"
     );
@@ -79,9 +79,8 @@ describe("sanitizeAttachmentName", () => {
       "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}.png"
     );
     expect(sanitizeAttachmentName("\u0915\u094D\u200D\u0937.txt")).toBe("\u0915\u094D\u200D\u0937.txt");
-    expect(sanitizeAttachmentName("\u05E9\u05DC\u05D5\u05DD\u200F123.txt")).toBe(
-      "\u05E9\u05DC\u05D5\u05DD\u200F123.txt"
-    );
+    // A direction mark reorders the digits and punctuation beside it, so it goes too.
+    expect(sanitizeAttachmentName("\u05E9\u05DC\u05D5\u05DD\u200F123.txt")).toBe("\u05E9\u05DC\u05D5\u05DD123.txt");
     expect(sanitizeAttachmentName("a\u200Bb\u2060c\uFEFFd\u061Ce\u2066f\u2069g.txt")).toBe("abcdefg.txt");
   });
   it("makes a Windows device name, an alternate data stream and a trailing dot or space harmless", () => {

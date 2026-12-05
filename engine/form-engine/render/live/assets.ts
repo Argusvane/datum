@@ -76,6 +76,9 @@ function rewriteOptionsFor(assets: LiveAssets, expected: number | undefined): Re
   return expected === undefined ? {} : { rem: { expected, actual: assets.rootFontSize ?? 16 } };
 }
 
+/** How many live placements hold each adopted sheet, per root. */
+const placedCounts = new WeakMap<ShadowRoot, Map<CSSStyleSheet, number>>();
+
 function placeSheets(root: ShadowRoot, sheets: readonly CSSStyleSheet[]): () => void {
   if (sheets.length === 0) {
     return () => undefined;
@@ -84,8 +87,30 @@ function placeSheets(root: ShadowRoot, sheets: readonly CSSStyleSheet[]): () => 
     // Ahead of what the root holds already: the renderer's structure and the binding's own CSS
     // come after the design system's and win a tie.
     root.adoptedStyleSheets = [...sheets, ...root.adoptedStyleSheets.filter((sheet) => !sheets.includes(sheet))];
+    // Shared sheets are counted per root: a mount that is undone late (unmounted while its
+    // stylesheets were loading) must not take a sheet out from under the mount that replaced it.
+    let counts = placedCounts.get(root);
+    if (counts === undefined) {
+      counts = new Map();
+      placedCounts.set(root, counts);
+    }
+    for (const sheet of sheets) {
+      counts.set(sheet, (counts.get(sheet) ?? 0) + 1);
+    }
+    const held = counts;
     return () => {
-      root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => !sheets.includes(sheet));
+      const gone = sheets.filter((sheet) => {
+        const left = (held.get(sheet) ?? 1) - 1;
+        if (left > 0) {
+          held.set(sheet, left);
+          return false;
+        }
+        held.delete(sheet);
+        return true;
+      });
+      if (gone.length > 0) {
+        root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => !gone.includes(sheet));
+      }
     };
   }
   // A root without adoptedStyleSheets: the parsed rules as <style> elements, first.

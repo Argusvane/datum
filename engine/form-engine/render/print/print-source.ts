@@ -14,6 +14,10 @@ import { formatPrintDate } from "./field-answer.js";
 import { localPrintDay } from "./slot-text.js";
 import type { PrintableRuntime, PrintSource, PrintSourceOptions, PrintSourcePage } from "./model-types.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
+import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
+import { baseTypeOf } from "../../registry/kinds.js";
+import { isMaskedAnswerType } from "../core/answer-mask.js";
+import type { RenderComponentModel } from "../core/component-model-types.js";
 
 const PAGE_SIZES: ReadonlySet<string> = new Set(["auto", "A4", "letter", "legal", "A5"]);
 const DEFAULT_MARGIN = "16mm";
@@ -198,8 +202,53 @@ export async function readPrintSource(
       date: formatPrintDate(day, locale),
       values,
       ...(isRecord(hostContext) ? { hostContext } : {}),
-      ...(isRecord(receipt) ? { receipt } : {})
+      ...(isRecord(receipt) ? { receipt } : {}),
+      masked: maskedPathsOf(output.components, runtime.definition?.()?.kinds)
     },
     notice: options.notice
   };
+}
+
+/** An entry's indexed path with its indexes dropped: `items[2].pin` and `items[0].pin` name one field. */
+const unindexed = (path: string): string => path.replace(/\[\d+\]/g, "[]");
+
+/**
+ * Whether a slot placeholder's path (an id, a value path or an entry's indexed path) names a
+ * secret answer: by the component's type and its `kinds` base, as the field's own box masks it.
+ */
+function maskedPathsOf(
+  components: readonly RenderComponentModel[],
+  kinds: Parameters<typeof baseTypeOf>[1]
+): (path: string) => boolean {
+  const masked = new Set<string>();
+  const secretIds = new Set<string>();
+  for (const model of components) {
+    if (isMaskedAnswerType(model.type, baseTypeOf(model.type, kinds))) {
+      secretIds.add(model.id);
+      masked.add(model.id);
+      masked.add(unindexed(model.valuePath));
+    }
+  }
+  if (secretIds.size > 0) {
+    // A field in a repeating section is named by its entry's path (`items[0].pin`): its key
+    // within an entry, under the section's collection path.
+    for (const model of components) {
+      const collectionPath = collectionPathOf(model.node);
+      if (collectionPath === undefined) {
+        continue;
+      }
+      const rowKeys = buildRowKeys({
+        id: "__row",
+        type: "form",
+        configuration: {},
+        children: { content: [model.node] }
+      });
+      for (const [id, rowKey] of rowKeys) {
+        if (secretIds.has(id)) {
+          masked.add(`${unindexed(collectionPath)}[].${rowKey}`);
+        }
+      }
+    }
+  }
+  return (path) => masked.size > 0 && (masked.has(path) || masked.has(unindexed(path)));
 }

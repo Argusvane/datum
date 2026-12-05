@@ -105,6 +105,7 @@ class SandboxSettingsTest {
                         "datum.host.time-zone",
                         "datum.host.unknown-fields",
                         "datum.host.log-level",
+                        "datum.host.locked-answers",
                         RT + "diagnostics.trace",
                         RT + "diagnostics.capture.enabled",
                         RT + "diagnostics.capture.directory",
@@ -163,6 +164,7 @@ class SandboxSettingsTest {
                 .timeZone("America/Toronto")
                 .unknownFields("reject")
                 .logLevel("debug")
+                .lockedAnswers("reset")
                 .trace("all")
                 .captureEnabled(true)
                 .captureDirectory("/var/tmp/datum-captures")
@@ -189,7 +191,8 @@ class SandboxSettingsTest {
                         Duration.ofSeconds(30), 512 * ProgramLimits.MIB, 3, Duration.ofSeconds(4)));
         assertThat(s.programs().sandbox()).isSameAs(sandbox);
         assertThat(s.programs().pdf()).isNull();
-        assertThat(s.host()).isEqualTo(new SandboxSettings.Host("warn", "allow", "America/Toronto", "reject", "debug"));
+        assertThat(s.host())
+                .isEqualTo(new SandboxSettings.Host("warn", "allow", "America/Toronto", "reject", "debug", "reset"));
         assertThat(s.explain().entries()).allSatisfy(entry -> {
             if (entry.key().equals(RT + "programs.pdf")) {
                 assertThat(entry.source()).isEqualTo(Source.DEFAULT);
@@ -479,6 +482,9 @@ class SandboxSettingsTest {
                 .hasMessageContaining("datum.host.unknown-fields");
         assertThatThrownBy(() -> SandboxSettings.builder().logLevel("loud").build())
                 .hasMessageContaining("datum.host.log-level");
+        assertThatThrownBy(
+                        () -> SandboxSettings.builder().lockedAnswers("ignore").build())
+                .hasMessageContaining("datum.host.locked-answers");
         // An unset or empty value is the default.
         SandboxSettings blank = SandboxSettings.builder()
                 .formulaErrors("")

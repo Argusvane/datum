@@ -215,6 +215,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.host.time-zone` | the JVM's | the zone `today()` and date rules read in, a zone id such as `America/Toronto` |
 | `datum.host.unknown-fields` | `strip` | an answer with no component: `strip`, `keep` or `reject` |
 | `datum.host.log-level` | `warn` | how much of a run's log the program keeps (`off` to `debug`, ADR 0050) |
+| `datum.host.locked-answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`) or `reset` (the default is put back) |
 | `datum.submissions.idempotency.memory-size` | `10000` | the receipts the in-memory idempotency store (no `DataSource`) remembers; 16 to 10,000,000 |
 
 The `datum.host.*` words are enums, bound the relaxed way (`Reject`, `REJECT` and `reject` are one word); a word outside

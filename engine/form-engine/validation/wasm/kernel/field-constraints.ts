@@ -294,16 +294,19 @@ export function kernelReadAcceptTokens(raw: unknown): string[] {
   return out;
 }
 
-/** Mirrors the limits `readFileUploadConfiguration` reads: `maxFileSizeMb` to bytes (`null`
- * for none, as the length limits do) and the accept tokens. And the count: a
+/** Mirrors the limits `readFileUploadConfiguration` reads: the storage (trimmed, else
+ * `base64`), `maxFileSizeMb` to bytes (`null` for none, as the length limits do) and the accept tokens. And the count: a
  * single-file field (`multiple` not `true`) holds one file, a multi-file one `maxFiles` (a
  * whole number of 1 or more, floored) else 100, the cap a list is held to when the author
  * set none. */
 export function kernelReadFileLimits(configuration: Record<string, unknown>): {
+  storage: string;
   maxFileSize: number | null;
   accept: string[];
   maxFiles: number;
 } {
+  const named = configuration.storage;
+  const storage = typeof named === "string" && named.trim().length > 0 ? named.trim() : "base64";
   const megabytes = configuration.maxFileSizeMb;
   const bytes =
     typeof megabytes === "number" && Number.isFinite(megabytes) && megabytes > 0 ? Math.floor(megabytes * 1048576) : 0;
@@ -314,7 +317,12 @@ export function kernelReadFileLimits(configuration: Record<string, unknown>): {
       : typeof declared === "number" && Number.isFinite(declared) && declared >= 1
         ? Math.floor(declared)
         : 100;
-  return { maxFileSize: bytes >= 1 ? bytes : null, accept: kernelReadAcceptTokens(configuration.accept), maxFiles };
+  return {
+    storage,
+    maxFileSize: bytes >= 1 ? bytes : null,
+    accept: kernelReadAcceptTokens(configuration.accept),
+    maxFiles
+  };
 }
 
 /** Mirrors `readFileAttachments` / `isFileAttachment`: the attachment envelope every storage
@@ -883,6 +891,19 @@ export function kernelRunFieldConstraints(
           });
         } else {
           for (const attachment of attachments) {
+            // Carried by another storage than the field's: a reference the host would fetch for
+            // a file the person never uploaded through this field.
+            if (attachment.storage !== fileLimits.storage) {
+              errors.push({
+                code: "file.storage",
+                componentId: componentId,
+                path,
+                stage: "field-constraints",
+                source: "wasm",
+                parameters: { file: attachment.name, storage: attachment.storage, expected: fileLimits.storage }
+              });
+              break;
+            }
             // A declared size no file has: refused before the limits are read against it.
             if (!Number.isInteger(attachment.size) || attachment.size < 0) {
               errors.push({

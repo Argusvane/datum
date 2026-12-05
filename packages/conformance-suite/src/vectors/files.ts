@@ -71,17 +71,23 @@ export const FILE_VECTORS: Vector[] = [
   vector({
     id: "FIL-02",
     title:
-      "A file envelope naming a path-like storage and a double extension passes the kernel (documented: storing it is the host's duty)",
+      "A file envelope naming another storage than the field's (a path-like one here) is refused as file.storage: a host would resolve a reference the person never uploaded",
     class: "files",
-    severity: "S4",
+    severity: "S3",
     attacker: "filler",
-    provenance: { tests: [] },
-    gate: { status: "advisory" },
+    provenance: {
+      tests: [
+        {
+          path: "engine/tests/file-storage-mismatch.test.ts",
+          name: "refuses a url reference on a field that takes inline files, on both sides"
+        }
+      ]
+    },
     input: {
       kind: "values",
       values: file({ storage: "../x", name: "evil.php.pdf", type: "application/pdf", size: 1 })
     },
-    expect: accepted(true),
+    expect: all(accepted(false), { op: "codes", exactly: ["file.storage@doc"] }),
     applies: { program: RUNS, endpoint: false, parity: false }
   })
 ];

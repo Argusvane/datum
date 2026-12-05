@@ -30,11 +30,12 @@ An answer is empty when it is absent, `null`, a text of spaces only, an empty li
 
 | Code | Raised when | Parameters | Default message |
 |---|---|---|---|
-| `number` | A number field holds text that is not a number, or was sent something other than a number. A box the browser could not read adds `badInput: true` | `badInput` | Enter a number |
+| `number` | A number field holds text that is not a number, or was sent something other than a JSON number (a numeral sent as text, such as `"12"`, is not one). A box the browser could not read adds `badInput: true` | `badInput` | Enter a number |
 | `dateIncomplete` | A date was typed in part: one or two of day, month and year are filled | `missing` (the parts left, such as "month and year"), `missingKey` (such as `month-year`), `missingParts` | Enter a complete date |
 | `date.year` | A date's year was typed in fewer than four digits, such as "24". Nothing is stored | none | Enter the year in four digits |
 | `required` | A required field is empty. A field is required by `required`, or by `requiredWhen` while the rule holds | none | This field is required |
 | `text` | A text or text area was sent an answer that is not text | none | Enter text |
+| `checkbox` | A lone checkbox was sent an answer other than `true` (ticked) or `false` (unticked), such as `"yes"` or `1` | none | Tick the box or leave it unticked |
 | `date` | A date field's answer is not a real calendar date written `YYYY-MM-DD`. A browser's date box holding a date it could not read, such as one typed in part, adds `badInput: true` | `badInput` | Enter a real date |
 | `number.min` | A number is below `configuration.min`. The bound itself is allowed | `min` | Enter a number of {min} or more |
 | `number.max` | A number is above `configuration.max`. The bound itself is allowed | `max` | Enter a number of {max} or less |
@@ -43,6 +44,7 @@ An answer is empty when it is absent, `null`, a text of spaces only, an empty li
 | `file` | A file field's answer is not an uploaded file, or a list holds an entry that is not one | none | Upload a file |
 | `fileCount` | More files than the field takes: one for a single-file field, `maxFiles` for a field with `multiple` (100 when `maxFiles` is not set) | `count`, `maxFiles` | Too many files: the most allowed is {maxFiles} |
 | `fileSize` | A file declares a size no file has: negative, or not a whole number | `file`, `size` | This file could not be read. Choose it again |
+| `file.storage` | An attachment names another storage than the field's `storage` (`base64` when it sets none), such as a `url` reference sent for a field that takes inline files. A host would otherwise fetch a file the person never uploaded | `file`, `storage`, `expected` | This file could not be read. Choose it again |
 | `file.sizeMismatch` | A file's inline bytes are well past the size it declares. A server catches an honest size that was a lie | `file`, `size`, `actual` | This file could not be read. Choose it again |
 | `maxFileSize` | A file is larger than `maxFileSizeMb`. Size is checked before type | `file`, `size`, `maxFileSize`, `sizeLabel`, `maxFileSizeLabel` | {file} is larger than the {maxFileSizeLabel} this field accepts |
 | `fileType` | A file's name or type is not in `accept` | `file`, `type`, `accept` | {file} is not a type of file this field accepts |
@@ -113,6 +115,7 @@ These come from a validation run itself, in the page (`wasm="auto"`) or on a ser
 | `map.unsettled` | The values a journey's presentation works out keep changing which of their own sources show | none | The same |
 | `unknown_field` | Under `unknownFields: "reject"`, the submission has a key the form does not define. One error per key | `field` | Stop sending the key. The default is `strip`, which removes it silently, and `keep` passes it through |
 | `option.notAllowed`, `option.sourceUnavailable` | A choice answer is refused. See [Validation codes](#validation-codes) | | |
+| `field.locked` | A disabled or read-only component (by `disabled`, `readOnly`, `enabledWhen`, `readonlyWhen` or an ancestor's) holds an answer that is not its default, which the person could not have changed. Checked only for a default the server can work out: a literal, or one reading `host.` with the server's host context or the day. Under `lockedAnswers: "reset"` the answer is put back instead | none | A forged body, or a host that prefilled a locked field with something other than its default. Lock a prefilled answer to `host.` (`defaultValue: "host.accountNumber"`) so the server knows it |
 | `errors.truncated` | A run found more than 10,000 errors. The list is cut after the verdict, so the marker blocks whenever what was cut could have blocked | `reported`, `shown` | Treat the run as blocked. Fix the largest source of errors first |
 | `definition.tooDeep` | Components nest more than 32 levels deep, counting the root as level 1. Nothing else is judged | `where`, `limit` | Flatten the form. A tree is judged only as deep as the sandbox's stack allows |
 | `definition.malformed` | A `children` that is not a record of slots, a slot that is not a list, or an entry that is not a component | `where` | Fix the definition. `check` names it |
@@ -432,12 +435,12 @@ A PDF reply carries `warnings`, each `{ code, message, componentId?, blockId? }`
 | `options.unavailable` | A component's option source failed, or had not answered, when the PDF was built. The PDF lists none of its options and its answer prints as stored rather than as the option's label | wrong output |
 | `render.truncated` | An answer ran past `limits.answerChars` (20,000 by default) and the rest was left out | content missing |
 | `render.limitsCapped` | The layout asked for a render limit above the ceiling. The ceiling applied | |
-| `text.bidiStripped` | Bidirectional control characters typed into an answer were removed, since they can reorder the text around them | |
+| `text.bidiStripped` | Invisible direction characters typed into an answer (embeddings, overrides, isolates and the marks U+200E, U+200F, U+061C) were removed, since they can reorder the answer and the text around it | |
 | `text.glyphMissing` | Characters with no glyph in the font used were drawn as missing-glyph boxes | wrong output |
 | `box.overflow`, `frame.overflow`, `anchored.overflow`, `table.rowOverflow` | A box, a value, an anchored box or a table row is taller than a page or its frame, so content flows without the border or past the frame | |
 | `image.unresolved` | An image reached the program as a URL, and no host resolved it to bytes | image missing |
 | `image.unavailable` | An image was not embedded | image missing |
-| `image.invalid` | An image could not be embedded. The reason is in the message | image missing |
+| `image.invalid` | An image could not be embedded, or its header names more than 25 million pixels (100 million for all of a document's images together), read before anything is decoded. The reason is in the message | image missing |
 | `image.unsafeUrl` | An image has a URL the PDF will not fetch | image missing |
 | `formula.invalid` | A mapping or layout expression could not be read. It prints blank | content missing |
 | `theme.notFound` | A PDF theme id nobody registered. The next rung was used | |
@@ -549,7 +552,7 @@ The local signing agent answers a refusal as `{ "error": { "code", "message", "a
 |---|---|---|
 | `unreachable` | | The signer's own: no agent answered at the URL, or `fetch` is not available |
 | `protocol` | | The signer's own: the answer was not the agent's JSON, or its code is one the signer does not know |
-| `bad_request` | 400 | The body is not a JSON object, a field is not valid base64, or the slot is not a PIV slot such as `9c` or `file` |
+| `bad_request` | 400 | The body is not a JSON object, a field is not valid base64, the slot is not a PIV slot such as `9c` or `file`, or `toBeSigned` is not CMS signed attributes with one `contentType` of id-data and one `messageDigest` of the algorithm's digest length. The agent refuses it before the PIN |
 | `origin_denied` | 403 | The page's origin is not in the agent's allow list. Start the agent with `--allow-origin <origin>` |
 | `not_found` | 404 | No such route |
 | `no_certificate` | 404 | The slot holds no certificate |

@@ -2875,7 +2875,7 @@ describe("portable kernel: attachment sizes and uncompilable patterns", () => {
   });
   const single = fileForm({});
   const multi = fileForm({ multiple: true });
-  const att = (size: number) => ({ storage: "inline", name: "a.png", type: "image/png", size });
+  const att = (size: number) => ({ storage: "base64", name: "a.png", type: "image/png", size });
   const codesOf = (outcome: { errors: Array<{ componentId?: string; code: string }> }) =>
     outcome.errors.map((error) => `${error.componentId}:${error.code}`);
   const judge = (form: ComponentNode, values: Record<string, unknown>) =>
@@ -3191,11 +3191,13 @@ describe("portable kernel: the gate gaps", () => {
       [{ n: 120.001 }, ["n:number.max"]],
       [{ n: 1000 }, ["n:number.max"]],
       [{ n: -5 }, ["n:number.min"]],
-      [{ n: "17" }, ["n:number.min"]],
-      [{ n: " 120.5 " }, ["n:number.max"]],
-      [{ n: "1e3" }, ["n:number.max"]],
-      [{ n: "1e999" }, ["n:number.max"]],
-      [{ n: "-1e999" }, ["n:number.min"]],
+      // A numeral sent as text is no number answer, in bounds or out: the kind speaks first.
+      [{ n: "17" }, ["n:number"]],
+      [{ n: "50" }, ["n:number"]],
+      [{ n: " 120.5 " }, ["n:number"]],
+      [{ n: "1e3" }, ["n:number"]],
+      [{ n: "1e999" }, ["n:number"]],
+      [{ n: "-1e999" }, ["n:number"]],
       [{ n: "abc" }, ["n:number"]],
       [{ d: "2023-12-31" }, ["d:date.min"]],
       [{ d: "2024-01-01" }, []],
@@ -3253,7 +3255,7 @@ describe("portable kernel: the gate gaps", () => {
     const fileForm = (configuration: Record<string, unknown>) =>
       formOfNodes({ id: "doc", type: "file", configuration: { accept: ".png", maxFileSizeMb: 1, ...configuration } });
     const att = (name: string, size = 1, extra: Record<string, unknown> = {}) => ({
-      storage: "inline",
+      storage: "base64",
       name,
       type: "image/png",
       size,
@@ -3263,10 +3265,10 @@ describe("portable kernel: the gate gaps", () => {
     it.each([
       ["no storage", { name: "a.exe", type: "application/x-msdownload", size: 5 * 1048576 }],
       ["empty storage", { storage: "", name: "a.exe", type: "x", size: 1 }],
-      ["a size as text", { storage: "inline", name: "a.exe", type: "x", size: "99999999999" }],
-      ["no size", { storage: "inline", name: "a.exe", type: "x" }],
-      ["no name", { storage: "inline", type: "x", size: 1 }],
-      ["no type", { storage: "inline", name: "a.png", size: 1 }],
+      ["a size as text", { storage: "base64", name: "a.exe", type: "x", size: "99999999999" }],
+      ["no size", { storage: "base64", name: "a.exe", type: "x" }],
+      ["no name", { storage: "base64", type: "x", size: 1 }],
+      ["no type", { storage: "base64", name: "a.png", size: 1 }],
       ["a bare string", "a.exe"],
       ["a number", 12345],
       ["a boolean", true],
@@ -3347,7 +3349,7 @@ describe("portable kernel: the gate gaps", () => {
           hiddenValueBehavior: "retain"
         }
       });
-    const att = (name: string, size = 1) => ({ storage: "inline", name, type: "image/png", size });
+    const att = (name: string, size = 1) => ({ storage: "base64", name, type: "image/png", size });
     const number = retained({ id: "n", type: "number", configuration: { min: 18, max: 100 } });
     const capped = retained({ id: "b", type: "number", configuration: { max: 10 } });
     const date = retained({ id: "d", type: "date", configuration: { min: "2024-01-01", max: "2024-12-31" } });
@@ -3366,7 +3368,7 @@ describe("portable kernel: the gate gaps", () => {
     });
     const cases: Array<[string, ComponentNode, Record<string, unknown>, string[]]> = [
       ["a number below its minimum", number, { n: 5 }, []],
-      ["a numeral above its maximum", number, { n: "1e3" }, []],
+      ["a numeral sent as text", number, { n: "1e3" }, ["n:number"]],
       ["a date before its minimum", date, { d: "2023-12-31" }, []],
       ["a date after its maximum", date, { d: "2025-01-01" }, []],
       ["a day the month lacks", date, { d: "2024-02-30" }, ["d:date"]],

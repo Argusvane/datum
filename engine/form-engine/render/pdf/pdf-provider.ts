@@ -190,9 +190,17 @@ export interface PdfTemplateOption {
  */
 export type PdfProfileOption = PdfTemplateOption;
 
+/**
+ * What a resolver is asked to fetch: an author's asset (a template, an ICC profile; no context),
+ * or a person's upload (`kind: "upload"`, the file field it was given for). An upload's envelope
+ * is the person's own data, so a resolver serving both should only serve an upload from where
+ * that field's uploads are kept, never an author's asset.
+ */
+export type PdfResolveContext = { kind: "upload"; componentId?: string | undefined };
+
 /** Resolves a template source (an attachment envelope) to the PDF's bytes. */
 export interface PdfTemplateResolver {
-  resolve(source: PdfTemplateSource): Promise<Uint8Array>;
+  resolve(source: PdfTemplateSource, context?: PdfResolveContext): Promise<Uint8Array>;
   /** The PDF forms the host offers authors to populate. Absent or empty: authors upload their own. */
   list?(): Promise<PdfTemplateOption[]>;
   /**
@@ -479,7 +487,9 @@ export function pdfSignatureSpec(
   if (!signer) {
     return undefined;
   }
-  return { ...(settings ?? {}), ...(overrides ?? {}), certificates: signer.certificates };
+  // An override key present but `undefined` says nothing: it never erases the layout's setting.
+  const given = Object.fromEntries(Object.entries(overrides ?? {}).filter(([, value]) => value !== undefined));
+  return { ...(settings ?? {}), ...given, certificates: signer.certificates };
 }
 
 /** Resolves an inline `base64` template source; anything else is the host's to add. */
@@ -505,15 +515,17 @@ export interface PdfTemplateResolverOptions {
  * forms of its own, the list the designer offers.
  */
 export function createPdfTemplateResolver(
-  byStorage: Record<string, (source: PdfTemplateSource) => Promise<Uint8Array>> = {},
+  byStorage: Record<string, (source: PdfTemplateSource, context?: PdfResolveContext) => Promise<Uint8Array>> = {},
   options: PdfTemplateResolverOptions = {}
 ): PdfTemplateResolver {
   const templates = options.templates;
   const profiles = options.profiles;
   return {
-    resolve: (source) => {
-      const custom = byStorage[source.storage];
-      return custom ? custom(source) : BASE64_TEMPLATE_RESOLVER.resolve(source);
+    resolve: (source, context) => {
+      const custom = Object.prototype.hasOwnProperty.call(byStorage, source.storage)
+        ? byStorage[source.storage]
+        : undefined;
+      return custom ? custom(source, context) : BASE64_TEMPLATE_RESOLVER.resolve(source);
     },
     ...(templates !== undefined
       ? { list: async () => [...(typeof templates === "function" ? await templates() : templates)] }

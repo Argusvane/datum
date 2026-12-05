@@ -274,6 +274,18 @@ class SandboxServiceTest {
         journeyDeep.set("journey", journey);
         assertThatThrownBy(() -> service.validate(journeyDeep, List.of(), true))
                 .isInstanceOf(DefinitionTooDeepException.class);
+        // In every shape the kernel reads a journey: the wrapper {journeys: [...]} and the list, as the FastAPI host
+        // measures them.
+        ObjectNode wrapped = context();
+        ObjectNode wrapper = JsonNodeFactory.instance.objectNode();
+        wrapper.set("journeys", JsonNodeFactory.instance.arrayNode().add(journey));
+        wrapped.set("journey", wrapper);
+        assertThatThrownBy(() -> service.validate(wrapped, List.of(), true))
+                .isInstanceOf(DefinitionTooDeepException.class);
+        ObjectNode listed = context();
+        listed.set("journey", JsonNodeFactory.instance.arrayNode().add(journey));
+        assertThatThrownBy(() -> service.validate(listed, List.of(), true))
+                .isInstanceOf(DefinitionTooDeepException.class);
         assertThat(runtime.calls).isEmpty();
         // 32 levels run.
         ObjectNode ok = context();

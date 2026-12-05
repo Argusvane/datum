@@ -9,9 +9,10 @@ from sandbox_fakes import FakeRuntime, context
 from datum_sandbox import DatumSandbox, SandboxSettings, SandboxState
 from datum_sandbox.checks import E003, DatumConfigurationError
 from datum_sandbox.diagnostics import Source
-from datum_sandbox.protocol import ProgramUnavailableError
+from datum_sandbox.protocol import ProgramUnavailableError, SandboxError, SandboxFailure
 from datum_sandbox.runtime import SandboxReady, can_run_pdf, translated
 from datum_sandbox.wasi import (
+    EngineBusyError,
     EngineConfigurationError,
     EngineInfo,
     EngineSelectionError,
@@ -144,3 +145,45 @@ def test_a_stop_closes_the_runtime_once_and_leaves_no_thread() -> None:
     sandbox.stop()
     assert runtime.closed == 1
     assert {thread.ident for thread in threading.enumerate()} <= before
+
+
+def test_a_recheck_under_load_keeps_a_ready_runtime_up_and_says_it_was_not_made(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sandbox, runtime = started()
+    try:
+        # Every slot taken while the operator rechecks: nothing is judged, so nothing is proved either way.
+        runtime.fail_with = EngineBusyError("slots")
+        with caplog.at_level(logging.WARNING, logger="datum.runtime"):
+            status = sandbox.recheck()
+        assert status.is_up, "load alone never takes a healthy runtime down"
+        assert status.reason is not None
+        assert status.reason.startswith("Not rechecked:")
+        assert "stays up on its last proof" in caplog.text
+        # The load has passed: runs answer (the forgotten ABI proof is made again by the next run).
+        assert sandbox.sandbox.validate(context("Ada"), real=False).outcome["errors"] == []
+        assert sandbox.recheck().reason is None
+    finally:
+        sandbox.stop()
+
+
+def test_a_busy_smoke_run_is_no_answer_about_the_runtime() -> None:
+    sandbox, runtime = started()
+    try:
+        runtime.fail_with = EngineBusyError("slots")
+        with pytest.raises(SandboxError) as raised:
+            sandbox.sandbox.smoke()
+        assert raised.value.reason is SandboxFailure.BUSY
+    finally:
+        sandbox.stop()
+
+
+def test_a_recheck_whose_smoke_gives_the_wrong_verdict_still_takes_the_runtime_down() -> None:
+    sandbox, runtime = started()
+    try:
+        runtime.fail_with = ProgramUnavailableError("the program is gone")
+        status = sandbox.recheck()
+        assert not status.is_up
+        assert sandbox.state is SandboxState.DOWN
+    finally:
+        sandbox.stop()

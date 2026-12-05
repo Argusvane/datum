@@ -141,6 +141,8 @@ export interface FieldPatternConstraint {
  * the check reads the same whether the bytes are embedded or in a bucket.
  */
 export interface FieldFileConstraint {
+  /** The storage the field's files go through (`configuration.storage`, else `base64`): every attachment must name it. */
+  storage: string;
   /** Per-file ceiling in bytes. */
   maxFileSize?: number | undefined;
   /** Accept tokens (`.pdf`, `image/*`, `application/zip`); empty admits any type. */
@@ -243,6 +245,7 @@ function readFileConstraint(node: ComponentNode, base: string, shapeChecks: bool
       ? Math.floor(declared)
       : 100;
   return {
+    storage: configuration.storage,
     ...(configuration.maxFileSize !== undefined ? { maxFileSize: configuration.maxFileSize } : {}),
     accept: configuration.accept,
     maxFiles
@@ -252,7 +255,9 @@ function readFileConstraint(node: ComponentNode, base: string, shapeChecks: bool
 /**
  * The first thing wrong with a file field's answer, as the error to report: an answer (or a
  * list item) that is no attachment (`file`), more attachments than the field takes
- * (`fileCount`), then the first attachment that breaks the limits — size before type, one
+ * (`fileCount`), then the first attachment that breaks the limits — an attachment carried by
+ * another storage than the field's (`file.storage`: a `url` reference sent for a `base64` field
+ * would have a host fetch a file the person never uploaded), then size before type, one
  * error per field, the same one-complaint rule the text constraints follow. The size and type
  * parameters carry both the raw bytes (for a host formatting its own way) and a readable label
  * (for a catalog message that just wants "5 MB").
@@ -270,6 +275,12 @@ function firstFileFailure(
     return { code: "fileCount", parameters: { count: given, maxFiles: limits.maxFiles } };
   }
   for (const attachment of attachments) {
+    if (attachment.storage !== limits.storage) {
+      return {
+        code: "file.storage",
+        parameters: { file: attachment.name, storage: attachment.storage, expected: limits.storage }
+      };
+    }
     if (limits.maxFileSize !== undefined && attachment.size > limits.maxFileSize) {
       return {
         code: "maxFileSize",

@@ -888,6 +888,7 @@ class Datum:
             signature_check=self.signature_check,
             unknown_fields=self.config.host.unknown_fields,
             log_level=self.config.host.log_level,
+            locked_answers=self.config.host.locked_answers,
             awaiter=awaiter,
             translation_store=self.translation_store,
             host_context=self.host_context,

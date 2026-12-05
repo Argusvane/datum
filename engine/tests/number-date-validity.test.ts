@@ -59,25 +59,31 @@ const runKernel = (
 
 /**
  * The rounding midpoint above the largest double, as a 309-digit numeral: V8 reads it as
- * `Infinity`, QuickJS as the largest finite double. Judged by its spelling, it passes everywhere.
+ * `Infinity`, QuickJS as the largest finite double. Text, so it is no number answer anywhere.
  */
 const MIDPOINT =
   "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";
 
-/** [value, passes] for a number component: finite numbers and decimal numerals (spaces around allowed) pass; NaN, the infinities, other spellings, booleans, lists and objects do not. */
+/**
+ * [value, passes] for a number component: a finite JSON number passes; a numeral sent as text
+ * (the rules compare a number as stored, so "1" would dodge `rating = 1`), NaN, the infinities,
+ * booleans, lists and objects do not.
+ */
 const NUMBERS: Array<[unknown, boolean]> = [
   [12, true],
   [-3.5, true],
-  ["12", true],
-  [" 7 ", true],
-  ["1e3", true],
-  [".5", true],
-  ["-0", true],
-  ["+4.", true],
-  // Spelling alone decides: a numeral too large for a double is still a numeral.
-  ["1e999", true],
-  [MIDPOINT, true],
-  [`-${MIDPOINT}`, true],
+  [0, true],
+  [-0, true],
+  [Number.MAX_VALUE, true],
+  ["12", false],
+  [" 7 ", false],
+  ["1e3", false],
+  [".5", false],
+  ["-0", false],
+  ["+4.", false],
+  ["1e999", false],
+  [MIDPOINT, false],
+  [`-${MIDPOINT}`, false],
   ["abc", false],
   ["1,000", false],
   ["12 kg", false],
@@ -126,11 +132,10 @@ describe("the number and date predicates", () => {
     }
   });
 
-  it("judges a numeral by its spelling, never by what this engine parses it to", () => {
-    // V8 reads the midpoint as Infinity; the verdict does not follow it (QuickJS reads it finite).
+  it("refuses a numeral as text whatever an engine parses it to, and an infinite number", () => {
+    // V8 reads the midpoint as Infinity, QuickJS as finite: neither reading matters, it is text.
     expect(Number.isFinite(Number(MIDPOINT))).toBe(false);
-    expect(kernelIsNumberAnswer(MIDPOINT)).toBe(true);
-    // A stored JS number must still be finite.
+    expect(kernelIsNumberAnswer(MIDPOINT)).toBe(false);
     expect(kernelIsNumberAnswer(Number(MIDPOINT))).toBe(false);
   });
 
@@ -142,7 +147,8 @@ describe("the number and date predicates", () => {
 
   it("checks the built-in number and date types only, by their own code", () => {
     expect(kernelAnswerKindCode("number", "abc")).toBe("number");
-    expect(kernelAnswerKindCode("number", "12")).toBeNull();
+    expect(kernelAnswerKindCode("number", "12")).toBe("number");
+    expect(kernelAnswerKindCode("number", 12)).toBeNull();
     expect(kernelAnswerKindCode("date", "2026-02-31")).toBe("date");
     expect(kernelAnswerKindCode("date", "2026-02-28")).toBeNull();
     // A plugin's type (a GCDS input, say) is nobody's to check here; a text is a string.
@@ -155,7 +161,12 @@ describe("the number and date predicates", () => {
     expect(kernelAnswerKindCode("number", undefined)).toBe("number");
     expect(kernelAnswerKindCode("date", undefined)).toBe("date");
     expect(kernelAnswerKindCode("textarea", undefined)).toBe("text");
-    expect(kernelAnswerKindCode("checkbox", undefined)).toBeNull();
+    // A lone checkbox is checked too: true or false.
+    expect(kernelAnswerKindCode("checkbox", undefined)).toBe("checkbox");
+    expect(kernelAnswerKindCode("checkbox", true)).toBeNull();
+    expect(kernelAnswerKindCode("checkbox", false)).toBeNull();
+    expect(kernelAnswerKindCode("checkbox", "yes")).toBe("checkbox");
+    expect(kernelAnswerKindCode("checkboxes", undefined)).toBeNull();
   });
 
   it("is spliced into the sandbox program: every predicate is a top-level kernel function the kernel lists", () => {
@@ -214,11 +225,13 @@ describe("the number and date predicates", () => {
       children: { content: [{ id: "code", type: "number", configuration: { maxLength: 2, pattern: "[0-9]+" } }] }
     };
     const stage = createFieldConstraintsStage(root);
+    // Text is never a number answer, a numeral included: the kind speaks before length or pattern.
     for (const [value, code] of [
       ["abcdef", "number"],
-      ["123", "maxLength"],
-      ["1.", "pattern"],
-      ["12", undefined]
+      ["123", "number"],
+      ["1.", "number"],
+      ["12", "number"],
+      [12, undefined]
     ] as const) {
       const client = (
         stage.validate({ formId: "f", values: { code: value }, locale: "en" }) as { errors: Array<{ code: string }> }
@@ -226,11 +239,11 @@ describe("the number and date predicates", () => {
       const kernel = kernelRunFieldConstraints(root, { code: value }, "en");
       expect(
         client.map((error) => error.code),
-        value
+        String(value)
       ).toEqual(code === undefined ? [] : [code]);
       expect(
         kernel.map((error) => error.code),
-        value
+        String(value)
       ).toEqual(code === undefined ? [] : [code]);
     }
   });
@@ -277,7 +290,10 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
       { code: "number", componentId: "age", path: "age", stage: "field-constraints", source: "client" },
       { code: "date", componentId: "born", path: "born", stage: "field-constraints", source: "client" }
     ]);
-    expect(stageErrors(root, { age: "12", born: "2026-02-28", count: 3 })).toEqual([]);
+    expect(stageErrors(root, { age: 12, born: "2026-02-28", count: 3 })).toEqual([]);
+    expect(stageErrors(root, { age: "12", born: "2026-02-28", count: 3 }).map((error) => error.code)).toEqual([
+      "number"
+    ]);
   });
 
   it("collects every number and date component, constraints or none", () => {
@@ -392,7 +408,7 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
       errors: ReadonlyArray<{ componentId?: string | undefined; code: string; path?: string | undefined }>
     ) => errors.map((error) => `${error.componentId}:${error.code}@${error.path}`);
     // An entry's answers are held to the field's checks at the entry's own key.
-    const entries = { "items[0].qty": "abc", "items[0].sku": "abc", "items[1].qty": "12", "items[1].sku": "ABC" };
+    const entries = { "items[0].qty": "abc", "items[0].sku": "abc", "items[1].qty": 12, "items[1].sku": "ABC" };
     const expected = ["qty:number@items[0].qty", "sku:pattern@items[0].sku"];
     expect(where(stageErrors(section, entries))).toEqual(expected);
     expect(where(kernelRunFieldConstraints(section, entries, "en"))).toEqual(expected);
@@ -745,8 +761,8 @@ describe("number and date parity on every side", () => {
     );
   });
 
-  it("accepts numeric strings and real dates everywhere, unchanged", async () => {
-    for (const age of ["12", " 7 ", "1e3", 42]) {
+  it("accepts numbers and real dates everywhere, unchanged", async () => {
+    for (const age of [12, 7, 1000, 42.5]) {
       const sides = await everySide(MIXED, { age, born: "2024-02-29" });
       const accepted = { accepted: true, errors: [] };
       expect(sides.alone, String(age)).toEqual(accepted);
@@ -799,7 +815,7 @@ describe("number and date parity on every side", () => {
     expect(forged.values).toBeUndefined();
     // Still listed as worked out in the browser: judged, not reproduced.
     expect(forged.clientDerived).toEqual(["annual_income"]);
-    // A numeric string passes as the number it spells.
+    // A numeral sent as text is no number answer either.
     expect(
       runKernel(
         {
@@ -810,8 +826,8 @@ describe("number and date parity on every side", () => {
           journey
         },
         []
-      ).errors
-    ).toEqual([]);
+      ).errors.map((error) => error.code)
+    ).toEqual(["number"]);
   });
 
   it("holds a presentation's own number field to its kind in the browser's own-field stage", async () => {

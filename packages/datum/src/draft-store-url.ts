@@ -53,6 +53,8 @@ export function createUrlDraftStore(url: string): DraftStore {
     }
     return target.href;
   };
+  // Every request is held to the store's origin: `redirect: "error"`, so a redirect (an open one on
+  // the same origin) cannot carry a draft, with the person's answers, to another origin.
   const failed = (what: string, response: Response): Error =>
     new Error(`${what} failed: ${response.status} ${response.statusText}`.trim());
   return {
@@ -60,14 +62,15 @@ export function createUrlDraftStore(url: string): DraftStore {
       const response = await fetch(at(draft.id), {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(draft)
+        body: JSON.stringify(draft),
+        redirect: "error"
       });
       if (!response.ok) {
         throw failed("Saving the draft", response);
       }
     },
     async load(id: string): Promise<FormDraft> {
-      const response = await fetch(at(id), { headers: { accept: "application/json" } });
+      const response = await fetch(at(id), { headers: { accept: "application/json" }, redirect: "error" });
       if (response.status === 404) {
         throw new DraftError("draft.notFound", `Draft not found: ${id}`);
       }
@@ -77,7 +80,7 @@ export function createUrlDraftStore(url: string): DraftStore {
       return (await response.json()) as FormDraft;
     },
     async list(): Promise<FormDraftSummary[]> {
-      const response = await fetch(base, { headers: { accept: "application/json" } });
+      const response = await fetch(base, { headers: { accept: "application/json" }, redirect: "error" });
       if (!response.ok) {
         throw failed("Listing the drafts", response);
       }
@@ -85,7 +88,7 @@ export function createUrlDraftStore(url: string): DraftStore {
       return [...summaries].sort((a, b) => b.updatedAt - a.updatedAt);
     },
     async delete(id: string): Promise<void> {
-      const response = await fetch(at(id), { method: "DELETE" });
+      const response = await fetch(at(id), { method: "DELETE", redirect: "error" });
       if (!response.ok && response.status !== 404) {
         throw failed("Deleting the draft", response);
       }

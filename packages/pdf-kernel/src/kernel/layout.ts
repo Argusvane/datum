@@ -1226,24 +1226,28 @@ async function layoutLabelValue(
     flow.advance(fields.hintToControl);
   }
   if (block.arrangement === "ruled") {
-    const lines = Math.max(1, block.lines ?? 1);
     const ruleHeight = body.size * RULE_GAP;
     const value = block.value.map((run) => run.text).join("");
+    // The answer is written one line to a rule, from the first. An answer longer than the rules
+    // the layout asked for gets a rule for each line it still has: the whole answer is drawn,
+    // never only its first line.
+    const written =
+      value.trim().length > 0
+        ? layoutLines(await resolveRuns(block.value, body, ctx.fonts), region.width, ctx.textDirection, body.lineHeight)
+        : [];
+    const lines = Math.max(1, block.lines ?? 1, written.length);
     for (let line = 0; line < lines; line += 1) {
       flow.ensure(ruleHeight);
-      if (line === 0 && value.trim().length > 0) {
-        const shaped = await resolveRuns(block.value, body, ctx.fonts);
-        const laid = layoutLines(shaped, region.width, ctx.textDirection, body.lineHeight)[0];
-        if (laid) {
-          for (const piece of laid.pieces) {
-            flow.add({
-              kind: "text",
-              x: region.x + piece.x,
-              baselineY: flow.y + ruleHeight - 3,
-              piece,
-              blockId: block.id
-            });
-          }
+      const laid = written[line];
+      if (laid) {
+        for (const piece of laid.pieces) {
+          flow.add({
+            kind: "text",
+            x: region.x + piece.x,
+            baselineY: flow.y + ruleHeight - 3,
+            piece,
+            blockId: block.id
+          });
         }
       }
       const y = flow.y + ruleHeight;

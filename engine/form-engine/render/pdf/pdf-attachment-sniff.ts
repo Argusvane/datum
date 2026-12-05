@@ -17,7 +17,7 @@ const REFUSED_MIME =
  * carries; a compressed `.svgz` cannot be read for script, so it is refused.
  */
 const REFUSED_EXTENSION =
-  /\.(?:exe|dll|msi|msp|com|scr|pif|cpl|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|mjs|cjs|wsf|wsh|wsc|hta|lnk|reg|jar|jnlp|sh|html|htm|xhtml|xht|shtml|mht|mhtml|svgz)$/i;
+  /\.(?:exe|dll|msi|msp|com|scr|pif|cpl|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|mjs|cjs|wsf|wsh|wsc|hta|lnk|reg|jar|jnlp|sh|html|htm|xhtml|xht|shtml|shtm|mht|mhtml|svgz|chm|url|website|desktop|command|scf|appref-ms|application|gadget|msc|inf|xll|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm|ppam|py|pyw|webarchive|iso|img|vhd|vhdx|appx|appxbundle|msix|msixbundle|settingcontent-ms|library-ms|search-ms)$/i;
 
 /** How many leading bytes the binary-header sniff reads. */
 const SNIFF_BYTES = 65536;
@@ -30,7 +30,11 @@ export function claimedMediaType(claimed: unknown): string {
     return "";
   }
   const semicolon = claimed.indexOf(";");
-  return (semicolon < 0 ? claimed : claimed.slice(0, semicolon)).replace(/[\u0000- \u007f]/g, "").toLowerCase();
+  // Every space and invisible character goes, as `attachmentMimeType`'s trim drops them: a type
+  // padded with a no-break space or a byte order mark is still the type it names.
+  return (semicolon < 0 ? claimed : claimed.slice(0, semicolon))
+    .replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\s\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu, "")
+    .toLowerCase();
 }
 
 /** HTML elements a document may open with (a lead of one of these is a page, whatever the claim). */
@@ -291,9 +295,10 @@ export function refusedAttachmentType(claimed: unknown, data?: string, name?: un
     // The DOS header's e_lfanew (offset 0x3C) points at "PE\0\0"; a text that merely starts "MZ" points nowhere.
     const lfanew = (at(0x3c) | (at(0x3d) << 8) | (at(0x3e) << 16) | (at(0x3f) << 24)) >>> 0;
     const total = kernelBase64DecodedLength(data);
-    if (lfanew >= 0x40 && lfanew + 4 <= total) {
+    // A "tiny PE" points inside the DOS header itself (e_lfanew 4): any place in the file counts.
+    if (lfanew + 4 <= total) {
       if (
-        lfanew + 4 > head.length ||
+        (lfanew >= 0x40 && lfanew + 4 > head.length) ||
         (at(lfanew) === 0x50 && at(lfanew + 1) === 0x45 && at(lfanew + 2) === 0 && at(lfanew + 3) === 0)
       ) {
         return "its bytes are a Windows executable";

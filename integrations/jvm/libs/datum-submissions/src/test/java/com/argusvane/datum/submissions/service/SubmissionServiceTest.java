@@ -1151,6 +1151,24 @@ class SubmissionServiceTest {
                             .build())
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("unknownFields is 'drop'");
+            assertThatThrownBy(() -> SubmissionReceiver.builder()
+                            .sandbox(() -> sandbox)
+                            .definitions(DefinitionService.builder()
+                                    .repository(forms)
+                                    .snapshots(new InMemoryDefinitionSnapshotStore(100))
+                                    .sandbox(() -> sandbox)
+                                    .events(event -> {})
+                                    .publicCacheSize(16)
+                                    .build())
+                            .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
+                            .handler(submission -> new SubmissionReceipt("id", "ref", null))
+                            .events(event -> {})
+                            .lockedAnswers("ignore")
+                            .json(DatumJsonMapper.create(32 * 1024))
+                            .maxBodyBytes(32 * 1024)
+                            .build())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("lockedAnswers is 'ignore'");
         }
     }
 

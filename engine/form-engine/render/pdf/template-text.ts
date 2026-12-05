@@ -18,7 +18,12 @@ import { evaluateExpression, type RuleEvaluationContext } from "../../rules/eval
 import type { PdfTextRun } from "./pdf-document.js";
 import { formatPdfPlainValue } from "./pdf-values.js";
 
-export type TemplateSegment = { kind: "text"; text: string } | { kind: "token"; token: "pageNumber" | "pageCount" };
+/**
+ * A piece of rendered template text. A placeholder's value is a text segment of its own with
+ * `isolate` set (never merged with the author's words around it): drawn, it is a bidi isolate.
+ */
+export type TemplateSegment =
+  { kind: "text"; text: string; isolate?: true } | { kind: "token"; token: "pageNumber" | "pageCount" };
 
 export interface TemplateTextContext extends RuleEvaluationContext {
   /**
@@ -70,7 +75,7 @@ export function renderTemplateText(template: string, context: TemplateTextContex
       return;
     }
     const last = segments[segments.length - 1];
-    if (last && last.kind === "text") {
+    if (last && last.kind === "text" && last.isolate !== true) {
       last.text += value;
     } else {
       segments.push({ kind: "text", text: value });
@@ -98,7 +103,11 @@ export function renderTemplateText(template: string, context: TemplateTextContex
     if (raw === undefined || raw === null) {
       unresolved.push(path);
     }
-    pushText(formatted);
+    if (formatted.length > 0) {
+      // An answer stands apart from the author's words: its direction stays its own.
+      segments.push({ kind: "text", text: formatted, isolate: true });
+      text += formatted;
+    }
   }
   return { segments, text, unresolved };
 }
@@ -106,7 +115,9 @@ export function renderTemplateText(template: string, context: TemplateTextContex
 /** Segments as runs, tokens carrying their page-number fallback text. */
 export function templateSegmentsToRuns(segments: readonly TemplateSegment[]): PdfTextRun[] {
   return segments.map((segment) =>
-    segment.kind === "text" ? { text: segment.text } : { text: "#", token: segment.token }
+    segment.kind === "text"
+      ? { text: segment.text, ...(segment.isolate ? { isolate: true } : {}) }
+      : { text: "#", token: segment.token }
   );
 }
 

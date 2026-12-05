@@ -7,6 +7,7 @@
  * typed (`on.input`, interim while typing) and that the field was left (`on.commit`), and draws
  * what the state says.
  */
+import { isMaskedAnswerType } from "../../core/answer-mask.js";
 import { html, ifDefined, live } from "../lit.js";
 import {
   type Adapter,
@@ -78,10 +79,12 @@ export function createTextAdapter(
       const { disabled, readonly } = lockedState(state);
       const aria = ariaStates(state, options);
       const leave = leaveListeners(on);
+      // A secret answer (a password) is never shown back in clear, typed or read-only.
+      const secret = isMaskedAnswerType(state.type, state.base);
       const control = html`<input
         id=${state.id}
         class=${controlClassNames("text")}
-        type="text"
+        type=${secret ? "password" : "text"}
         .value=${live(state.value)}
         placeholder=${ifDefined(state.placeholder)}
         pattern=${ifDefined(state.pattern)}

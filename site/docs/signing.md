@@ -63,6 +63,8 @@ When the person signs with their own certificate, the page cannot reach a YubiKe
 
 - It asks for the PIN or passphrase in the operating system's own dialog, so the page never sees it.
 - It never sees the PDF.
+- It signs only the CMS signed attributes the PDF program builds, which carry the PDF's digest. Any other bytes are refused with `bad_request` before the PIN is asked, so an allowed page cannot use the key to sign something else.
+- The dialog shows the PDF's digest in full, the origin and the certificate as the agent's own facts. The document title and statement the page supplies appear under a heading that names the page and says the agent did not check them.
 
 ```sh
 pip install -r requirements.txt
@@ -92,7 +94,7 @@ A YubiKey is not required:
 | `--allow-no-origin` | Also answer requests without an `Origin` header, such as curl | Refused |
 | `--verbose`, `-v` | Log each request to stderr, never the PIN, the bytes or the value | Off |
 
-The origin list is the consent between web pages: a page that is not listed is refused before anything else happens. The dialog is the consent for each signature.
+The origin list is the consent between web pages: a page that is not listed is refused before anything else happens. The dialog is the consent for each signature. A listed page can still ask for a signature over a PDF the person did not mean to sign and describe it falsely, so list only origins you trust with the person's signature.
 
 The agent has three routes:
 

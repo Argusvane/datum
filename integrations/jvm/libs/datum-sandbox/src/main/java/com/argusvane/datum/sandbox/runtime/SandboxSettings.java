@@ -153,13 +153,16 @@ public final class SandboxSettings {
      * @param timeZone the zone {@code today()} and the clock-dependent rules read; null is the JVM's default
      * @param unknownFields an answer the form has no component for: {@code strip} (the default), {@code keep} or {@code reject}
      * @param logLevel how much of a run's log the program keeps and the host relays: off, error, warn, info, debug
+     * @param lockedAnswers an answer on a disabled or read-only component that is not its default: {@code refuse} (the
+     *     default) or {@code reset}
      */
     public record Host(
             String formulaErrors,
             String riskyPatterns,
             @Nullable String timeZone,
             String unknownFields,
-            String logLevel) {
+            String logLevel,
+            String lockedAnswers) {
 
         public Host {
             formulaErrors = word(HOST + "formula-errors", formulaErrors, FORMULA_ERROR_WORDS, "fail");
@@ -167,6 +170,17 @@ public final class SandboxSettings {
             timeZone = zone(timeZone);
             unknownFields = word(HOST + "unknown-fields", unknownFields, RunSettings.UNKNOWN_FIELDS, "strip");
             logLevel = word(HOST + "log-level", logLevel, RunSettings.LOG_LEVELS, "warn");
+            lockedAnswers = word(HOST + "locked-answers", lockedAnswers, RunSettings.LOCKED_ANSWERS, "refuse");
+        }
+
+        /** The settings of before {@code locked-answers}: a locked answer that is not its default is refused. */
+        public Host(
+                String formulaErrors,
+                String riskyPatterns,
+                @Nullable String timeZone,
+                String unknownFields,
+                String logLevel) {
+            this(formulaErrors, riskyPatterns, timeZone, unknownFields, logLevel, "refuse");
         }
 
         /** The host options of every validation context. */
@@ -364,6 +378,7 @@ public final class SandboxSettings {
         private @Nullable String timeZone;
         private @Nullable String unknownFields;
         private @Nullable String logLevel;
+        private @Nullable String lockedAnswers;
         private @Nullable String trace;
         private @Nullable Boolean captureEnabled;
         private @Nullable String captureDirectory;
@@ -494,6 +509,11 @@ public final class SandboxSettings {
             this.logLevel = value;
             return this;
         }
+        /** {@code datum.host.locked-answers}: {@code refuse} (the default) or {@code reset}. */
+        public Builder lockedAnswers(@Nullable String value) {
+            this.lockedAnswers = value;
+            return this;
+        }
 
         /** {@code datum.runtime.diagnostics.trace}: {@code off} (the default), {@code failures} or {@code all}. */
         public Builder trace(@Nullable String value) {
@@ -609,7 +629,7 @@ public final class SandboxSettings {
                     pdfProgram != null));
             Programs programs = new Programs(sandboxProgram, pdfProgram);
 
-            Host host = new Host(formulaErrors, riskyPatterns, timeZone, unknownFields, logLevel);
+            Host host = new Host(formulaErrors, riskyPatterns, timeZone, unknownFields, logLevel, lockedAnswers);
             entries.add(plain(HOST + "formula-errors", host.formulaErrors(), "fail", isSet(formulaErrors)));
             entries.add(plain(HOST + "risky-patterns", host.riskyPatterns(), "refuse", isSet(riskyPatterns)));
             entries.add(plain(
@@ -619,6 +639,7 @@ public final class SandboxSettings {
                     host.timeZone() != null));
             entries.add(plain(HOST + "unknown-fields", host.unknownFields(), "strip", isSet(unknownFields)));
             entries.add(plain(HOST + "log-level", host.logLevel(), "warn", isSet(logLevel)));
+            entries.add(plain(HOST + "locked-answers", host.lockedAnswers(), "refuse", isSet(lockedAnswers)));
 
             Diagnostics diagnostics = diagnostics(entries);
 

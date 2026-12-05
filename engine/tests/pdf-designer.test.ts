@@ -1603,7 +1603,7 @@ describe("applyCatalogForAgent, openState and whenOpenReady", () => {
       children: {
         content: [
           ...MODE_FORM.children!["content"]!,
-          { id: "doc", type: "file", configuration: { label: "Document", pdf: { attach: true } } }
+          { id: "doc", type: "file", configuration: { label: "Document", storage: "s3", pdf: { attach: true } } }
         ]
       }
     };

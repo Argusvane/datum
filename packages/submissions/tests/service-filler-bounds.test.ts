@@ -156,7 +156,7 @@ describe("the filler's bounds at the submissions service", () => {
         await service.register(FORM);
         const data = "A".repeat(900 * 1024);
         const upload = {
-          storage: "inline",
+          storage: "base64",
           name: "scan.pdf",
           type: "application/pdf",
           size: Math.floor((data.length * 3) / 4),

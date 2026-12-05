@@ -154,16 +154,23 @@ public final class RunClassifier {
         if (output.termination() == Termination.TRAP) {
             throw new SandboxException(Reason.TRAP, "The " + program + " trapped.", stderr);
         }
-        // The guest ran into the limit only when it had started: before that the words are the runtime's own
-        // and prove nothing about what was asked of it.
-        if (stderr.contains("wasm trap: interrupt")) {
-            throw new SandboxException(
-                    Reason.BUDGET, "The " + run + " passed its " + budget.seconds() + " s budget.", stderr, started);
-        }
-        if (stderr.contains("out of memory") || stderr.contains("memory size")) {
+        // A time stop is the runtime's structural report (Termination.BUDGET), never a word on stderr: a thrown
+        // message can say anything. The one line read is QuickJS's own report of its memory limit (the harness never
+        // reports Termination.MEMORY), and only as stderr's whole first line, as the FastAPI host reads it: words
+        // anywhere else (`Error: the field 'out of memory' is invalid`) are a throw like any other. The guest ran into
+        // the limit only when it had started: before that it proves nothing about what was asked of it.
+        if (quickJsOutOfMemory(stderr)) {
             throw new SandboxException(Reason.MEMORY, "The " + run + " passed its memory budget.", stderr, started);
         }
         throw new SandboxException(Reason.THREW, "The " + program + " threw.", stderr);
+    }
+
+    /** Whether stderr opens with QuickJS's own {@code InternalError: out of memory} line, the whole line. */
+    static boolean quickJsOutOfMemory(String stderr) {
+        String text = stderr.stripLeading();
+        int newline = text.indexOf('\n');
+        String first = (newline < 0 ? text : text.substring(0, newline)).stripTrailing();
+        return first.equals("InternalError: out of memory");
     }
 
     private static SandboxException outputCap(Budget budget, String stderr) {

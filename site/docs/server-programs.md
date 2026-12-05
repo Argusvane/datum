@@ -109,7 +109,7 @@ What a host does with each result:
 
 ## The policy knobs
 
-Four settings decide what the gate does with the unexpected. A server host sets each once for every run; a host of your own puts the key in the run context.
+Five settings decide what the gate does with the unexpected. A server host sets each once for every run; a host of your own puts the key in the run context.
 
 | What it decides | Run context key | Values (default first) | Spring Boot property | FastAPI setting |
 |---|---|---|---|---|
@@ -117,8 +117,9 @@ Four settings decide what the gate does with the unexpected. A server host sets 
 | A rule that does not parse | `formulaErrors` | `fail`, `warn` | `datum.host.formula-errors` | `datum.host.formula_errors` |
 | A regular expression of a catastrophic shape | `riskyPatterns` | `refuse`, `allow` | `datum.host.risky-patterns` | `datum.host.risky_patterns` |
 | How much of a run the log keeps | `logLevel` | `warn`, `off`, `error`, `info`, `debug` | `datum.host.log-level` | `datum.host.log_level` |
+| An answer on a disabled or read-only field that is not its default | `lockedAnswers` | `refuse`, `reset` | `datum.host.locked-answers` | `datum.host.locked_answers` |
 
-Leave `formulaErrors` on `fail` and `riskyPatterns` on `refuse` on a server. `warn` and `allow` exist for previews and staging, where a form with a broken rule should still draw.
+Leave `formulaErrors` on `fail` and `riskyPatterns` on `refuse` on a server. `lockedAnswers` checks a disabled or read-only field only where the server can work out its default: a literal, or a default reading `host.` (with the host context) or the day. A field the host prefills and locks should take its default from `host.` so the server can hold it to that; one with no default is not checked. `warn` and `allow` exist for previews and staging, where a form with a broken rule should still draw.
 
 External data is the host's too. The program never fetches. A form whose choices come from a data source needs the options in the run context as `optionSnapshot`, resolved by the host. Without them, an answer that picks a value of that source is refused as `option.sourceUnavailable`, which is the safe result.
 

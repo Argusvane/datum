@@ -957,6 +957,10 @@ public final class DatumSandbox implements AutoCloseable {
      * Proves the runtime again for the actuator: reads the program overrides afresh, asks both programs for
      * their ABI (a fresh gate, so a proof is not taken from memory), warms up, refreshes the status. A failure
      * leaves the runtime DOWN with the reason; it never throws. A stopped runtime is not restarted.
+     *
+     * <p>A recheck that could not run at all (every validation slot taken, or its wait interrupted) proves nothing
+     * either way: an UP runtime stays UP on its last proof, and the answer's {@code reason} says the recheck was not
+     * made. Load alone never takes a healthy runtime down.
      */
     public SandboxStatus recheck() {
         synchronized (lock) {
@@ -966,6 +970,30 @@ public final class DatumSandbox implements AutoCloseable {
             try {
                 prove();
             } catch (RuntimeException e) {
+                if (state == SandboxStatus.State.UP && SandboxService.nothingJudged(e)) {
+                    LOG.warn(
+                            "Datum runtime recheck not made: {} The runtime stays UP on its last proof.",
+                            e.getMessage());
+                    SandboxStatus now = status();
+                    return new SandboxStatus(
+                            now.state(),
+                            "Not rechecked: " + e.getMessage()
+                                    + " The runtime stays UP on its last proof; recheck again when the load has passed.",
+                            now.engine(),
+                            now.pdfRunnable(),
+                            now.sandboxAbi(),
+                            now.pdfAbi(),
+                            now.pdfUnavailable(),
+                            now.validationSlots(),
+                            now.validationSlotsFree(),
+                            now.pdfSlots(),
+                            now.pdfSlotsFree(),
+                            now.inFlight(),
+                            now.warmUpMillis(),
+                            now.stuckRuns(),
+                            now.strayRuns(),
+                            now.capture());
+                }
                 markDown(e);
                 LOG.error("Datum runtime recheck failed: {}", reason, e);
             }

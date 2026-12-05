@@ -250,6 +250,7 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.host.risky_patterns` | `refuse` | a regular expression that repeats a repeat: `refuse` or `allow` |
 | `datum.host.time_zone` | the process zone | the IANA zone `today()` and date rules read in; the process zone is read once through `tzlocal` (UTC with `datum.W010` when it cannot be) |
 | `datum.host.unknown_fields` | `strip` | an answer with no component: `strip`, `keep` or `reject` |
+| `datum.host.locked_answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`) or `reset` (the default is put back) |
 | `datum.runtime.diagnostics.trace` | `off` | one line per run on `datum.sandbox.trace`: `off`, `failures` (failed runs only) or `all` (see [Diagnostics](#diagnostics)) |
 | `datum.runtime.diagnostics.report` | `true` | log the effective settings, each with its source, once at start on `datum.sandbox.settings` |
 | `datum.runtime.diagnostics.capture.enabled` | `false` | keep the bytes of every failed run on disk; they hold the submitted answers and the form definition |

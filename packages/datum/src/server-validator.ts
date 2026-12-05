@@ -103,6 +103,8 @@ export function createFetchJourneyValidator(
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", ...(options.headers ?? {}) },
       body: JSON.stringify(delivery),
+      // Held to its origin: a redirect (an open one on the same origin) must not carry the answers elsewhere.
+      redirect: "error",
       ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
       ...(call.signal !== undefined ? { signal: call.signal } : {})
     });

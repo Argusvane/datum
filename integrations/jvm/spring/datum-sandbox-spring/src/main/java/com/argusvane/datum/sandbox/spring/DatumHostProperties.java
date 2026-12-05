@@ -42,6 +42,14 @@ public class DatumHostProperties {
         REJECT
     }
 
+    /** What an answer on a disabled or read-only component that is not its default does. */
+    public enum LockedAnswers {
+        /** The default: the submission is refused. */
+        REFUSE,
+        /** The default is put back and the rest is judged. */
+        RESET
+    }
+
     /** How much of a run's log the program keeps. */
     public enum LogLevel {
         OFF,
@@ -66,13 +74,17 @@ public class DatumHostProperties {
     /** How much of a run's log the program keeps and the host relays: off, error, warn, info, debug. */
     private LogLevel logLevel = LogLevel.WARN;
 
+    /** An answer on a disabled or read-only component that is not its default: {@code refuse} (the default) or {@code reset}. */
+    private LockedAnswers lockedAnswers = LockedAnswers.REFUSE;
+
     /** These properties set on the settings builder, which names a word it does not read. */
     public SandboxSettings.Builder applyTo(SandboxSettings.Builder settings) {
         return settings.formulaErrors(word(formulaErrors))
                 .riskyPatterns(word(riskyPatterns))
                 .timeZone(timeZone)
                 .unknownFields(word(unknownFields))
-                .logLevel(word(logLevel));
+                .logLevel(word(logLevel))
+                .lockedAnswers(word(lockedAnswers));
     }
 
     private static String word(Enum<?> value) {
@@ -117,5 +129,13 @@ public class DatumHostProperties {
 
     public void setLogLevel(LogLevel logLevel) {
         this.logLevel = logLevel;
+    }
+
+    public LockedAnswers getLockedAnswers() {
+        return lockedAnswers;
+    }
+
+    public void setLockedAnswers(LockedAnswers lockedAnswers) {
+        this.lockedAnswers = lockedAnswers;
     }
 }

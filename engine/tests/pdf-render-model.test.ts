@@ -494,11 +494,30 @@ describe("buildPdfRenderModel — authored layout", () => {
 
     expect(document.header![0]).toMatchObject({
       kind: "paragraph",
-      runs: [{ text: "Ada — page " }, { token: "pageNumber" }, { text: "/" }, { token: "pageCount" }]
+      // The placeholder's answer is an isolate run of its own; the tokens are the kernel's.
+      runs: [
+        { text: "Ada", isolate: true },
+        { text: " — page " },
+        { token: "pageNumber" },
+        { text: "/" },
+        { token: "pageCount" }
+      ]
     });
 
     const [greeting, sectionHeading, section] = document.blocks;
-    expect(greeting).toMatchObject({ kind: "heading", level: 2, runs: [{ text: "Dear Ada Lovelace from Canada," }] });
+    expect(greeting).toMatchObject({
+      kind: "heading",
+      level: 2,
+      runs: [
+        { text: "Dear " },
+        { text: "Ada", isolate: true },
+        { text: " " },
+        { text: "Lovelace", isolate: true },
+        { text: " from " },
+        { text: "Canada", isolate: true },
+        { text: "," }
+      ]
+    });
     expect(sectionHeading).toMatchObject({ kind: "heading", level: 2, runs: [{ text: "Order" }], keepWithNext: true });
     expect(section).toMatchObject({ kind: "group", keepTogether: true });
     const sectionBlocks = childBlocks(section);
@@ -532,12 +551,16 @@ describe("buildPdfRenderModel — authored layout", () => {
     expect(document.blocks[5]).toMatchObject({ alt: "Logo", width: 100 });
     expect(Object.values(document.resources.images)).toEqual([{ type: "image/png", data: "iVBORw0KGgo=" }]);
     expect(document.blocks[6]).toMatchObject({ kind: "pageBreak", page: { size: "A4", orientation: "portrait" } });
-    expect(document.blocks[7]).toMatchObject({ kind: "paragraph", runs: [{ text: "Ada!" }] });
+    // An expression's value is an answer's text: an isolate run.
+    expect(document.blocks[7]).toMatchObject({ kind: "paragraph", runs: [{ text: "Ada!", isolate: true }] });
 
     expect(document.anchored).toHaveLength(1);
     expect(document.anchored[0]).toMatchObject({
       anchor: { page: "first", x: 400, y: 20, width: 150, height: 60 },
-      box: { fill: "#eeeeee", blocks: [{ kind: "paragraph", runs: [{ text: "Ref R-42" }] }] }
+      box: {
+        fill: "#eeeeee",
+        blocks: [{ kind: "paragraph", runs: [{ text: "Ref " }, { text: "R-42", isolate: true }] }]
+      }
     });
 
     expect(model.warnings).toEqual([
@@ -554,7 +577,9 @@ describe("buildPdfRenderModel — authored layout", () => {
       { locale: "fr-CA", translations },
       { layout: authored }
     );
-    expect(model.document!.blocks[0]).toMatchObject({ runs: [{ text: "Cher Ada," }] });
+    expect(model.document!.blocks[0]).toMatchObject({
+      runs: [{ text: "Cher " }, { text: "Ada", isolate: true }, { text: "," }]
+    });
     expect(model.document!.blocks[1]).toMatchObject({ kind: "heading", runs: [{ text: "Commande" }] });
     expect(byKind(model.document, "image").map((image) => image.alt)).toEqual(["Logo de l'entreprise"]);
     expect(model.document!.metadata.title).toBe("Lettre");
@@ -566,7 +591,17 @@ describe("buildPdfRenderModel — authored layout", () => {
       { locale: "en", translations },
       { layout: authored }
     );
-    expect(english.document!.blocks[0]).toMatchObject({ runs: [{ text: "Dear Ada Lovelace from Canada," }] });
+    expect(english.document!.blocks[0]).toMatchObject({
+      runs: [
+        { text: "Dear " },
+        { text: "Ada", isolate: true },
+        { text: " " },
+        { text: "Lovelace", isolate: true },
+        { text: " from " },
+        { text: "Canada", isolate: true },
+        { text: "," }
+      ]
+    });
     expect(english.document!.metadata.title).toBe("Letter");
     const bare = await buildPdfRenderModel(root(), state(), resolver, { locale: "fr" }, { layout: authored });
     expect(bare.document!.metadata.title).toBe("Letter");
@@ -1955,7 +1990,7 @@ describe("buildPdfRenderModel — attachments", () => {
 
   it("carries a hosted file as its envelope for the host to resolve", async () => {
     const model = await buildPdfRenderModel(
-      claims(),
+      claims({ storage: "s3" }),
       state({ ...claimValues, doc: hosted }),
       resolver,
       {},

@@ -233,14 +233,18 @@ The server rebuilds the signed bytes from the document, hashes them and checks, 
 - The key: ES256 on P-256, or RS256 of at least 2048 bits.
 - The signature against the registered key.
 
-A host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `verifyWebAuthnSubmission` runs the checks in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document.
+- The scope the signature was made under (`envelope` unless you allow others) and, when you name one, the signing statement.
+
+The Spring Boot host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `verifyWebAuthnSubmission` runs the checks above in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document. It keeps no state: refusing a replay (the same document verified again), a counter that went backwards and a stale signature are yours to do.
 
 ```js
 const verdicts = await verifyWebAuthnSubmission(document, {
   expectedOrigins: ["https://forms.example.org"],
   rpId: "forms.example.org",
   publicKeyFor: (credentialId) => keys.get(credentialId),   // { publicKey, algorithm? } the user registered; undefined: not registered, so invalid
-  requireUserVerification: true
+  requireUserVerification: true,
+  expectedScope: "envelope",                                  // the default; a list allows several
+  expectedStatement: "I confirm these answers are true."      // optional: the words every signature must cover
 });
 if (!verdicts.length || !verdicts.every((verdict) => verdict.valid)) reject();
 ```
@@ -248,12 +252,14 @@ if (!verdicts.length || !verdicts.every((verdict) => verdict.valid)) reject();
 | Verdict field | Meaning |
 |---|---|
 | `valid` | Every check passed |
-| `checks` | `type`, `challenge`, `origin`, `crossOrigin`, `rpId`, `userPresent`, `userVerified`, `backupState`, `publicKey`, `signature`: each true or false, so a failure says why |
+| `checks` | `type`, `challenge`, `origin`, `crossOrigin`, `rpId`, `userPresent`, `userVerified`, `backupState`, `publicKey`, `signature`, `scope`, `statement`: each true or false, so a failure says why |
 | `reason` | The first check that failed, in words |
 | `key` | The key the signature was checked with: `registered` (from `publicKeyFor`) or `archived` (the one in the signature, only without `publicKeyFor`). Absent when there was none |
 | `flags`, `signCount` | The authenticator's flags and counter. A counter that went backwards is yours to refuse |
-| `participantId`, `credentialId`, `algorithm` | Who signed, with which credential |
+| `participantId`, `credentialId`, `algorithm` | Who signed, with which credential. `participantId`, `algorithm` and the signature's `signedAt` are labels the signature does not cover: anyone who relays the document can change them, so never decide on them alone |
 | `format`, `statement` | The scope and placement the signature was made under, and the words it covers |
+
+A signature made under a scope `expectedScope` does not allow is invalid (`checks.scope` false). The default allows `envelope` only: a `values` or `submission` signature names no form or version, so it would verify on a submission of any form whose answers match. Pass the scope your form signs under (`signing-scope`) when it is not `envelope`. With `expectedStatement`, a signature that covers other words, or none, is invalid (`checks.statement` false); without it any statement is accepted and reported in `statement` for you to judge.
 
 A signature whose format is missing or unreadable is invalid. So is one whose credential `publicKeyFor` returns nothing for: the credential is not registered, and the key archived in the signature does not stand in. When `publicKeyFor` gives a key without an `algorithm`, the key's type says it (RSA RS256, EC ES256). Without `publicKeyFor`, the key archived in the signature is used (`key: "archived"`), which proves only that the signer holds that key, not that it is the person's registered one; a host that trusts only its own keys requires `key: "registered"`.
 

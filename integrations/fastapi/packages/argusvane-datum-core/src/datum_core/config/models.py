@@ -180,6 +180,13 @@ class UnknownFields(DatumWord):
     REJECT = "reject"
 
 
+class LockedAnswers(DatumWord):
+    """What an answer on a disabled or read-only component that is not its default does."""
+
+    REFUSE = "refuse"
+    RESET = "reset"
+
+
 class LogLevel(DatumWord):
     """How much of a run's log is kept and relayed."""
 
@@ -417,6 +424,10 @@ class Host(_Section):
         default=UnknownFields.STRIP, description="An answer with no component: strip, keep or reject."
     )
     log_level: LogLevel = Field(default=LogLevel.WARN, description="How much of a run's log is kept and relayed.")
+    locked_answers: LockedAnswers = Field(
+        default=LockedAnswers.REFUSE,
+        description="An answer on a disabled or read-only field that is not its default: refuse or reset.",
+    )
 
 
 class Idempotency(_Section):

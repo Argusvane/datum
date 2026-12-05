@@ -916,7 +916,7 @@ describe("journey parity: the runtime's verdict is the kernel's over the envelop
 
     const file = await compare(hiddenRetained(), {
       by_email: false,
-      upload: { storage: "inline", name: "evil.exe", type: "application/x-msdownload", size: 999999999 }
+      upload: { storage: "base64", name: "evil.exe", type: "application/x-msdownload", size: 999999999 }
     });
     expect(file.browser).toEqual({ accepted: false, errors: ["upload:maxFileSize"] });
 

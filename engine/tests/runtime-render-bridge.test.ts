@@ -184,7 +184,8 @@ describe("buildRuntimeRenderOutput — a presentation's own nodes", () => {
       ).document
     );
     expect(letter).not.toContain("41234");
-    expect(letter).toContain("email: ada@example.org");
+    // The answer is a run of its own (an isolate when drawn), after the author's words.
+    expect(letter).toContain('"runs":[{"text":"Month one: ; email: "},{"text":"ada@example.org","isolate":true}]');
     // The page being filled in is where the answer lives.
     await runtime.nextPage();
     const live = await buildRuntimeRenderOutput(runtime, "interactive");

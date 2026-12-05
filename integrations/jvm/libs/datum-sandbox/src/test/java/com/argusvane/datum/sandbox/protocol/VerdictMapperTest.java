@@ -68,7 +68,7 @@ class VerdictMapperTest {
             Matcher set = Pattern.compile("RUN_FAILED_CODES[^=]*=\\s*new Set\\(\\[([^\\]]*)\\]\\)")
                     .matcher(types);
             assertThat(set.find()).as("RUN_FAILED_CODES in types.ts").isTrue();
-            assertThat(set.group(1).replace("\"", "").replace(" ", "").split(","))
+            assertThat(set.group(1).replace("\"", "").replaceAll("\\s", "").split(","))
                     .containsExactlyInAnyOrder("wasm.execution_error", "outcome_too_large", "definition.tooDeep");
         }
     }

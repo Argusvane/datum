@@ -289,7 +289,10 @@ export async function resolvePdfOutputIntent(
 
 /**
  * Swaps every uploaded file a host storage keeps for its bytes, through the host's template
- * (asset) resolver — the envelope is the one a template or an ICC profile travels in. A file
+ * (asset) resolver — the envelope is the one a template or an ICC profile travels in; the
+ * resolver is told it is an upload (`{ kind: "upload", componentId }`). Only an upload kept in
+ * the storage its field names reaches here: the render model leaves out one whose envelope names
+ * another (a person cannot point an inline field at the host's assets). A file
  * the resolver cannot supply is dropped with a warning: the document is never lost to one
  * attachment, and the program could not have fetched it either way. A resolved file keeps its
  * envelope's `size` as `declaredSize`, and the budget is then charged again over the decoded
@@ -312,7 +315,10 @@ export async function resolvePdfAttachments(
       continue;
     }
     try {
-      const bytes = await (templates ?? BASE64_TEMPLATE_RESOLVER).resolve(attachment.source);
+      const bytes = await (templates ?? BASE64_TEMPLATE_RESOLVER).resolve(attachment.source, {
+        kind: "upload",
+        componentId: attachment.componentId
+      });
       const { source, ...rest } = attachment;
       const declared = (source as { size?: unknown }).size;
       attachments[index] = {

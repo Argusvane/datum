@@ -473,10 +473,10 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
  * a key with any other bracket in it.
  */
 export function kernelOptionKeyShape(key: string): string | undefined {
-  if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]*)\]/g, ""))) {
+  if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, ""))) {
     return undefined;
   }
-  return key.replace(/\[(?:0|[1-9][0-9]*)\]/g, "[]");
+  return key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, "[]");
 }
 
 /** Whether a value is a plain record: what JSON carries for an object, never a list, a Date or a Map. */

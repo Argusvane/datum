@@ -180,6 +180,8 @@ public final class SubmissionService {
     private final TranslationCatalogStore catalogs;
     private final String unknownFields;
     private final String logLevel;
+    // Null or "refuse": the kernel's default, left out of the context; "reset" is sent.
+    private final String lockedAnswers;
     private final SubmissionHandler handler;
     private final SubmissionThrottle throttle;
     private final List<SubmissionPreCheck> preChecks;
@@ -205,6 +207,11 @@ public final class SubmissionService {
         RunSettings configured = new RunSettings(b.unknownFields, b.logLevel);
         this.unknownFields = configured.getUnknownFields();
         this.logLevel = configured.getLogLevel();
+        if (b.lockedAnswers != null && !RunSettings.LOCKED_ANSWERS.contains(b.lockedAnswers)) {
+            throw new IllegalArgumentException(
+                    "lockedAnswers is '" + b.lockedAnswers + "'; expected one of " + RunSettings.LOCKED_ANSWERS);
+        }
+        this.lockedAnswers = b.lockedAnswers;
         this.handler = Objects.requireNonNull(b.handler, "handler");
         this.throttle = b.throttle;
         this.preChecks = List.copyOf(b.preChecks);
@@ -1293,6 +1300,9 @@ public final class SubmissionService {
         }
         context.put("unknownFields", settings.unknownFieldsOrDefault());
         context.put("logLevel", settings.logLevelOrDefault());
+        if ("reset".equals(lockedAnswers)) {
+            context.put("lockedAnswers", "reset");
+        }
         if (journey != null) {
             // The journey the answers were given through; its pages may name free-answer sources too.
             ObjectNode wrapper = NODES.objectNode();
@@ -1656,6 +1666,7 @@ public final class SubmissionService {
         // Unset: RunSettings carries the kernel's own defaults (strip, warn), the one place they are written.
         private String unknownFields;
         private String logLevel;
+        private String lockedAnswers;
         private SubmissionHandler handler;
         private SubmissionThrottle throttle;
         private List<SubmissionPreCheck> preChecks = List.of();
@@ -1703,6 +1714,14 @@ public final class SubmissionService {
         /** {@code datum.host.log-level}: one of {@link RunSettings#LOG_LEVELS}, or null for the kernel's default. */
         public Builder logLevel(String logLevel) {
             this.logLevel = logLevel;
+            return this;
+        }
+        /**
+         * {@code datum.host.locked-answers}: one of {@link RunSettings#LOCKED_ANSWERS}, or null for the kernel's default
+         * ({@code refuse}).
+         */
+        public Builder lockedAnswers(String lockedAnswers) {
+            this.lockedAnswers = lockedAnswers;
             return this;
         }
 

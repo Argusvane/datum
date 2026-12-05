@@ -159,7 +159,7 @@ describe("a kinds-mapped date in the browser runtime", () => {
     runtime.setValue("amount", "12 kg");
     expect(codes(await runtime.validate())).toEqual(["amount:number", "born:date"]);
     runtime.setValue("born", "1899-12-31");
-    runtime.setValue("amount", "12");
+    runtime.setValue("amount", 12);
     expect(codes(await runtime.validate())).toEqual(["born:date.min"]);
     runtime.setValue("born", "2024-02-29");
     expect(codes(await runtime.validate())).toEqual([]);

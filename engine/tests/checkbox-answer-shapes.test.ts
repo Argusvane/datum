@@ -190,11 +190,18 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
     kernelRunFieldConstraints(CONSENT, values, "en").map((error) => `${error.componentId}:${error.code}`);
 
   it("refuses every value but true for a required checkbox, in the browser's stage and the kernel alike", () => {
-    for (const value of [false, "false", "true", 0, 1, "yes", "", "  ", null, undefined]) {
+    // Unticked, a blank text or no answer is `required`; anything else that is no boolean is the wrong kind.
+    for (const value of [false, null, undefined, "", "  "]) {
       const values = { consent: value, topics: { news: true } };
       const label = JSON.stringify(value) ?? "undefined";
       expect(clientCodes(values), label).toEqual(["consent:required"]);
       expect(kernelCodes(values), label).toEqual(["consent:required"]);
+    }
+    for (const value of ["false", "true", 0, 1, "yes", ["x"], { on: true }]) {
+      const values = { consent: value, topics: { news: true } };
+      const label = JSON.stringify(value);
+      expect(clientCodes(values), label).toEqual(["consent:checkbox"]);
+      expect(kernelCodes(values), label).toEqual(["consent:checkbox"]);
     }
     expect(clientCodes({ consent: true, topics: { news: true } })).toEqual([]);
     expect(kernelCodes({ consent: true, topics: { news: true } })).toEqual([]);
@@ -241,6 +248,7 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
   });
 
   it("refuses a submit whose required consent box holds 0, with the sandboxed kernel, and accepts one written as the text true", async () => {
+    // `setValue` stores the text true as the boolean (`checkboxAnswer`); 0 stays 0, the wrong kind.
     const form = definition([
       { id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }
     ] as ComponentNode[]);
@@ -248,14 +256,14 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
     runtime.setValue("consent", 0);
     const refused = await runtime.submit("submit", SUBMIT_CONTEXT);
     expect(refused.accepted).toBe(false);
-    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`)).toContain("consent:required");
+    expect(runtime.errors().map((error) => `${error.componentId}:${error.code}`)).toContain("consent:checkbox");
     runtime.setValue("consent", "true");
     const accepted = await runtime.submit("submit", SUBMIT_CONTEXT);
     expect(accepted.accepted).toBe(true);
     expect(accepted.canonicalSubmission?.submission.values).toMatchObject({ consent: true });
   });
 
-  it("has the sandboxed kernel alone refuse a required consent box holding 0 or yes", async () => {
+  it("has the sandboxed kernel alone refuse a required consent box holding 0 or yes, as the wrong kind", async () => {
     const form = definition([
       { id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } }
     ] as ComponentNode[]);
@@ -267,7 +275,7 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
       expect(
         runtime.errors().map((error) => `${error.componentId}:${error.code}`),
         String(value)
-      ).toContain("consent:required");
+      ).toContain("consent:checkbox");
     }
   });
 });
@@ -302,7 +310,7 @@ describe("a journey's Continue reads a required answer as submit does", () => {
         .errors()
         .map((error) => `${error.componentId}:${error.code}`)
         .sort()
-    ).toEqual(["consent:required", "name:required"]);
+    ).toEqual(["consent:checkbox", "name:required"]);
     runtime.setValue("name", "Ada");
     runtime.setValue("consent", "true");
     await expect(runtime.nextPage()).resolves.toMatchObject({ ok: true, pageId: "check" });
