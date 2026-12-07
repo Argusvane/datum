@@ -53,6 +53,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   (`kernelRecordCalculationReads`, `kernelCalculationReadsKey`), and the loop that settles the calculations with the
   hidden-value fold (`kernelSettleWithheld`). The allowlist's key shape and the option check's are one function.
   Verdicts do not change.
+- A seeded differential suite (`engine/tests/both-sides-invariants.test.ts`) fills generated forms through the
+  browser runtime, takes the envelope `submit()` builds and holds three things against the validation program:
+  both report the same errors and the server stores what was posted; the server's stored values judged again come
+  to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
+  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
+  not yet hold are written out in that file as expected failures.
 
 ## [0.3.0] - 2026-12-05
 
