@@ -93,6 +93,7 @@ import { builderPlural, builderText } from "../form-tests/tests-panel-texts-en.j
 import { BuilderPanelElement, type FormulaFunctionsSource } from "./builder-panels.js";
 import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "./builder-shared.js";
 import { showBuilderModal } from "./modal-place.js";
+import { panelMemoryStore } from "./panel-memory.js";
 import { hold } from "../held.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
@@ -300,19 +301,21 @@ function renameHeader(source: string, from: string, to: string): string {
   return at < 0 ? source : `${source.slice(0, at)}test ${testsStringLiteral(to)}${source.slice(at + header.length)}`;
 }
 
+/** Whether "Run as I edit" is on: it is unless the author turned it off. */
 function readRunAsIEdit(): boolean {
   try {
-    return globalThis.localStorage?.getItem(TESTS_RUN_AS_I_EDIT_KEY) !== "false";
+    return panelMemoryStore().getItem(TESTS_RUN_AS_I_EDIT_KEY) !== "false";
   } catch {
     return true;
   }
 }
 
+/** Remembers "Run as I edit" where the shell remembers its panels: the page's storage, else this page load. */
 function writeRunAsIEdit(on: boolean): void {
   try {
-    globalThis.localStorage?.setItem(TESTS_RUN_AS_I_EDIT_KEY, on ? "true" : "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, on ? "true" : "false");
   } catch {
-    /* no storage: the switch holds for this page only */
+    /* a store that refuses the write (quota): the switch holds for this panel only */
   }
 }
 

@@ -28,6 +28,7 @@ import {
   FORM_TESTS_FIXTURE_SCENARIOS,
   fixtureWithTests
 } from "./form-tests/fixtures/form-tests-fixture.js";
+import { panelMemoryStore } from "../form-engine/builder/web-component/panel-memory.js";
 
 /**
  * The Tests panel element: the list with its dots, Run all and
@@ -134,6 +135,8 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  // The panel keeps the switch in the shell's store, which lives as long as the module does.
+  panelMemoryStore().removeItem(TESTS_RUN_AS_I_EDIT_KEY);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -235,7 +238,7 @@ describe("Run as I edit", () => {
 
     click(shadow, "[data-tests-run-as-i-edit]");
     expect(q(shadow, "[data-tests-run-as-i-edit]").getAttribute("aria-checked")).toBe("false");
-    expect(localStorage.getItem(TESTS_RUN_AS_I_EDIT_KEY)).toBe("false");
+    expect(panelMemoryStore().getItem(TESTS_RUN_AS_I_EDIT_KEY)).toBe("false");
     ctrl.remove("nickname");
     await vi.advanceTimersByTimeAsync(2000);
     expect(el.runsStarted).toBe(3);
@@ -245,14 +248,14 @@ describe("Run as I edit", () => {
   }, 30_000);
 
   it("reads the remembered switch, and runs nothing while hidden until shown", async () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const off = mount();
     expect(q(off.shadow, "[data-tests-run-as-i-edit]").getAttribute("aria-checked")).toBe("false");
     await vi.advanceTimersByTimeAsync(1000);
     expect(off.el.runsStarted).toBe(0);
     document.body.innerHTML = "";
 
-    localStorage.clear();
+    panelMemoryStore().removeItem(TESTS_RUN_AS_I_EDIT_KEY);
     const { el } = mount();
     el.hidden = true;
     await vi.advanceTimersByTimeAsync(1000);
@@ -934,7 +937,7 @@ function recordingPanel(
   form: "main" | "clock" = "main",
   canvas: ReturnType<typeof fakeCanvas> = fakeCanvas(initial)
 ) {
-  localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+  panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
   const mounted = mount({ scenarios: [{ id: "a", source }] }, undefined, form);
   mounted.el.recordOnCanvas = canvas.record;
   mounted.el.assertSnapshot = canvas.snapshot;
@@ -1138,7 +1141,7 @@ describe("Record", () => {
   });
 
   it("Record a test opens a new working entry named Recorded <n> and records into it", () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const { el, ctrl, shadow } = mount({ scenarios: [{ id: "a", source: 'test "Recorded 1"\n  set age = 1' }] });
     const canvas = fakeCanvas();
     el.recordOnCanvas = canvas.record;
@@ -1551,7 +1554,7 @@ describe("the rules and their tests", () => {
   });
 
   it("names a written test apart from one that has its name", () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const { el, ctrl } = mount({ scenarios: [] });
     const rule = untestedRules(ctrl.snapshot(), fixtureWithTests("main"), [], []).rules.find(
       (candidate) => candidate.kind === "show" || candidate.kind === "require"
@@ -1879,7 +1882,7 @@ describe("the popovers fit the panel's scroller", () => {
 
 describe("a run in flight when another form loads", () => {
   it("lands nothing on the form loaded since: no dots, no summary, no failing count", async () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const { el, ctrl, shadow, statuses, definition } = mount();
     click(shadow, "[data-tests-run-all]");
     expect(shadow.querySelector('[data-tests-entry][data-status="running"]')).not.toBeNull();
@@ -1953,7 +1956,7 @@ describe("results from a run that started before an edit", () => {
   }
 
   it("shows a result for a scenario edited during the run as stale, and offers no Accept that would rewrite the wrong line", async () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const before = 'test "t7"\n  expect age = 99';
     const after = 'test "t7"\n  expect applicant_name = "Ada"\n  expect age = 99';
     const { el, ctrl, shadow } = mount({ scenarios: [{ id: "t7", source: before }] });
@@ -1971,7 +1974,7 @@ describe("results from a run that started before an edit", () => {
   });
 
   it("shows results that land after the form changed as stale, never as fresh passes", async () => {
-    localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+    panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
     const scenarios = Array.from({ length: 10 }, (_, index) => ({
       id: `t${index}`,
       source: `test "t${index}"\n  expect nickname disabled`
