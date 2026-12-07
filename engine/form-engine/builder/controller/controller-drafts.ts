@@ -338,11 +338,13 @@ export function commitDraft(
   })();
 
   // An identity-only save must not spend an undo entry on an identical tree edit; the
-  // command runs only when the node itself actually changed.
+  // command runs only when the node itself actually changed. Compared by what it means, as
+  // {@link hasPendingChanges} compares: keys in another order (the Frame set to Not set and
+  // back puts `frame` after `header`) are no change.
   const node = controller.editor.componentTree().find(componentId);
   const treeChanged =
-    JSON.stringify(nextConfiguration ?? {}) !== JSON.stringify(node?.configuration ?? {}) ||
-    JSON.stringify(draft.rules ?? null) !== JSON.stringify(node?.rules ?? null);
+    canonicalJson(nextConfiguration ?? {}) !== canonicalJson(node?.configuration ?? {}) ||
+    canonicalJson(draft.rules ?? null) !== canonicalJson(node?.rules ?? null);
   // What the edit takes from the map: the options, messages, tabs and header/footer parts it
   // deletes (the entries of a retyped option move with it).
   let translations = controller.translationsValue ?? {};
