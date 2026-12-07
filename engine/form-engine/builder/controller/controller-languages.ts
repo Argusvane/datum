@@ -31,7 +31,7 @@ import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-edit
 import type { BuilderCommand } from "../history/command-history.js";
 import { normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import { renameLayoutLanguage } from "./controller-renames.js";
 import { defaultsByAddress, allTexts } from "./controller-texts.js";
 import type { DefaultSwapPlan } from "./controller-types.js";
@@ -485,7 +485,7 @@ export function defaultSwapPlan(controller: ControllerInternals, from: string, t
     if (!node) {
       continue;
     }
-    const configuration = structuredClone(isPlainObject(node.configuration) ? node.configuration : {});
+    const configuration = structuredClone(isRecord(node.configuration) ? node.configuration : {});
     for (const edit of edits) {
       writeTextInConfiguration(configuration, edit.propertyPath, edit.value);
     }
@@ -529,7 +529,7 @@ export function runLanguageStep(
   controller.editor.execute(commands.length === 1 ? commands[0]! : new CompositeCommand(id, commands));
   for (const { componentId, edits } of swap?.drafts ?? []) {
     const draft = controller.drafts.get(componentId);
-    if (draft && isPlainObject(draft.configuration)) {
+    if (draft && isRecord(draft.configuration)) {
       for (const edit of edits) {
         writeTextInConfiguration(draft.configuration, edit.propertyPath, edit.value);
       }

@@ -21,7 +21,8 @@ import { keepDraftsInStep } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { refuseReservedPageId, refuseRepeatedChromeId } from "./controller-problems.js";
-import { canonicalJson, isPlainObject, writeRule } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
+import { canonicalJson, writeRule } from "./controller-property-paths.js";
 import { executeMovingData } from "./controller-renames.js";
 import { componentDepthProblem } from "./controller-tree-shape.js";
 import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
@@ -183,7 +184,7 @@ export function setProperties(
     if (edit.target === "rules") {
       const rules =
         nextRules.get(edit.componentId) ??
-        (isPlainObject(node.rules) ? structuredClone(node.rules as Record<string, unknown>) : {});
+        (isRecord(node.rules) ? structuredClone(node.rules as Record<string, unknown>) : {});
       writeRule(rules, edit.propertyPath, edit.value);
       nextRules.set(edit.componentId, rules);
       continue;
@@ -192,7 +193,7 @@ export function setProperties(
       continue;
     }
     const configuration =
-      next.get(edit.componentId) ?? (isPlainObject(node.configuration) ? structuredClone(node.configuration) : {});
+      next.get(edit.componentId) ?? (isRecord(node.configuration) ? structuredClone(node.configuration) : {});
     writePropertyPath(configuration, edit.propertyPath, edit.value);
     next.set(edit.componentId, configuration);
   }

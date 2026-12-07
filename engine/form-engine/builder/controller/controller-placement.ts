@@ -17,7 +17,7 @@ import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nes
 import { dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { newReservedPageId, reservedPageIdMessage } from "./controller-problems.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import { componentDepth, structureProblem, componentLevels } from "./controller-tree-shape.js";
 import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 import type { BuilderMoveTarget, BuilderMoveToResult } from "./controller-types.js";
@@ -269,7 +269,7 @@ export function moveTargetsIn(
     for (const slot of open) {
       const own = place.parentId === container.id && place.slotId === slot.slotId;
       const tab = tabs.find((entry) => entry.id === slot.slotId)?.label;
-      const pageId = isPlainObject(container.node.configuration)
+      const pageId = isRecord(container.node.configuration)
         ? (container.node.configuration as { pageId?: unknown }).pageId
         : undefined;
       targets.push({
@@ -394,9 +394,7 @@ export function moveToResult(
   if (!source) {
     return { moved: true, leftEmpty: [] };
   }
-  const pageId = isPlainObject(source.configuration)
-    ? (source.configuration as { pageId?: unknown }).pageId
-    : undefined;
+  const pageId = isRecord(source.configuration) ? (source.configuration as { pageId?: unknown }).pageId : undefined;
   const isPage = typeof pageId === "string" && pageId.trim() !== "";
   const emptied = isPage
     ? (source.children?.[from!.slotId]?.length ?? 0) === 0
@@ -411,7 +409,7 @@ export function moveContainerId(controller: ControllerInternals, container: stri
     return container;
   }
   const named = collectNodes(tree.getRoot()).filter(
-    (node) => isPlainObject(node.configuration) && (node.configuration as { pageId?: unknown }).pageId === container
+    (node) => isRecord(node.configuration) && (node.configuration as { pageId?: unknown }).pageId === container
   );
   return named.length === 1 ? named[0]!.id : container;
 }

@@ -20,7 +20,7 @@ import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { executeMovingData } from "./controller-renames.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
 
 export function applyDrop(
@@ -108,13 +108,13 @@ export function applyDrop(
  * this builder does not offer, or the form's root type, which is never placed twice.
  */
 export function templateFromDragged(controller: ControllerInternals, dragged: unknown): ComponentNode | undefined {
-  const type = isPlainObject(dragged) ? (dragged as { type?: unknown }).type : undefined;
+  const type = isRecord(dragged) ? (dragged as { type?: unknown }).type : undefined;
   if (typeof type !== "string" || type === "" || type === "form" || !offersType(controller, type)) {
     return undefined;
   }
   const node = controller.newNodeForType(type);
   const configuration = (dragged as { configuration?: unknown }).configuration;
-  if (isPlainObject(configuration)) {
+  if (isRecord(configuration)) {
     // Only the keys the type's own template declares, as the palette writes them: a payload from
     // another page does not get to add configuration the type never had.
     const declared = (node.configuration ?? {}) as Record<string, unknown>;

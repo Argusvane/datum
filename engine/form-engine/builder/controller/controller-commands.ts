@@ -8,7 +8,8 @@ import { ComponentTree } from "../../core/tree/component-tree.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { followCollectionPath } from "./controller-data-paths.js";
 import type { ComponentDraft } from "./controller-drafts.js";
-import { canonicalJson, isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
+import { canonicalJson } from "./controller-property-paths.js";
 import { renameRules } from "./controller-renames.js";
 import { rowFieldHolders, rowFieldsWithout } from "../references/rewrite-rules.js";
 
@@ -75,7 +76,7 @@ export class DraftRenameCommand implements BuilderCommand {
 
   private follow(from: string, to: string): void {
     for (const draft of this.drafts.values()) {
-      if (isPlainObject(draft.rules)) {
+      if (isRecord(draft.rules)) {
         draft.rules = renameRules(draft.rules, from, to).rules;
       }
     }
